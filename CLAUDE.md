@@ -155,5 +155,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   and can come back for 30 days (AGREEMENTS 24.53-24.65). His rule of Dec 24: WHAT IS DRAWN ON HER SCREEN COMES ALIVE by the laws of physics, its own lines bending (a palm its stem and fronds, a car its wheels, springs and
   smoke, an animal its own gait), never the picture moved about as a block (`living*.js`, 24.68). MANY SOUND EFFECTS (Dec 24 «عايز sound effects كتير مع حركات الوشوش … عايزك تحمل مكتبه … كامله و ضخمه»): every move of her
   face and every living drawing has its sound, in time with it (a new one takes its own from the library: `farida/tools/sfx/find.py`, CC0 only, branch `farida-sounds`); they give way to any voice at once (24.71).
+  WHAT SHE ADDS TO A DRAWING IS IN HIS OWN LINES (Dec 24 «بنفس الخطوط مش تجيبي رسمه online»): the tablet's own pen, never a model's picture. ANY TOUCH WAKES HER, two quick taps too, and a clear call (Dec 24 «نايمه و مش عايزه تصحي لما
+  بنادي او المس الشاشه»); what rests on the glass is no finger; nothing may keep her eyes shut or eat a touch; with nobody seen only a finger's touch opens her voice (24.72).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.

@@ -161,6 +161,7 @@ const ONLY = process.argv[2] || '';
         done(good ? null : out.slice(-800));
       });
     });
+    parts.unshift(...[['glass_ui.js', 420000, CAIRO]].filter(([f]) => !ONLY || ONLY === 'parts' || f.includes(ONLY)));   // build 94: any touch wakes her, what lies on the glass is no finger
     parts.unshift(...[['meet_ui.js', 300000, CAIRO], ['meet_test.js', 60000]].filter(([f]) => !ONLY || ONLY === 'parts' || f.includes(ONLY)));   // build 85: meeting mode
     parts.unshift(...[['living_ui.js', 400000, CAIRO], ['living_test.js', 90000], ['what_test.js', 60000]].filter(([f]) => !ONLY || ONLY === 'parts' || f.includes(ONLY)));   // build 90: what is drawn on her screen lives
     parts.unshift(...[['songs_ui.js', 300000, CAIRO], ['songs_test.js', 90000, CAIRO], ['sing_test.js', 60000, CAIRO], ['singtalk_ui.js', 120000, CAIRO]].filter(([f]) => !ONLY || ONLY === 'parts' || f.includes(ONLY)));   // build 91: her songs

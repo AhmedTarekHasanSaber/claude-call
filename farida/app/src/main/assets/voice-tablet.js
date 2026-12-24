@@ -87,8 +87,8 @@ People: who is in front of you comes below. What you know about them is for you:
   const TABLET_TOOLS = [
     { name: "play", description: "Games on your screen; the tablet runs them and gives you the line to say. next = another game each time (when they name none), spot = الاختلافات بين صورتين في عينيكي, riddle = فزورة, hide_seek = استغماية, gone = إيه اللي اختفى, shadow = ضل مين, odd = مين الغريب, count = كام واحدة, cry = صوت مين, rps = حجرة ورقة مقص, count_fingers = «أنا رافع كام صباع؟», draw_with_me = «نرسم سوا». song = «غنيلي», «نغني سوا»: a whole children's song of yours with music and its words on the screen. tictactoe = إكس أو (he is X, you are O; move = your cell 1-9): only when they ask for it by its name, never offer it yourself.",
       parameters: O({ game: Str(["next", "spot", "riddle", "hide_seek", "gone", "shadow", "odd", "count", "cry", "rps", "count_fingers", "draw_with_me", "song", "tictactoe"]), action: Str(["start", "move", "end"]), cell: Int(), first: Str(["him", "me"]) }, ["game"]) },
-    { name: "draw", description: "«ارسميلي …»: draw on your screen a simple SVG, viewBox=\"0 0 100 100\" (path, line, circle, ellipse, rect, polyline, polygon, text, g), light colours on black, under 40 shapes, no images or links. On a drawing he made with his finger: where = over completes his own (same viewBox as the picture you got), beside = a small one of yours next to it.",
-      parameters: O({ svg: Str(null, "<svg viewBox=\"0 0 100 100\">…</svg>"), where: Str(["screen", "over", "beside"]), seconds: Int() }, ["svg"]) },
+    { name: "draw", description: "«ارسميلي …»: draw on your screen a simple SVG, viewBox=\"0 0 100 100\" (path, line, circle, ellipse, rect, polyline, polygon, text, g), light colours on black, under 40 shapes, no images or links. ON OR BESIDE A DRAWING HE MADE WITH HIS FINGER («زوّديلها شمس»، «ارسميلها عينين»، «كمّليها إنتي») never write an svg: call it with add = what to add in simple English names (\"sun\", \"hat, eyes\"; empty = you choose) and where = over (on his drawing) or beside (next to it); the tablet draws it with his own pen, line by line.",
+      parameters: O({ add: Str(null, "sun / hat, eyes / door, window"), where: Str(["screen", "over", "beside"]), svg: Str(null, "<svg viewBox=\"0 0 100 100\">…</svg>"), seconds: Int() }) },
     { name: "take_photo", description: "«صوّريني» / «خدي صورة»: counts down and keeps a photo in the gallery. Say «بصّلي» and call it at once.", parameters: O({ seconds: Int() }) },
     { name: "show_screen", description: "A screen on the tablet: clock, weather, cameras (the house), me = «أنا فين؟ شايفاني؟», face = back to your face, clearing the screen.",
       parameters: O({ name: Str(["clock", "weather", "cameras", "me", "face"]) }, ["name"]) },
@@ -136,7 +136,7 @@ People: who is in front of you comes below. What you know about them is for you:
       if (a.game === "draw_with_me") return to("draw_with_me", { on: act !== "end" });
       return to("tictactoe", Object.assign({ action: act }, a.cell != null ? { cell: +a.cell } : {}, a.first ? { first: a.first } : {}));
     }
-    if (fc.name === "draw" && (a.where === "over" || a.where === "beside")) return to("ink_answer", { mode: a.where === "over" ? "extend" : "reply", svg: a.svg });
+    if (fc.name === "draw" && (a.where === "over" || a.where === "beside" || (a.add && !a.svg))) return to("ink_answer", { mode: a.where === "over" ? "extend" : "reply", add: a.add, svg: a.svg });   // (build 94: his own pen, living-pen.js)
     if (fc.name === "tv") {
       if (a.do === "cameras_on" || a.do === "cameras_off") return to("tv_cameras", { on: a.do === "cameras_on" });
       const act = a.do === "cartoon_play" ? "play" : a.do === "cartoon_pictures" ? "pictures" : "list", o = { action: act };

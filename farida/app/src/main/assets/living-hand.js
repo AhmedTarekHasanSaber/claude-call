@@ -2,7 +2,7 @@
 //   · what he drew is one thing or a few (a house, and a sun far from it): each lives its own life;
 //   · it wakes where it lies, in the last second before his 4 s; a finger that draws on in that second has the lines back as they were;
 //   · a finger on it is the thing's alone: a poke, a hold (it hangs from there and swings), a throw. Never her «silent» double tap, never the meeting's press;
-//   · her own lines over his drawing hang on it and go wherever it goes; her own little drawing wakes too;
+//   · the lines she adds to it are living-pen.js (build 94);
 //   · her eyes follow it now and then, softly; after a while it drives / walks / flies away, or goes in smoke.
 (function (W) {
   "use strict";
@@ -58,13 +58,13 @@
     const one = () => { try { if (todo.length) X.know(...todo.shift()); else if (!plan) plan = X.plan(strokes); else if (out.length < plan.length) out.push(X.born(plan[out.length].strokes, plan[out.length].what)); else ready = { key, plan, out }; } catch (e) { if (X.onErr) X.onErr(e); return end(); } if (ready) end(); else thinkT = setTimeout(one, 45); }; one();
   };
   /** they wake: [being…]; none = nothing has changed (the pen keeps the lines) */
-  X.rise = (strokes, o) => {
+  X.rise = (strokes) => {
     clearTimeout(thinkT); const r = ready && ready.key === keyOf(strokes) ? ready : null, plan = r ? r.plan : X.plan(strokes), out = []; ready = null; X.hush = true;
-    try { for (const [i, q] of plan.entries()) { const b = X.wake(q.strokes, q.what, r && r.out[i]); if (!b) break; b.what = q.what; b.hers = !!(o && o.hers); out.push(b); } } finally { X.hush = false; }
+    try { for (const [i, q] of plan.entries()) { const b = X.wake(q.strokes, q.what, r && r.out[i]); if (!b) break; b.what = q.what; out.push(b); } } finally { X.hush = false; }
     if (out.length < plan.length) { Z.all = Z.all.filter((c) => !out.includes(c)); return []; } X.paint();   // (one picture for all of them)
     // whoever is there already stays while something new is drawn: a sun, then a tree, then a car on one screen
     for (const b of alive()) if (!out.includes(b)) b.life = min(max(b.life, b.t + 28), 170); let sum = 0; for (const b of alive().reverse()) { sum += b.P.n; if (sum > 2800 && !out.includes(b)) X.bye(b); }
-    if (plan.length > 1) S.scenes++; if (!(o && o.hers)) batch = { strokes, out, was: strokes, heard: false }; return out;
+    if (plan.length > 1) S.scenes++; batch = { strokes, out, was: strokes, heard: false }; return out;
   };
   /** he draws on while they are still waking: the lines lie down again exactly as he drew them */
   X.waking = () => !!(batch && batch.out.length && !batch.out.some((b) => b.t > X.WAKE + .3 || b.held || b.gone));
@@ -80,11 +80,12 @@
   /** its lines fade where they are by now, grey puffs rise out of them, a last glitter */
   function smoke(b) { const P = b.P, n = min(80, 24 + floor(P.n / 8)); for (let i = 0; i < n; i++) { const j = floor(b.r() * P.n); X.puff(P.x[j] + (b.r() - .5) * 10, P.y[j] + (b.r() - .5) * 10, (b.r() - .5) * 30, -20 - b.r() * 50, 5 + b.r() * 8, .34 + b.r() * .26); if (i % 3 === 0) X.glint(P.x[j], P.y[j], b.r() * 360, .8); } b.out = true; b.fade = .7; S.smokes = (S.smokes || 0) + 1; }
   /** all of them. quick: something else needs the screen (a photo, a game, a sleep, the clock) */
-  X.end = (why, quick) => { if (quick) for (const p of Z.bits) p.max = min(p.max, p.t + .3); if (!Z.all.length) return false; S.ends[why || "end"] = (S.ends[why || "end"] || 0) + 1; for (const b of Z.all.slice()) X.bye(b, quick); fingers.clear(); return true; };
+  X.end = (why, quick) => { if (X.penDown) X.penDown(); if (quick) for (const p of Z.bits) p.max = min(p.max, p.t + .3); if (!Z.all.length) return false; S.ends[why || "end"] = (S.ends[why || "end"] || 0) + 1; for (const b of Z.all.slice()) X.bye(b, quick); fingers.clear(); return true; };
 
   // ================================================================ a finger on it
   const fingers = new Map(); let lifted = 0;
   X.holding = () => fingers.size > 0;
+  X.holds = (id) => fingers.has(id);   // (glass.js: a finger that holds a drawing may stay as long as it likes)
   const hers = (e) => !!(e.target && e.target.id === "face" && W.Face && Face.full && !W.FaridaAsleep);
   function hit(x, y) {
     const q = X.at(x, y, 38); if (q) return q; let best = null;
@@ -98,7 +99,7 @@
   /** somebody's finger is on it (or on what is just waking: the hold begins when it has woken) */
   const take = X.take = (id, x, y, q) => {
     q = q || hit(x, y); if (!q) return false; const b = q.b, now = performance.now(), f = { b, i: q.i, x, y, x0: x, y0: y, seen: now, l: [[x, y, now]], h: null };
-    fingers.set(id, f); f.t = setTimeout(() => grab(f), max(190, (X.WAKE - b.t) * 1000 + 30)); S.touch++; b.life = min(max(b.life, b.t + 16), 170); told(); return true;
+    fingers.set(id, f); f.t = setTimeout(() => grab(f), max(190, (X.WAKE - b.t) * 1000 + 30)); S.touch++; b.wanted = true; b.life = min(max(b.life, b.t + 16), 170); told(); return true;
   };
   X.poke = (x, y) => { if (take("poke", x, y)) { const f = fingers.get("poke"); fingers.delete("poke"); drop(f); return true; } return false; };
   /** true = this touch belongs to a living thing (living.js asks before anybody else hears of it) */
@@ -118,43 +119,6 @@
     if (!h) { if (!lost && !b.out && b.held === null) { if (b.tap && b.t > X.WAKE) try { X.snd(b, "tap", 1); b.tap(f.x, f.y, f.i); } catch (e) { if (X.onErr) X.onErr(e); } sparks(f.x, f.y, 9); glad("joy", 900); } return; }
     if (b.held !== h) return; const a = f.l[0], z = f.l[f.l.length - 1], dt = max(.012, (z[2] - a[2]) / 1000), still = performance.now() - z[2] > 90; h.vx = still ? 0 : clamp((z[0] - a[0]) / dt, -1600, 1600); h.vy = still ? 0 : clamp((z[1] - a[1]) / dt, -1600, 1600); b.held = null; X.snd(b, "free", hypot(h.vx, h.vy)); try { if (b.free) b.free(h); } catch (e) { if (X.onErr) X.onErr(e); } if (hypot(h.vx, h.vy) > 700) glad("surprised", 800);
   }
-
-  // ================================================================ her lines on his drawing
-  /** the lines of an svg that is on the page, where they are on the screen: [{pts, col, fill, w}] */
-  X.linesOf = (svg) => {
-    const out = []; if (!svg || !svg.querySelectorAll) return out;
-    for (const el of svg.querySelectorAll("path,line,circle,ellipse,rect,polyline,polygon")) {
-      let len = 0, m = null; try { len = el.getTotalLength(); m = el.getScreenCTM(); } catch (e) { continue; } if (!(len > 0) || !m || !isFinite(len)) continue; const c = W.getComputedStyle(el), k = Math.sqrt(abs(m.a * m.d - m.b * m.c)) || 1, none = (v) => !v || v === "none" || v === "transparent" || /^rgba\(.*, 0\)$/.test(v), st = none(c.stroke) ? "" : c.stroke, fi = none(c.fill) ? "" : c.fill, n = clamp(ceil(len * k / 6), 2, 400), step = len * k / n; if (!st && !fi) continue;
-      let l = [], was = null; const put = () => { if (l.length > 1) out.push({ pts: l, col: st || fi, fill: fi, w: clamp((parseFloat(c.strokeWidth) || 1) * k, 2.5, 14), h0: 0, by: "her" }); l = []; };
-      for (let i = 0; i <= n; i++) { const p = el.getPointAtLength(len * i / n), x = m.a * p.x + m.c * p.y + m.e, y = m.b * p.x + m.d * p.y + m.f; if (was && hypot(x - was[0], y - was[1]) > step * 2.5 + 2) put(); was = [x, y]; l.push(was); if (out.length > 60) return out; } put();
-    }
-    return out;
-  };
-  /** they hang on what they were drawn on: each on the pieces of his lines nearest to it, turned and moved as those are */
-  const hang = (b, p) => {   // the 30 pieces of his lines nearest to a line of hers carry it
-    const P = b.P, few = p.filter((_, i) => i % max(1, floor(p.length / 10)) === 0), on = [], D = []; for (const hid of [false, true]) { if (on.length) break;
-      for (let i = 0; i < P.n; i++) { if (!hid && P.hide[P.sid[i]]) continue; let m = 1e12; for (const q of few) { const dx = P.x0[i] - q[0], dy = P.y0[i] - q[1], d = dx * dx + dy * dy; if (d < m) m = d; } let k = min(on.length, 29); if (on.length > 29 && m >= D[29]) continue; for (; k > 0 && D[k - 1] > m; k--) { D[k] = D[k - 1]; on[k] = on[k - 1]; } D[k] = m; on[k] = i; } }
-    const wt = D.map((d) => 1 / (Math.sqrt(d) + 12)); let W0 = 0, mx = 0, my = 0; on.forEach((i, k) => { W0 += wt[k]; mx += wt[k] * P.x0[i]; my += wt[k] * P.y0[i]; }); return { on, wt, W0, mx: mx / W0, my: my / W0, near: D[0] };
-  };
-  X.add = (lines) => {
-    const to = X.latest(); if (!to.length || !lines.length) return 0; let at = 0;
-    for (const s of lines) {
-      const p = s.pts; let best = null, h = null; for (const b of to) { const q = hang(b, p); if (!h || q.near < h.near) { h = q; best = b; } }
-      (best.more = best.more || []).push({ p, on: h.on, wt: h.wt, W0: h.W0, mx: h.mx, my: h.my, x: new Float32Array(p.length), y: new Float32Array(p.length), col: s.col, fill: s.fill, w: s.w, wait: at, long: clamp(lenOf(p) / 420, .22, 1.1), g: 0 }); at += clamp(lenOf(p) / 420, .22, 1.1) * .8;
-      best.life = max(best.life, best.t + 20);
-    }
-    return at;
-  };
-  X.hung = (b, dt) => {
-    for (const o of b.more) {
-      if (o.wait > 0) { o.wait -= dt; continue; } o.g = min(1, o.g + dt / o.long); const P = b.P, m = b.m || 1; let cx = 0, cy = 0; o.on.forEach((i, k) => { cx += o.wt[k] * P.x[i]; cy += o.wt[k] * P.y[i]; }); cx /= o.W0; cy /= o.W0; let a = 0, c = 0; o.on.forEach((i, k) => { const rx = (P.x0[i] - o.mx) * m, ry = P.y0[i] - o.my, x = P.x[i] - cx, y = P.y[i] - cy; a += o.wt[k] * (rx * x + ry * y); c += o.wt[k] * (rx * y - ry * x); });
-      const an = hypot(a, c) > 1e-6 ? atan2(c, a) : 0, z = cos(an), s = sin(an); for (let i = 0; i < o.p.length; i++) { const dx = (o.p[i][0] - o.mx) * m, dy = o.p[i][1] - o.my; o.x[i] = cx + z * dx - s * dy; o.y[i] = cy + s * dx + z * dy; }
-    }
-  };
-  X.hungPaint = (q, b) => {
-    q.lineCap = q.lineJoin = "round"; for (const o of b.more) { if (o.wait > 0) continue; const n = max(2, ceil(o.g * o.p.length)); q.beginPath(); q.moveTo(o.x[0], o.y[0]); for (let i = 1; i < n; i++) q.lineTo(o.x[i], o.y[i]); if (o.fill && o.g >= 1) { o.f = min(1, (o.f || 0) + .06); q.globalAlpha = b.alpha * .85 * o.f; q.fillStyle = o.fill; q.fill(); } q.globalAlpha = b.alpha * .2; q.strokeStyle = o.col; q.lineWidth = o.w * 3; q.stroke(); q.globalAlpha = b.alpha; q.lineWidth = o.w; q.stroke(); }
-    q.globalAlpha = 1;
-  };
 
   // ================================================================ she says what it is
   const flat = (t) => String(t || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^\u0621-\u064Aa-zA-Z ]/g, " ").replace(/\s+/g, " ").trim();
@@ -177,8 +141,8 @@
     X.turn(b, { id, fam: n.fam, p: 1, name: 1, ar: n.ar, f: n.f }); return id;
   };
   X.turn = (b, what) => {
-    const w = X.where(b), P = b.P, dx = clamp(w.x, P.wd * .5 + 10, max(P.wd * .5 + 10, Z.w - P.wd * .5 - 10)) - P.cx, dy = clamp(w.y, P.ht * .5 + 10, max(P.ht * .5 + 10, Z.floor - P.ht * .5)) - P.cy, st = b.strokes.filter((s) => s.by !== "her" || b.hers).map((s) => Object.assign({}, s, { pts: s.pts.map((p) => [p[0] + dx, p[1] + dy]) })), c = X.born(st, what); if (!c) return null;
-    c.what = what; c.hers = b.hers; c.t = X.WAKE * .4; c.life = max(X.LIFE, b.life - b.t); const i = Z.all.indexOf(b); if (i < 0) return null; Z.all[i] = c; if (batch) batch.out = batch.out.map((q) => (q === b ? c : q)); if (b.more) { c.more = b.more; for (const o of c.more) { o.p = o.p.map((p) => [p[0] + dx, p[1] + dy]); Object.assign(o, hang(c, o.p)); } } for (const f of fingers.values()) if (f.b === b) { f.h = null; f.b = c; } S.turned++; for (let k = 0; k < 26; k++) { const j = floor(c.r() * P.n); X.glint(P.x[j], P.y[j], c.r() * 360, 1.6); } return c;
+    const w = X.where(b), P = b.P, dx = clamp(w.x, P.wd * .5 + 10, max(P.wd * .5 + 10, Z.w - P.wd * .5 - 10)) - P.cx, dy = clamp(w.y, P.ht * .5 + 10, max(P.ht * .5 + 10, Z.floor - P.ht * .5)) - P.cy, st = b.strokes.map((s) => Object.assign({}, s, { pts: s.pts.map((p) => [p[0] + dx, p[1] + dy]) })), c = X.born(st, what); if (!c) return null;
+    c.what = what; c.hers = b.hers; c.t = X.WAKE * .4; c.life = max(X.LIFE, b.life - b.t); const i = Z.all.indexOf(b); if (i < 0) return null; Z.all[i] = c; if (batch) batch.out = batch.out.map((q) => (q === b ? c : q)); if (b.more && X.moreTo) X.moreTo(b, c, dx, dy); for (const f of fingers.values()) if (f.b === b) { f.h = null; f.b = c; } S.turned++; for (let k = 0; k < 26; k++) { const j = floor(c.r() * P.n); X.glint(P.x[j], P.y[j], c.r() * 360, 1.6); } return c;
   };
 
   // ================================================================ every frame: her eyes, and who else needs the screen
@@ -190,15 +154,16 @@
   } catch (e) {} return ""; };
   X.busyWith = busy;
   X.tick = (dt) => {
-    fr++; ft += dt; if (ft > 2) { S.fps = round(fr / ft); fr = ft = 0; }
+    fr++; ft += dt; if (ft > 2) { S.fps = round(fr / ft); fr = ft = 0; } if (X.jobs) X.jobs();
     guard -= dt; if (guard < 0) { guard = .4; const w = busy(); if (w) { X.end(w, true); return; } const now = performance.now(); for (const [id, f] of fingers) if (now - f.seen > 30000) { fingers.delete(id); drop(f, true); } }   // (a toy that leans on the glass, a lift that was lost: no hold for ever)
     { let e = null; try { e = W.Face && Face.eyes && Face.eyes(); } catch (x) {} for (const b of Z.all) { let on = false; if (e) { const w = X.where(b); for (const o of e) if (w.r > o.x - o.a && w.l < o.x + o.a && w.b > o.y - o.b && w.t < o.y + o.b) on = true; } b.dark = clamp((b.dark || 0) + (on ? dt : -dt) * 5, 0, 1); } }
-    look -= dt; if (look > 0 || !W.Face || !Face.look) return; const l = alive(); if (!l.length) { look = 1; return; }
+    look -= dt; const pen = X.tip && X.tip(); if (pen && !fingers.size) { on = 0; if (look > .16) look = 0; if (look <= 0) { look = .16; try { Face.look(clamp((pen.x / Z.w) * 2 - 1, -.85, .85), clamp((pen.y / Z.h) * 2 - 1, -.7, .7), 500); } catch (e) {} } return; }   // (she looks at what she draws)
+    if (look > 0 || !W.Face || !Face.look) return; const l = alive(); if (!l.length) { look = 1; return; }
     // a look at it, then back to whoever is in front of her: never a chase
     if (on) { on = 0; look = 1.7 + Math.random() * 2; return; } let b = null; for (const f of fingers.values()) b = f.b; b = b || l[l.length - 1]; const w = X.where(b); on = 1; look = fingers.size ? .7 : 1.5; try { Face.look(clamp((w.x / Z.w) * 2 - 1, -.85, .85), clamp((w.y / Z.h) * 2 - 1, -.7, .7), 1300); } catch (e) {}
   };
   /** woken . touches . lines given back . renamed . frames a second . a frame's work in tenths of a ms . slow */
   X.hb = () => [S.n, S.touch, S.back, S.turned, S.fps, round(S.ms * 10), S.slow].join(".");
   try { if (W.FaridaPlug && FaridaPlug.on) FaridaPlug.on("pause", () => X.end("pause", true)); } catch (e) {}
-  if (D) D.addEventListener("visibilitychange", () => { if (!D.hidden) return; for (const b of Z.all) b.gone = true; for (const f of fingers.values()) clearTimeout(f.t); Z.all = []; Z.bits = []; fingers.clear(); clearTimeout(thinkT); batch = ready = null; });
+  if (D) D.addEventListener("visibilitychange", () => { if (!D.hidden) return; for (const b of Z.all) b.gone = true; for (const f of fingers.values()) clearTimeout(f.t); Z.all = []; Z.bits = []; fingers.clear(); clearTimeout(thinkT); batch = ready = null; if (X.penDown) X.penDown(); });
 })(typeof window !== "undefined" ? window : globalThis);

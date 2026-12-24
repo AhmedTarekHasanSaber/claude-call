@@ -16,7 +16,7 @@
     const l = [], M = W.FaridaMovesSay, all = (r) => { if (r) for (const f of ["v", "n", "t", "c"]) twice(r[f], SAY[0]); };
     if (M && M.one) { for (let k = 0; k < M.T.length; k++) l.push(["move " + k, () => all(M.one(k))]); l.push(["today's", () => { const old = new Set(M.T.map((x, k) => M.one(k))); for (const r of M.rules()) if (!old.has(r)) all(r); }]); }
     const of = [["looks", (t) => W.FaridaLooks.of(t, "", true, false)], ["hersay", (t) => M.hersay(t)], ["songs", (t) => W.FaridaSongs.asked(t)], ["meet", (t) => W.FaridaMeet.asked(t)], ["quiet", (t) => W.FaridaSure.quiet(t, false)],
-      ["call", (t) => W.FaridaSure.callOut(t)], ["voice", (t) => W.FaridaSure.voice(t)], ["sure", (t) => !W.FaridaSure.asking() && W.FaridaSure.of(t)], ["album", (t) => W.FaridaAlbum.asked(t)], ["apps", (t) => W.FaridaApps.other(t)], ["pals", (t) => W.FaridaPals.agreed(t)]];
+      ["call", (t) => W.FaridaSure.callOut(t)], ["voice", (t) => W.FaridaSure.voice(t)], ["sure", (t) => !W.FaridaSure.asking() && W.FaridaSure.of(t)], ["album", (t) => W.FaridaAlbum.asked(t)], ["apps", (t) => W.FaridaApps.other(t)], ["pals", (t) => W.FaridaPals.agreed(t)], ["draw", (t) => W.FaridaAdds.asked(t, { there: true })], ["things", (t) => W.FaridaAdds.hits(t)]];   // (build 94: what she can draw by its name: 105 names, a table made at its first use)
     for (const t of SAY) for (const [n, f] of of) l.push([n, () => f(t)], [n, () => f(t)]);
     return l;
   }

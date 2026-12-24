@@ -54,6 +54,7 @@ function java(LINE) {
 async function open(b, line, query) {
   const page = await b.newPage({ viewport: { width: 1280, height: 800 } }), errs = [];
   page.on('pageerror', (e) => errs.push('pageerror: ' + e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/502|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
+  await page.addInitScript(() => { const o = Storage.prototype.setItem; window.__wrote = []; Storage.prototype.setItem = function (k, v) { if (k === 'facesPics') __wrote.push([window.Faces && Faces.S && Faces.S.pics, v]); return o.call(this, k, v); }; });   // (what was written, and where the check was then: on a busy machine it is over before the row looks)
   await page.addInitScript(java, line); await page.addInitScript(require('./fake_live.js'));
   const js = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
   await page.route('https://farida.app/**', async (route) => {
@@ -84,7 +85,7 @@ const parts = {
     });
     check(r.st === 'on' && r.ort === 'line' && r.page === 0 && !r.inPage && !r.models && r.n.join() === '1,1,4' && r.same >= .363 && r.loads === 'yunet.onnx,sface.onnx' && !r.guard, 'the models over their own line: the same faces, none of it in the page: ' + JSON.stringify(r));
     check(r.spot === '12/3/96' && /run oww-emb.onnx f32/.test(r.kinds) && /run yunet.onnx u8(,|$)/.test(r.kinds) && /run sface.onnx u8(,|$)/.test(r.kinds), "her name's sounds too: " + r.spot + ' ' + r.kinds);
-    const guard = await page.evaluate(() => [Faces.S.pics, localStorage.getItem('facesPics')]); check(/^(wait|now|checking)$/.test(guard[0]) && /"n":1/.test(guard[1] || ''), 'the check of the pictures is written down first: ' + guard.join(' '));
+    await page.waitForFunction(() => __wrote.length > 0, null, { timeout: 30000 }).catch(() => {}); const guard = await page.evaluate(() => __wrote); check(/^(wait|now|checking)$/.test((guard[0] || [])[0]) && /"n":1/.test((guard[0] || [])[1] || ''), 'the check of the pictures is written down first: ' + JSON.stringify(guard));
     await page.waitForFunction(() => Faces.S.pics === 'yes' && Faces.S.grab.pic[0] > 0, null, { timeout: 30000 }).catch(() => {});
     const c0 = await page.evaluate(() => Faces.S.checks); await page.waitForTimeout(2500);
     check(await page.evaluate(() => localStorage.getItem('facesPics') === null), 'and rubbed out once it came back');

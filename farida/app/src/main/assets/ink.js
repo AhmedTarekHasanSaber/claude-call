@@ -17,17 +17,18 @@
 // words (she says what it is), a drawing of her own beside his (ink_answer reply), or more lines ON his drawing that take
 // it further (ink_answer extend: her SVG in the same coordinates as the picture she got); then all of it goes in smoke.
 // Heartbeat `ink` = strokes.drawings.sent.talks-opened.smokes.extended.replied.
+// Build 94: what she adds is drawn by HIS pen, on his drawing or beside it, never a ready picture (living-add.js, living-pen.js; below: «she goes on with his drawing»).
 // Build 90 (he said Dec 24: «لما حد يرسملها حاجه عالشاشه تخدها تحركها كانها حيه … الرسمه نفسها تبقي كان اتطبق عليها قوانين الفيزيا»): the drawing wakes
 // (living.js, living-ways.js, living-more.js, living-hand.js; what.js says what it is). It stretches in the last second of the 4 (a finger that draws on in
 // that second has the lines back), lives by itself while she answers it, and goes when its time is over: it drives / walks / flies away, or goes in smoke.
-// Her lines on it hang on it; her own drawing beside it wakes too. A heart, a star, a circle in one line (her old games) live as well, with no talk about it.
+// A heart, a star, a circle in one line (her old games) live as well, with no talk about it.
 (function () {
   "use strict";
   const NAT = window.FaridaNative || null;
   const I = window.Ink = { strokes: 0, drawings: 0, sent: 0, opened: 0, smokes: 0, extended: 0, replied: 0, last: null, frame: null, herUntil: 0, DONE_MS: 4000, log: [] };
   const note = (line) => { const s = new Date().toISOString().slice(11, 19) + " " + line; I.log.push(s); if (I.log.length > 40) I.log.shift(); try { NAT && NAT.log && NAT.log("ink: " + line); } catch (e) {} };
   const liveNow = () => (window.Talk && Talk.S && Talk.S.live && !Talk.S.live.closed ? Talk.S.live : null);
-  let cv = null, g = null, W = 0, H = 0, dpr = 1, fx = null, fg = null, parts = [], loopOn = false, her = null, hue = Math.random() * 360;
+  let cv = null, g = null, W = 0, H = 0, dpr = 1, fx = null, fg = null, parts = [], loopOn = false, hue = Math.random() * 360;
   let strokes = [], cur = null, fingers = new Map(), doneT = 0, sm = null, waitT = 0, riseT = 0, thinkT = 0, woke = null, sent = false;
   const living = () => (window.FaridaLiving && FaridaLiving.rise && FaridaLiving.settle ? FaridaLiving : null);
   I.woken = 0;
@@ -50,7 +51,7 @@
     redraw();
   }
   const colour = () => { try { const c = window.Face && Face.color; if (c && c.length === 3) return "rgb(" + c.map((v) => Math.round(v)).join(",") + ")"; } catch (e) {} return "#3cf2e6"; };
-  const width = () => Math.max(4, Math.min(W, H) / 110);
+  const width = () => Math.max(4, Math.min(W || innerWidth, H || innerHeight) / 110);   // (asked for by its name before any finger has drawn: her lines are as wide all the same)
   // 24.32: the rainbow: each piece of line gets the hue of how far along the line it is; three passes: a wide soft glow,
   // the colour, a thin white core (no canvas shadow: it is slow on her tablet)
   const hueAt = (s, i) => (s.h0 + s.d[i] * .55) % 360;
@@ -85,7 +86,7 @@
   /** he really draws: what waited waits no more, and what was just waking lies down again as he drew it (not once she has been told of it: then it lives, and this is another drawing) */
   function begin() {
     if (sm) { sm = null; g.clearRect(0, 0, W, H); redraw(); }   // the last drawing is still going in smoke: the new one matters more (till build 90 the line drawn then was lost)
-    clearTimeout(doneT); clearTimeout(riseT); clearTimeout(thinkT); if (living()) living().think(null);
+    clearTimeout(doneT); clearTimeout(riseT); clearTimeout(thinkT); clearTimeout(planT); if (!sent) plan = null; if (living()) living().think(null);
     if (woke && !sent) { let back = null; try { back = living() && living().settle(); } catch (x) {} if (back) { strokes = woke.concat(strokes); redraw(); } } woke = null;
   }
   /** a wait that a finger on the glass only puts off */
@@ -178,13 +179,14 @@
   }
   const his0 = () => (real() ? strokes : strokes.filter((s) => s.shape));
   /** it wakes: from here on his lines are living.js's (the pen's canvas is empty again). Nothing of it woke = as it was: it waits for her answer and goes in smoke */
-  function rise() {
-    const L = living(); if (!L || !strokes.length || drawing() || fingers.size || !canInk()) return; woke = null; sent = false;
+  function rise(asked) {
+    const L = living(); if (!L || !strokes.length || drawing() || fingers.size || !canInk()) return; woke = null; sent = false; plan = null;
     try { if (L.busyWith && L.busyWith()) return; } catch (e) {}   // (her posters, a show of hers … have the screen)
     const his = his0(); if (!his.length) return;
     L.spark = spark; if (!L.onErr) L.onErr = (e) => { try { FaridaDiag.add("living", e); } catch (x) {} };
     let out = []; try { out = L.rise(his); } catch (e) { L.onErr(e); } if (!out.length) return;
     woke = strokes; strokes = []; I.woken++; redraw(); note("awake: " + out.map((b) => b.id + (b.what ? " " + Math.round(b.what.p * 100) + "%" : "") + " > " + b.way).join(", "));
+    clearTimeout(planT); if (!asked) planT = setTimeout(prepare, 320);   // (in the quiet second while it stretches: what she could add to it)
   }
 
   // ================= glitter: little four-point stars that fly, fall a bit, twinkle and fade (added light, no sound)
@@ -213,7 +215,6 @@
       if (!sm && Math.random() < .3) {
         const all = strokes.filter((s) => s.pts.length > 1);
         if (all.length) { const s = all[Math.floor(Math.random() * all.length)], i = Math.floor(Math.random() * s.pts.length); parts.push({ x: s.pts[i][0], y: s.pts[i][1], vx: 0, vy: -8, h: hueAt(s, i), r: 1.4 + Math.random() * 2.2, life: 0, max: .7 + Math.random() * .6, tw: Math.random() * 6 }); }
-        else if (her && her.rect) { const r = her.rect; parts.push({ x: r.left + Math.random() * r.width, y: r.top + Math.random() * r.height, vx: 0, vy: -8, h: Math.random() * 360, r: 1.2 + Math.random() * 2, life: 0, max: .7, tw: 0 }); }
       }
       for (const p of parts) {
         p.life += dt; p.vy += 60 * dt; p.vx *= .985; p.x += p.vx * dt; p.y += p.vy * dt;
@@ -222,7 +223,7 @@
       }
       parts = parts.filter((p) => p.life < p.max);
       fg.globalAlpha = 1; fg.globalCompositeOperation = "source-over";
-      if (parts.length || strokes.length || drawing() || her) requestAnimationFrame(frame);
+      if (parts.length || strokes.length || drawing()) requestAnimationFrame(frame);
       else { loopOn = false; fg.clearRect(0, 0, W, H); }
     };
     requestAnimationFrame(frame);
@@ -247,24 +248,29 @@
     const u = c.toDataURL("image/jpeg", .7);
     return u.slice(u.indexOf(",") + 1);
   }
-  // 24.32: she answers in ONE of three ways (she changes between them from one drawing to the next)
   /** build 90: it is alive in front of him while she talks of it. What the tablet takes it for goes with it only when it is sure (92 times of 100 it is right), and never as a fact: her own
    *  eyes have the picture. «شخبطة» is no word for a child's drawing */
   const DUMB = { scribble: 1, line: 1, writing: 1, person: 1, pig: 1, thing: 1 };
   const awake = () => { if (!woke || !living()) return ""; const w = living().told(); if (!w.length) return ""; const sure = w.every((o) => o.ar && o.p > .82 && o.name > .5 && !DUMB[o.id]);
-    return "، وصحيت: بقت حية على شاشتك وبتتحرك لوحدها قدامه دلوقتي، ويقدر يمسكها بصباعه ويهزها ويرميها" + (sure ? "، والتابلت فاكرها " + w.map((o) => o.ar).join(" و") + " (بصّي إنتي في الصورة وقولي اللي شايفاه)" : ""); };
-  const ask = () => "(ده اللي رسمه بصباعه على شاشتك دلوقتي، الرسمة خلصت" + awake() + ". اتفاعلي معاها بطريقة واحدة من التلاتة دول، ونوّعي من رسمة للتانية: " +
-    "١) قوليله هي إيه وعلّقي عليها" + (awake() ? " وعلى اللي بتعمله" : "") + " بكلمتين حلوين بالمصري وبوشك. " +
-    "٢) ارسميله رسمة صغيرة ترد على رسمته: نادي draw بـ where beside وsvg (viewBox 0 0 100 100). " +
-    "٣) كمّلي على رسمته نفسها وطوّريها (زوّدي حاجات عليها): نادي draw بـ where over وsvg بالـ viewBox ده بالظبط: 0 0 " +
-    (I.frame ? I.frame.cw + " " + I.frame.ch : "512 512") + " (نفس إحداثيات الصورة اللي وصلتك، فخطوطك تقع على رسمته). " +
-    "خطوط ملوّنة بس، من غير خلفية. وبعدها قوليله كلمة صغيرة. افتكري إنه رسم ده.)";
+    return "، وصحيت: بقت حية وبتتحرك لوحدها قدامه" + (sure ? "، والتابلت فاكرها " + w.map((o) => o.ar).join(" و") + " (بصّي إنتي وقولي اللي شايفاه)" : ""); };
+  /** the drawing and what she does with it, for her voice: it only talks (what the tablet draws is in it as a fact), and the facts are followed by words as if he said them. Measured at Google Dec 24 on
+   *  130 drawings with their asks: told in brackets alone what to say («قوليله رسم إيه…») her turn came back empty 5 times of 14, or she drew it all once more herself; with a small question of his after
+   *  the brackets she answered 25 of 26, each time what he drew and what she adds to it. What he may ask next is a note of its own */
+  const ask = () => "(دي رسمة رسمها بصباعه على شاشتك دلوقتي" + awake() + "." + (added ? " وإنتي بتزوّدي عليها دلوقتي بنفس قلمه: " + added + ". الرسم شغال لوحده خلاص، فماتناديش أي أداة." : "") + " افتكري إنه رسم ده.)\n\n" +
+    (added ? "يا فريدة، بصي رسمت إيه! هي إيه الرسمة دي، وزوّدتيلي عليها إيه؟" : "يا فريدة، بصي رسمت إيه! هي إيه الرسمة دي، وإيه رأيك فيها؟");
+  const NEXT = "(لو طلب دلوقتي تكمّلي رسمته أو تزوّدي حاجة عليها: نادي draw بـ add = أسامي الحاجات بالإنجليزي، وwhere over = عليها أو beside = جنبها.)";
   function remember() {
-    try { if (window.MindCore && Talk.S && Talk.S.tr) MindCore.addLine(Talk.S.tr, "he", "(رسم بصباعه على شاشتها رسمة، الصورة وصلتها)", Date.now()); } catch (e) {}
+    try { if (window.MindCore && Talk.S && Talk.S.tr) MindCore.addLine(Talk.S.tr, "he", "(رسم بصباعه على شاشتها رسمة، الصورة وصلتها" + (added ? "، وهي كمّلتها بنفس قلمه: " + added : "") + ")", Date.now()); } catch (e) {}
   }
+  const AGAIN = ["يا فريدة، بصي على رسمتي! إيه رأيك فيها؟"];   // (her turn came back empty: talk.js blank)
   function sendTo(live, b64) {
     if (!live || !live.sendImage || !live.sendImage(b64, "image/jpeg")) return false;
-    try { live.sayWhenFree(ask(), "ink"); } catch (e) {}
+    try { live.sayWhenFree(ask(), "ink", { again: AGAIN }); } catch (e) {}
+    return told(b64);
+  }
+  /** she has it (or it is on its way in her talk's queue): what she may be asked next is known to her silently, just before his next words (talk.js takeNotes) */
+  function told(b64) {
+    try { Talk.S.notes.ink = NEXT; } catch (e) {}
     try { Talk.S.lastAct = Date.now(); } catch (e) {}
     I.sent++; remember(); note("drawing → her (" + Math.round(b64.length / 1024) + " KB, " + (woke || strokes).length + " strokes)");
     return true;
@@ -286,17 +292,19 @@
     I.drawings++;
     const n = his.length, b64 = picture(his);
     I.last = { at: Date.now(), strokes: n, kb: Math.round(b64.length / 1024) };
+    clearTimeout(planT); { const p = plan; plan = null; added = p ? goOn(p) : ""; how = p ? (added ? p.k : "talk") : how; }
     try { window.Face && Face.set("curious", 1400); } catch (e) {}
     const live = liveNow();
     if (live && live.ready) { I.last.how = "talk"; if (sendTo(live, b64)) { waitAnswer(); return; } }
-    // no talk: open one, like a tap (not when silent / asleep / out of minutes: open() says no)
-    let asked = false;
-    try { if (window.Talk && Talk.S && Talk.S.state === "idle" && Talk.open) { Talk.open(null, "(رسملك حاجة بصباعه على شاشتك وهتوصلك صورتها حالاً. استني الصورة وبعدين علّقي)", "ink"); asked = true; } else asked = !!(window.Talk && Talk.S && Talk.S.state === "opening"); } catch (e) {}   // (he called her while he was drawing: it goes to that talk)
-    if (!asked) { I.last.how = "look"; smokeSoon(2000); return; }
+    // no talk: open one, like a tap (not when silent / asleep / out of minutes: open() says no). Build 94: the drawing itself is the first thing it is asked. Till now the talk opened with a line
+    // («رسملك حاجة … استني الصورة وبعدين علّقي»), and she never waited: she guessed at a drawing she hadn't seen, and spoke of the real one 5 to 10 s after it was drawn (ten talks of Dec 24)
+    let asked = false, mine = false;
+    try { if (window.Talk && Talk.S && Talk.S.state === "idle" && Talk.open) { Talk.open(null, { text: ask(), img: { data: b64, mime: "image/jpeg" }, again: AGAIN }, "ink"); asked = mine = true; } else asked = !!(window.Talk && Talk.S && Talk.S.state === "opening"); } catch (e) {}   // (he called her while he was drawing: it goes to that talk)
+    if (!asked) { I.last.how = "look"; if (!added && woke && adder() && I.how !== "talk") { const p = choose("both"); how = "both"; goOn(p); } smokeSoon(2000); return; }   // (nobody will say a word about it: then her pen does)
     const t0 = Date.now();
     const tryIt = () => {
       const l = liveNow(), st = window.Talk && Talk.S ? Talk.S.state : "idle";
-      if (l && l.ready) { I.opened++; I.last.how = "open"; if (sendTo(l, b64)) { waitAnswer(); return; } }
+      if (l && l.ready && (!mine || st === "open")) { I.opened++; I.last.how = "open"; if (mine ? told(b64) : sendTo(l, b64)) { waitAnswer(); return; } }
       if (Date.now() - t0 < 12000 && st !== "idle") { waitT = setTimeout(tryIt, 300); return; }
       I.last.how = st === "idle" && Date.now() - t0 < 1000 ? "look" : "no talk"; smokeSoon(st === "idle" ? 1500 : 800);   // open() said no (silent / asleep / no minutes): her look only
     };
@@ -332,7 +340,6 @@
   }
   function smoke(rects) {
     clearTimeout(doneT); clearTimeout(waitT); waiting = false;
-    if (her) { rects = (rects || []).concat(her.rect ? [her.rect] : []); const h = her; her = null; I.herUntil = 0; h.box.style.transition = "opacity .7s"; h.box.style.opacity = "0"; setTimeout(() => h.box.remove(), 800); }
     const pts = [];
     for (const s of strokes) for (let i = 0; i < s.pts.length; i += 3) pts.push(s.pts[i]);
     for (const r of rects || []) for (let i = 0; i < 80; i++) pts.push([r.left + Math.random() * r.width, r.top + Math.random() * r.height]);
@@ -365,63 +372,77 @@
   I.smoke = smoke;
   /** her own drawing (draw.js) leaves in smoke too */
   I.smokeOver = (node) => { try { const r = node && node.getBoundingClientRect(); if (r && r.width > 4) return smoke([r]); } catch (e) {} return false; };
-  I.clear = () => { clearTimeout(doneT); clearTimeout(waitT); clearTimeout(riseT); clearTimeout(thinkT); strokes = []; others.clear(); cur = woke = null; sent = false; if (living()) living().end("clear", true); redraw(); };
+  I.clear = () => { clearTimeout(doneT); clearTimeout(waitT); clearTimeout(riseT); clearTimeout(thinkT); clearTimeout(planT); strokes = []; others.clear(); cur = woke = plan = null; sent = false; if (living()) { living().end("clear", true); if (living().penDown) living().penDown(); } redraw(); };
+  I.lines = () => strokes.length + (drawing() ? 1 : 0);   // how many lines this drawing has by now
   I.busy = () => !!(drawing() || strokes.length || sm || (living() && living().holding()));
   I.hb = () => [I.strokes, I.drawings, I.sent, I.opened, I.smokes, I.extended, I.replied].join(".");
 
-  // ================= 24.32: her answer drawn on the screen: more lines ON his drawing (extend), or her own beside it (reply)
+  // ================= build 94: she goes on with his drawing in his own pen (he said Dec 24: «لما حد يرسم و تحبي تكملي رسمته يبقي بنفس الخطوط مش تجيبي رسمه online»).
+  // living-add.js knows what suits it and where, living-pen.js draws it and makes it live. It is looked at in the quiet second while it wakes; she begins the moment he is done,
+  // and her voice is told what she is drawing, so that it only talks about it. No svg of a language model lies over his drawing any more: those were icons out of its memory
+  let plan = null, how = "", planT = 0, added = "";
+  const adder = () => { const L = living(); return window.FaridaAdds && FaridaAdds.plan && L && L.add && L.grow && L.boxes ? FaridaAdds : null; };
+  /** the thing of his that she goes on with: the biggest of the last drawing that is still here */
+  const mainOne = () => (living() ? living().latest().sort((a, b) => b.P.D - a.P.D)[0] : null) || null;
+  /** this time: something on it, something on it and beside it, something beside it, or only words. Never the same way twice running */
+  const HOWS = [["on", 3], ["both", 3], ["by", 2], ["talk", 2]];
+  const nextHow = () => { const l = HOWS.filter(([k]) => k !== how); let r = Math.random() * l.reduce((a, [, w]) => a + w, 0); for (const [k, w] of l) { r -= w; if (r < 0) return k; } return l[0][0]; };
+  const full = () => living().world.all.filter((q) => !q.leave && !q.gone && !q.out).length >= living().MAX;
+  function choose(k) {
+    const A = adder(), b = mainOne(); if (!A || !b) return null; if (k === "talk") return { k, b, on: [], by: [] };
+    const p = A.plan(b, { on: k === "by" ? 0 : k === "both" ? 1 : 2, by: k === "on" || full() ? 0 : 1, here: living().world.all.map((q) => q.id), boxes: living().boxes(b), ground: A.ground(b) }); return { k, b, on: p.on, by: p.by };
+  }
+  function prepare() {
+    plan = null; if (!woke || sent || !real(woke)) return; try { plan = choose(I.how || nextHow()); if (plan && plan.on.length) living().wait(plan.b, 2.5); } catch (e) { const L = living(); if (L && L.onErr) L.onErr(e); }
+  }
+  /** her pen begins → what she is drawing, in words («باب وشباكين، وجنبها شمس»), "" = nothing */
+  function goOn(p) {
+    const L = living(), A = adder(); if (!L || !A || !p) return ""; const on = p.b && !p.b.gone && !p.b.out && !p.b.leave ? p.on : [], by = p.by;
+    if (on.length) { hue = L.add(p.b, on, { hue }).hue; I.extended++; } if (by.length) { hue = L.grow(by, { hue, w: p.b ? p.b.w : width() }).hue; I.replied++; }
+    if (!on.length && !by.length) return ""; const ms = L.penLeft() * 1000; I.herUntil = Date.now() + ms + 2500; note("she goes on: " + on.map((q) => q.k).concat(by.map((q) => "+" + q.k)).join(" ") + " (" + (ms / 1000).toFixed(1) + " s)");
+    L.spark = spark; el(); setTimeout(() => { try { if (Date.now() - I.herUntil < 0 && !(L.busyWith && L.busyWith())) Face.set("happy", 1500); } catch (e) {} }, ms + 150); return A.told({ on, by });
+  }
+  /** what she has no doodle of, as her voice wrote it: its lines only, by the same pen, beside his drawing */
+  function fromSvg(b, svg, name) {
+    const L = living(), A = adder(), s = window.Draw && Draw.sanitize ? Draw.sanitize(svg) : { error: "none" }; if (s.error) return null; if (s.el.querySelector("text")) return { words: true };   // (his name in letters: that is no line drawing, draw.js shows it as it is)
+    const D = b ? b.P.D : 420, q = A.room("gift", Math.max(120, Math.min(240, D * .8)), L.boxes(b), A.ground(b)), x = q ? q.box : { l: W / 2 - 110, t: H / 2 - 110, r: W / 2 + 110, b: H / 2 + 110 }, box = document.createElement("div"); box.id = "inkher";
+    Object.assign(box.style, { left: x.l + "px", top: x.t + "px", width: x.r - x.l + "px", height: x.b - x.t + "px" }); box.appendChild(s.el); document.body.appendChild(box); let l = []; try { l = L.linesOf(s.el); } finally { box.remove(); } if (!l.length) return null;
+    l = l.map((o) => ({ p: A.hand(o.p, .7) })); const w = L.know(l.map((o) => ({ pts: o.p }))), sure = w && w.p > .6;
+    return { b, on: [], by: [{ k: "svg", id: sure ? w.id : "thing", fam: sure ? w.fam : "jelly", ar: name || "اللي طلبه", f: "", lines: l }] };
+  }
+  /** he asks for it («زوّدي شمس», «كمّليها إنتي», «ارسميلها عينين»): draw's add, on his drawing or beside it */
   function answer(a) {
-    a = a || {};
-    if (!window.Draw || !Draw.sanitize || !Draw.animate) return { result: "الرسم مش جاهز دلوقتي" };
-    let mode = a.mode === "extend" && I.frame ? "extend" : "reply"; const L = living(), lives = L && L.latest().length;
-    const s = Draw.sanitize(a.svg);
-    if (s.error) return { result: "الرسمة مااترسمتش (" + s.error + "). جرّبي svg أبسط." };
-    el();
-    if (her) { her.box.remove(); her = null; }
-    const box = document.createElement("div"); box.id = "inkher"; box.setAttribute("data-mode", mode);
-    let x, y, w, h;
-    if (mode === "extend") {
-      const f = I.frame; x = f.x0; y = f.y0; w = f.cw / f.k; h = f.ch / f.k;
-      s.el.setAttribute("viewBox", "0 0 " + f.cw + " " + f.ch); s.el.setAttribute("preserveAspectRatio", "none");
-    } else {   // beside his drawing, on the emptier side; no drawing now: the middle
-      const f = strokes.length || lives ? I.frame : null, m = W * .03;
-      const roomR = f ? W - (f.x0 + f.bw) - 2 * m : W, roomL = f ? f.x0 - 2 * m : 0, right = roomR >= roomL;
-      w = Math.max(160, Math.min(f ? Math.max(roomR, roomL) : W * .42, H * .6, W * .38)); h = w;
-      x = f ? (right ? Math.min(W - w - m, f.x0 + f.bw + m) : Math.max(m, f.x0 - w - m)) : (W - w) / 2;
-      y = Math.max(H * .05, Math.min(H - h - H * .05, (f ? f.y0 + f.bh / 2 : H / 2) - h / 2));
-    }
-    Object.assign(box.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
-    box.appendChild(s.el); document.body.appendChild(box);
-    // his drawing lives: her lines are drawn on it, wherever it is by now, and go with it
-    if (mode === "extend" && lives) {
-      let ms = 0; try { ms = L.add(L.linesOf(s.el)) * 1000; } catch (e) { L.onErr && L.onErr(e); }
-      if (ms) { box.remove(); I.extended++; I.herUntil = Date.now() + ms + 2500; note("her answer: extend, on the living one (" + s.n + " parts)"); try { window.Face && Face.set("happy", 1500); Talk.S.lastAct = Date.now(); } catch (e) {} return { result: "ok: رسمتك بتترسم فوق رسمته دلوقتي وبتتحرك معاها. قوليله كلمة صغيرة عنها." }; }
-    }
-    const t = Draw.animate(s.el);
-    her = { box, mode, rect: { left: x, top: y, width: w, height: h } };
-    I.herUntil = Date.now() + t + 3500;   // drawn, then a few seconds to look at it
-    if (mode === "extend") I.extended++; else I.replied++;
-    note("her answer: " + mode + " (" + s.n + " parts)");
-    try { window.Face && Face.set("happy", 1500); } catch (e) {}
-    try { Talk.S.lastAct = Date.now(); } catch (e) {}
-    if (!waiting && !strokes.length) smokeSoon(t + 3500);   // his drawing went already: hers goes on its own
-    // drawn: it wakes too (not one with words in it: those stay to be read)
-    const wakes = !!(L && mode === "reply" && !s.texts), still = () => her && her.box === box && canInk() && !(L.busyWith && L.busyWith()), oops = (e) => { if (L.onErr) L.onErr(e); };
-    if (wakes) setTimeout(() => { if (!still()) return; let l = []; try { l = L.linesOf(s.el); } catch (e) { return oops(e); }
-      L.think(l, () => { if (!still()) return; let out = []; try { L.spark = spark; out = L.rise(l, { hers: true }); } catch (e) { oops(e); } if (!out.length) return; box.remove(); her = null; I.herUntil = Date.now() + 1500; note("hers woke: " + out.map((b) => b.id + " > " + b.way).join(", ")); }); }, t + 700);
-    loop();
-    return { result: "ok: رسمتك بتترسم " + (mode === "extend" ? "فوق رسمته" : "جنب رسمته") + " دلوقتي" + (wakes ? "، وأول ما تخلص هتصحى هي كمان وتتحرك" : "") + ". قوليله كلمة صغيرة عنها." };
+    a = a || {}; const A = adder(), L = living(); if (!A) return { result: "الرسم مش جاهز دلوقتي" };
+    if (!canInk() || (L.busyWith && L.busyWith())) return { result: "الشاشة عليها حاجة تانية دلوقتي، ماينفعش ترسمي عليها. قوليله كده بكلمة." };
+    if (strokes.length && !drawing() && !fingers.size) { clearTimeout(riseT); clearTimeout(thinkT); clearTimeout(planT); rise(true); plan = null; }   // (he has asked: what he drew is done)
+    const b = mainOne(), beside = a.mode === "reply", o = { beside, boxes: L.boxes(b), ground: A.ground(b) }, asked = String(a.add || ""), said = () => { try { return (Talk.S.cur && Talk.S.cur.words) || ""; } catch (e) { return ""; } };
+    // what he drew himself is nothing to add («كمّلي العربية»; and her voice's own «house details», «house beside», measured Dec 24): unless he wants one more of it («واحد تاني زيه»)
+    const his = L.latest().map((q) => (q.what || {}).id), twin = beside && / (?:زيها|زيه|زيهم|تاني|تانيه|كمان|another|same) /.test(" " + A.flat(said()) + " "), notHis = (l) => l.filter((k) => !A.id(k) || !his.includes(A.id(k)));
+    const all = A.find(asked); let names = twin ? all : notHis(all), p = null; const own = all.length > 0 && !names.length; if (!names.length) names = notHis(A.find(said()));
+    if (names.length) p = A.plan(b, Object.assign(o, { names })); else if (a.svg && !own) p = fromSvg(b, a.svg, asked.slice(0, 30)); else if ((!asked || own) && b) p = A.plan(b, Object.assign(o, { on: beside ? 0 : 2, by: beside ? 1 : 0 }));
+    if (p && p.words) return Draw.tool("draw", { svg: a.svg, seconds: a.seconds });
+    const can = () => { const [on, by] = A.all(); return " تعرفي ترسمي: " + (b ? on.join(", ") + ", " : "") + by.join(", ") + "."; };
+    if (!p) return { result: (asked ? "دي مش من الحاجات اللي بتعرفي ترسميها بالقلم." : "مفيش رسمة على الشاشة تكمّليها.") + can() };
+    const t = goOn(Object.assign({ b }, p)); if (!t) return { result: "مالهاش مكان على الرسمة دي، أو موجودة عليها خلاص." + can() };
+    try { Talk.S.lastAct = Date.now(); } catch (e) {} return { result: "ok: بترسميها دلوقتي قدامه بنفس قلمه: " + t + ". قوليله كلمة صغيرة عنها." };
   }
   I.answer = answer;
+  /** may her pen draw now: the screen is her face's, and nothing plays on it */
+  I.can = () => { const L = living(); return !!(adder() && canInk() && !(L.busyWith && L.busyWith())); };
+  /** something is drawn here, or alive */
+  I.there = () => !!(strokes.length || (living() && living().latest().length));
+  /** asked for by its name («ارسميلي قطة وكلب», living-ask.js): her pen draws it now → what it draws, in words, "" = it can't. put: on his drawing / beside it */
+  I.wish = (q) => {
+    if (!I.can() || !q || !q.names || (!q.names.length && !q.free)) return ""; const A = adder(), L = living();
+    if (strokes.length && !drawing() && !fingers.size) { clearTimeout(riseT); clearTimeout(thinkT); clearTimeout(planT); rise(true); plan = null; } sent = true;
+    if (q.free) return goOn(choose(q.free));   // («كمّليها إنتي»: her pen chooses)
+    const b = mainOne(), p = A.plan(q.put ? b : null, { names: q.names, how: q.how, many: true, beside: !q.put, boxes: L.boxes(b), ground: A.ground(q.put ? b : null) }); return goOn(Object.assign({ b }, p));
+  };
   try {
     window.FaridaPlug && FaridaPlug.tool({
       name: "ink_answer",
-      description: "ترسمي على الشاشة ردّ على رسمة رسمها بصباعه: mode extend = تكمّلي على رسمته نفسها وتطوّريها (svg بنفس viewBox الصورة اللي وصلتك)، " +
-        "mode reply = رسمة صغيرة منك جنب رسمته (viewBox 0 0 100 100). svg خطوط ملوّنة بس من غير خلفية. بتختفي هي ورسمته في دخان بعد شوية.",
-      parameters: { type: "OBJECT", properties: {
-        mode: { type: "STRING", enum: ["extend", "reply"], description: "extend = على رسمته، reply = رسمة منك جنبها" },
-        svg: { type: "STRING", description: "<svg viewBox=...>…</svg>: path / line / circle / ellipse / rect / polyline / polygon / text، بألوان" } },
-        required: ["mode", "svg"] }
+      description: "تكمّلي رسمة رسمها بصباعه، بنفس قلمه: mode extend = عليها، reply = جنبها. add = أسامي اللي يتزوّد (sun, door, hat…).",
+      parameters: { type: "OBJECT", properties: { mode: { type: "STRING", enum: ["extend", "reply"] }, add: { type: "STRING" }, svg: { type: "STRING" } } }
     }, answer);
   } catch (e) {}
   I.done = done;

@@ -899,8 +899,9 @@
       const id = ++S.seq, lane = msg.op === "spot" ? "snd" : "see"; msg.id = id;
       // build 76: three in a row that Java didn't answer (what she sees and her name's sound, each on its own) = the line is no good: in the page
       const bad = (why) => { if (ORT === "line" && (S.late[lane] = (S.late[lane] || 0) + 1) >= 3) lineOff(why); };
-      const t = setTimeout(() => { delete S.wait[id]; no(new Error("worker timeout")); bad("stopped answering"); alive(); }, S.askMs);
-      S.wait[id] = (m) => { clearTimeout(t); if (m.op !== "error") { S.late[lane] = 0; return ok(m); } no(new Error(m.error)); if (/^line /.test(m.error)) bad(m.error); };
+      const at = performance.now(), took = S.took[lane] || (S.took[lane] = []);   // build 94: how long the ones before took, for the line that says that it stopped
+      const t = setTimeout(() => { delete S.wait[id]; no(new Error("worker timeout")); bad("stopped answering " + msg.op + " (before: " + (took.join(" ") || "-") + " ms; " + Object.keys(S.wait).length + " wait)"); alive(); }, S.askMs);
+      S.wait[id] = (m) => { clearTimeout(t); if (m.op !== "error") { S.late[lane] = 0; took.push(Math.round(performance.now() - at)); if (took.length > 6) took.shift(); return ok(m); } no(new Error(m.error)); if (/^line /.test(m.error)) bad(m.error); };
       S.worker.postMessage(msg, transfer || []);
     });
   }
@@ -940,7 +941,7 @@
   // build 76: the camera's frame handed to the worker as a picture: reading its bytes in the page held it still too (two canvases read back, 3 to 6
   // times a second). Checked once on a real frame against the bytes the page reads itself: another picture (a black one) = the old way stays
   // grab: [times, ms, the longest] of reading a frame's bytes, of asking for its picture, of that picture coming · holdTill: no looks until then (selftest.js)
-  S.pics = "no"; S.grab = { read: [0, 0, 0], pic: [0, 0, 0], got: [0, 0, 0], diff: "" }; S.late = {}; S.lineErr = ""; S.holdTill = 0; S.askMs = 15000;
+  S.pics = "no"; S.grab = { read: [0, 0, 0], pic: [0, 0, 0], got: [0, 0, 0], diff: "" }; S.late = {}; S.took = {}; S.lineErr = ""; S.holdTill = 0; S.askMs = 15000;
   const took = (k, ms) => { const c = S.grab[k]; c[0]++; c[1] = Math.round((c[1] + ms) * 10) / 10; c[2] = Math.max(c[2], Math.round(ms)); };
   async function frameBm(src) {
     if (S.pics !== "yes" || src !== (window.Senses && Senses.video)) return null;

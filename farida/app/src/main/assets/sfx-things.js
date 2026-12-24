@@ -24,6 +24,11 @@
     cake: ["match .7", "", 0], candle: ["match .7", "", 0], fire: ["match .8", "whoof .6", 0], icecream: ["slurp .6 1.1", "slurp .7 1.3", 0], fruit: ["crunch .7", "crunch .9 1.1", 0], umbrella: ["rainroof .5 1 3000", "cloth .6 1.3 700", 0], hat: ["swish .5", "tada .6", 0], clock: ["cuckoo .55", "alarm .7", 0],
     guitar: ["guitar .8", "guitar .9 1.12", 9], cup: ["pour .6", "slurp .7", 0], windmill: ["gust .4 1 2600", "", 0], glasses: ["clink .6", "clink .7 1.2", 0], bulb: ["switch .9", "switch .9 1.2", 0], hand: ["snap .8", "clap1 .9", 0],
     scribble: ["wobble .5", "wobble .6 1.2", 0], line: ["swish .5", "boing .6 1.3", 0], writing: ["pencil .4 1.2 900", "", 0], thing: ["boing .45", "boing .6 1.15", 0] };
+  // what she draws because somebody asked for it by its name (living-add.js: its own name, «as»)
+  Object.assign(VOICE, { hen: ["hen .8", "hen .9 1.1", 7], rooster: ["rooster .7", "rooster .85 1.08", 14], chick: ["chick .8", "chick .9 1.15", 5], owl: ["owl .7", "owl .8 1.12", 10], shark: ["splash .6 .75", "splash .8 .7", 0], dolphin: ["squeak .5 1.6", "squeak .6 1.8", 7], tiger: ["roar .75 1.2", "roar .85 1.3", 12], dinosaur: ["roar .85 .62", "roar .9 .7", 12],
+    robot: ["beeps .55", "beep .7 1.2", 8], princess: ["twinkle .6", "giggle .7 1.25", 13], mermaid: ["harp .45 1.1", "bubbles .7", 11], angel: ["harp .5", "harp .6 1.2", 13], girl: ["giggle .65 1.2", "giggle .8 1.3", 12], boy: ["giggle .6 .95", "laugh .7 1.15", 12], mom: ["giggle .5", "kiss .8", 13], dad: ["laugh .5 .9", "laugh .6", 13],
+    santa: ["jingle .7", "laugh .8 .78", 11], xmastree: ["jingle .55 1.2", "chimes .6 1.1", 13], crown: ["tada .5 1.1", "twinkle .7", 0], pizza: ["crunch .5", "crunch .8", 0], watermelon: ["slurp .5", "slurp .7 1.1", 0] });
+  const voiceOf = (b) => VOICE[b.as] || VOICE[b.id] || VOICE.thing;
   const voice = (t) => { const [id, v, r, ms] = String(t).split(" "); return id ? { id, v: +v || .6, r: +r || 1, ms: +ms || 0 } : null; };
 
   // ---- what goes on and on: [sound, how loud, how much of it now (0..1), how fast]: by what it is, else by how it lives
@@ -56,11 +61,12 @@
     // the house, the candle, the clock, the letters, a heart
     beat: (b, k, s, n) => one(s, k, "heartbeat .95 " + clamp(.91 * n, .8, 2.2).toFixed(2), 180), tick: (b, k, s, n) => one(s, k, "tick .6 " + (n % 2 ? "1" : ".84"), 300), window: (b, k, s) => one(s, k, "switch .3", 200), out: (b, k, s) => { one(s, k, "blow .8", 900); }, letter: (b, k, s, n) => one(s, k + n, "glock#0 .5 " + SCALE[n % 8] * (n > 7 ? 1.5 : 1), 200),
     party(b, k, s) { again(s, .8, 3500); const q = 1000 / 2.1 / 2; for (let bar = 0; bar < 2; bar++) for (const i of MAQSOUM) hit(s, i === 0 || i === 4 ? "doum .6" : "tek .5", (bar * 8 + i) * q); },
+    pen: (b, k, s, n) => { s.hand = now(); one(s, k, "pencil .3 " + (1.02 + .22 * b.r()).toFixed(2) + " " + clamp(n * 1000 + 60, 160, 1400).toFixed(0), 90); },   // (she draws on it: living-pen.js; n = how long that line takes)
     shake: () => {}, fruit: (b, k, s, n) => one(s, k, "bonk " + clamp(n / 700, .2, .7).toFixed(2) + " 1.3", 120),
     // a hand
-    wake(b, k, s) { cause(s, 1, 7000); const t = VOICE[b.id] || VOICE.thing; if (t[0]) hit(s, t[0], 330); s.next = now() + t[2] * (900 + 500 * b.r()); },
-    tap(b, k, s) { cause(s, 1, 7000); const t = VOICE[b.id] || VOICE.thing; if (t[1]) one(s, k, t[1], 350); s.next = now() + t[2] * (900 + 500 * b.r()); },
-    held(b, k, s) { cause(s, 1, 7000); const t = VOICE[b.id] || VOICE.thing; one(s, k, /^(walk|hop|waddle|person|fly|crawl|bugs)$/.test(b.way) && t[1] ? t[1] : "swish .3 1.2", 900); },
+    wake(b, k, s) { cause(s, 1, 7000); const t = voiceOf(b); if (t[0]) hit(s, t[0], 330); s.next = now() + t[2] * (900 + 500 * b.r()); },
+    tap(b, k, s) { cause(s, 1, 7000); const t = voiceOf(b); if (t[1]) one(s, k, t[1], 350); s.next = now() + t[2] * (900 + 500 * b.r()); },
+    held(b, k, s) { cause(s, 1, 7000); const t = voiceOf(b); one(s, k, /^(walk|hop|waddle|person|fly|crawl|bugs)$/.test(b.way) && t[1] ? t[1] : "swish .3 1.2", 900); },
     free(b, k, s, n) { cause(s, 1, 6000); if (n > 350) one(s, k, "whoosh#2 " + clamp(n / 1400, .3, .7).toFixed(2) + " 1.2", 400); } };
 
   // ---- how much of each is heard: whole while somebody has just done something with it, then less and less
@@ -90,7 +96,7 @@
     for (const [b, s] of st) {
       if (b.leave && !s.left) { s.left = 1; cause(s, .7, 4000); }
       const l = quiet || b.t < .3 ? null : loopOf(b), m = l ? l[2](b) * heed(s) : 0; if (m > .04) want.push({ s, b, l, m: m * l[1] }); else if (s.loop) { s.loop.h.stop(500); s.loop = null; }
-      const w = VOICE[b.id] || VOICE.thing; if (!quiet && w[2] && s.next && t > s.next && !b.leave && !b.held && t - spoke > 1300 && t - s.hand < 45000) { s.next = t + w[2] * (900 + 700 * b.r()); spoke = t; const q = w[0] || w[1]; if (q) one(s, "voice", b.id === "tent" ? "owl .5" : b.id === "snowman" ? "giggle .4 1.2" : q, 1500); }
+      const w = voiceOf(b); if (!quiet && w[2] && s.next && t > s.next && !b.leave && !b.held && t - spoke > 1300 && t - s.hand < 45000) { s.next = t + w[2] * (900 + 700 * b.r()); spoke = t; const q = w[0] || w[1]; if (q) one(s, "voice", b.id === "tent" ? "owl .5" : b.id === "snowman" ? "giggle .4 1.2" : q, 1500); }
     }
     want.sort((p, q) => q.m - p.m);   // (three that go on and on are enough for one room)
     want.forEach((w, i) => { const { s, b, l } = w; if (i > 2) { if (s.loop) { s.loop.h.stop(400); s.loop = null; } return; } const vol = w.m * many(), r = l[3](b); if (s.loop && s.loop.h.dead) s.loop = null; if (!s.loop) { const h = f.play(l[0], { vol, rate: r, loop: true, fade: .35 }); if (h) { s.loop = { h, id: l[0] }; T.loops++; } } else s.loop.h.set(vol, r); });

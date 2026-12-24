@@ -25,10 +25,10 @@
   /** flat arrays: a point every ~6 px (never more than ~1000), its place as drawn (x0, y0), its place now (x, y), its colour of the rainbow (his pen's own) */
   function points(strokes) {
     let all = 0; const ok = [];
-    for (const s of strokes) { const p = (s.pts || s).filter((q) => q && isFinite(q[0]) && isFinite(q[1])); if (!p.length) continue; let d = 0; for (let i = 1; i < p.length; i++) d += hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); all += d; ok.push({ p, h0: s.h0 || 0, w: s.w || 7, by: s.by || "", col: s.col || "", fill: s.fill || "" }); }
+    for (const s of strokes) { const p = (s.pts || s).filter((q) => q && isFinite(q[0]) && isFinite(q[1])); if (!p.length) continue; let d = 0; for (let i = 1; i < p.length; i++) d += hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); all += d; ok.push({ p, h0: s.h0 || 0, w: s.w || 7, turn: s.turn }); }
     const q = max(5.5, all / 1000), X0 = [], Y0 = [], H = [], sid = [], at = [], from = [], to = [];
     ok.forEach((s, k) => {
-      const p = s.p, put = (x, y, d) => { X0.push(x); Y0.push(y); H.push((((s.h0 + d * .55) % 360) + 360) % 360); sid.push(k); at.push(d); };
+      const p = s.p, put = (x, y, d) => { X0.push(x); Y0.push(y); H.push((((s.h0 + d * (s.turn === undefined ? .55 : s.turn)) % 360) + 360) % 360); sid.push(k); at.push(d); };
       from.push(X0.length); put(p[0][0], p[0][1], 0);
       let d = 0, need = q;
       for (let i = 1; i < p.length; i++) {
@@ -39,7 +39,7 @@
       const e = p[p.length - 1], n = X0.length - 1; if (hypot(e[0] - X0[n], e[1] - Y0[n]) > 1 || n === from[k]) put(e[0] + (n === from[k] ? .1 : 0), e[1], d);
       to.push(X0.length);
     });
-    const n = X0.length, P = { n, q, x0: Float32Array.from(X0), y0: Float32Array.from(Y0), x: Float32Array.from(X0), y: Float32Array.from(Y0), hue: Float32Array.from(H), at: Float32Array.from(at), sid: Int16Array.from(sid), from, to, m: ok.length, w: ok.map((s) => s.w), by: ok.map((s) => s.by), col: ok.map((s) => s.col), fill: ok.map((s) => s.fill), hide: new Uint8Array(ok.length) };
+    const n = X0.length, P = { n, q, x0: Float32Array.from(X0), y0: Float32Array.from(Y0), x: Float32Array.from(X0), y: Float32Array.from(Y0), hue: Float32Array.from(H), at: Float32Array.from(at), sid: Int16Array.from(sid), from, to, m: ok.length, w: ok.map((s) => s.w), hide: new Uint8Array(ok.length) };
     box(P); runs(P); return P;
   }
   function box(P) {
@@ -51,7 +51,7 @@
   function runs(P) {
     P.runs = Array.from({ length: HUES }, () => []);
     const cut = P.cut, hu = (i) => floor(P.hue[i] / 360 * HUES) % HUES; P.core = [];
-    P.own = []; for (let k = 0; k < P.m; k++) for (let i = P.from[k], a = i, z = i; i < P.to[k]; i++) { const end = i === P.to[k] - 1 || (cut && cut[i]); if (P.col[k]) { if (end) { P.own.push(z, i, k); z = i + 1; } continue; } if (end || hu(i) !== hu(a)) { P.runs[hu(a)].push(a, i, k); a = end ? i + 1 : i; } if (end) { P.core.push(z, i, k); z = i + 1; } }
+    for (let k = 0; k < P.m; k++) for (let i = P.from[k], a = i, z = i; i < P.to[k]; i++) { const end = i === P.to[k] - 1 || (cut && cut[i]); if (end || hu(i) !== hu(a)) { P.runs[hu(a)].push(a, i, k); a = end ? i + 1 : i; } if (end) { P.core.push(z, i, k); z = i + 1; } }
   }
 
   // ================================================================ the solid his lines enclose, and its bones
@@ -329,9 +329,12 @@
   }
   /** its first second: it wakes where it was drawn (a stretch, a shiver) before the laws take it: whoever wants to draw on can */
   const WAKE = X.WAKE = .95;
+  function lids(b, dt) { if (!b.eyes.length && !b.lids) return; b.next -= dt; if (b.next < 0) { b.shut += dt / .085; if (b.shut >= 2) { b.shut = 0; b.next = 1.4 + b.r() * 3.6; } } }
   function stepOne(b, dt) {
+    if (b.grow && !b.out && X.growing && X.growing(b, dt)) return;   // (a thing of hers is still being drawn: build 94, living-hand.js)
+    if (b.penTill && b.t >= WAKE && !b.out) { if (Z.t < b.penTill && !b.wanted && !b.leave) { lids(b, dt); return; } b.penTill = 0; }   // (it holds still while she draws on it, then it gets up with all of it)
     b.t += dt; if (b.out) { b.alpha = max(0, b.alpha - dt / (b.fade || .32)); if (b.alpha <= 0) b.gone = true; return; }
-    if (b.eyes.length) { b.next -= dt; if (b.next < 0) { b.shut += dt / .085; if (b.shut >= 2) { b.shut = 0; b.next = 1.4 + b.r() * 3.6; } } }
+    lids(b, dt);
     if (b.t > WAKE) b.step(dt, b.t - WAKE);
   }
   /** a line is a string, not dust: where two places of it moved apart more than it can give, its neighbours come along (a hip, a blade that crosses another) */
@@ -347,7 +350,7 @@
       for (let i = 0; i < P.n; i++) { const dx = P.x0[i] - P.cx, dy = P.y0[i] - y1; P.x[i] = P.cx + dx * s + dy * q; P.y[i] = y1 + dy * z; }
     } else { b.skin(); mend(P); }
     if (b.eyes.length) blink(P, b.eyes, b.shut <= 1 ? b.shut : 2 - b.shut);
-    if (b.more && X.hung) X.hung(b, clamp(b.t - (b.moreAt || b.t), 0, .1)); b.moreAt = b.t;
+    if (b.more && X.hung) X.hung(b, clamp(Z.t - (b.moreAt === undefined ? Z.t : b.moreAt), 0, .1)); b.moreAt = Z.t;
   }
   function step(dt) {
     Z.t += dt;
@@ -358,16 +361,14 @@
 
   // ================================================================ on the screen
   const COL = Array.from({ length: HUES }, (_, i) => "hsl(" + ((i + .5) * 360 / HUES).toFixed(0) + ",100%,64%)"), GLOW = COL.map((c) => c.replace("hsl", "hsla").replace("64%)", "62%,.16)"));
-  function trace(q, P, l) { for (let j = 0; j < l.length; j += 3) { if (P.hide[l[j + 2]]) continue; q.moveTo(P.x[l[j]], P.y[l[j]]); for (let i = l[j] + 1; i <= l[j + 1]; i++) q.lineTo(P.x[i], P.y[i]); } }
+  function trace(q, P, l) { const end = P.show === undefined ? 1e9 : P.show - 1; for (let j = 0; j < l.length; j += 3) { if (P.hide[l[j + 2]] || l[j] >= end) continue; const z = min(l[j + 1], end); q.moveTo(P.x[l[j]], P.y[l[j]]); for (let i = l[j] + 1; i <= z; i++) q.lineTo(P.x[i], P.y[i]); } }
   function paint(q, b) {
-    const P = b.P, w = b.w; q.globalAlpha = b.alpha; q.lineJoin = "round";
+    const P = b.P, w = b.w, C = b.more && X.hungTrace ? b.byHue : null; q.globalAlpha = b.alpha; q.lineJoin = "round"; if (C) X.hungBack(q, b);   // (C: the lines she added hang on it: painted in the very strokes of his, build 94)
     // over her bright eyes: a dark edge under the lines, so that they are seen
-    if (b.dark > .02) { q.globalAlpha = b.alpha * b.dark * .5; q.strokeStyle = "#04211f"; q.lineCap = "round"; q.lineWidth = w * 2.5; q.beginPath(); trace(q, P, P.core); q.stroke(); q.globalAlpha = b.alpha; }
-    if (quality > 1) { q.lineCap = "butt"; q.lineWidth = w * 3.4; for (let h = 0; h < HUES; h++) if (P.runs[h].length) { q.strokeStyle = GLOW[h]; q.beginPath(); trace(q, P, P.runs[h]); q.stroke(); } }
-    q.lineCap = "round"; q.lineWidth = w; for (let h = 0; h < HUES; h++) if (P.runs[h].length) { q.strokeStyle = COL[h]; q.beginPath(); trace(q, P, P.runs[h]); q.stroke(); }
-    q.strokeStyle = "rgba(255,255,255,.8)"; q.lineWidth = max(1.2, w * .3); q.beginPath(); trace(q, P, P.core); q.stroke();
-    for (let j = 0; j < P.own.length; j += 3) { const k = P.own[j + 2], one = P.own.slice(j, j + 3); if (P.hide[k]) continue; q.beginPath(); trace(q, P, one); if (P.fill[k]) { q.globalAlpha = b.alpha * .85; q.fillStyle = P.fill[k]; q.fill(); } q.strokeStyle = P.col[k]; if (quality > 1) { q.globalAlpha = b.alpha * .2; q.lineWidth = P.w[k] * 3; q.stroke(); } q.globalAlpha = b.alpha; q.lineWidth = P.w[k]; q.stroke(); }
-    q.globalAlpha = 1; if (b.more && X.hungPaint) X.hungPaint(q, b);
+    if (b.dark > .02) { q.globalAlpha = b.alpha * b.dark * .5; q.strokeStyle = "#04211f"; q.lineCap = "round"; q.lineWidth = w * 2.5; q.beginPath(); trace(q, P, P.core); if (C) X.hungTrace(q, b, -1); q.stroke(); q.globalAlpha = b.alpha; }
+    const all = (T) => { for (let h = 0; h < HUES; h++) { const hers = C && C[h].length; if (!P.runs[h].length && !hers) continue; q.strokeStyle = T[h]; q.beginPath(); trace(q, P, P.runs[h]); if (hers) X.hungTrace(q, b, h); q.stroke(); } };
+    if (quality > 1) { q.lineCap = "butt"; q.lineWidth = w * 3.4; all(GLOW); } q.lineCap = "round"; q.lineWidth = w; all(COL);
+    q.strokeStyle = "rgba(255,255,255,.8)"; q.lineWidth = max(1.2, w * .3); q.beginPath(); trace(q, P, P.core); if (C) X.hungTrace(q, b, -1); q.stroke(); q.globalAlpha = 1;
   }
   const TINT = { g: "196,204,214", w: "226,240,250", s: "206,186,150", o: "255,140,40", y: "255,214,90", b: "120,200,255", l: "150,190,190" };
   function blob(c) { if (soft[c]) return soft[c]; if (typeof document === "undefined") return null; const s = document.createElement("canvas"); s.width = s.height = 64; const q = s.getContext("2d"), r = q.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(" + TINT[c] + ",1)"); r.addColorStop(.45, "rgba(" + TINT[c] + ",.5)"); r.addColorStop(1, "rgba(" + TINT[c] + ",0)"); q.fillStyle = r; q.fillRect(0, 0, 64, 64); return (soft[c] = s); }
@@ -386,6 +387,7 @@
   function draw(q) {
     for (const b of Z.all) { if (b.gone) continue; q.save(); try { place(b); if (!isFinite(b.P.x[0] + b.P.y[b.P.n - 1])) throw new Error("nowhere: " + b.id + " " + b.way); if (b.back) { q.globalAlpha = b.alpha; b.back(q); } } catch (e) { lost(b, e); } q.restore(); }
     bitsPaint(q); for (const b of Z.all) { if (b.gone) continue; q.save(); try { paint(q, b); if (b.front) { q.globalAlpha = b.alpha; b.front(q); } } catch (e) { lost(b, e); } q.restore(); }
+    if (X.tipPaint) { q.save(); X.tipPaint(q); q.restore(); }
   }
   function fit() { if (!cv) return; dpr = min(1.5, W.devicePixelRatio || 1); Z.w = W.innerWidth; Z.h = W.innerHeight; cv.width = round(Z.w * dpr); cv.height = round(Z.h * dpr); g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); Z.floor = Z.h - max(66, Z.h * .085); }
   /** (the sheet is ~9 MB: it is there only while something is on it) */
@@ -409,12 +411,13 @@
   function run() { screen(); if (!cv || on) return; on = true; if (X.S.slow < 3) quality = 2; cv.style.display = "block"; last = performance.now(); frame.was = 0; W.requestAnimationFrame(frame); }
 
   /** it wakes. what = {id, fam} (what.js) */
-  X.wake = (strokes, what, b0) => { if (typeof document !== "undefined") screen(); const b = b0 || born(strokes, what); if (!b) return null; Z.all.push(b); for (let k = 0; k < 9 && Z.all.filter((q) => !q.leave && !q.gone && !q.out).length > X.MAX; k++) { const o = Z.all.find((q) => !q.leave && !q.gone && !q.out); if (X.bye) X.bye(o); else { o.leave = true; o.bye = o.t; } } X.busy = true; X.S.n++; X.S.ways[b.way] = (X.S.ways[b.way] || 0) + 1; X.S.last = b.id + ">" + b.way; X.snd(b, "wake", 1); if (typeof document !== "undefined") { if (!X.hush) { place(b); draw(g); } run(); } return b; };
+  X.wake = (strokes, what, b0, grow) => { if (typeof document !== "undefined") screen(); const b = b0 || born(strokes, what); if (!b) return null; if (grow) { b.grow = grow; b.P.show = 0; } Z.all.push(b); for (let k = 0; k < 9 && Z.all.filter((q) => !q.leave && !q.gone && !q.out).length > X.MAX; k++) { const o = Z.all.find((q) => !q.leave && !q.gone && !q.out); if (X.bye) X.bye(o); else { o.leave = true; o.bye = o.t; } } X.busy = true; X.S.n++; X.S.ways[b.way] = (X.S.ways[b.way] || 0) + 1; X.S.last = b.id + ">" + b.way; if (!grow) X.snd(b, "wake", 1); if (typeof document !== "undefined") { if (!X.hush) { place(b); draw(g); } run(); } return b; };
   /** which being is under the finger (its nearest line, 34 px) */
-  X.at = (x, y, far) => { let best = null, d0 = far || 34; for (const b of Z.all) { if (b.leave || b.out || b.gone) continue; const P = b.P; for (let i = 0; i < P.n; i += 2) { const d = hypot(P.x[i] - x, P.y[i] - y); if (d < d0) { d0 = d; best = { b, i, d }; } } } return best; };
+  X.at = (x, y, far) => { let best = null, d0 = far || 34; for (const b of Z.all) { if (b.leave || b.out || b.gone) continue; const P = b.P, n = P.show === undefined ? P.n : P.show; for (let i = 0; i < n; i += 2) { const d = hypot(P.x[i] - x, P.y[i] - y); if (d < d0) { d0 = d; best = { b, i, d }; } } if (b.more && X.hungAt) { const h = X.hungAt(b, x, y, d0); if (h) { d0 = h.d; best = { b, i: h.i, d: h.d }; } } } return best; };
   X.paint = () => { X.busy = Z.all.length > 0; if (g) { g.clearRect(0, 0, Z.w, Z.h); draw(g); } };
   X.clear = () => { Z.all = []; Z.bits = []; X.busy = false; if (g) g.clearRect(0, 0, Z.w, Z.h); };
   X.lib = { PI, TAU, G, DT, clamp, lerp, ease, wrap, dice, hypot, points, solid, feet, cutOff, middle, bones, rest, limber, move, sway, skin, reach, net, netStep, netSkin, netKick, push, velAt, spring, circle, loops, eyesOf, blink, box, runs, blob };
+  X.pen = { HUES, COL, GLOW, soft: () => quality > 1 };   // his pen, for the lines she adds (living-hand.js)
   X.step = step; X.draw = draw; X.born = born; X.place = place; X.screen = screen;
   // a finger on a living thing is that thing's alone (living-hand.js). This file comes before everybody who listens to her glass: a child who drums on a car
   // never makes her silent, a cat that is held up is no long press for a meeting

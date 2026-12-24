@@ -145,19 +145,21 @@ async function open(b, ctx, query, google) {
   check(pt.d === 0 && pt.ex === 'pleased', '11: a pat back and forth stays a pat: ' + JSON.stringify(pt));
   // 13. night 1: a drawing during an open talk: she is told to say a word about it; with no talk open she is told nothing
   await wait(3200);
-  const tk = await page.evaluate(() => {
-    const said = [], S = Talk.S, was = { state: S.state, live: S.live, gated: S.gated };
-    S.state = 'open'; S.gated = false; S.live = { closed: false, sayWhenFree: (t, k) => said.push(k + ':' + t) };
+  // (build 94: 1.7 s after it, when no other line follows: a wheel, a head in the middle of a drawing is no «رسمتلك دايرة»)
+  const tk = await page.evaluate(async () => {
+    const said = [], S = Talk.S, was = { state: S.state, live: S.live, gated: S.gated }, rest = (ms) => new Promise((r) => setTimeout(r, ms));
+    Ink.clear(); S.state = 'open'; S.gated = false; S.real = true; S.openedAt = S.aiAt = S.lastTool = Date.now(); S.live = { closed: false, ready: true, stop: () => {}, remainingMs: 0, sendImage: () => true, sayWhenFree: (t, k) => said.push(k + ':' + t) };
     const raw = Shapes._raw.heart, P = [];
     for (let i = 1; i < raw.length; i++) for (let k = 0; k < 6; k++) P.push([640 + 14 * (raw[i - 1][0] + (raw[i][0] - raw[i - 1][0]) * k / 6), 400 + 14 * (raw[i - 1][1] + (raw[i][1] - raw[i - 1][1]) * k / 6)]);
     __pt('pointerdown', 91, P[0][0], P[0][1]); for (const [x, y] of P) __pt('pointermove', 91, x, y); __pt('pointerup', 91, P[P.length - 1][0], P[P.length - 1][1]);
-    const open = said.slice();
-    S.state = 'idle'; S.live = null;
+    const ex = Face.expression; await rest(1900); const open = said.slice();
+    Ink.clear(); for (const id of [93, 94]) { __pt('pointerdown', id, P[0][0], P[0][1]); for (const [x, y] of P) __pt('pointermove', id, x, y); __pt('pointerup', id, P[P.length - 1][0], P[P.length - 1][1]); } await rest(1900); const two = said.length;
+    Ink.clear(); S.state = 'idle'; S.live = null;
     __pt('pointerdown', 92, P[0][0], P[0][1]); for (const [x, y] of P) __pt('pointermove', 92, x, y); __pt('pointerup', 92, P[P.length - 1][0], P[P.length - 1][1]);
-    Object.assign(S, was);
-    return { open, after: said.length, ex: Face.expression, sil: !!(window.Shush && Shush.silent), st: S.state, aw: S.awake };
+    await rest(1900); Object.assign(S, was); Ink.clear();
+    return { open, two, after: said.length, ex, sil: !!(window.Shush && Shush.silent), st: S.state, aw: S.awake };
   });
-  check(tk.open.length === 1 && /^drawn:/.test(tk.open[0]) && /قلب/.test(tk.open[0]) && tk.after === 1, '13: a drawing in an open talk is told to her, never without one: ' + JSON.stringify(tk));
+  check(tk.open.length === 1 && /^drawn:/.test(tk.open[0]) && /قلب/.test(tk.open[0]) && tk.two === 1 && tk.after === 1 && tk.ex === 'love', '13: a drawing in an open talk is told to her, never without one: ' + JSON.stringify(tk));
   // 14. review: a quick palm (one wide touch) is peekaboo, never a tap that opens a talk («أيوه؟» at night)
   await wait(3200);
   const pa = await page.evaluate(async () => {
@@ -380,50 +382,34 @@ async function open(b, ctx, query, google) {
   const hueOf = ([r, g, b]) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx === mn) return 0; let h = mx === r ? (g - b) / (mx - mn) : mx === g ? 2 + (b - r) / (mx - mn) : 4 + (r - g) / (mx - mn); return (h * 60 + 360) % 360; };
   check(Math.abs(hueOf(rb.a) - hueOf(rb.b)) > 40 && rb.lit > 5, '24.32: a rainbow line (two ends, two colours) and glitter flying: ' + JSON.stringify(rb));
   await wait(4500);
-  const sent = await page.evaluate(() => ({ img: __ink.img.slice(), said: __ink.said.slice(), after: __ink.after, tr: Talk.S.tr.map((l) => JSON.stringify(l)).join(' '), hb: Ink.hb(), ex: Face.expression })); sent.hb = hbd(sent.hb);
+  const sent = await page.evaluate(() => ({ next: Talk.S.notes.ink || '', img: __ink.img.slice(), said: __ink.said.slice(), after: __ink.after, tr: Talk.S.tr.map((l) => JSON.stringify(l)).join(' '), hb: Ink.hb(), ex: Face.expression })); sent.hb = hbd(sent.hb);
   check(ink1 > 100 && sent.after >= 3900, '24.31: his finger leaves a line on her face, nothing sent while he may go on (4 s): ' + ink1 + ' / ' + sent.after + ' ms');
-  check(sent.img.length === 1 && /^image\/jpeg:\d{3,}:\/9j\//.test(sent.img[0]) && sent.said.length === 1 && /^ink:.*رسمه بصباعه/.test(sent.said[0]) && /draw بـ where beside/.test(sent.said[0]) && /where over/.test(sent.said[0]) && /رسم بصباعه/.test(sent.tr) && sent.hb === '2.1.1.0.0.0.0',
+  check(sent.img.length === 1 && /^image\/jpeg:\d{3,}:\/9j\//.test(sent.img[0]) && sent.said.length === 1 && /^ink:.*رسمها بصباعه/.test(sent.said[0]) && !/draw|svg|viewBox/i.test(sent.said[0]) && /نادي draw بـ add/.test(sent.next) && /where over/.test(sent.next) && /رسم بصباعه/.test(sent.tr) && sent.hb === '2.1.1.0.0.0.0',
     '24.31: 4 s after: the drawing goes to her with the ask (guess it, draw back), and into her memory of the talk: ' + JSON.stringify(sent).slice(0, 400));
   await page.evaluate(() => { Talk.S.aiAt = Date.now(); }); await wait(3000);
   const sm1 = await page.evaluate(() => Ink.smokes) - h0[4]; await wait(1800);
   const ink2 = await inkPx();
   check(sm1 === 1 && ink2 === 0, '24.31: once she has answered: smoke, and the drawing is gone: ' + sm1 + ' / ' + ink2);
-  // 24.32: she answers by drawing: more lines ON his drawing (extend: the picture's own coordinates), or beside it (reply)
+  // build 94 (he said Dec 24: «بنفس الخطوط مش تجيبي رسمه online»): no picture of a language model lies over or beside his drawing any more. Here nothing of a drawing wakes, so there is
+  // nothing to go on with: she is told so in words, his lines stay as they are and go in smoke once she has answered (her own pen on it: living_ui.js part F)
   await page.evaluate(() => { const S = Talk.S; S.state = 'open'; S.live = __mkLive(); S.real = true; S.openedAt = S.aiAt = S.lastTool = Date.now(); });
   await house(); await wait(4500);
-  const ask = await page.evaluate(() => ({ said: __ink.said[__ink.said.length - 1], f: Ink.frame }));
-  check(/١\)/.test(ask.said) && /draw بـ where beside/.test(ask.said) && /draw بـ where over/.test(ask.said) && new RegExp('0 0 ' + ask.f.cw + ' ' + ask.f.ch).test(ask.said), '24.32: she is told her three ways and the picture\'s coordinates: ' + JSON.stringify(ask).slice(0, 300));
-  const exd = await page.evaluate(async () => { const f = Ink.frame;
-    // the call she is told to make (draw, where over), through the same unfolding a talk uses
-    const r = await FaridaPlug.run(FaridaTablet.unfold({ name: 'draw', args: { where: 'over', svg: '<svg viewBox="0 0 ' + f.cw + ' ' + f.ch + '"><circle cx="' + f.cw / 2 + '" cy="' + f.ch * .62 + '" r="' + f.cw * .08 + '" stroke="#ff0" fill="none"/></svg>' } }));
-    const b = document.getElementById('inkher'), c = b.querySelector('circle').getBoundingClientRect();
-    return { r: r.result, mode: b.getAttribute('data-mode'), cx: c.left + c.width / 2, cy: c.top + c.height / 2, until: Ink.herUntil - Date.now() }; });
-  check(/^ok/.test(exd.r) && exd.mode === "extend" && Math.abs(exd.cx - 600) < 25 && exd.until > 3000, '24.32: extend: her circle lands inside his house (same coordinates): ' + JSON.stringify(exd));
-  await wait(400);
-  await page.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-ink-extend.png') });
-  await page.evaluate(() => { Talk.S.aiAt = Date.now(); }); await wait(2500);
-  const stays = await page.evaluate(() => ({ her: !!document.getElementById('inkher'), sm: Ink.smokes }));
-  await wait(6500);
-  const gone = await page.evaluate(() => ({ her: !!document.getElementById('inkher'), sm: Ink.smokes }));
-  check(stays.her && gone.sm === stays.sm + 1 && !gone.her, '24.32: his drawing and her lines stay while she draws and he looks, then go in smoke together: ' + JSON.stringify([stays, gone]));
-  await house(); await wait(4500);
-  const rpl = await page.evaluate(async () => { const r = await FaridaPlug.run(FaridaTablet.unfold({ name: 'draw', args: { where: 'beside', svg: '<svg viewBox="0 0 100 100"><path d="M20 50 L50 20 L80 50 Z" stroke="#f6c"/></svg>' } }));
-    const b = document.getElementById('inkher').getBoundingClientRect(); return { r: r.result, left: b.left, right: b.right, w: b.width, hb: Ink.hb() }; });
-  check(/^ok/.test(rpl.r) && (rpl.left > 720 || rpl.right < 480) && rpl.w > 200, '24.32: reply: her drawing beside his, not on it: ' + JSON.stringify(rpl));
-  await wait(400);
-  await page.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-ink-reply.png') });
-  await page.evaluate(() => { Talk.S.aiAt = Date.now(); }); await wait(9500);
-  check(await page.evaluate(() => !document.getElementById('inkher')) && await inkPx() === 0, '24.32: then both go');
+  const exd = await page.evaluate(async () => { const px = () => { const c = document.getElementById('ink'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 40) n++; return n; }, a = px();
+    const r = await FaridaPlug.run(FaridaTablet.unfold({ name: 'draw', args: { where: 'over', svg: '<svg viewBox="0 0 512 512"><circle cx="256" cy="256" r="40" stroke="#ff0" fill="none"/></svg>' } })), r2 = await FaridaPlug.run(FaridaTablet.unfold({ name: 'draw', args: { where: 'beside', add: 'sun' } }));
+    return { r: r.result, r2: r2.result, box: !!document.getElementById('inkher'), big: !!Draw.busy, a, z: px() }; });
+  check(typeof exd.r === 'string' && exd.r.length > 5 && !/^ok/.test(exd.r) && !/^ok/.test(exd.r2) && !exd.box && !exd.big && exd.a > 100 && Math.abs(exd.a - exd.z) < exd.a * .1, 'build 94: nothing lies over his drawing, and she is told honestly: ' + JSON.stringify(exd));
+  await wait(900); await page.evaluate(() => { Talk.S.aiAt = Date.now(); }); await wait(5600);
+  check(await page.evaluate(() => !document.getElementById('inkher')) && await inkPx() === 0, '24.32: then it goes');
   await page.evaluate(() => { __ink.img.length = 1; });   // the counts below are of the no-talk part
   await page.evaluate(() => { const h = window.__inkH0 = [Ink.strokes, Ink.drawings, Ink.sent, Ink.opened, Ink.smokes, Ink.extended, Ink.replied]; });
   h0.splice(0, 7, ...(await page.evaluate(() => __inkH0.map((v, i) => i === 0 ? v - 2 : i === 1 || i === 2 ? v - 1 : i === 4 ? v - 1 : v))));
   // no talk: one opens like a tap and the drawing reaches it
-  await page.evaluate(() => { const S = Talk.S; S.state = 'idle'; S.live = null; Talk.open = (f, kick, why) => { __ink.opened = why + ':' + kick; S.state = 'open'; setTimeout(() => { S.live = __mkLive(); S.real = true; S.openedAt = S.aiAt = S.lastTool = Date.now(); }, 600); return Promise.resolve(true); }; });
+  await page.evaluate(() => { const S = Talk.S; S.state = 'idle'; S.live = null; Talk.open = (f, kick, why) => { __ink.opened = why + ':' + (kick.text || kick); if (kick.img) __ink.img.push(kick.img.mime + ':' + kick.img.data.length + ':' + kick.img.data.slice(0, 4)); S.state = 'open'; setTimeout(() => { S.live = __mkLive(); S.real = true; S.openedAt = S.aiAt = S.lastTool = Date.now(); }, 600); return Promise.resolve(true); }; });
   await house(); await wait(5600);
   const op = await page.evaluate(() => ({ opened: __ink.opened, img: __ink.img.length, hb: Ink.hb() })); op.hb = hbd(op.hb);
   await page.evaluate(() => Ink.smoke()); await wait(450);
   await page.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-smoke.png') });
-  check(/^ink:.*رسملك/.test(op.opened || '') && op.img === 2 && op.hb === '4.2.2.1.1.0.0', '24.31: no talk: one opens and the drawing reaches her: ' + JSON.stringify(op));
+  check(/^ink:\(دي رسمة رسمها بصباعه[^]*\n\nيا فريدة، بصي رسمت إيه! [^]*؟$/.test(op.opened || '') && !/حالاً|استني/.test(op.opened) && op.img === 2 && op.hb === '4.2.2.1.1.0.0', '24.31: no talk: one opens with the drawing itself, the picture and his words in its first turn (build 94: she guessed at it before): ' + JSON.stringify(op));
   await page.evaluate(() => { Talk.S.aiAt = Date.now(); }); await wait(4000);
   // silent / no talk possible: a curious look, then smoke; a pat stroke is her game: no talk, its line goes
   await page.evaluate(() => { const S = Talk.S; S.state = 'idle'; S.live = null; Talk.open = () => Promise.resolve(false); });
@@ -451,7 +437,7 @@ async function open(b, ctx, query, google) {
   check(p11, '10: a real double tap is still «silent»');
   const hb = await page.evaluate(() => (window.Faces && Faces.status) ? Faces.status().tch : null);
   const c = await page.evaluate(() => Face.counts);
-  check(c.eye === 3 && c.peek === 3 && c.pinch === 2 && c.spin === 1 && c.draw === 4 && (hb === null || /^\d+\/\d+\/\d+\/3\/3\/2\/1\/4$/.test(hb)), 'heartbeat tch: ' + hb + ' ' + JSON.stringify(c));
+  check(c.eye === 3 && c.peek === 3 && c.pinch === 2 && c.spin === 1 && c.draw === 6 && (hb === null || /^\d+\/\d+\/\d+\/3\/3\/2\/1\/6$/.test(hb)), 'heartbeat tch: ' + hb + ' ' + JSON.stringify(c));
   // 24.31, the whole way with a real talk (the made-up Google): no talk, he draws; one opens by itself and her voice gets
   // the picture and the ask together, in one written turn
   {
@@ -470,7 +456,7 @@ async function open(b, ctx, query, google) {
     });
     const got = () => window.__ws.voices().flatMap((w) => w.sent).filter((m) => m.clientContent && m.clientContent.turns.some((u) => u.parts.some((p) => p.inlineData)))
       .map((m) => ({ done: m.clientContent.turnComplete, mime: m.clientContent.turns[0].parts[0].inlineData && m.clientContent.turns[0].parts[0].inlineData.mimeType,
-        jpg: String((m.clientContent.turns[0].parts[0].inlineData || {}).data || '').slice(0, 4), ask: m.clientContent.turns[0].parts.some((p) => /رسمه بصباعه/.test(p.text || '')) }));
+        jpg: String((m.clientContent.turns[0].parts[0].inlineData || {}).data || '').slice(0, 4), ask: m.clientContent.turns[0].parts.some((p) => /رسمها بصباعه/.test(p.text || '')) }));
     await pg2.waitForFunction(`(${got})().length > 0`, null, { timeout: 20000 }).catch(() => {});
     await pg2.waitForTimeout(800);
     const r = await pg2.evaluate(got);

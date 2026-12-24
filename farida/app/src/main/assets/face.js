@@ -243,6 +243,12 @@
       if (!st.exprUntil && !st.doze && !st.sleeping && !st.base) Face.set(restFace());
     },
     get dozing() { return st.doze; },
+    /** build 94: she looks asleep, or half asleep (nobody there for long): a touch is for waking her */
+    get drowsy() { return st.sleeping || st.doze || (st.expr === "sleepy" && !st.exprUntil); },
+    /** build 94: for how long both her eyes have been shut now, whatever shut them (ms; 0 = open). What he sees, not what she thinks */
+    shutFor() { return st.shutAt ? performance.now() - st.shutAt : 0; },
+    /** build 94: open now, whatever holds them (a hand over her that never left, the lamp) */
+    unshut() { st.shutUntil = 0; ptrs.clear(); multiEnd(); },
     /** build 85 (meet.js): a meeting. Her eyes stay where they are, half closed, looking down at her notebook, a slow blink now and then and nothing else
      *  of her life; what she was (asleep, silent, a mood) waits untouched underneath and is there again after it */
     meet(on) {
@@ -309,7 +315,7 @@
   };
 
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
-  let pokes = [];
+  let pokes = [], shapeT = 0, waking = [];
   const MODES = ["asleep", "idle", "attentive", "thinking", "speaking", "offline", "quota"];
   const REACT = {
     tap() { Face.set(pick(["happy", "joy", "pleased", "wink"]), 1800); Face.bounce(); if (st.full) chirp([[620, 900, .09], [900, 1250, .11]]); },
@@ -322,9 +328,8 @@
     hold() { Face.set("love", 2600); Face.bounce(); if (st.full) chirp([[500, 700, .12], [700, 1000, .12], [1000, 1400, .16]], .13); },
     startle() { Face.set("surprised", 1300); Face.shake(); if (st.full) chirp([[1300, 700, .12]], .12); },
     wake() {
-      Face.set("sleepy", 1400);
-      setTimeout(() => { Face.blink(); Face.set("surprised", 600); if (st.full) chirp([[400, 900, .18]], .1); }, 1300);
-      setTimeout(() => Face.set("happy", 1500), 2000);
+      Face.set("sleepy", 1400); waking.forEach(clearTimeout);
+      waking = [setTimeout(() => { Face.blink(); Face.set("surprised", 600); if (st.full) chirp([[400, 900, .18]], .1); }, 1300), setTimeout(() => Face.set("happy", 1500), 2000)];
     },
     greet() { Face.set("joy", 1600); Face.bounce(); },
     sad() { Face.set("sad", 2500); if (st.full) chirp([[600, 380, .35]], .1); },
@@ -351,11 +356,12 @@
     shape(name) {
       Face.counts.draw = (Face.counts.draw || 0) + 1; Face.lastShape = name;
       // night 1: in a talk that is already open she says a word about it (she never opens a talk by herself for it)
-      try {
-        const TK = window.Talk, S = TK && TK.S, what = { heart: "قلب", star: "نجمة", tick: "علامة صح", circle: "دايرة", smile: "وش بيضحك" }[name];
+      // (build 94: only when it stays alone. A car's wheel, the head of a man are circles too: she used to be told «رسمتلك دايرة» in the middle of his drawing, once for every wheel)
+      clearTimeout(shapeT); shapeT = setTimeout(() => { try {
+        const TK = window.Talk, S = TK && TK.S, what = { heart: "قلب", star: "نجمة", tick: "علامة صح", circle: "دايرة", smile: "وش بيضحك" }[name]; if (window.Ink && Ink.lines && Ink.lines() > 1) return;
         if (what && S && S.state === "open" && !S.gated && S.live && !S.live.closed && S.live.sayWhenFree && !(window.Shush && Shush.silent))
           S.live.sayWhenFree("يا فريدة، أنا رسمتلك " + what + " بصباعي على وشك دلوقتي!", "drawn");   // as his own words: a bracketed notice got an empty answer (measured Dec 22)
-      } catch (e) {}
+      } catch (e) {} }, 1700);
       const fx = (n) => { try { window.Fx && Fx.play(n, { why: "drawn" }); } catch (e) {} };
       // (the little show first: some of them set a look of their own, hers for the drawing comes after)
       if (name === "heart") { fx("love"); Face.set("love", 2800); Face.bounce(); }
@@ -369,7 +375,12 @@
   // ---- the resting face for now: night = sleepy, nobody for long = asleep, else neutral (lids open at rest: lowered
   //      lids at rest read as unfriendly)
   let lastSeen = performance.now();
-  Face.seen = () => { const was = st.sleeping; lastSeen = performance.now(); if (was && !st.doze) { st.sleeping = false; REACT.wake(); } };
+  /** somebody is there (a sound, a movement, a finger). Asleep by herself, she wakes slowly; build 94: a finger opens her eyes at once (Dec 24 «مش عايزه تصحي لما … المس الشاشه»), half asleep too */
+  Face.seen = (how) => {
+    const was = st.sleeping; lastSeen = performance.now(); if (st.doze) return;
+    if (how === "touch" && Face.drowsy) { waking.forEach(clearTimeout); waking = []; st.sleeping = false; Face.wokeAt = Date.now(); Face.blink(); Face.set("surprised", 450); Face.bounce(); if (st.full) chirp([[400, 900, .16]], .08); return; }
+    if (was) { st.sleeping = false; REACT.wake(); }
+  };
   function restFace() {
     if (st.doze) return "asleep";   // she said goodbye: asleep until her name or a touch
     if (st.base) return st.base;
@@ -710,6 +721,7 @@
     }
     st.lastEyes = eyes.map((e) => ({ x: e.x, y: e.y, a: e.a, b: e.b, side: e.side }));
     const opening = (p) => Math.max(0, 1 - Math.min(1, p.lid) - Math.min(1, p.bot) * .5) * p.h * bk[0] * sq;
+    if (Math.min(eyes[0].p.lid, eyes[1].p.lid) > .85) { if (!st.shutAt) st.shutAt = now; } else st.shutAt = 0;
     st.dbg = { lid: [eyes[0].p.lid, eyes[1].p.lid], open: [opening(eyes[0].p), opening(eyes[1].p)],
       shape: { w: eyes[0].p.w, h: eyes[0].p.h, sq: eyes[0].p.sq }, cue: { perk: perk, heard: hT, deaf: st.deafK, sick: st.sickK },
       tilt: tilt, sway: sway, centre: [cx, cy], blink: bk[0] };
@@ -831,10 +843,12 @@
     return 0;
   }
   const gest = () => { Face.gestureAt = Date.now(); };
+  let waker = false;   // build 94: the touch that woke her (talk.js): no game of it, no hearts, no palm over her eyes: she has just opened them
   cv.addEventListener("pointerdown", (e) => {
     if (!st.full) return;
     if (e.isPrimary && ptrs.size) { ptrs.clear(); multiEnd(); }   // night 1 (review): a lost pointerup never leaves fingers «down» for good
-    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); multi.at = performance.now();
+    if (e.isPrimary) waker = Date.now() - (Face.wokeAt || 0) < 80;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); multi.at = performance.now(); if (waker) { down = null; return; }
     if (games() && (ptrs.size >= 3 || wide(e))) { gest(); clearTimeout(holdT); if (down) down.done = true; peekStart(); return; }
     if (ptrs.size >= 2 && !games()) { gest(); clearTimeout(holdT); if (down) down.done = true; return; }
     if (ptrs.size === 2) { gest(); clearTimeout(holdT); if (down) down.done = true; multi.d0 = dist2(); return; }
@@ -872,6 +886,7 @@
   // a single tap waits 330 ms: two taps are the «silent» double tap (shush.js), which makes no sound at all
   const up = (e) => {
     clearTimeout(holdT); ptrs.delete(e.pointerId);
+    if (waker) { if (!ptrs.size) waker = false; down = null; return; }
     if (ptrs.size === 0 && (multi.peek || multi.d0)) { multiEnd(); down = null; return; }
     if (ptrs.size) return;
     if (st.meet) { down = null; return; }   // build 85: this finger began a meeting: its lifting is nothing
@@ -886,7 +901,7 @@
     }
     down = null;
   };
-  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", (e) => { clearTimeout(holdT); ptrs.delete(e.pointerId); if (!ptrs.size) { multiEnd(); down = null; } });
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", (e) => { clearTimeout(holdT); ptrs.delete(e.pointerId); if (!ptrs.size) { waker = false; multiEnd(); down = null; } });
 
   // a hidden corner: five taps on the top-left show what she senses (for checking her)
   let corner = [];

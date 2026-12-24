@@ -283,6 +283,7 @@ async function askedHer(page) {
     Senses.video.srcObject = c.captureStream(10); await Senses.video.play();
   });
   await say(page, 900); await silenceFor(page, 700);   // (his turn is over 0.9 s after his last word: her tools wait for that)
+  for (let i = 0; i < 15 && await page.evaluate(() => !!Talk.S.turn || Talk.state !== 'open'); i++) await silenceFor(page, 200);   // (on a busy machine what is left of his word comes after her name was heard, as one more turn of his)
   const others = () => nas.posts.filter((x) => !/^farida\/(talk|mind|hear)$/.test(x.path)).length;
   const posts0 = others();
   await page.evaluate(() => (Talk.S.live ? Talk.S.live.ws : window.__ws.talk()).recv({ toolCall: { functionCalls: [{ id: 'p1', name: 'take_photo', args: {} }] } }));

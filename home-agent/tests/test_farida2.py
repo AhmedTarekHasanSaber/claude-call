@@ -44,7 +44,7 @@ class Farida2(unittest.TestCase):
         agent._mind.update(talks=[], heard=[], store=None, dirty=False, last=0.0, day="", n_day=0, off_until=0.0, err="", model="", res="",
                            talk_end=0.0, night="", loaded=False, past=[], skip={})
         agent._ears.update(ok=False, t=0.0, start=time.time(), starts=0, n=0, fail=0, ms=[], err="", model="", down=0.0,
-                           ver="", v=0, ctx=0, redo="", why={}, q=[], db=[], names=0, v1=0, retry=0, hits=[], soft={"yes": 0, "no": 0})
+                           ver="", v=0, ctx=0, redo="", why={}, q=[], db=[], names=0, v1=0, retry=0, hits=[], soft={"yes": 0, "no": 0}, strict_no=0, unsure_yes=0, clear_kept=0)
         # build 23: her Gemini models from Google's list: a file in the temp folder, never the network in a test
         self.saved["GMODELS_FILE"] = agent.GMODELS_FILE; agent.GMODELS_FILE = os.path.join(self.d, "gemini_models.json")
         agent._gmod.update({"check": [], "live": [], "at": 0, "file": None, "loaded": False, "try": 0.0, "busy": False, "err": ""})
@@ -1283,6 +1283,31 @@ class Farida2(unittest.TestCase):
         b = self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw", "hot": "فريدة", "v": 2, "strict": False})[1]
         self.assertTrue(b["name"]); self.assertEqual(agent._ears_view()["unsure_yes"], 1)
 
+    def test_a_clear_call_is_not_thrown_away(self):
+        """build 94 (Dec 24, 14:59 «مش عايزه تصحي لما بنادي»): a loud, sure, lone «فريدة» that the second hearing doesn't write is kept: the tablet decides, with Google's words or without them"""
+        import base64
+        ul = base64.b64encode(bytes(range(256)) * 20).decode(); call = {"alp": -0.37, "nsp": 0.02, "text": "فريدة", "second": "بريد"}
+        def post(b):
+            if b.get("hot"): return (200, {"v": 2, "text": call["text"], "raw": call["text"], "why": "ok", "alp": call["alp"], "nsp": call["nsp"], "ms": 400, "q": 0, "db": -18})
+            return (200, {"v": 2, "text": call["second"], "raw": call["second"], "why": "ok", "alp": -0.9, "nsp": 0.1, "ms": 400, "q": 0, "db": -18})
+        got = self.ears_srv(lambda: {"model": "small", "v": 2, "ver": agent.EARS_VER}, post)
+        def hear(strict, **kw):
+            call.update({"alp": -0.37, "nsp": 0.02, "text": "فريدة", "second": "بريد"}); call.update(kw); del got[:]
+            return self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw", "hot": "فريدة", "v": 2, "strict": strict})[1]
+        # nobody seen for ten minutes (strict): heard twice at once, not confirmed, and still told, as clear and as not sure; and the second hearing's no is there without a third one
+        b = hear(True); self.assertEqual((b["name"], b["sure"], b.get("clear"), [g["hot"] for g in got]), (True, False, True, ["فريدة", ""]))
+        self.assertEqual(self.req("/farida/again?id=" + b["id"]), (200, {"v": 1, "name": False})); self.assertEqual(len(got), 2)
+        self.assertEqual((agent._ears.get("clear_kept"), agent._ears_view()["strict_no"]), (1, 0))
+        b = hear(True, second="يا فريدة"); self.assertEqual((b["name"], b["sure"], "id" in b), (True, True, False))        # confirmed: as ever
+        # somebody in front: told clear, the second hearing runs behind it
+        b = hear(False); self.assertEqual((b["name"], b["sure"], b.get("clear")), (True, False, True)); self.assertEqual(self.req("/farida/again?id=" + b["id"]), (200, {"v": 1, "name": False}))
+        # a fan's hum and far chatter that copy the hot word (what every refused hit of that hour looked like), words around it, no hot word: nothing of it
+        for kw in ({"alp": -0.95, "nsp": 0.55}, {"alp": -0.4, "nsp": 0.3}, {"alp": -0.61, "nsp": 0.0}, {"text": "فريدة الاجتماع بكرة"}):
+            b = hear(True, **kw); self.assertEqual((b["name"], "clear" in b), (False, False), kw); b = hear(False, **kw); self.assertEqual((b["name"], "clear" in b), (True, False), kw)
+        self.assertEqual(agent._ears.get("clear_kept"), 1); h = json.loads(agent.farida_cmd("ears hits"))["hits"]; self.assertEqual([x.get("clear") for x in h[:3]], [True, True, True]); self.assertFalse(h[-1].get("clear"))
+        self.assertTrue(agent._ears_clear("يا فريدة", -0.35, 0.22)); self.assertFalse(agent._ears_clear("فريدة", None, 0.1)); self.assertFalse(agent._ears_clear("فريدة", -0.3, None))   # (15:31:08 the same day)
+        self.assertFalse(any("فرد" in d or "بريد" in d or "الاجتماع" in d for d in self.diag))
+
     def test_hear_passes_its_errors_and_retries_a_drop(self):
         import base64
         pcm = base64.b64encode(b"\x01\x00" * 4000).decode()
@@ -1780,6 +1805,17 @@ class Farida2(unittest.TestCase):
         self.report("closed by him (kill switch): home off, autotap off"); silent(60); x = self.probs()["closed"]; self.assertIn("أيقونتها", x["s"])
         self.report("open again after the kill switch (his tap on her icon, closed 1 min)"); self.assertEqual([x for x in self.probs().values() if not x["ok"]], [])
         self.assertNotIn("closed", self.probs())                                         # his own doing: nothing «solved»
+
+    def test_something_lies_on_her_glass(self):
+        """build 94 (Dec 24): what rested on the glass kept her eyes shut and took every touch; she hears fingers in spite of it now, and he is told to take it away"""
+        agent._ears["ok"] = True; self.report(bat="55")
+        def hb(gls, sil="sil:0,wake:idle"): agent._farida_hb_in("cam:on,mdl:ok", sil + (",gls:" + gls if gls else "") + ",tap:12.3.2.1.busy")
+        hb("1.20.lw.0.12"); self.assertNotIn("glass", self.probs())                    # a hand, for a moment
+        hb("1.340.lw.4.12"); x = self.probs()["glass"]; self.assertEqual((x["ok"], x["need"], x["ic"]), (False, True, "app")); self.assertIn("6 دقايق", x["s"].replace("٦", "6")); self.assertIn("بتحس بلمساتكم", x["s"])
+        hb("1.0.-.4.12"); x = self.probs().get("glass"); self.assertTrue(x is None or x["ok"])
+        for odd in ("", "x", "1.x.y", "1"): hb(odd); self.assertFalse(any(k == "glass" and not v["ok"] for k, v in self.probs().items()), odd)
+        self.report(on="0"); hb("1.900.lw.0.1"); self.assertFalse(any(k == "glass" and not v["ok"] for k, v in self.probs().items()))   # its screen is off: nothing to say
+        self.assertEqual([k for k in ("gls", "tap") if k not in agent._FARIDA_TK], [])
 
     def test_today_numbers_are_the_right_ones(self):
         agent._farida_hb_in("", "ses:261,dbt:4.2.1,lat:900.-1.2837"); i = self.ins()

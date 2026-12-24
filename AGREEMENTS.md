@@ -1055,7 +1055,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   copy), springs on every number, a blink every 3–10 s, quick darts, eye contact with short look-aways when the
   camera sees someone (`senses.js`, 1€ filter), sleepy then asleep when nobody is there (30 min by day, 2 min at
   night), dark + still = asleep; 24 expressions (happy / joy = ∩ arcs, a wink = one thin arc, sad blue, angry red,
-  love = hearts, dizzy = spirals, …). `?face=<name>` holds one, `?demo` cycles them. Sounds only in her full face.
+  love = hearts, dizzy = spirals, …). `?face=<name>` holds one, `?demo` cycles them. Sounds only in her full face. Asleep in any way, any touch wakes her (24.72).
 - Light: 23:00–06:00 the page dims and the brightness is .15; asleep .08 by day, .02 at night; otherwise the
   tablet's own setting (`FaridaNative.brightness(-1)` = `BRIGHTNESS_OVERRIDE_NONE`). Never the screen fully off.
 - The NAS (`agent.py` «Farida» section, LAN face only, never the outside door): `/farida/home.json?v=<build>` =
@@ -1216,7 +1216,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   عنيها او تنام ولما تصحي تفتح»). A talk ends when HE says goodbye and she answered it (24.39: never on her own «مع السلامة»,
   end_call is no tool of hers any more), or ~9 s after her last word with nothing from him (he said «لما اسكت تقفل الكلام عشان توفر وقت دقايق الكلام»); the session closes and she sleeps
   (lids come down, slow breathing, z z z) and stays asleep — a face or a sound doesn't open them — until her name or a
-  tap. The next talk resumes the session's handle, so she keeps the context. Test: `wake_ui.js`.
+  tap (any touch on her face since build 94, two quick taps too: 24.72). The next talk resumes the session's handle, so she keeps the context. Test: `wake_ui.js`.
 - **Her eyes always say her state** (he said Dec 19: «عايز تعابير العيون تفهمني الحاله بتاعتها»), `Face.mode`: asleep;
   idle (her own life); attentive = she heard her name (wide, a strong glow); thinking = waiting for Gemini (looking up
   and aside, drifting); speaking (the eyes lift with her voice); offline = something she needs is missing (no internet,
@@ -2025,6 +2025,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     face or confetti (rps.js `asleep()` guards show / face / fx; a round or count that ends asleep returns no `say`); the
     offline game path writes / says nothing if she fell asleep meanwhile; no thumbs-up while dozing; a dance stopped by
     sleep doesn't move her eyes. touch_ui 22.
+    (What she adds to a drawing is no svg of her voice's any more: her pen draws it in his own lines, 24.72.)
     24.32 (versionCode 59, Dec 22, he said: «لو القلم عايزه rainbow gollow with flying glator with a magical touch / كمان فريده
     لازم تتفاعل مع الرسمه يعني يا اما تعلق عليها بالكلام و تتعرف ايه الرسمه دي يا اما ترسملي حاجه ردا علي رسمتي يا اما تكمل
     علي رسمتي و تطورها وبعد مانخلص تختفي»):
@@ -2196,6 +2197,35 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       a finger that comes beside one that has been resting there = nothing.
       `meet.js`; tests `meet_test.js`, `meet_ui.js` A, C, D.
       HIS FIRST SENTENCE AFTER A START (12:28: he opened her and spoke at once, and his first sentence waited 1.6 s): the rules about his words are made ready while she says hello too, in steps of a few hundredths of a second; before, they waited for the end of the talk (`ready.js`).
+    24.72 (versionCode 94, Dec 24): ANY TOUCH WAKES HER, AND A CLEAR CALL; WHAT SHE ADDS TO A DRAWING IS IN HIS OWN LINES.
+      HE SAID (14:59): «فريده نايمه و مش عايزه تصحي لما بنادي او المس الشاشه». WHAT WAS FOUND: her numbers of that minute (awake, her eyes shut, no touch counted) are what something that RESTS on the glass makes: it is a palm for her (the peekaboo of Dec 21), so
+      her eyes stayed shut for as long as it lay there, and every other touch came as a second finger, which counts for nothing. Made again on the real page; what lay there (a cover, a cable, a hand) nobody saw, so this is the likely reason, not a proven one. The call: a loud clear
+      «فريدة» was heard by the house and thrown away, because its second hearing (without the hot word) didn't write it and Google's pen was broken at that minute.
+      · ANY TOUCH ON HER FACE WAKES HER, however she sleeps (by herself, after a goodbye, in the dark, «نامي» from his phone): her eyes open at once and a talk opens when the finger lifts, or after 0.6 s when it stays. Two fingers that stay = the meeting; in her silence only her eyes open. TWO QUICK TAPS
+        ON A SLEEPING FACE WAKE HER, they never silence her, nor do eight in a row (silence = two taps on open eyes, as ever). The touch that woke her begins no game and no hearts. Before, only a short tap opened a talk: a press, a stroke or a palm opened her eyes and no more (`talk.js` `wakeTouch`,
+        `Face.seen("touch")`). NOBODY SEEN FOR A MINUTE (a night, a dark room): her eyes open at any touch all the same, but her VOICE only at a short and narrow one, as a finger makes it, and after two of those unanswered within the hour not even then: a sleeve, a cat, a touch that the charger makes up doesn't
+        make her talk to an empty room. The finger that ends a song is the song's.
+      · WHAT LIES ON THE GLASS IS NO FINGER (`glass.js`, `FaridaGlass`): still for 5 s when it is wide (15 s with a face in front of her: his palm game; 15 s when narrow, 90 s when it holds a drawing that lives), or at once when another finger comes and it hasn't moved since it came (2.5 s at the edge, 5 s elsewhere; a finger that rests in the middle of its line isn't one): everybody is told that it is gone, and the fingers after it count as if it weren't there. After two
+        minutes his phone says it under «المشاكل» («في حاجة ساندة على شاشتها»). Heartbeat `gls` = things . seconds one lies there now . where (l r t b m, w = wide) . fingers heard in spite of it . touches; `tap` = touches . talks they opened . woke her . did nothing . why.
+      · Eyes shut for 12 s while she is awake (no game, no meeting) = they are opened, with a line in her log: nothing may hold them shut any more.
+      · A CLEAR CALL COUNTS (`_ears_clear`, `EARS_CLEAR`; `hunchNow`): only her name, said clearly, when neither Google's words nor the second hearing can tell: seen within ten minutes = she answers; nobody seen = the second one within 12 s. Google's words that say another whole sentence win. The same when Google's pen has given up and rests (the talk opens in doubt then: `doubtNow`). MEASURED on
+        1,896 clips: of 64 made-up calls the house hears 33, its second hearing confirms 11, now 15 count; of 1,652 pieces of real Egyptian talk not one lone name comes over the line. Words that rhyme with her name can («قريبة», «بعيدة»: 6 of 180). An
+        empty room at night (540 made-up noises: fan, hum, rain, breath, a voice behind a wall): her name was written into 13 of them, not one of those clear.
+      · His phone's «نامي» lights for her own sleep too, and one more tap there opens it.
+      HE SAID (12:35): «لما حد يرسم و تحبي تكملي رسمته يبقي بنفس الخطوط مش تجيبي رسمه online». They WERE that: a voice model can't draw, it recites icons out of its memory, and they were painted flat over his glowing lines (24.32).
+      · THE RULE: what she adds is drawn line by line by HIS pen (as wide, the same rainbow going on from where his ended, the same glow, a hand's shake), growing out of his drawing, at the place where it belongs, and it lives with it (a flag bends with its house). Never a ready picture. A second door or a
+        second sun is never added; asked for one colour it is one colour.
+      · The TABLET chooses and draws (`living-add.js`: 105 things and what suits each of the 92 drawings; the shapes are people's own doodles from «Quick, Draw!», CC BY 4.0; `living-pen.js`: the pen); her voice is told in one line what is being drawn and only talks about it. In turn, never the same way twice
+        running: on it / on it and beside it / beside it / only words. In her silence her pen draws just the same, without a word.
+      · ASKED FOR BY ITS NAME it is drawn at once, before any answer of Google's («ارسميلي قطة وكلب», «زوديلها شمس», «هاتي سمكة وفرخة يتحركوا», Santa, the Christmas tree; four at the most, big / small / a colour as he says), and it wakes and moves; «كمّلي إنتي الرسمة» / «زوّدي عليها حاجة من عندك» = her pen
+        chooses by itself (`living-ask.js`; `drawAsked` in `talk.js`). What he drew himself is never added again, unless he asks for one more like it.
+      · A TALK THAT A DRAWING OPENS BEGINS WITH THE DRAWING. Till now it began with «wait for the picture», and she never waited: she guessed aloud at a drawing she hadn't seen, and her words about the real one came 7 to 12 s after it (ten real talks of Dec 24). Measured at Google on 130 drawings: facts in brackets
+        alone came back empty 5 times of 14; the same facts and then a small question as if his («بصي رسمت إيه!…») were answered 25 times of 26, in 1.2 to 4 s, with what he drew and what she adds.
+      · A line, a circle or a wheel of a drawing is no message to her («رسمتلك دايرة» in the middle of a house): told to her voice only when it stayed alone. A snowman, a mushroom and a tent don't jump out of the screen any more.
+      WHAT SHE WAS TAUGHT IS KEPT (Dec 24, 13:07: she was told what to answer to a question, and three minutes later, with somebody else in front, said the opposite): «لما حد يسألك … قولي …» goes with every talk at home for a day, whoever is there (`taught.js`), and the house's digest keeps it for good;
+      «انسي الكلام ده» takes it back («انسيها» only what was just said). Never from a talk nobody was sure of, and nothing that hurts somebody.
+      A page that stands still in a talk says who held it (`stall-<ms>.<name>` in `house farida talks`; nobody = the tablet itself was busy), and a models' line that goes silent says what it was at.
+      Fable read it before it went out: ten points, all done (the empty room, a lift that got lost, the pen that rests, the finger that rests …). Tests: `glass_ui.js` (parts A to G on the real page), `living_ui.js` E, F, G, `adds_test.js`, `drawme_test.js`, `taught_test.js`, the rows «build 94» in `engine_test.js`, `test_a_clear_call_is_not_thrown_away` and `test_something_lies_on_her_glass`.
     24.64 (versionCode 86, the night of Dec 23-24): THE MISTAKES OF YESTERDAY'S REAL TALKS (all 53 of them were read, as he asked: «لازم تقرا كل محادثه باستمرار … لتحسين رد المودل»).
       a) «نادي على … بصوت عالي» (six times at 15:52: refused, or she asked who calls): she calls out, an exact line, in one of three ways; «تاني» / «مجاش» = the same one, another way; «… وقوليله العشا جاهز» has
          the message in it. `sure.js` `callOut`, `talk.js` `beside()` (`u.exact`). Silent = one written line that says how her voice comes back.

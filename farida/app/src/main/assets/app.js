@@ -132,6 +132,7 @@
     more("snl", () => window.FaridaSeen ? FaridaSeen.liveHb() : null);   // build 78: the last event she showed live: pictures.of.seconds.ms to the first picture
     more("liv", () => window.FaridaLiving && FaridaLiving.hb ? FaridaLiving.hb() : null);   // build 90: woken.touches.given back.renamed.frames a second.ms.slow
     more("sfx", () => window.FaridaSfx && FaridaSfx.hb ? FaridaSfx.hb() : null);   // build 93: her sound effects: sounds . moves heard . moves kept quiet and why . too late . their echo in her ears dB . the speaker's delay ms
+    more("gls", () => window.FaridaGlass ? FaridaGlass.hb() : null);   // build 94 (glass.js): things that lay on her glass . seconds one lies there now . where . fingers heard in spite of it . touches
     more("ink", () => window.Ink ? Ink.hb() : null);   // 24.31: his finger's drawings: strokes.drawings.sent.talks-opened.smokes
     more("ph", () => window.Photo && Photo.hb ? Photo.hb() : null);   // Dec 22: her photos: flashes . saved . failed . shown . last failure
     return "&fc=" + encodeURIComponent(hbPairs(fc)) + "&tk=" + encodeURIComponent(hbPairs(tk));
@@ -415,7 +416,7 @@
   addEventListener("pointerdown", (e) => {
     lastTouch = Date.now();
     if (e.target && e.target.closest && e.target.closest("#ver")) { sw = null; return; }   // build 23: his hidden kill switch, not a touch that wakes her (below)
-    Face.seen(); sw = { x: e.clientX, y: e.clientY };
+    Face.seen("touch"); sw = { x: e.clientX, y: e.clientY };
   }, true);
   addEventListener("pointerup", (e) => {
     if (!sw || mode === "face") { sw = null; return; }

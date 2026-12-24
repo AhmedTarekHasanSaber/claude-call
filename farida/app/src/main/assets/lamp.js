@@ -164,8 +164,10 @@
   function go(dark) {
     L.target = dark;
     const f = F();
-    // waking in the dark: her lids stay shut until the light is on (her state is already awake underneath)
-    if (!dark && L.dark && f && f.holdShut && !f.dozing) f.holdShut(1700);
+    // waking in the dark: her lids stay shut until the light is on (her state is already awake underneath). Build 94: not when he touched her or called her: her
+    // eyes answer him at once, the light comes after them (Dec 24 «مش عايزه تصحي»)
+    const his = !!(f && Date.now() - (f.wokeAt || 0) < 1500) || !!(window.Talk && Talk.state !== "idle");
+    if (!dark && L.dark && !his && f && f.holdShut && !f.dozing) f.holdShut(1700);
     run(dark ? "sleep" : "wake");
   }
   /** the room is dark while she sleeps: her goodbye / the room's light (Face.dozing), or her own sleep with nobody there */

@@ -475,6 +475,7 @@ body.singing .chip, body.singing #note, body.singing #status, body.singing #moSl
   }
 
   const X = W.FaridaSongs = {
+    get till() { return tillUp; },   // build 94: until then a touch is the song's (talk.js: the finger that ends one doesn't open a talk)
     hello: null,   // set by talk.js: → a promise of a small spoken sound of hers for its first notes, or null
     get ready() { return book().length > 0; }, get on() { return !!cur; }, get no() { return no; }, talk: { over: null }, clock: () => Date.now(), readyS: 10,   // (so long its sound is waited for)
    

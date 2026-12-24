@@ -83,6 +83,7 @@
     fingers = Math.max(0, fingers - 1);
     if (fingers > 0 || Date.now() - multiAt < 900 || (e.pointerType === "touch" && (e.width || 0) > 70)) { down = null; lastTap = null; return; }
     const d = down; down = null;
+    if (!S.silent && Date.now() - (S.wokeAt || 0) < 1500) { if (S.wokeAt !== S.wokeN) S.woke0 = S.wokeAt; if (Date.now() - S.woke0 < 4000) S.wokeAt = Date.now(); S.wokeN = S.wokeAt; lastTap = null; run = 0; return; }   // build 94: two taps on a sleeping face are how one wakes somebody, never her silence (talk.js)
     // build 8: taps on her drawing pad / the X-O board are for the game, never her «silent» double tap
     if (e.target && e.target.closest && e.target.closest("[data-nodbl]")) { lastTap = null; run = 0; return; }
     if (!d || d.far || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 30) return;

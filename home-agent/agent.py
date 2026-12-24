@@ -8664,6 +8664,7 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "off", "offn", "hc", "hcn", "sp", "spl", "spn", "spd",   # build 24: her own name spotter (spot.js); build 23: the house readings she holds (age s, refreshes); 22.5: the screen is off by his power press (1) and how many times it went off/on
                  # 22.3: why talks opened (n name, t tap, g gated, o other), open minutes in all   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
                "mut",   # 24.16: her mic closed by his tap (1/0) . taps . minutes it has been closed (build 79)
+               "gls", "tap",   # Dec 24 (build 94, «مش عايزه تصحي لما … المس الشاشه»): gls: things that lay on her glass . seconds one lies there now . where . fingers heard in spite of it . touches; tap: touches on her face . talks they opened . times they woke her . did nothing . why
                "meet",   # build 85: in a meeting (1/0) . meetings today . their minutes . pieces waiting on the tablet . why the last one ended
                "alb",   # build 86: her photo album: opened . by voice . photos taken away . brought back . how many there are (- = not read yet)
                "mwd",   # build 86: loud turns Google wrote (next to) nothing for: heard once more by her ears here . with words in them
@@ -9004,6 +9005,9 @@ def _fprob_now(now):
             out["shut"] = ("mic", "المايك بتاعها مقفول", ("بقاله " + _ar_span(n) + ". " if n >= 300 else "") + "مش سامعة حد ولا سامعة اسمها. المس الودن اللي على شاشتها يفتح.", True, "المايك اتفتح ورجعت تسمع.", 300)
         elif _fquiet["on"] and now - _fquiet["t"] > 1800 and not off and not {"mic", "deaf", "key"} & set(out):   # somebody is in front of her for half an hour and her mic gives nothing, not even the room's hum
             out["nohear"] = ("ear", "مفيش صوت بيوصلها", "في حد قدامها والمايك مفتوح، ومش واصلها ولا همسة بقالها نص ساعة. اقفل برنامجها وافتحه تاني.", True, "رجعت تسمع.", 0)
+        n = str(tk.get("gls") or "").split("."); n = int(n[1]) if len(n) > 1 and n[1].isdigit() else 0
+        if n >= 120 and not off:   # (Dec 24: something that rested on the glass kept her eyes shut and took every touch of his; she hears his fingers in spite of it now, but it is better away)
+            out["glass"] = ("app", "في حاجة ساندة على شاشتها", f"بقالها {_ar_span(n)}: غطا أو سلك أو حاجة لازقة على الزجاج. بتحس بلمساتكم برضه، بس شيلها أحسن.", True, "الحاجة اللي كانت على الشاشة اتشالت.", 0)
         if not off:
             if fc.get("cam") == "denied": out["eyes"] = ("face", "مش شايفة اللي قدامها", "إذن الكاميرا مقفول على التابلت. افتحه من إعدادات التابلت.", True, "رجعت تشوف.", FPROB_HOLD)
             elif fc.get("cam") == "err": out["eyes"] = ("face", "مش شايفة اللي قدامها", "الكاميرا الأمامية ما فتحتش. بتجرّب تاني لوحدها كل نص دقيقة.", False, "رجعت تشوف.", FPROB_HOLD)
@@ -10956,6 +10960,17 @@ def _ears_name(t):
 def _ears_bare(t):   # the words are ONLY her name (فريدة / فريده / فريد / يا فريدة), punctuation aside
     return bool(_EARS_BARE.fullmatch(" ".join(re.sub(r"[^\w\s]", " ", _ears_norm(t)).split())))
 
+# Dec 24 («فريده نايمه و مش عايزه تصحي لما بنادي»): a loud, sure, lone «فريدة» (-18 dB, alp -.37, nsp .02) was thrown away: the second hearing, without the hot word,
+# didn't write it, and Google's pen was broken at that minute, so nobody was left to say yes. Measured (work of Dec 24, whisper small as here): her name in made-up voices, in a
+# room and with noise, is found with the hot word 33 times of 64, and of those the second hearing writes it only 11 times («بريد», «ريدا», «أرى»: one short word with nothing
+# around it). The quick hearing's own numbers tell a clear call from chatter: over this line (alp - .8 nsp) it is 10 of the 33, and 4 of those the second hearing lost; of 1652 pieces of
+# Egyptian talk 127 got her name from the hot word and not one lone name came over it (the nearest: -.72). A lone word that rhymes with her name («قريبة», «بعيدة») can
+EARS_CLEAR = -0.6
+
+def _ears_clear(text, alp, nsp):
+    """the quick hearing had no doubt: only her name, said clearly (the tablet opens on it when nobody else can tell, talk.js hunchNow)"""
+    return bool(_ears_bare(text) and alp is not None and nsp is not None and alp - .8 * nsp > EARS_CLEAR)
+
 def _ears_dropped(e):   # the container closed the connection with no answer («Remote end closed connection without response»)
     for x in (e, getattr(e, "reason", None)):
         if isinstance(x, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)) or "Remote end closed connection" in str(x or ""): return True
@@ -11025,18 +11040,21 @@ def farida_hear_in(obj):
     # 22.5 (Dec 21 at work, «بتتكلم من غير مايطلب منها ولا حد ينادي عليها»): an «unsure» answer with her name in its words
     # is ALWAYS heard again (also with him in front: office chatter woke her 3 times through the tablet's «unsure + a face»
     # rescue); heard again = her name (said twice is said), else it is out of the words the tablet sees
-    unsure_name = why == "unsure" and _ears_name(raw)
+    unsure_name = why == "unsure" and _ears_name(raw); nsp0 = _ears_num(o.get("nsp"), 0, 1, 2)
+    clear, twice = bool(hot and name and why == "ok" and _ears_clear(text, alp, nsp0)), None
     if hot and ((name and obj.get("strict") is not False) or unsure_name):
         c2, o2 = _ears_ask(fmt, snd, "", 0, t0)
         t2 = str(o2.get("text") or "")[:400] if c2 == 200 else ""
         r2 = str(o2.get("raw") or t2)[:400] if c2 == 200 else ""
-        if not (_ears_name(t2) or _ears_name(r2)):   # (no hot word to copy: her name even in its unsure words is her name)
+        twice = _ears_name(t2) or _ears_name(r2)
+        if not twice and clear: _ears["clear_kept"] = _ears.get("clear_kept", 0) + 1   # (with nobody seen for long too: not thrown away here, the tablet asks her pen)
+        elif not twice:   # (no hot word to copy: her name even in its unsure words is her name)
             text, raw, name = t2, r2, False
             if why == "ok": why = "unsure"
             _ears["strict_no"] = _ears.get("strict_no", 0) + 1
         elif unsure_name and not stale:
             name, text = True, (t2 or r2); _ears["unsure_yes"] = _ears.get("unsure_yes", 0) + 1
-    ans = {"v": 2, "text": text, "raw": raw, "name": name, "why": why, "nsp": _ears_num(o.get("nsp"), 0, 1, 2), "alp": alp,
+    ans = {"v": 2, "text": text, "raw": raw, "name": name, "why": why, "nsp": nsp0, "alp": alp,
            "cr": _ears_num(o.get("cr"), 0, 1000, 2), "db": _ears_num(o.get("db"), -120, 0), "len": _ears_num(o.get("len"), 0, 3600, 1),
            "ms": _ears_num(o.get("ms"), 0, 3600000) or 0, "q": _ears_num(o.get("q"), 0, 3600000)}
     if stale: ans["stale"] = True
@@ -11045,12 +11063,14 @@ def farida_hear_in(obj):
     _ears["n"] += 1; _ears["why"][why] = _ears["why"].get(why, 0) + 1; _ears["names"] += int(name)
     if name:   # Dec 22: each time her name woke her, in numbers only (RAM): was it checked again, and what a check says
         hit = {"at": time.strftime("%T"), "db": ans["db"], "len": ans["len"], "alp": ans["alp"], "nsp": ans["nsp"], "bare": _ears_bare(text),
-               "strict": obj.get("strict") is not False, "again": True if (obj.get("strict") is not False or unsure_name) else None}
+               "strict": obj.get("strict") is not False, "again": twice, "clear": clear}
         _ears["hits"] = (_ears["hits"] + [hit])[-40:]
-        ans["sure"] = bool(hit["again"]) or not hot
+        ans["sure"] = bool(twice) or not hot
         if not ans["sure"]:
+            if clear: ans["clear"] = True
             ans["id"], a = _again_new()
-            threading.Thread(target=_ears_soft, args=(hit, fmt, snd, t0, a), daemon=True).start()
+            if twice is False: a["name"] = False; a["ev"].set()   # (heard again already, just above)
+            else: threading.Thread(target=_ears_soft, args=(hit, fmt, snd, t0, a), daemon=True).start()
     if not stale: _ears["ms"] = (_ears["ms"] + [ans["ms"]])[-21:]
     if ans["q"] is not None: _ears["q"] = (_ears["q"] + [ans["q"]])[-21:]
     if ans["db"] is not None: _ears["db"] = (_ears["db"] + [ans["db"]])[-21:]
@@ -11836,7 +11856,8 @@ Rules:
    lines). self.drop: her lines that no longer fit. She stays warm, playful and kind, and always respects the house.
    (Her lessons go to `lessons`, rule 10, not here.)
 8. house.add: facts about the household in general (who lives here, family plans, routines), at most 5; house.drop:
-   outdated ones.
+   outdated ones. What somebody TAUGHT her to say or to keep, for everybody («لما حد يسألك ... قولي ...», «افتكري إن
+   ...»), goes here too: one line with the exact answer she has to give (never something rude or hurtful).
 9. Nothing worth remembering: empty lists.
 10. lessons (Dec 22, he said «لازم تقرا كل محادثه باستمرار و بدون توقف لتحسين رد المودل عالبني ادمين»): read EVERY talk
    line by line, like a coach, and judge each of her answers against what the person really meant: did she

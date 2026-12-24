@@ -26,7 +26,7 @@ function load(opts) {
     performance: { now: () => Date.now() },
     setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; },
     clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].f = null; },
-    setInterval: () => 0, clearInterval: () => {},
+    setInterval: () => 0, clearInterval: () => {}, addEventListener: () => {},
     fetch: () => Promise.reject(new Error("no network in this test")),
     AbortController, Intl, Date, Math, JSON, Promise, Uint8Array, Int16Array, ArrayBuffer, DataView, Float32Array, Object, Array, String, Number, Error, RegExp, Set, Map,
     btoa: (s) => Buffer.from(s, "binary").toString("base64"),

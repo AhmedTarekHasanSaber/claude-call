@@ -451,7 +451,7 @@
       var M = W.FaridaMoves && W.FaridaMoves.list, on = W.Fx && W.Fx.playing;
       if (W.Photo && W.Photo.busy) show = "photo"; else if (W.FaridaGames && W.FaridaGames.busy) show = "game"; else if (M && on && on.some(function (o) { return !!M[o.name]; })) show = "move";
     }
-    return "&now=" + (W.Shush && W.Shush.silent ? 1 : 0) + (S.asleep ? 1 : 0) + (S.awake && S.state !== "idle" ? 1 : 0) + (off ? 1 : 0) + "-" + (show.length > 1 ? show : "face")
+    return "&now=" + (W.Shush && W.Shush.silent ? 1 : 0) + (S.asleep || (W.Face && W.Face.sleeping === true) ? 1 : 0) + (S.awake && S.state !== "idle" ? 1 : 0) + (off ? 1 : 0) + "-" + (show.length > 1 ? show : "face")
       + (W.Ears && W.Ears.muted ? "&mic=1" : "") + (S.actDone ? "&act=" + S.actDone : "") + (Sc.away ? "&app=" + str(Sc.away).replace(/[^a-z]/g, "").slice(0, 12) : "");   // (mic: build 79, closed by hand; app: which one is in front)
   }
   W.onAwayTick = function () { if (auto && !dead && !polling && Date.now() - lastPoll.at > 4000) schedule(0); };

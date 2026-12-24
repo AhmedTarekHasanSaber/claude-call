@@ -35,6 +35,7 @@
     b.R = R; const tip = (() => { let y = 1e9, at = 0; for (let i = 1; i < R.n; i++) if (R.ry[i] < y) { y = R.ry[i]; at = i; } return at; })();
     // what hangs in it: small round lines in its upper part
     const fruit = []; if (b.id === "palm" || b.id === "tree") for (let k = 0; k < P.m && fruit.length < 7; k++) { const c = circle(P, P.from[k], P.to[k]); if (c && c.r < D * .075 && c.r > 4 && c.e < .3 && c.round > .6 && c.y < P.t + P.ht * .72) fruit.push({ k, r: c.r, x0: c.x, y0: c.y, x: c.x, y: c.y, vx: 0, vy: 0, a: 0, w: 0, free: false, i: P.from[k] }); }
+    b.loose = new Uint8Array(P.n); for (const o of fruit) for (let i = P.from[o.k]; i < P.to[o.k]; i++) b.loose[i] = 1;   // (what moves by itself carries nothing of hers: build 94)
     b.dance = 1; let next = 6 + b.r() * 5, shake = 0; const island = gl < 0 && P.b < Z.floor - 40;
     const wind = (x, y, i) => Z.wind(x, wood[i] ? 1 : 1.3) + (wood[i] ? 0 : 70 * sin(b.t * 7.3 + i * 2.1 + x * .03) * (.3 + abs(Z.wind(x)) / 200));
     b.step = (dt, t) => {
@@ -85,7 +86,7 @@
     const S = b.S, on = new Int8Array(P.n).fill(-1);
     w.forEach((o, j) => { for (let i = o.a; i < o.b; i++) on[i] = j; });
     for (let k = 0; k < P.m; k++) w.forEach((o, j) => { let inn = true; for (let i = P.from[k]; i < P.to[k]; i++) if (hypot((P.x0[i] - o.x) / o.ex, (P.y0[i] - o.y) / o.ey) > o.big / max(o.ex, o.ey) * 1.08) { inn = false; break; } if (inn) for (let i = P.from[k]; i < P.to[k]; i++) on[i] = j; });
-    P.cut = new Uint8Array(P.n); for (let i = 0; i < P.n - 1; i++) if (P.sid[i] === P.sid[i + 1] && on[i] !== on[i + 1]) P.cut[i] = 1; L.runs(P);
+    P.cut = new Uint8Array(P.n); for (let i = 0; i < P.n - 1; i++) if (P.sid[i] === P.sid[i + 1] && on[i] !== on[i + 1]) P.cut[i] = 1; L.runs(P); b.loose = Uint8Array.from(on, (j) => (j >= 0 ? 1 : 0));
     // its front: where it is lower (the bonnet, the cab); a train's is where its chimney is
     let hl = 0, hr = 0, nl = 0, nr = 0; const top = {}; for (let i = 0; i < P.n; i++) if (on[i] < 0) { const u = floor((P.x0[i] - P.l) / P.wd * 10); top[u] = min(top[u] === undefined ? 1e9 : top[u], P.y0[i]); }
     for (let u = 0; u < 4; u++) { if (top[u] !== undefined) { hl += P.b - top[u]; nl++; } if (top[9 - u] !== undefined) { hr += P.b - top[9 - u]; nr++; } } hl /= max(1, nl); hr /= max(1, nr);
@@ -93,6 +94,7 @@
     // the place it breathes from
     let pipe = null; if (E.pipe) { let y = 1e9; for (let i = 0; i < P.n; i++) if (on[i] < 0 && (P.x0[i] - P.cx) * dir > -P.wd * .1 && P.y0[i] < y) { y = P.y0[i]; pipe = [P.x0[i], y]; } }
     const cx = (w[0].x + w[w.length - 1].x) / 2, bot = max(...w.map((o) => o.y + o.r)), r0 = w[dir > 0 ? 0 : w.length - 1]; if (!pipe) { let x = dir > 0 ? 1e9 : -1e9; for (let i = 0; i < P.n; i++) if (on[i] < 0 && P.y0[i] > P.t + P.ht * .4) x = dir > 0 ? min(x, P.x0[i]) : max(x, P.x0[i]); pipe = [abs(x) > 1e8 ? cx - dir * P.wd * .5 : x, bot - r0.r * .75]; }
+    b.look = { face: dir };
     const cy = bot - P.ht * .42, om = TAU * E.hz, rho = max(30, P.wd * .3), wide = max(40, w[w.length - 1].x - w[0].x);
     Object.assign(b, { x: cx, y: 0, a: 0, vx: 0, vy: 0, va: 0, rho }); const q1 = spring(2.5, .1), q2 = spring(5.2, .12), q3 = spring(3.4, .16); let act = "fall", at = 0, vib = 0, acc = 0, puff = 0, goal = 0, laps = 0, honk = 0, kick = 0, rest0 = Z.floor - bot; b.y = 0; const y0 = rest0;   // b.y: how far below where it was drawn; y0 = standing on the floor
     const far = clamp(P.wd * .52 / wide, 1, 4); w.forEach((o) => { o.s = 0; o.vs = 0; o.f = 0; o.dx = o.x - cx; o.lx = o.dx * far; o.dy = o.y - cy; o.on = false; }); const sag = G / (om * om);
@@ -180,6 +182,7 @@
     // the legs: which go together
     const ph = n === 4 && K.gait ? GAIT[K.gait] : legs.map((_, i) => (n === 3 ? i / 3 : i % 2 * .5)), Lm = n ? legs.reduce((s, l) => s + l.h, 0) / n : D * .1, only = new Uint8Array(R.n); for (let i = 0; i < R.n0; i++) only[i] = 1; const fore = (l) => (l.fx - cx) * face > 0;
     legs.forEach((l, i) => { l.dx = l.fx - l.x; l.dy = l.fy - l.y; Object.assign(l.limb, { hx: l.x, hy: l.y, dx: l.dx, dy: l.dy }); const o = face > 0 ? i : n - 1 - i; l.ph = ph[o % ph.length]; l.X = l.fx; l.Y = l.fy; l.rx = l.dx; l.ry = l.dy; l.st = true; l.side = (K.front ? sign(l.fx - cx) || 1 : fore(l) ? 1 : -1) * (K.front ? 1 : face); });
+    { const own = new Set(tail ? tail.l : []); for (const o of arms) for (const i of o.l) own.add(i); b.loose = Uint8Array.from({ length: P.n }, (_, i) => (R.pa[i] >= R.n0 || own.has(R.pa[i]) ? 1 : 0)); const hl = head ? head.l.slice(floor(head.l.length * .45)) : [], h = head && hl.reduce((a, j) => (R.thick[j] > R.thick[a] ? j : a), hl[0]); b.look = { face, head: h ? [R.rx[h], R.ry[h], R.thick[h]] : null }; }
     const foot = S.y1 - cy, step = clamp(K.k * TAU * sqrt(max(18, Lm) / G), .26, 1.5), rch = clamp(.46 * Lm * (K.reach || 1), 7, wd * .2), beta = K.gait === "walk" ? .62 : .54, stride = 2 * rch / beta, V = stride / step, hops = K.hop || (n ? null : [.34, 120, .55]);
     Object.assign(b, { x: cx, fx: cx, y: cy, a: 0, vx: 0, vy: 0, va: 0, m: 1, rho: D * .28, face }); const up = spring(3.1, .34), tilt = spring(1.7, .26), sq = spring(n ? 4.2 : 3.4, n ? .2 : .13), stand = Z.floor - foot; let act = "fall", at = 0, long = 0, cyc = 0, air = true, turn = 0, m0 = 1, nod = 0, wag = 1, steps = 0, go = face, wave = 0;
     const say = (a, s) => { if (a !== act) X.snd(b, a, 0); act = a; at = 0; long = s || 1; steps = 0; }, rest = () => (K.calm || 1) * (.8 + b.r() * 1.5);
@@ -241,7 +244,8 @@
     const P = b.P, N = L.net(P, { soft: .34, whole: .09, rub: .3, damp: .5 }); b.N = N; b.eyes = eyesOf(P, b.S); let next = 1.1, crouch = 0, dir = P.cx < Z.w / 2 ? 1 : -1, still = 0, was = 0;
     b.step = (dt, t) => {
       const h = b.held; next -= dt; still = N.hit > 0 || N.touch ? still + dt : 0;
-      if (!h && crouch > 0) { crouch -= dt; N.sy = 1 - .3 * sin(PI * clamp(1 - crouch / .24, 0, 1)); N.sx = 2 - N.sy; if (crouch <= 0) { N.sx = N.sy = 1; const f = b.leave ? 1.4 : .75 + b.r() * .6; if (N.cx < P.wd * .6 + 40) dir = 1; if (N.cx > Z.w - P.wd * .6 - 40) dir = -1; if (b.leave) dir = N.cx < Z.w / 2 ? -1 : 1; const up = (430 + b.r() * 240) * f, air = 2 * up / G; L.netKick(N, dir * (110 + b.r() * 170) * f, -up, clamp(-wrap(N.a || 0) / air, -9, 9) + dir * (b.r() - .4) * .7); X.snd(b, "jump", up); next = 1 + b.r() * 1.5; } }
+      if (!h && crouch > 0) { crouch -= dt; N.sy = 1 - .3 * sin(PI * clamp(1 - crouch / .24, 0, 1)); N.sx = 2 - N.sy; if (crouch <= 0) { N.sx = N.sy = 1; const f = b.leave ? 1.4 : .75 + b.r() * .6; if (N.cx < P.wd * .6 + 40) dir = 1; if (N.cx > Z.w - P.wd * .6 - 40) dir = -1; if (b.leave) dir = N.cx < Z.w / 2 ? -1 : 1; let v = 0; for (let k = 0; k < N.n; k++) v += N.vy[k] / N.n; const up = min((430 + b.r() * 240) * f, sqrt(2 * G * max(50, Z.floor - P.ht - 14))), air = 2 * up / G; L.netKick(N, dir * (110 + b.r() * 170) * f, -up - min(0, v),   // (as high as that and no more: till build 94 what the stretch gave came on top, and a snowman flew out over the screen)
+         clamp(-wrap(N.a || 0) / air, -9, 9) + dir * (b.r() - .4) * .7); X.snd(b, "jump", up); next = 1 + b.r() * 1.5; } }
       else if (!h && next < 0 && N.low > Z.floor - 6) { crouch = .24; }
       // a snowman, a mushroom: what stands keeps its balance; lying down it turns over in its next hop
       const lean = wrap(N.a || 0), turn = wrap(lean - was) / dt; was = lean; if (!h && (still <= 0 || abs(lean) < 1.15)) L.netKick(N, 0, 0, (still > 0 ? clamp(-(lean * 95 + turn * 11), -90, 90) : clamp(-(lean * 24 + turn * 5), -40, 40)) * dt);
