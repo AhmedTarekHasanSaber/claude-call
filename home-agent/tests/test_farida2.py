@@ -2,7 +2,7 @@
 python3.11 -W error::ResourceWarning -m unittest home-agent/tests/test_farida2.py"""
 from unittest import mock
 import http.client
-import contextlib, io, json, os, shutil, socket, sys, tempfile, threading, time, unittest, urllib.error, urllib.parse, urllib.request
+import contextlib, io, json, os, shutil, socket, struct, sys, tempfile, threading, time, unittest, urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("CLAUDE_CALL_CHANNEL", "test"); os.environ.setdefault("CLAUDE_CALL_HOME_SECRET", "test")
 import agent  # noqa: E402
@@ -17,6 +17,10 @@ KEY, OTHER, GEMINI = "a" * 64, "b" * 64, "AIzaTESTKEY0123456789abcdefghijkl"
 
 def jload(path):   # a JSON file read and closed (the run is -W error::ResourceWarning clean)
     with open(path, encoding="utf-8") as fh: return json.load(fh)
+
+
+def jbytes(path):
+    with open(path, "rb") as fh: return fh.read()
 
 
 class Farida2(unittest.TestCase):
@@ -45,6 +49,10 @@ class Farida2(unittest.TestCase):
                            talk_end=0.0, night="", loaded=False, past=[], skip={})
         agent._ears.update(ok=False, t=0.0, start=time.time(), starts=0, n=0, fail=0, ms=[], err="", model="", down=0.0,
                            ver="", v=0, ctx=0, redo="", why={}, q=[], db=[], names=0, v1=0, retry=0, hits=[], soft={"yes": 0, "no": 0}, strict_no=0, unsure_yes=0, clear_kept=0)
+        # build 98: whose voice it is: its files in the temp folder, and its model (18 MB) is never fetched in a test («try» = just now)
+        self.saved.update({k: getattr(agent, k) for k in ("EARS_DIR", "VOICE_FILE", "VOICE_OFF", "_voices")})
+        agent.EARS_DIR, agent.VOICE_FILE, agent.VOICE_OFF = os.path.join(self.d, "ears"), os.path.join(self.d, "voices.json"), os.path.join(self.d, "voices_off")
+        agent._voices = agent.farida_voice.Voices(agent.VOICE_FILE); agent._vox.update(loaded=False, ms=[], fail=0, err="", got={}, busy=False); agent._vox["try"] = time.time()
         # build 23: her Gemini models from Google's list: a file in the temp folder, never the network in a test
         self.saved["GMODELS_FILE"] = agent.GMODELS_FILE; agent.GMODELS_FILE = os.path.join(self.d, "gemini_models.json")
         agent._gmod.update({"check": [], "live": [], "at": 0, "file": None, "loaded": False, "try": 0.0, "busy": False, "err": ""})
@@ -735,6 +743,15 @@ class Farida2(unittest.TestCase):
         view = {p["id"]: p for p in agent._farida_people_view()}
         self.assertEqual((view["p1"]["notes"], view["p1"]["talks"]), (2, 1))       # the phone: her note + the new fact
 
+    def test_who_said_what_by_the_voice(self):
+        """build 98: a line her tablet knew the voice of goes to her memory under its name; an id nobody has, a line of hers, a wrong kind: as ever"""
+        self.mind_people(); ids = list(agent._mind_people_names()); a = ids[0]
+        talk = {"who": [a], "place": "home", "mins": 1, "lines": [{"r": "he", "t": "أنا بحب الرسم", "w": a}, {"r": "she", "t": "وأنا كمان", "w": a}, {"r": "he", "t": "أنا جعان", "w": "nobody"}, {"r": "he", "t": "هناكل إيه", "w": 7}, {"r": "he", "t": "طيب"}]}
+        self.assertEqual(self.req("/farida/talk", talk), (200, {"ok": True, "kept": True})); self.assertEqual([l.get("w") for l in agent._mind["talks"][0]["lines"]], [a, None, None, None, None])
+        n = agent._mind_people_names()[a]["name"]; p = agent._mind_prompt(agent._mind["talks"], []); l = p[p.index("NEW MATERIAL"):].splitlines()
+        self.assertEqual(l[2:7], [n + " (voice): أنا بحب الرسم", "فريدة: وأنا كمان", "هو: أنا جعان", "هو: هناكل إيه", "هو: طيب"]); self.assertIn('"(voice)" was said by that person', p)
+        self.assertFalse(any(n in d or "الرسم" in d for d in self.diag))
+
     def test_digest_failure_keeps_the_talk(self):
         self.mind_people()
         self.req("/farida/talk", {"who": ["p1"], "lines": [{"r": "he", "t": "بحب الكورة"}]})
@@ -1346,6 +1363,113 @@ class Farida2(unittest.TestCase):
         self.assertFalse(agent._ears_v1_hit("يافردة")); self.assertTrue(agent._ears_v1_hit("فاريده"))   # what an older tablet misses
         for t, bare in (("فريدة", True), ("يا فريدة!", True), ("فريد.", True), ("فريدة تعالي", False), ("يافردة", False), ("", False)):
             self.assertEqual(agent._ears_bare(t), bare, t)
+
+    # -- build 98: whose voice is it (farida_voice.py has the numbers' own tests) --
+    def voices_up(self, model=True):
+        """her ears are up, their container answers /voice for made-up people: the sound is only the person's letter, and how sure a voice it is"""
+        import base64, random
+        FV = agent.farida_voice; r = random.Random(4); ball = lambda: FV.unit([r.gauss(0, 1) for _ in range(FV.N)]); who = {}; ax = FV.unit(list(FV.KID) + [0.0] * (FV.N - len(FV.KID)))
+        def person(p):   # ("K…" a child's voice, "O…" a grown-up's, any other: nobody asks)
+            c = ball(); w = {"K": .5, "O": -.25}.get(p[0]); return c if w is None else FV.unit([a + (w - FV.dot(c, ax)) * b for a, b in zip(c, ax)])
+        os.makedirs(agent.EARS_DIR, exist_ok=True); agent._vox["try"] = 0.0
+        if model:
+            with open(os.path.join(agent.EARS_DIR, "voiceprint.onnx"), "wb") as f: f.truncate(agent.VOICE_SIZE)
+        def post(b):
+            p = base64.b64decode(b.get("pcm") or b.get("ulaw")).decode()
+            if p == "bad": return 400, {"error": "x"}
+            if p == "none": return 503, {"error": "no voice model"}
+            if p == "drop": return "drop"
+            if p == "short": return 200, {"vec": "", "sec": .3, "ms": 9}
+            c = who[p] = who.get(p) or person(p); z = ball()
+            return 200, {"vec": FV.pack(FV.unit([a + .85 * b for a, b in zip(c, z)])), "sec": 3.0, "hz": 288, "ms": 140}
+        got = self.ears_srv(lambda: {"model": "small", "v": 2}, post); agent._ears["ok"] = True
+        return got, lambda p, turn="", talk="t", **k: self.req("/farida/voice", {"pcm": base64.b64encode(p.encode()).decode(), "talk": talk, "turn": turn, **k})
+
+    def family(self, *l):
+        agent._farida_people_save([{"id": i, "name": n, "role": "family", "emb": [], "notes": [], **({"unk": 1} if i[0] == "u" else {})} for i, n in l])
+
+    def test_whose_voice_is_it(self):
+        """he said, Dec 24: she knows by the voice who talks to her. The eyes give a voice its owner, three turns of two talks that sound alike make it known; counts only in the logs"""
+        self.assertEqual(self.req("/farida/voice", {"pcm": "AAAA"}, key=OTHER)[0], 403)
+        with mock.patch.object(agent, "_via_of", return_value="ts"): self.assertEqual(self.req("/farida/voice", {"pcm": "AAAA"})[1]["error"], "home Wi-Fi only")
+        got, say = self.voices_up(); self.family(("p1", "Zed"), ("p2", "Quo"), ("u3", "someone")); eyes = lambda who, turn, talk="t": self.req("/farida/voice", {"talk": talk, "turn": turn, "eyes": who})[1]["got"]
+        self.assertEqual(self.req("/farida/voice", {})[0], 400); self.assertEqual(self.req("/farida/voice", {"fmt": "alaw", "alaw": "AAAA"})[0], 400)
+        c, b = say("a", "1"); self.assertEqual((c, b["l"], b["g"], b["k"], b["sec"], b["ms"], b["o"], b["v"], b["hz"]), (200, [], 1.0, 0, 3.0, 140, [], {}, 288))   # nobody is known yet: nobody is named
+        later = [0]; agent._voices.clock = lambda: time.time() + later[0]; l = [eyes("p1", "1")]; T = "t"
+        for v, i in ("a2", "b4", "b5", "++", "a3", "b6"):
+            if v == "+": later[0] += 310; T = "tt"
+            else: say(v, i, T); l.append(eyes("p1" if v == "a" else "p2", i, T))
+        self.assertEqual(l, ["wait", "wait", "wait", "wait", "known", "known"]); self.assertEqual(eyes("p1", "3", "tt"), "")   # (a turn counts once)
+        b = say("a", "7")[1]; self.assertEqual((b["j"][0][0], b["k"], b["n"]), ("p1", 2, 3)); self.assertGreater(b["z"], agent.farida_voice.SAME); self.assertGreater(b["j"][0][1], .9); self.assertEqual(say("b", "8", "t2")[1]["l"][0][0], "p2")
+        self.assertGreater(say("x", "1", "t3")[1]["g"], .5)   # a visitor is nobody she knows
+        b = say("b", "9", "t4", near=["p1", "nobody"], strange=True)[1]; self.assertEqual(b["l"][0][0], "p2"); self.assertEqual(b["v"], {"p1": 3, "p2": 3})   # his sister stands in front, he talks: the face is a weight only
+        x, y = (dict(say("b", str(i), "t4" + str(i), near=near)[1][k]).get("p2", 0) for i, near, k in ((1, ["p1"], "j"), (1, ["p1"], "o"))); self.assertGreaterEqual(y, x)   # … and «o» is the voice alone
+        for i in "abc": say("c", i, "t5"); self.assertEqual([eyes("u3", i, "t5"), eyes("p9", i, "t5"), eyes("p9", "zz", "t5")], ["", "", ""])   # a face with no name, one that isn't in the app: never
+        b = say("short", "1", "t6")[1]; self.assertEqual((b["l"], b["g"], b["sec"], b["k"], b["v"], b["hz"]), ([], 1, .3, 2, {"p1": 3, "p2": 3}, 0))
+        self.assertEqual([say(p)[0] for p in ("bad", "none", "drop")], [400, 503, 503])
+        self.assertTrue(all(set(x) == {"pcm", "fmt"} for x in got), "the container is told nothing but the sound")
+        self.assertEqual(os.stat(agent.VOICE_FILE).st_mode & 0o777, 0o600)
+        v = json.loads(agent.farida_cmd("voices")); self.assertEqual((v["up"], v["known"], v["sentences"], v["fails"], v["got"]["known"]), (True, 2, [3, 3], 3, 2))
+        for d in self.diag + [json.dumps(v)]:
+            for x in ("p1", "p2", "Zed", "Quo"): self.assertNotIn(x, d)
+        self.assertEqual(len([d for d in self.diag if "one more voice" in d]), 2)
+        self.assertFalse(json.loads(agent.farida_cmd("voices off"))["up"]); self.assertEqual((say("a")[0], self.req("/farida/voice", {"talk": "t", "turn": "7", "eyes": "p1"})[0]), (503, 503))
+        with mock.patch.object(agent, "_voice_files"): self.assertTrue(json.loads(agent.farida_cmd("voices on"))["up"])
+        agent._voices = agent.farida_voice.Voices(agent.VOICE_FILE); agent._vox["loaded"] = False; self.assertEqual(say("a", "1", "t7")[1]["j"][0][0], "p1")   # (a restart)
+        self.family(("p2", "Quo")); self.assertEqual((agent.farida_voices_sync(), agent.farida_voices_sync()), (1, 0)); self.assertEqual(agent._voices.known(), ["p2"])   # he deleted a person in the app
+        agent._farida_people_save([]); self.assertEqual(agent.farida_voices_sync(), 0)   # (an empty list is no list)
+        self.assertEqual(json.loads(agent.farida_cmd("voices forget"))["known"], 0); self.assertEqual(jload(agent.VOICE_FILE)["p"], {})
+
+    def test_the_voice_must_fit_the_one_who_stands_there(self):
+        """the review: a mother who speaks for the little one, a child who speaks from beside her father: neither voice gets the other's name; a lesson is one talk"""
+        got, say = self.voices_up(); eyes = lambda who, turn, **k: self.req("/farida/voice", {"talk": "t", "turn": turn, "eyes": who, **k})[1]["got"]
+        agent._farida_people_save([{"id": i, "name": n, "role": r, "emb": [], "notes": []} for i, n, r in (("p0", "Boss", "owner"), ("p1", "Zed", "family"), ("p2", "Quo", "family"), ("p3", "Tuv", "guest"))])
+        agent.farida_cmd("kid Zed=girl"); agent.farida_cmd("kid Quo=grown"); self.assertEqual([agent._voice_kind(i) for i in ("p0", "p1", "p2", "p3", "p9")], ["man", "kid", "old", "", ""])
+        self.assertLess(say("O1", "1")[1]["kid"], -.5); self.assertEqual(eyes("p1", "1"), "unfit"); self.assertGreater(say("K1", "2")[1]["kid"], .5); self.assertEqual(eyes("p2", "2"), "unfit")
+        say("O1", "3"); self.assertEqual(eyes("p0", "3"), "unfit")   # (so high no man speaks: 288 Hz)
+        l = []
+        for i in "456": say("K1", i); l.append(eyes("p1", i, lesson=True))
+        self.assertEqual(l, ["wait", "wait", "known"]); self.assertEqual(say("K1", "7")[1]["j"][0][0], "p1"); self.assertEqual(json.loads(agent.farida_cmd("voices"))["unfit"], 3)
+        agent._voices.p["p1"]["h"] = [1, 1, 1]; l = []   # (her voice has proved right; now a visitor stands there, and she answers for her)
+        for i in "abc": say("K1", i); l.append(self.req("/farida/voice", {"talk": "t", "turn": i, "eyes": "p3", "lesson": "new"})[1])
+        self.assertEqual([x["got"] for x in l], ["wait", "wait", "other"]); self.assertEqual((l[2]["of"], "of" in l[1]), ("p1", False)); self.assertFalse([d for d in self.diag if "another" in d])
+
+    def test_the_voices_model_is_fetched_once_and_checked(self):
+        self.voices_up(model=False); good = b"a small model" * 9; asked = []
+        with mock.patch.multiple(agent, VOICE_SIZE=len(good), VOICE_SHA=agent.hashlib.sha256(good).hexdigest()):
+            def get(data): return mock.patch.object(agent.urllib.request, "urlopen", side_effect=lambda u, timeout=0: asked.append(u) or __import__("io").BytesIO(data))
+            def wait():
+                for _ in range(200):
+                    if not agent._vox["busy"]: return
+                    time.sleep(.01)
+            p = os.path.join(agent.EARS_DIR, "voiceprint.onnx")
+            for bad in (good[:-1], good + b"x", good[:-1] + b"!"):
+                agent._vox["try"] = 0.0
+                with get(bad): self.assertFalse(agent._voice_files()); wait(); self.assertFalse(agent._voice_files())   # (not again before six hours)
+                self.assertEqual(os.listdir(agent.EARS_DIR), ["voiceprint.py"], "a wrong file is thrown away"); self.assertFalse(agent._voice_ready())
+            self.assertEqual(len(asked), 3); agent._vox["try"] = 0.0
+            with get(good): agent._voice_files(); wait(); self.assertTrue(agent._voice_files())
+            self.assertEqual((len(asked), jbytes(p), agent._voice_ready(), agent._vox["err"]), (4, good, True, "")); self.assertTrue(asked[0].startswith("https://raw.githubusercontent.com/"))
+            with open(os.path.join(agent.EARS_DIR, "voiceprint.py"), encoding="utf-8") as f, open(os.path.join(os.path.dirname(agent.__file__), "voiceprint.py"), encoding="utf-8") as g: self.assertEqual(f.read(), g.read())
+
+    def test_ears_py_voice(self):
+        """the container's side: the turn's sound to the model, its numbers back as half floats; no model yet = 503 at the door"""
+        import base64, types
+        ns, _, _ = self.ears_py(); seen = []; pcm = base64.b64encode(b"\x01\x00" * 16000).decode()
+        class Vec(list):
+            def astype(s, t): return types.SimpleNamespace(tobytes=lambda: b"".join(struct.pack("<e", x) for x in s))
+        f = os.path.join(self.d, "vp.py"); open(f, "w").close(); os.utime(f, (100, 100)); np = types.SimpleNamespace(frombuffer=lambda b, t: [0] * (len(b) // 2), int16="h")
+        fake = types.SimpleNamespace(__file__=f, hear=lambda x: (seen.append(len(x)), (Vec([.5, -.25]), 1.234))[1], pitch=lambda x: 287.6); again = []
+        with mock.patch.dict(sys.modules, {"voiceprint": fake, "numpy": np}), mock.patch("importlib.reload", side_effect=lambda m: again.append(1) or m):
+            o = ns["voice"]({"pcm": pcm}); self.assertEqual((seen, o["sec"], o["hz"], struct.unpack("<2e", base64.b64decode(o["vec"])), ns["ST"]["voices"]), ([16000], 1.23, 287, (.5, -.25), 1))
+            ns["voice"]({"pcm": pcm}); self.assertEqual(again, []); os.utime(f, (200, 200)); ns["voice"]({"pcm": pcm}); ns["voice"]({"pcm": pcm}); self.assertEqual(again, [1], "a newer voiceprint.py is taken once, with no new container")
+            fake.hear = lambda x: (None, .2); o = ns["voice"]({"pcm": pcm}); self.assertEqual((o["vec"], o["sec"], o["hz"]), ("", .2, 0))   # (too little speech: nothing is said of it)
+            up = []   # her model is read before the first question; not fetched yet = looked for again
+            def warm():
+                up.append(1)
+                if len(up) < 3: raise FileNotFoundError("voiceprint.onnx")
+            fake.warm = warm; ns["voice_warm"](wait=0); self.assertEqual(up, [1, 1, 1])
+        self.assertRaises(ns["Bad"], ns["voice"], {"pcm": "@@"})
 
     def ears_py(self):
         """EARS_PY run here as a module (not __main__: no faster-whisper, no server), with a stand-in model"""

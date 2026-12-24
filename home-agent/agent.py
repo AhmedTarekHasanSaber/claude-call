@@ -14,6 +14,7 @@ import album_faces   # Dec 22: faces Farida learns from his album (cameras threa
 import farida_name   # Dec 22: her own model for «فريدة», trained on his takes (farida-tablet)
 import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
 import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
+import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
 import farida_board   # Dec 24: a child's stars board on her tablet; only his phone changes it (farida-naughty-board)
 import farida_meet   # Dec 23: meeting mode: what was said is written down in the house, and its summary (farida-tablet)
 import live_bench   # Dec 22: her voice's models / setups measured on Google's side with made-up sentences (farida-tablet)
@@ -1133,8 +1134,8 @@ def serve_clips(outside=False):
                 if n < 0 or n > farida_meet.MAX_PIECE: return self._send(413, {"error": "too big"})
                 raw = self.rfile.read(n) if n else b""
                 return self._send(*(_farida_gate("/farida/meet", ip, self.headers.get("X-Farida-Key", "")) or farida_meet.post(p, dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query)), raw)))
-            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/pic", "/farida/name", "/farida/heard", "/farida/selftest"): return self._send(404, {"error": "no"})
-            if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 64 * 1024 if p == "/farida/pic" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p in ("/farida/hear", "/farida/name")
+            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/pic", "/farida/name", "/farida/heard", "/farida/selftest", "/farida/voice"): return self._send(404, {"error": "no"})
+            if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 64 * 1024 if p == "/farida/pic" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p in ("/farida/hear", "/farida/name", "/farida/voice")
                              else 160 * 1024 if p == "/farida/talk" else 64 * 1024 if p in ("/farida/heard", "/farida/selftest") else 16 * 1024): return self._send(413, {"error": "too big"})
             raw = self.rfile.read(n) if n else b""
             no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
@@ -1143,7 +1144,7 @@ def serve_clips(outside=False):
             except ValueError: return self._send(400, {"error": "not json"})
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
                                "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in,
-                               "/farida/think": farida_think_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post, "/farida/heard": farida_heard_in, "/farida/selftest": self_test.took}[p](obj)
+                               "/farida/think": farida_think_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post, "/farida/heard": farida_heard_in, "/farida/selftest": self_test.took, "/farida/voice": farida_voice_in}[p](obj)
             except Exception as e: code, body = 500, {"error": str(e)[:200]}
             self._send(code, body)
         def do_PUT(self):   # her people's backup (PUT or POST /farida/people: whichever her page's bridge can send)
@@ -8667,6 +8668,7 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "off", "offn", "hc", "hcn", "sp", "spl", "spn", "spd",   # build 24: her own name spotter (spot.js); build 23: the house readings she holds (age s, refreshes); 22.5: the screen is off by his power press (1) and how many times it went off/on
                  # 22.3: why talks opened (n name, t tap, g gated, o other), open minutes in all   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
                "mut",   # 24.16: her mic closed by his tap (1/0) . taps . minutes it has been closed (build 79)
+               "vox",   # build 98: whose voice: turns heard . sure . maybe . tricks caught . «أنا مين؟» . told by her eyes . voices she knows . ms there and back (or why not)
                "hid",   # build 97: hide and seek: her counts . «لسه!» . rounds in her old voice . looks at the room . ms of one . rounds she saw where they went . places said for sure . why she couldn't look (cam, dark, mem, err)
                "gls", "tap",   # Dec 24 (build 94, «مش عايزه تصحي لما … المس الشاشه»): gls: things that lay on her glass . seconds one lies there now . where . fingers heard in spite of it . touches; tap: touches on her face . talks they opened . times they woke her . did nothing . why
                "meet",   # build 85: in a meeting (1/0) . meetings today . their minutes . pieces waiting on the tablet . why the last one ended
@@ -9390,7 +9392,7 @@ def _farida_gate(path, ip, key):
     is logged once in 10 min per address and path, with the address's last number only and never the key.
     A person event's clip (build 22, "/farida/event.mp4": one path for every id) stays home Wi-Fi only too."""
     ts = _via_of(ip) != "lan"
-    if ts and path in ("/farida/cams.json", "/farida/event.mp4", "/farida/whisper"): why, body = "not the home Wi-Fi", {"error": "home Wi-Fi only"}
+    if ts and path in ("/farida/cams.json", "/farida/event.mp4", "/farida/whisper", "/farida/voice"): why, body = "not the home Wi-Fi", {"error": "home Wi-Fi only"}
     elif not _farida_paired(key, ip, first=not ts): why, body = "not the paired tablet", {"error": "not paired"}
     else:
         now, last = time.time(), max(_fasked.values(), default=0)
@@ -10587,6 +10589,7 @@ def farida_cmd(what):
             said = (out.stdout + out.stderr)[-3500:]
         except Exception as e: said = f"couldn't ask the NAS: {e}"
         return json.dumps(_ears_view(), ensure_ascii=False) + "\n" + said
+    if what == "voices" or what.startswith("voices "): return _farida_voices_cmd(what)   # build 98: how many voices she knows, counts only
     if what == "ears hits": return json.dumps({"soft": _ears["soft"], "hits": _ears["hits"]}, ensure_ascii=False)   # Dec 22: her name's last 40 hits, numbers only
     if what in ("ears", "ears start", "ears restart"):   # build 20: her ears' container (faster-whisper on the NAS)
         if what == "ears start": _ears["start"] = 0.0; ears_ensure()   # now (not 20 min after the last start); a running one stays
@@ -10763,6 +10766,32 @@ def ctx_patch(want):
     except Exception: CTX = 0
     return CTX
 
+VLOCK, VP = threading.Lock(), {"m": None, "t": 0}   # build 98: voiceprint.py (beside this file with its model), read at the first question
+
+def voice_code():   # (under VLOCK) voiceprint.py as it lies there now
+    import importlib, voiceprint
+    t = os.path.getmtime(voiceprint.__file__)
+    if VP["m"] is None or VP["t"] != t: VP["m"] = voiceprint if VP["m"] is None else importlib.reload(voiceprint); VP["t"] = t   # (a newer one was put there meanwhile)
+    return VP["m"]
+
+def voice_warm(wait=60):   # its model read before the first question (4 s on a busy NAS: the tablet doesn't wait that long); not fetched yet = looked for again
+    while True:
+        try:
+            with VLOCK: voice_code().warm()
+            return
+        except Exception: time.sleep(wait)
+
+def voice(o):
+    """one turn's sound -> whose voice it is, as numbers: {vec: base64 of 384 half floats ("" = too little speech), sec: seconds of speech in it, hz: how high the voice lies (0 = no clear tone), ms}.
+    Its own lock: it never waits behind a long decode. The sound and the numbers are kept nowhere here"""
+    a = samples(o)
+    with VLOCK:
+        t0 = time.time()
+        import numpy as np
+        m, x = voice_code(), np.frombuffer(a.tobytes(), np.int16); vec, sec = m.hear(x); hz = m.pitch(x) if vec is not None else 0
+    ST["voices"] = ST.get("voices", 0) + 1
+    return {"vec": "" if vec is None else base64.b64encode(vec.astype("<f2").tobytes()).decode(), "sec": round(float(sec), 2), "hz": int(hz), "ms": int((time.time() - t0) * 1000)}
+
 def ctx_off():   # back to whisper's own 30 s
     global CTX
     try:
@@ -10805,15 +10834,16 @@ class H(http.server.BaseHTTPRequestHandler):
         self._send(404, {"error": "no"})
     def do_POST(self):
         t_in = time.time()
-        if self.path != "/hear": return self._send(404, {"error": "no"})
+        if self.path not in ("/hear", "/voice"): return self._send(404, {"error": "no"})
         try:
             n = int(self.headers.get("Content-Length") or 0)
             o = json.loads(self.rfile.read(n) or b"{}") if 0 <= n <= MAX_BODY else None
         except ValueError: return self._send(400, {"error": "not json"})
         if o is None: return self._send(413, {"error": "too big"})
         if not isinstance(o, dict): return self._send(400, {"error": "not an object"})
-        try: ans = hear(o, t_in)
+        try: ans = voice(o) if self.path == "/voice" else hear(o, t_in)
         except Bad as e: return self._send(400, {"error": str(e)})
+        except (ImportError, OSError) as e: return self._send(503, {"error": "no voice model: " + str(e)[:120]})   # (not fetched yet)
         except Exception as e: return self._send(500, {"error": str(e)[:200]})
         self._send(200, ans)
 
@@ -10829,6 +10859,7 @@ if __name__ == "__main__":
         try:
             with LOCK: _decode(array.array("h", bytes(2 * RATE)), "")
         except Exception: ctx_off()
+    threading.Thread(target=voice_warm, daemon=True).start()
     http.server.ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("EARS_PORT", "8977"))), H).serve_forever()
 '''
 # One ssh: a container that runs but doesn't answer yet is installing / fetching the model: left alone unless __FORCE__
@@ -10910,6 +10941,7 @@ def _ears_ensure(force):
         if not same:
             with open(p + ".tmp", "w", encoding="utf-8") as fh: fh.write(EARS_PY)
             os.replace(p + ".tmp", p)
+        _voice_files()
         hard = force or old or not same or (not up and now - _ears["down"] > 60 * 60)
         free, need = _mem_free_mb(), EARS_MIN_FREE_MB - (EARS_RSS_MB if up else 0)   # (an answering one gives its RAM back first)
         if hard and free is not None and free < need:
@@ -10928,6 +10960,126 @@ def _ears_ensure(force):
         _ears["err"] = str(e)[:120]; diag(f"farida ears: start failed: {e}")
     return False
 
+# ---- whose voice is it (build 98; he said, Dec 24: «… تتعرف علي اصوات اللي بيكلموها و تربطهم بشخصياتهم / ولو العيال حاولوا يضحكوا عليها و يقوللها انهم حد تاني تقولهم لا مش هتعرفوا
+# تضحكوا عليا انت فلان مثلا و انا عارفاك كويس»). The container turns a turn's sound into 384 numbers (voiceprint.py + its model, 18 MB, fetched ONCE from this repository's branch
+# farida-voice and checked by its sum); farida_voice.py keeps what those numbers are of the people her eyes know. All of it here in the house: no sound is kept, no number and no name
+# ever goes into a log, a -diag line or git; the file is readable by this program alone and written only when something was learnt.
+VOICE_FILE, VOICE_OFF = "/data/farida_voices.json", "/data/farida_voices_off"
+VOICE_SRC = "https://raw.githubusercontent.com/ahmedtarekhasansaber/claude-call/farida-voice/voiceprint.onnx"
+VOICE_SHA, VOICE_SIZE = "e5761326e069c6e544e5b9a98d4c379f680b4438c89cd3f8a53f4e47e3fd1a17", 18311819
+_voices = farida_voice.Voices(VOICE_FILE)
+VOICE_NEAR = 9   # how much likelier than anybody else a known face in front of her is the one who talks (voiceprint.py measured it: surer, and not wrong more often)
+_vox = {"loaded": False, "ms": [], "fail": 0, "err": "", "got": {}, "try": 0.0, "busy": False}
+
+def _voice_have():
+    try: return os.path.getsize(os.path.join(EARS_DIR, "voiceprint.onnx")) == VOICE_SIZE
+    except OSError: return False
+
+def _voice_files():
+    """voiceprint.py and its model beside her ears: the code whenever it changed, the model once (a wrong or half one is thrown away; tried again after 6 h)"""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "voiceprint.py"), encoding="utf-8") as fh: code = fh.read()
+        os.makedirs(EARS_DIR, exist_ok=True); p = os.path.join(EARS_DIR, "voiceprint.py")
+        try:
+            with open(p, encoding="utf-8") as fh: same = fh.read() == code
+        except OSError: same = False
+        if not same:
+            with open(p + ".tmp", "w", encoding="utf-8") as fh: fh.write(code)
+            os.replace(p + ".tmp", p)
+    except OSError as e: _vox["err"] = str(e)[:120]; return False
+    if _voice_have(): return True
+    if _vox["busy"] or time.time() - _vox["try"] < 6 * 3600: return False
+    _vox.update(busy=True)
+    def get():
+        _vox["try"] = time.time(); p = os.path.join(EARS_DIR, "voiceprint.onnx"); h = hashlib.sha256(); n = 0
+        try:
+            with urllib.request.urlopen(VOICE_SRC, timeout=60) as r, open(p + ".part", "wb") as f:
+                while n <= VOICE_SIZE:
+                    b = r.read(1 << 20)
+                    if not b: break
+                    h.update(b); f.write(b); n += len(b)
+            if n != VOICE_SIZE or h.hexdigest() != VOICE_SHA: raise ValueError(f"not the file it should be ({n} bytes)")
+            os.replace(p + ".part", p); _vox["err"] = ""; diag("farida voices: her model for voices is on the NAS now (18 MB, once)")
+        except Exception as e:
+            _vox["err"] = str(e)[:120]; diag("farida voices: couldn't get the model: " + str(e)[:120])
+            try: os.remove(p + ".part")
+            except OSError: pass
+        finally: _vox["busy"] = False
+    threading.Thread(target=get, daemon=True).start()
+    return False
+
+def _voice_ready():
+    if not _vox["loaded"]:
+        _vox["loaded"] = True
+        try: _voices.load()
+        except (OSError, ValueError, TypeError, AttributeError) as e: _vox["err"] = "the file: " + type(e).__name__
+    return _ears["ok"] and _voice_have() and not os.path.exists(VOICE_OFF)
+
+def _voice_kind(pid):
+    """what she knows of that one: "kid" | "man" | "woman" | "old" | "" (his words about him, or what was said of him: _farida_kid)"""
+    p = next((p for p in _farida_people() if p.get("id") == pid), None)
+    if not p: return ""
+    with _mind["lock"]: k, g, _ = _farida_kid(pid, _mind_people_names().get(pid) or {}, _mind_store())
+    if p.get("role") == "owner": k, g = 0, 0 if g is None else g
+    return "kid" if k == 1 else {1: "woman", 0: "man"}.get(g, "old") if k == 0 else ""
+
+def farida_voice_in(obj):
+    """POST /farida/voice (home Wi-Fi only): one turn's sound → whose voice it is.
+    In:  {pcm | ulaw, fmt: as /farida/hear; talk: this talk's own number; turn: this turn's (a longer piece of the same turn takes the place of the shorter one); near: [ids of the known
+         faces in front of her: a weight, never the answer], strange: a face she doesn't know is there too} → farida_voice.told() + {sec: seconds of speech, hz: how high the voice lies, ms}
+    or   {talk, turn, eyes: the id of the one known face that stood in front of her, alone and surely, while he spoke a turn that had words in it, lesson: «احفظي صوتي» (true, or "new": the
+         voice she has for him isn't his)}: only by this does a voice get its owner → {got: what became of it, k, of: whose voice it really was, when got is "other"}
+    503 = not now"""
+    if not isinstance(obj, dict): return 400, {"error": "no sound"}
+    talk, turn, eyes = (_farida_txt(obj.get(k), 40) for k in ("talk", "turn", "eyes"))
+    if eyes:
+        if not _voice_ready(): return 503, {"error": "voices not up"}
+        got = _voices.mine(eyes, talk, turn, kind=_voice_kind(eyes), lesson="new" if obj.get("lesson") == "new" else obj.get("lesson") is True) if any(p.get("id") == eyes and p.get("name") and not p.get("unk") for p in _farida_people()) else ""
+        if got: _vox["got"][got] = _vox["got"].get(got, 0) + 1
+        if got in ("known", "again", "moved"): diag("farida voices: " + ("one more voice she knows" if got == "known" else "one voice learnt anew" if got == "again" else "one voice was another one's") + f" ({len(_voices.known())} in all)")   # (a count, never whose)
+        try: _voices.save()
+        except OSError as e: _vox["err"] = "the file: " + str(e)[:80]
+        return 200, {"got": got, "k": len(_voices.known()), **({"of": _voices.whose} if got == "other" else {})}
+    fmt = obj.get("fmt") or ("ulaw" if obj.get("ulaw") and not obj.get("pcm") else "pcm")
+    snd = obj.get(fmt) if fmt in ("pcm", "ulaw") else None
+    if not snd or not isinstance(snd, str): return 400, {"error": "no sound"}
+    if not _voice_ready(): return 503, {"error": "voices not up"}
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{EARS_PORT}/voice", data=json.dumps({fmt: snd, "fmt": fmt}).encode(), headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=6) as r: o = json.load(r)
+        sec, ms, hz = _ears_num(o.get("sec"), 0, 60, 2) or 0.0, _ears_num(o.get("ms"), 0, 60000) or 0, int(_ears_num(o.get("hz"), 0, 1000) or 0)
+        vec = farida_voice.unpack(o["vec"]) if o.get("vec") else None
+    except urllib.error.HTTPError as e:
+        _vox["fail"] += 1; _vox["err"] = f"{e.code}"; return 400 if e.code == 400 else 503, {"error": "voices: " + str(e.code)}
+    except Exception as e:
+        _vox["fail"] += 1; _vox["err"] = str(e)[:80]; return 503, {"error": "voices not up"}
+    _vox["ms"] = (_vox["ms"] + [ms])[-41:]
+    if vec is None: return 200, {"l": [], "g": 1, "j": [], "jg": 1, "n": 0, "s": 0, "o": [], "v": {i: _voices.size(i) for i in _voices.known()}, "k": len(_voices.known()), "z": 0, "kid": 0, "sec": sec, "hz": hz, "ms": ms}
+    near = [str(x)[:40] for x in obj.get("near")[:6]] if isinstance(obj.get("near"), list) else []
+    return 200, {**_voices.told(vec, sec, talk, turn, prior={i: VOICE_NEAR for i in near}, guest=.5 if obj.get("strange") else farida_voice.GUEST, hz=hz), "sec": sec, "hz": hz, "ms": ms}
+
+def farida_voices_sync():
+    """people he deleted lose their voice here too (never on an empty or odd list)"""
+    if not _vox["loaded"]: return 0
+    ids = {p.get("id") for p in _farida_people()}; n = _voices.only(ids) if ids else 0
+    if n: diag(f"farida voices: {n} forgotten with their people")
+    try: _voices.save(n > 0)   # (and what was only waiting to be written, every half hour)
+    except OSError as e: _vox["err"] = "the file: " + str(e)[:80]
+    return n
+
+def _farida_voices_cmd(what):
+    """«house farida voices [off | on | forget]»: counts only; off = nothing is heard or learnt, what she knows stays; forget = every print goes"""
+    arg = what[6:].strip()
+    if arg == "off": _write600(VOICE_OFF, {"off": 1})
+    elif arg == "on":
+        try: os.remove(VOICE_OFF)
+        except OSError: pass
+        _vox["try"] = 0.0; _voice_files()
+    elif arg == "forget":
+        _voice_ready(); _voices.clear(); _voices.save(True); diag("farida voices: every print was thrown away")
+    ready = _voice_ready(); ms = sorted(_vox["ms"])
+    return json.dumps({"up": ready, "off": os.path.exists(VOICE_OFF), "model": _voice_have(), "ms_median": ms[len(ms) // 2] if ms else None, "fails": _vox["fail"], "err": _vox["err"], "got": _vox["got"], **_voices.view()}, ensure_ascii=False)
+
 def _ears_rest(on=None):
     """for farida_meet: True = they rest (nobody is starting them at this moment, nobody will); False = back now, not at the next look; None = the MB they would give back"""
     if on is None: return EARS_RSS_MB if _ears["ok"] else 0
@@ -10940,6 +11092,8 @@ def ears_loop():
     while True:
         try: ears_ensure()
         except Exception as e: diag(f"farida ears: {e}")
+        try: _voice_files(); farida_voices_sync()
+        except Exception as e: diag(f"farida voices: {e}")
         time.sleep(300)
 
 # her name, decided HERE (build 23: one place, a fix needs no APK), on the tablet's own normalisation (harakat and
@@ -11438,14 +11592,14 @@ def _talk_log(x):
     return [e for e in (x if isinstance(x, list) else []) if isinstance(e, str) and _TALK_LOG.fullmatch(e)][:TALK_MARKS]
 
 def farida_talk_in(obj):
-    """POST /farida/talk {lines: [{r: he|she, t}], who: [ids in front], place: home|office, mins, log}: a finished talk.
+    """POST /farida/talk {lines: [{r: he|she, t, w: whose voice it was, when she was sure of it (build 98)}], who: [ids in front, or heard], place: home|office, mins, log}: a finished talk.
     log (Dec 22): the talk's timeline, codes and numbers only (`_talk_log`): why it opened, each turn's times, why it ended."""
     if not isinstance(obj, dict): return 400, {"error": "not json"}
-    lines = []
+    lines, by = [], _mind_people_names()
     for l in (obj.get("lines") if isinstance(obj.get("lines"), list) else [])[:240]:
         if not isinstance(l, dict) or l.get("r") not in ("he", "she"): continue
         t = _mind_txt(l.get("t"), 600)
-        if t: lines.append({"r": l["r"], "t": t})
+        if t: lines.append({"r": l["r"], "t": t, **({"w": l["w"]} if l["r"] == "he" and isinstance(l.get("w"), str) and l["w"] in by else {})})
     try: mins = max(0.0, min(60.0, float(obj.get("mins") or 0)))
     except (TypeError, ValueError): mins = 0.0
     now = time.time()
@@ -11847,6 +12001,8 @@ Rules:
 2. Never keep: passwords, codes, PIN or card / bank numbers, exact addresses or locations, anything from TV, radio,
    songs, videos or ads (heard speech that sounds like a show, news or lyrics is not people), anything about strangers
    she doesn't know, guesses. Commands to the house (turn on the TV...) are not facts, unless they show a routine.
+   In a talk a line that begins with a name and "(voice)" was said by that person: she knew the voice (it counts more than
+   who was in front). "هو:" = nobody knows who said it: it is about the one in front only when he was there alone.
 3. Heard speech: attribute it to a person only when the words make it clear (e.g. "أنا ..." with only one known person
    in front); a general fact about the household goes to house; otherwise skip it.
 4. people[].drop: facts she remembers that the new material shows are wrong or outdated (copy their exact text).
@@ -11910,7 +12066,7 @@ def _mind_prompt(talks, heard):
     mat = []
     for x in talks:
         mat.append(f"[talk {hm(x['at'])} · in front: {nm(x['who'])} · {'at work' if x['place'] == 'office' else 'at home'}]\n"
-                   + "\n".join(("هو: " if l["r"] == "he" else "فريدة: ") + l["t"] for l in x["lines"]))
+                   + "\n".join((f"{names[l['w']]['name']} (voice): " if l.get("w") in names else "هو: " if l["r"] == "he" else "فريدة: ") + l["t"] for l in x["lines"]))
     for x in heard:
         mat.append(f"[heard at home {hm(x['at'])} · in front: {nm(x['who'])}] {x['t']}")
     body = (MIND_ASK + "\n\nPEOPLE SHE KNOWS:\n" + ("\n".join(pl) or "-")

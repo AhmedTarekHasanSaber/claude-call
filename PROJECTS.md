@@ -2,7 +2,7 @@
 
 | Project | Owns (may change) | Tests that must pass |
 |---|---|---|
-| farida-tablet | `farida/`, `dist/farida.apk`, `dist/farida-version.json`; in agent.py the `farida_*` / `/farida/*` code and EARS_PY | `farida/tests/page_ui.js` («no errors»), `test_farida2.py` |
+| farida-tablet | `farida/`, `dist/farida.apk`, `dist/farida-version.json`; in agent.py the `farida_*` / `/farida/*` code and EARS_PY; `home-agent/farida_apps.py`, `farida_meet.py`, `farida_voice.py`, `voiceprint.py` | `farida/tests/page_ui.js` («no errors»), `test_farida2.py` |
 | farida-mobile (phone app) | `web/`, `android/`, `dist/claude-call.apk`, `dist/version.json`, `tools/i18n_*` | `sh web/tests/run.sh` |
 | farida-naughty-board | `home-agent/farida_board.py`, `farida/app/src/main/assets/board.js`, `sfx/yay-1.ogg`, `sfx/aww-1.ogg`; the phone's `boardOpen` / `FaridaTab.board` in `web/app/app.js` and its `.fboard` CSS; in agent.py the `farida_board` op / route lines; one `<script>` line in her index.html | `test_farida_board.py`, `farida/tests/board_ui.js`, `web/tests/board_ui.js` |
 | cameras | agent.py: cameras, clips, ring / memory, split screens, live view, events; `tv/` LiveActivity / ClipsActivity | `test_agent.py` camera / clip classes |
