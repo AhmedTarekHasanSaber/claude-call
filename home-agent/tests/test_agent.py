@@ -2641,8 +2641,19 @@ class PhotosScreensaver(Base):
         self.assertEqual(agent._photos_folder("loose.jpg"), "")      # right in the root: no caption
 
     def _scan(self, listing):
-        with mock.patch.object(agent.subprocess, "run", return_value=mock.Mock(stdout=listing, stderr="", returncode=0)):
+        with mock.patch.object(agent.subprocess, "run", return_value=mock.Mock(stdout=listing, stderr="", returncode=0)), \
+             mock.patch.object(agent, "_photos_root", return_value=agent.PHOTOS_DIR):
             agent._photos_scan()
+
+    def test_the_album_follows_him_to_memories(self):
+        # Dec 26 he moved every photo to the shared folder «memories»
+        self.assertIn("-iname memories", agent.PHOTOS_ROOTS_FIND)
+        with mock.patch.object(agent.subprocess, "run", return_value=mock.Mock(stdout="/volume1/memories\n")), \
+             mock.patch.object(agent, "cam_log"):
+            self.assertEqual(agent._photos_root(), "/volume1/memories")
+        with mock.patch.object(agent.subprocess, "run", return_value=mock.Mock(stdout="")):
+            self.assertEqual(agent._photos_root(), "/volume1/memories")   # no answer: keep the last one
+        agent.PHOTOS_DIR = "/vol/Photos"
 
     def test_an_empty_album_after_a_power_cut_is_read_again_soon(self):
         # Dec 24: the first scan found 0 photos (HDDs not mounted yet) and the next one was an hour away

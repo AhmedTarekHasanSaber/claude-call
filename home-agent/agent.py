@@ -8477,6 +8477,23 @@ def photos_probe_once():
 #     cache on NVMe (/data) and served from there. The TV shuffles with no repeat (PhotoShow.java); the NAS just hands it
 #     the list and the pictures. Under each photo the TV shows the album folder name (base path + filename stripped).
 PHOTOS_DIR = "/volume1/@home/Tarek/Photos"   # UGREEN «Personal Folder/Photos» for Tarek (he gave it Dec 18; read-only)
+# Dec 26 he moved all his photos to a shared folder «memories»: that one first (any volume, any case), the old one after
+PHOTOS_ROOTS_FIND = ("for d in $(find /volume1 /volume2 /volume3 -maxdepth 1 -iname memories -type d 2>/dev/null) "
+                     "/volume1/@home/Tarek/Photos; do [ -n \"$(ls -A \"$d\" 2>/dev/null | grep -v '^@eaDir$' | grep -v '^#recycle$' | head -1)\" ] "
+                     "&& { echo \"$d\"; exit 0; }; done")
+
+def _photos_root():
+    """Where his album is now (ssh nas, cheap: a maxdepth-1 find). Keeps the last one if the NAS doesn't answer."""
+    global PHOTOS_DIR
+    try:
+        d = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", PHOTOS_ROOTS_FIND],
+                           capture_output=True, text=True, timeout=60).stdout.strip().splitlines()
+    except Exception: return PHOTOS_DIR
+    if d and d[0].startswith("/volume") and d[0] != PHOTOS_DIR:
+        try: cam_log(f"photos: the album is now in {d[0]} (was {PHOTOS_DIR})")
+        except Exception: pass
+        PHOTOS_DIR = d[0]
+    return PHOTOS_DIR
 PHOTOS_CACHE = "/data/photos_cache"          # downscaled copies on NVMe (volume1); served to the TV so the HDDs stay asleep
 _photos = {"v": "", "at": 0.0, "items": [], "by_id": {}}
 _photos_lock = threading.Lock()
@@ -8551,6 +8568,7 @@ def _photos_scan():
     # show yet (HEIC / HEIF from phones, GIF, BMP, TIFF) are counted per folder so a folder with none is named.
     # -L (Dec 26): at 23:40 Dec 25 the folder became 18 bytes and every find came back empty: what is in it may be a link
     # to where the photos went; -L follows it
+    _photos_root()
     find = ("find -L " + shlex.quote(PHOTOS_DIR) + " -type f "
             r"\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' "
             r"-o -iname '*.heic' -o -iname '*.heif' -o -iname '*.gif' -o -iname '*.bmp' -o -iname '*.tif' -o -iname '*.tiff' \) "
