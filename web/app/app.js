@@ -1555,19 +1555,28 @@
     };
   }
 
-  function recSheet(h) {   // from the log: stop this caller, or just this kind of call from it
-    const id = recSource(h); if (!id || h.topic === "dial") return;
+  // Dec 25: a call from the log again: the voice says what it was about and carries on (he couldn't take it then)
+  function callBack(h) {
+    const base = h.cb || { id: h.id, title: h.title, caller: h.caller, question: h.question, source: h.source, icon: h.icon, topic: h.topic, kind: h.kind, app: h.app };
+    const q = Object.assign({}, base, { cbOrig: base }, { fromLog: true, cbTs: base.cbTs || h.ts });
+    sessionStorage.setItem("cbQ", JSON.stringify(q)); location.hash = "call-back";
+  }
+  function recSheet(h) {   // from the log: call about it again, stop this caller, or just this kind of call from it
+    const id = recSource(h); if (h.topic === "dial") return;
+    if (!id) { if (h.question) callBack(h); return; }
     const name = h.caller || (h.project ? "Claude Code · " + h.project : h.title || id), t = recTopic(h);
     const sheet = document.createElement("div");
     sheet.innerHTML = `<div class="sheet-bg show" id="rsbg"></div><div class="sheet show"><div>
       <h3>${esc(name)}</h3><p>${esc(h.question)}</p>
-      <button class="opt" data-a="topic">ماتكلمنيش في «${TOPICS[t] || t}» من ${esc(name)}</button>
+      ${h.question ? `<button class="opt cbopt" data-a="back">${I.phone} ${esc(tr(h.missed || h.answer === "__declined__" || !h.answer ? "كلّمني تاني: كانت عن إيه؟" : "كلّمني تاني عن الموضوع ده"))}</button>` : ""}
+      <button class="opt${h.question ? " ghost" : ""}" data-a="topic">ماتكلمنيش في «${TOPICS[t] || t}» من ${esc(name)}</button>
       <button class="opt" data-a="all">اقفل ${esc(name)} خالص</button>
       <button class="opt" data-a="go">افتح صفحة المتصلين</button></div></div>`;
     document.body.appendChild(sheet);
     const close = () => sheet.remove();
     sheet.querySelector("#rsbg").onclick = close;
     sheet.querySelectorAll("[data-a]").forEach((b) => b.onclick = () => {
+      if (b.dataset.a === "back") { close(); callBack(h); return; }
       const rules = JSON.parse(native.getRules() || "{}"), r = rules[id] || { on: true, topics: Object.keys(TOPICS) };
       if (b.dataset.a === "all") { r.on = false; toast("مش هيكلمك تاني ✓"); }
       else if (b.dataset.a === "topic") { r.topics = (r.topics || Object.keys(TOPICS)).filter((x) => x !== t); toast("تمام، مش هيكلمك في " + (TOPICS[t] || t)); }
@@ -4770,10 +4779,13 @@
   setTimeout(() => LogOutbox.flush(), 4000);
   function renderCall(autoAnswer, dialQ, busy) {
     clearInterval(homeTimer);
-    const raw = dialQ ? null : native.getQuestion();
-    if (!dialQ && !raw) { endCallNow(false); return; }
+    // Dec 25: «call-back» = he opened a call from «السجل» (the question kept with its log entry)
+    const raw = dialQ ? null : location.hash === "#call-back" ? sessionStorage.getItem("cbQ") : native.getQuestion();
+    if (!dialQ && !raw) { if (location.hash === "#call-back") location.hash = "home"; else endCallNow(false); return; }
     const q = dialQ || JSON.parse(raw);
+    const q0 = q.fromLog ? null : JSON.parse(JSON.stringify(q));   // as it came, before the phone adds «ومتسألنيش تاني» (kept for a call back)
     const isDial = !!dialQ;
+    const ownCall = isDial || !!q.fromLog;   // he placed it (to the house, or back from «السجل»): not in the phone's queue, nothing rings over it
     const title = q.caller ? (q.title || "Claude") : (q.title || "Claude").replace(/\s*\(.*\)\s*/, "");
     const project = q.caller ? "" : ((q.title || "").match(/\((.*)\)/) || [])[1];
     const isHome = /^h-/.test(q.id || ""), isReport = /^h-rep-/.test(q.id || "") || q.kind === "report" || ((q.topic === "report" || q.topic === "info") && !(q.options || []).length);
@@ -4792,7 +4804,7 @@
     }
     const quick = isDial ? [] : quickFor(q);
     const alwaysKey = (q.source || q.title || "") + "|" + String(q.question || "").replace(/\s+/g, " ").trim();
-    if (!isDial && !isReport && Always.has(alwaysKey)) {   // you said «متسألنيش تاني» on this exact question before
+    if (!isDial && !isReport && !q.fromLog && Always.has(alwaysKey)) {   // you said «متسألنيش تاني» on this exact question before
       native.sendAnswer(q.id, "أيوه", "approve", "remembered");
       History.add({ ts: Date.now(), id: q.id, question: q.question, source: q.source, title: q.title, icon: q.icon, caller: q.caller || q.title,
         topic: q.topic || "decision", app: q.app, answer: "اتوافق لوحده (قلت متسألنيش تاني)", decision: "approve" });
@@ -5117,9 +5129,9 @@
     function takeWaiting(w) {
       if (!window.Native.switchTo) return;
       const keep = false;
-      if (!answered && !isDial) { record({ missed: true }); answered = true; }
-      if (isDial && window.Native.setDialing) window.Native.setDialing(false);
-      finish(true, () => { if (isDial) location.hash = "home"; window.Native.switchTo(w.id, keep); });
+      if (!answered && !ownCall) { record({ missed: true }); answered = true; }
+      if (ownCall && window.Native.setDialing) window.Native.setDialing(false);
+      finish(true, () => { if (ownCall) location.hash = "home"; window.Native.switchTo(w.id, keep); });
     }
     window.__onWaiting = showWaiting;
 
@@ -5198,11 +5210,19 @@
 
     // ----- flow -----
     function record(extra) {
-      History.add(Object.assign({ ts: Date.now(), id: q.id, kind: q.kind, question: q.question, project, source: q.source, title: q.title, icon: q.icon,
+      let cb = null;
+      if (!isDial) try { const c = Object.assign({}, q.fromLog ? q.cbOrig || q : q0 || q); delete c.cbOrig; delete c.fromLog; delete c.callback; c.cbTs = q.cbTs || Date.now(); const s = JSON.stringify(c); if (s.length < 8000) cb = c; } catch (e) { /* fine */ }
+      History.add(Object.assign({ cb, ts: Date.now(), id: q.id, kind: q.kind, question: q.question, project, source: q.source, title: q.title, icon: q.icon,
         caller: q.caller || (isDial ? "" : q.title), topic: isDial ? "dial" : (q.topic || "decision"), app: q.app, answer: finalAnswer, decision: finalDecision }, extra || {}));
     }
     function send(answer, decision, via) {
       if (isDial) return Home.command(answer).then(() => toast("✓ الأمر وصل للبيت")).catch((e) => toast("مقدرتش أبعت للبيت: " + e.message));
+      if (q.fromLog) {   // the call was missed / declined then: the question may be closed. The house gets it as a request with what it was about
+        if (answer === "__declined__") return;
+        if (!isHome) native.sendAnswer(q.id, answer, decision || "", via);   // Claude reads it if it still waits (2 h)
+        return Home.command("رد متأخر على مكالمة «" + (q.title || "") + "» (" + String(q.question || "").slice(0, 300) + "): " + answer)
+          .then(() => toast("✓ ردك وصل للبيت")).catch((e) => toast("مقدرتش أبعت للبيت: " + e.message));
+      }
       if (isHome) return Home.answer(q.id, answer, decision, via).catch((e) => toast("مقدرتش أبعت للبيت: " + e.message));
       native.sendAnswer(q.id, answer, decision || "", via);
     }
@@ -5223,7 +5243,7 @@
     }
     function hangup() {
       salvage();   // hanging up on a report after asking for something isn't «declined»
-      if (!answered && state !== "ringing") { answered = true; if (!isDial) { send("__declined__", "", "hangup"); record({ answer: "__declined__" }); } }
+      if (!answered && state !== "ringing") { answered = true; if (!isDial && !q.fromLog) { send("__declined__", "", "hangup"); record({ answer: "__declined__" }); } }   // a call back from the log hung up early declines nothing
       finish(true);
     }
     // what was said in the call goes to <channel>-log (only the owner's secret channel; ntfy keeps it ~12 h),
@@ -5257,9 +5277,10 @@
       closeSegment();
       native.stopSpeaking(); native.stopListening();
       sub.textContent = "انتهت المكالمة";
-      if (isDial && window.Native && window.Native.setDialing && !after) window.Native.setDialing(false);   // a call left waiting rings now
+      if (ownCall && window.Native && window.Native.setDialing && !after) window.Native.setDialing(false);   // a call left waiting rings now
       if (after) setTimeout(after, 500);
       else if (isDial) setTimeout(() => { native.setSpeaker(false); location.hash = "home"; if (window.Native && window.Native.leaveApp) window.Native.leaveApp(); }, 700);   // like a real call: back to the phone's screen
+      else if (q.fromLog) setTimeout(() => { native.setSpeaker(false); location.hash = "home"; }, 700);   // back to «السجل» it came from (the phone's queue is untouched)
       else setTimeout(() => endCallNow(remove), 700);
     }
 
@@ -5287,7 +5308,7 @@
     async function accept() {
       if (state !== "ringing") return;
       state = "connecting";
-      if (isDial && window.Native && window.Native.setDialing) window.Native.setDialing(true);
+      if (ownCall && window.Native && window.Native.setDialing) window.Native.setDialing(true);
       // ring right away, before anything else: it rings until Claude has said hello
       if (!rbStop) rbStop = ringback();
       native.stopRinging(); native.boostVolume(); native.setSpeaker(true);
@@ -5375,7 +5396,8 @@
       const v = curVoice();
       let sys = isDial ? FV.dialPrompt(v) : isReport ? FV.reportPrompt(q, v) : FV.systemPrompt(q, v);
       sys = FV.withLang(sys, v, I18.en());
-      if (q && q.callback && !resume) sys += FV.CALLBACK_NOTE;
+      if (q && q.fromLog && !resume) sys += FV.callbackLogNote(q.cbTs ? Math.round((Date.now() - q.cbTs) / 60000) : null);
+      else if (q && q.callback && !resume) sys += FV.CALLBACK_NOTE;
       if (resume) sys += FV.resumeNote(transcriptSoFar(), sentCmds, isDial);
         return new GeminiLive({
           key, models: config.models, avoid, voice: localStorage.getItem("voice") || config.voice,
@@ -5691,6 +5713,7 @@
     if (h === "call") renderCall(false);
     else if (h === "call-answer") renderCall(true);
     else if (h === "call-busy") renderCall(false, null, true);   // came while you were on another call
+    else if (h === "call-back") renderCall(true);   // he called back from «السجل»
     else if (h === "call-dial") renderCall(true, { id: "dial-" + Date.now(), title: "البيت", question: "طلب جديد للبيت", options: [] });
     else renderHome();
   }

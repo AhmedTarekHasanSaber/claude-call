@@ -1847,6 +1847,8 @@ I18N.add({
 "كليب الكاميرا": "Camera clip",
 "كليبات الحركة على التلفزيون": "Motion clips on the TV",
 "كليبات الحركة على التلفزيون كانت اتقفلت من غيرك": "Motion clips on the TV were turned off without you",
+"كلّمني تاني عن الموضوع ده": "Call me again about this",
+"كلّمني تاني: كانت عن إيه؟": "Call me back: what was it about?",
 "كمّل اللي كنت بتتفرج عليه (Plex)": "Continue what you were watching (Plex)",
 "كمّل جملتك في كلمتين من غير تكرار.)": "finish your sentence in a couple of words without repeating.)",
 "كمّل ✓": "Resumed ✓",

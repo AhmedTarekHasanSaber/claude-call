@@ -333,6 +333,11 @@ Rules for whoever changes this project (a person or Claude):
   «المايك» lit while open (`now.mic`), a tap `mic_off` / `mic_on` (lit at once, held 4 s), and «افتحه» next to the `shut`
   problem in «المشاكل». «اسكتي» now has the mute icon. Lit buttons are blue (on), not amber (amber = above the usual).
   Test: `farida_ins_ui.js`.
+- A call he couldn't take, again from «السجل» (Dec 25, «من السجل لما اضغط على اي مكالمه ما تردش عليها او فائتها او كنسلتها … اعرف
+  اتواصل تاني بخصوص نفس القصه»): a tap on any call in the log → «كلّمني تاني: كانت عن إيه؟» → a call (`#call-back`, the question
+  kept in the log entry's `cb`) where the voice starts «أيوه، كنت بكلمك عشان…» with the topic and what it needs from him, and goes
+  on as if it called (`FV.callbackLogNote`, how long ago said). It never touches the phone's queue (no endCall, nothing rings over
+  it); his late answer goes to the house as a request with the question, and to Claude too if it still waits. Test `callback_ui.js`.
 - The stars board from his phone (Dec 24, 21:31 «عايز اعرف امسح نجوم او اكس بعينها … اضيف نجوم او اكسات من فريده موبايل»):
   in a call, the tool `stars_board` (add / remove / count, `FV.boardPlan` / `boardResult`): «اتضافت» only after the NAS
   answered, counts from the board itself, «عشان إيه؟» once (same kind, a minute), remove the last / of a kind / by its
