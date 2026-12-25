@@ -188,9 +188,12 @@ window.FaridaKeptBook = {
     {"id": "also-spot", "t": "وكمان في حد هناك في الحتة دي!", "file": "kept/also-spot.ogg", "dur": 2.06}
   ],
   "read": [
-    {"id": "w-baba", "t": "دي كلمة بابا!", "file": "kept/read-w-baba.ogg", "dur": 1.71},
-    {"id": "w-mama", "t": "دي كلمة ماما!", "file": "kept/read-w-mama.ogg", "dur": 1.58},
+    {"id": "w-malh", "t": "دي كلمة مِلْح!", "file": "kept/read-w-malh.ogg", "dur": 1.97},
+    {"id": "w-ab", "t": "دي كلمة أَب!", "file": "kept/read-w-ab.ogg", "dur": 1.92},
+    {"id": "w-omm", "t": "دي كلمة أُمّ!", "file": "kept/read-w-omm.ogg", "dur": 1.81},
+    {"id": "w-okht", "t": "دي كلمة أُخْت!", "file": "kept/read-w-okht.ogg", "dur": 2.1},
     {"id": "w-bab", "t": "دي كلمة باب!", "file": "kept/read-w-bab.ogg", "dur": 1.49},
+    {"id": "w-naml", "t": "دي كلمة نَمْل!", "file": "kept/read-w-naml.ogg", "dur": 2.25},
     {"id": "w-fil", "t": "دي كلمة فيل!", "file": "kept/read-w-fil.ogg", "dur": 1.59},
     {"id": "w-dobb", "t": "دي كلمة دُبّ!", "file": "kept/read-w-dobb.ogg", "dur": 1.5},
     {"id": "w-beit", "t": "دي كلمة بيت!", "file": "kept/read-w-beit.ogg", "dur": 1.36},
@@ -210,8 +213,6 @@ window.FaridaKeptBook = {
     {"id": "w-batta", "t": "دي كلمة بطة!", "file": "kept/read-w-batta.ogg", "dur": 2.15},
     {"id": "w-otta", "t": "دي كلمة قطة!", "file": "kept/read-w-otta.ogg", "dur": 2.1},
     {"id": "w-ward", "t": "دي كلمة ورد!", "file": "kept/read-w-ward.ogg", "dur": 1.84},
-    {"id": "w-namla", "t": "دي كلمة نملة!", "file": "kept/read-w-namla.ogg", "dur": 1.5},
-    {"id": "w-nahla", "t": "دي كلمة نحلة!", "file": "kept/read-w-nahla.ogg", "dur": 1.54},
     {"id": "w-bent", "t": "دي كلمة بنت!", "file": "kept/read-w-bent.ogg", "dur": 1.52},
     {"id": "w-walad", "t": "دي كلمة ولد!", "file": "kept/read-w-walad.ogg", "dur": 1.58},
     {"id": "w-gamal", "t": "دي كلمة جَمَل!", "file": "kept/read-w-gamal.ogg", "dur": 1.55},
@@ -226,6 +227,10 @@ window.FaridaKeptBook = {
     {"id": "w-garas", "t": "دي كلمة جرس!", "file": "kept/read-w-garas.ogg", "dur": 2.13},
     {"id": "w-eish", "t": "دي كلمة عيش!", "file": "kept/read-w-eish.ogg", "dur": 2.13},
     {"id": "w-kora", "t": "دي كلمة كورة!", "file": "kept/read-w-kora.ogg", "dur": 2.1},
+    {"id": "w-baba", "t": "دي كلمة بابا!", "file": "kept/read-w-baba.ogg", "dur": 1.71},
+    {"id": "w-mama", "t": "دي كلمة ماما!", "file": "kept/read-w-mama.ogg", "dur": 1.58},
+    {"id": "w-namla", "t": "دي كلمة نملة!", "file": "kept/read-w-namla.ogg", "dur": 1.5},
+    {"id": "w-nahla", "t": "دي كلمة نحلة!", "file": "kept/read-w-nahla.ogg", "dur": 1.54},
     {"id": "w-arnab", "t": "دي كلمة أرنب!", "file": "kept/read-w-arnab.ogg", "dur": 2.23},
     {"id": "w-baara", "t": "دي كلمة بقرة!", "file": "kept/read-w-baara.ogg", "dur": 1.75},
     {"id": "w-toffaha", "t": "دي كلمة تفاحة!", "file": "kept/read-w-toffaha.ogg", "dur": 2.02},
@@ -248,9 +253,12 @@ window.FaridaKeptBook = {
     {"id": "w-moftah", "t": "دي كلمة مفتاح!", "file": "kept/read-w-moftah.ogg", "dur": 1.75},
     {"id": "w-arabeya", "t": "دي كلمة عربية!", "file": "kept/read-w-arabeya.ogg", "dur": 2.02},
     {"id": "w-tayara", "t": "دي كلمة طيارة!", "file": "kept/read-w-tayara.ogg", "dur": 1.79},
-    {"id": "fw-baba", "t": "فين كلمة بابا؟", "file": "kept/read-fw-baba.ogg", "dur": 1.48},
-    {"id": "fw-mama", "t": "فين كلمة ماما؟", "file": "kept/read-fw-mama.ogg", "dur": 1.54},
+    {"id": "fw-malh", "t": "فين كلمة مِلْح؟", "file": "kept/read-fw-malh.ogg", "dur": 1.8},
+    {"id": "fw-ab", "t": "فين كلمة أَب؟", "file": "kept/read-fw-ab.ogg", "dur": 1.95},
+    {"id": "fw-omm", "t": "فين كلمة أُمّ؟", "file": "kept/read-fw-omm.ogg", "dur": 1.94},
+    {"id": "fw-okht", "t": "فين كلمة أُخْت؟", "file": "kept/read-fw-okht.ogg", "dur": 2.02},
     {"id": "fw-bab", "t": "فين كلمة باب؟", "file": "kept/read-fw-bab.ogg", "dur": 1.6},
+    {"id": "fw-naml", "t": "فين كلمة نَمْل؟", "file": "kept/read-fw-naml.ogg", "dur": 2.21},
     {"id": "fw-fil", "t": "فين كلمة فيل؟", "file": "kept/read-fw-fil.ogg", "dur": 1.65},
     {"id": "fw-dobb", "t": "فين كلمة دُبّ؟", "file": "kept/read-fw-dobb.ogg", "dur": 1.62},
     {"id": "fw-beit", "t": "فين كلمة بيت؟", "file": "kept/read-fw-beit.ogg", "dur": 1.65},
@@ -270,8 +278,6 @@ window.FaridaKeptBook = {
     {"id": "fw-batta", "t": "فين كلمة بطة؟", "file": "kept/read-fw-batta.ogg", "dur": 1.45},
     {"id": "fw-otta", "t": "فين كلمة قطة؟", "file": "kept/read-fw-otta.ogg", "dur": 1.48},
     {"id": "fw-ward", "t": "فين كلمة ورد؟", "file": "kept/read-fw-ward.ogg", "dur": 1.78},
-    {"id": "fw-namla", "t": "فين كلمة نملة؟", "file": "kept/read-fw-namla.ogg", "dur": 1.5},
-    {"id": "fw-nahla", "t": "فين كلمة نحلة؟", "file": "kept/read-fw-nahla.ogg", "dur": 1.64},
     {"id": "fw-bent", "t": "فين كلمة بنت؟", "file": "kept/read-fw-bent.ogg", "dur": 1.69},
     {"id": "fw-walad", "t": "فين كلمة ولد؟", "file": "kept/read-fw-walad.ogg", "dur": 1.85},
     {"id": "fw-gamal", "t": "فين كلمة جَمَل؟", "file": "kept/read-fw-gamal.ogg", "dur": 1.98},
@@ -286,6 +292,10 @@ window.FaridaKeptBook = {
     {"id": "fw-garas", "t": "فين كلمة جرس؟", "file": "kept/read-fw-garas.ogg", "dur": 1.46},
     {"id": "fw-eish", "t": "فين كلمة عيش؟", "file": "kept/read-fw-eish.ogg", "dur": 1.44},
     {"id": "fw-kora", "t": "فين كلمة كورة؟", "file": "kept/read-fw-kora.ogg", "dur": 1.49},
+    {"id": "fw-baba", "t": "فين كلمة بابا؟", "file": "kept/read-fw-baba.ogg", "dur": 1.48},
+    {"id": "fw-mama", "t": "فين كلمة ماما؟", "file": "kept/read-fw-mama.ogg", "dur": 1.54},
+    {"id": "fw-namla", "t": "فين كلمة نملة؟", "file": "kept/read-fw-namla.ogg", "dur": 1.5},
+    {"id": "fw-nahla", "t": "فين كلمة نحلة؟", "file": "kept/read-fw-nahla.ogg", "dur": 1.64},
     {"id": "fw-arnab", "t": "فين كلمة أرنب؟", "file": "kept/read-fw-arnab.ogg", "dur": 1.67},
     {"id": "fw-baara", "t": "فين كلمة بقرة؟", "file": "kept/read-fw-baara.ogg", "dur": 1.55},
     {"id": "fw-toffaha", "t": "فين كلمة تفاحة؟", "file": "kept/read-fw-toffaha.ogg", "dur": 2.42},
@@ -521,29 +531,12 @@ window.FaridaKeptBook = {
     {"id": "rd-q-e-1", "t": "والحرف الإنجليزي ده؟ اسمه إيه؟", "file": "kept/read-rd-q-e-1.ogg", "dur": 2.1},
     {"id": "rd-q-e-2", "t": "ده حرف إيه بالإنجليزي؟", "file": "kept/read-rd-q-e-2.ogg", "dur": 1.57}
   ],
-  "rd-first": [
-    {"id": "rd-first-1", "t": "نبص على أول حرف!", "file": "kept/read-rd-first-1.ogg", "dur": 1.5}
-  ],
-  "rd-letpic": [
-    {"id": "rd-letpic-1", "t": "الصورة دي بتبدأ بالحرف ده! يبقى حرف إيه؟", "file": "kept/read-rd-letpic-1.ogg", "dur": 2.79}
-  ],
-  "rd-dots": [
-    {"id": "rd-dots-1", "t": "نعدّهم سوا! يبقوا كام؟", "file": "kept/read-rd-dots-1.ogg", "dur": 2.1}
-  ],
-  "rd-with": [
-    {"id": "rd-with-1", "t": "نقولها سوا!", "file": "kept/read-rd-with-1.ogg", "dur": 0.79},
-    {"id": "rd-with-2", "t": "يلا نقولها مع بعض!", "file": "kept/read-rd-with-2.ogg", "dur": 1.22}
-  ],
-  "rd-wait": [
-    {"id": "rd-wait-1", "t": "على مهلنا، نبص كويس!", "file": "kept/read-rd-wait-1.ogg", "dur": 2.46},
-    {"id": "rd-wait-2", "t": "ها، يا ترى إيه؟", "file": "kept/read-rd-wait-2.ogg", "dur": 1.36}
-  ],
   "rd-hear": [
     {"id": "rd-hear-1", "t": "ماسمعتش كويس، تاني كده؟", "file": "kept/read-rd-hear-1.ogg", "dur": 2.35},
     {"id": "rd-hear-2", "t": "إيه؟ ماسمعتش! كمان مرة؟", "file": "kept/read-rd-hear-2.ogg", "dur": 2.52}
   ],
-  "rd-touch": [
-    {"id": "rd-touch-1", "t": "طب نشاور عليها بصباعنا!", "file": "kept/read-rd-touch-1.ogg", "dur": 2.21}
+  "rd-other": [
+    {"id": "rd-other-1", "t": "ماسمعتش كويس! ناخد سؤال تاني!", "file": "kept/read-rd-other-1.ogg", "dur": 2.25}
   ],
   "rd-then": [
     {"id": "rd-then-1", "t": "حلو أوي كده!", "file": "kept/read-rd-then-1.ogg", "dur": 1.47},
@@ -551,6 +544,18 @@ window.FaridaKeptBook = {
   ],
   "rd-ok": [
     {"id": "rd-ok-1", "t": "مش مشكلة خالص!", "file": "kept/read-rd-ok-1.ogg", "dur": 1.17}
+  ],
+  "rd-nudge-f": [
+    {"id": "rd-nudge-f-1", "t": "مستنياكي يا بطلة!", "file": "kept/read-rd-nudge-f-1.ogg", "dur": 1.68}
+  ],
+  "rd-nudge-m": [
+    {"id": "rd-nudge-m-1", "t": "مستنيك يا بطل!", "file": "kept/read-rd-nudge-m-1.ogg", "dur": 1.57}
+  ],
+  "rd-late": [
+    {"id": "rd-late-1", "t": "يا خسارة! الوقت خلص والنجمة طارت!", "file": "kept/read-rd-late-1.ogg", "dur": 3.77}
+  ],
+  "rd-late-ok": [
+    {"id": "rd-late-ok-1", "t": "الوقت خلص! مش مشكلة خالص!", "file": "kept/read-rd-late-ok-1.ogg", "dur": 2.83}
   ],
   "rd-lost": [
     {"id": "rd-lost-1", "t": "يا خسارة! النجمة طارت!", "file": "kept/read-rd-lost-1.ogg", "dur": 2.35},
@@ -578,9 +583,6 @@ window.FaridaKeptBook = {
   ],
   "rd-q-a": [
     {"id": "rd-q-a-1", "t": "الحرف الإنجليزي ده بقى؟ يلا!", "file": "kept/read-rd-q-a-1.ogg", "dur": 2.67}
-  ],
-  "rd-name-q": [
-    {"id": "rd-name-q-1", "t": "ودي بقى كلمة حلوة أوي! مكتوب إيه؟", "file": "kept/read-rd-name-q-1.ogg", "dur": 3.56}
   ],
   "rd-name-is-f": [
     {"id": "rd-name-is-f-1", "t": "ده اسمك إنتي!", "file": "kept/read-rd-name-is-f-1.ogg", "dur": 1.39}
