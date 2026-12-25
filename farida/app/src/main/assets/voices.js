@@ -127,15 +127,17 @@
   // build 101 (Dec 25, his «مش بتعرف تميز حد»: of 31 turns of a morning in his house her eyes gave 4 their owner, and a lone face she knows stood there in 19). Three things lost them:
   //  · the looks counted ran till a second and a half after his last word, when a child has turned away already: now the looks WHILE he spoke (a third of a second around it, 1.6 s at least);
   //  · a face that lost its name for a look (he turned his head) was «a stranger» and the whole turn nobody's, though her eyes follow a face from look to look (tid): it is whose face it was in this
-  //    very turn (one name only, and nobody else bears that name in the same look);
+  //    very turn: one name only, nobody else bears that name in the same look, and it had its name in two looks at least and twice as many as without it (her eyes follow a face by where it is:
+  //    somebody who steps into another one's place takes his face's number too, and is nobody she knows for the rest of the turn);
   //  · a face that isn't made out yet (no three clear looks of it, or it looks like somebody) alone in front is a look that missed him, not a stranger: only a face that is surely nobody's of hers
   //    (as faces.js says it: newOk) is one. Beside a face she knows, any face without a name still means: not alone.
   function looks(r) {
-    const end = r.at + Math.max(0, (r.n || r.id) - r.id) * 20, hi = Math.min(r.till + 700, Math.max(end + 300, r.at + 1300)), l = S.eyes.filter((e) => e.at >= r.at - 300 && e.at <= hi), who = {};
-    for (const e of l) for (const [t, p] of e.tr || []) if (p && t != null) who[t] = who[t] && who[t] !== p ? "?" : p;
+    const end = r.at + Math.max(0, (r.n || r.id) - r.id) * 20, hi = Math.min(r.till + 700, Math.max(end + 300, r.at + 1300)), l = S.eyes.filter((e) => e.at >= r.at - 300 && e.at <= hi), who = {}, cnt = {};
+    for (const e of l) for (const [t, p] of e.tr || []) if (t != null) { const c = cnt[t] || (cnt[t] = [0, 0]); if (p) { who[t] = who[t] && who[t] !== p ? "?" : p; c[0]++; } else c[1]++; }
+    const same = (t) => { const w = t != null ? who[t] || "" : "", c = cnt[t]; return !w ? "" : w !== "?" && c[0] >= 2 && c[1] * 2 <= c[0] ? w : "?"; };
     return l.map((e) => {
       if (!e.tr || !e.tr.some((x) => !x[1])) return e; const ids = e.ids.slice(), was = []; let strange = 0, dim = 0;
-      for (const [t, p, sure, old] of e.tr) if (!p) { const w = t != null ? who[t] || "" : ""; if (w && w !== "?" && !e.ids.includes(w) && !was.includes(w)) was.push(w); else if (w || (old && sure)) strange++; else if (old) dim++; }   // (a face she never named, in its first second: not counted, as ever)
+      for (const [t, p, sure, old] of e.tr) if (!p) { const w = same(t); if (w && w !== "?" && !e.ids.includes(w) && !was.includes(w)) was.push(w); else if (w || (old && sure)) strange++; else if (old) dim++; }   // (a face she never named, in its first second: not counted, as ever)
       for (const w of was) ids.push(w); return Object.assign({}, e, { ids, strange: strange + (dim && ids.length ? dim : 0), dim });
     });
   }
