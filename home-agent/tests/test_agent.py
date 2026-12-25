@@ -2629,6 +2629,7 @@ class PhotosScreensaver(Base):
         super().setUp()
         agent.PHOTOS_DIR = "/vol/Photos"; agent.PHOTOS_CACHE = os.path.join(self.d, "pc")
         agent.PHOTOS_BAD = os.path.join(self.d, "bad.json"); agent._photos_bad = set()
+        agent.PHOTOS_MANIFEST = os.path.join(self.d, "list.json")
         agent.PHOTOS_HIDDEN = os.path.join(self.d, "hidden.json"); agent._photos_hidden = set()
         agent._photos = {"v": "", "at": 0.0, "items": [], "by_id": {}}
         agent._weather.update(at=0.0, t="", icon="")   # no weather in the tests unless a test sets it
@@ -2640,7 +2641,7 @@ class PhotosScreensaver(Base):
         self.assertEqual(agent._photos_folder("loose.jpg"), "")      # right in the root: no caption
 
     def _scan(self, listing):
-        with mock.patch.object(agent.subprocess, "run", return_value=mock.Mock(stdout=listing)):
+        with mock.patch.object(agent.subprocess, "run", return_value=mock.Mock(stdout=listing, stderr="", returncode=0)):
             agent._photos_scan()
 
     def test_an_empty_album_after_a_power_cut_is_read_again_soon(self):
@@ -2829,6 +2830,20 @@ class PhotosScreensaver(Base):
         c = agent._photos_coverage(); self.assertEqual(c["left"], [])
         self.assertEqual(agent._photos_shown["folders"], {})               # a full round: a new one starts
         self.assertTrue(os.path.exists(agent.PHOTOS_SHOWN))
+
+    def test_an_empty_scan_never_wipes_the_album(self):
+        # Dec 26 00:00: a scan came back empty and the album went to 0 on the TV
+        agent.PHOTOS_MANIFEST = os.path.join(self.d, "list.json")
+        self._scan("/vol/Photos/A/1.jpg\n/vol/Photos/B/1.jpg")
+        self.assertTrue(os.path.exists(agent.PHOTOS_MANIFEST))
+        logs = []
+        with mock.patch.object(agent, "cam_log", logs.append):
+            self._scan("\n#ERR drwx------ /vol/Photos :: Permission denied")
+        self.assertEqual(len(agent._photos_list_json()["photos"]), 2); self.assertIn("EMPTY", logs[-1]); self.assertIn("Permission", logs[-1])
+        agent._photos.update(items=[], by_id={}, v="")   # a restart: RAM empty, the list on disk comes back
+        with mock.patch.object(agent, "cam_log", logs.append):
+            self._scan("")
+        self.assertEqual(len(agent._photos_list_json()["photos"]), 2)
 
     def test_heic_photos_come_once_the_reader_is_there(self):
         # Dec 25: 24 folders were only iPhone HEIC; ffmpeg here can't read them, pillow-heif (in a child python) does

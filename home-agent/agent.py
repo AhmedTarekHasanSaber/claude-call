@@ -8554,10 +8554,24 @@ def _photos_scan():
             r"-o -iname '*.heic' -o -iname '*.heif' -o -iname '*.gif' -o -iname '*.bmp' -o -iname '*.tif' -o -iname '*.tiff' \) "
             "-not -path '*/#recycle/*' -not -path '*/@eaDir/*' 2>/dev/null | head -" + str(PHOTOS_MAX))
     try:
-        out = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", find],
-                             capture_output=True, text=True, timeout=300).stdout
+        r = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas",
+                            find.replace(" 2>/dev/null |", " 2>/tmp/cc_photos_err |") + "; echo; echo \"#ERR $(ls -ld "
+                            + shlex.quote(PHOTOS_DIR) + " 2>&1 | head -1) :: $(tail -c 300 /tmp/cc_photos_err 2>/dev/null)\""],
+                           capture_output=True, text=True, timeout=300)
+        out = r.stdout
     except Exception as e:
         try: cam_log("photos scan failed: " + str(e)[:120])
+        except Exception: pass
+        return
+    err = " ".join(l for l in out.splitlines() if l.startswith("#ERR"))[:400]
+    if not any(l.strip().startswith(PHOTOS_DIR) for l in out.splitlines()):
+        # Dec 26 00:00: a scan came back empty and the album went to 0. An empty answer never wipes the album: keep what
+        # was there (or the last list kept on disk after a restart) and say why it was empty
+        with _photos_lock: had = len(_photos["items"])
+        if not had: _photos_manifest_load()
+        with _photos_lock: had = len(_photos["items"])
+        try: cam_log(f"photos: the scan came back EMPTY (ssh rc {r.returncode}; {err or (r.stderr or '').strip()[:200]}); "
+                     f"keeping the album as it was ({had} photos)")
         except Exception: pass
         return
     items, by_id, folders = [], {}, {}
@@ -8579,7 +8593,14 @@ def _photos_scan():
     items.sort(key=lambda x: x["id"])
     ver = hashlib.sha1("".join(x["id"] for x in items).encode()).hexdigest()[:12]
     with _photos_lock:
+        changed = ver != _photos.get("v")
         _photos.update(items=items, by_id=by_id, v=ver, at=time.time(), folders=folders)
+    if changed:   # kept on disk only when the album changed (rare), so a restart with the NAS slow still has an album
+        try:
+            with open(PHOTOS_MANIFEST + ".tmp", "w") as f:
+                json.dump({"items": items, "by_id": by_id, "v": ver, "folders": folders}, f)
+            os.replace(PHOTOS_MANIFEST + ".tmp", PHOTOS_MANIFEST)
+        except OSError: pass
     none = sorted(f for f, c in folders.items() if not c["ok"])
     other = sum(c["other"] for c in folders.values())
     try:
@@ -8588,6 +8609,16 @@ def _photos_scan():
                 + (f"; {len(none)} folders with none it can show: " + ", ".join(x or "(top)" for x in none[:8]) if none else "")
                 + (" · CUT at the safety bound" if len(out.splitlines()) >= PHOTOS_MAX else ""))
     except Exception: pass
+
+PHOTOS_MANIFEST = "/data/photos_list.json"
+
+def _photos_manifest_load():
+    try: m = json.load(open(PHOTOS_MANIFEST))
+    except (OSError, ValueError): return
+    if m.get("items"):
+        with _photos_lock:
+            _photos.update(items=m["items"], by_id=m.get("by_id") or {}, v=m.get("v") or "", at=time.time(),
+                           folders=m.get("folders") or {})
 
 PHOTOS_MAX = 200000   # a safety bound only (the old 8000 cut whole folders out)
 PHOTOS_SHOWABLE = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff"}   # ffmpeg decodes these from a pipe
@@ -8599,7 +8630,7 @@ PHOTOS_HEIF = {".heic", ".heif"}   # iPhone photos: this ffmpeg (bookworm 5.1) c
 HEIF_DIR, HEIF_HOST_DIR = "/data/heif", "/volume1/docker/claude-home/data/heif"
 _heif = {"ok": False, "tried": 0.0, "err": ""}
 HEIF_INSTALL = r"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
-mkdir -p __DIR__ && docker run --rm --network host --memory 400m --memory-swap 400m --cpus 1 --cpu-shares 128 -e PIP_NO_CACHE_DIR=1 -v __DIR__:/h python:3.11-slim \
+docker run --rm --network host --memory 400m --memory-swap 400m --cpus 1 --cpu-shares 128 -e PIP_NO_CACHE_DIR=1 -v __DIR__:/h python:3.11-slim \
   sh -c 'rm -rf /h/py.new && pip install -q --target /h/py.new pillow-heif==0.18.0 pillow==10.4.0 && touch /h/py.new/.ok && rm -rf /h/py && mv /h/py.new /h/py && echo installed' 2>&1 | tail -3"""
 HEIF_PY = (
     "import sys,io\n"
@@ -8621,10 +8652,12 @@ def _heif_ready():
         return True
     if time.time() - _heif["tried"] < 6 * 3600: return False
     _heif["tried"] = time.time()
+    os.makedirs(HEIF_DIR, exist_ok=True)
     try:
         out = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas",
                               HEIF_INSTALL.replace("__DIR__", HEIF_HOST_DIR)],
-                             capture_output=True, text=True, timeout=900).stdout.strip()
+                             capture_output=True, text=True, timeout=900)
+        out = (out.stdout + " " + out.stderr).strip()
     except Exception as e: out = str(e)
     ok = os.path.exists(os.path.join(HEIF_DIR, "py", ".ok"))
     _heif.update(ok=ok, err="" if ok else out[-200:])
