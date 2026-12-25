@@ -1209,8 +1209,8 @@
     } catch (e) { log("voices: " + e.message); }
     if (q || les) { const ms = V.wait(u); if (ms > 0) { V.then(u, ms, () => { if (S.live === live && S.cur === u && !S.turn) ask(u); }); return true; } }
     u.voiceOf = his; u.voice = u.voxNote = ""; try { let x = q ? V.line(u, q) : les ? V.teach(u) : ""; if (!x && q && q.who && q.who.length && !gameOn() && V.lesson()) x = V.teach(u); 
-      // build 101: she asks for the voice herself (voices.js offer()): never on an order, a game, a song, away from home, or when what he said hurts
-      if (!x && !q && !les && V.offer && !gameOn() && !placeAway() && !ordered(his) && !PLAYS.test(plain(his)) && !LESSON_END.test(plain(his)) && !(window.FaridaPals && FaridaPals.calm && FaridaPals.calm(his))) x = V.offer(u);
+      // build 101: she asks for the voice herself (voices.js offer()): never on an order, a game, a song, a goodbye, away from home, at night, silent, or when what he said hurts
+      if (!x && !q && !les && V.offer && !playing() && !singing() && !placeAway() && !night() && !S.heBye && !(window.Shush && Shush.silent) && !ordered(his) && !PLAYS.test(plain(his)) && !LESSON_END.test(plain(his)) && !(window.FaridaPals && FaridaPals.calm && FaridaPals.calm(his))) x = V.offer(u);
       if (x && x.note) { u.voxNote = x.note; u.voxAsk = x.own ? "" : (/«([^»]+)»/.exec(x.note) || [])[1] || ""; } else u.voice = x || ""; } catch (e) { log("voices: " + e.message); }
     if (u.voice && u.trick && !u.tricked) { u.tricked = true; tl("trick"); try { Face.set("joy", 2600); Face.bounce(); } catch (e) {} moveNow({ style: "m:trick", names: ["detective"] }, "trick"); } return false;
   }

@@ -345,7 +345,9 @@
   /** talk.js, his final words that are no order, no game and nothing about voices → "" or {note, own}: what goes before his words, and the lesson has begun */
   function offer(u) {
     if (rests() || !S.v || S.les || S.offd || S.tricks || S.pend || !u) return ""; const r = of(u); if (!r || r.trick || r.far || r.over || r.tv || r.claim || (r.deny && r.deny.length) || !((r.n2 || 0) >= 2)) return "";
-    const s = speaker(r); if (!s || s.by !== "alone" || s.top < FACE || !named(s.id) || S.v[s.id]) return ""; const m = S.asks, t = Date.now(); if (t - (m[s.id] || 0) < GAP) return "";
+    const a = r.ans, s = a && a.sec >= 1 ? speaker(r) : null, p = s && byId(s.id), f = front(); if (!s || s.by !== "alone" || s.top < FACE || !named(s.id) || S.v[s.id] || !/^(?:owner|family)$/.test(p.role || "")) return "";   // (the house heard it, and it can be his voice; a visitor is asked for nothing)
+    if ((a.o || []).some((x) => x[1] >= HALF && named(x[0])) || f.strange || f.ids.length !== 1 || f.ids[0] !== s.id) return "";   // (it sounds like somebody she knows: he speaks from behind this one; and he still stands there alone)
+    const m = S.asks, t = Date.now(); if (t - (m[s.id] || 0) < GAP) return "";
     for (const k in m) if (!byId(k)) delete m[k]; m[s.id] = t;
     S.offd = 1; begins(r, s.id); S.les.own = true; S.les.shy = 0; mark("vox-ask"); return { note: say(kidOf(s.id) ? "askKid" : "askBig", s.id), own: true };
   }
