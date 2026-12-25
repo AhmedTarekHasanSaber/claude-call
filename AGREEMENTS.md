@@ -2204,6 +2204,49 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       a finger that comes beside one that has been resting there = nothing.
       `meet.js`; tests `meet_test.js`, `meet_ui.js` A, C, D.
       HIS FIRST SENTENCE AFTER A START (12:28: he opened her and spoke at once, and his first sentence waited 1.6 s): the rules about his words are made ready while she says hello too, in steps of a few hundredths of a second; before, they waited for the end of the talk (`ready.js`).
+    24.79 (the house only, no new build; Dec 25, THE VOICES' NIGHT, cycle 2): A VOICE SHE HAS IS KEPT, A VOICE GOES TO NOBODY ELSE, AND «SURE» IS NO LONGER CHEAP. He said (Dec 24, 23:46): «تحليل الاصوات سئ جدا / مش بتعرف تميز حد و
+      حتي لما بتقولي حفظت الصوت بترجع تنساه كانه اول مره». Found by five readers of the code and on 240 made-up houses (real recorded voices of strangers, NOT his house: every number here is from them): a people list that came
+      short for five minutes threw every other voice away for good; the turns that wait for their owner were written every half hour at the most, and every update of the house lost them («by the way» needs two talks);
+      a file of another model, or a row that was no row, made her wake up knowing nobody, and the next write went over it; a write that failed was forgotten; what her eyes said was refused while her ears were being made
+      again; with ONE voice known «nobody» stayed 2 in 10, so his sister, whose voice is half like his, was «surely» him and her turns went into his print; a print fresh from his own lesson moved to a child whose face stood
+      there five times; three turns that were a chain of two voices counted as one voice.
+      Agreed (`farida_voice.py`):
+      · WHO GOES AND WHEN (`only`, `GONE`): whoever he deletes from his phone loses his voice AT ONCE, in the very call that deletes him (`agent.py` `_farida_forget` → `_voice_forget`: it went at the next look, up to five minutes
+        later), off the disk too, with what a file put aside or half written may hold of him; the look every five minutes still takes whoever is on the house's «forget» list; one who is only MISSING from the people list keeps it for 7 days, and coming back
+        clears the count; an empty list is no list (nobody is «missing» by it), and whom he deleted goes all the same, the last one too. `voices forget` throws everything away: the file itself and what stands beside it go BEFORE the empty
+        book is written (a write that failed left every print on the disk); a put-aside file goes with whoever is forgotten, and a week after it was put aside anyway (it bears the date of that moment, not the old file's).
+      · NOTHING IS LOST ON THE WAY (`load`, `save`, `agent.py` `_voices_flush`): the file is written and synced before the old one goes; a write that failed stays owed; a file she can't read is put aside (`.bad`), never
+        written over, and bad rows are left out one by one; a disk that doesn't answer is no empty book (`unread`: nothing is written over the file till it was read, tried again in a minute); what waits is written ONCE more when the house's program stops (one small write: the NVMe rule); a waiting turn older than 3 days (`AGE`) is dropped; what his own face said for or against his print (`h`) marks the book only when it changed (every agreeing turn did: the whole file six times as often); her eyes'
+        turns count while her ears are away (the numbers are at home already); her ears get 3 s to answer (her page gives up after 4).
+      · A VOICE GOES TO NOBODY ELSE: turns are «alike» only each against the OTHERS (`alike`); what he taught her in his own lesson (`b`) is not moved by the way to whoever's face stood there, only once his own face has
+        spoken against it; in the other one's OWN lesson three of her turns put right a print that her answers had put under his name; in a lesson a voice NEAR one she has for another waits for five turns, unless it is the
+        very voice of a print its owner has proved; a sister's voice, surely hers, beside his face says nothing against his print, UNLESS the two prints are swapped (`beside`: each one's voice heard with the OTHER one's face
+        five times at least and more than twice as often as with its owner's): then his turns count again and both are put right by the way (40 turns on made-up houses; one side alone, a sister who only ever talks from
+        the sofa, never counts); a lesson counts only the turns said IN it (they bear a "!" before their talk: his sister's two turns before it made «known» of HER voice at his first answer), within ten minutes
+        (`LESSON_S`); a print born in his own lesson that has not proved wrong takes five turns of a lesson to replace, whatever the tablet calls them (its «new» is said for every turn that isn't the print's voice).
+      · «SURE» (`guest`, `agent.py` `_voice_house`): the people of the house (owner and family, named) whose voice she doesn't have yet, and whoever stands in front of her with a name (a guest she knows by face), count as «nobody she
+        knows» before anything is heard: with one voice of four known,
+        «nobody» is 8 in 10, not 2. Every voice known = 2 in 10 again, the number the limits were measured with. How much of a child a voice is no longer grows with the talk's length (`told` `kid`).
+      · WHO IS A CHILD (`agent.py` `_kid_words` → `_kid_grown`, `_KID_ACTS`; found Dec 25 in his house's own numbers: a child's voice with 13 turns and no print): HIS LITTLE GIRL WAS A GROWN MAN FOR THE HOUSE, because
+        his words about her began with her father («بابا دلعها …»): any grown-up's word anywhere in them made the person grown, and «بابا» as the first word a boy. So her voice could never get her name (the tablet
+        refuses a child's voice for «a man», `voices.js` `can`), and she was no child for the games and the reading. HOW: a grown-up's word says «grown» only when it says who the person IS: not after «بتحب», «مع»,
+        «حبيبة» (somebody of theirs), not before a verb that is done TO them («بابا بيدلعها»), and a father's word followed by words about a girl (a mother's by words about a boy) is their parent, not they; as a
+        head word it weighs less than two words about her that follow. Put right on the house by hand the same morning (`house farida kid <name>=girl`, `=kg2`: what he is told wins over his words).
+        PREVENT: `test_who_is_a_child` (made-up words of the same kind, and who IS a grown-up stays one); `house farida kid` shows what each one is and by which words: look there first when a child's voice
+        gets no name.
+      · READ BY THE ADVISOR before it went out (his rule «use fable as advisor»): eight defects, each done with a test that fails when it comes back (the swap, the lesson's own turns, «new», the writes, forget at
+        once, the put-aside file's date, the face in front outside the house, forget's files, the disk that doesn't answer). Known and kept: a grown-up's print fresh from her own lesson, whose own face has not
+        spoken with it since, can go to a child in whose lesson she says all five answers (her eyes ask for him alone in front and for his kind of voice first); a print whose owner is only missing from the list
+        answers «other» for its week; `saw()` judges the voice without the face in front; `g` is the wall clock.
+      Measured, with a lesson for each on the first day: prints under a wrong name 1-4 → 1-3 of 520, mixed prints 57-59 → 45-47, a child «surely» called by a wrong name 1-2 of 100 turns (as before); WITHOUT lessons
+      23-84 prints of 520 are under a wrong name with the old rules and the new ones alike: THE LESSON DECIDES, and she must offer it herself (the next build of the tablet).
+      Tests: `home-agent/tests/test_farida_voice.py` (`test_a_list_that_came_short_takes_no_voice_away`, `test_the_house_people_she_has_no_voice_for_are_a_nobody_too`, `test_three_that_are_a_chain_are_no_one_voice`,
+      `test_what_she_was_taught_isnt_given_to_whoever_stood_there`, `test_a_lesson_a_sister_took_is_put_right_in_her_own`, `test_a_sister_beside_his_face_says_nothing_against_his_voice`,
+      `test_a_file_she_cant_read_is_put_aside_and_a_write_that_failed_is_owed`, `test_how_much_a_child_it_is_doesnt_grow_with_the_talk`, `test_people_go`,
+      `test_two_prints_that_got_swapped_are_put_right_and_a_sister_on_the_sofa_changes_nothing`, `test_a_lesson_counts_only_what_was_said_in_it`,
+      `test_a_print_born_in_his_lesson_isnt_replaced_by_three_turns_whatever_the_tablet_calls_them`, `test_turns_that_agree_dont_rewrite_the_file_and_old_waiting_turns_go`,
+      `test_a_disk_that_doesnt_answer_is_no_empty_book`, `test_a_face_in_front_that_has_no_voice_is_nobody_she_knows_of_the_house_or_not`), `test_farida2.py`
+      (`test_her_eyes_teach_while_her_ears_are_away_and_a_stop_loses_nothing`, `test_whose_voice_is_it`, `test_who_is_a_child`).
     24.78 (the house only, no new build; Dec 25, THE VOICES' NIGHT, cycle 1): HER EARS HAVE ROOM, HER VOICES ARE COUNTED RIGHT, AND THE HOUSE KEEPS THE NUMBERS OF WHAT SHE HEARD. He said (Dec 25, 01:07): «عايزك تسهر طول الليل
       بدون توقف لاي سبب فدورات متتاليه … بهدف واحد تطوير تحليل الاصوات . عايز فريده توصل لدرجه مزهله فتحليل الاصوات» and (01:15) «استعمل اقوي مودل و قوه عندك لحل المشكله دي و تمكين فريده من التعرف عالاصوات». What the house said that night:
       ONE voice was known (4 sentences) and three people had sentences waiting; her ears' container sat at 1.316 of its 1.367 GiB at rest and docker had made it again 3 times in the evening, the last time at 23:36, the very minute
@@ -3011,7 +3054,7 @@ He said (by voice): «عايزك تعملي لي board على التابلت ب�
   warm light, falling star sparkles; more X = a grey cloud with rain, cold light; even = a sun half behind a cloud.
   A tap on a star / an X: the reason shows big and she says it in her voice, kindly, to remind her («… النجمة دي عشان … برافو» / «… الـ X
   دي عشان … المرة الجاية هتعملي أحسن»): Talk (her Gemini voice) when it can, else the tablet's own voice; silent mode = written only.
-  A new one from his phone (Dec 25, he said «لما ليان تستقبل نجمة او اكس تفتح مباشره اللوحه علي التابلت و تعمل الصوت المناسب و تقول سبب النجمه او الاكس
+  A new one from his phone (Dec 25, he said «لما [بنته] تستقبل نجمة او اكس تفتح مباشره اللوحه علي التابلت و تعمل الصوت المناسب و تقول سبب النجمه او الاكس
   و تقفل تاني و تكمل اللي فريده كانت بتعمله»): the board comes AT ONCE, over the clock, the weather, another screen of hers or a talk; yay / aww, then she
   says each new one's reason (three at most; in the talk she is in if one is open), the board goes and what was on comes back (the same screen, kept if
   his phone kept it; her face). It waits only for the screen off, a meeting, an app or a song over her, a game in the middle, and the night; a second one

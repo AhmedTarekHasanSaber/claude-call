@@ -117,6 +117,8 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - Workflows / subagents only for big builds; read-only and routine agents on Sonnet (or Haiku), few reviewers.
 - The NAS's own Claude jobs run on Sonnet (naming on Haiku), at most 15 turns; text jobs go to the Dynabook's ollama
   when it answers.
+- An all-night or many-hours run paces itself (Dec 25: two workflows of five helpers at full effort ate the 5-hour allowance in two hours, and the night stood still for six): at most two helpers at a time, helpers at a
+  lower effort where it fits, the core path solo; a reminder set for after the hour the allowance comes back.
 
 ## Rules from the parts (the details are in STATUS.md)
 - The house without internet keeps working inside: `/cc/` on the NAS's LAN door, the app talks to it first; inside the

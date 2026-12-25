@@ -10536,6 +10536,8 @@ def _farida_forget(pid):
         if pid not in c["forget"]:
             c["forget"] = (c["forget"] + [pid])[-50:]; c["v"] += 1; _farida_conf_write(c)
     diag(f"farida people: one forgotten from the phone ({len(keep)} left)")
+    try: _voice_forget(pid, {p.get("id") for p in keep} if len(keep) != len(lst) else None)   # (outside the people's lock)
+    except Exception as e: _vox["err"] = "forget: " + type(e).__name__
     return len(keep) != len(lst)
 
 def farida_cmd(what):
@@ -11087,11 +11089,42 @@ def _voice_files():
     threading.Thread(target=get, daemon=True).start()
     return False
 
+def _voice_house():
+    """who of the house may talk to her: the named people that are no guests (whoever of them has no voice yet counts as «nobody she knows»: farida_voice.guest())"""
+    try: _voices.house = {str(p.get("id"))[:40] for p in _farida_people() if p.get("id") and p.get("name") and not p.get("unk") and p.get("role") in ("owner", "family")}
+    except Exception as e: _vox["err"] = "the people: " + type(e).__name__
+
+def _voice_load():
+    if _vox["loaded"] or time.time() < _vox.get("again", 0): return
+    try: _voices.load()
+    except OSError as e:   # the disk didn't answer: that is no empty book. It was «loaded» all the same, and the first voice she learnt was written over every one she had. Now: tried again in a minute,
+        _vox["err"] = "the file: " + type(e).__name__; _vox["again"] = time.time() + 60; _voice_house(); return   # and nothing is written till it was read (Voices.unread)
+    except (ValueError, TypeError, AttributeError) as e: _vox["err"] = "the file: " + type(e).__name__
+    _vox["loaded"] = True; _voice_house()
+
+def _voice_forget(pid, left=None):
+    """whom he deletes loses his voice NOW (it went at the next look, up to five minutes later, and only once the book was read), and so does what a file put aside or half written may hold of him.
+    left: the ids of the people who stay (the lab's turns of anybody else go); None = not known"""
+    _voice_load()
+    with _voices.disk:   # (not under a write that is on its way)
+        for x in (".bad", ".tmp"):
+            try: os.remove(VOICE_FILE + x)
+            except OSError: pass
+    if _voices.forget(pid): diag("farida voices: 1 forgotten with its owner")
+    try:
+        if left is not None: farida_lab.only(left)
+    except Exception as e: _vox["err"] = "the lab: " + type(e).__name__
+    try: _voices.save(True)
+    except OSError as e: _vox["err"] = "the file: " + str(e)[:80]
+
+def _voices_flush():
+    """the house's program stops (an update, a restart): what she learnt since the last write goes to the disk now, once (Dec 25: one more sentence of a voice, and the turns that wait for their owner,
+    were written every half hour at the most, and every update of the house threw them away: «by the way» needs two talks, and seldom lived to see the second)"""
+    try: return _voices.save(True)
+    except Exception: return False
+
 def _voice_ready():
-    if not _vox["loaded"]:
-        _vox["loaded"] = True
-        try: _voices.load()
-        except (OSError, ValueError, TypeError, AttributeError) as e: _vox["err"] = "the file: " + type(e).__name__
+    _voice_load()
     # build 100 (Dec 24, he said «مش بتعرف تميز حد و حتي لما بتقولي حفظت الصوت بترجع تنساه كانه اول مره»): ONE hearing that failed (or the house's own start) said «her ears are down», and that
     # stayed so till the loop's next look, up to 5 minutes later: every voice was refused meanwhile, and she answered as if she knew nobody. Now a «down» is looked at again right here
     # (a second at most, every 3 s at most)
@@ -11101,8 +11134,9 @@ def _voice_ready():
 def _voice_sizes():
     """whose voices she knows: {id: sentences} (for her settings, build 100: before, her page knew it only after the first turn it sent, and Google said what it liked meanwhile); None = not now"""
     try:
-        if not _vox["loaded"]: _vox["loaded"] = True; _voices.load()
-        return None if os.path.exists(VOICE_OFF) else {i: _voices.size(i) for i in _voices.known()}
+        _voice_load()
+        if os.path.exists(VOICE_OFF): return None
+        with _voices.lock: return {i: _voices.size(i) for i in _voices.known()}
     except Exception: return None
 
 def _voice_kind(pid):
@@ -11124,15 +11158,21 @@ def farida_voice_in(obj):
     if not isinstance(obj, dict): return 400, {"error": "no sound"}
     talk, turn, eyes = (_farida_txt(obj.get(k), 40) for k in ("talk", "turn", "eyes"))
     if eyes:
-        if not _voice_ready(): _vox["no"] = _vox.get("no", 0) + 1; return 503, {"error": "voices not up"}
-        got = _voices.mine(eyes, talk, turn, kind=_voice_kind(eyes), lesson="new" if obj.get("lesson") == "new" else obj.get("lesson") is True, others=[(str(i)[:40], _voice_kind(str(i)[:40])) for i in obj.get("with")[:5]] if isinstance(obj.get("with"), list) else ()) if any(p.get("id") == eyes and p.get("name") and not p.get("unk") for p in _farida_people()) else ""
+        # (Dec 25: what her eyes say needs the numbers the house already holds, not her ears: while they were being made again, three times that evening, every such turn was refused and taught nothing)
+        _voice_load()
+        if os.path.exists(VOICE_OFF) or not _voice_have(): _vox["no"] = _vox.get("no", 0) + 1; return 503, {"error": "voices not up"}
+        kind = _voice_kind(eyes); others = [(str(i)[:40], _voice_kind(str(i)[:40])) for i in obj.get("with")[:5]] if isinstance(obj.get("with"), list) else (); whose = ""
+        his = any(p.get("id") == eyes and p.get("name") and not p.get("unk") for p in _farida_people())   # (read before the book's lock is taken: one lock at a time)
+        with _voices.lock:   # (and whose it was, read before another turn's answer writes over it)
+            got = _voices.mine(eyes, talk, turn, kind=kind, lesson="new" if obj.get("lesson") == "new" else obj.get("lesson") is True, others=others) if his else ""
+            whose = _voices.whose if got == "other" else ""
         if got: _vox["got"][got] = _vox["got"].get(got, 0) + 1
         try: farida_lab.eyes(talk, turn, eyes, got or "gone", len(obj.get("with")) if isinstance(obj.get("with"), list) else 0, bool(obj.get("lesson")))
         except Exception as e: _vox["err"] = "the lab: " + type(e).__name__
         if got in ("known", "again", "moved"): diag("farida voices: " + ("one more voice she knows" if got == "known" else "one voice learnt anew" if got == "again" else "one voice was another one's") + f" ({len(_voices.known())} in all)")   # (a count, never whose)
         try: _voices.save()
         except OSError as e: _vox["err"] = "the file: " + str(e)[:80]
-        return 200, {"got": got, "k": len(_voices.known()), **({"of": _voices.whose} if got == "other" else {})}
+        return 200, {"got": got, "k": len(_voices.known()), **({"of": whose} if got == "other" else {})}
     fmt = obj.get("fmt") or ("ulaw" if obj.get("ulaw") and not obj.get("pcm") else "pcm")
     snd = obj.get(fmt) if fmt in ("pcm", "ulaw") else None
     if not snd or not isinstance(snd, str): return 400, {"error": "no sound"}
@@ -11140,17 +11180,19 @@ def farida_voice_in(obj):
     _vox["asked"] = time.time()
     try:
         req = urllib.request.Request(f"http://127.0.0.1:{EARS_PORT}/voice", data=json.dumps({fmt: snd, "fmt": fmt}).encode(), headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=6) as r: o = json.load(r)
+        with urllib.request.urlopen(req, timeout=3) as r: o = json.load(r)   # (Dec 25: 3 s, not 6: her page gives up after 4, and an answer that comes later than that cost her the voices for minutes)
         sec, ms, hz = _ears_num(o.get("sec"), 0, 60, 2) or 0.0, _ears_num(o.get("ms"), 0, 60000) or 0, int(_ears_num(o.get("hz"), 0, 1000) or 0)
         vec = farida_voice.unpack(o["vec"]) if o.get("vec") else None
     except urllib.error.HTTPError as e:
         _vox["fail"] += 1; _vox["err"] = f"{e.code}"; return 400 if e.code == 400 else 503, {"error": "voices: " + str(e.code)}
     except Exception as e:
         _vox["fail"] += 1; _vox["err"] = str(e)[:80]
-        if _ears_dropped(e) and not _ears_ping(2): threading.Thread(target=ears_ensure, daemon=True).start()   # (her ears went away under this very question: looked for now, not at the loop's next round)
+        if _ears_dropped(e): threading.Thread(target=lambda: _ears_ping(2) or ears_ensure(), daemon=True).start()   # (her ears went away under this very question: looked for now, not at the loop's next round; and not inside her answer's time)
         return 503, {"error": "voices not up"}
     _vox["ms"] = (_vox["ms"] + [ms])[-41:]
-    if vec is None: return 200, {"l": [], "g": 1, "j": [], "jg": 1, "n": 0, "s": 0, "o": [], "v": {i: _voices.size(i) for i in _voices.known()}, "k": len(_voices.known()), "z": 0, "kid": 0, "sec": sec, "hz": hz, "ms": ms}
+    if vec is None:
+        with _voices.lock: v = {i: _voices.size(i) for i in _voices.known()}
+        return 200, {"l": [], "g": 1, "j": [], "jg": 1, "n": 0, "s": 0, "o": [], "v": v, "k": len(v), "z": 0, "kid": 0, "sec": sec, "hz": hz, "ms": ms}
     near = [str(x)[:40] for x in obj.get("near")[:6]] if isinstance(obj.get("near"), list) else []
     res = _voices.told(vec, sec, talk, turn, prior={i: VOICE_NEAR for i in near}, guest=.5 if obj.get("strange") else farida_voice.GUEST, hz=hz)
     try: farida_lab.heard(talk, turn, vec, sec, hz, res, near, bool(obj.get("strange")))   # Dec 25: numbers of this turn, in RAM, for «house farida voices lab»
@@ -11160,11 +11202,17 @@ def farida_voice_in(obj):
 def farida_voices_sync():
     """people he deleted lose their voice here too (never on an empty or odd list)"""
     if not _vox["loaded"]: return 0
-    ids = {p.get("id") for p in _farida_people()}; n = _voices.only(ids) if ids else 0
+    ids = {p.get("id") for p in _farida_people()}; _voice_house()
+    try: gone = set(_farida_conf()["forget"])   # (whom he deleted from his phone: at once. Whoever is only missing from the list: after a week, farida_voice.GONE)
+    except Exception: gone = set()
+    n = _voices.only(ids or None, gone)   # (an empty list is no list: nobody is «missing» by it; whom he deleted goes all the same)
     try:
         if ids: farida_lab.only(ids)
     except Exception as e: _vox["err"] = "the lab: " + type(e).__name__
     if n: diag(f"farida voices: {n} forgotten with their people")
+    try:   # a file that was put aside may still hold him: it goes with whoever is forgotten, and after a week anyway
+        if n or time.time() - os.path.getmtime(VOICE_FILE + ".bad") > farida_voice.GONE: os.remove(VOICE_FILE + ".bad")
+    except OSError: pass
     try: _voices.save(n > 0)   # (and what was only waiting to be written, every half hour)
     except OSError as e: _vox["err"] = "the file: " + str(e)[:80]
     return n
@@ -11178,7 +11226,15 @@ def _farida_voices_cmd(what):
         except OSError: pass
         _vox["try"] = 0.0; _voice_files()
     elif arg == "forget":
-        _voice_ready(); _voices.clear(); farida_lab.clear(); _lab_drop(); _voices.save(True); diag("farida voices: every print was thrown away")   # (out of the memory first, both; then the files)
+        _voice_ready(); _voices.clear(); farida_lab.clear(); _lab_drop()   # (out of the memory first, both; then the files)
+        with _voices.disk:
+            for x in ("", ".bad", ".tmp"):   # the file itself, and what a broken or half-written one left beside it: each alone and BEFORE the empty book is written (a write that failed skipped
+                try: os.remove(VOICE_FILE + x)   # them, and left every print on the disk for the next start)
+                except OSError: pass
+        _voices.unread = False
+        try: _voices.save(True)
+        except OSError as e: _vox["err"] = "the file: " + str(e)[:80]
+        diag("farida voices: every print was thrown away")
     elif arg == "lab":   # Dec 25: what the turns she heard were, in numbers (people as #1, #2 …)
         return json.dumps({"up": _voice_ready(), "ears": dict(_ears.get("mem") or {}), **farida_lab.report(_voices)}, ensure_ascii=False)
     ready = _voice_ready(); ms = sorted(_vox["ms"])
@@ -11216,7 +11272,7 @@ def _lab_start():
     except Exception: pass
     _lab_drop()
     try:
-        import atexit as _ae3; _ae3.register(_lab_save)
+        import atexit as _ae3; _ae3.register(_lab_save); _ae3.register(_voices_flush)
     except Exception: pass
 
 def _ears_rest(on=None):
@@ -12014,6 +12070,7 @@ _KID_DOES = r"(?:حب|لعب|روح|رسم|كلم|تكلم|ضحك|زعل|خاف|
 _KID_HER = re.compile(r" (?:و?(?:ب|بن|هن)?(?:" + _KID_OF + r"|سن)ها|و?ب[يتن]?" + _KID_DOES + r"\S{0,3}ها|و?بت" + _KID_DOES + r"(?!\S*ه )\S*|و?(?:دي|هي))(?= )")   # («بيحبها»: her father does)
 _KID_HIS = re.compile(r" (?:و?(?:ب|بن|هن)?(?:" + _KID_OF + r")ه|و?ب[يتن]?" + _KID_DOES + r"\S{0,3}ه|و?بي" + _KID_DOES + r"(?!\S*ها )\S*|و?(?:ده|هو))(?= )")
 _KID_VERB = re.compile(r"^و?ب[يتن]" + _KID_DOES)
+_KID_ACTS = re.compile(r"^و?(?:ب|ه|ح)[يتن]\S{2,}(?:ها|ه)$")   # («بابا بيدلعها», «ماما بتحبه»: somebody does it TO the one these words are about)
 KID_YEARS = 13
 
 def _kid_words(text):
@@ -12024,8 +12081,22 @@ def _kid_words(text):
     if age is None:
         m = re.search(r" (\S+) (?:سنه|سنين|سنوات) ", t); age = _KID_NUM.get(m.group(1)) if m else None
     if age is None and " سنتين " in t: age = 2
-    kid = (1 if age <= KID_YEARS else 0) if age is not None else 1 if _KID_SMALL.search(t) else 0 if _KID_GROWN.search(t) else 1 if _KID_MINE.search(t) else None
+    kid = (1 if age <= KID_YEARS else 0) if age is not None else 1 if _KID_SMALL.search(t) else 0 if _kid_grown(t) else 1 if _KID_MINE.search(t) else None
     return kid, _kid_girl(t)[0]
+
+def _kid_grown(t):
+    """a grown-up's word that says who the person IS, not somebody of theirs. Dec 25: his little girl was a GROWN MAN for the house (her voice could never get her name, and she was no child for the
+    games), because his words about her began with her father: «بابا دلعها …». «بتحب بابا», «حبيبة ماما», «مع جدو» (somebody of theirs), «بابا بيدلعها» (he does it to them) and a father's word
+    followed by words about a girl (or a mother's by words about a boy) say nothing about the one the words are about"""
+    w = t.split()
+    for i, x in enumerate(w):
+        if not _KID_GROWN.search(" " + x + " "): continue
+        p, n = w[i - 1] if i else "", w[i + 1] if i + 1 < len(w) else ""
+        if p in _KID_DEP or _KID_VERB.match(p) or _KID_ACTS.match(n): continue
+        g = 1 if _KID_GIRL.match(x) else 0 if _KID_BOY.match(x) else None; rest = " " + " ".join(w[i + 1:]) + " "; her, his = len(_KID_HER.findall(rest)), len(_KID_HIS.findall(rest))
+        if (g == 0 and her > his) or (g == 1 and his > her): continue
+        return True
+    return False
 
 def _kid_girl(t):
     """→ (1 a girl, 0 a boy, None nobody can tell; the family words that said so: from the lists above only, never a name)"""
@@ -12035,8 +12106,10 @@ def _kid_girl(t):
         if _KID_SIB.match(x) or (x in ("اخت", "اخو") and p in _KID_DEP): end = i + 1; break   # (a brother of hers: what is said from here on is about him)
         if head: continue
         if p in _KID_DEP or _KID_VERB.match(p) or skip == i - 1: skip = i if _KID_GIRL.match(x) or _KID_BOY.match(x) else -2; continue   # («بيحب بنت خالته», «قلب ماما»)
+        if (_KID_GIRL.match(x) or _KID_BOY.match(x)) and _KID_ACTS.match(n): continue   # (Dec 25, «بابا بيدلعها»: he does it to her, the words are about her)
         if _KID_GIRL.match(x) or (x == "ابنه" and _KID_NEXT.match(n)): head = 2
         elif _KID_BOY.match(x): head = -1 if x == "ابنه" else -2
+        if head and abs(head) == 2 and _KID_GROWN.search(" " + x + " "): head //= 2   # (a grown-up's word weighs less than two words about her that follow it: «بابا دلعها … بتحب … بتحب …» is a girl)
         if head: by.append(x)
     c = " " + " ".join(w[:end]) + " "; her, his = [x.strip() for x in _KID_HER.findall(c)][:3], [x.strip() for x in _KID_HIS.findall(c)][:3]; v = head + len(her) - len(his)
     if not head and not her and not his:

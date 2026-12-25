@@ -1422,9 +1422,44 @@ class Farida2(unittest.TestCase):
         self.assertFalse(json.loads(agent.farida_cmd("voices off"))["up"]); self.assertEqual((say("a")[0], self.req("/farida/voice", {"talk": "t", "turn": "7", "eyes": "p1"})[0]), (503, 503))
         with mock.patch.object(agent, "_voice_files"): self.assertTrue(json.loads(agent.farida_cmd("voices on"))["up"])
         agent._voices = agent.farida_voice.Voices(agent.VOICE_FILE); agent._vox["loaded"] = False; self.assertEqual(say("a", "1", "t7")[1]["j"][0][0], "p1")   # (a restart)
-        self.family(("p2", "Quo")); self.assertEqual((agent.farida_voices_sync(), agent.farida_voices_sync()), (1, 0)); self.assertEqual(agent._voices.known(), ["p2"])   # he deleted a person in the app
-        agent._farida_people_save([]); self.assertEqual(agent.farida_voices_sync(), 0)   # (an empty list is no list)
+        self.family(("p2", "Quo")); self.assertEqual(agent.farida_voices_sync(), 0); self.assertEqual(sorted(agent._voices.known()), ["p1", "p2"], "Dec 25: a list that came short takes no voice away (a week: farida_voice.GONE)")
+        self.assertGreater(agent._voices.p["p1"]["g"], 0); self.family(("p1", "Zed"), ("p2", "Quo")); agent.farida_voices_sync(); self.assertEqual(agent._voices.p["p1"]["g"], 0)   # … and he is back: nothing runs against him
+        self.assertEqual(agent._voices.house, {"p1", "p2"}); agent._farida_people_save(agent._farida_people() + [{"id": "g1", "name": "Vis", "role": "guest", "emb": [], "notes": []}]); agent.farida_voices_sync()
+        self.assertEqual(agent._voices.house, {"p1", "p2"}, "who of the house may talk to her: the named people that are no guests, looked at again at every look")
+        old = dict(agent._voices.p["p1"]); agent._farida_forget("p1"); self.assertEqual(agent._voices.known(), ["p2"], "he deleted a person in the app: his voice goes AT ONCE (the advisor, Dec 25: it went at the next look, five minutes later)")
+        self.assertEqual(sorted(jload(agent.VOICE_FILE)["p"]), ["p2"], "and off the disk"); self.assertEqual((agent.farida_voices_sync(), agent.farida_voices_sync()), (0, 0))
+        agent._voices.p["p1"] = old; agent._vox["loaded"] = False; self.assertEqual(agent.farida_voices_sync(), 0, "(a book that wasn't read yet is left alone)"); agent._vox["loaded"] = True
+        self.assertEqual(agent.farida_voices_sync(), 1, "whoever is on his deleted list goes at the next look all the same (the book wasn't read when he deleted)"); self.assertEqual(agent._voices.known(), ["p2"])
+        with open(agent.VOICE_FILE + ".bad", "w") as f: f.write("{}")
+        agent._farida_people_save([]); self.assertEqual(agent.farida_voices_sync(), 0); self.assertEqual(agent._voices.known(), ["p2"]); self.assertTrue(os.path.exists(agent.VOICE_FILE + ".bad"))   # (an empty list is no list)
+        os.utime(agent.VOICE_FILE + ".bad", (1e9, 1e9)); agent.farida_voices_sync(); self.assertFalse(os.path.exists(agent.VOICE_FILE + ".bad"), "a file put aside goes after a week")
+        for x in (".bad", ".tmp"):
+            with open(agent.VOICE_FILE + x, "w") as f: f.write("{}")
+        agent._farida_forget("p2"); self.assertEqual(agent._voices.known(), [], "whom he deleted goes all the same, the last one too")
+        self.assertEqual([x for x in (".bad", ".tmp") if os.path.exists(agent.VOICE_FILE + x)], [], "and what a file put aside or half written may hold of him, at once"); self.assertEqual(jload(agent.VOICE_FILE)["p"], {})
+        # a disk that doesn't answer is no empty book: not «loaded», tried again in a minute, and nothing is written meanwhile
+        agent._voices = agent.farida_voice.Voices(agent.VOICE_FILE); agent._vox["loaded"] = False
+        with mock.patch.object(agent.farida_voice.Voices, "_read", side_effect=PermissionError("x")): agent._voice_load()
+        self.assertEqual((agent._vox["loaded"], agent._voices.unread, agent._vox["err"]), (False, True, "the file: PermissionError")); agent._voice_load(); self.assertFalse(agent._vox["loaded"], "(not again within the minute)")
+        agent._vox["again"] = 0; agent._voice_load(); self.assertEqual((agent._vox["loaded"], agent._voices.unread), (True, False))
         self.assertEqual(json.loads(agent.farida_cmd("voices forget"))["known"], 0); self.assertEqual(jload(agent.VOICE_FILE)["p"], {})
+
+    def test_her_eyes_teach_while_her_ears_are_away_and_a_stop_loses_nothing(self):
+        """Dec 25, his «حتى لما بتقولي حفظت الصوت بترجع تنساه»: while her ears were being made again (three times that evening) every turn her eyes named was refused; and the turns that waited for their
+        owner were written every half hour at the most, so every update of the house threw them away"""
+        got, say = self.voices_up(); self.family(("p1", "Zed"), ("p2", "Quo")); eyes = lambda turn, talk="t", who="p1": self.req("/farida/voice", {"talk": talk, "turn": turn, "eyes": who})
+        self.assertEqual(say("a", "1")[0], 200); agent.farida_voices_sync(); self.assertEqual(agent._voices.house, {"p1", "p2"}, "who of the house may talk to her: told to the book with every look at the people")
+        self.assertEqual(eyes("1")[1]["got"], "wait"); say("a", "2"); agent._ears["ok"] = False; agent._vox["ping"] = time.time()
+        self.assertEqual(say("a", "5")[0], 503); c, b = eyes("2"); self.assertEqual((c, b["got"]), (200, "wait"), "that turn's numbers are at home already: her eyes need no ears")
+        self.assertEqual(len(jload(agent.VOICE_FILE)["p"]["p1"]["c"]), 1, "what only waits is written every half hour at the most (his NVMe rule) …"); self.assertTrue(agent._voices_flush()); self.assertFalse(agent._voices_flush())
+        self.assertEqual(len(jload(agent.VOICE_FILE)["p"]["p1"]["c"]), 2, "… and once when the program stops"); self.assertEqual(os.stat(agent.VOICE_FILE).st_mode & 0o777, 0o600)
+        agent._voices = agent.farida_voice.Voices(agent.VOICE_FILE); agent._vox["loaded"] = False; agent._ears["ok"] = True; agent._voices.clock = lambda: time.time() + 310   # the next program, another talk
+        say("a", "3", "t2"); self.assertEqual(eyes("3", "t2")[1]["got"], "known", "the turns that waited over the stop count: three of two talks")
+        real, seen = agent.urllib.request.urlopen, []
+        def spy(r, *a, **k): seen.append((str(getattr(r, "full_url", r)), k.get("timeout"))); return real(r, *a, **k)
+        with mock.patch.object(agent.urllib.request, "urlopen", side_effect=spy): say("a", "9", "t3")
+        self.assertEqual([t for u, t in seen if u.endswith("/voice") and "/farida/" not in u], [3], "her page gives up after 4 s: her ears get 3, an answer later than that is no answer")
+        os.remove(os.path.join(agent.EARS_DIR, "voiceprint.onnx")); self.assertEqual(eyes("3", "t2")[0], 503)   # (a house with no voices at all: as before)
 
     def test_the_voices_lab_is_numbers_only(self):
         """Dec 25 (the voices' night): what the turns she heard were, in numbers, so the limits rest on his own house: never an id, a name or a word; written only when the program stops; gone with «forget»"""
@@ -1453,13 +1488,15 @@ class Farida2(unittest.TestCase):
         self.assertFalse(os.path.exists(agent.LAB_FILE), "nothing is written while the program runs")
         self.assertTrue(agent._lab_save()); self.assertEqual(os.stat(agent.LAB_FILE).st_mode & 0o777, 0o600); self.assertFalse(agent._lab_save(), "nothing new: no write")
         agent.farida_lab.clear(); self.assertEqual(agent.farida_lab.load(agent.LAB_FILE), 11); self.assertEqual(json.loads(agent.farida_cmd("voices lab"))["groups"], v["groups"], "the next program goes on from it")
-        self.family(("p2", "Quo")); agent.farida_voices_sync(); w = json.loads(agent.farida_cmd("voices lab")); self.assertEqual([p["#"] for p in w["people"]], ["#1"], "a person he deleted is nobody here either")
+        agent._farida_forget("p1"); agent.farida_voices_sync(); w = json.loads(agent.farida_cmd("voices lab")); self.assertEqual([p["#"] for p in w["people"]], ["#1"], "a person he deleted is nobody here either")
         self.assertTrue(os.path.exists(agent.LAB_FILE)); agent._vox.pop("lab", None); agent.farida_lab.clear()
         with mock.patch("atexit.register") as reg:
-            agent._lab_start(); agent._lab_start(); self.assertEqual(reg.call_count, 1, "the program reads it once …"); self.assertFalse(os.path.exists(agent.LAB_FILE), "… and removes it: on the disk only while no program runs")
+            agent._lab_start(); agent._lab_start(); self.assertEqual([c[0][0] for c in reg.call_args_list], [agent._lab_save, agent._voices_flush], "the program reads it once …"); self.assertFalse(os.path.exists(agent.LAB_FILE), "… and removes it: on the disk only while no program runs")
         self.assertGreater(json.loads(agent.farida_cmd("voices lab"))["turns"], 0); self.assertTrue(agent._lab_save()); self.assertTrue(os.path.exists(agent.LAB_FILE))
-        with mock.patch.object(agent._voices, "save", side_effect=OSError("disk")):
-            with self.assertRaises(OSError): agent.farida_cmd("voices forget")
+        for x in ("", ".bad", ".tmp"):
+            with open(agent.VOICE_FILE + x, "w") as f: f.write("{}")
+        with mock.patch.object(agent._voices, "save", side_effect=OSError("disk")): agent.farida_cmd("voices forget")
+        self.assertEqual([x for x in ("", ".bad", ".tmp") if os.path.exists(agent.VOICE_FILE + x)], [], "forget: not a print stays on the disk, even when the empty book couldn't be written (the advisor, Dec 25)")
         self.assertEqual(json.loads(agent.farida_cmd("voices lab"))["turns"], 0); self.assertFalse(os.path.exists(agent.LAB_FILE), "forget: out of the memory and off the disk, even when the prints' own file couldn't be written")
         self.assertEqual(json.loads(agent.farida_cmd("voices forget"))["known"], 0); self.assertFalse(agent._lab_save(), "nothing left to write")
         say("a", "1", "t"); boom = mock.patch.object(agent.farida_lab, "heard", side_effect=RuntimeError("x")); boom.start(); r = say("a", "2", "t"); boom.stop()
@@ -2095,6 +2132,14 @@ class Farida2(unittest.TestCase):
                      ("حبيبة بابا", 1), ("حبيب ماما", 0), ("روح قلب ماما", None), ("ده اخو بنتي", 0), ("اخت ابني الصغيرة", 1), ("صاحب بنتي", 0), ("زميلة ابني في المدرسة", 1), ("صاحبة بنتي", 1), ("زميل ابني", 0),
                      ("عندها اخ اسمه ميزو بيحب الكورة وبيلعب وبيروح النادي", 1), ("عنده أخت بتحب الرسم وبتلعب وبتروح النادي", 0), ("الصغيرة", 1), ("الصغير", 0), ("اصغر واحدة", 1), ("اكبر واحد", 0), ("ابنه شقي", 0), ("بيحب بنت خالته وبيلعب معاها", 0), ("ساكنين في بيت كبير", None), ("مع بنتي في الفصل", None)):
             self.assertEqual(agent._kid_words(t)[1], g, t)
+        # Dec 25: his little girl was a GROWN MAN for the house: his words about her began with her father («بابا دلعها …»); her voice could never get her name, and she was no child for the games
+        # (made-up words of the same kind). A grown-up's word says «grown» only when it says who the person IS
+        for t, want in (("بابا دلعها ميمو بتحب الرسم بتحب القطط عنده صبر", (None, 1)), ("بابا بيدلعها ميمو، بتحب الرسم وبتحب اللعب", (None, 1)), ("بتحب بابا وماما", (None, 1)), ("حبيبة بابا", (None, 1)), ("بنتي حبيبة بابا", (1, 1)),
+                        ("بتروح مع ماما النادي", (None, 1)), ("بابا بيحبها أوي", (None, 1)), ("ماما بتحبه وبيلعب معاها", (None, 0)), ("ماما بتحبه وبتلعب معاه", (None, None)), ("ابني، ماما بتحبه", (1, 0)), ("جدو بيحبه", (None, 0)), ("ماما دلعه ميزو وبيحب الكورة", (None, 0)),
+                        # … and who IS a grown-up stays one
+                        ("بابا", (0, 0)), ("ماما", (0, 1)), ("ماما، بتحب الطبيخ", (0, 1)), ("بابا بيحب الكورة", (0, 0)), ("مراتي اسمها سوسو", (0, 1)), ("مراتي دلعها سوسو", (0, 1)), ("زميلي في الشغل", (0, 0)), ("بابا بتاع نونة", (0, 0)),
+                        ("جوزي وبيحب السفر", (0, 0)), ("تيته بتحب الورد", (0, 1)), ("ابن عمي", (0, 0)), ("مرات ابني", (0, 1))):
+            self.assertEqual(agent._kid_words(t), want, t)
         ppl = [self.person("p1", "سامي تجربة", "owner"), dict(self.person("p2", "نونة تجربة", "family"), who="بنتي عندها 6 سنين"), self.person("p3", "ميزو تجربة", "family"), self.person("p4", "عمر تجربة", "family")]
         self.assertEqual(self.req("/farida/people", ppl, method="PUT")[0], 200)
         self.assertEqual(agent._farida_mind_view()["kids"], {"p2": [1, 1], "p3": [None, None], "p4": [None, None]})   # never the owner

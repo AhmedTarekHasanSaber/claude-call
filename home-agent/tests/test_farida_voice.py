@@ -1,5 +1,6 @@
 """build 98: whose voice is it (home-agent/farida_voice.py). Made-up voices only: numbers, no sound, no names."""
-import json, math, os, random, stat, sys, tempfile, threading, unittest
+import json, math, os, random, stat, sys, tempfile, threading, time, unittest
+from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import farida_voice as V
 
@@ -146,7 +147,138 @@ class Book(unittest.TestCase):
 
     def test_people_go(self):
         w = World(14); w.person("a"); w.person("b"); w.person("c"); w.teach("a", "b", "c"); self.assertEqual(sorted(w.v.known()), ["a", "b", "c"])
-        self.assertTrue(w.v.forget("b")); self.assertFalse(w.v.forget("b")); self.assertEqual(w.v.only({"z", "a"}), 1); self.assertEqual(w.v.known(), ["a"]); w.v.clear(); self.assertEqual((w.v.known(), w.v.save(True)), ([], True))
+        self.assertTrue(w.v.forget("b")); self.assertFalse(w.v.forget("b")); self.assertEqual(w.v.only({"z", "a", "c"}, gone={"c"}), 1); self.assertEqual(w.v.known(), ["a"]); w.v.clear(); self.assertEqual((w.v.known(), w.v.save(True)), ([], True))   # (whom he deleted: at once, in her list or not)
+
+    def test_a_list_that_came_short_takes_no_voice_away(self):
+        """Dec 25, his «حتى لما بتقولي حفظت الصوت بترجع تنساه»: the people list came shorter for a while (a tablet wiped, half filled again) and five minutes later every other voice was gone for good"""
+        w = World(14); w.person("a"); w.person("b"); w.teach("a", "b"); self.assertEqual(w.v.only({"a"}), 0); self.assertEqual(sorted(w.v.known()), ["a", "b"]); self.assertGreater(w.v.p["b"]["g"], 0)
+        w.later(6 * 86400); self.assertEqual(w.v.only({"a"}), 0); self.assertEqual(w.v.only({"a", "b"}), 0); self.assertEqual(w.v.p["b"]["g"], 0)   # he is back in her list: nothing ran against him
+        self.assertEqual(w.v.only({"a"}), 0); w.later(6 * 86400); self.assertEqual(w.v.only({"a"}), 0); w.later(2 * 86400); self.assertEqual(w.v.only({"a"}), 1); self.assertEqual(w.v.known(), ["a"])   # a week missing: gone
+        self.assertEqual(w.v.only(None, gone={"zz"}), 0); self.assertEqual(w.v.only(None, gone={"a"}), 1, "no list at all: only whom he deleted goes"); self.assertEqual(w.v.known(), [])
+        w = World(14); w.person("a"); w.teach("a"); w.v.only(set()); self.assertTrue(w.v.save(True)); v = V.Voices(w.path, clock=lambda: w.t); self.assertTrue(v.load()); self.assertEqual(v.p["a"]["g"], int(w.t), "since when he is missing is kept with the print")
+
+    def test_the_house_people_she_has_no_voice_for_are_a_nobody_too(self):
+        """Dec 25, his «مش بتعرف تميز حد»: with ONE voice known «nobody» stayed 2 in 10, so his sister's voice, which is half like his, was «surely» him"""
+        def sure(house): w = World(33); w.person("a"); w.person("b", like="a", how=.62); w.v.house = house; w.teach("a", k=5); return w, sum((r["l"][0][1] if r["l"] else 0) >= .9 for r in (w.told("b", talk="t%d" % i) for i in range(12)))
+        w, n = sure(set()); self.assertGreater(n, 2, "(the rule before: nobody of the house but him)"); self.assertEqual(w.v.guest(), V.GUEST)
+        w, n = sure({"a", "b"}); self.assertEqual(n, 0); self.assertAlmostEqual(w.v.guest(), .6); self.assertGreater(w.told("a", talk="own")["l"][0][1], .9, "his own voice is still surely his")
+        self.assertAlmostEqual(w.v.guest({"b": 9}), 1 - .8 * 1 / 10, msg="she stands in front, and it is her voice that isn't known: «nobody» nearly for sure"); self.assertAlmostEqual(w.v.guest({"a": 9}), 1 - .8 * 9 / 10)
+        w.teach("b", k=5); self.assertAlmostEqual(w.v.guest(), V.GUEST, msg="every voice of the house known: 2 in 10 again, what the limits were measured with"); w.v.house = {"a", "b", "u9"}; w.v.clear(); self.assertEqual(w.v.guest(), 1.0)
+
+    def test_three_that_are_a_chain_are_no_one_voice(self):
+        """Dec 25: each turn was held against a middle that contained itself, which a chain a-b-c of two people passes"""
+        at = lambda deg: [math.cos(math.radians(deg)), math.sin(math.radians(deg))] + [0.0] * (V.N - 2); l = [(at(d), 3.0, 0.0) for d in (0, 55, 110)]
+        self.assertGreater(V.dot(l[0][0], l[1][0]), V.LIKE); self.assertLess(V.dot(l[0][0], l[2][0]), 0); self.assertEqual(len(V.alike(l)), 2)
+        self.assertEqual(sorted(V.alike([(at(d), 3.0, 0.0) for d in (0, 40, 20)])), [0, 1, 2]); self.assertEqual(V.alike([(at(0), 3.0, 0.0), (at(80), 3.0, 0.0)]), []); self.assertEqual(V.alike([(at(0), 3.0, 0.0)]), [])
+        w = World(3); w.person("a"); self.assertEqual(sorted(V.alike([(w.say("a"), 3.0, 0.0) for _ in range(5)])), [0, 1, 2, 3, 4])
+
+    def test_what_she_was_taught_isnt_given_to_whoever_stood_there(self):
+        """Dec 25, «حتى لما بتقولي حفظت الصوت بترجع تنساه»: a print fresh from its owner's lesson had no proof yet, and five turns of him from beside a child's lone face gave his voice to the child"""
+        w = World(22); w.person("a"); w.person("b"); self.assertEqual([w.saw("a", lesson=True) for _ in range(2)], ["wait", "known"]); self.assertEqual(w.v.p["a"]["b"], 1)
+        l = [w.saw("b", "a") for _ in range(4)]; w.later(400); l += [w.saw("b", "a") for _ in range(8)]; self.assertEqual((w.v.known(), w.v.n["moved"]), (["a"], 0)); self.assertIn("other", l); self.assertEqual(w.told("a", talk="z")["j"][0][0], "a")
+        self.assertTrue(w.v.save(True)); v = V.Voices(w.path, clock=lambda: w.t); v.load(); self.assertEqual(v.p["a"]["b"], 1, "born in a lesson: kept with the print")
+        [w.saw("a") for _ in range(4)]; self.assertEqual(w.v.proof(w.v.p["a"]), 1)   # … and once he has spoken with it himself it is his for good
+        w = World(22); w.person("a"); w.person("b"); w.teach("a", n="b", k=5); self.assertEqual(w.v.p["a"]["b"], 0)   # (learnt by the way, never proved: that one still moves to the face that keeps coming with it, as before)
+        l = [w.saw("b") for _ in range(3)]; w.later(400); l += [w.saw("b") for _ in range(2)]; self.assertEqual(l, ["wait"] * 3 + ["other", "moved"])
+
+    def test_a_lesson_a_sister_took_is_put_right_in_her_own(self):
+        """Dec 25 (240 made-up houses): his sister answered in his lesson and her voice went under his name; in her own lesson it was «his» for good and each ended with the other's voice"""
+        w = World(27); w.person("a"); w.person("b"); self.assertEqual([w.saw("a", "b", lesson=True) for _ in range(2)], ["wait", "known"]); self.assertEqual(w.told("b", talk="z")["j"][0][0], "a"); w.later(400)
+        l = [w.saw("b", lesson=True) for _ in range(5)]; self.assertEqual(l[-1], "moved"); self.assertEqual(set(l[:-1]), {"wait"}, "five of her own turns in her own lesson, not three"); self.assertEqual(w.v.known(), ["b"]); self.assertEqual(w.told("b", talk="y")["j"][0][0], "b")
+        w.later(400); self.assertEqual([w.saw("a", lesson=True) for _ in range(2)], ["wait", "known"]); self.assertEqual(sorted(w.v.known()), ["a", "b"])
+        w = World(27); w.person("a"); w.person("b", like="a", how=.72); w.teach("a", k=5); w.later(400)   # a sister whose voice is NEAR his: her own lesson needs five turns that are alike, then she is known beside him
+        l = [w.saw("b", lesson=True) for _ in range(5)]; self.assertEqual(l, ["wait"] * 4 + ["known"]); self.assertEqual(sorted(w.v.known()), ["a", "b"])
+
+    def test_a_sister_beside_his_face_says_nothing_against_his_voice(self):
+        w = World(26); w.person("a"); w.person("b"); w.teach("a", "b", k=5); [w.saw("a") for _ in range(3)]; h = list(w.v.p["a"]["h"]); self.assertEqual(set(h), {1})
+        l = [w.saw("a", "b") for _ in range(6)]; self.assertEqual(w.v.p["a"]["h"], h, "her voice, surely hers, beside his face: no proof against the voice she has for him"); self.assertEqual(set(l), {"not his"})
+
+    def test_a_file_she_cant_read_is_put_aside_and_a_write_that_failed_is_owed(self):
+        w = World(15); w.person("a"); w.teach("a"); self.assertTrue(w.v.save(True)); o = json.load(open(w.path)); o["v"] = "another-model"; json.dump(o, open(w.path, "w"))
+        v = V.Voices(w.path, clock=lambda: w.t); self.assertFalse(v.load()); self.assertTrue(os.path.exists(w.path + ".bad"), "another model's numbers: put aside, not written over"); self.assertFalse(os.path.exists(w.path))
+        w = World(15); w.person("a"); w.person("b"); w.teach("a", "b"); w.v.save(True); o = json.load(open(w.path)); o["p"]["a"]["a"][0] = ["short"]; o["p"]["b"]["h"] = "x"; o["p"]["zz"] = 7; json.dump(o, open(w.path, "w"))
+        v = V.Voices(w.path, clock=lambda: w.t); self.assertTrue(v.load()); self.assertEqual((v.size("a"), v.size("b"), sorted(v.known())), (3, 4, ["a", "b"]), "a row that is no row is left out; the rest of the file stays")
+        w = World(15); w.person("a"); w.teach("a")
+        with mock.patch.object(V.os, "replace", side_effect=OSError("disk")): self.assertRaises(OSError, w.v.save)
+        self.assertFalse(os.path.exists(w.path)); self.assertTrue(w.v.save(), "what could not be written is still owed, at once"); self.assertTrue(os.path.exists(w.path))
+
+    def test_two_prints_that_got_swapped_are_put_right_and_a_sister_on_the_sofa_changes_nothing(self):
+        """the advisor, Dec 25: «a turn that is surely another voice she knows says nothing against his print» left two swapped prints wrong for ever (each one's own turn was «surely the other one»)"""
+        for seed in (31, 32, 33):
+            w = World(seed); w.person("a"); w.person("b", like="a", how=.3); w.teach("a", n="b"); w.teach("b", n="a"); right = lambda p: max(w.who, key=lambda n: V.dot(w.v.print(p), w.who[n])) == p
+            self.assertFalse(right("a") or right("b")); self.assertTrue(w.v.beside("b", "a"))   # (each has the other one's voice; nothing says so yet)
+            for i in range(40):
+                if i % 6 == 0: w.later(400)
+                w.saw("a" if i % 2 == 0 else "b")
+            self.assertTrue(right("a") and right("b"), "each speaks before his own face: forty turns put both right")
+        # … and proved wrong ones too (her eyes called each by the other one's name for a while)
+        w = World(34); w.person("a"); w.person("b", like="a", how=.3); w.teach("a", n="b"); w.teach("b", n="a")
+        for i in range(12):
+            if i % 6 == 0: w.later(400)
+            w.saw("a", "b"); w.saw("b", "a")
+        self.assertEqual((w.v.proof(w.v.p["a"]), w.v.proof(w.v.p["b"])), (1, 1))
+        for i in range(60):
+            if i % 6 == 0: w.later(400)
+            w.saw("a" if i % 2 == 0 else "b")
+        self.assertTrue(max(w.who, key=lambda n: V.dot(w.v.print("a"), w.who[n])) == "a" and max(w.who, key=lambda n: V.dot(w.v.print("b"), w.who[n])) == "b")
+        # the big sister on the sofa: she talks while he stands there alone, twelve times in a row, and never before her own face. One side only: nothing against his print
+        w = World(35); w.person("a"); w.person("b", like="a", how=.4); w.teach("a", "b"); [w.saw("a") for _ in range(3)]; h = list(w.v.p["a"]["h"])
+        for i in range(12):
+            if i % 4 == 0: w.later(400)
+            w.saw("a", "b")
+        self.assertEqual(w.v.p["a"]["h"], h); self.assertGreaterEqual(w.v.p["b"]["f"].count("a"), 5); self.assertTrue(w.v.beside("b", "a"), "her voice is heard with his face, his isn't heard with hers: no swap")
+
+    def test_a_lesson_counts_only_what_was_said_in_it(self):
+        """the advisor, Dec 25: his sister's two turns beside his lone face waited there; within ten minutes he said «احفظي صوتي» in the same talk, and his FIRST answer made «known» of her voice"""
+        w = World(36); w.person("a"); w.person("b", like="a", how=.3); self.assertEqual([w.saw("a", "b"), w.saw("a", "b")], ["wait", "wait"])
+        self.assertEqual(w.saw("a", lesson=True), "wait", "what was said before the lesson isn't the lesson's"); self.assertEqual(w.saw("a", lesson=True), "known")
+        self.assertGreater(V.dot(w.v.print("a"), w.who["a"]), .6); self.assertLess(V.dot(w.v.print("a"), w.who["b"]), .5)
+        # a slow lesson: nine minutes after his first answer it still counts (LESSON_S), somebody else's answer in between or not
+        w = World(37); w.person("a"); w.person("b"); self.assertEqual(w.saw("a", lesson=True), "wait"); w.later(250); w.saw("a", "b", lesson=True); w.later(250); self.assertEqual(w.saw("a", lesson=True), "known")
+        # a lesson's turn and the other turns of the same talk are ONE talk by the way (the mark is no talk of its own)
+        v = w.say("a"); l = [(v, 3.0, 0.0, "!7"), (v, 3.0, 200.0, "7"), (v, 3.0, 400.0, "7")]; self.assertEqual(V.Voices.group(l, 400.0), []); self.assertEqual(V.Voices.group(l[:2] + [(v, 3.0, 400.0, "8")], 400.0), [0, 1, 2])
+        self.assertEqual(V.Voices.group(l, 400.0, True, "7"), [], "one turn of the lesson alone"); self.assertEqual(V.Voices.group([(v, 3.0, 0.0, "!7"), (v, 3.0, 9.0, "!7"), (v, 3.0, 20.0, "7")], 20.0, True, "7"), [0, 1])
+
+    def test_a_print_born_in_his_lesson_isnt_replaced_by_three_turns_whatever_the_tablet_calls_them(self):
+        """the advisor, Dec 25: the tablet says lesson «new» for EVERY turn of a lesson whose voice isn't the print's, so «new = he says it himself» switched the guard off exactly where it was made for"""
+        w = World(38); w.person("a"); w.person("b"); self.assertEqual([w.saw("a", lesson=True), w.saw("a", lesson=True)], ["wait", "known"]); self.assertEqual(w.v.p["a"]["b"], 1)
+        w.later(700); l = [w.saw("a", "b", lesson="new") for _ in range(5)]; self.assertEqual(l, ["not his"] * 4 + ["again"], "his sister answers in his next lesson: four answers change nothing; five teach it again")
+        # … and a print that was taught again by the way is no lesson's print any more
+        w = World(39); w.person("a"); w.person("b"); [w.saw("a", "b", lesson=True) for _ in range(2)]; self.assertEqual((w.v.size("a") > 0, w.v.p["a"]["b"]), (True, 1)); l = []
+        for i in range(16):
+            if i % 5 == 0: w.later(400)
+            l.append(w.saw("a"))
+        self.assertIn("again", l); self.assertEqual(w.v.p["a"]["b"], 0); self.assertGreater(V.dot(w.v.print("a"), w.who["a"]), .6)
+
+    def test_turns_that_agree_dont_rewrite_the_file_and_old_waiting_turns_go(self):
+        """the advisor, Dec 25: every turn of a known one marked the book to be written, changed or not: the whole file six times as often (the house's disks)"""
+        w = World(40); w.person("a"); w.teach("a"); l = [w.saw("a") for _ in range(14)]; self.assertEqual((w.v.p["a"]["h"], l[-1]), ([1] * 10, "his")); w.v.save(True); self.assertFalse(w.v.dirty)
+        self.assertEqual({w.saw("a") for _ in range(6)}, {"his"}); self.assertFalse(w.v.dirty, "the same ten of ten: nothing to write"); self.assertFalse(w.v.save())
+        w = World(41); w.person("a"); self.assertEqual(w.saw("a"), "wait"); w.later(V.AGE + 60); self.assertEqual(w.saw("a"), "wait"); self.assertEqual(len(w.v.p["a"]["c"]), 1, "what waited for three days is dropped")
+        w = World(42); w.person("a"); l = [w.saw("a", sec=1.6), w.saw("a", sec=1.6)]; w.later(400); l.append(w.saw("a", sec=1.6)); self.assertEqual(l, ["wait", "wait", "known"], "three turns of 1.6 s are enough seconds (NEED_S)")
+
+    def test_a_disk_that_doesnt_answer_is_no_empty_book(self):
+        """the advisor, Dec 25: a read that failed left an empty book that counted as read, and the first voice she learnt was written over every one she had"""
+        w = World(43); w.person("a"); w.teach("a"); self.assertTrue(w.v.save(True)); v = V.Voices(w.path, clock=lambda: w.t)
+        with mock.patch.object(V.Voices, "_read", side_effect=PermissionError("no")): self.assertRaises(OSError, v.load)
+        self.assertTrue(v.unread); v.p["zz"] = v.new(); v.dirty = "print"; self.assertFalse(v.save(True), "nothing is written over a file she could not read"); self.assertEqual(sorted(json.load(open(w.path))["p"]), ["a"])
+        self.assertTrue(v.load()); self.assertEqual((v.unread, v.known()), (False, ["a"])); os.remove(w.path); self.assertFalse(V.Voices(w.path).load()); self.assertFalse(V.Voices(w.path).unread, "no file at all is an empty book")
+        # a file put aside bears the date of NOW (it kept the old file's, and one not written for a week was removed as «old» minutes later)
+        w = World(43); w.person("a"); w.teach("a"); w.v.save(True); o = json.load(open(w.path)); o["v"] = "another-model"; json.dump(o, open(w.path, "w")); os.utime(w.path, (1e9, 1e9))
+        self.assertFalse(V.Voices(w.path).load()); self.assertLess(abs(time.time() - os.path.getmtime(w.path + ".bad")), 60)
+        with mock.patch.object(V.os, "fsync") as fs: w.v.dirty = "print"; self.assertTrue(w.v.save(True)); self.assertEqual(fs.call_count, 1, "really on the disk before the old file goes")
+        w.saw("a"); w.v.dirty = "wait"   # what only waits is owed too when its write failed
+        with mock.patch.object(V.os, "replace", side_effect=OSError("disk")): self.assertRaises(OSError, w.v.save, True)
+        self.assertEqual(w.v.dirty, "wait"); w.v.save(True); w.v.only({"zz"}); self.assertTrue(w.v.dirty, "since when he is missing is written too"); w.v.save(True); w.v.only({"a"}); self.assertTrue(w.v.dirty, "and that he is back")
+
+    def test_a_face_in_front_that_has_no_voice_is_nobody_she_knows_of_the_house_or_not(self):
+        """the advisor, Dec 25: only the house's own people counted; a guest she knows by face standing in front left «nobody» at 2 in 10 and her turns were «maybe dad»"""
+        w = World(44); w.person("a"); w.person("b", like="a", how=.5); w.teach("a"); w.v.house = {"a"}; self.assertEqual((w.v.guest(), w.v.guest({"zz": 1})), (V.GUEST, V.GUEST)); self.assertGreater(w.v.guest({"zz": 6}), .8)
+        x = w.say("b"); g0 = w.v.told(x, 3.0, "t1", "1", w.t)["g"]; g1 = w.v.told(x, 3.0, "t2", "1", w.t, prior={"zz": 6})["g"]; self.assertGreater(g1, g0 + .2, "and it reaches the answer")
+        w.v.house = {"a", "c", "d"}; self.assertGreater(w.v.guest(), .6); w.v.house = set(); self.assertEqual(w.v.guest({"a": 6}), V.GUEST, "(one whose voice she has is no nobody, in front or not)")
+
+    def test_how_much_a_child_it_is_doesnt_grow_with_the_talk(self):
+        w = World(5); w.person("a", kid=1); l = [w.told("a", talk="k", turn=str(i))["kid"] for i in range(7)]; self.assertLess(max(l) - min(l), .8); self.assertLess(l[-1], 1.25 * l[0]); self.assertGreater(min(l), .5)
 
     def test_nothing_of_a_voice_in_the_counts(self):
         w = World(15); w.person("a"); w.teach("a"); w.told("a"); self.assertNotIn("a", [str(k) for k in w.v.view().values()]); self.assertEqual(w.v.view()["known"], 1)

@@ -199,7 +199,7 @@
   function local(text) { try { if (NAT && NAT.tts && !W.FaridaAsleep) { try { NAT.ttsStop && NAT.ttsStop(); } catch (e) { /* fine */ } B.said++; return NAT.tts(text); } } catch (e) { diag(e, "tts"); } return false; }
 
   // ---- what comes from his phone
-  // Dec 25, he said: «لما ليان تستقبل نجمة او اكس تفتح مباشره اللوحه علي التابلت و تعمل الصوت المناسب و تقول سبب النجمه او الاكس و تقفل تاني و تكمل
+  // Dec 25, he said: «لما [بنته] تستقبل نجمة او اكس تفتح مباشره اللوحه علي التابلت و تعمل الصوت المناسب و تقول سبب النجمه او الاكس و تقفل تاني و تكمل
   // اللي فريده كانت بتعمله». So a new star / X no longer waits for her to be free: over a clock, the weather, another screen of hers or a talk the
   // board comes at once, yay / aww, she says its reason (in the talk she is in, if one is open), then the board goes and what was on comes back
   // (the same screen, kept if his phone had kept it; her face). It still waits for: the screen off, a meeting, an app (Plex) or a song over her,

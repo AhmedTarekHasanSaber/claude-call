@@ -18,14 +18,18 @@ N, VERSION = 384, "redimnet2-b3-1"
 FIT = (-7.66, -1.08, -1.41, 21.17, -0.36, 0.74)   # chance from likeness, seconds and sentences (voiceprint.py)
 GUEST = 0.2                                       # before anything is heard: how often whoever talks is nobody she knows
 ANCHORS, LEARNT, CANDS = 20, 12, 16               # a print: its first sentences, the later ones (a child's voice grows), and what waits till it is sure whose they are
-NEED, NEED_S, LIKE, ONE = 3, 5.0, 0.38, 0.45      # a voice is known from so many turns and seconds that are alike: each to the one in the middle, and to all of them together
+NEED, NEED_S, LIKE, ONE = 3, 4.5, 0.38, 0.45      # a voice is known from so many turns and seconds that are alike: each to the one in the middle, and to the OTHERS of them together
+                                                  # (Dec 25: 4.5 s as in a lesson, three turns of a second and a half do: in his house turns are short)
 FEW, FEW_S = 2, 4.5                               # … in a lesson, where he stands there alone and wants it: the words he asked with and one good answer. Measured (build 100, 104 children and 126 grown-ups, prints as
                                                   # recorded, one turn heard in another room): of 2 turns 88 of 100 children sure and right, 0 wrong, 94 liars told; of 3 turns 90, 0, 96; of one 84, 0, 93
 NEAR = 0.5                                        # two turns so near to another one's print: a third one says whose they are (the same voice 96-100 of 100 times, anybody else 5)
 OUT = 0.05                                        # so little = surely not him: of 100 turns of the other child 13-29 are told so, of her own 0-0.2 (build 100, one turn in a room, a print of 2-5 turns)
 SURELY = 5                                        # so many in a lesson against a print that has proved right
 QUICK, QUICK_DAY, SLOW_DAY = 10, 6, 2             # up to ten sentences quickly, then two a day
-GAP, LESSON_S = 300, 180                          # two talks: so far apart (s) at least; a lesson counts only what was said in it
+GAP, LESSON_S = 300, 600                          # two talks: so far apart (s) at least; a lesson counts only what was said in it: in its own talk (Dec 25: and within ten minutes, not three: a
+                                                  # small child's answers come a minute apart, and at three minutes the first one was gone before the fourth came)
+AGE, GONE = 3 * 86400, 7 * 86400                  # what waits for its owner so long is dropped (old turns of others stood in the way of new ones for ever); a person who is missing from her
+                                                  # list, and whom he didn't delete, keeps his voice so long (a tablet that was wiped or is half filled again must not cost every voice)
 SAME = 0.75                                       # three turns together so near to a print = that very voice (measured: the same child 80-100 of 100 times, the most alike of a hundred others 3-18)
 FACES = 12                                        # whose face stood there when a known voice was heard: the last ones. Mostly another one's = the voice is his
 OTHER, OWN = 0.7, 0.5                             # another known voice for sure: not his; as much his own: one more of him
@@ -100,9 +104,17 @@ def alike(l):
     for i, a in enumerate(l):
         g = [i] + [j for j, b in enumerate(l) if j != i and dot(a[0], b[0]) >= LIKE]
         if len(g) > len(best): best = g
-    if len(best) < 2: return []
-    m = mean([l[i][0] for i in best])
-    return [i for i in best if dot(m, l[i][0]) >= ONE]
+    while len(best) >= 2:   # Dec 25: each was held against a middle that contained itself, which three turns with nothing in common pass (1 / √3 = .58); so a chain a-b-c, where a and c are two people, was one voice
+        tot = [0.0] * N
+        for i in best:
+            for k, x in enumerate(l[i][0]): tot[k] += x
+        d = []
+        for i in best:
+            o = [t - x for t, x in zip(tot, l[i][0])]; n = math.sqrt(sum(x * x for x in o)); d.append(dot(o, l[i][0]) / n if n > 1e-6 else -1.0)
+        w = min(range(len(best)), key=d.__getitem__)
+        if d[w] >= (LIKE if len(best) == 2 else ONE): return best
+        best = best[:w] + best[w + 1:]   # the one least like the rest goes, and the rest is looked at again
+    return []
 
 
 class Voices:
@@ -110,22 +122,38 @@ class Voices:
         s.path, s.clock, s.lock = path, clock, threading.RLock()
         s.p, s.m, s.talks, s.dirty, s.saved, s.disk = {}, {}, {}, False, 0.0, threading.Lock()
         s.n = {"heard": 0, "sure": 0, "maybe": 0, "guest": 0, "face": 0, "agree": 0, "against": 0, "known": 0, "again": 0, "moved": 0, "unfit": 0, "other": 0}; s.whose = ""
+        s.unread = False  # the file is there and could not be read (the disk didn't answer): nothing is written over it till it was (save() refuses)
+        s.house = set()   # the ids of the named people of the house (not guests): whoever of them has no voice here yet is «nobody she knows» when he talks (guest())
 
     # ---- the disk: one small file, readable by the program alone, written when something was learnt and seldom
     def load(s):
+        """→ True when the file was read. A disk that doesn't answer (OSError) is no empty book: unread stays set, and the first thing she learns isn't written over every voice she had"""
+        try: ok = s._read()
+        except OSError: s.unread = True; raise
+        s.unread = False; return ok
+
+    def aside(s):
+        """a file she can't use is put aside, not written over; with the date of NOW (os.replace keeps the old file's date, and one that had not been written for a week was «old» and removed minutes later)"""
+        os.replace(s.path, s.path + ".bad"); os.utime(s.path + ".bad"); return False
+
+    def _read(s):
         try:
             with open(s.path, encoding="utf-8") as f: o = json.load(f)
         except FileNotFoundError: return False
-        except ValueError: os.replace(s.path, s.path + ".bad"); return False   # (half a file: put aside, learnt again)
-        if not isinstance(o, dict) or o.get("v") != VERSION: return False   # (another model's numbers mean nothing here: learnt again)
-        p = {}
-        for pid, x in (o.get("p") or {}).items():
+        except ValueError: return s.aside()   # (half a file: put aside, learnt again)
+        if not isinstance(o, dict) or o.get("v") != VERSION or not isinstance(o.get("p"), dict): return s.aside()   # another model's numbers mean nothing here: learnt again (Dec 25: put aside too)
+        p = {}; lst = lambda y: y if isinstance(y, list) else []
+        for pid, x in o["p"].items():
+            if not isinstance(x, dict): continue
             q = s.new()
             for k, top in (("a", ANCHORS), ("l", LEARNT), ("c", CANDS)):
-                for b, sec, t, *talk in (x.get(k) or [])[-top:]:
-                    try: q[k].append((unpack(b), float(sec), float(t)) + ((str((talk or [""])[0])[:24],) if k == "c" else ()))
-                    except (ValueError, TypeError): pass
-            q["h"] = [1 if y else 0 for y in (x.get("h") or [])][-10:]; q["f"] = [str(y)[:40] for y in (x.get("f") or [])][-FACES:]
+                for row in lst(x.get(k))[-top:]:
+                    try: b, sec, t, *talk = row; q[k].append((unpack(b), float(sec), float(t)) + ((str((talk or [""])[0])[:24],) if k == "c" else ()))
+                    except (ValueError, TypeError): pass   # (a row that is no row is left out; the rest of the file stays. Before, a short one stopped the whole reading and she woke up knowing nobody)
+            q["h"] = [1 if y else 0 for y in lst(x.get("h"))][-10:]; q["f"] = [str(y)[:40] for y in lst(x.get("f"))][-FACES:]
+            try: q["g"] = max(0.0, float(x.get("g") or 0))
+            except (ValueError, TypeError): pass
+            q["b"] = 1 if x.get("b") == 1 else 0
             p[str(pid)[:40]] = q
         with s.lock: s.p, s.m, s.dirty = p, {}, False
         return True
@@ -135,18 +163,22 @@ class Voices:
         with s.disk:   # one at a time
             with s.lock:
                 now = s.clock()
-                if not s.dirty or not (force or s.dirty == "print" or now - s.saved > 1800): return False
+                if s.unread or not s.dirty or not (force or s.dirty == "print" or now - s.saved > 1800): return False
                 f = lambda l: [[pack(v), round(q, 1), int(t), *talk] for v, q, t, *talk in l]
-                o = {"v": VERSION, "p": {pid: {"a": f(q["a"]), "l": f(q["l"]), "c": f(q["c"]), "h": q["h"], "f": q["f"]} for pid, q in s.p.items()}}
-                s.dirty, s.saved = False, now
+                o = {"v": VERSION, "p": {pid: {"a": f(q["a"]), "l": f(q["l"]), "c": f(q["c"]), "h": q["h"], "f": q["f"], **({"g": int(q["g"])} if q.get("g") else {}), **({"b": 1} if q.get("b") else {})} for pid, q in s.p.items()}}
+                was, s.dirty, s.saved = s.dirty, False, now
             tmp = s.path + ".tmp"
-            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as fh: json.dump(o, fh)
-            os.replace(tmp, s.path)
+            try:
+                fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as fh: json.dump(o, fh); fh.flush(); os.fsync(fh.fileno())   # (really on the disk before the old file goes)
+                os.replace(tmp, s.path)
+            except OSError:   # Dec 25: a write that failed was forgotten (dirty was cleared first), and the voice she had «saved» was gone with the next start
+                with s.lock: s.dirty = "print" if "print" in (was, s.dirty) else was
+                raise
             return True
 
     @staticmethod
-    def new(): return {"a": [], "l": [], "c": [], "h": [], "f": []}
+    def new(): return {"a": [], "l": [], "c": [], "h": [], "f": [], "g": 0.0, "b": 0}   # (g: since when he is missing from her list, 0 = he is there; b: 1 = this print was born in his own lesson)
 
     # ---- the prints
     def size(s, pid): q = s.p.get(pid); return len(q["a"]) + len(q["l"]) if q else 0
@@ -159,7 +191,17 @@ class Voices:
             s.m[pid] = v
         return s.m[pid]
 
-    def known(s): return [pid for pid in s.p if s.size(pid) >= FEW]
+    def known(s):
+        with s.lock: return [pid for pid in s.p if s.size(pid) >= FEW]   # (asked from other threads too)
+
+    def guest(s, prior=None, base=GUEST):
+        """before anything is heard: how likely is it nobody whose voice she HAS? The people of the house whose voice she doesn't have yet are such a nobody, each as likely as one she has (prior: and as much
+        likelier when he stands in front of her). Dec 25, his «مش بتعرف تميز حد»: with ONE voice known «nobody» stayed 2 in 10, so the known one was «surely» talking at a likeness his sister's voice
+        reaches, and her turns went into his print. Every voice of the house known = 2 in 10 again, the number the limits were measured with"""
+        w = lambda i: max(0.0, float((prior or {}).get(i, 1)))
+        # (and whoever stands in front of her with a name, of the house or not: a guest she knows by face whose voice she doesn't have left «nobody» at 2 in 10, and her turns were «maybe dad»)
+        with s.lock: k = sum(w(i) for i in s.known()); u = sum(w(i) for i in s.house | {i for i in (prior or {}) if w(i) > 1} if s.size(i) < FEW)
+        return 1 - (1 - base) * k / (k + u) if u > 0 else base
 
     def score(s, vec, sec, prior=None, guest=GUEST):
         """{pid: chance, …, None: that it is nobody of these}, together 1. prior = {pid: weight}: what is known without the voice"""
@@ -174,6 +216,13 @@ class Voices:
         return out
 
     # ---- a turn whose speaker her eyes name
+    def beside(s, who, pid):
+        """the voice she has for `who`, heard while pid stood there alone: did who speak from beside him (True), or have the two prints been swapped (False)? The faces that stood there when each voice
+        was heard say it (f, the last twelve): who's voice with HIS face five times at least and more than twice as often as with who's own, AND the voice she has for him as much with WHO's face =
+        each has the other one's. One side alone is a sister who talks from the sofa while he stands there: nothing against his print, however often"""
+        f, own = s.p[who]["f"], s.p[pid]["f"]; his, hers = f.count(pid), own.count(who)
+        return not (his >= 5 and his > 2 * f.count(who) and hers >= 5 and hers > 2 * own.count(pid))
+
     @staticmethod
     def proof(q):
         """does the one in front of her speak with the voice she has for him? 1 = mostly, -1 = mostly not, 0 = not heard often enough, or both"""
@@ -187,41 +236,61 @@ class Voices:
         if vec is None or sec < 1.2: return ""
         with s.lock:
             if not fits(vec, hz, kind, lesson): s.n["unfit"] += 1; return "unfit"
-            q = s.p.setdefault(pid, s.new()); s.n["face"] += 1; p = s.score(vec, sec); have = s.size(pid) >= FEW; own = p.get(pid, 0.0)
+            q = s.p.setdefault(pid, s.new()); s.n["face"] += 1; p = s.score(vec, sec, None, s.guest()); have = s.size(pid) >= FEW; own = p.get(pid, 0.0)
+            q["c"] = [x for x in q["c"] if now - x[2] <= AGE]
             who = max((k for k in p if k is not None), key=lambda k: p[k], default=None)
             if who is not None and p[who] >= OTHER: s.p[who]["f"] = (s.p[who]["f"] + [pid])[-FACES:]   # whose face goes with this voice, most of the time?
             if have:
                 s.n["agree" if own >= OWN else "against"] += 1
-                if not lesson: q["h"] = (q["h"] + [1 if own >= .1 else 0])[-10:]   # (a lesson is no proof: children stand round and answer for each other)
+                # (a lesson is no proof: children stand round and answer for each other. Nor, Dec 25, a turn that is surely ANOTHER voice she knows: his sister talked beside his face, which says
+                # nothing against the voice she has for him; four such turns made a right print «wrong» and it was given away)
+                # … unless the two prints are SWAPPED (beside(): each one's voice is heard mostly with the other one's face): then his turns count again. Without it two swapped prints were never put
+                # right, each one's own turn being «surely the other one»)
+                if not lesson and not (who not in (None, pid) and p[who] >= OTHER and s.beside(who, pid)):
+                    h = (q["h"] + [1 if own >= .1 else 0])[-10:]
+                    if h != q["h"]: q["h"] = h; s.dirty = s.dirty or "wait"   # (written when it changed only: ten turns that agree rewrote the whole file every half hour of talk)
                 if own >= OWN and sec >= 1.5 and lesson != "new":
                     k = "a" if len(q["a"]) < QUICK else "l"; day = sum(now - t < 86400 for _, _, t in q[k])
                     if day >= (QUICK_DAY if k == "a" else SLOW_DAY): return "his"
                     q[k] = (q[k] + [(vec, float(sec), now)])[-(ANCHORS if k == "a" else LEARNT):]; s.m.pop(pid, None); s.dirty = s.dirty or "wait"; return "more"
                 if own >= .1: return "his"
-            no = "not his" if have else "wait"; q["c"] = (q["c"] + [(vec, float(sec), now, str(talk)[:24])])[-CANDS:]; s.dirty = s.dirty or "wait"
+            tag = str(talk)[:23]; no = "not his" if have else "wait"; q["c"] = (q["c"] + [(vec, float(sec), now, ("!" if lesson else "") + tag)])[-CANDS:]; s.dirty = s.dirty or "wait"   # ("!": said in a lesson)
             if have and not lesson and (len(q["h"]) < 10 or sum(q["h"]) > 10 - WRONG): return no   # (one hoarse evening changes nothing)
-            g = s.group(q["c"], now, lesson)
-            if not g or (have and len(g) < NEED) or (have and lesson and len(g) < SURELY and s.proof(q) > 0): return no   # (a voice she has isn't thrown away for two turns; and when the print has proved right it takes more than a sister who answers for him twice or three times)
+            g = s.group(q["c"], now, lesson, tag)
+            # (a voice she has isn't thrown away for two turns; and when the print has proved right it takes more than a sister who answers for him twice or three times. Dec 25: so does a print born in
+            # his own LESSON that has not proved wrong: fresh from it, it had no proof yet and three answers of anybody replaced it. "new" changes nothing here: the tablet says it for every turn of a
+            # lesson whose voice isn't the print's, which is every turn of anybody else too; a print that IS wrong is taught again in five turns, and her lesson waits for eight)
+            if not g or (have and len(g) < NEED) or (have and lesson and len(g) < SURELY and (s.proof(q) > 0 or (q.get("b") and s.proof(q) == 0))): return no
             l = [q["c"][i] for i in g]; m = mean([x[0] for x in l]); rest = [x for i, x in enumerate(q["c"]) if i not in g]
             if not suits(m, kind, lesson): q["c"] = rest; s.n["unfit"] += 1; return "unfit"
             x = max((i for i in s.known() if i != pid), key=lambda i: dot(s.print(i), m), default=None); fresh = have
-            if len(l) < NEED and x is not None and dot(s.print(x), m) >= NEAR: return no   # (build 100: a sister who answers for him in his lesson)
-            if x is not None and dot(s.print(x), m) >= SAME + (.05 if lesson else 0):   # the very voice she has for x: he speaks from beside, unless x never spoke with it himself
+            d = dot(s.print(x), m) if x is not None else -1.0; same = d >= SAME + (.05 if lesson else 0)
+            # (build 100: a sister who answers for him in his lesson. Dec 25: in a lesson a voice that is NEAR one she has for another waits for five turns, not three: measured on 240 made-up
+            # houses, three of a sister's answers were enough to put her voice under his name, and then each had the other's. The very voice of a print that has PROVED its owner's is told at three, as before)
+            if d >= NEAR and len(l) < (SURELY if lesson and not (same and s.proof(s.p[x]) > 0) else NEED): return no
+            if same:   # the very voice she has for x: he speaks from beside, unless x never spoke with it himself
                 w = s.p[x]; ok = s.proof(w); his, xs = w["f"].count(pid), w["f"].count(x)
-                if ok > 0 or (ok == 0 and (have or his < 5 or his <= 2 * xs)):
+                # Dec 25, his «حتى لما بتقولي حفظت الصوت بترجع تنساه»: a print fresh from its owner's LESSON has no proof yet (ok 0), and five turns of him talking from beside while another one's
+                # face stood alone in front GAVE his voice to that one. What he taught her himself moves by the way only once his own face has spoken against it (ok < 0). In the other one's own
+                # LESSON it moves once that voice was heard with HIS face three times (five by the way) and twice as often as with its owner's; the lesson itself needs five turns for a voice so near
+                # another one's (above). Without it a voice that a sister's answers had put under her name stayed there for good. (Known, and kept: a grown-up's print fresh from her own lesson, whose
+                # own face has not spoken with it since, can go to a child in whose lesson she says all five answers; her eyes ask for him alone in front, and his kind of voice, first)
+                if ok > 0 or (ok == 0 and (have or his < (3 if lesson else 5) or his <= 2 * xs or (w.get("b") and not lesson))):
                     if ok > 0 or his <= xs: q["c"] = rest   # (x's own: not waited with. Not sure yet whose it is: the next turns say)
                     s.n["other"] += 1; s.whose = x; return "other"
-                s.p[x] = {**s.new(), "c": w["c"]}; s.m.pop(x, None); l = w["a"] + l; q["f"] = []; fresh = True; got = "moved"
+                s.p[x] = {**s.new(), "c": w["c"], "g": w.get("g", 0.0)}; s.m.pop(x, None); l = w["a"] + l; q["f"] = []; fresh = True; got = "moved"
             else: got = "again" if have else "known"   # again: what stands in front of her has had another voice for long (or says so in a lesson): the old print was somebody else's
-            s.n[got] += 1; s.take(pid, q, l, fresh); return got
+            s.n[got] += 1; s.take(pid, q, l, fresh); q["b"] = 1 if lesson else 0; return got
 
     @staticmethod
-    def group(l, now, lesson=False):
-        """enough turns that are one voice, and most of all there are? By the way: out of two talks at least (whoever talked for him once isn't there again the next time). In a lesson: those said in it"""
-        i0 = next((i for i, x in enumerate(l) if now - x[2] <= LESSON_S), len(l)) if lesson else 0
-        g = [i0 + i for i in alike(l[i0:])]; t = [l[i] for i in g]
-        if len(t) < (FEW if lesson else NEED) or sum(x[1] for x in t) < (FEW_S if lesson else NEED_S) or len(t) < .6 * (len(l) - i0): return []
-        return g if lesson or (len({x[3] for x in t}) > 1 and max(x[2] for x in t) - min(x[2] for x in t) >= GAP) else []
+    def group(l, now, lesson=False, talk=None):
+        """enough turns that are one voice, and most of all there are? By the way: out of two talks at least (whoever talked for him once isn't there again the next time). In a lesson: those said in it
+        (talk: in this very talk; what waited from an earlier one isn't counted, whoever said it. Dec 25: nor what was said in this talk BEFORE the lesson: his sister's two turns beside his face waited
+        there, and his first answer made «known» of HER voice. The turns of a lesson bear a "!" before their talk)"""
+        ix = [i for i, x in enumerate(l) if now - x[2] <= LESSON_S and x[3][:1] == "!" and (talk is None or x[3] == "!" + talk)] if lesson else list(range(len(l)))
+        g = [ix[i] for i in alike([l[i] for i in ix])]; t = [l[i] for i in g]
+        if len(t) < (FEW if lesson else NEED) or sum(x[1] for x in t) < (FEW_S if lesson else NEED_S) or len(t) < .6 * len(ix): return []
+        return g if lesson or (len({x[3].lstrip("!") for x in t}) > 1 and max(x[2] for x in t) - min(x[2] for x in t) >= GAP) else []
 
     def take(s, pid, q, l, fresh=False):
         q["a"] = (([] if fresh else q["a"]) + sorted((x[:3] for x in l), key=lambda x: x[2]))[-ANCHORS:]; q["c"] = []
@@ -237,6 +306,7 @@ class Voices:
         with s.lock:
             t = s.talks.setdefault(str(talk)[:24], [])
             if turn and t and t[-1][3] == turn: s.n[t.pop()[4]] -= 1; s.n["heard"] -= 1
+            g0 = s.guest(); guest = s.guest(prior, guest)   # (who of the house has no voice yet is «nobody she knows» too)
             s.n["heard"] += 1; one = s.score(vec, sec, prior, guest); l = [(vec, sec)]; m = vec
             for t0, v, q, *_ in reversed(t):   # back from the last one: whoever sounds the same is the same
                 if now - t0 > TALK_S or len(l) >= JOIN_N: break
@@ -246,8 +316,9 @@ class Voices:
             b = max(all_, key=all_.get); b = "guest" if b is None else "sure" if all_[b] >= .9 else "maybe"; s.n[b] += 1
             t.append((now, vec, sec, turn, b, hz)); del t[:-JOIN_N]
             for k in [k for k, x in s.talks.items() if now - x[-1][0] > TALK_S]: del s.talks[k]
-            own = s.score(m, secs) if prior or guest != GUEST else all_; b = max((k for k in own if k is not None), key=lambda k: own[k], default=None)
-            return {"l": top(one), "g": round(one[None], 4), "j": top(all_), "jg": round(all_[None], 4), "n": len(l), "s": round(secs, 1), "o": top(own), "v": {i: s.size(i) for i in s.known()}, "k": len(s.known()), "z": 0 if b is None else round(dot(s.print(b), m), 3), "kid": round(child(m), 2)}
+            own = s.score(m, secs, None, g0) if prior or guest != g0 else all_; b = max((k for k in own if k is not None), key=lambda k: own[k], default=None)
+            # (kid: each turn's own, by its seconds. Dec 25: it was taken of the joined middle made a voice of length 1 again, which grows with every turn joined: a mother behind her children was «a child» after a few)
+            return {"l": top(one), "g": round(one[None], 4), "j": top(all_), "jg": round(all_[None], 4), "n": len(l), "s": round(secs, 1), "o": top(own), "v": {i: s.size(i) for i in s.known()}, "k": len(s.known()), "z": 0 if b is None else round(dot(s.print(b), m), 3), "kid": round(sum(q * child(v) for v, q in l) / max(sum(q for _, q in l), 1e-9), 2)}
 
     def sole(s, vec, sec, hz, kind, others):
         """several known faces stand there (others: [(id, kind), …] besides his): can that voice be nobody's of them but his? Whose voice she knows and this isn't it, is out; of the rest nobody may be of his kind, nor of
@@ -271,9 +342,20 @@ class Voices:
             if s.p.pop(str(pid)[:40], None) is None: return False
             s.m.pop(pid, None); s.dirty = "print"; return True
 
-    def only(s, pids):
-        """people that are no longer in the app are forgotten here too"""
-        with s.lock: gone = [p for p in s.p if p not in pids]; return sum(s.forget(p) for p in gone)
+    def only(s, pids, gone=(), now=None):
+        """people that are no longer in the app are forgotten here too: whom he deleted (gone) at once; one who is only missing from the list after GONE (Dec 25: a list that came shorter for a while, a tablet
+        wiped or half filled again, threw every other voice away within five minutes, for good). pids None = there is no list to go by"""
+        now = s.clock() if now is None else now; n = 0
+        with s.lock:
+            for p in list(s.p):
+                q = s.p[p]
+                if p in gone: n += s.forget(p)
+                elif pids is None: continue   # (no list at all, or an empty one: nobody is «missing» by that; only whom he deleted goes)
+                elif p in pids:
+                    if q.get("g"): q["g"] = 0.0; s.dirty = s.dirty or "wait"
+                elif q.get("g") and now - q["g"] >= GONE: n += s.forget(p)
+                elif not q.get("g"): q["g"] = float(now); s.dirty = s.dirty or "wait"
+        return n
 
     def clear(s):
         with s.lock: s.p.clear(); s.m.clear(); s.talks.clear(); s.dirty = "print"
