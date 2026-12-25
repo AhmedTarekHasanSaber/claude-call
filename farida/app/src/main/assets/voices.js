@@ -20,7 +20,7 @@
   const SURE = .9, GOOD = .7, HALF = .5, LOW = .1, NOT = .0005, KID = .5, OLD = -.5;   // (KID, OLD: `kid` of the house's answer, over .5 surely a child's voice, under -.5 surely a grown-up's)
   // (voiceprint.py measured them: of 100 who say they are somebody else 88 are told who they are, of 100 who tell the truth 0.2 are doubted)
   const LOUD = 600, MORE = 900, LAST = 250, LONG = 300, WAIT = 1100, REST = 5 * 60000, FACE = .5;   // ms of his voice worth a question, and so much more of it another one; frames (6 s); how long his words wait for the answer
-  const S = { talk: "", turns: [], eyes: [], born: {}, uns: 0, lesAt: -1e12, busy: null, next: null, off: 0, told: "", tells: 0, tricks: 0, lines: [], day: "", n: null, ms: [], known: 0, v: null, vAt: 0, i: {}, why: "", slow: 0, bad: 0, les: null, saidAt: -1e12, pend: 0, pends: 0 };
+  const S = { talk: "", turns: [], eyes: [], born: {}, uns: 0, lesAt: -1e12, busy: null, next: null, off: 0, told: "", tells: 0, tricks: 0, lines: [], day: "", n: null, ms: [], known: 0, v: null, vAt: 0, i: {}, why: "", slow: 0, bad: 0, les: null, saidAt: -1e12, pend: 0, pends: 0, offd: 0, asks: {} };
   const now = () => (W.FaridaPlug && W.FaridaPlug.clock ? W.FaridaPlug.clock().getTime() : Date.now());
   const list = () => { try { return (W.Faces && W.Faces.people) || []; } catch (e) { return []; } }, byId = (id) => list().find((p) => p.id === id), named = (id) => { const p = byId(id); return !!(p && !p.unk && String(p.name || "").trim()); };
   const kidOf = (id) => { try { return W.Mind && W.Mind.kid ? W.Mind.kid(id) : null; } catch (e) { return null; } }, nickOf = (id) => { try { return (W.Mind && W.Mind.nick && W.Mind.nick(id)) || ""; } catch (e) { return ""; } };
@@ -149,7 +149,7 @@
   }
 
   // ---- a turn of his: its sound goes home, the answer comes back
-  function begin() { S.talk = Date.now().toString(36); S.turns = []; S.les = null; S.told = ""; S.tells = S.tricks = S.uns = S.pend = S.pends = 0; S.lines = []; S.next = null; }
+  function begin() { S.talk = Date.now().toString(36); S.turns = []; S.les = null; S.told = ""; S.tells = S.tricks = S.uns = S.pend = S.pends = 0; S.lines = []; S.next = null; S.offd = 0; }
   const rests = () => Date.now() < S.off;
   /** talk.js, at his breath and at his turn's end: {from, n (frames), u: his ask, ms: how long he was loud in it, far, over: said over her own voice (then `clean`: from this frame on she is silent, and only that is sent), tv, end, sound(a, b) → {ulaw|pcm, fmt}} */
   function turn(o) {
@@ -231,6 +231,9 @@
     longer: ["(إنتي بتحفظي صوت # دلوقتي، ومحتاجة تسمعي منه{ا|} جملة طويلة. ردّي على اللي قال{ته|ه} بكلمتين حلوين، وبعدها على طول قولي{لها|له} بالظبط: «*» من غير أدوات.)"],
     mix: ["أنا سامعة صوت @ كمان! عايزة أسمع صوتك {إنتي لوحدك|إنت لوحدك} يا #: +"],
     done: ["خلاص يا #، حفظت صوتك! {جربي تقولي إنك|جرب تقول إنك} حد تاني، و{شوفي هعرفك|شوف هعرفك} ولا لأ!"], have: ["ده أنا حافظة صوتك من زمان يا #! {جربي تقولي إنك|جرب تقول إنك} حد تاني، ومش {هتعرفي تضحكي|هتعرف تضحك} عليا!"],
+    // build 101: she asks for it herself (offer()): a word to her Google voice, which answers what was said first. One «…» only: the question
+    askBig: ["(معلومة من عينيكي: اللي بيكلمك دلوقتي # و{واقفة قدامك لوحدها|واقف قدامك لوحده}، و{صوتها|صوته} لسه مش محفوظ عندك. ردّي الأول على اللي {قالته|قاله} زي كل مرة وباختصار، وبعدها على طول {قوليلها|قوليله} إن {صوتها|صوته} لسه مش محفوظ عندك وإنك عايزة تحفظيه عشان {تعرفيها|تعرفيه} من غير ما {تشوفيها|تشوفيه}، و{اسأليها|اسأليه} السؤال ده بالظبط: «+»)"],
+    askKid: ["(معلومة من عينيكي: اللي بيكلمك دلوقتي # و{واقفة قدامك لوحدها|واقف قدامك لوحده}، و{صوتها|صوته} لسه مش محفوظ عندك. ردّي الأول على اللي {قالته|قاله} بجملة قصيرة، وبعدها على طول {قوليلها|قوليله} بفرحة إنك عايزة تلعبي {معاها|معاه} لعبة اعرفيني من صوتي: إنتي تسألي و{هي تجاوب|هو يجاوب} بصوت عالي، وبعد كده {تعرفيها|تعرفيه} وإنتي مغمضة. و{اسأليها|اسأليه} أول سؤال بالظبط: «+»)"],
     later: ["كفاية كده دلوقتي يا #. وكل ما {تكلميني|تكلمني} هعرف صوتك أكتر!"], rest: ["مش هعرف أحفظ أصوات دلوقتي، نجرب كمان شوية؟"],
   };
   const ASKS = ["إيه أكتر أكلة {بتحبيها|بتحبها}، وليه؟", "{عملتي|عملت} إيه النهارده من أول ما {صحيتي|صحيت}؟", "لو {معاكي|معاك} عصاية سحرية، أول حاجة {هتعمليها|هتعملها} إيه؟", "إيه أحلى مكان {روحتيه|روحته} في حياتك؟", "مين أكتر واحد بيضحكك، وبيعمل إيه؟", "نفسك {تعملي|تعمل} إيه الأسبوع ده؟", "إيه أحلى لعبة {بتحبي تلعبيها|بتحب تلعبها}، وبتتلعب إزاي؟", "إيه أكتر حاجة {فرحتي|فرحت} بيها قريب؟"];
@@ -309,12 +312,27 @@
     if (!lesson()) return ""; const L = S.les, r = of(u), v = (r && r.ans && r.ans.v) || S.v || {}, f = front(), id = whom(r, f), there = ((r && stood(r)) || f).ids; L.at = S.lesAt = now();
     if (rests() || !r) { S.les = null; return ""; }
     if (L.id && ((!L.had && v[L.id]) || (/^(?:known|again|moved)$/.test(r.got || "") && (!r.by || r.by === L.id)))) { const i = L.id; if (L.all) { L.did.push(i); begins(r, "", true); return say("next", i); } S.les = null; return say("done", i); }   // (a new print, made in this lesson: only then. all: the next one's turn)
+    if (L.own && id !== L.id) { S.les = null; return ""; }   // (she asked for it herself: he left, or somebody else stands there now. Not a word about it)
     if (!id) { if (++L.miss > 2) { S.les = null; return ""; } return L.id && there.length > 1 && there.includes(L.id) ? say("sole", L.id) : say("one"); }
     if (L.all && L.did.includes(id)) { if (++L.miss > 2) { S.les = null; return ""; } return say("after", id); }
     if (L.id !== id) { Object.assign(L, { id, n: 0, had: !!v[id], odd: v[id] ? 1 : 0, fit: 0, mix: 0 }); if (v[id] && !alien(r, id)) { S.les = null; return say("have", id); } return say("start", id); }
     if (L.had && own(r, id) >= HALF && ++L.fit > 1) { S.les = null; return say("have", id); }   // (it was his voice all the same: the first turn was only an unclear one)
     if (r.got === "other") { if (++L.mix > 1) { S.les = null; return say("later", id); } if (r.whose && named(r.whose)) return say("mix", id, nameOf(r.whose)); }   // (his sister answers for him)
+    if (L.own && (r.n2 || 0) < 3 && ++L.shy > 1) { S.les = null; return ""; }   // (she asked for it herself and he answers «لا», «مش عارف»: she doesn't press, and is answered as always)
     if (++L.n > 7) { S.les = null; return say("later", id); } return { note: say((r.n2 || 0) < 3 || ((r.ans && r.ans.sec) || 0) < 1.2 ? "longer" : "chat", id) };   // (she answers what he said, in her own words, and asks on)
+  }
+
+  // ---- build 101 (Dec 25, his «مش بتعرف تميز حد و حتي لما بتقولي حفظت الصوت بترجع تنساه»): she asks for the voice HERSELF. In his house's first morning one voice was known, and nobody says
+  //      «احفظي صوتي» by himself; in the measured houses the lesson decides everything (a week of talks with it: a voice given to another one 1-3 times in 120 houses, without it 26-84).
+  //      Inside a talk that is open (her name was called), after her answer to what he said, once a day for each one she surely knows by face, who stands there alone, and has no voice at home
+  //      (whom she asked is in her memory only, till her page starts again: nothing of the voices is kept on the tablet)
+  const GAP = 20 * 3600000;
+  /** talk.js, his final words that are no order, no game and nothing about voices → "" or {note, own}: what goes before his words, and the lesson has begun */
+  function offer(u) {
+    if (rests() || !S.v || S.les || S.offd || S.tricks || S.pend || !u) return ""; const r = of(u); if (!r || r.trick || r.far || r.over || r.tv || r.claim || (r.deny && r.deny.length) || !((r.n2 || 0) >= 2)) return "";
+    const s = speaker(r); if (!s || s.by !== "alone" || s.top < FACE || !named(s.id) || S.v[s.id]) return ""; const m = S.asks, t = Date.now(); if (t - (m[s.id] || 0) < GAP) return "";
+    for (const k in m) if (!byId(k)) delete m[k]; m[s.id] = t;
+    S.offd = 1; begins(r, s.id); S.les.own = true; S.les.shy = 0; mark("vox-ask"); return { note: say(kidOf(s.id) ? "askKid" : "askBig", s.id), own: true };
   }
 
   /** who talks, for her to know and not to say: once for each one, when the voice is sure and her eyes don't show it. (This turn's voice isn't here yet: whose the sentence before it was) */
@@ -333,7 +351,7 @@
 
   /** heartbeat `vox`: turns heard . sure . maybe . tricks caught . «أنا مين؟» . told by her eyes . voices she knows . ms there and back (middle), or why not */
   function hb() { const n = counts(), l = S.ms.slice().sort((a, b) => a - b); return [n.heard, n.sure, n.maybe, n.trick, n.who, n.eyes, S.known, rests() ? S.why || "no" : l.length ? l[l.length >> 1] : "-"].join(".").slice(0, 24); }
-  const V = W.FaridaVoices = { S, LINES, ASKS, TELL, post: null, mark: null, call: null, begin, turn, wait, then, words, asked, line, lesson, teach, speaker, kindOf, endLesson: () => { S.les = null; }, note, said, heard, look, of, alone, hb, off: () => rests() };
+  const V = W.FaridaVoices = { S, LINES, ASKS, TELL, post: null, mark: null, call: null, begin, turn, wait, then, words, asked, line, lesson, teach, offer, speaker, kindOf, endLesson: () => { S.les = null; }, note, said, heard, look, of, alone, hb, off: () => rests() };
   /** what is true of the voices, for her whole talk (build 100: whatever he says of voices that asked() doesn't take, she must not promise or claim) */
   V.fact = () => {
     if (rests() || !S.v) return "مش قادرة تميزي الأصوات دلوقتي: ماتقوليش لحد إنك عارفاه من صوته، ولا إنك حفظتي صوته أو بتتعلميه"; const l = Object.keys(S.v).filter((i) => S.v[i] && named(i));   // (Dec 24, 23:37: «بقيت أميز الأصوات أكتر من الأول»، «أنا بتعلم طول الوقت»: Google's own words, with one voice known. Now it always has what is true)

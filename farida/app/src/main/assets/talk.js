@@ -1198,6 +1198,7 @@
   const LESSON_END = /(?:^| )(?:خلاص|كفايه|بس كده|مش عايز\S*|مش عاوز\S*|بطلي|وقفي|اسكتي|سلام|مع السلامه|بعدين|زهقت)(?: |$)/;
   if (window.FaridaVoices) { FaridaVoices.post = nasPost; FaridaVoices.mark = (m) => tl(m); FaridaVoices.call = () => (S.conf && S.conf.call) || ""; }
   const ordered = (t) => { if (WANTS.test(bare(t))) return true; try { return !!(window.FaridaSure && FaridaSure.house && FaridaSure.house(nameRight(t))); } catch (e) { return false; } };
+  const PLAYS = /(?:^| )\S*(?:لعب|فزور|حدوت|حكاي|غني|اغني|ارسم|استغماي|نكت|احزر|سباق|مسابق)\S*(?: |$)/;   // (he asks for a game, a song, a drawing: that comes, and no lesson is offered on top of it)
   const voiceNeeds = (t) => { try { return (FaridaVoices.lesson() && !gameOn()) || !!FaridaVoices.asked(nameRight(t), { game: gameOn() }); } catch (e) { return false; } };
   /** his final words: does he say he is somebody else, or ask her who he is? → true: they wait for the voice that is on its way (a second at most). u.voice = what she answers with, word for word ("" = as always), u.voxNote = what goes before his words in a lesson */
   function voiceAsk(u, his) {
@@ -1207,7 +1208,10 @@
       if (les && (gameOn() || ordered(his) || LESSON_END.test(plain(his)) || (window.FaridaPals && FaridaPals.calm && FaridaPals.calm(his)))) { V.endLesson(); les = false; } else if (les && LESSON_ASK.test(plain(his) + " " + (/[؟?]\s*$/.test(his) ? "؟" : ""))) les = false;   // (in a lesson an order of his is an order still, and what hurts him comes before it)
     } catch (e) { log("voices: " + e.message); }
     if (q || les) { const ms = V.wait(u); if (ms > 0) { V.then(u, ms, () => { if (S.live === live && S.cur === u && !S.turn) ask(u); }); return true; } }
-    u.voiceOf = his; u.voice = u.voxNote = ""; try { let x = q ? V.line(u, q) : les ? V.teach(u) : ""; if (!x && q && q.who && q.who.length && !gameOn() && V.lesson()) x = V.teach(u); if (x && x.note) { u.voxNote = x.note; u.voxAsk = (/«([^»]+)»/.exec(x.note) || [])[1] || ""; } else u.voice = x || ""; } catch (e) { log("voices: " + e.message); }
+    u.voiceOf = his; u.voice = u.voxNote = ""; try { let x = q ? V.line(u, q) : les ? V.teach(u) : ""; if (!x && q && q.who && q.who.length && !gameOn() && V.lesson()) x = V.teach(u); 
+      // build 101: she asks for the voice herself (voices.js offer()): never on an order, a game, a song, away from home, or when what he said hurts
+      if (!x && !q && !les && V.offer && !gameOn() && !placeAway() && !ordered(his) && !PLAYS.test(plain(his)) && !LESSON_END.test(plain(his)) && !(window.FaridaPals && FaridaPals.calm && FaridaPals.calm(his))) x = V.offer(u);
+      if (x && x.note) { u.voxNote = x.note; u.voxAsk = x.own ? "" : (/«([^»]+)»/.exec(x.note) || [])[1] || ""; } else u.voice = x || ""; } catch (e) { log("voices: " + e.message); }
     if (u.voice && u.trick && !u.tricked) { u.tricked = true; tl("trick"); try { Face.set("joy", 2600); Face.bounce(); } catch (e) {} moveNow({ style: "m:trick", names: ["detective"] }, "trick"); } return false;
   }
   /** build 86: were there words in it? (Dec 23: one turn in four Google wrote nothing for.) Her ears at home hear the same sound once more, and only HOW MANY words they write goes into the talk's
