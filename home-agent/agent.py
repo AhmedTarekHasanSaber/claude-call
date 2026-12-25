@@ -7178,8 +7178,9 @@ def album_once(limit=None, until=None):
     ph = _album_photos()
     if not ph or not cam_eyes.ST.get("ok"): return 0
     n = album_faces.run(ph, _album_read, until or time.time() + 6 * 3600, log=cam_log, limit=limit)
-    if n or not album_faces.S["groups"]:
+    if n or not album_faces.S["groups"] or album_faces.S.get("gv") != album_faces.GROUP_V:   # (a new way of grouping: again)
         if album_faces.regroup(_farida_people(), log=cam_log) is not None:
+            album_faces.S["gv"] = album_faces.GROUP_V; album_faces.save()
             album_faces.icons(ph, _album_crop, log=cam_log)
     return n
 
@@ -8470,7 +8471,11 @@ def surv_probe_once():
     """Dec 25 «في فولدر عال NAS: surveillance & servaillance 1. شوف مين ملوش لازمه و امسحه»: a read-only look at both
     recording folders (size, files, newest / oldest, what is only in the old one, who has them open, mounts), once."""
     time.sleep(200)
-    if os.path.exists(SURV_PROBE_DONE): return
+    if os.path.exists(SURV_PROBE_DONE):   # done: its answer again at each start (a restart loses the lines)
+        try: lines = [l for l in open(SURV_PROBE_DONE, encoding="utf-8").read().splitlines() if l.strip()]
+        except OSError: return
+        for i in range(0, min(len(lines), 81), 6): diag("surv-probe (kept): " + " | ".join(lines[i:i + 6])[:390])
+        return
     diag("surv-probe: looking now (read-only)")
     try:
         r = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", SURV_PROBE],
