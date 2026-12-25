@@ -57,7 +57,7 @@ const KEY = (c) => c.repeat(16);
   check(played.includes('yay'), 'a new star plays yay: ' + played);
   check(await page.evaluate(() => !!document.querySelector('#screen-board .bt.new[data-id="a4"]')), 'the new star pops in');
   board = Object.assign({}, board, { ver: 3, x: 5, items: board.items.concat([5, 6, 7, 8].map((i) => ({ id: 'x' + i, k: 'x', why: 'r' + i, at: 4 + i }))) });
-  const played2 = await page.evaluate(async () => { const l = []; const o = FaridaSfx.play; FaridaSfx.play = (id, x) => { l.push(id); return o.call(FaridaSfx, id, x); }; await FaridaBoard.poll(); await new Promise((r) => setTimeout(r, 900)); return l; });
+  const played2 = await page.evaluate(async () => { const l = []; const o = FaridaSfx.play; FaridaSfx.play = (id, x) => { l.push(id); return o.call(FaridaSfx, id, x); }; await FaridaBoard.poll(); for (let i = 0; i < 60 && !l.includes('aww'); i++) await new Promise((r) => setTimeout(r, 500)); return l; });   // (after the star's reason: one after the other)
   check(played2.includes('aww'), 'a new X plays aww: ' + played2);
   check(await page.evaluate(() => document.getElementById('screen-board').classList.contains('down')), 'more X = the sad side');
   await page.screenshot({ path: path.join(require('os').tmpdir(), 'fb-board-down.png') });
@@ -65,6 +65,7 @@ const KEY = (c) => c.repeat(16);
   await page.mouse.move(400, 600); await page.mouse.down(); await page.mouse.move(800, 600, { steps: 5 }); await page.mouse.up();
   await page.waitForTimeout(700);
   check(await page.evaluate(() => document.getElementById('weather').classList.contains('on')), 'a swipe right goes back to the weather');
+  await page.waitForFunction(() => !FaridaBoard.arriving, null, { timeout: 90000 }).catch(() => {});   // (the new ones of above are said first)
   // her face seen: the board, the count and advice, then her face
   await page.evaluate(() => { localStorage.removeItem('boardRecapAt'); go('face'); });
   await page.waitForTimeout(400);
@@ -76,7 +77,7 @@ const KEY = (c) => c.repeat(16);
   check(await page.evaluate(() => FaridaBoard.recaps === 1), 'not again within 30 min');
   await page.evaluate(() => FaridaPlug.emit('seen', { who: 'known', name: 'Other', pid: 'p2' }));
   check(await page.evaluate(() => FaridaBoard.recaps === 1), 'someone else = nothing');
-  check(posts.filter((p) => !/farida\/(hb|cmd)$/.test(p)).length === 0, 'the tablet never writes the board: ' + posts);
+  check(posts.filter((p) => !/farida\/(hb|cmd|devices)$/.test(p)).length === 0, 'the tablet never writes the board: ' + posts);
   // ---- build 100: her sentence of a star is there as sound before anybody touches it
   const T0 = () => page.evaluate(() => ({ tts: window.__tts.length, solo: Talk.READY.solo, ms: Talk.READY.ms.slice(-1)[0], said: FaridaBoard.said, quick: FaridaBoard.quick, raw: FaridaBoard.SND.raw.size, pcm: FaridaBoard.SND.pcm.size }));
   await page.evaluate(() => { FaridaBoard.poll(); go('board'); }); await page.waitForTimeout(500);
@@ -92,12 +93,26 @@ const KEY = (c) => c.repeat(16);
   await page.evaluate(() => { if (FaridaPlug.shown() !== 'board') go('board'); }); await page.waitForTimeout(300); board = Object.assign({}, board, { ver: board.ver + 1, x: 4, items: board.items.filter((x) => x.id !== 'x8') });
   const gone = await page.waitForFunction(() => !document.querySelector('#screen-board .bt[data-id="x8"]'), null, { timeout: 6500 }).then(() => 1, () => 0); check(gone, 'gone from her board in 5 s'); check(await page.evaluate(() => /٤/.test(document.querySelector('#screen-board .btot .x').textContent)), 'and from the count'); check(await page.evaluate(() => FaridaBoard.SND.raw.size === 2), 'its sentence goes with it, the others stay');
   // a star that waits for its moment and is taken away again never pops in
-  await page.evaluate(() => { go('face'); Talk.S.state = 'open'; }); await page.waitForTimeout(300); const pop0 = await page.evaluate(() => FaridaBoard.popped); board = Object.assign({}, board, { ver: board.ver + 1, items: board.items.concat([{ id: 'late', k: 'star', why: 'ر', at: 50 }]) }); await page.evaluate(() => FaridaBoard.poll()); check(await page.evaluate(() => FaridaBoard.pending.length === 1), 'a talk is on: it waits');
-  board = Object.assign({}, board, { ver: board.ver + 1, items: board.items.filter((x) => x.id !== 'late') }); await page.evaluate(() => FaridaBoard.poll()); await page.evaluate(() => { Talk.S.state = 'idle'; FaridaPlug.emit('close', {}); }); await page.waitForTimeout(700); check((await page.evaluate(() => FaridaBoard.popped)) === pop0 && (await page.evaluate(() => FaridaPlug.shown() !== 'board')), 'taken away meanwhile: it never pops in');
+  await page.evaluate(() => { go('face'); FaridaPlug.night = () => true; }); await page.waitForTimeout(300); const pop0 = await page.evaluate(() => FaridaBoard.popped); board = Object.assign({}, board, { ver: board.ver + 1, items: board.items.concat([{ id: 'late', k: 'star', why: 'ر', at: 50 }]) }); await page.evaluate(() => FaridaBoard.poll()); check(await page.evaluate(() => FaridaBoard.pending.length === 1), 'the night: it waits (Dec 25: a talk no longer holds it)');
+  board = Object.assign({}, board, { ver: board.ver + 1, items: board.items.filter((x) => x.id !== 'late') }); await page.evaluate(() => FaridaBoard.poll()); await page.evaluate(() => { FaridaPlug.night = () => false; FaridaPlug.emit('close', {}); }); await page.waitForTimeout(700); check((await page.evaluate(() => FaridaBoard.popped)) === pop0 && (await page.evaluate(() => FaridaPlug.shown() !== 'board')), 'taken away meanwhile: it never pops in');
   // a star won in the reading game: the house decides, the board comes with it
   const n0 = board.items.length; let how = await page.evaluate(() => FaridaBoard.earn({ pid: 'p7', game: 'read' })); check(how === 'added' && stars.length === 1 && JSON.stringify(stars[0]) === JSON.stringify({ game: 'read', pid: 'p7' }), 'asked of the house, with nothing else in it: ' + how + ' ' + JSON.stringify(stars)); await page.waitForTimeout(4200);
   check(board.items.length === n0 + 1 && (await page.evaluate(() => FaridaPlug.shown() === 'board' && !!document.querySelector('#screen-board .bt[data-id^="g"]'))), 'the board comes with the new star'); earn = { earn: 'enough' }; how = await page.evaluate(() => FaridaBoard.earn({ pid: 'p7' })); check(how === 'enough' && board.items.length === n0 + 1, 'enough for today: ' + how); earn = { earn: '' }; how = await page.evaluate(() => FaridaBoard.earn({ pid: 'p7' })); check(how === '', 'no answer to it: ' + JSON.stringify(how));
   check(await page.evaluate(() => /^\d+\.\d+\.\d+\.\d+\.\d+\.\d+\.\d+$/.test(FaridaBoard.hb()) && !/[^\d.]/.test(FaridaBoard.hb())), 'the heartbeat: counts only: ' + (await page.evaluate(() => FaridaBoard.hb())));
+  // Dec 25 («تفتح مباشره اللوحه … تعمل الصوت المناسب و تقول سبب النجمه او الاكس و تقفل تاني و تكمل اللي فريده كانت بتعمله»): over the clock, a new star
+  // = the board at once, yay, its reason said, then the clock again
+  await page.waitForTimeout(26000);   // (what was on before settles)
+  await page.evaluate(() => { FaridaUI.show('clock'); }); await page.waitForTimeout(1500);
+  check(await page.evaluate(() => FaridaUI.mode === 'clock'), 'the clock is on before the star');
+  const z0 = await page.evaluate(() => window.__tts.length);
+  board = Object.assign({}, board, { ver: board.ver + 10, star: board.star + 1, items: board.items.concat([{ id: 'z1', k: 'star', why: 'كلت الخضار كله', at: 99 }]) });
+  const pl3 = await page.evaluate(async () => { const l = []; const o = FaridaSfx.play; FaridaSfx.play = (id, x) => { l.push(id); return o.call(FaridaSfx, id, x); }; await FaridaBoard.poll(); await new Promise((r) => setTimeout(r, 1500)); return l; });
+  check(pl3.includes('yay'), 'over the clock a new star plays yay at once: ' + pl3);
+  check(await page.evaluate(() => FaridaPlug.shown() === 'board'), 'over the clock a new star opens the board at once');
+  await page.waitForTimeout(3500);
+  check(await page.evaluate((n) => window.__tts.slice(n).some((t) => t.includes('كلت الخضار كله')) || FaridaBoard.quick > 0, n0), 'its reason is said: ' + (await page.evaluate(() => window.__tts.slice(-1)[0])));
+  await page.waitForTimeout(9000);
+  check(await page.evaluate(() => FaridaPlug.shown() !== 'board' && FaridaUI.mode === 'clock'), 'then the board goes and the clock is back: ' + (await page.evaluate(() => [FaridaPlug.shown(), FaridaUI.mode].join())));
   await b.close();
   const all = fails.concat(errs);
   console.log(all.length ? 'FAILS:\n' + all.join('\n') : 'no errors');

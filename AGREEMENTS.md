@@ -3011,7 +3011,12 @@ He said (by voice): «عايزك تعملي لي board على التابلت ب�
   warm light, falling star sparkles; more X = a grey cloud with rain, cold light; even = a sun half behind a cloud.
   A tap on a star / an X: the reason shows big and she says it in her voice, kindly, to remind her («… النجمة دي عشان … برافو» / «… الـ X
   دي عشان … المرة الجاية هتعملي أحسن»): Talk (her Gemini voice) when it can, else the tablet's own voice; silent mode = written only.
-  A new one from his phone: the board comes by itself (not in a meeting, a talk, another screen of hers or asleep: then when she is free),
+  A new one from his phone (Dec 25, he said «لما ليان تستقبل نجمة او اكس تفتح مباشره اللوحه علي التابلت و تعمل الصوت المناسب و تقول سبب النجمه او الاكس
+  و تقفل تاني و تكمل اللي فريده كانت بتعمله»): the board comes AT ONCE, over the clock, the weather, another screen of hers or a talk; yay / aww, then she
+  says each new one's reason (three at most; in the talk she is in if one is open), the board goes and what was on comes back (the same screen, kept if
+  his phone kept it; her face). It waits only for the screen off, a meeting, an app or a song over her, a game in the middle, and the night; a second one
+  that comes meanwhile follows the first (`arrive` / `now` / `back` in board.js, test `board_ui.js` «over the clock»). Before Dec 25:
+  the board comes by itself (not in a meeting, a talk, another screen of hers or asleep: then when she is free),
   the new one pops in with its sound: `yay` (a happy yay) for a star, `aww` (an «awww») for an X — CC0 (`sfx/yay-1.ogg` freesound 162395,
   `sfx/aww-1.ogg` freesound 124996; he asked for both, Dec 24), her face joy / sad. Polls every 20 s while her screen is on.
   Her face seen (faces.js «seen», a known person whose name matches the board's name, ة/ه أ/ا alike): the board comes, she says the week's
