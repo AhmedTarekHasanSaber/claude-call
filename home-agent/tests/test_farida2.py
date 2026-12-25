@@ -53,7 +53,7 @@ class Farida2(unittest.TestCase):
         self.saved.update({k: getattr(agent, k) for k in ("EARS_DIR", "VOICE_FILE", "VOICE_OFF", "_voices", "LAB_FILE")})
         agent.EARS_DIR, agent.VOICE_FILE, agent.VOICE_OFF = os.path.join(self.d, "ears"), os.path.join(self.d, "voices.json"), os.path.join(self.d, "voices_off")
         agent.LAB_FILE = os.path.join(self.d, "lab.json"); agent.farida_lab.clear()
-        agent._voices = agent.farida_voice.Voices(agent.VOICE_FILE); agent._vox.update(loaded=False, ms=[], fail=0, err="", got={}, busy=False); agent._vox["try"] = time.time()
+        agent._voices = agent.farida_voice.Voices(agent.VOICE_FILE); agent._vox.update(loaded=False, ms=[], fail=0, err="", got={}, phone={}, busy=False); agent._vox["try"] = time.time()
         # build 23: her Gemini models from Google's list: a file in the temp folder, never the network in a test
         self.saved["GMODELS_FILE"] = agent.GMODELS_FILE; agent.GMODELS_FILE = os.path.join(self.d, "gemini_models.json")
         agent._gmod.update({"check": [], "live": [], "at": 0, "file": None, "loaded": False, "try": 0.0, "busy": False, "err": ""})
@@ -1393,6 +1393,32 @@ class Farida2(unittest.TestCase):
 
     def family(self, *l):
         agent._farida_people_save([{"id": i, "name": n, "role": "family", "emb": [], "notes": [], **({"unk": 1} if i[0] == "u" else {})} for i, n in l])
+
+    def test_his_voice_from_his_phone_s_calls(self):
+        """he said, Dec 25: «اتدرب على صوتي كتير لما بكلم فريدة». A turn of a call → numbers → thrown away; the home Wi-Fi only; counts only"""
+        import base64
+        self.voices_up(); FV = agent.farida_voice; kept = []; p = mock.patch.object(agent.ntfy, "keep", lambda *a: kept.append(a)); p.start(); self.addCleanup(p.stop)
+        def turn(talk, i, via="lan", door="in", snd=None, **k):
+            s = snd if snd is not None else "A" * 9000
+            agent.devices({"id": f"c-{talk}{i}", "kind": "devices", "command": json.dumps({"op": "farida_voice_phone", "ulaw": s, "talk": talk, "turn": str(i)}), "_lan": True, "_door": door, "_via": via, **k}); return kept[-1][1]
+        import random; r = random.Random(3); me = FV.unit([r.gauss(0, 1) for _ in range(FV.N)]); ax = FV.unit(list(FV.KID) + [0.0] * (FV.N - len(FV.KID))); me = FV.unit([a - (.25 + FV.dot(me, ax)) * b for a, b in zip(me, ax)])
+        def vec(): z = FV.unit([r.gauss(0, 1) for _ in range(FV.N)]); return FV.pack(FV.unit([a + .8 * b for a, b in zip(me, z)]))
+        real = agent.urllib.request.urlopen; seen = []
+        def fake(q, timeout=0):
+            if "/voice" not in getattr(q, "full_url", ""): return real(q, timeout=timeout)
+            seen.append(json.loads(q.data)); return io.BytesIO(json.dumps({"vec": vec(), "sec": 3.0, "hz": 120, "ms": 9}).encode())
+        with mock.patch.object(agent.urllib.request, "urlopen", fake), mock.patch.object(agent, "_voice_ready", return_value=True):
+            self.family(("p1", "Zed")); self.assertEqual(turn("c1", 0)["got"], "no owner")
+            agent._farida_people_save([{"id": "p1", "name": "Zed", "role": "owner", "emb": [], "notes": []}])
+            for bad in (dict(via="ts"), dict(door="out"), dict(_farida=True), dict(_lan=False), dict(via="")): b = turn("c1", 0, **bad); self.assertEqual((b["ok"], b["got"]), (False, "home only"))
+            self.assertEqual(turn("c1", 0, snd="A")["got"], "no sound"); self.assertEqual(seen, [])
+            l = [turn(t, i)["got"] for t in ("c1", "c2") for i in range(4)]; self.assertEqual(l[:4], ["wait"] * 4); self.assertIn("known", l); self.assertEqual(set(seen[0]), {"ulaw", "fmt"})
+            with mock.patch.object(agent.farida_meet, "holds", return_value=True): self.assertEqual(turn("c3", 0)["got"], "not now")
+        self.assertEqual(os.stat(agent.VOICE_FILE).st_mode & 0o777, 0o600)
+        v = json.loads(agent.farida_cmd("voices")); self.assertEqual(v["known"], 1); self.assertGreaterEqual(v["phone"], 4); self.assertEqual(v["from_phone"]["known"], 1)
+        for d in self.diag + [json.dumps(v)] + [json.dumps(p[1], ensure_ascii=False) for p in kept + self.pub]:
+            for x in ("p1", "Zed", "AAAA"): self.assertNotIn(x, d)
+        self.assertEqual(len([d for d in self.diag if "gave her a print" in d]), 1); self.assertEqual(self.pub, [])   # nothing of it goes out of the house
 
     def test_whose_voice_is_it(self):
         """he said, Dec 24: she knows by the voice who talks to her. The eyes give a voice its owner, three turns of two talks that sound alike make it known; counts only in the logs"""

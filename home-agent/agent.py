@@ -1229,8 +1229,9 @@ def serve_clips(outside=False):
             if not self.path.startswith("/cc/in/"): return self._send(404, {"error": "no"})
             try:
                 n = int(self.headers.get("Content-Length") or 0)
-                if n > (512 if self.path.startswith("/cc/in/log") else 64) * 1024: return self._send(413, {"error": "too big"})
-                code, body = lan_post(self.path[len("/cc/in/"):].split("?")[0], json.loads(self.rfile.read(n) or b"{}"), outside)
+                if n > (512 if self.path.startswith("/cc/in/log") else 64 if outside else 128) * 1024:   # (128: a turn of his voice from his phone, farida_voice_phone; the home door only)
+                    return self._send(413, {"error": "too big"})
+                code, body = lan_post(self.path[len("/cc/in/"):].split("?")[0], json.loads(self.rfile.read(n) or b"{}"), outside, self._via())
             except Exception as e: code, body = 400, {"error": str(e)[:200]}
             if code != 200:   # Dec 15 his taps stopped reaching the NAS with nothing logged: a refused one says why now
                 diag(f"lan {self.path[:24]} from {self.client_address[0].rsplit('.', 1)[-1]}: {code} {str((body or {}).get('error', ''))[:80]}")
@@ -1283,11 +1284,12 @@ def lan_get(path, outside=False):
         return 200, b, ct
     return 404, {"error": "no"}, None
 
-def lan_post(kind, obj, outside=False):
+def lan_post(kind, obj, outside=False, via=""):
     if kind == "cmd":
-        if isinstance(obj, dict): obj["_lan"] = True; obj["_door"] = "out" if outside else "in"   # came over the home Wi-Fi / Tailscale, not ntfy (a camera code only this way); _door: the outside one is plain HTTP over the internet
+        if isinstance(obj, dict): obj["_lan"] = True; obj["_door"] = "out" if outside else "in"; obj["_via"] = via   # came over the home Wi-Fi / Tailscale, not ntfy (a camera code only this way); _door: the outside one is plain HTTP over the internet
         if on_cmd(obj) is False: return 403, {"error": "not signed"}
-        diag(f"lan cmd {obj.get('kind') or 'text'} {obj.get('id')}"); return 200, {"ok": True}
+        if "farida_voice_phone" not in str(obj.get("command"))[:99]: diag(f"lan cmd {obj.get('kind') or 'text'} {obj.get('id')}")   # (up to eight of those after each call: ntfy's day is 250 posts)
+        return 200, {"ok": True}
     if kind == "a":
         if not signing.sign(str(obj.get("id")), int(obj.get("ts") or 0), str(obj.get("answer", ""))) == obj.get("sig"):
             return 403, {"error": "not signed"}
@@ -11343,7 +11345,7 @@ VOICE_SRC = "https://raw.githubusercontent.com/ahmedtarekhasansaber/claude-call/
 VOICE_SHA, VOICE_SIZE = "e5761326e069c6e544e5b9a98d4c379f680b4438c89cd3f8a53f4e47e3fd1a17", 18311819
 _voices = farida_voice.Voices(VOICE_FILE)
 VOICE_NEAR = 9   # how much likelier than anybody else a known face in front of her is the one who talks (voiceprint.py measured it: surer, and not wrong more often)
-_vox = {"loaded": False, "ms": [], "fail": 0, "err": "", "got": {}, "try": 0.0, "busy": False}
+_vox = {"loaded": False, "ms": [], "fail": 0, "err": "", "got": {}, "phone": {}, "try": 0.0, "busy": False}
 
 def _voice_have():
     try: return os.path.getsize(os.path.join(EARS_DIR, "voiceprint.onnx")) == VOICE_SIZE
@@ -11429,7 +11431,7 @@ def _voice_sizes():
     try:
         _voice_load()
         if os.path.exists(VOICE_OFF): return None
-        with _voices.lock: return {i: _voices.size(i) for i in _voices.known()}
+        with _voices.lock: return {i: _voices.many(i) for i in _voices.known()}
     except Exception: return None
 
 def _voice_kind(pid):
@@ -11484,13 +11486,37 @@ def farida_voice_in(obj):
         return 503, {"error": "voices not up"}
     _vox["ms"] = (_vox["ms"] + [ms])[-41:]
     if vec is None:
-        with _voices.lock: v = {i: _voices.size(i) for i in _voices.known()}
+        with _voices.lock: v = {i: _voices.many(i) for i in _voices.known()}
         return 200, {"l": [], "g": 1, "j": [], "jg": 1, "n": 0, "s": 0, "o": [], "v": v, "k": len(v), "z": 0, "kid": 0, "sec": sec, "hz": hz, "ms": ms}
     near = [str(x)[:40] for x in obj.get("near")[:6]] if isinstance(obj.get("near"), list) else []
     res = _voices.told(vec, sec, talk, turn, prior={i: VOICE_NEAR for i in near}, guest=.5 if obj.get("strange") else farida_voice.GUEST, hz=hz)
     try: farida_lab.heard(talk, turn, vec, sec, hz, res, near, bool(obj.get("strange")))   # Dec 25: numbers of this turn, in RAM, for «house farida voices lab»
     except Exception as e: _vox["err"] = "the lab: " + type(e).__name__
     return 200, {**res, "sec": sec, "hz": hz, "ms": ms}
+
+def farida_voice_phone(req):
+    """The phone's calls teach her HIS voice (Dec 25, he said to the phone's thread «اتدرب على صوتي كتير لما بكلم فريدة وخد منه عينات عشان فريدة تتعرف عليا على التابلت … المفروض على التليفون انا
+    الوحيد اللي بكلمك»): one turn of his → numbers → thrown away. {ulaw: G.711, 16 kHz mono, talk: the call's id, turn} → {ok, got, k}. They make a print of their own beside the tablet's
+    (farida_voice.phone()). Never a line about a turn: a count, and only when that print is there for the first time"""
+    snd = req.get("ulaw")
+    if not isinstance(snd, str) or not 8000 < len(snd) <= 120 * 1024: return {"ok": False, "got": "no sound"}
+    his = [str(p.get("id"))[:40] for p in _farida_people() if p.get("role") == "owner" and p.get("id") and p.get("name") and not p.get("unk")]
+    if len(his) != 1: return {"ok": False, "got": "no owner"}   # (she has no face of his yet: there is nobody to give the voice to)
+    for _ in range(6):   # a turn that is being told on the tablet goes first
+        if time.time() - _vox.get("asked", 0) >= 3: break
+        time.sleep(1)
+    if not _voice_ready() or farida_meet.holds(): return {"ok": False, "got": "not now"}
+    try:
+        q = urllib.request.Request(f"http://127.0.0.1:{EARS_PORT}/voice", data=json.dumps({"ulaw": snd, "fmt": "ulaw"}).encode(), headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(q, timeout=8) as r: o = json.load(r)
+        vec = farida_voice.unpack(o["vec"]) if o.get("vec") else None
+    except Exception as e: _vox["err"] = "phone: " + type(e).__name__; return {"ok": False, "got": "not now"}
+    got = _voices.phone(his[0], _farida_txt(req.get("talk"), 24), _farida_txt(req.get("turn"), 8), vec, _ears_num(o.get("sec"), 0, 60, 2) or 0.0, int(_ears_num(o.get("hz"), 0, 1000) or 0), _voice_kind(his[0])) or "short"
+    _vox["phone"][got] = _vox["phone"].get(got, 0) + 1
+    if got == "known": diag("farida voices: the calls on his phone gave her a print of its own")
+    try: _voices.save()
+    except OSError as e: _vox["err"] = "the file: " + str(e)[:80]
+    return {"ok": True, "got": got, "k": len(_voices.known())}
 
 def farida_voices_sync():
     """people he deleted lose their voice here too (never on an empty or odd list)"""
@@ -11531,7 +11557,7 @@ def _farida_voices_cmd(what):
     elif arg == "lab":   # Dec 25: what the turns she heard were, in numbers (people as #1, #2 …)
         return json.dumps({"up": _voice_ready(), "ears": dict(_ears.get("mem") or {}), **farida_lab.report(_voices)}, ensure_ascii=False)
     ready = _voice_ready(); ms = sorted(_vox["ms"])
-    return json.dumps({"up": ready, "off": os.path.exists(VOICE_OFF), "model": _voice_have(), "ms_median": ms[len(ms) // 2] if ms else None, "fails": _vox["fail"], "refused": _vox.get("no", 0), "ears_born": _ears.get("born", 0), "err": _vox["err"], "got": _vox["got"], **_voices.view()}, ensure_ascii=False)
+    return json.dumps({"up": ready, "off": os.path.exists(VOICE_OFF), "model": _voice_have(), "ms_median": ms[len(ms) // 2] if ms else None, "fails": _vox["fail"], "refused": _vox.get("no", 0), "ears_born": _ears.get("born", 0), "err": _vox["err"], "got": _vox["got"], "from_phone": _vox["phone"], **_voices.view()}, ensure_ascii=False)
 
 LAB_FILE = "/data/farida_lab.json"
 def _lab_save():
@@ -14225,6 +14251,10 @@ def devices(msg, out=None):
                     st({"id": rid, "kind": "devices", "farida_pics": _farida_pic_move(req.get("id"), req.get("k"), req.get("to")), "result": "✓ الصورة اتنقلت، وفريدة هتعرفه صح"}); return
                 st({"id": rid, "kind": "devices", "farida_pics": _farida_pic_del(req.get("id"), req.get("k")), "result": "✓ فريدة شالت الصورة دي"}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+        if op == "farida_voice_phone":   # Dec 26: his voice from his phone's calls: the home Wi-Fi itself only (no Tailscale, no ntfy, not the tablet)
+            if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") != "in" or msg.get("_via") != "lan":
+                diag("farida_voice_phone refused: not on the home Wi-Fi"); ntfy.keep("st", {"id": rid, "kind": "devices", "ok": False, "got": "home only"}); return   # (keep: read at home only, never sent out)
+            ntfy.keep("st", {"id": rid, "kind": "devices", **farida_voice_phone(req)}); return
         if op == "farida_name":   # Dec 22 «علّمها اسمها»: her name's takes and model (home Wi-Fi / Tailscale; never ntfy: sound)
             if not msg.get("_lan") or msg.get("_farida"):
                 diag("farida_name refused: not on the Wi-Fi / Tailscale")

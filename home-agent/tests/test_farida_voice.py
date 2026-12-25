@@ -366,4 +366,57 @@ class Book(unittest.TestCase):
         v = World(16).ball(); self.assertGreater(V.dot(V.unpack(V.pack(v)), v), .9999)
 
 
+class Phone(unittest.TestCase):
+    """Dec 26: his voice from his phone's calls is a print of its own beside the tablet's"""
+    def call(self, w, n, talk, k=4, pid="d", sec=3.0, kind="man", hz=0): return [w.v.phone(pid, talk, i, w.say(n, sec), sec, hz, kind, w.t) for i in range(k)]
+    def world(self, seed=5):
+        w = World(seed); w.person("d", kid=-.25); w.person("m", kid=-.25); w.person("k", kid=.5); w.person("dp", like="d", how=.8); return w
+
+    def test_two_calls_make_it_and_she_knows_him_on_the_tablet(self):
+        w = self.world(); self.assertEqual(self.call(w, "dp", "c1", 8), ["wait"] * 8); w.later(4000)
+        l = self.call(w, "dp", "c2"); self.assertEqual(l[0], "known"); self.assertEqual(w.v.known(), ["d"]); self.assertEqual(w.v.size("d"), 0)   # nothing of it is in the tablet's print
+        self.assertEqual(w.told("d")["j"][0][0], "d"); r = w.told("m", talk="q"); self.assertGreater(r["g"], .5)
+        self.assertEqual(w.v.view()["phone"], len(w.v.p["d"]["ph"])); self.assertLessEqual(sum(x[3] == "c1" for x in w.v.p["d"]["ph"]), V.PH_CALL)
+
+    def test_kept_over_a_restart_and_gone_with_him(self):
+        w = self.world(); self.call(w, "dp", "c1"); self.call(w, "dp", "c2"); w.v.save(); v = V.Voices(w.path, clock=lambda: w.t); v.load(); self.assertEqual(len(v.p["d"]["ph"]), len(w.v.p["d"]["ph"])); self.assertEqual(v.known(), ["d"])
+        a = v.near("d", w.say("d"))[0]; self.assertGreater(a, .2); self.assertTrue(v.forget("d")); self.assertEqual(v.known(), []); self.assertEqual(v.m, {})
+        w = self.world(); self.call(w, "dp", "c1"); w.v.save(); v = V.Voices(w.path, clock=lambda: w.t); v.load(); self.assertEqual(len(v.p["d"]["pw"]), 4)   # those that wait too
+
+    def test_a_child_with_his_phone_another_grown_up_the_same_turn_twice(self):
+        w = self.world(); self.assertEqual(set(self.call(w, "k", "c1", hz=330) + self.call(w, "k", "c2", hz=330)), {"unfit"}); self.assertEqual(w.v.known(), [])
+        self.call(w, "dp", "c1"); self.call(w, "dp", "c2"); n = len(w.v.p["d"]["ph"]); self.assertEqual(set(self.call(w, "m", "c3")), {"not his"}); self.assertEqual(len(w.v.p["d"]["ph"]), n)
+        x = w.say("dp"); self.assertEqual([w.v.phone("d", "c4", i, x, 3.0, 0, "man", w.t) for i in (0, 1)], ["more", "again"]); self.assertEqual(self.call(w, "dp", "c4", 6)[-1], "enough"); self.assertEqual(w.v.phone("d", "c5", 0, x, 1.0), "")
+
+    def test_somebody_else_had_his_phone_first_and_he_gets_it_back(self):
+        """the advisor: his wife's two calls made the print, and every turn of his own was «not his» for good"""
+        w = self.world(11); self.call(w, "m", "c1"); self.call(w, "m", "c2"); self.assertEqual(w.v.known(), ["d"]); self.assertGreater(V.dot(w.v.phoned("d"), w.who["m"]), .7)
+        l = self.call(w, "dp", "c3") + self.call(w, "dp", "c4"); self.assertEqual(set(l), {"not his"}); l = self.call(w, "dp", "c5"); self.assertEqual((l[0], l[1]), ("known", "more")); self.assertGreater(V.dot(w.v.phoned("d"), w.who["dp"]), .7)
+        w = self.world(12); w.teach("d", k=5); self.call(w, "m", "c1"); self.call(w, "m", "c2"); self.assertIsNone(w.v.phoned("d")); l = self.call(w, "dp", "c3") + self.call(w, "dp", "c4"); self.assertIn("known", l); self.assertIsNotNone(w.v.phoned("d"))   # (the tablet knows him: two calls are enough)
+        l = [x for t in range(6) for x in self.call(w, "m", "e%d" % t)]; self.assertEqual(set(l), {"not his"}); self.assertGreater(V.dot(w.v.phoned("d"), w.who["dp"]), .7)   # … and nobody takes it from him then
+
+    def test_its_first_turns_stay(self):
+        w = self.world(13); self.call(w, "dp", "c1"); self.call(w, "dp", "c2"); a = [x[0] for x in w.v.p["d"]["ph"][:V.PH_NEED]]
+        for t in range(9): self.call(w, "dp", "g%d" % t)
+        self.assertEqual(len(w.v.p["d"]["ph"]), V.PHONES); self.assertEqual([x[0] for x in w.v.p["d"]["ph"][:V.PH_NEED]], a)
+
+    def test_two_people_on_his_phone_half_and_half_wait(self):
+        w = self.world(8); l = self.call(w, "dp", "c1", 3) + self.call(w, "m", "c1", 3) + self.call(w, "dp", "c2", 1) + self.call(w, "m", "c2", 1); self.assertEqual(set(l), {"wait"})
+
+    def test_never_mixed_with_the_tablet_s_and_the_nearer_one_counts(self):
+        w = self.world(6); w.teach("d", "m", k=5); was = w.v.print("d"); self.call(w, "dp", "c1"); self.call(w, "dp", "c2"); self.assertEqual(w.v.print("d"), was); self.assertIsNotNone(w.v.phoned("d"))
+        x = w.say("dp"); self.assertAlmostEqual(w.v.near("d", x)[0], max(V.dot(was, x), V.dot(w.v.phoned("d"), x)))
+
+    def test_a_phone_s_print_that_is_not_him_counts_for_nothing_once_the_tablet_knows_him(self):
+        w = self.world(7); w.person("z", kid=-.25); self.call(w, "z", "c1"); self.call(w, "z", "c2"); self.assertEqual(w.v.known(), ["d"]); w.teach("d", k=5)
+        self.assertGreaterEqual(w.v.size("d"), V.FEW); self.assertIsNone(w.v.phoned("d")); self.assertGreater(w.told("z", talk="q")["g"], .5); self.assertEqual(w.told("d", talk="r")["j"][0][0], "d")
+
+    def test_the_very_voice_of_another_she_knows_is_never_his(self):
+        w = self.world(9); w.teach("m", k=8); self.call(w, "m", "c1"); self.assertIn("other", self.call(w, "m", "c2")); self.assertNotIn("d", w.v.known())
+
+    def test_his_face_and_his_phone_s_voice_begin_the_tablet_s_print_at_once(self):
+        w = self.world(5); self.call(w, "dp", "c1"); self.call(w, "dp", "c2"); l = [w.saw("d") for _ in range(4)]; self.assertIn("more", l); self.assertGreater(w.v.size("d"), 0)
+        w = self.world(5); self.call(w, "dp", "c1"); self.call(w, "dp", "c2"); l = [w.saw("d", "k") for _ in range(3)]; self.assertEqual(w.v.size("d"), 0)   # (a child talks beside him: nothing of it)
+
+
 if __name__ == "__main__": unittest.main()

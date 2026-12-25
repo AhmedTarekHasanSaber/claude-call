@@ -2222,6 +2222,15 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       a finger that comes beside one that has been resting there = nothing.
       `meet.js`; tests `meet_test.js`, `meet_ui.js` A, C, D.
       HIS FIRST SENTENCE AFTER A START (12:28: he opened her and spoke at once, and his first sentence waited 1.6 s): the rules about his words are made ready while she says hello too, in steps of a few hundredths of a second; before, they waited for the end of the talk (`ready.js`).
+    24.84 (house only, Dec 26): HIS VOICE FROM HIS PHONE'S CALLS. He said (Dec 25, to the phone's thread): «اتدرب على صوتي كتير لما بكلم فريدة وخد منه عينات عشان فريدة تتعرف عليا على التابلت. المفروض على
+      التليفون انا الوحيد اللي بكلمك، فغذي فريدة بالمعلومات ديت بحيث انها تبقى معاها عينة صوت قوية جدا من صوتي تقدر تتعرف عليا في التابلت بسهولة.»
+      · After a call at home the phone sends up to 8 of his turns (`op: farida_voice_phone`, μ-law, one by one). Each becomes 384 numbers and the sound is thrown away. The home Wi-Fi itself only (no
+        Tailscale, no outside door, no ntfy, not the tablet); the answers stay in the house; counts only in the logs.
+      · They are a SECOND print of his (`ph`), never mixed with the tablet's (another microphone). A turn on the tablet is held against both, the nearer counts. It holds from 4 turns alike, 8 s, two calls.
+      · Measured on 56 real men, clean recording against a room's microphone (`farida_voice.score`, families of four): surely him 91.2 % with the tablet's print alone, 89.8 % with the phone's alone,
+        94.2 % with both; somebody else taken surely for him 3 in 10,000. NOT measured in his house yet: `house farida voices` («phone», «from_phone») says how it goes.
+      · Somebody else on his phone: a child is refused by how the voice is; a turn unlike the print is «not his» and waits; where the tablet's print says the phone's one is another person, or another
+        voice came in more calls than the first, the phone's print is made again. Its first four turns stay. Tests: `test_farida_voice.Phone`, `test_farida2.test_his_voice_from_his_phone_s_calls`.
     24.83 (versionCode 105, Dec 25): THE CAMERAS' ICON IS OUT ON HER FACE'S SCREEN AND HIS FACE IS ITS KEY. He said (Dec 25, 20:00, dictated): «طلع زرار الكاميرا بره مع بقيه الزراير اللي موجوده على الشاشه بره تحت على
       اليمين، وخلي الزرار على طول دمد لغايه لما فريده تشوف وشي يبقى انا مسموح لي ان انا افتح الكاميرات. طول ما انا وشي مش موجود يبقى الزرار دوت دمد محدش يقدر يدوس عليه، كأن وشي هو المفتاح. بمجرد ما فريده تشوفني ولمده 10
       ثواني اقدر ادوس على المفتاح دوت طول ما انا موجود قدامها. مجرد ما وشي يبعد الزرار ده تاني يرجع دمد. وطالما شغلت الكاميرات حتى لو انا مش موجود الكاميرات تفضل شغاله لغايه لما اطلع من الشاشات بتاعت الكاميرات.» Asked on

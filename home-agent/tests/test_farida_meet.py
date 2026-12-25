@@ -715,7 +715,7 @@ class Doors(unittest.TestCase):
             home, out = ([x["m"] for x in agent.lan_get("/cc/out/st?since=0&id=a&ts=1&sig=x", *o)[1]["items"]] for o in ((), (True,)))
         self.assertEqual([len(home), len(out)], [3, 1]); self.assertIn(GOOD["title"], json.dumps(home, ensure_ascii=False)); self.assertNotIn(GOOD["title"], json.dumps(out, ensure_ascii=False)); self.assertIsNone(out[0]["farida_insights"]["meet"]["last"]); self.assertIsNotNone(home[2]["farida_insights"]["meet"]["last"])
         with open(agent.__file__, encoding="utf-8") as fh: src = fh.read()
-        self.assertIn("lan_get(self.path, outside)", src); self.assertRegex(src, r'json\.loads\(self\.rfile\.read\(n\) or b"\{\}"\), outside\)')   # (the handler tells them which door it is)
+        self.assertIn("lan_get(self.path, outside)", src); self.assertRegex(src, r'json\.loads\(self\.rfile\.read\(n\) or b"\{\}"\), outside, self\._via\(\)\)')   # (the handler tells them which door it is)
 
     def test_never_on_ntfy(self):
         """the answers to his phone wait for it in the house; ntfy never gets a title or a word, also when the phone didn't take them"""
