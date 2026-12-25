@@ -759,6 +759,10 @@ Rules for whoever changes this project (a person or Claude):
     The same night the log named 24 folders of iPhone HEIC only (1923 pictures, this ffmpeg can't read them): ✓ pillow-heif
     (free) put once in /data/heif by a throw-away python container, each HEIC turned into an upright JPEG by a child
     python; GIF / BMP / TIFF go straight to ffmpeg. Test `test_heic_photos_come_once_the_reader_is_there`.
+    Dec 26 he moved every photo to the shared folder /volume2/Memories: the album follows it (`_photos_root`: Memories
+    by name first, its volume root can't be listed by our user, the old Photos after); an empty scan never wipes the
+    album (`/data/photos_list.json`). ✓ 01:18: 17615 photos from 160 folders, none left out, HEIC included.
+    Tests `test_the_album_follows_him_to_memories`, `test_an_empty_scan_never_wipes_the_album`.
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:
