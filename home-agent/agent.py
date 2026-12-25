@@ -8527,7 +8527,9 @@ def photos_probe_once():
 #     the list and the pictures. Under each photo the TV shows the album folder name (base path + filename stripped).
 PHOTOS_DIR = "/volume1/@home/Tarek/Photos"   # UGREEN «Personal Folder/Photos» for Tarek (he gave it Dec 18; read-only)
 # Dec 26 he moved all his photos to a shared folder «memories»: that one first (any volume, any case), the old one after
-PHOTOS_ROOTS_FIND = ("for d in $(find /volume1 /volume2 /volume3 -maxdepth 1 -iname memories -type d 2>/dev/null) "
+# (/volume2's root can't be listed by our NAS user, so the names are also tried straight: he said /volume2/Memories)
+PHOTOS_ROOTS_FIND = ("for d in /volume2/Memories /volume1/Memories /volume2/memories /volume1/memories "
+                     "$(find /volume1 /volume2 /volume3 -maxdepth 1 -iname memories -type d 2>/dev/null) "
                      "/volume1/@home/Tarek/Photos; do [ -n \"$(ls -A \"$d\" 2>/dev/null | grep -v '^@eaDir$' | grep -v '^#recycle$' | head -1)\" ] "
                      "&& { echo \"$d\"; exit 0; }; done")
 
@@ -8793,7 +8795,8 @@ def _photos_tv_read(ip, path):
     except ValueError: ver, fail = 0, 0
     _photos_tv.update(read_at=time.time(), seen_at=time.time(), ip=ip, ver=ver)
     why, net = (q.get("why") or "")[:160], q.get("net") == "1"
-    if fail or why:
+    if (fail or why) and time.time() - _photos_tv.get("why_logged", 0.0) > 600:   # once in 10 min (it retries every 20 s)
+        _photos_tv["why_logged"] = time.time()
         try: cam_log(f"photos: the TV reached the album again after {fail} photos that didn't load"
                      + (f"; why it couldn't: {why}" if why else "") + (" (through the Wi-Fi network object)" if net else ""))
         except Exception: pass

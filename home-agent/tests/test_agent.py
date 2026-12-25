@@ -2630,6 +2630,7 @@ class PhotosScreensaver(Base):
         agent.PHOTOS_DIR = "/vol/Photos"; agent.PHOTOS_CACHE = os.path.join(self.d, "pc")
         agent.PHOTOS_BAD = os.path.join(self.d, "bad.json"); agent._photos_bad = set()
         agent.PHOTOS_MANIFEST = os.path.join(self.d, "list.json")
+        agent._photos_tv["why_logged"] = 0.0
         agent.PHOTOS_HIDDEN = os.path.join(self.d, "hidden.json"); agent._photos_hidden = set()
         agent._photos = {"v": "", "at": 0.0, "items": [], "by_id": {}}
         agent._weather.update(at=0.0, t="", icon="")   # no weather in the tests unless a test sets it
