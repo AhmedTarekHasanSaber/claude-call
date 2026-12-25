@@ -27,7 +27,7 @@ PER_PERSON = 24         # faces a named group lends the cameras (the newest phot
 ICONS = 60              # groups that get a picture for his phone (the biggest first)
 
 S = {"loaded": False, "on": True, "done": {}, "faces": [], "lab": {}, "hide": [], "groups": [], "icons": {},
-     "at": 0, "ran": 0, "busy": False, "last": "", "extra": None}
+     "at": 0, "ran": 0, "busy": False, "last": "", "gv": 0, "extra": None}
 LOCK = threading.RLock()
 # a face: [fid, photo id, photo date (epoch s, 0 = unknown), sure, x, y, w, h, q8]
 
