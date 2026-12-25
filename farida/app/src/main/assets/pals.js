@@ -115,11 +115,12 @@
     try { if (W.Face && !W.Face.sleeping) { W.Face.set("joy", 2600); W.Face.bounce(); } } catch (x) {}   // her face knows the child at once
   }
   /** what she calls with: the child's own news first (what the last chats left her to ask), then the one used longest ago */
+  const readToday = (id) => { try { return !!(W.FaridaRead && W.FaridaRead.played && W.FaridaRead.played(id)); } catch (e) { return false; } };
   function theme(k, id) {
-    // a child of the kindergarten: his wish of Dec 24 first, once a visit (two hours), then the others as ever
-    const y = W.Mind && W.Mind.kid && W.Mind.kid(id); if (y && y.kg && can("read") && k.lastTh !== "read" && !(now() - (k.readAt || -1e12) < 120 * MIN)) { k.readAt = now(); return THEMES.find((x) => x.k === "read"); }
     const asks = ((W.Mind && W.Mind.asks && W.Mind.asks(id)) || []).filter((a) => a && !(k.asked || []).includes(a));
     if (asks.length && k.lastTh !== "ask") return { k: "ask", ask: asks[0], en: "you want to ask: «" + asks[0] + "»", ar: "عايزة تسألي: «" + asks[0] + "»" };
+    // a child of the kindergarten: his wish of Dec 24, once a visit (two hours): after the child's own news, and not on a day she has played a round of it already (then the others as ever)
+    const y = W.Mind && W.Mind.kid && W.Mind.kid(id); if (y && y.kg && can("read") && k.lastTh !== "read" && !(now() - (k.readAt || -1e12) < 120 * MIN) && !readToday(id)) { k.readAt = now(); return THEMES.find((x) => x.k === "read"); }
     S.nc = (S.nc || 0) + 1; if (S.nc % 3 === 1 && k.lastTh !== "play") return THEMES.find((x) => x.k === "play");   // «تعالي العبي معايا»: his own words, one call in three
     const l = THEMES.filter((x) => (!x.need || x.need()) && x.k !== k.lastTh && x.k !== "play"), top = Math.min(...l.map((x) => S.th[x.k] || 0)), old = l.filter((x) => (S.th[x.k] || 0) === top);
     return old[Math.floor(Math.random() * old.length)];

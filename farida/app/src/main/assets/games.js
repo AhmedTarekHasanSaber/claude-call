@@ -544,6 +544,8 @@
     kit: { own, join, say, tell, right, wrong, shuffle, int, rnd, sex, said: () => said, fire: () => { fired++; }, out: (t) => BYE.test(t) || HURT.test(t) || OTHER.test(t) || (STOP.test(t) && !/ يا (?!(?:فريده|حبيبتي|قمر|روحي|عسل) )\S/.test(t)), yes: (t) => { const a = asksFor(t, t.trim().split(" "), true); return (MORE.test(t) || YES.test(t)) && !NO.test(t) && !OTHER.test(t) && (!a || a === "read"); } },
     /** ms since it began (her tool asks for the game the child's words have just begun: talk.js) */
     age: () => (G ? now() - G.born : 1e9),
+    /** ms a talk may stand still now for the game's sake: a question of the reading game waits a minute for its answer (game-read.js, Dec 25); 0 = as ever */
+    waits: () => { try { return G && GAMES[G.id].waits ? GAMES[G.id].waits() || 0 : 0; } catch (e) { return 0; } },
     get on() { return G ? G.id : ""; }, get busy() { return !!G; }, get state() { return G; }, get memory() { return M; }, reset: () => { G = null; M = { t: {}, s: {}, v: {}, n: 0 }; }, seed: (n) => { seed = n; },
     /** heartbeat `gms`: started . right . wrong . hints . the last one */
     hb: () => [S.n, S.right, S.wrong, S.hints, S.last || "-"].join("."),

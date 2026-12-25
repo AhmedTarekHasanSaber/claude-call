@@ -1,20 +1,24 @@
-# What the reading game shows and says (assets/game-read.js): one list of the letters, the numbers and the easy words of a five-year-old → assets/read/book.js, with the pictures in it.
+# What the reading game shows and says (assets/game-read.js): one list of the letters, the numbers and the short words of a five-year-old → assets/read/book.js, with the pictures in it.
 #   python3 -I make.py PICTURES [OUT]      PICTURES = icons.json of npm's @iconify-json/fluent-emoji-flat (Microsoft's Fluent Emoji, MIT)
 #   python3 -I make.py --say               her sentences, {id: what she says}: for the bench on the house's NAS (farida/tests/bench/) and kept.py
 # The fonts beside it are whole and as they come from npm: @fontsource/noto-naskh-arabic (arabic, 700) and @fontsource/andika (latin, 700), both SIL OFL 1.1.
 import json, os, sys
 
-WORDS = [  # id, written plainly, as it stands on the card (light tashkeel), how hard (1-3), what she says when it isn't what is written, the picture
- ("baba","بابا","بَابَا",1,"","man"), ("mama","ماما","مَامَا",1,"","woman"), ("bab","باب","بَاب",1,"","door"), ("fil","فيل","فِيل",1,"","elephant"), ("dobb","دب","دُبّ",1,"دُبّ","bear"), ("beit","بيت","بَيْت",1,"","house"),
- ("dik","ديك","دِيك",1,"","rooster"), ("moz","موز","مَوْز",1,"","banana"), ("tag","تاج","تَاج",1,"","crown"), ("nar","نار","نَار",1,"","fire"), ("hout","حوت","حُوت",1,"","spouting-whale"), ("yad","يد","يَد",1,"يَد","raised-hand"),
- ("ein","عين","عَيْن",1,"","eye"), ("rozz","رز","رُزّ",1,"رُزّ","cooked-rice"), ("shams","شمس","شَمْس",2,"","sun"), ("amar","قمر","قَمَر",2,"","crescent-moon"), ("samak","سمك","سَمَك",2,"","fish"), ("kalb","كلب","كَلْب",2,"","dog"),
- ("asad","أسد","أَسَد",2,"","lion"), ("batta","بطة","بَطَّة",2,"","duck"), ("otta","قطة","قُطَّة",2,"","cat"), ("ward","ورد","وَرْد",2,"","rose"), ("namla","نملة","نَمْلَة",2,"","ant"), ("nahla","نحلة","نَحْلَة",2,"","honeybee"),
- ("bent","بنت","بِنْت",2,"","girl"), ("walad","ولد","وَلَد",2,"","boy"), ("gamal","جمل","جَمَل",2,"جَمَل","camel"), ("erd","قرد","قِرْد",2,"","monkey"), ("alb","قلب","قَلْب",2,"","red-heart"), ("alam","قلم","قَلَم",2,"","pencil"),
- ("enab","عنب","عِنَب",2,"","grapes"), ("laban","لبن","لَبَن",2,"","glass-of-milk"), ("gazar","جزر","جَزَر",2,"جَزَر","carrot"), ("bahr","بحر","بَحْر",2,"","water-wave"), ("matar","مطر","مَطَر",2,"","cloud-with-rain"), ("garas","جرس","جَرَس",2,"","bell"),
- ("eish","عيش","عِيش",2,"","flatbread"), ("kora","كرة","كُرَة",2,"كورة","soccer-ball"), ("arnab","أرنب","أَرْنَب",3,"","rabbit"), ("baara","بقرة","بَقَرَة",3,"","cow"), ("toffaha","تفاحة","تُفَّاحَة",3,"","red-apple"), ("negma","نجمة","نَجْمَة",3,"","star"),
- ("shagara","شجرة","شَجَرَة",3,"","deciduous-tree"), ("saa","ساعة","سَاعَة",3,"","alarm-clock"), ("kharouf","خروف","خَرُوف",3,"","ewe"), ("hosan","حصان","حُصَان",3,"","horse"), ("zarafa","زرافة","زَرَافَة",3,"","giraffe"), ("farasha","فراشة","فَرَاشَة",3,"","butterfly"),
- ("asfour","عصفور","عُصْفُور",3,"","bird"), ("dofda","ضفدع","ضُفْدَع",3,"","frog"), ("lamoun","ليمون","لَيْمُون",3,"","lemon"), ("battikh","بطيخ","بَطِّيخ",3,"","watermelon"), ("beida","بيضة","بَيْضَة",3,"","egg"), ("gebna","جبنة","جِبْنَة",3,"","cheese-wedge"),
- ("ketab","كتاب","كِتَاب",3,"","open-book"), ("korsi","كرسي","كُرْسِي",3,"","chair"), ("serir","سرير","سَرِير",3,"","bed"), ("moftah","مفتاح","مُفْتَاح",3,"","key"), ("arabeya","عربية","عَرَبِيَّة",3,"","automobile"), ("tayara","طيارة","طَيَّارَة",3,"","airplane"),
+WORDS = [  # id, written plainly, as it stands on the card (light tashkeel), how hard, what she says when it isn't what is written, the picture (shown only after the answer)
+ # 1 = two or three letters: all of them from the first day (he said, Dec 25: «كلمات بسيطه من ٣ حروف زي ملح . اب . ام . اخت . باب . نمل»: his six first)
+ ("malh","ملح","مِلْح",1,"مِلْح","salt"), ("ab","أب","أَب",1,"أَب","man"), ("omm","أم","أُمّ",1,"أُمّ","woman"), ("okht","أخت","أُخْت",1,"أُخْت","girl"), ("bab","باب","بَاب",1,"","door"), ("naml","نمل","نَمْل",1,"نَمْل","ant"),
+ ("fil","فيل","فِيل",1,"","elephant"), ("dobb","دب","دُبّ",1,"دُبّ","bear"), ("beit","بيت","بَيْت",1,"","house"), ("dik","ديك","دِيك",1,"","rooster"), ("moz","موز","مَوْز",1,"","banana"), ("tag","تاج","تَاج",1,"","crown"),
+ ("nar","نار","نَار",1,"","fire"), ("hout","حوت","حُوت",1,"","spouting-whale"), ("yad","يد","يَد",1,"يَد","raised-hand"), ("ein","عين","عَيْن",1,"","eye"), ("rozz","رز","رُزّ",1,"رُزّ","cooked-rice"), ("shams","شمس","شَمْس",1,"","sun"),
+ ("amar","قمر","قَمَر",1,"","crescent-moon"), ("samak","سمك","سَمَك",1,"","fish"), ("kalb","كلب","كَلْب",1,"","dog"), ("asad","أسد","أَسَد",1,"","lion"), ("batta","بطة","بَطَّة",1,"","duck"), ("otta","قطة","قُطَّة",1,"","cat"),
+ ("ward","ورد","وَرْد",1,"","rose"), ("bent","بنت","بِنْت",1,"","girl"), ("walad","ولد","وَلَد",1,"","boy"), ("gamal","جمل","جَمَل",1,"جَمَل","camel"), ("erd","قرد","قِرْد",1,"","monkey"), ("alb","قلب","قَلْب",1,"","red-heart"),
+ ("alam","قلم","قَلَم",1,"","pencil"), ("enab","عنب","عِنَب",1,"","grapes"), ("laban","لبن","لَبَن",1,"","glass-of-milk"), ("gazar","جزر","جَزَر",1,"جَزَر","carrot"), ("bahr","بحر","بَحْر",1,"","water-wave"), ("matar","مطر","مَطَر",1,"","cloud-with-rain"),
+ ("garas","جرس","جَرَس",1,"","bell"), ("eish","عيش","عِيش",1,"","flatbread"), ("kora","كرة","كُرَة",1,"كورة","soccer-ball"),
+ # 2 = four letters and more: they wait in the book till she has read every short one right
+ ("baba","بابا","بَابَا",2,"","man"), ("mama","ماما","مَامَا",2,"","woman"), ("namla","نملة","نَمْلَة",2,"","ant"), ("nahla","نحلة","نَحْلَة",2,"","honeybee"), ("arnab","أرنب","أَرْنَب",2,"","rabbit"), ("baara","بقرة","بَقَرَة",2,"","cow"),
+ ("toffaha","تفاحة","تُفَّاحَة",2,"","red-apple"), ("negma","نجمة","نَجْمَة",2,"","star"), ("shagara","شجرة","شَجَرَة",2,"","deciduous-tree"), ("saa","ساعة","سَاعَة",2,"","alarm-clock"), ("kharouf","خروف","خَرُوف",2,"","ewe"), ("hosan","حصان","حُصَان",2,"","horse"),
+ ("zarafa","زرافة","زَرَافَة",2,"","giraffe"), ("farasha","فراشة","فَرَاشَة",2,"","butterfly"), ("asfour","عصفور","عُصْفُور",2,"","bird"), ("dofda","ضفدع","ضُفْدَع",2,"","frog"), ("lamoun","ليمون","لَيْمُون",2,"","lemon"), ("battikh","بطيخ","بَطِّيخ",2,"","watermelon"),
+ ("beida","بيضة","بَيْضَة",2,"","egg"), ("gebna","جبنة","جِبْنَة",2,"","cheese-wedge"), ("ketab","كتاب","كِتَاب",2,"","open-book"), ("korsi","كرسي","كُرْسِي",2,"","chair"), ("serir","سرير","سَرِير",2,"","bed"), ("moftah","مفتاح","مُفْتَاح",2,"","key"),
+ ("arabeya","عربية","عَرَبِيَّة",2,"","automobile"), ("tayara","طيارة","طَيَّارَة",2,"","airplane"),
 ]
 LETTERS = [  # the easy ones first. id, the letter, its name at school, the same alone, the word it is known by, that word's picture
  ("alef","أ","الألف","ألف","أرنب","rabbit"), ("beh","ب","الباء","باء","بطة","duck"), ("mim","م","الميم","ميم","موز","banana"), ("dal","د","الدال","دال","ديك","rooster"), ("reh","ر","الراء","راء","ريشة","feather"), ("sin","س","السين","سين","سمك","fish"), ("nun","ن","النون","نون","نملة","ant"),
@@ -28,12 +32,13 @@ SAY = {  # what she says every time: to anybody, or to a girl (-f) / a boy (-m)
  "yes": ["هييه! صح كده!","أيوه! برافو!","يا سلام! صح!","الله! صح الصح!","أيوه بقى! هي دي!"],
  "yes-f": ["برافو عليكي!","شاطرة أوي!","الله عليكي!","إنتي بتقري حلو أوي!","يا سلام عليكي!"], "yes-m": ["برافو عليك!","شاطر أوي!","الله عليك!"],
  "q-w": ["دي كلمة إيه؟","طب ودي؟ كلمة إيه؟","مكتوب هنا إيه؟"], "q-l": ["ده حرف إيه؟","والحرف ده؟ اسمه إيه؟"], "q-n": ["ده رقم كام؟","والرقم ده؟ يبقى كام؟"], "q-e": ["والحرف الإنجليزي ده؟ اسمه إيه؟","ده حرف إيه بالإنجليزي؟"],
- "first": ["نبص على أول حرف!"], "letpic": ["الصورة دي بتبدأ بالحرف ده! يبقى حرف إيه؟"], "dots": ["نعدّهم سوا! يبقوا كام؟"], "with": ["نقولها سوا!","يلا نقولها مع بعض!"], "wait": ["على مهلنا، نبص كويس!","ها، يا ترى إيه؟"],
- "hear": ["ماسمعتش كويس، تاني كده؟","إيه؟ ماسمعتش! كمان مرة؟"], "touch": ["طب نشاور عليها بصباعنا!"], "then": ["حلو أوي كده!","أيوه كده! جميل!"], "ok": ["مش مشكلة خالص!"],
+ # (Dec 25, «اهم حاجه متديهاش hints»: «نبص على أول حرف», «الصورة دي بتبدأ بالحرف ده», «نعدّهم سوا», «نقولها سوا», «نشاور عليها بصباعنا» are gone: nothing of hers helps before the answer)
+ "hear": ["ماسمعتش كويس، تاني كده؟","إيه؟ ماسمعتش! كمان مرة؟"], "other": ["ماسمعتش كويس! ناخد سؤال تاني!"], "then": ["حلو أوي كده!","أيوه كده! جميل!"], "ok": ["مش مشكلة خالص!"],
+ "nudge-f": ["مستنياكي يا بطلة!"], "nudge-m": ["مستنيك يا بطل!"], "late": ["يا خسارة! الوقت خلص والنجمة طارت!"], "late-ok": ["الوقت خلص! مش مشكلة خالص!"],   # the clock of a question (60 s): half of it gone, all of it gone
  "lost": ["يا خسارة! النجمة طارت!","أوبا! النجمة طارت مننا!"], "restart": ["يلا نبدأ من الأول ونجيبها!","يلا من الأول، والمرة دي هنجيبها!"], "redo": ["يلا نبدأ من الأول!"],
  "half": ["خمسة صح! فاضل خمسة على النجمة!"], "one": ["فاضل واحد بس على النجمة!"], "won": ["عشرة من عشرة! كسبنا النجمة!","هيييه! عشرة صح ورا بعض! النجمة بتاعتنا!"], "ten": ["عشرة من عشرة! إيه الشطارة دي!"],
  "q-a": ["الحرف الإنجليزي ده بقى؟ يلا!"],   # (for A, E and I: a question with no «إيه» in it. For 2.6 s after her sentence its own words are taken out of what is written, and a child's «إيه» was one of them)
- "name-q": ["ودي بقى كلمة حلوة أوي! مكتوب إيه؟"], "name-is-f": ["ده اسمك إنتي!"], "name-is-m": ["ده اسمك إنت!"], "find-me-f": ["فين اسمك إنتي؟"], "find-me-m": ["فين اسمك إنت؟"], "name-f": ["أيوه! ده اسمك إنتي!"], "name-m": ["أيوه! ده اسمك إنت!"], 
+ "name-is-f": ["ده اسمك إنتي!"], "name-is-m": ["ده اسمك إنت!"], "find-me-f": ["فين اسمك إنتي؟"], "find-me-m": ["فين اسمك إنت؟"], "name-f": ["أيوه! ده اسمك إنتي!"], "name-m": ["أيوه! ده اسمك إنت!"],
  "added-f": ["النجمة نزلت على لوحتِك!"], "added-m": ["النجمة نزلت على لوحتَك!"], "mine-f": ["كسبتي نجمة معايا!"], "mine-m": ["كسبت نجمة معايا!"], "tell-f": ["قولي لبابا إنك كسبتي نجمة، عشان يحطها على اللوحة!"], "tell-m": ["قول لبابا إنك كسبت نجمة، عشان يحطها على اللوحة!"],
  "end": ["نلعب كمان ولا لعبة تانية؟","نلعبها تاني ولا لعبة غيرها؟"],
 }

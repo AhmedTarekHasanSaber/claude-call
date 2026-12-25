@@ -1524,6 +1524,8 @@
   //      second time the talk closes. Her name and she answers again
   const TO_HER = /(?:^| )(?:و|ف|طب |طيب |ممكن |لو سمحتي )?(?:قولي|قوليلي|احكي|احكيلي|كملي|غني|غنيلي|اعملي|اعمليلي|شوفي|شوفيلي|هاتي|هاتيلي|وريني|ارسمي|ارسميلي|شغلي|شغليلي|اقفلي|افتحي|وطي|علي (?:الصوت|صوتك|شويه)|اسمعي|بصي|استني|اسكتي|العبي|كرري|عيدي|فكريني|افتكري|ابعتي|دوري|ترجمي|احسبي|اكتبي|امسحي|صوري|صوريني|وقفي|انتي|عندك|تقدري|تعرفي|بتعرفي|فاكره|سامعاني|رايك|اسمك|معاكي|ليكي|بحبك)(?: |$)/;
   const gameOn = () => !!(window.FaridaGames && FaridaGames.busy);
+  /** Dec 25, «كل سؤال يبقي ليه وقت اقصي ٦٠ ث»: a question of the reading game waits a minute for its answer: the talk's own clock (45 s in a game) doesn't close it first */
+  const gameWaits = () => { try { return (window.FaridaGames && FaridaGames.waits && FaridaGames.waits()) || 0; } catch (e) { return 0; } };
   const playing = () => gameOn() || playing0(), playing0 = () => Date.now() - (S.playAt || 0) < 90000 || !!((window.Rps && (Rps.busy || Rps.hiding)) || (window.Draw && Draw.busy) || (window.FaridaSure && FaridaSure.asking && FaridaSure.asking()));   // (a riddle of hers is open: he is thinking)
   /** how loud this ask is against who called her and what else talks here (S.callLv, S.tvLv): 1 = as who called, -1 = as the TV, 0 = nobody can tell */
   const tvTalks = () => S.tvLv != null && S.tvLv > (S.roomLv == null ? -99 : S.roomLv) + 6;   // (something else talks here, and how loud it is is known)
@@ -3221,6 +3223,8 @@
     onAt: (from) => ((S.herAt1 || 0) >= from ? S.herAt1 : 0), overAt: (from) => ((S.herDoneAt || 0) >= from && !S.waitAt && !herVoice() ? S.herDoneAt : 0),
     /** how long nobody has said a word (0 = somebody does, or is about to) */
     quiet: () => (S.state !== "open" || S.turn || S.waitAt || S.toolBusy || S.tells.length || S.hunch || herVoice() || (S.live && S.live.busy) || (window.Ears && Ears.speaking) ? 0 : Date.now() - Math.max(S.herDoneAt || 0, S.lastAct || 0, S.readyAt || 0)),
+    /** is it something the house is to do («اقفلي النور»)? Said in the middle of a game's question it is no answer to it (game-read.js) */
+    ordered: (t) => ordered(t),
   };
   /** a game from his phone: she says its first line at once; nobody talks with her = a short talk of her own */
   function phoneGame(id) {
@@ -3444,7 +3448,7 @@
       const now = Date.now(), busy = talkBusy();
       const last = Math.max(S.readyAt || now, S.herDoneAt || 0, S.aiAt || 0, S.lastTool || 0, S.lastAct || 0);
       const game = playing();
-      const lim = game && !S.gated ? GAME_MS : (S.openWhy === "greet" || S.openWhy === "song") && !S.real ? (S.openO && S.openO.wait) || S.noReplyMs : faceNow() ? S.idleMs : Math.min(S.idleMs, ALONE_MS);
+      const lim = game && !S.gated ? Math.max(GAME_MS, gameWaits()) : (S.openWhy === "greet" || S.openWhy === "song") && !S.real ? (S.openO && S.openO.wait) || S.noReplyMs : faceNow() ? S.idleMs : Math.min(S.idleMs, ALONE_MS);
       if (!busy && !S.waitAt && !S.tells.length && now - last > lim) close(S.gated ? "nobody called her" : S.real ? "quiet" : "no reply");
       else if (now - S.openedAt > CAP_MS * (gameOn() ? 2 : 1) && !busy && !S.waitAt) close("10 min");
       else if (S.gated && now - S.openedAt > GATED_CAP_MS) close("gated 3 min");
