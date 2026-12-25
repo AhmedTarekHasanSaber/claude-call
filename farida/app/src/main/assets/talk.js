@@ -1199,19 +1199,27 @@
   if (window.FaridaVoices) { FaridaVoices.post = nasPost; FaridaVoices.mark = (m) => tl(m); FaridaVoices.call = () => (S.conf && S.conf.call) || ""; }
   const ordered = (t) => { if (WANTS.test(bare(t))) return true; try { return !!(window.FaridaSure && FaridaSure.house && FaridaSure.house(nameRight(t))); } catch (e) { return false; } };
   const PLAYS = /(?:^| )\S*(?:لعب|فزور|حدوت|حكاي|غني|اغني|ارسم|استغماي|نكت|احزر|سباق|مسابق)\S*(?: |$)/;   // (he asks for a game, a song, a drawing: that comes, and no lesson is offered on top of it)
-  const voiceNeeds = (t) => { try { return (FaridaVoices.lesson() && !gameOn()) || !!FaridaVoices.asked(nameRight(t), { game: gameOn() }); } catch (e) { return false; } };
+  // Dec 25 (the review of build 101: the line that asks for his voice never reached her, and the lesson had begun all the same). She asks in three steps (voices.js offer()): at a turn's end
+  //   he is found to be one to ask; her line goes with the put of his NEXT turn, last of all that may go before his words (beside()), and counts as said only when she answers that very put
+  //   (voxTold()); what he says then begins the lesson, or drops it without a word. When she may: in a talk HE opened (her name, a tap: never her own hello, her stars, a song), never on an
+  //   order or what follows one up («وطيه شوية كمان»), a game, a song, a goodbye, away from home, at night, silent, or when what he said hurts
+  const hurts = (t) => !!(window.FaridaPals && FaridaPals.calm && FaridaPals.calm(t));
+  const offerOk = (u, his) => (S.openWhy === "her name" || S.openWhy === "tap") && !playing() && !singing() && !placeAway() && !night() && !S.heBye && !(window.Shush && Shush.silent) && !ordered(his) && !plainAsk(u, his) && !PLAYS.test(plain(his)) && !LESSON_END.test(plain(his)) && !hurts(his);
+  const REFUSES = /^(?:(?:يا|فريده|طب|طيب|بس|يعني) )*لا+ء?(?: (?:لا+ء?|شكرا|يا|فريده|خلاص|بقي|كده))*$|(?:^| )(?:مش عا[يو]ز\S*|مش دلوقتي|بعدين|مش وقته|مش قادر\S*|مش حاب\S*)(?: |$)/;   // a bare «لا», «مش عايزة», «بعدين», «مش دلوقتي»: not a word more about it («لا أنا بحب المكرونة» is an answer)
+  const voiceNeeds = (t, u) => { try { return ((FaridaVoices.lesson() || FaridaVoices.awaits(u)) && !gameOn()) || !!FaridaVoices.asked(nameRight(t), { game: gameOn() }); } catch (e) { return false; } };   // (awaits: she has asked for his voice, and this is his answer)
   /** his final words: does he say he is somebody else, or ask her who he is? → true: they wait for the voice that is on its way (a second at most). u.voice = what she answers with, word for word ("" = as always), u.voxNote = what goes before his words in a lesson */
   function voiceAsk(u, his) {
-    const V = VX(), live = S.live; if (!V || u.own || u.voiceOf === his) return false; let q = null, les = false;
+    const V = VX(), live = S.live; if (!V || u.own || u.voiceOf === his) return false; let q = null, les = false, rep = false;
     try {
       q = V.asked(nameRight(his), { game: gameOn() }); V.words(u, words(his).length, q); les = !q && V.lesson(); if (q && (q.who || q.pend || q.again) && ordered(his)) q = null;   // («أنا بابا، افتحي النور»: what he wants done comes first, whoever he is)
-      if (les && (gameOn() || ordered(his) || LESSON_END.test(plain(his)) || (window.FaridaPals && FaridaPals.calm && FaridaPals.calm(his)))) { V.endLesson(); les = false; } else if (les && LESSON_ASK.test(plain(his) + " " + (/[؟?]\s*$/.test(his) ? "؟" : ""))) les = false;   // (in a lesson an order of his is an order still, and what hurts him comes before it)
+      const p = plain(his), hurt = hurts(his), order = ordered(his) || !!plainAsk(u, his), asks = LESSON_ASK.test(p + " " + (/[؟?]\s*$/.test(his) ? "؟" : "")); if (hurt) V.spare();   // (Dec 25: what follows an order up is an order, in his own lesson too; an upset child is asked for nothing in this talk)
+      if (les && (gameOn() || order || LESSON_END.test(p) || hurt || (V.S.les.own && REFUSES.test(p)))) { V.endLesson(); les = false; } else if (les && asks) les = false;   // (in a lesson an order of his is an order still, and what hurts him comes before it)
+      rep = !les && V.awaits(u); if (rep && (q || gameOn() || order || PLAYS.test(p) || LESSON_END.test(p) || S.heBye || asks || REFUSES.test(p))) { V.reply(u, true); rep = false; }   // (she had asked for his voice, and this is no answer to it: dropped, and he is answered as always)
     } catch (e) { log("voices: " + e.message); }
-    if (q || les) { const ms = V.wait(u); if (ms > 0) { V.then(u, ms, () => { if (S.live === live && S.cur === u && !S.turn) ask(u); }); return true; } }
-    u.voiceOf = his; u.voice = u.voxNote = ""; try { let x = q ? V.line(u, q) : les ? V.teach(u) : ""; if (!x && q && q.who && q.who.length && !gameOn() && V.lesson()) x = V.teach(u); 
-      // build 101: she asks for the voice herself (voices.js offer()): never on an order, a game, a song, a goodbye, away from home, at night, silent, or when what he said hurts
-      if (!x && !q && !les && V.offer && !playing() && !singing() && !placeAway() && !night() && !S.heBye && !(window.Shush && Shush.silent) && !ordered(his) && !PLAYS.test(plain(his)) && !LESSON_END.test(plain(his)) && !(window.FaridaPals && FaridaPals.calm && FaridaPals.calm(his))) x = V.offer(u);
-      if (x && x.note) { u.voxNote = x.note; u.voxAsk = x.own ? "" : (/«([^»]+)»/.exec(x.note) || [])[1] || ""; } else u.voice = x || ""; } catch (e) { log("voices: " + e.message); }
+    if (q || les || rep) { const ms = V.wait(u); if (ms > 0) { V.then(u, ms, () => { if (S.live === live && S.cur === u && !S.turn) ask(u); }); return true; } }
+    u.voiceOf = his; u.voice = u.voxNote = ""; try { let x = q ? V.line(u, q) : les ? V.teach(u) : rep ? V.reply(u) : ""; if (!x && q && q.who && q.who.length && !gameOn() && V.lesson()) x = V.teach(u);
+      if (!x && !q && !les && !rep && offerOk(u, his)) V.offer(u);   // build 101: is he one to ask for his voice? Nothing is said now (step 0)
+      if (x && x.note) { u.voxNote = x.note; u.voxAsk = (/«([^»]+)»/.exec(x.note) || [])[1] || ""; } else u.voice = x || ""; } catch (e) { log("voices: " + e.message); }
     if (u.voice && u.trick && !u.tricked) { u.tricked = true; tl("trick"); try { Face.set("joy", 2600); Face.bounce(); } catch (e) {} moveNow({ style: "m:trick", names: ["detective"] }, "trick"); } return false;
   }
   /** build 86: were there words in it? (Dec 23: one turn in four Google wrote nothing for.) Her ears at home hear the same sound once more, and only HOW MANY words they write goes into the talk's
@@ -1329,12 +1337,12 @@
     if (meetSaid(his)) { if (soon || !done) return; if (!S.doubt) return meetNow(); }   // build 85: only his final words count («… بكرة» may still come)
     if (hushSaid(his)) { if (soon || !done) return; if (!S.doubt) return hushNow(); }   // build 86
     const sg = songSaid(his); u.songs = !!(sg && sg.list); if (sg && !sg.list && !u.noSong) { if (soon || !done) return; if (!S.doubt) { if (singNow(sg, his)) return; u.noSong = true; } }   // build 91
-    if (his && !u.asked && VX() && !u.own && voiceNeeds(his)) { if (soon || !done) return; }   // build 98: only his final words count, and his voice
+    if (his && !u.asked && VX() && !u.own && voiceNeeds(his, u)) { if (soon || !done) return; }   // build 98: only his final words count, and his voice
     if (done && !soon && his && voiceAsk(u, his)) return;
     if (u.asked && (u.at1 ? true : sameAsk(u, txt) || (!soon && done && tooLate(u, txt)))) {   // she is answering it
       if (soon) return;
       if (u.mute && u.mute === u.askN) { u.mute = 0; return blank(live, u) || quiet("nowords"); }   // … with nothing, while he was still in his turn
-      if (done) { u.toHouseOk = true; goOn(live); newsTold(u); houseSoon(u); } return;
+      if (done) { u.toHouseOk = true; goOn(live); newsTold(u); voxTold(u); houseSoon(u); } return;
     }
     if (S.toSing && his) { S.toSing = null; tl("no-sing"); }   // (she was about to sing, and he said something else or more: his words come first)
     if (u.here && !u.asked) { u.at1 = 0; u.spoke = false; }   // (she had said «أيوه؟», and there was more in it)
@@ -1349,7 +1357,7 @@
     const back = cut ? "(الخط قطع لحظة ورجع. ردّي على آخر حاجة اتقالتلك عادي:)\n\n" : "";
     if (nt && u.exact && by) know(nt, "kept");   // (a game's line goes alone: what she only has to know waits for the next one)
     put(live, (nt && !(u.exact && by) ? nt + "\n\n" : "") + (hers && !his ? hers : u.exact && by ? back + exactly(u.exact) : !hers && u.sayIt && by ? back + FaridaMovesSay.sayIt(u.sayIt) : hers + by + back + (hers ? his : u.first && S.openWhy === "her name" ? nameRight(txt) : txt)), over, hers && !his ? u.img : null);
-    u.toHouseOk = done && !soon; if (done && !soon) { newsTold(u); houseSoon(u); }
+    u.toHouseOk = done && !soon; if (done && !soon) { newsTold(u); voxTold(u); houseSoon(u); }
   }
   /** build 85 (Dec 23, he said «تعرف اني فاجتماع»): «أنا في اجتماع» in his words → not a word of hers: the talk closes and she writes the meeting down (meet.js) */
   const meetSaid = (t) => !S.test && !!window.FaridaMeet && FaridaMeet.asked(t) === "on";
@@ -3184,7 +3192,7 @@
   }
   /** the one line that goes before his words: only her name was said; a look he asked for; what she has to say or do for it; a feeling her face shows by itself */
   function beside(u, txt) {
-    u.sayIt = u.news = u.toHouse = ""; u.toApp = u.toAlbum = null;
+    u.sayIt = u.news = u.toHouse = u.offer = ""; u.toApp = u.toAlbum = null;
     if (bareName(txt)) return "(نادوا عليكي باسمك بس: «أيوه، أنا معاك أهو».)\n\n";
     if ((u.toSum = !S.doubt && !!window.FaridaMeet && FaridaMeet.asked(txt) === "sum")) return FaridaMeet.line();   // build 85: the summary's page comes on her screen; its words stay in the house, she only says that it is there
     u.toLoud = 0; u.exact = ""; const FS = !S.gated && window.FaridaSure, call = FS && FS.callOut ? FS.callOut(nameRight(txt)) : "", mine = !call && FS && FS.voice ? FS.voice(nameRight(txt)) : ""; if (call || mine) { if (call && !u.shout) { u.shout = true; S.shouts = (S.shouts || 0) + 1; } u.exact = call || mine; return exactly(u.exact) + "\n\n"; }   // build 86: «نادي على كريم بصوت عالي», «اعملي أي صوت» (only words: in doubt they wait unheard with the rest)
@@ -3197,8 +3205,16 @@
     if ((u.toHouse = (A && A.other(nameRight(txt))) || plainAsk(u, txt)) && !(S.loudWas = null)) return "(الطلب ده التابلت بعته للبيت دلوقتي لوحده، والبيت هينفّذه ويرد بعدين: ماتناديش أداة. قوليله في جملة كاملة إنك بعتيه، ومعاها طلبه.)\n\n";
     const g = gameLine(u, txt); if (g) return g; const dr = drawAsked(u, txt); if (dr) return dr;   // build 94
     const hw = window.FaridaHow && !S.gated ? FaridaHow.line(nameRight(txt)) : null; if (hw) { if (u.how !== hw.k) { u.how = hw.k; tl("how-" + hw.k); } u.howShow = !!hw.show; howShow(u); u.exact = hw.say; return exactly(u.exact) + "\n\n"; }   // build 99: how her stars board is used, and how many are on it
-    const l = lookAsked(u, txt), asked = l && !/^\(وشك حاسس/.test(l), P = window.FaridaPals; return asked ? l : newsLine(u, txt) || sureLine(txt) || (P && P.line(txt)) || l;   // (a child she is chatting with: pals.js)
+    const l = lookAsked(u, txt), asked = l && !/^\(وشك حاسس/.test(l), P = window.FaridaPals; return asked ? l : newsLine(u, txt) || sureLine(txt) || (P && P.line(txt)) || l || voxLine(u, txt);   // (a child she is chatting with: pals.js; last of all: she asks for his voice)
   }
+  /** build 101 (Dec 25, the review): the line that asks for his voice, when nothing else of hers goes before his words: an order, an app, a song, a game, a drawing, her stars always win.
+   *  beside() runs for every put of a turn: `u.offer` says whether the LAST one carried it. It is said only once she answers that put with his final words (voxTold) */
+  function voxLine(u, txt) {
+    const V = VX(); if (!V || u.own || S.gated || words(txt).length < 2 || !offerOk(u, txt)) return ""; let x = null; try { x = V.asking(u); } catch (e) { log("voices: " + e.message); }
+    if (!x) return ""; u.offer = x.id; return x.note + "\n\n";
+  }
+  /** … he hears it now; or he went on, and what she answers doesn't carry it any more: then it was never said */
+  function voxTold(u) { const V = VX(); if (!V) return; try { if (u.offer) V.offered(u.offer, u); else V.unsaid(u); } catch (e) { log("voices: " + e.message); } }
   /** build 86 (Dec 23: «اتعلمت حاجات جديدة…» in the middle of an order at 15:52, and to a child at 22:53): what is new in her is told with her answer to a plain hello of a
    *  grown-up («إزيك يا فريدة»، «صباح الخير»), one line of it, once; the gift on her screen shows all of it. (What else waited for her name goes first) */
   const HI = / (?:ازيك|ازايك|اخبارك|عامله ايه|صباح (?:الخير|النور|الفل|الورد)|مساء (?:الخير|النور|الفل|الورد)|السلام عليكم|سلام عليكم|اهلا|اهلين|هاي|هالو|وحشتيني|وحشتينا) /, HIW = /^(?:و?(?:يا|فريده|ازيك|ازايك|اخبارك|عامله|ايه|صباح|مساء|الخير|النور|الفل|الورد|السلام|سلام|عليكم|اهلا|اهلين|بيكي|هاي|هالو|وحشتيني|وحشتينا|اوي|قوي|انتي|انت|النهارده|يومك|دلوقتي|حبيبتي|قلبي|قمر|جميله|حلوه|بقي|كده|طيب|طب))$/;
