@@ -164,8 +164,17 @@
     "مجهول معروف حاجه حاجات هناك دلوقتي النهارده بكره امبارح اللي علشان عشان عايز عايزه عاوز عاوزه ليه ايه فين ازاي كام امتي قولي قول بصي بص تعالي خلاص ماشي شكرا صح غلط اهو اهي كمان برضه برضو يعني").split(" ").map(norm));
   const realName = (n) => norm(n).split(" ").some((w) => w.length > 1 && !NONAME.has(w));
 
+  /** what a followed face keeps of a look that was compared (Dec 25, the voices' review: sisters). `top` = the best it scored since it bears the name it bears now: a face that takes
+   *  another's place under her eyes starts again at its own score and never inherits her old .7. `sc` = what this very look scores for that name (null without a name): voices.js
+   *  trusts a face for a voice only while its last look was a sure one. t = the face, m = match() of this look, was = the name it bore before the look, person = whose name it bears now */
+  function noted(t, m, emb, was, person) {
+    if (!t.pid) { t.sc = null; return t; }
+    if (was !== t.pid) t.top = m.score;
+    t.sc = m.near && m.near.id === t.pid ? m.score : Math.max(-1, ...((person && person.emb) || []).map((e) => cosine(e, emb)));
+    return t;
+  }
   const api = { SAME, TEMPLATE, MAX_EMB, MAX_NOTES, detectInput, decode, nms, iou, similarity, align, embedInput, unit, cosine, round4,
-    match, addEmb, lookKey, clear, addFact, forgetFact, norm, sameName, realName, lmPoints };
+    match, noted, addEmb, lookKey, clear, addFact, forgetFact, norm, sameName, realName, lmPoints };
   if (typeof module === "object" && module.exports) module.exports = api;
   root.FacesCore = api;
 })(typeof self !== "undefined" ? self : this);

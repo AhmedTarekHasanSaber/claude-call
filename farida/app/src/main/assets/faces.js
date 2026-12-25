@@ -517,7 +517,7 @@
     }
   }
   function identify(t, emb, now) {
-    t.embAt = now; S.embeds++;
+    t.embAt = now; S.embeds++; const was0 = t.pid;
     if (t.clear) { t.embs.push(emb); if (t.embs.length > 6) t.embs.shift(); }
     // Dec 22: a face nobody she knows: its picture and icon taken now, while it is here (a passer-by is kept when gone)
     if (t.clear && !t.pid && !t.snapped && !t.shot && t.embs.length >= 2 && (t.top || -1) < .3) { t.shot = { img: picOf(t), icon: iconOf(t) }; }
@@ -558,6 +558,7 @@
       }
       t.cand = m.person.id;
     } else { t.cand = null; if (t.clear) t.unknownN++; if (t.pid && m.score < .25) t.pid = null; }
+    C.noted(t, m, emb, was0, t.pid && byId(t.pid));   // (its best since it bears this name, and this look's own score: faces-core.js)
   }
   function seen(t, p, now, fresh) {
     const prev = (p.seen_at || 0) * 1000;

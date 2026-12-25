@@ -19,7 +19,7 @@
   "use strict";
   const SURE = .9, GOOD = .7, HALF = .5, LOW = .1, NOT = .0005, KID = .5, OLD = -.5;   // (KID, OLD: `kid` of the house's answer, over .5 surely a child's voice, under -.5 surely a grown-up's)
   // (voiceprint.py measured them: of 100 who say they are somebody else 88 are told who they are, of 100 who tell the truth 0.2 are doubted)
-  const LOUD = 600, MORE = 900, LAST = 250, LONG = 300, WAIT = 1100, REST = 5 * 60000, FACE = .5;   // ms of his voice worth a question, and so much more of it another one; frames (6 s); how long his words wait for the answer
+  const LOUD = 600, MORE = 900, LAST = 250, LONG = 300, WAIT = 1100, REST = 5 * 60000, FACE = .5, NOW = .42;   // ms of his voice worth a question, and so much more of it another one; frames (6 s); how long his words wait for the answer
   const S = { talk: "", turns: [], eyes: [], born: {}, uns: 0, lesAt: -1e12, busy: null, q: [], off: 0, told: "", tells: 0, tricks: 0, lines: [], day: "", n: null, ms: [], known: 0, v: null, vAt: 0, i: {}, why: "", slow: 0, bad: 0, les: null, saidAt: -1e12, pend: 0, pends: 0, offd: 0, asks: {}, due: null, reply: null };
   const now = () => (W.FaridaPlug && W.FaridaPlug.clock ? W.FaridaPlug.clock().getTime() : Date.now());
   const list = () => { try { return (W.Faces && W.Faces.people) || []; } catch (e) { return []; } }, byId = (id) => list().find((p) => p.id === id), named = (id) => { const p = byId(id); return !!(p && !p.unk && String(p.name || "").trim()); };
@@ -117,9 +117,10 @@
   // ---- her eyes, twice a second: who stands in front of her
   function look() {
     if (W.FaridaAsleep) return; const F = W.Faces, t = now(), l = (F && F.S && F.S.tracks) || [], ids = [], tr = []; let strange = 0, top = 0;   // (tr: each face of this look [which face her eyes follow, whose, surely nobody's of hers: faces.js newOk, without a name for more than a second])
-    // Dec 25 (the review: sisters): how sure she is of a face is what it scored in THIS look (`sc`), not the best it ever scored since her eyes began to follow it (`top`: whoever steps into
-    // a sister's place keeps her number, and her old .7). faces.js keeps only `top` of a face today: till it says `sc` too, this is `top` as before
-    const sc = (x) => (x.sc == null ? +x.top || 0 : +x.sc || 0), tops = {}; for (const x of l) if (x.pid && named(x.pid)) { if (!ids.includes(x.pid)) ids.push(x.pid); top = Math.max(top, sc(x)); tops[x.pid] = Math.max(tops[x.pid] || 0, sc(x)); tr.push([x.tid, x.pid, 0]); }
+    // Dec 25 (the review: sisters): how sure she is of a face = the best it scored since it bears this name (`top`: faces-core.js `noted` starts it again when another steps into its place),
+    // and nothing at all once the last look that was compared is no sure one for that name any more (`sc` under NOW: a look-alike took her place and her eyes still follow «the same» face).
+    // Not `sc` against FACE: the right face scores .40 to .50 at many of its looks (TWICE_MIN, the bars that learn a new look), and a lesson would hardly ever begin
+    const sc = (x) => (x.sc != null && +x.sc < NOW ? 0 : +x.top || 0), tops = {}; for (const x of l) if (x.pid && named(x.pid)) { if (!ids.includes(x.pid)) ids.push(x.pid); top = Math.max(top, sc(x)); tops[x.pid] = Math.max(tops[x.pid] || 0, sc(x)); tr.push([x.tid, x.pid, 0]); }
       else { const b = x.tid == null ? 0 : S.born[x.tid] || (S.born[x.tid] = t); const old = t - b >= 1200; if (old) strange++; tr.push([x.tid, "", (+x.top || -1) < .3 && (x.unknownN == null || x.unknownN >= 3) ? 1 : 0, old ? 1 : 0]); }   // (a face has no name in its first second, whoever it is: only one that stays so is a stranger, build 100)
     for (const k in S.born) if (!l.some((x) => String(x.tid) === k)) delete S.born[k];
     S.eyes.push({ at: t, ids, strange, top, tops, tr }); while (S.eyes.length > 120) S.eyes.shift();

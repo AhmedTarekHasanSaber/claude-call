@@ -51,6 +51,13 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
   const mix = (a, b, k) => C.unit(a.map((x, i) => x * (1 - k) + b[i] * k));
   const people = [{ id: 'a', name: 'Test A', emb: [C.round4(base)] }, { id: 'b', name: 'Test B', emb: [C.round4(other)] }];
   check(C.match(mix(base, vec(rnd(3)), .3), people).person.id === 'a', 'a near face matches A');
+  { // what a followed face keeps of a look (the voices' review, Dec 25): its best since it bears THIS name, and this look's own score for it
+    const A = people.find((p) => p.id === 'a'), B = people.find((p) => p.id !== 'a'), eA = mix(base, vec(rnd(3)), .3), mA = C.match(eA, people);
+    let t = C.noted({ pid: 'a', top: mA.score }, mA, eA, null, A); check(t.top === mA.score && t.sc === mA.score, 'named now: its score is both');
+    t = C.noted({ pid: 'a', top: .9 }, mA, eA, 'a', A); check(t.top === .9 && t.sc === mA.score, 'the same name: the best stays, this look is its own');
+    if (B && (B.emb || []).length) { const eB = B.emb[0], mB = C.match(eB, people); t = C.noted({ pid: B.id, top: .9 }, mB, eB, 'a', B); check(t.top === mB.score && t.sc === mB.score, 'another one stepped into its place: the best starts again at her own score, never the old one');
+      t = C.noted({ pid: 'a', top: .9 }, mB, eB, 'a', A); check(t.top === .9 && t.sc < mB.score && near(t.sc, Math.max(...A.emb.map((e) => C.cosine(e, eB))), 1e-9), 'the look is nearer to somebody else and the name stayed: this look counts for the name it bears, and that is low: ' + t.sc); } else check(false, 'a second person to test with');
+    t = C.noted({ pid: null, top: .2, sc: .6 }, C.match(vec(rnd(5)), people), vec(rnd(5)), 'a', null); check(t.sc === null && t.top === .2, 'no name: no score for a name'); }
   const far = C.match(vec(rnd(5)), people);
   check(far.person === null && far.score < C.SAME, 'a random face is nobody: ' + far.score.toFixed(3));
   check(near(C.cosine(C.round4(base), base), 1, 1e-5), 'four decimals keep the face');
