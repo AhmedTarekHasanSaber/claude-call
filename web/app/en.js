@@ -1813,6 +1813,7 @@ I18N.add({
 "قولي حالة %s دلوقتي": "Tell me the status of %s now",
 "قولي حالة الراوتر والنت دلوقتي": "Tell me the router and internet status now",
 "قولّها «وقّفي اللي شغال»": "Tell her “stop what's playing”",
+"كام واحدة؟": "How many?",
 "كاميرا": "Camera",
 "كاميرات EZVIZ": "EZVIZ cameras",
 "كان حد ntfy اليومي (# رسالة) خلص": "The daily ntfy limit (# messages) had run out",
