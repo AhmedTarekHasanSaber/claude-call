@@ -121,6 +121,16 @@ class Book(unittest.TestCase):
         c = w.told("a", 3.0, "t", "2"); self.assertEqual((c["n"], w.v.n["heard"] - h, sum(w.v.n[k] for k in ("sure", "maybe", "guest"))), (2, 2, w.v.n["heard"]))
         self.assertEqual(w.told("a", 3.0, "t")["n"], 3); self.assertEqual(w.told("a", 3.0, "t")["n"], 4)   # (no number: each its own turn)
 
+    def test_the_end_of_an_older_sentence_that_comes_after_a_newer_turn_is_still_that_turn(self):
+        """Dec 25 (the tablet sends what waits newest first): his first breath, then two turns of his sister, then the rest of HIS sentence: it is one turn of his, counted once, and her eyes' word for it meets the
+        whole sentence, not the first breath (only the LAST entry was replaced: «n» was 2 of one turn, and the short piece taught nothing)"""
+        w = World(21); w.person("a"); w.person("b"); h = w.v.n["heard"]
+        w.told("a", .7, "t", "2000"); w.told("b", 1.5, "t", "2400"); w.told("b", 1.4, "t", "2200"); r = w.told("a", 2.4, "t", "2000")
+        self.assertEqual(([(x[3], x[2]) for x in w.v.talks["t"]], r["n"], w.v.n["heard"] - h), ([("2400", 1.5), ("2200", 1.4), ("2000", 2.4)], 1, 3))
+        self.assertEqual(sum(w.v.n[k] for k in ("sure", "maybe", "guest")), w.v.n["heard"], "what the short piece was counted as is taken back with it")
+        self.assertEqual(w.v.mine("a", "t", "2000", w.t), "wait"); self.assertEqual([x[1] for x in w.v.p["a"]["c"]], [2.4], "the whole sentence waits for its owner")
+        self.assertEqual(w.v.mine("a", "t", "2000", w.t), "", "once"); w.told("a", 2.9, "t", "2000"); self.assertEqual(len(w.v.talks["t"]), 4, "a turn that was somebody's already isn't replaced: it is his, what comes later is heard anew")
+
     def test_a_turn_becomes_somebody_s_once_and_only_the_one_that_was_heard(self):
         w = World(21); w.person("a"); l = []
         for i in range(3): w.told("a", 3.0, "t", str(i)); l.append(w.v.mine("a", "t", str(i), w.t)); self.assertEqual(w.v.mine("a", "t", str(i), w.t), "")   # told twice: once

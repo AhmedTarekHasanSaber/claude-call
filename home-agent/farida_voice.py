@@ -301,11 +301,14 @@ class Voices:
     def told(s, vec, sec, talk="", turn="", now=None, prior=None, guest=GUEST, hz=0):
         """→ {"l": the likeliest [[pid, chance], …] of this turn, "g": that it is nobody she knows, "j", "jg": the same for this turn and those before it in this talk that sound like it, "n": how many
         those are, "s": their seconds, "o": as "j" by the voice alone (what her eyes say left out: a face she took for his brother's must not speak against him), "v": {pid: how many sentences she knows
-        of him}, "k": how many voices she knows, "z": how near the joined turns are to the likeliest one's print (SAME), "kid": how much it is a child's voice (child())}. A longer piece of the same turn takes the shorter one's place"""
+        of him}, "k": how many voices she knows, "z": how near the joined turns are to the likeliest one's print (SAME), "kid": how much it is a child's voice (child())}. A longer piece of the same turn takes the shorter one's place,
+        wherever that one is in the talk (Dec 25: only the LAST entry was replaced. The tablet sends the pieces that wait newest first, so the end of an older sentence came after a newer turn: that turn was
+        two turns of its voice then, «n» said 2 of one, and her eyes' word for it met the short piece and taught nothing)"""
         now = s.clock() if now is None else now; turn = str(turn)[:24]
         with s.lock:
             t = s.talks.setdefault(str(talk)[:24], [])
-            if turn and t and t[-1][3] == turn: s.n[t.pop()[4]] -= 1; s.n["heard"] -= 1
+            i = next((i for i in range(len(t) - 1, -1, -1) if turn and t[i][3] == turn), -1)
+            if i >= 0: s.n[t.pop(i)[4]] -= 1; s.n["heard"] -= 1
             g0 = s.guest(); guest = s.guest(prior, guest)   # (who of the house has no voice yet is «nobody she knows» too)
             s.n["heard"] += 1; one = s.score(vec, sec, prior, guest); l = [(vec, sec)]; m = vec
             for t0, v, q, *_ in reversed(t):   # back from the last one: whoever sounds the same is the same

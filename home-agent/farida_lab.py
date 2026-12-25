@@ -27,7 +27,7 @@ def _old(l, now):
 
 
 def heard(talk, turn, vec, sec, hz, res, near=(), strange=False, now=None):
-    """one turn the house was asked about; res = what farida_voice.told() said of it (a longer piece of the same turn takes the shorter one's place)"""
+    """one turn the house was asked about; res = what farida_voice.told() said of it (a longer piece of the same turn takes the shorter one's place, wherever that one is among the last ones: Dec 25, as told())"""
     now = time.time() if now is None else now
     first = lambda k: (list((res.get(k) or [[None, 0]])[0]) + [0])[:2]
     r = {"t": round(now, 1), "talk": str(talk)[:24], "turn": str(turn)[:24], "sec": round(float(sec), 2), "hz": int(hz or 0), "kid": res.get("kid", 0),
@@ -35,7 +35,8 @@ def heard(talk, turn, vec, sec, hz, res, near=(), strange=False, now=None):
          "g": res.get("g", 1), "jg": res.get("jg", 1), "z": res.get("z", 0), "eyes": "", "got": "", "v": list(vec)}
     with _lock:
         t = _L["turns"]
-        if r["turn"] and t and t[-1]["talk"] == r["talk"] and t[-1]["turn"] == r["turn"]: t.pop()
+        i = next((i for i in range(len(t) - 1, max(-1, len(t) - 13), -1) if r["turn"] and t[i]["talk"] == r["talk"] and t[i]["turn"] == r["turn"]), -1)
+        if i >= 0: t.pop(i)
         t.append(r); del t[:-KEEP]; _old(t, now); _L["dirty"] = True
 
 

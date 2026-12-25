@@ -16,6 +16,11 @@ class World:
 
 
 class Lab(unittest.TestCase):
+    def test_the_end_of_an_older_sentence_takes_its_first_breath_s_place(self):
+        """Dec 25: the tablet sends what waits newest first: a turn's longer piece that comes after a newer turn is still that turn, once"""
+        w = World(); w.turn("a", "t", "1", sec=.7); w.turn("b", "t", "2"); w.turn("b", "t", "3"); w.turn("a", "t", "1", sec=2.4)
+        self.assertEqual(L.report(now=w.t)["turns"], 3); w.turn("a", "u", "1"); self.assertEqual(L.report(now=w.t)["turns"], 4, "another talk's turn of the same number is another turn")
+
     def test_what_a_turn_leaves(self):
         w = World(); w.turn("a", "t", "1", sec=1.0); w.turn("a", "t", "1", sec=2.5, near=["id-a"]); w.turn("b", "t", "2", near=["id-a", "id-b"]); w.turn("b", "u", "1", res={})
         r = L.report(now=w.t); self.assertEqual((r["turns"], r["talks"], r["near"], r["eyes"]), (3, 2, {"0": 1, "1": 1, "2": 1}, 0), "a longer piece of the same turn takes the shorter one's place")
