@@ -64,6 +64,9 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
 - The reading game is played his way (he said Dec 25, AGREEMENTS 24.81): she asks and waits for the answer; ten varied right answers one after another = a star, one mistake = the ten from the start; what
   was answered right goes to the end of the line, what was missed comes back till it is learnt; NO hints of any kind («اهم حاجه متديهاش hints»); a minute at most a question, with a round clock that
   empties; all of it on her own face, with her eyes, moves and sounds. A change to it keeps `farida/tests/read_test.js` green, and each rule there pinned by a check that fails without it.
+- She asks for a voice herself (build 104, AGREEMENTS 24.82; built on his rules, the design is mine): only in a talk he opened, once a day for each one, never with an order or in the minute after one; it
+  counts as asked only when her own answer said it; a no (a child's too) ends it without a word; a child learns by «قولي ورايا»; she never says a voice is learnt that the house doesn't have; a lesson's
+  turn needs a face compared while he spoke (sisters). A change to it keeps the «build 104» tests of `farida/tests/engine_test.js` and `farida/tests/voices_test.js` green.
 - Fable is the advisor (he said Dec 23 «use fable as advisor»): before a hard or risky change ships, a read-only agent on Fable reads it and says what is
   wrong or missing; check its points in the code, then do them.
 - Look: what he sends as a reference (the Etisalat video) is for the menu moves and page transitions; the colours

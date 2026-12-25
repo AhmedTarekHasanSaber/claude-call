@@ -451,7 +451,11 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     // Dec 22 (he said «خليها باستمرار تلقط صور للي بيعدي … و لو شافت وشوش جديده تعملهم شخصيات»): someone who only walks
     // past (1.5 s, no police act yet) is kept unnamed when they go, quietly (no flash), with the picture taken while here
     await leave(p4); await p4.evaluate(() => { window.__fl = 0; });
-    await hold(p4, [[8123, 400]], 1800); await leave(p4); await p4.waitForTimeout(300);
+    await hold(p4, [[8123, 400]], 1800);
+    // (the third review: the time of a compare was written into `t.shot` for a while, so this picture was never taken and the one kept was cut from the frame after he had left)
+    const sh = await p4.evaluate(() => Faces.S.tracks.map((t) => [!t.pid, !!(t.shot && typeof t.shot === 'object' && t.shot.icon && t.shot.img), typeof t.cmpAt]));
+    check(sh.length === 1 && sh[0][0] && sh[0][1] && sh[0][2] === 'number', 'Dec 22: the passer-by\'s picture and icon are taken while he is here: ' + JSON.stringify(sh));
+    await leave(p4); await p4.waitForTimeout(300);
     const ps = await p4.evaluate(() => { const u = Faces.people.filter((p) => p.unk); return { n: u.length, pas: Faces.status().pas, fl: window.__fl, icon: !!(u[u.length - 1] || {}).icon, pol: !!Faces.S.police }; });
     check(ps.n === 2 && ps.pas === 1 && ps.fl === 0 && ps.icon, 'Dec 22: a passer-by is kept unnamed, quietly, with an icon: ' + JSON.stringify(ps));
     await hold(p4, [[8123, 400]], 900); await leave(p4);
@@ -532,7 +536,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
       Face.react('knock'); await new Promise((r) => setTimeout(r, 400)); return { a, b, c: Face.expression, n: Face.counts }; });
     check(['love', 'pleased', 'shy'].includes(tc.a) && tc.b === 'giggle' && tc.c === 'squint' && tc.n.head === 1 && tc.n.tickle === 1 && tc.n.knock === 1, '9: head / tickle / knock: ' + JSON.stringify(tc));
     // Dec 25 (the voices' review): a named face keeps what its last compared look scored for its name (`sc`) beside its best under that name (`top`): voices.js trusts a face for a voice by both
-    const nt = await p9.evaluate(() => { const t = Date.now() + 60000, f = () => [Object.assign(box(200), { emb: faceOf(31) })]; Faces.process(f(), t); Faces.process(f(), t + 400); return Faces.S.tracks.map((x) => [!!x.pid, x.sc, x.top, x.best, typeof x.shot]); });
+    const nt = await p9.evaluate(() => { const t = Date.now() + 60000, f = () => [Object.assign(box(200), { emb: faceOf(31) })]; Faces.process(f(), t); Faces.process(f(), t + 400); return Faces.S.tracks.map((x) => [!!x.pid, x.sc, x.top, x.best, typeof x.cmpAt]); });
     check(nt.length === 1 && nt[0][0] && typeof nt[0][1] === 'number' && nt[0][1] >= .42 && nt[0][2] >= nt[0][1] && nt[0][3] >= nt[0][1] && nt[0][4] === 'number', '9: a named face keeps its last look\'s score and its best under this name: ' + JSON.stringify(nt));
     fails.push(...e9); await p9.close();
   }

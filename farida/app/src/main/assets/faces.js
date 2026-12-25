@@ -517,7 +517,7 @@
     }
   }
   function identify(t, emb, now) {
-    t.embAt = now; t.shot = S.shotAt || now; S.embeds++; const was0 = t.pid;   // (shot: when the picture it was compared from was taken: voices.js, a lesson's turn)
+    t.embAt = now; t.cmpAt = S.shotAt || now; S.embeds++; const was0 = t.pid;   // (cmpAt: when the picture it was compared from was taken: voices.js, a lesson's turn. Never `t.shot`: that is the passer-by's kept picture, three lines down)
     if (t.clear) { t.embs.push(emb); if (t.embs.length > 6) t.embs.shift(); }
     // Dec 22: a face nobody she knows: its picture and icon taken now, while it is here (a passer-by is kept when gone)
     if (t.clear && !t.pid && !t.snapped && !t.shot && t.embs.length >= 2 && (t.top || -1) < .3) { t.shot = { img: picOf(t), icon: iconOf(t) }; }

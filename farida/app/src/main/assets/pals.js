@@ -211,8 +211,8 @@
   /** a child of the house in front of her now? (fx.js: her own little moves) */
   const near = (ms) => { const t = now(); return Object.keys(S.kids).some((i) => t - S.kids[i].seen < ms && kidOf(i)); };
   /** a child who is hurt or sad, or wants to go: no funny shape now (talk.js kidShape) */
-  const calm = (txt) => { const t = norm(txt); return HURT.test(t) || NO.test(t); };
-  W.FaridaPals = { S, THEMES, LINES, calm, friend, line, agreed, unfinished, mine, near, hb, passes, held, seen, closed, passed, callNow, textOf, cfg: CFG, reload: load };
+  const calm = (txt) => { const t = norm(txt); return HURT.test(t) || NO.test(t); }, hurt = (txt) => HURT.test(norm(txt));   // (hurt: what hurts only, without the no's: a long sentence with «بعدين» in it is no «leave me», talk.js hurts())
+  W.FaridaPals = { S, THEMES, LINES, calm, hurt, friend, line, agreed, unfinished, mine, near, hb, passes, held, seen, closed, passed, callNow, textOf, cfg: CFG, reload: load };
   if (!P || P.stub) return;
   load();
   P.on("seen", seen); P.on("close", closed); P.on("passed", passed);
