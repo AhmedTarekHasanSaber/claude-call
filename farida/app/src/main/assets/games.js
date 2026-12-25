@@ -525,9 +525,11 @@
     if (!G || !X.talk) return; if (!X.talk.open()) return end("the talk is over"); if (X.talk.doubt && X.talk.doubt()) return;
     // a new star or X from his phone comes up over whatever is on, a game too (board.js arrive, build 102: «لو اي حاجه شغاله على التابلت المفروض تقف واللوحه دي تطلع … وبعدين ترجع تاني»): the game
     // stands still under its board (it doesn't end as «another screen»; nothing is asked, no hint, no clock) and goes on when her face is back: that time is nobody's. Not under the board of the
-    // game's own star (away), and two minutes at the most. A game with a clock of its own is told (held: game-read.js)
-    { const B = W.FaridaBoard, U = W.FaridaUI, t = now(), g = GAMES[G.id], star = !!(B && B.arriving) && !(g.away && g.away()) && !(G.star0 && t - G.star0 > 120000);
-      if (star || (G.star0 && U && U.mode === "board" && t - (G.starAt || 0) < 4000)) { if (!G.star0) { G.star0 = t; if (g.held) try { g.held(true); } catch (e) { oops("held", e); } } if (star) G.starAt = t; return; }
+    // game's own star (away), and two minutes at the most for one arrival (starMax: then the game goes on, or ends if the board is still up; the same arrival never holds it a second time).
+    // A game with a clock of its own is told (held: game-read.js)
+    { const B = W.FaridaBoard, U = W.FaridaUI, t = now(), g = GAMES[G.id], on = !!(B && B.arriving); if (!on) G.starMax = 0; else if (G.star0 && t - G.star0 > 120000) G.starMax = 1;
+      const star = on && !G.starMax && !(g.away && g.away());
+      if (star || (G.star0 && !G.starMax && U && U.mode === "board" && t - (G.starAt || 0) < 4000)) { if (!G.star0) { G.star0 = t; if (g.held) try { g.held(true); } catch (e) { oops("held", e); } } if (star) G.starAt = t; return; }
       if (G.star0) { const d = t - G.star0; G.star0 = G.starAt = 0; G.at += d; if (G.good) G.good = t; if (G.cue) G.cue.from += d; if (G.runAt) G.runAt += d; if (g.held) try { g.held(false); } catch (e) { oops("held", e); } draw(); } }
     const V = W.FaridaGameView; if (G.hid) draw(); if (W.FaridaUI && W.FaridaUI.mode && W.FaridaUI.mode !== "face" && !(GAMES[G.id].away && GAMES[G.id].away())) return end("another screen");   // (a star won: its board stands over the game for a moment)
     const q0 = X.talk.quiet ? X.talk.quiet() : 0; if (V && V.ear) V.ear(q0 > 0 && !G.run && !G.cue);
