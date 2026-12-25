@@ -415,10 +415,10 @@
         if (r.r === "right" && !touchy && whole) { yes("voice"); return "yes"; }
         if (K.out(t) && r.r !== "right") { if (!whole) return "wait"; if (toHer || near) cut(); return null; }   // «مع السلامة»، «وقعت»، «كفاية»، «لعبة تانية»: leaving costs nothing
         // (a right word counts once she has said all she had to say: «ماما» is the card's word, «ماما عايزة أشرب» is a talk: the review of build 102. And the pen writes a letter as it hears it
-        // and then sometimes makes another word of it, «تي» → «e g g»: what it heard first counts then; not when it only went on with more words)
+        // and then sometimes makes another word of it, «تي» → «e g g»: what it heard first counts then; not when its first words are still there with more around them)
         if (!whole) { if (!touchy && (r.r === "right" || (!t.trim().split(" ").every((x) => SMALL.test(x)) && judge(named(q, c), txt, true).r === "right"))) { q.part = c.id; q.partT = t.trim(); } return "wait"; }
         if (touchy && near && /^(?:right|unsure|mixed|clear)$/.test(r.r)) q.spoke = now();   // (three cards, for her ears are no use now: what is said over them is no answer, and no silence either)
-        const first = q.over, part = q.part === c.id && !(t.trim() + " ").startsWith((q.partT || "") + " "); q.over = 0; q.part = ""; if (r.r === "right" || (part && !touchy && /^(?:clear|mixed|unsure)$/.test(r.r))) { if (touchy) return "pass"; yes("voice"); return "yes"; }
+        const first = q.over, part = q.part === c.id && !(" " + t.trim() + " ").includes(" " + (q.partT || "") + " "); q.over = 0; q.part = ""; if (r.r === "right" || (part && !touchy && /^(?:clear|mixed|unsure)$/.test(r.r))) { if (touchy) return "pass"; yes("voice"); return "yes"; }
         if (ordered(txt)) return null;   // a grown-up's «اقفلي النور» in the middle of a question is the house's, not an answer nobody heard well
         if (wish(txt)) return null;   // («نلعب أرقام» in the middle of a question asks for another round of it: two words of it got a «ماسمعتش كويس»)
         if (r.r === "talk") return wish(txt) || toHer || n > 3 ? null : "pass";
