@@ -61,3 +61,42 @@ class Board(unittest.TestCase):
 
 
 if __name__ == "__main__": unittest.main()
+
+
+class OtherPhone(unittest.TestCase):
+    """Dec 25: his wife's phone changes the board like his, with its own key let in by a code from his page"""
+    def setUp(self):
+        self.d = tempfile.mkdtemp(); B.PATH = os.path.join(self.d, "b.json"); B.KEYS = os.path.join(self.d, "k.json"); B._mem["s"] = None; B._code.update(c="", at=0, tries=0)
+        self.key = "ab" * 16
+
+    def test_code_pairs_once_and_ops_follow(self):
+        self.assertFalse(B.key_ok(self.key))
+        with self.assertRaises(ValueError): B.pair("123456", self.key)          # no code asked yet
+        c = B.pair_code()
+        with self.assertRaises(ValueError): B.pair(c, "nothex")
+        self.assertTrue(B.pair(c, self.key)); self.assertTrue(B.key_ok(self.key))
+        self.assertEqual(oct(os.stat(B.KEYS).st_mode & 0o777), "0o600")
+        self.assertNotIn(self.key, open(B.KEYS).read())                          # its hash only
+        with self.assertRaises(ValueError): B.pair(c, "cd" * 16)                 # a code lets one phone in
+        v = B.other({"op": "farida_board_add", "k": "star", "why": "ساعدت"})["farida_board"]; self.assertEqual(v["star"], 1)
+        for op in ("farida_board_code", "farida_board_unpair", "net", ""):      # never his own ops
+            with self.assertRaises(ValueError): B.other({"op": op})
+        self.assertEqual(B.phone({"op": "farida_board"})["farida_board_phones"], 1)
+        B.phone({"op": "farida_board_unpair"}); self.assertFalse(B.key_ok(self.key))
+
+    def test_tries_and_time(self):
+        c = B.pair_code(now=1000)
+        with self.assertRaises(ValueError): B.pair(c, self.key, now=1000 + B.CODE_S + 1)
+        c = B.pair_code()
+        with self.assertRaises(ValueError): B.pair("٤٨٢٩١٣x", self.key)       # other digits: a wrong try, never a crash
+        self.assertEqual(B._code["tries"], 1); c = B.pair_code(); bad = "%06d" % ((int(c) + 1) % 1000000)
+        for _ in range(B.CODE_TRIES):
+            with self.assertRaises(ValueError): B.pair(bad, self.key)
+        with self.assertRaises(ValueError): B.pair(c, self.key)                  # burnt after five wrong ones
+        self.assertFalse(B.key_ok(self.key))
+
+    def test_agent_routes(self):
+        src = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
+        self.assertIn('if p == "/board/pair":\n        if _via_of(ip) != "lan"', src)                    # the code from the home Wi-Fi only
+        self.assertIn('if not outside and self.path.split("?")[0] in ("/board/pair", "/board/op")', src)   # never the outside door
+        self.assertIn("farida_board.other(", src)

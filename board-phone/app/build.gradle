@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' }
+
+// «لوحة النجوم» alone, for another phone of the house (Dec 25, he said: «اعملي apk منفصل لموبايل تاني مختلف بتاع زوجتي … عباره عن اللوحه دي فقط
+// عشان تعرف تتحكم فنجوم و اكس … زيي بالظبط»). A WebView over assets/index.html; its own random key, let in by a code from his phone (farida_board.py).
+// Built with the phone app's gradle: ../android/gradlew -p board-phone assembleRelease -PversionCode=N
+def vc = (project.findProperty('versionCode') ?: '1') as Integer
+def ks = System.getenv('CC_KEYSTORE')
+
+android {
+    namespace 'com.claudecall.board'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.claudecall.board'
+        minSdk 24
+        targetSdk 34
+        versionCode vc
+        versionName "1.${vc}"
+    }
+    signingConfigs {
+        release {
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('CC_KEYSTORE_PASS')
+                keyAlias 'claudecall'
+                keyPassword System.getenv('CC_KEYSTORE_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    lint { checkReleaseBuilds false; abortOnError false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

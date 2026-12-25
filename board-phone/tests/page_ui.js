@@ -1,0 +1,65 @@
+// The stars board app's page (Dec 25: his wife's phone, the board only): pairing with his code, then the same board as his page.
+// A fake window.Nas answers like the NAS's /board/* routes. Run: node board-phone/tests/page_ui.js  → «no errors»
+const { chromium } = require('playwright');
+const path = require('path');
+(async () => {
+  const errs = [], b = await chromium.launch(), p = await b.newPage({ viewport: { width: 400, height: 860 } });
+  p.on('pageerror', (e) => errs.push(e.message));
+  await p.addInitScript(() => {
+    const B = { name: 'Kid', ver: 1, star: 1, x: 0, last: null, items: [{ id: 'i1', k: 'star', why: 'رتبت لعبها', at: Date.now() / 1000 - 3600 }] };
+    const S = window.__S = { paired: false, code: '482913', ops: [], deny: false };
+    const out = () => JSON.parse(JSON.stringify(B));
+    window.Nas = {
+      version: () => 1, paired: () => S.paired, setPaired: (v) => { S.paired = v; },
+      req(id, method, path, body) {
+        const o = body ? JSON.parse(body) : {}; let code = 200, r;
+        if (path === '/board/pair') { if (o.key) code = 400; else if (o.code === S.code) { S.paired = true; r = { ok: true, farida_board: out() }; } else { code = 403; r = { error: 'الكود غلط' }; } }
+        else if (path === '/board/op') {
+          if (S.deny) { code = 403; r = { error: 'not paired' }; }
+          else {
+            S.ops.push(o);
+            if (o.op === 'farida_board_add') B.items.push({ id: 'n' + B.items.length, k: o.k, why: o.why, at: Date.now() / 1000 });
+            if (o.op === 'farida_board_del') B.items = B.items.filter((x) => x.id !== o.iid);
+            if (o.op === 'farida_board_name') B.name = o.name;
+            B.star = B.items.filter((x) => x.k === 'star').length; B.x = B.items.filter((x) => x.k === 'x').length; B.ver++;
+            r = { farida_board: out(), result: o.op === 'farida_board' ? '' : '✓ تمام' };
+          }
+        }
+        setTimeout(() => window.__nas(id, code, JSON.stringify(r || {}), 'lan'), 60);
+      },
+    };
+  });
+  await p.goto('file://' + path.join(__dirname, '../app/src/main/assets/index.html'));
+  const vis = (s) => p.$eval(s, (e) => !e.hidden);
+  if (!(await vis('#pair')) || (await vis('#board'))) errs.push('first: the pairing screen');
+  await p.fill('#code', '111111'); await p.click('#pairgo'); await p.waitForTimeout(300);
+  if (!/غلط/.test(await p.textContent('#pairst'))) errs.push('a wrong code says so');
+  await p.fill('#code', '٤٨٢٩١٣'); if ((await p.inputValue('#code')) !== '482913') errs.push('Arabic digits become the code: ' + await p.inputValue('#code'));
+  await p.click('#pairgo'); await p.waitForTimeout(400);
+  if (!(await vis('#board'))) errs.push('paired: the board shows');
+  if (!(await p.evaluate(() => __S.paired))) errs.push('paired is kept');
+  if (!/١/.test(await p.textContent('#tot'))) errs.push('totals');
+  await p.click('#star'); await p.waitForTimeout(200);
+  if (await p.evaluate(() => __S.ops.some((o) => o.op === 'farida_board_add'))) errs.push('a star without a reason went');
+  await p.fill('#why', 'ساعدت ماما'); await p.click('#star'); await p.waitForTimeout(400);
+  await p.fill('#why', 'زعقت'); await p.click('#x'); await p.waitForTimeout(400);
+  const ops = await p.evaluate(() => __S.ops);
+  if (!ops.some((o) => o.op === 'farida_board_add' && o.k === 'star' && o.why === 'ساعدت ماما')) errs.push('the star went');
+  if (!ops.some((o) => o.op === 'farida_board_add' && o.k === 'x' && o.why === 'زعقت')) errs.push('the X went');
+  if ((await p.$$('#list .row')).length !== 3) errs.push('3 rows');
+  if (!(await p.$$eval('#recent .chip', (c) => c.map((x) => x.textContent))).includes('زعقت')) errs.push('recent reasons');
+  await p.screenshot({ path: require('os').tmpdir() + '/cc-board-phone.png' });
+  await p.click('.del'); await p.waitForTimeout(400);
+  if ((await p.$$('#list .row')).length !== 2) errs.push('delete');
+  if (!(await vis('#undo'))) errs.push('undo shows'); await p.click('#undo button'); await p.waitForTimeout(400);
+  if ((await p.$$('#list .row')).length !== 3) errs.push('undo brings it back');
+  await p.fill('#name', 'Kid2'); await p.dispatchEvent('#name', 'change'); await p.waitForTimeout(300);
+  if (!(await p.evaluate(() => __S.ops.some((o) => o.op === 'farida_board_name' && o.name === 'Kid2')))) errs.push('the name went');
+  p.once('dialog', (d) => d.accept()); await p.click('#clear'); await p.waitForTimeout(900);
+  if (!(await p.evaluate(() => __S.ops.some((o) => o.op === 'farida_board_clear')))) errs.push('clear went: ' + JSON.stringify(await p.evaluate(() => __S.ops.slice(-2))));
+  await p.evaluate(() => { __S.deny = true; onResume(); }); await p.waitForTimeout(400);
+  if (!(await vis('#pair')) || !/اتفصل/.test(await p.textContent('#pairst'))) errs.push('unlinked on the NAS: back to pairing, in words');
+  if (await p.evaluate(() => __S.paired)) errs.push('unlinked: paired forgotten');
+  await b.close();
+  console.log(errs.length ? 'FAILS:\n' + errs.join('\n') : 'no errors'); process.exit(errs.length ? 1 : 0);
+})();

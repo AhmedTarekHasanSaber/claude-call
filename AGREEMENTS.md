@@ -3070,6 +3070,13 @@ He said (by voice): «عايزك تعملي لي board على التابلت ب�
   week's list (newest first) with delete; the name on the board; «فضّي اللوحة دلوقتي». Test: `web/tests/board_ui.js`.
 - Privacy: the child's name and the reasons are only on the NAS, his phone and the tablet's memory (the tablet keeps ids only); never git,
   never a log or a -diag line (`house farida board` = counts only).
+- ANOTHER PHONE CHANGES IT LIKE HIS (Dec 25, he said «اعملي apk منفصل لموبايل تاني مختلف بتاع زوجتي … عباره عن اللوحه دي فقط عشان تعرف تتحكم فنجوم و اكس … زيي
+  بالظبط»; his word overrides «one app» for this): the app «لوحة النجوم» (`board-phone/`, com.claudecall.board, dist/board.apk + dist/board-version.json, the
+  same signing key; it updates itself through Android's own «تحديث» screen when a higher versionCode is in dist). It holds the board page alone, the same ops
+  as his (`farida_board.other` = `PHONE_OPS`), never the house's secret: its own random key, let in by a 6-digit code from HIS board page («اربط موبايل
+  تاني»: 10 min, 5 tries, typed in her app on the home Wi-Fi; the NAS keeps the keys' sha256, mode 600; «افصل الموبايلات التانية» lets them all out).
+  Routes `/board/v.json`, `/board/pair`, `/board/op` on the LAN door only (home Wi-Fi / Tailscale, never the outside door); its key goes to /board/ alone;
+  a change is never sent twice. Diag lines: counts only. Tests: `test_farida_board.py` OtherPhone, `board-phone/tests/page_ui.js`, `web/tests/board_ui.js`.
 
 ## Breakthroughs (things that took long to find; don't search again)
 - A Farida page test that depends on the time of day must set `FaridaPlug.clock`: the real clock can fall inside a

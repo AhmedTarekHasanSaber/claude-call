@@ -156,14 +156,91 @@ def clear(now=None):
 def phone(req):
     """his phone's ops: farida_board (read) · _add {k, why} · _del {iid} · _edit {iid, why} · _name {name} · _clear -> {"farida_board": view, "result"}"""
     op = str(req.get("op") or "")
-    if op == "farida_board": return {"farida_board": get()}
+    if op == "farida_board": return {"farida_board": get(), "farida_board_phones": len(_keys())}
     if op == "farida_board_add":
         v = add(req.get("k"), req.get("why")); return {"farida_board": v, "result": "✓ " + ("النجمة" if req.get("k") == "star" else "الـ X") + " وصلت لفريدة"}
     if op == "farida_board_del": return {"farida_board": delete(req.get("iid")), "result": "✓ اتشالت"}
     if op == "farida_board_edit": return {"farida_board": edit(req.get("iid"), req.get("why")), "result": "✓ السبب اتغير"}
     if op == "farida_board_name": return {"farida_board": set_name(req.get("name")), "result": "✓ الاسم اتغير"}
     if op == "farida_board_clear": return {"farida_board": clear(), "result": "✓ اللوحة فضيت"}
+    if op == "farida_board_code": return {"farida_board": get(), "farida_board_code": pair_code(), "farida_board_phones": len(_keys()), "result": ""}   # his phone only (agent.py)
+    if op == "farida_board_unpair": unpair_all(); return {"farida_board": get(), "farida_board_phones": 0, "result": "✓ الموبايلات التانية اتفصلت"}
     raise ValueError("no")
+
+
+# ---- another phone that changes the board like his (Dec 25, he said: «اعملي apk منفصل لموبايل تاني مختلف بتاع زوجتي … عباره عن اللوحه دي فقط عشان تعرف
+#      تتحكم فنجوم و اكس … زيي بالظبط»). Its app has its own random key, never the house's secret: it reaches the board alone (/board/*). He lets a phone in
+#      with a code from his own board page (6 digits, 10 min, 5 tries, typed in her app on the home Wi-Fi); the keys' hashes only are kept (mode 600, written
+#      when a phone is let in or out: a few times ever); «افصل الموبايلات التانية» on his page lets them all out.
+KEYS = os.environ.get("FARIDA_BOARD_KEYS", "/data/farida_board_keys.json")
+CODE_S, CODE_TRIES, MAX_PHONES = 600, 5, 4
+_code = {"c": "", "at": 0, "tries": 0}
+PHONE_OPS = ("farida_board", "farida_board_add", "farida_board_del", "farida_board_edit", "farida_board_name", "farida_board_clear")
+
+
+def _keys():
+    try:
+        with open(KEYS, encoding="utf-8") as f: d = json.load(f)
+    except (OSError, ValueError): d = {}
+    return d.get("phones", []) if isinstance(d, dict) and isinstance(d.get("phones"), list) else []
+
+
+def _keys_save(l):
+    tmp = KEYS + ".tmp"
+    os.makedirs(os.path.dirname(KEYS) or ".", exist_ok=True)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f: json.dump({"phones": l}, f)
+    os.replace(tmp, KEYS)
+
+
+def _hash(key):
+    import hashlib
+    return hashlib.sha256(str(key).encode()).hexdigest()
+
+
+def pair_code(now=None):
+    """his page: a new code for one more phone (the old one stops)"""
+    import secrets
+    now = time.time() if now is None else now
+    with _lock: _code.update(c="%06d" % secrets.randbelow(1000000), at=now, tries=0)
+    return _code["c"]
+
+
+def pair(code, key, now=None):
+    """her app, on the home Wi-Fi: the code he showed + its own key -> True (let in) | raises ValueError (why, in words)"""
+    import hmac
+    now = time.time() if now is None else now
+    key = str(key or "")
+    if not re.fullmatch(r"[0-9a-f]{32,128}", key): raise ValueError("المفتاح مش سليم")
+    with _lock:
+        c = _code["c"]
+        if not c or now - _code["at"] > CODE_S: raise ValueError("الكود خلص: اطلب كود جديد من موبايل طارق")
+        if _code["tries"] >= CODE_TRIES: _code["c"] = ""; raise ValueError("محاولات كتير: اطلب كود جديد")
+        if not hmac.compare_digest(c.encode(), re.sub(r"[^0-9]", "", str(code or "")).encode()): _code["tries"] += 1; raise ValueError("الكود غلط")
+        l = [x for x in _keys() if x.get("h") != _hash(key)][-(MAX_PHONES - 1):]
+        l.append({"h": _hash(key), "at": int(now)})
+        try: _keys_save(l)
+        except OSError: raise ValueError("الـ NAS ماقدرش يحفظ: جرّب تاني")
+        _code["c"] = ""
+    return True
+
+
+def key_ok(key):
+    import hmac
+    key = str(key or "")
+    if not re.fullmatch(r"[0-9a-f]{32,128}", key): return False
+    h = _hash(key)
+    return any(hmac.compare_digest(str(x.get("h", "")), h) for x in _keys())
+
+
+def unpair_all():
+    with _lock: _keys_save([]); _code["c"] = ""
+
+
+def other(req):
+    """an op from another phone's app (key already checked): the same as his, the board's own ops only"""
+    if str(req.get("op") or "") not in PHONE_OPS: raise ValueError("no")
+    return phone(req)
 
 
 def counts():

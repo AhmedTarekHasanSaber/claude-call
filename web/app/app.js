@@ -3280,7 +3280,7 @@
     async nameTake(sid, i, ulaw) { const b = await this.lan({ op: "farida_name", act: "take", sid, i, ulaw }, this.PPL_OFF); return [b.take || {}, b.farida_name || {}]; },
     // build 85 (24.63, meeting mode): her meetings, written at home; the home Wi-Fi / Tailscale only (never ntfy: what was said stays home)
     // Dec 24: the stars board on her tablet (farida_board.py): only this phone changes it; the name and reasons stay in the house (never ntfy)
-    async board(o) { const b = await this.lan(Object.assign({ op: "farida_board" }, o || {}), this.PPL_OFF); return [b.result || "", b.farida_board || null]; },
+    async board(o) { const b = await this.lan(Object.assign({ op: "farida_board" }, o || {}), this.PPL_OFF); this.boardMore = b; return [b.result || "", b.farida_board || null]; },
     // the count he sees under «لوحة النجوم» (no name, no reason), whoever changed it
     boardSeen(v) {
       if (!v) return; const AR = (n) => String(+n || 0).replace(/\d/g, (c) => "٠١٢٣٤٥٦٧٨٩"[+c]);
@@ -3852,6 +3852,9 @@
         <div class="fbundo" id="fbundo" hidden><span></span><button class="chip">رجّعها</button></div>
         <div class="sec">الأسبوع ده</div><div class="card fcard" id="fbl"></div>
         <div class="card fcard"><div class="row"><div class="ri"><b>اسمها على اللوحة</b><input id="fbname" maxlength="20" dir="auto" placeholder="الاسم اللي فريدة تعرفها بيه"></div></div></div>
+        <div class="sec">موبايل تاني يتحكم فيها</div><div class="card fcard"><div class="row"><div class="ri"><b>تطبيق «لوحة النجوم»</b><small class="wrap" id="fbphst">موبايل تاني (زي موبايل مراتك) يدّي نجوم وX زيك بالظبط: نزّل عليه التطبيق، ودوس هنا تطلع كود تكتبه فيه</small>
+          <b class="fbcode" id="fbcode" hidden></b></div></div>
+          <div class="chips"><button class="chip" id="fbpair">اربط موبايل تاني</button><button class="chip" id="fbunpair" hidden>افصل الموبايلات التانية</button></div></div>
         <div class="fqa"><div class="chips"><button class="chip" id="fbclear">فضّي اللوحة دلوقتي</button></div></div></div></div>`;
       document.body.appendChild(m);
       const $ = (id) => m.querySelector("#" + id);
@@ -3879,6 +3882,10 @@
         $("fbrecent").innerHTML = rec.map((r) => `<button class="chip" data-noi18n>${esc(r)}</button>`).join("");
         m.querySelectorAll("#fbrecent .chip").forEach((c) => { c.onclick = () => { $("fbwhy").value = c.textContent; $("fbwhy").focus(); }; });
         FaridaTab.boardSeen(v);
+        const np = +((FaridaTab.boardMore || {}).farida_board_phones) || 0;   // Dec 25: phones he let in (her app), a count only
+        if (np > (boardOpen.np || 0) && !$("fbcode").hidden) { $("fbcode").hidden = true; clearTimeout(boardOpen.ct); }   // the code was used: it goes
+        boardOpen.np = np; $("fbunpair").hidden = !np;
+        if ($("fbcode").hidden) $("fbphst").textContent = np ? tr(np === 1 ? "فيه موبايل تاني متربط" : "فيه موبايلات تانية متربطة") + ": " + AR(np) : tr("موبايل تاني (زي موبايل مراتك) يدّي نجوم وX زيك بالظبط: نزّل عليه التطبيق، ودوس هنا تطلع كود تكتبه فيه");
       };
       const undoShow = (it) => {
         const u = $("fbundo"); u.hidden = false;
@@ -3903,6 +3910,16 @@
       $("fbstar").onclick = () => add("star"); $("fbx").onclick = () => add("x");
       $("fbname").onchange = () => run({ op: "farida_board_name", name: $("fbname").value.trim() });
       $("fbclear").onclick = () => { if (confirm(tr("اللوحة هتفضى خالص دلوقتي. أكمّل؟"))) run({ op: "farida_board_clear" }); };
+      // Dec 25 (he asked «اعملي apk منفصل لموبايل تاني … بتاع زوجتي … عشان تعرف تتحكم فنجوم و اكس … زيي بالظبط»): a code for one more phone, 10 min
+      $("fbpair").onclick = async () => {
+        if (await run({ op: "farida_board_code" })) {
+          const c = String((FaridaTab.boardMore || {}).farida_board_code || ""); if (!/^\d{6}$/.test(c)) return;
+          $("fbcode").hidden = false; $("fbcode").textContent = c.replace(/(\d{3})(\d{3})/, "$1 $2");
+          $("fbphst").textContent = tr("اكتب الكود ده في تطبيق «لوحة النجوم» على الموبايل التاني وهو على واي فاي البيت. بيخلص بعد ١٠ دقايق");
+          clearTimeout(boardOpen.ct); boardOpen.ct = setTimeout(() => { $("fbcode").hidden = true; run({}); }, 600000);
+        }
+      };
+      $("fbunpair").onclick = () => { if (confirm(tr("الموبايلات التانية مش هتقدر تغيّر اللوحة تاني إلا بكود جديد. أكمّل؟"))) run({ op: "farida_board_unpair" }); };
       await run({});
     };
     const meetsOpen = async () => {

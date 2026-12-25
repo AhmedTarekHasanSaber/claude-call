@@ -16,14 +16,16 @@ async function run(b, mode) {
   const errs = [], lan = [], posted = [], cmds = [];
   const ICON1 = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCABgAGADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDVoooriO8KKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD//2Q==';   // build 23: a person's face icon (a plain test picture)
   let board = { name: 'Kid', ver: 1, star: 1, x: 0, reset: Date.now() / 1000 + 86400, last: null, items: [{ id: 'i1', k: 'star', why: 'رتبت لعبها', at: Date.now() / 1000 - 3600 }] };
-  const done = {};
+  const done = {}; let phones = 0;
   const boardOp = (o, id) => {
     if (done[id]) return done[id];
     if (o.op === 'farida_board_add') { board.items.push({ id: 'n' + board.items.length, k: o.k, why: o.why, at: Date.now() / 1000 }); }
     if (o.op === 'farida_board_del') board.items = board.items.filter((x) => x.id !== o.iid);
     if (o.op === 'farida_board_name') board.name = o.name;
     board.star = board.items.filter((x) => x.k === 'star').length; board.x = board.items.filter((x) => x.k === 'x').length; board.ver++;
-    return (done[id] = { farida_board: JSON.parse(JSON.stringify(board)), result: o.op === 'farida_board' ? '' : '✓ تمام' });
+    if (o.op === 'farida_board_code') phones = 1;   // Dec 25: her phone let in by the code (the fake lets it in at once)
+    if (o.op === 'farida_board_unpair') phones = 0;
+    return (done[id] = Object.assign({ farida_board: JSON.parse(JSON.stringify(board)), farida_board_phones: phones, result: o.op === 'farida_board' || o.op === 'farida_board_code' ? '' : '✓ تمام' }, o.op === 'farida_board_code' ? { farida_board_code: '482913' } : {}));
   };
   let people = [{ id: 'p1', icon: ICON1, name: 'سامي تجربة', role: 'owner', pics: 4, seen_at: Date.now() / 1000 - 600, met_at: 1766000000, notes: 3 },
     { id: 'p2', name: 'ضيف تجربة', role: 'guest', pics: 2, seen_at: Date.now() / 1000 - 30 * 86400, met_at: 1766000000, notes: 0 }];
@@ -87,7 +89,7 @@ async function run(b, mode) {
   await p.click('#fboard'); await p.waitForTimeout(mode === 'away' ? 12000 : 1500);
   if (mode === 'away') {
     if (!/مش لاقي|Tailscale/.test(await p.textContent('#fbst'))) errs.push(mode + ': no clear refusal: ' + await p.textContent('#fbst'));
-    if (posted.some((x) => /farida_board/.test(x))) errs.push(mode + ': the board went to ntfy');
+  if (posted.some((x) => /farida_board/.test(x))) errs.push(mode + ': the board went to ntfy');
     await p.close(); return errs;
   }
   if (mode === 'lan' && !/١ نجوم/.test(await p.textContent('#fboardst'))) errs.push(mode + ': the row does not show the count: ' + await p.textContent('#fboardst'));
@@ -115,6 +117,13 @@ async function run(b, mode) {
   if (!/fboardst/.test('fboardst') || !/٢|٣/.test(await p.evaluate(() => localStorage.getItem('fbCount') || ''))) errs.push(mode + ': the count under «لوحة النجوم» did not follow');
   await p.fill('#fbname', 'Kid2'); await p.dispatchEvent('#fbname', 'change'); await p.waitForTimeout(1500);
   if (!cmds.map((c) => JSON.parse(c.command)).some((o) => o.op === 'farida_board_name' && o.name === 'Kid2')) errs.push(mode + ': the name was not sent');
+  // Dec 25: another phone (his wife's app): a code from here, then «افصل»
+  if (!(await p.$eval('#fbunpair', (e) => e.hidden))) errs.push(mode + ': «افصل» shows with no phone linked');
+  for (let t = 0; t < 4 && await p.$eval('#fbcode', (e) => e.hidden); t++) { await p.click('#fbpair'); await p.waitForFunction(() => !document.querySelector('#fbcode').hidden, null, { timeout: 8000 }).catch(() => {}); }   // (the fake answers only the last command: the app's own ones may cross it)
+  if ((await p.textContent('#fbcode').catch(() => '')) !== '482 913') errs.push(mode + ': the code is not shown: ' + (await p.textContent('#fbcode').catch(() => '')));
+  if (await p.$eval('#fbunpair', (e) => e.hidden)) errs.push(mode + ': «افصل» hidden with a phone linked');
+  await p.click('#fbunpair');   // (its confirm is taken by the dialog handler left from «امسح», which asks none) await p.waitForTimeout(1500);
+  if (!cmds.map((c) => JSON.parse(c.command)).some((o) => o.op === 'farida_board_unpair')) errs.push(mode + ': unpair not sent');
   if (posted.some((x) => /farida_board/.test(x))) errs.push(mode + ': the board went to ntfy');
   await p.close(); return errs;
 }

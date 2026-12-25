@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>لوحة النجوم</title>
+<!-- «لوحة النجوم» alone, for another phone of the house (Dec 25, AGREEMENTS «فريدة's stars board»): the same board as his phone's page, the same ops;
+     her own key (never the house's secret) is let in by a code shown on his phone. Nothing of the board is kept here but the last reasons typed. -->
+<style>
+  :root{--bg:#141517;--card:#1c1d20;--chip:#2c2d30;--fg:#f2f2f2;--dim:#a3a3a8;--star:#ffc940;--x:#ff8a7a;--ok:#5fd38a;--warn:#f0a63c}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,"Noto Sans Arabic",sans-serif}
+  main{max-width:560px;margin:0 auto;padding:22px 16px 40px}
+  h1{font-size:26px;margin:4px 4px 6px}
+  .st{display:block;color:var(--dim);font-size:14px;margin:0 4px 12px;min-height:20px}.st.warn{color:var(--warn)}.st.ok{color:var(--ok)}
+  .card{background:var(--card);border-radius:22px;padding:14px;margin:12px 0}
+  .tot{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  .tot span{display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:18px;background:var(--chip);font:800 26px/1 inherit}
+  .tot svg{width:28px;height:28px}.tot .s{color:var(--star)}.tot .s svg{fill:var(--star)}.tot .x{color:var(--x)}.tot .x svg{fill:var(--x)}
+  .tot small{flex-basis:100%;font-size:15px;padding:2px 4px}.tot small.ok{color:var(--fg)}.tot small.warn{color:var(--warn)}
+  input{width:100%;min-height:54px;padding:0 16px;border-radius:16px;border:1px solid #2c3134;background:#0e1011;color:inherit;font:600 17px/1.2 inherit}
+  input:focus{outline:none;border-color:#4a5055}
+  .add{display:flex;gap:10px;margin:12px 0}
+  .btn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border:0;border-radius:18px;font:800 19px/1 inherit;color:#111}
+  .btn svg{width:26px;height:26px;fill:currentColor}.btn.s{background:var(--star)}.btn.x{background:var(--x)}
+  .btn:active,.chip:active{transform:scale(.96)}.btn:disabled{opacity:.5}
+  .chips{display:flex;flex-wrap:wrap;gap:10px}
+  .chip{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:20px;padding:12px 18px;background:var(--chip);color:inherit;font:600 16px/1.2 inherit}
+  .chip svg{width:18px;height:18px;fill:currentColor}
+  .sec{color:#ef8a5c;font-weight:700;margin:20px 6px 4px}
+  .row{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid #2a2b2e}.row:last-child{border:0}
+  .row .k{width:40px;flex:none;display:grid;place-items:center}.row .k svg{width:32px;height:32px}.row .k.s svg{fill:var(--star)}.row .k.x svg{fill:var(--x)}
+  .row .ri{flex:1;min-width:0}.row b{display:block;font-size:18px;font-weight:600;word-wrap:break-word}.row small{color:var(--dim);font-size:14px}
+  .row.gone{opacity:.35;transition:opacity .32s cubic-bezier(.5,0,.75,0)}
+  .empty{color:var(--dim);padding:8px 4px;display:block}
+  .undo{position:sticky;bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:16px;background:#2a2a2e}
+  .undo[hidden],[hidden]{display:none!important}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;background:#2f3033;padding:12px 18px;border-radius:16px;transition:all .42s cubic-bezier(.22,1,.36,1);pointer-events:none;max-width:90%}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .pair p{color:var(--dim);margin:6px 4px 14px}
+  .pair input{text-align:center;letter-spacing:10px;font-size:28px;direction:ltr}
+  .pair .btn{width:100%;margin-top:12px;background:var(--star)}
+  .ver{color:#5c5d62;font-size:12px;text-align:center;margin-top:24px}
+  .in{animation:in .42s cubic-bezier(.22,1,.36,1)}@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<main>
+  <section id="pair" class="pair" hidden>
+    <h1>لوحة النجوم</h1>
+    <div class="card">
+      <p>افتح موبايل طارق: «فريدة» ← «لوحة النجوم» ← «اربط موبايل تاني»، واكتب الكود اللي هيظهر هنا. لازم الموبايل يكون على واي فاي البيت.</p>
+      <input id="code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••">
+      <button class="btn" id="pairgo">اربط</button>
+      <small class="st" id="pairst"></small>
+    </div>
+  </section>
+  <section id="board" hidden>
+    <h1>لوحة النجوم</h1>
+    <small class="st" id="st">بجيبها من البيت…</small>
+    <div class="card"><div class="tot" id="tot"></div></div>
+    <div class="card">
+      <input id="why" maxlength="120" dir="auto" placeholder="السبب: عملت إيه؟">
+      <div class="add"><button class="btn s" id="star"></button><button class="btn x" id="x"></button></div>
+      <div class="chips" id="recent"></div>
+    </div>
+    <div class="undo" id="undo" hidden><span></span><button class="chip">رجّعها</button></div>
+    <div class="sec">الأسبوع ده</div>
+    <div class="card" id="list"></div>
+    <div class="card"><div class="row"><div class="ri"><b>اسمها على اللوحة</b><input id="name" maxlength="20" dir="auto" placeholder="الاسم اللي فريدة تعرفها بيه"></div></div></div>
+    <div class="chips"><button class="chip" id="clear">فضّي اللوحة دلوقتي</button></div>
+  </section>
+  <div class="ver" id="ver"></div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+(function () {
+  "use strict";
+  const STAR = '<svg viewBox="0 0 256 256"><path d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"/></svg>';
+  const X = '<svg viewBox="0 0 256 256"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+  const TRASH = '<svg viewBox="0 0 256 256"><path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM112,168a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm0-120H96V40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8Z"/></svg>';
+  const N = window.Nas, $ = (id) => document.getElementById(id);
+  const AR = (n) => String(n).replace(/\d/g, (c) => "٠١٢٣٤٥٦٧٨٩"[+c]);
+  const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let v = null, busy = false, seq = 0;
+  const waits = {};
+  window.__nas = (id, code, text, via) => { const w = waits[id]; if (!w) return; delete waits[id]; let j = null; try { j = JSON.parse(text || "null"); } catch (e) { /* not json */ } w({ code, j, via }); };
+  /** the NAS through the app (its key added there); {code, j, via}: code 0 = the house didn't answer */
+  function nas(method, path, body) {
+    if (!N) return Promise.resolve({ code: 0, j: null, via: "none" });
+    const id = "r" + (++seq);
+    return new Promise((ok) => { waits[id] = ok; N.req(id, method, path, body ? JSON.stringify(body) : ""); setTimeout(() => { if (waits[id]) { delete waits[id]; ok({ code: 0, j: null, via: "none" }); } }, 45000); });
+  }
+  let toastT = 0;
+  function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), 2600); }
+  function st(c, t) { const e = $("st"); e.className = "st " + c; e.textContent = t; }
+  const away = "مش لاقي البيت: لازم واي فاي البيت (أو Tailscale شغال)";
+
+  // ---- the board: the same as his page
+  $("star").innerHTML = STAR + "نجمة"; $("x").innerHTML = X + "X";
+  function draw(b) {
+    if (!b || (v && b.ver < v.ver && b.week === v.week)) return; v = b;   // (a slow read that comes back after a change never draws the older board)
+    const mood = v.star > v.x ? ["ok", "النجوم كسبانة · أسبوع حلو"] : v.x > v.star ? ["warn", "الـ X أكتر من النجوم"] : ["", "النجوم والـ X قد بعض"];
+    st("", "بتفضى لوحدها كل سبت الساعة ١٢ بالليل" + (v.last ? " · الأسبوع اللي فات: " + AR(v.last.star) + " نجوم و" + AR(v.last.x) + " X" : ""));
+    $("tot").innerHTML = `<span class="s">${STAR}${AR(v.star)}</span><span class="x">${X}${AR(v.x)}</span><small class="${mood[0]}">${esc(mood[1])}</small>`;
+    if (document.activeElement !== $("name")) $("name").value = v.name || "";
+    const items = (v.items || []).slice().reverse();
+    $("list").innerHTML = items.length ? items.map((x) => `<div class="row"><div class="k ${x.k === "star" ? "s" : "x"}">${x.k === "star" ? STAR : X}</div>
+        <div class="ri"><b dir="auto">${esc(x.why)}</b><small>${esc(new Date(x.at * 1000).toLocaleString("ar-EG", { weekday: "long", hour: "numeric", minute: "2-digit" }))}</small></div>
+        <button class="chip del" data-iid="${esc(x.id)}">${TRASH}<span>امسح</span></button></div>`).join("") : `<small class="empty">لسه مفيش حاجة الأسبوع ده</small>`;
+    document.querySelectorAll(".del").forEach((b) => { b.onclick = async () => {
+      const it = (v.items || []).find((x) => x.id === b.dataset.iid); if (!it) return;
+      const row = b.closest(".row"); row.classList.add("gone");
+      if (await run({ op: "farida_board_del", iid: it.id })) undoShow(it); else row.classList.remove("gone");
+    }; });
+    recent();
+  }
+  function recent() {
+    const seen = {}, rec = [];
+    try { JSON.parse(localStorage.getItem("recent") || "[]").forEach((r) => { if (!seen[r] && rec.length < 6) { seen[r] = 1; rec.push(r); } }); } catch (e) { /* fine */ }
+    $("recent").innerHTML = rec.map((r) => `<button class="chip">${esc(r)}</button>`).join("");
+    document.querySelectorAll("#recent .chip").forEach((c) => { c.onclick = () => { $("why").value = c.textContent; $("why").focus(); }; });
+  }
+  let undoT = 0;
+  function undoShow(it) {
+    const u = $("undo"); u.hidden = false;
+    u.querySelector("span").textContent = it.k === "star" ? "النجمة اتمسحت" : "الـ X اتمسح";
+    clearTimeout(undoT); undoT = setTimeout(() => { u.hidden = true; }, 8000);
+    u.querySelector("button").onclick = async () => { if (await run({ op: "farida_board_add", k: it.k, why: it.why })) u.hidden = true; };
+  }
+  async function run(o, quiet) {
+    if (quiet && busy) return false;
+    for (let i = 0; busy && i < 60; i++) await new Promise((r) => setTimeout(r, 250));   // one after the other (the name's change as the field loses focus, then «فضّي»)
+    if (!quiet) busy = true;
+    try {
+      const r = await nas("POST", "/board/op", Object.assign({ op: "farida_board" }, o));
+      if (r.code === 403 && r.j && r.j.error === "not paired") { pairShow("الموبايل ده اتفصل من اللوحة: اربطه تاني بكود جديد"); return false; }
+      if (r.code !== 200 || !r.j) { if (!quiet || !v) st("warn", r.code ? ((r.j && r.j.error) || "حصلت مشكلة") : away); return false; }
+      if (r.j.result) toast(r.j.result);
+      draw(r.j.farida_board); return true;
+    } finally { if (!quiet) busy = false; }
+  }
+  async function add(k) {
+    const why = $("why").value.trim(); if (!why) { toast("اكتب السبب الأول"); $("why").focus(); return; }
+    $("star").disabled = $("x").disabled = true;
+    try {
+      if (await run({ op: "farida_board_add", k, why })) {
+        $("why").value = "";
+        try { const l = JSON.parse(localStorage.getItem("recent") || "[]"); l.unshift(why); localStorage.setItem("recent", JSON.stringify(l.slice(0, 20))); } catch (e) { /* fine */ }
+        recent();
+      }
+    } finally { $("star").disabled = $("x").disabled = false; }
+  }
+  $("star").onclick = () => add("star"); $("x").onclick = () => add("x");
+  $("name").onchange = () => run({ op: "farida_board_name", name: $("name").value.trim() });
+  $("clear").onclick = () => { if (confirm("اللوحة هتفضى خالص دلوقتي. أكمّل؟")) run({ op: "farida_board_clear" }); };
+
+  // ---- let in once, with his code
+  function pairShow(why) { $("board").hidden = true; $("pair").hidden = false; $("pair").classList.add("in"); if (N && N.setPaired) N.setPaired(false); $("pairst").className = "st" + (why ? " warn" : ""); $("pairst").textContent = why || ""; }
+  function boardShow() { $("pair").hidden = true; $("board").hidden = false; $("board").classList.add("in"); }
+  $("code").oninput = () => { $("code").value = $("code").value.replace(/[^0-9٠-٩]/g, "").replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).slice(0, 6); };
+  $("pairgo").onclick = async () => {
+    const code = $("code").value; if (code.length !== 6) { $("pairst").className = "st warn"; $("pairst").textContent = "الكود ٦ أرقام"; return; }
+    $("pairgo").disabled = true; $("pairst").className = "st"; $("pairst").textContent = "بدوّر على البيت…";
+    try {
+      const r = await nas("POST", "/board/pair", { code });
+      if (r.code === 200 && r.j && r.j.ok) { if (N && N.setPaired) N.setPaired(true); $("code").value = ""; boardShow(); draw(r.j.farida_board); toast("✓ اتربط: اللوحة بقت معاكي"); return; }
+      $("pairst").className = "st warn"; $("pairst").textContent = r.code ? ((r.j && r.j.error) || "حصلت مشكلة") : away;
+    } finally { $("pairgo").disabled = false; }
+  };
+
+  window.onResume = () => { if (!$("board").hidden) run({}, true); };
+  window.onBack = () => false;
+  try { $("ver").textContent = "نسخة " + AR(N && N.version ? N.version() : 0); } catch (e) { /* fine */ }
+  if (N && N.paired && N.paired()) { boardShow(); run({}); } else pairShow("");
+  setInterval(() => { if (!document.hidden && !$("board").hidden && !busy) run({}, true); }, 20000);
+})();
+</script>
+</body>
+</html>

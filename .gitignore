@@ -22,3 +22,8 @@ farida/app/build/
 farida/local.properties
 research_notes/
 farida/tools/sfx/work/
+board-phone/local.properties
+board-phone/build/
+board-phone/app/build/
+board-phone/.gradle/
+StarsBoard-*.apk
