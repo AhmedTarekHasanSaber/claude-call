@@ -7442,14 +7442,15 @@ def _yas_req(kind, level=None):
     with open(YAS_CTL, encoding="utf-8") as f: r = json.load(f)[kind]
     t = "" if level is None else str(level)
     body = _fill(r.get("json"), t) if r.get("json") is not None else None
-    def num(v):   # "{text}" alone stood for the level: send it as a number
+    def num(v):   # "{text}" alone stood for the volume's level: send it as a number (a spoken command stays words)
         if isinstance(v, dict): return {k: num(x) for k, x in v.items()}
         return float(v) if t and v == t else v
-    if body is not None: body = num(body)
+    if body is not None and kind == "volume": body = num(body)
     req = urllib.request.Request(_fill(r["url"], t), method=r.get("method", "POST" if body is not None else "GET"),
                                  data=json.dumps(body).encode() if body is not None else None,
                                  headers=dict(_fill(r.get("headers") or {}, t), **({"Content-Type": "application/json"} if body is not None else {})))
-    with urllib.request.urlopen(req, timeout=4) as resp: return json.loads(resp.read() or b"{}")
+    # a command answers late (Dec 25: past 4 s, though she did play)
+    with urllib.request.urlopen(req, timeout=20 if kind == "command" else 4) as resp: return json.loads(resp.read() or b"{}")
 
 def yas_setup():
     out, _ = run_claude(
@@ -7457,8 +7458,8 @@ def yas_setup():
         f"اتفرّج على {SAY_FILE} (فيه طريقة النطق المباشرة) وعلى yasmina-bridge / yasmina-mcp (الكود أو الـ API بتاعهم) "
         "واعرف الطلبات المباشرة للحاجات دي: الحالة (بترجع playing وtitle وvolume)، الوقف (stop)، والصوت (من 0 لـ 1)، "
         "وأمر صوتي كأنه اتقال لها (command، زي «وقفي») مكان النص {text}. "
-        f"اكتبهم في {YAS_CTL} بالشكل ده: " + '{"status": {"method": "GET", "url": "...", "headers": {...}}, "stop": {...}, "volume": {"method": "POST", "url": "...", "headers": {...}, "json": {"level": "{text}"}}, "command": {"method": "POST", "url": "...", "headers": {...}, "json": {"command": "{text}"}}} '
-        "(حط {text} مكان رقم الصوت). جرّب الحالة بس؛ ماتوقفش ياسمينا وماتغيّرش صوتها دلوقتي (ممكن تكون مشغّلة قرآن). "
+        f"اكتبهم في {YAS_CTL} بالشكل ده: " + '{"status": {"method": "GET", "url": "...", "headers": {...}}, "stop": {...}, "volume": {"method": "POST", "url": "...", "headers": {...}, "json": {"level": "{text}"}}, "command": {"method": "POST", "url": "...", "headers": {...}, "json": {"text": "{text}"}}} '
+        "(حط {text} مكان رقم الصوت، ومكان الكلام في command). أسماء الحقول جوه json لازم تبقى زي ما الـ API بتاع الـ bridge مستنيها بالظبط (مثلاً POST /say بياخد text): اتأكد منها من الكود، الشكل اللي فوق مثال بس. جرّب الحالة بس؛ ماتوقفش ياسمينا وماتغيّرش صوتها دلوقتي (ممكن تكون مشغّلة قرآن). "
         "الملف فيه المفتاح: ماتكتبوش في ردك. ردك كلمة واحدة: تمام.", mode="command")
     print("yasmina ctl setup:", out[:120], flush=True)
 
@@ -7490,8 +7491,9 @@ def weekly_kahf():
             except OSError: last = ""; open(mark, "w").write(today)   # first start (Dec 11): Claude already played it today
             if last and time.localtime().tm_wday == 4 and time.strftime("%H:%M") >= KAHF_AT and last != today and time.localtime().tm_hour < 13:
                 ok, said = False, ""
-                for _ in range(2):
-                    said = yas_command("شغلي سورة الكهف"); time.sleep(25)
+                for step in ("ask", "look", "ask"):   # look once more before asking again: a slow start is not restarted
+                    if step == "ask": said = yas_command("شغلي سورة الكهف")
+                    time.sleep(25)
                     try: r = _yas_req("status"); r = r.get("summary") or r
                     except Exception as e: r = {"err": str(e)[:80]}
                     if r.get("playing") and re.search(r"kahf|كهف", f"{r.get('title')} {r.get('subtitle')}", re.I): ok = True; break

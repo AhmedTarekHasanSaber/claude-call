@@ -32,6 +32,72 @@ class ClipsOnTvStayOn(Base):
         self.assertIn("ماتمسحوش", "".join(open(agent.__file__).read().split("def fix_problem")[1].split("def ")[0:1]))
 
 
+class YasminaHearsWords(Base):
+    """Dec 25: a spoken command went through float() meant for the volume, so Friday's Al-Kahf was never asked for."""
+    def setUp(self):
+        super().setUp()
+        self.sent, self.timeouts, self.status = [], {}, lambda: {}
+        self.recipe({"text": "{text}"})
+        for p in (mock.patch.object(agent, "YAS_CTL", os.path.join(self.d, "ctl.json")),
+                  mock.patch.object(agent.urllib.request, "urlopen", self.speaker)):
+            p.start(); self.addCleanup(p.stop)
+    def recipe(self, command):
+        u = "http://bridge/"
+        with open(os.path.join(self.d, "ctl.json"), "w", encoding="utf-8") as f:
+            json.dump({"status": {"method": "GET", "url": u + "status"},
+                       "volume": {"method": "POST", "url": u + "volume", "json": {"level": "{text}"}},
+                       "command": {"method": "POST", "url": u + "say", "json": command}}, f)
+    def speaker(self, req, timeout=None):
+        kind = req.full_url.rsplit("/", 1)[1]; self.timeouts[kind] = timeout
+        if kind != "status": self.sent.append((kind, json.loads(req.data)))
+        r = mock.MagicMock(); r.__enter__.return_value.read.return_value = json.dumps(self.status() if kind == "status" else {}).encode()
+        return r
+
+    def test_command_is_sent_as_words(self):
+        for text in ("شغلي سورة الكهف", "5", "nan"):
+            for shape, want in (("{text}", text), (" {text}", " " + text)):   # plain, and the workaround kept on the NAS
+                self.recipe({"text": shape}); self.sent.clear()
+                self.assertIn("سمعت", agent.yas_command(text))
+                self.assertEqual(self.sent, [("say", {"text": want})])
+        self.assertGreaterEqual(self.timeouts["say"], 15)
+
+    def test_volume_is_sent_as_a_number(self):
+        agent._yas_req("volume", 0.4)
+        self.assertEqual(self.sent, [("volume", {"level": 0.4})]); self.assertIsInstance(self.sent[0][1]["level"], float)
+        self.assertEqual(self.timeouts["volume"], 4)
+
+    def friday(self, status):
+        """One round of weekly_kahf on a Friday at 09:00; status(seconds since it began) is what the speaker answers."""
+        class Done(BaseException): pass
+        mark = os.path.join(self.d, "kahf.last"); open(mark, "w").write("2026-12-18")
+        now = [0]; self.status = lambda: status(now[0])
+        def sleep(s):
+            if s >= 60: raise Done
+            now[0] += s
+        fri = time.strptime("2026-12-25 09:00", "%Y-%m-%d %H:%M")
+        clock = mock.Mock(sleep=sleep, localtime=lambda *a: fri, strftime=lambda f, *a: time.strftime(f, fri), time=time.time)
+        with mock.patch.object(agent, "time", clock), mock.patch.object(agent, "KAHF_AT", "09:00"), \
+             mock.patch.object(agent, "open", lambda p, *a, **k: open(mark if p == "/data/kahf.last" else p, *a, **k), create=True):
+            with self.assertRaises(Done): agent.weekly_kahf()
+        self.assertEqual(open(mark).read(), "2026-12-25")
+
+    KAHF = {"summary": {"playing": True, "title": "سورة الكهف"}}
+    ASK = ("say", {"text": "شغلي سورة الكهف"})
+
+    def test_friday_kahf_plays(self):
+        self.friday(lambda t: self.KAHF if self.sent else {"summary": {"playing": False}})
+        self.assertEqual(self.sent, [self.ASK]); self.assertEqual(self.rep, [])
+        self.assertIn("kahf friday: playing", self.diag[-1][0])
+
+    def test_friday_slow_start_is_not_asked_twice(self):
+        self.friday(lambda t: self.KAHF if t > 30 else {"summary": {"playing": False}})
+        self.assertEqual(self.sent, [self.ASK]); self.assertEqual(self.rep, [])
+
+    def test_friday_never_plays_asks_again_then_rings(self):
+        self.friday(lambda t: {"summary": {"playing": False}})
+        self.assertEqual(self.sent, [self.ASK] * 2); self.assertEqual(len(self.rep), 1)
+
+
 class TvOnceAndBack(Base):
     """Dec 15 (he said: an event on the TV once, right after it, then the TV as it was; the picked ones the same)."""
     def setUp(self):
