@@ -26,7 +26,7 @@
   const X = W.FaridaGames, B = W.FaridaReadBook; if (!X || !X.kit || !B) return;
   const K = X.kit, flat = X.flat, KEY = "faridaRead", DAY = 86400000, TEN = 10, HALF = 5, LIVE = 15000;
   /** his numbers (Dec 25). LIMIT: a question waits a minute at the most. OWED: what was missed must be right three times running. BACK: where it waits meanwhile (third in line). WON: so long for the board's word */
-  const LIMIT = 60000, GRACE = 4000, OWED = 3, BACK = 2, WON = 23000;
+  const LIMIT = 60000, GRACE = 4000, OWED = 3, BACK = 2, WON = 23000, BOARD = 3600;   // (BOARD: board.js shows a new star's board 2.5 s after the house said yes: so long it may still come up)
   const now = () => (X.now ? X.now() : Date.now()), AR = (n) => String(n).replace(/\d/g, (c) => "٠١٢٣٤٥٦٧٨٩"[+c]), oops = (e) => { try { W.FaridaDiag && W.FaridaDiag.add && W.FaridaDiag.add("reading", e); } catch (x) {} };
 
   // ---- the things: w = a word (lv 1 = two or three letters), l = an Arabic letter, n = a number, e = an English letter (capitals first, the small ones when she knows those)
@@ -315,7 +315,7 @@
   }
   async function won() {
     const g = X.state, q = g.q, pid = pidOf(q); q.st = "won"; q.at = now(); S.stars++; X.S.done++; g.rounds++; sfx("fanfare", { vol: .8 }); sfx("yay", { vol: .7, at: now() + 900 }); step([say("won")]); paint(); try { W.Face && W.Face.set && W.Face.set("joy", 6000); if (W.Fx && W.Fx.play && W.Fx.play("confetti", { tool: true, why: "game" })) moved = "confetti"; } catch (e) {}
-    let r = ""; try { const F = W.FaridaBoard; if (F && F.earn) r = String((await F.earn({ pid: pid || null, game: "read" })) || ""); } catch (e) { oops(e); } if (q0() === q) { q.star1 = r || "none"; K.fire(); }
+    let r = ""; try { const F = W.FaridaBoard; if (F && F.earn) r = String((await F.earn({ pid: pid || null, game: "read" })) || ""); } catch (e) { oops(e); } if (q0() === q) { q.star1 = r || "none"; if (r === "added") q.board = now() + BOARD; K.fire(); }
   }
   /** what became of her star, and once more? A child whose face she doesn't know has no board: «قولوا لبابا» (the reviewer's point 9) */
   function tail(q) { const g = sex(), r = q.star1, k = r === "added" ? "added" : pidOf(q) && (r === "other" || r === "enough") ? "mine" : "tell"; q.st = "asked"; X.state.ask = true; X.state.good = X.state.at = now(); step([g === 2 ? ["", K.own(k === "added" ? "النجمة نزلت على لوحتكم!" : k === "mine" ? "كسبتوا نجمة معايا!" : "قولوا لبابا إنكم كسبتوا نجمة، عشان يحطها على اللوحة!")] : fm(k), say("end")]); }
@@ -335,13 +335,13 @@
     look() { const q = X.state.q, U = W.FaridaUI, v = V(); try { if (v) v.show(U && U.mode && U.mode !== "face" ? null : scene(q)); } catch (e) { oops(e); } return { eyes: null, dots: null }; },
     over() { cut(); try { if (V()) V().show(null); if (W.Face && W.Face.look) W.Face.look(0, 0, 200); } catch (e) { oops(e); } },
     /** her star goes to its board: the board may stand over the game for a moment */
-    away: () => { const q = q0(); return !!q && (q.st === "won" || q.st === "asked"); },
+    away: () => { const q = q0(); return !!q && (q.st === "won" || q.st === "asked" || (q.st === "redo" && !!q.board)); },
     /** so long may a talk stand still while a question waits for its answer (talk.js: its own clock would close it after 45 s) */
     waits: () => { const q = q0(); return q && q.st === "ask" ? LIMIT + 20000 : 0; },
     // ---- the child's words, before anybody else gets them (talk.js): → what was done with them, "wait" = not whole yet, null = the ordinary way
     own(txt, whole, toHer, near) {
       const g = X.state, q = g.q, t = flat(txt), n = t.trim().split(" ").length; if (!t.trim()) return "wait"; near = near !== false; q.wordAt = now();
-      if (g.ask) { if (!whole) return "wait"; if (!K.yes(t) || !near) return null; try { if (W.FaridaUI && W.FaridaUI.mode && W.FaridaUI.mode !== "face") W.FaridaUI.go("face"); } catch (e) { oops(e); } g.ask = false; g.idle = 0; g.fresh1 = 0; this.fresh(); g.q.st = "redo"; step([say("redo")]); paint(); return "again"; }
+      if (g.ask) { if (!whole) return "wait"; if (!K.yes(t) || !near) return null; try { if (W.FaridaUI && W.FaridaUI.mode && W.FaridaUI.mode !== "face") W.FaridaUI.go("face"); } catch (e) { oops(e); } const board = q.board || 0; g.ask = false; g.idle = 0; g.fresh1 = 0; this.fresh(); g.q.st = "redo"; if (board > now()) g.q.board = board; step([say("redo")]); paint(); return "again"; }
       if (q.st === "ask" && card(q)) {
         const c = card(q), touchy = c.way === "find", r = judge(named(q, c), txt, whole);
         if (r.r === "right" && !touchy) { if (!(q.over && !whole)) { yes("voice"); return "yes"; } }
@@ -379,7 +379,7 @@
       if (q.st === "yes") { if (done1 && t >= (q.till || 0)) { if (c && !c.again) c.ok1 = 1; next(); } return true; }   // (her «برافو» and her move are over)
       if (q.st === "no") { if (done1 && t >= (q.till || 0)) { if (q.star) restart(); else next(); } return true; }   // (she has said the right one, once)
       if (q.st === "swap") { if (done1) ask(q.i); return true; }
-      if (q.st === "redo") { if (done1) begin(); return true; }
+      if (q.st === "redo") { if (q.board) { if (t < q.board) return true; q.board = 0; try { const U = W.FaridaUI; if (U && U.mode && U.mode !== "face" && U.go) U.go("face"); } catch (e) { oops(e); } } if (done1) begin(); return true; }   // («كمان» said before her star's board came up: it has been seen, her face comes back)
       if (q.st === "won") { if (done1 && (q.star1 || t - q.at > WON)) tail(q); return true; }   // (the board tries three times, 7.5 s each: the reviewer's point 10)
       if (q.st === "ask") {
         if (row && !row.on() && t < row.end - 500 && !his) { step(asking(q)); return true; } if (!done1) { q.v0 = q.v1 = 0; return true; }
