@@ -19,8 +19,9 @@
 //                    hears one «مستنياكي يا بطلة» at half of it, or when she says she doesn't know (she is to try). A clear wrong answer ends the question at once. The time ran out =
 //                    a mistake; only on words of hers that nobody heard well in its last quarter = none: the card goes back (third in line) and another one is asked, by the finger when
 //                    it happens twice running. A talk of something else stops her clock, and it goes on from where it stood
-//   a mistake        is only: another card's own name said alone and clearly (one an ear may take for this card's own, MIXED: when it is said twice), a finger on the wrong card, «مش عارفة»
-//                    said twice, the clock. What an ear can't tell apart at all (SAME), a word inside a sentence, a noise, a grown-up's order for the house: never
+//   a mistake        is only: another card's own name said alone and clearly, a finger on the wrong card, «مش عارفة» said twice, the clock. What an ear can't tell apart at all (SAME), a word
+//                    inside a sentence, a noise, a grown-up's order for the house: never. One an ear MAY take for this card's own (MIXED: the pen wrote a true «خ» as «ق»): asked once more;
+//                    heard so twice, nobody can know: no mistake, nothing told, the card is put back and comes again for her FINGER (so does any card her pen couldn't judge)
 //   her face         a right answer: one of her happy moves with the game's sounds; a wrong one or the clock: an «oops» move and the soft sound; never the same move twice running; the star: confetti
 // The judge, the queue and the plan are pure (read_test.js); the card is read/view.js, the things read/book.js (tools/read/make.py), her sentences are kept ones (kept.js: said at once) and her
 // voice from Google says what is missing among them, whatever has the child's name in it, and all of it when her pen is down (then every question is for the finger). One of games.js's games.
@@ -67,7 +68,7 @@
   const FORMS = {   // a word's other ways
     "w-kora": "كوره|كره|كوورا|كورا", "w-lamoun": "ليمون|لمون|ليمونه|لمونه", "w-yad": "يد|ايد|اليد|الايد|يده|يدد", "w-rozz": "رز|ارز|روز|الرز", "w-ward": "ورد|ورده|ورده|وردي", "w-moz": "موز|موزه|موس|mozz", "w-samak": "سمك|سمكه", "w-enab": "عنب|عنبه|عناب", "w-bent": "بنت|بنوته|البنت|بند|بنتي", "w-walad": "ولد|واد|الولد|ولاد", "w-arabeya": "عربيه|عربيات|سياره|عربي", "w-tayara": "طياره|طائره|طيار", "w-otta": "قطه|بسه|اطه|عطه|قطتي",
     "w-shagara": "شجره|شجر|سجره", "w-negma": "نجمه|نجم|نجمتي", "w-gazar": "جزر|جزره", "w-toffaha": "تفاحه|تفاح|تفاحتي", "w-beida": "بيضه|بيض", "w-gebna": "جبنه|جبن", "w-asfour": "عصفور|عصفوره|عسفور|عصافير", "w-alb": "قلب|الب|قلبي|القلب", "w-alam": "قلم|الم|القلم|قلمي|علم", "w-amar": "قمر|امر|القمر|عمر", "w-erd": "قرد|ارد|القرد|كرد|أرض", "w-dobb": "دب|دوب|الدب|دبه|دوبه", "w-beit": "بيت|البيت|بيتي", "w-dik": "ديك|الديك|دي كه", "w-tag": "تاج|التاج|داج|تاك",
-    "w-hout": "حوت|الحوت|هوت|حود", "w-ein": "عين|العين|عيني|عينين", "w-nar": "نار|النار", "w-bab": "باب|الباب|بااب", "w-fil": "فيل|الفيل|فييل|فيلم|في ل|فيلل", "w-saa": "ساعه|الساعه|صاعه", "w-serir": "سرير|السرير|سلير", "w-korsi": "كرسي|الكرسي|كلسي", "w-baara": "بقره|بقر|بأره|باره|بعره", "w-battikh": "بطيخ|بطيخه|البطيخ", "w-asad": "اسد|الاسد|أسد", "w-kalb": "كلب|كلبه|الكلب|كالب", "w-laban": "لبن|اللبن|لبان", "w-bahr": "بحر|البحر|بهر", "w-matar": "مطر|مطره|المطر|متر", "w-garas": "جرس|الجرس|جرص", "w-eish": "عيش|العيش|ايش",
+    "w-hout": "حوت|الحوت|هوت|حود", "w-ein": "عين|العين|عيني|عينين|eye|i", "w-nar": "نار|النار", "w-bab": "باب|الباب|بااب", "w-fil": "فيل|الفيل|فييل|فيلم|في ل|فيلل", "w-saa": "ساعه|الساعه|صاعه", "w-serir": "سرير|السرير|سلير", "w-korsi": "كرسي|الكرسي|كلسي", "w-baara": "بقره|بقر|بأره|باره|بعره", "w-battikh": "بطيخ|بطيخه|البطيخ", "w-asad": "اسد|الاسد|أسد", "w-kalb": "كلب|كلبه|الكلب|كالب", "w-laban": "لبن|اللبن|لبان", "w-bahr": "بحر|البحر|بهر", "w-matar": "مطر|مطره|المطر|متر", "w-garas": "جرس|الجرس|جرص", "w-eish": "عيش|العيش|ايش",
     "w-namla": "نمله|النمله", "w-nahla": "نحله|نحل|النحله", "w-batta": "بطه|بط|البطه|باته", "w-baba": "بابا|بابي|باب ا", "w-mama": "ماما|مامي|مام ا|مامه", "w-shams": "شمس|الشمس|سمس", "w-gamal": "جمل|الجمل|جميل",
     "w-malh": "ملح|الملح", "w-ab": "اب|الاب", "w-omm": "ام|الام|امم", "w-okht": "اخت|الاخت|اختي", "w-naml": "نمل|النمل",
   };
@@ -76,10 +77,10 @@
   const PLAIN = /^(?:يا|فريده|فريد|ده|دا|دي|هي|هو|اه|ايوه|ايوا|يعني|طب|طيب|كلمه|الكلمه|حرف|الحرف|رقم|الرقم|مكتوب|مكتوبه|اسمه|اسمها|انجليزي|بالانجليزي|الانجليزي|عربي|بالعربي|الـ|ال)$/;
   const LOST = / (?:مش (?:عارف\S*|فاكر\S*|فاهم\S*)|معرفش|ماعرفش|ما اعرفش|معرفوش|ماعرفوش|معرفهوش|معرفهاش|ناسي\S*|نسيت\S*|نسيتها|نسيته|قوليلي انتي|قولي انتي|قوليها انتي|قوليه انتي|ساعديني|ساعدينا|صعب|صعبه|صعبه اوي|غلبتيني) /;
   // she hums while she thinks («اممم»), sighs, laughs: no answer.   SMALL: a letter's name that is also a little word of every day: alone it is never a sure other answer
-  const HUM = /^(?:ا?م{2,}|ه+م+|اه+|ا{2,}|هه+|اهه+|اوف+)$/, SMALL = /^(?:با|تا|ثا|خا|را|طا|ظا|فا|ا|اه|اي|ايي|ايه|اييه|يي|يه|ييه|ي|يا|هي|هيه|ها|هه|ه|هو|او|اوو|اوه|اووه|و|وا|وو|ووو|لا|ال|ان|انن|اان|ام|في|فيه|فيي|ف|ده|دي|ديه|به|ب|ته|ت|م|ن|ل|ر|ع|ح|حا|حه|خه|ره|hi|hey|you|oh|are|end|be|i|a|see|why|okay|1000)$/;
+  const HUM = /^(?:ا?م{2,}|ه+م+|اه+|ا{2,}|هه+|اهه+|اوف+)$/, SMALL = /^(?:با|تا|ثا|خا|را|طا|ظا|فا|ا|اه|اي|ايي|ايه|اييه|يي|يه|ييه|ي|يا|هي|هيه|ها|هه|ه|هو|او|اوو|اوه|اووه|و|وا|وو|ووو|لا|ال|ان|انن|اان|ام|في|فيه|فيي|ف|ده|دي|ديه|به|ب|ته|ت|م|ن|ل|ر|ع|ح|حا|حه|خه|ره|هاي|باي|hi|hey|you|oh|are|end|be|i|a|see|why|okay|1000)$/;
   const AGAIN = / (?:(?:ده|دي|دا) ايه|ايه (?:ده|دي|دا)|عيدي|قولي تاني|قوليها تاني|مسمعتش|ماسمعتش|مش سامع\S*|بتقولي ايه|اعمل ايه|نعمل ايه) |^ (?:(?:يا|فريده) )*(?:نعم|ها) $/;
   // her own question said back to her («ده حرف إيه؟», «إيه ده؟»): on the card of the A, the E or the I its «إيه» sounds like the answer, and is none (the reviewer's point 4)
-  const ASKS = / (?:ده|دي|دا|حرف|الحرف|اسمه|اسمها|رقم|كلمه) (?:\S+ )?ايه | ايه (?:ده|دي|دا|هو|هي|الحرف|اسمه|اسمها) | يعني ايه /;
+  const ASKS = / (?:ده|دي|دا|حرف|الحرف|اسمه|اسمها|رقم|كلمه) (?:\S+ )?ايه | ايه (?:ده|دي|دا|هو|هي|الحرف|اسمه|اسمها) | يعني ايه | (?:هو|هي) ايه | ايه يا /;
   const baby = (w) => w.replace(/^(?:ال)(?=\S{2})/, "").replace(/[شصث]/g, "س").replace(/[رغ]/g, "ل").replace(/[قكءعا]/g, "ا").replace(/[ذظضز]/g, "د").replace(/ط/g, "ت").replace(/[حخ]/g, "ه").replace(/(.)\1+/g, "$1");
   function off(a, b) { if (Math.abs(a.length - b.length) > 2) return 9; let r = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const s = [i]; for (let k = 1; k <= b.length; k++) s[k] = Math.min(r[k] + 1, s[k - 1] + 1, r[k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1)); r = s; } return r[b.length]; }
   const formsOf = (id) => (FORMS[id] ? FORMS[id].split("|").map((x) => flat(x).trim()) : [I[id].w, "ال" + I[id].w]);
@@ -89,7 +90,7 @@
   // NOT: other words of every day one small step from a card's word («أخ» from «أخت», «نمر» from «نمل», «بلح» from «ملح», «فين» from «فيل»): never taken for it. Said alone: asked again, and a
   // mistake when it is said twice (the review of build 103: a child who guessed a word from its first letters had read it «right»). What a small child's tongue makes of the card's own word
   // («أمل» of «قمر», «كُلة» of «كرة») is not in it
-  const NOT = {}; Object.entries({ malh: "بلح|ملك|مالح|فلح|صلح", ab: "كب|قب", omm: "كم|قم", okht: "اخ|اخد|احد|اخر", bab: "ناب|تاب|بات|بان|باع|جاب|ساب|شاب|غاب|باس|بال|بار", naml: "نمر|امل|عمل|نمت|حمل|كمل|نزل", fil: "فين|ليل|نيل|ميل|فول|قيل|كيل|ديل|خيل",
+  const NOT = {}; Object.entries({ malh: "بلح|ملك|مالح|فلح|صلح", ab: "كب|قب|العب|لعب|عب", omm: "كم|قم|كام", okht: "اخ|اخد|احد|اخر|انتي|انت", bab: "ناب|تاب|بات|بان|باع|جاب|ساب|شاب|غاب|باس|بال|بار", naml: "نمر|امل|عمل|نمت|حمل|كمل|نزل", fil: "فين|ليل|نيل|ميل|فول|قيل|كيل|ديل|خيل",
     beit: "بيض|بين|بيع|زيت|ميت|بات|ليت|بيك", dik: "ديب|ديل|دين|ليك|بيك", moz: "لوز|جوز|موت|موج|فوز|كوز|مول", tag: "حاج|تاب|تاجر|راج|هاج|تاه", nar: "نام|ناس|جار|فار|دار|حار|نور|بار|طار|غار|ناي", hout: "صوت|توت|موت|قوت|بوت|حوش|فوت|حول",
     ein: "مين|فين|تين|زين|دين|لين|عيد|سين|شين|عيل|عيب", shams: "خمس|همس|لمس|امس|شمع", amar: "اكل|حمل|كمل|شمل|اهل|تمر|سمر|نمر", samak: "شمع|سلك|سمن|سمر", kalb: "طلب|جلب|حلب|غلب|كلم|كله", asad: "اسم|جسد|حسد|اسف|اسر", batta: "بطل|بطن",
     otta: "حته|شطه|نطه|خطه|قطر|قطن", ward: "برد|فرد|ورق|ورا|وعد", bent: "انت|انتي|كنت|بنك|بنات|بنا", walad: "بلد|وعد|جلد|ولع|والد", gamal: "جبل|حمل|امل|عمل|جمع|رمل|كمل|شمل|جمر", erd: "برد|فرد|عرض|قرض|قرش|قرن|قرا", alb: "طلب|حلب|غلب|قلت|قلع",
@@ -108,50 +109,80 @@
   // (the review of build 103: a card's own name is a word of every day too: «في», «إيه», «دي», «باب», «ماما», «خمسة». It is the answer when it is said as one: alone, in the words an answer is given
   // in, said again, or beside others of its kind («تاء.. لأ، باء»). In a sentence about something else, «بابا في الشغل», «هو الفيل بياكل إيه», «اقفل الباب», «الساعة خمسة», it is none: one other word
   // beside it and nobody knows (asked again), two and it is a talk. «يا ماما!» calls somebody: no reading of the card either)
-  const WANT = /^(?:عايز|عايزه|عاوز|عاوزه|بتاع|بتاعت|بتاعي|بتاعتي)$/, ANS = (y) => (FILL.test(y) && !WANT.test(y)) || /^(?:لا|لاء|مش)$/.test(y) || HUM.test(y), beside = (more) => (more.length > 1 ? { r: "talk" } : { r: "unsure" });
+  // (the last review of build 103: «ماما استني», «بابا خلاص», «واحد كمان», «أنا وماما» were answers too.) The words an answer is given in are few: PLAIN, «عارفة», «أهو», «صح», «تبقى»,
+  // «بقول», «سهلة», «طبعا», «أكيد», a hum, «لأ»; and whom she says it to, once it is said («خمسة يا ماما»). «مش» right before the card's own word says it is not that one, «يا» before it
+  // calls somebody: nobody read the card. own = the card's own word was in it (so it is not her question said back to her)
+  const SAYS = /^(?:عارفه|عارف|عارفاه|عارفاها|اهو|اهي|اهه|صح|تبقي|يبقي|اقول|بقول|قلت|قولت|سهل|سهله|طبعا|اكيد|يمكن|ميس|مس)$/, ANS = (y) => PLAIN.test(y) || SAYS.test(y) || HUM.test(y) || /^(?:لا|لاء|مش)$/.test(y);
+  const beside = (more, own) => (own ? { r: more.length > 1 ? "talk" : "unsure", own: 1 } : { r: more.length > 1 ? "talk" : "unsure" });
+  /** the words that make a sentence of an answer: all of them but the card's own (mine says which), the words an answer is given in, and whom she says it to after it. me1: on her name's card «أنا» is one of them */
+  // («استني.. باب» buys her a moment and is her answer; «ماما استني», «بابا خلاص» call somebody: such words count only BEFORE the card's own)
+  const STALL = /^(?:استني|استنوا|اصبري|اصبر|خلاص|بقي|هيا|اها|ياي|هيه|هييه|و)$/;
+  function extra(all, mine, me1) { const at = all.findIndex((x) => mine(x)); return all.filter((x, i) => !mine(x) && !ANS(x) && !(at >= 0 && i < at && STALL.test(x)) && !(all[i - 1] === "يا" && at >= 0 && i > at) && !(x === "انا" && (me1 || SAYS.test(all[i + 1] || "")))); }
+  const called = (all, mine) => all.some((x, i) => (x === "يا" || x === "مش") && mine(all[i + 1] || ""));
+  /** what the pen puts beside a word or a number now and then: a letter alone, a letter's school name («لام زرافة», «ذال 17», «فاء يد»): no word of a sentence */
+  const JUNK = {}; for (const id in NAMES) if (id !== "alef" && id !== "ain" && id !== "waw") JUNK[flat(NAMES[id].split("|")[0]).trim()] = 1; const junk = (y) => (/^[\u0621-\u064A]$/.test(y) && y !== "و") || JUNK[y] === 1;
+  /** her own way of saying a word, or the pen's of writing it: the same word in a small child's mouth (baby) and as long (a longer word: a letter more or less), or a longer word one letter off as
+   *  it is written. Never a letter's name, a number, a little word of every day: «با», «لأ», «مش», «إيه», «في», «ار», «باي», «ستة» were «right» on words of three letters, and «حلوة» on
+   *  «خروف» (the last review of build 103) */
+  const wordy = (x) => x.length > 1 && !(WEAK.l[x] || WEAK.e[x] || numOf(x) || NUMEN[x] !== undefined || /^[\d٠-٩]+$/.test(x) || SMALL.test(x) || FILL.test(x));
+  function like(x, forms, min) { const cut1 = (y) => y.replace(/^ال(?=\S{3})/, ""); x = cut1(x); return wordy(x) && forms.some((y) => { y = cut1(y); return (baby(x) === baby(y) && (x.length === y.length || (y.length > 3 && Math.abs(x.length - y.length) < 2))) || (y.length >= (min || 5) && x.length > 2 && off(x, y) <= 1); }); }   // («انتي» was «أختي», «العب» was «أب»)
   function judge(c, txt, whole) {
     const r = judge1(c, txt, whole), t = flat(txt); if (!whole) return r;
     if (r.r === "right" && !r.soft) return ASKS.test(t) ? { r: "again" } : r;
-    return LOST.test(t) ? { r: "lost" } : AGAIN.test(t) || ASKS.test(t) ? { r: "again" } : r;
+    // (the card's own name was in it, «ده ايه» on the A: it may be her answer as well as her question. Nobody knows: asked again, and her minute doesn't end as a silence: the last review)
+    return LOST.test(t) ? { r: "lost" } : r.own && r.r === "unsure" && !/ يعني ايه /.test(t) ? r : AGAIN.test(t) || ASKS.test(t) ? { r: "again" } : r;
   }
   function judge1(c, txt, whole) {
     // «ثانية واحدة» is no «واحد»
-    const t = flat(txt).replace(/ (?:ثانيه|دقيقه|لحظه|مره|واحده|كل|ولا|حاجه|اي) (?:واحده?)(?= )/g, " طيب").replace(/ (\S+) (عشره?)(?= )/g, teen), all = t.trim().split(" ").filter(Boolean); if (!all.length) return { r: "" };
+    const t = flat(txt).replace(c.id === "n-1" ? / (?:ثانيه|دقيقه|لحظه|مره|كل|ولا|حاجه|اي) (?:واحده?)(?= )/g : / (?:ثانيه|دقيقه|لحظه|مره|واحده|كل|ولا|حاجه|اي) (?:واحده?)(?= )/g, " طيب").replace(/ (\S+) (عشره?)(?= )/g, teen), all = t.trim().split(" ").filter(Boolean); if (!all.length) return { r: "" };
     const k = c.id === ME ? "me" : I[c.id].k, short = all.length <= 4, mine = k === "w" ? formsOf(c.id) : [], w = all.filter((x) => !FILL.test(x) || mine.includes(x));   // («أم» is a hum everywhere but on its own card)
     /** nothing but the answer was said: one word, and the words an answer is given in */
     const bare = all.filter((x, i) => !PLAIN.test(x) && !HUM.test(x) && x !== all[i - 1]).length === 1;
-    const myName = flat(c.name || "").trim(), sent = k === "me" ? all.filter((x) => x !== myName && x !== "ال" + myName && x !== "اسمي" && !ANS(x)) : [], hailed = k === "me" && all.some((x, i) => x === "يا" && all[i + 1] === myName);
+    const myName = flat(c.name || "").trim(), isMe = (x) => x === myName || x === "ال" + myName, sent = k === "me" ? extra(all, (x) => isMe(x) || x === "اسمي", 1) : [], hailed = k === "me" && called(all, isMe);
     if (k === "me" && all.length < 4 && !all.includes("ايه") && all.includes(myName) && !sent.length && !hailed) return { r: "right" };   // (a name can be a little word too: «هنا», «نور», «ملك»)
-    if (k === "me" && all.includes(myName) && (sent.length || hailed)) return !whole ? { r: "" } : sent.length ? beside(sent) : { r: "unsure" };   // («يا …، تعالي»: her sister calls her; nobody read the card)
+    if (k === "me" && all.includes(myName) && (sent.length || hailed)) return !whole ? { r: "" } : sent.length ? beside(sent, 1) : { r: "unsure", own: 1 };   // («يا …، تعالي»: her sister calls her; nobody read the card)
     // (a hum is no answer; but on the card «أم» nobody can tell her «امممم» from its word: she is asked again, and its time doesn't run out on a silence. The review of build 103)
     if (k === "me" || k === "w" || k === "n") { if (!w.length || w.every((x) => HUM.test(x) && !mine.includes(x))) return { r: !whole ? "" : mine.includes("ام") && all.some((x) => /^ا?م{3,}$/.test(x)) ? "unsure" : "think" }; }
     if (k === "me") return own(c, t, w, whole, bare, all);
     if (k === "n") {
-      const l = w.flatMap((x) => (/^(?:1?234?5?6?7?8?9?|١?٢٣٤?٥?٦?٧?٨?٩?)$/.test(x) && x.length > 2 ? [...x] : [x])).map(numOf).filter(Boolean), n = I[c.id].n, last = l[l.length - 1], more = all.filter((x) => !numOf(x) && !/^[\d٠-٩]+$/.test(x) && !ANS(x) && !NUMEN[x]);
-      if (last === n && more.length) return whole ? beside(more) : { r: "" }; if (last === n && (whole || n > 10 || l.length > 1)) return { r: "right" }; if (!whole) return { r: "" };
-      if (!l.length && w.length <= 2 && w.some((x) => NUMEN[x] === n)) return { r: "right" }; if (n > 9 && w.length === 1 && /^\d{3,}$/.test(w[0]) && w[0].endsWith(String(n))) return { r: "right", soft: 1 };   // («519»: the number before it, and this one)
+      const l = w.flatMap((x) => (/^(?:1?234?5?6?7?8?9?|١?٢٣٤?٥?٦?٧?٨?٩?)$/.test(x) && x.length > 2 ? [...x] : [x])).map(numOf).filter(Boolean), n = I[c.id].n, last = l[l.length - 1], num = (x) => !!numOf(x) || /^[\d٠-٩]+$/.test(x) || NUMEN[x] !== undefined, isN = (x) => numOf(x) === n || NUMEN[x] === n, more = extra(all, (x) => num(x) || junk(x)), hail = called(all, isN);
+      if (last === n && (more.length || hail)) return !whole ? { r: "" } : more.length ? beside(more, 1) : { r: "unsure", own: 1 }; if (last === n && (whole || n > 10 || l.length > 1)) return { r: "right" }; if (!whole) return { r: "" };
+      if (!l.length && w.length <= 2 && w.some((x) => NUMEN[x] === n)) return more.length || hail ? beside(more.concat(""), 1) : { r: "right" }; if (n > 9 && w.length === 1 && /^\d{3,}$/.test(w[0]) && w[0].endsWith(String(n))) return { r: "right", soft: 1 };   // («519»: the number before it, and this one)
       // (the reviewer's point 3: one number in a sentence, «هاتي اتنين», «الساعة تمانية», «عايزة خمسة», is a talk about something: only the number alone is an answer)
       if (l.length && w.length - l.length <= 2) return l.length > 1 && l.every((x, i) => x === i + 1) && last < n ? { r: "think" } : l.includes(n) || l.length > 1 || !bare ? { r: "unsure" } : (NEAR[n] || []).includes(last) ? { r: "mixed", id: "n-" + last, sure: 1 } : { r: "clear", id: "n-" + last };
     } else if (k === "w") {
-      const f = mine, j = w.join(""), hit = (x) => f.includes(x) || f.includes(x.replace(/^و?(?:ال|بال|لل|ل)?(?=\S{2})/, "")), joined = w.length > 1 && w.length < 5 && f.includes(j);
+      const f = mine, j = w.join(""), hit = (x) => f.includes(x) || f.includes(x.replace(/^و?(?:ال|بال|لل|ل)?(?=\S{2})/, "")), joined = w.length > 1 && w.length < 5 && f.includes(j), isW = (x) => !!(WORDS[x] || WORDS[x.replace(/^ال/, "")]);
       if (w.some(hit) || joined) {
-        const more = joined ? [] : all.filter((x) => !hit(x) && !ANS(x) && !(WORDS[x] || WORDS[x.replace(/^ال/, "")])), hailed = all.some((x, i) => x === "يا" && hit(all[i + 1] || ""));
-        if (!more.length && !hailed) return { r: "right" }; return !whole ? { r: "" } : more.length ? beside(more) : { r: "unsure" };
+        // (another card's word beside it makes a sentence of it, «بيت بابا», «ماما فيلم»; but for her own «كلب.. لأ، قلب»: then the last one she says is her answer. The last review)
+        const fix = all.some((x) => /^(?:لا|لاء|مش)$/.test(x)), cards = all.filter((x) => hit(x) || isW(x)), more = joined ? [] : extra(all, (x) => hit(x) || (fix && isW(x)) || junk(x)), hailed = called(all, hit);
+        if (!more.length && !hailed && (joined || hit(cards[cards.length - 1]))) return { r: "right" }; return !whole ? { r: "" } : more.length ? beside(more, 1) : { r: "unsure", own: 1 };
       }
       if (!whole) return { r: "" };
-      const me = baby(I[c.id].w), d = (x) => Math.min(...f.map((y) => off(baby(x), baby(y)))), near = w.length <= 3 ? Math.min(9, ...w.concat(j).filter((x) => x.length > 1).map(d)) : 9, other = w.map((x) => WORDS[x] || WORDS[x.replace(/^ال/, "")]).filter((id) => id && id !== c.id);
+      const me = baby(I[c.id].w), other = w.map((x) => WORDS[x] || WORDS[x.replace(/^ال/, "")]).filter((id) => id && id !== c.id);
       // another card's word: a mistake only when it is that card's own word, alone («سمكة», «عمر», «جميل» are near it or names of every day: asked again), and a word of three letters at
       // least («أب», «دب», «رز»: the pen writes two letters for many a little noise)
       if (other.length === 1 && w.length === 1) { const o = other[0]; return HOME.test(I[o].w) || I[o].w.length < 3 || MAIN[w[0].replace(/^ال(?=\S{2})/, "")] !== o || !bare ? { r: "unsure" } : off(baby(I[o].w), me) <= 1 ? { r: "mixed", id: o, sure: 1 } : { r: "clear", id: o }; }
       const not = NOT[c.id] || []; if (!other.length && w.some((x) => not.includes(x) || not.includes(x.replace(/^ال(?=\S{2})/, "")))) return w.length === 1 && bare ? { r: "mixed", id: "", sure: 1 } : { r: "unsure" };
-      if (!other.length && near <= (me.length > 3 ? 1 : me.length > 2 ? .5 : 0)) return { r: "right" }; if (!other.length && w.length === 1 && near <= 1 && me.length > 2) return { r: "right", soft: 1 };
+      if (!other.length && w.length === 1 && bare && (like(w[0], f, 5) || like(w[0], [I[c.id].w], 4))) return { r: "right", soft: 1 };   // (her own way of saying it: like, above. A letter off: only on the card's own word of four letters, or a longer way of it)
     } else {
       const e = k === "e", P = e ? "e" : "l", T = NAMED[P], me = I[c.id].c, ya = !e && me === "yeh" && all.includes("يا") && all.every((y) => /^(?:يا|حرف|الحرف|ده|دا|دي)$/.test(y)),   // («يا» is how she is called, and the name of this one letter: alone on its card it is the answer)
         x = ya ? ["يا"] : !w.length || (e && all.join(" ") === "ده") ? all.filter((y) => !/^(?:يا|فريده|حرف|الحرف|كلمه)$/.test(y)) : w, one = x.filter((y, i) => y !== x[i - 1]), j = [one.join(" "), one.join(""), ...(one.length > 1 && one.length < 4 ? one : [])];
       const pic = e ? "" : flat((B.letters.find((l) => l[0] === me) || [])[4] || "").trim(), isPic = (y) => !!pic && (y === pic || y === "ال" + pic);
-      const nm = (y) => WEAK[P][y] || WEAK[P][y.replace(/^ال(?=\S{2})/, "")] || [], own1 = [...one, ...j].some((y) => nm(y).includes(me)), more = one.filter((y) => !nm(y).length && !ANS(y) && !isPic(y)), sent = j.slice(0, 2).some((y) => nm(y).includes(me)) ? [] : more;
-      if (own1 && x.length < 5 && (whole || (one.length === 1 && one[0].length > 3))) return sent.length ? beside(sent) : { r: "right" };
-      if (!e) { const says = w.map((y) => WORDS[y] || WORDS[y.replace(/^ال/, "")]).filter(Boolean), by = B.letters.find((l) => l[0] === me); if (w.some(isPic)) return !more.length ? { r: "right" } : whole ? beside(more) : { r: "" }; if (says.length && w.length <= 2 && !HOME.test(I[says[0]].w) && !T[w[0]]) return I[says[0]].w[0] === I[c.id].w ? { r: "right" } : whole ? { r: "unsure" } : { r: "" }; }
+      const nm = (y) => WEAK[P][y] || WEAK[P][y.replace(/^ال(?=\S{2})/, "")] || [], sure1 = (y) => T[y] || T[y.replace(/^ال(?=\S{2})/, "")] || [], more = one.filter((y) => !nm(y).length && !ANS(y) && !isPic(y));
+      // (the last review of build 103) all of it is the card's name («دبل يو», «قا ف»), or the LAST name she says is it («تاء.. لأ، باء»; «باء تاء ثاء» was right on all three of them). A name
+      // that is a little word of every day too («في», «إيه», «دي», «هو», «بابا» as the pen once wrote a «باء») is her answer only quite alone: «في إيه», «هو ده», «ده بابا», «إيه يا فريدة» are
+      // what a house says all day. Beside it only the words an answer is given in, another letter's own name (she corrects herself), «زي» and the thing the letter was taught with
+      const whole1 = one.length > 1 && j.slice(0, 2).some((y) => nm(y).includes(me)), names = one.filter((y) => nm(y).length), tok = names[names.length - 1] || "", mine1 = !whole1 && !!tok && nm(tok).includes(me);
+      if ((whole1 || mine1) && x.length < 5 && (whole || (one.length === 1 && one[0].length > 3))) {
+        const isTok = (y) => (whole1 ? one.includes(y) : y === tok), withPic = all.some(isPic), little = !whole1 && !ya && /[\u0600-\u06FF]/.test(tok) && (SMALL.test(tok) || FILL.test(tok) || !sure1(tok).includes(me));
+        const sent = extra(all, (y) => isTok(y) || isPic(y) || (y === "زي" && withPic) || (sure1(y).length > 0 && !SMALL.test(y) && !FILL.test(y)));
+        const shown1 = little && SMALL.test(tok) && !/^(?:ايه|اييه|اي|ايي|يي|هو|هي|ده|دي|دا)$/.test(tok) && all.every((y, i) => isTok(y) || (/^(?:ده|دي|دا)$/.test(y) && i < all.indexOf(tok)));   // («دي في»: she points at it and names it; «في ده», «زي ده», «ده بابا» are what a house says)
+        if ((!ya && !whole1 && called(all, isTok)) || (little && !withPic && !all.every(isTok) && !shown1)) return !whole ? { r: "" } : sent.length > 1 ? { r: "talk", own: 1 } : { r: "unsure", own: 1 };
+        return !sent.length ? { r: "right" } : whole ? beside(sent, 1) : { r: "" };
+      }
+      // (a word that begins with the letter is not the letter's name: «عايزة جبنة» was a «جيم», «يا قلبي» a «قاف». Only the thing it was taught with, said alone: «بطة»)
+      if (!e) { const says = w.map((y) => WORDS[y] || WORDS[y.replace(/^ال/, "")]).filter(Boolean); if (w.some(isPic)) { const sent = extra(all, (y) => isPic(y) || y === "زي"); return !sent.length && !called(all, isPic) ? { r: "right" } : whole ? beside(sent.length ? sent : [""]) : { r: "" }; }   // («يا قمر», «أنا قمر» are no «قاف»)
+        if (says.length && w.length <= 2 && !HOME.test(I[says[0]].w) && !T[w[0]]) return whole ? { r: "unsure" } : { r: "" }; }
       const lk = (y) => T[y] || T[y.replace(/^ال(?=\S{2})/, "")], inside = j.map(lk).filter(Boolean), alone = j.slice(0, 2).map(lk).filter(Boolean); if (!whole) return { r: "" };
       if (x.every((y) => HUM.test(y)) || (one.length > 1 && one.every((y) => /^[مهاوآ]+$/.test(y)))) return { r: "think" };
       // (the reviewer's point 1: a letter's name inside other words, «في المطبخ», «تي شيرت», «ده واو»: nobody knows; another letter's is a mistake only as its proper name, alone)
@@ -166,13 +197,14 @@
   }
   /** her own name: any way of writing it that is near enough; «ده اسمي», «أنا» are right too */
   function own(c, t, w, whole, bare, all) {
-    const n = flat(c.name || "").trim(), f = baby(n); if (/ (?:اسمي|ده انا|دي انا) /.test(t) || w.some((x) => x === n || x === "ال" + n) || w.join("") === n.replace(/ /g, "")) return { r: "right" }; if (!whole) return { r: "" };
-    const d = Math.min(9, ...w.concat(w.join("")).map((x) => off(baby(x), f))); if (w.length <= 3 && d <= Math.max(1, Math.floor(f.length / 2))) return { r: "right", soft: 1 };
+    const n = flat(c.name || "").trim(); if (/ (?:اسمي|ده انا|دي انا) /.test(t) || w.some((x) => x === n || x === "ال" + n) || w.join("") === n.replace(/ /g, "")) return { r: "right" }; if (!whole) return { r: "" };
+    // (her name as the pen writes it, or as she says it: one word, and near, as a word is (like). Half of its letters were enough: «بابا في الشغل» was «right» on a name of four: the last review)
+    if (w.length === 1 && bare && like(w[0], [n], 4)) return { r: "right", soft: 1 };
     const o = w.length === 1 && MAIN[w[0].replace(/^ال(?=\S{2})/, "")]; if (o && bare && !HOME.test(I[o].w) && I[o].w.length > 2) return { r: "clear", id: o }; return all.length <= 4 && w.length <= 2 && !(all.length > 2 && w.every((x) => x.length > 2) && w.length > 1) ? { r: "unsure" } : { r: "talk" };   // («هو الفيل بياكل إيه؟» is a talk on this card too)
   }
 
   // ---- what each child knows, on this tablet only (the page's own store: it outlives her updates), by the child's number and never a name:
-  //      {v: 2, note, p: {pid: {n: rounds begun, d: the day of the last one, q: {l, w, n, e: the queue of that kind, its head first}, k: {id: [times right, right answers still owed]}}}}
+  //      {v: 2, note, p: {pid: {n: rounds begun, d: the day of the last one, q: {l, w, n, e: the queue of that kind, its head first}, k: {id: [times right, right answers still owed, 1 = the next time by the finger]}}}}
   let M = { v: 2, p: {} }; const today = () => Math.floor((now() + 2 * 3600000) / DAY), KINDS = ["l", "w", "n", "e"];
   /** what the first draft kept ({pid: {n, k: {id: [right, round, rests till, missed]}}}) is read once: what she had right is behind, what she had missed is owed */
   function old(o) { const m = { v: 2, p: {} }; if (!o || typeof o !== "object") return m; for (const pid in o) { const x = o[pid]; if (!x || typeof x !== "object" || !x.k || typeof x.k !== "object") continue; const k = {}; for (const id in x.k) { const a = x.k[id]; if ((I[id] || id === ME) && Array.isArray(a)) k[id] = [Math.max(0, +a[0] || 0), a[3] ? OWED : 0]; } m.p[pid] = { n: +x.n || 0, d: 0, q: {}, k }; } return m; }
@@ -327,6 +359,8 @@
   }
 
   const paint = () => { try { X.draw(); } catch (e) { oops(e); } }, card = (q) => q.l[q.i];
+  /** the pen's later words are its first ones with more: the same ones among others, or one of them grown longer */
+  const grew = (a, b) => { const A = a.split(" ").filter(Boolean), Bw = b.split(" ").filter(Boolean); return (" " + b + " ").includes(" " + a + " ") || A.some((p) => Bw.some((f) => f !== p && (f.startsWith(p) || f.endsWith(p) || (p.length > 3 && f.startsWith(p.slice(0, -1)))))); };
   /** the last two answers, said once more (also the one she was told when the star flew: the review of build 103): no answer to this card */
   const before = (q, txt) => (q.last || []).some((id) => judge(named(q, { id }), txt, true).r === "right"), named = (q, c) => (c.id === ME ? { id: ME, name: q.name } : c);
   /** ten questions: whose they are, which, in what order. On the star every one is to be said (the review of build 103: two of ten were one of three for the finger, a third of a guess); in
@@ -338,7 +372,9 @@
   function begin() { const q = q0(), m = of(pidOf(q)); m.n++; m.d = today(); q.n = m.n; save(); S.rounds++; ask(0); }
   function ask(i) {
     const g = X.state, q = g.q, c = q.l[i]; q.i = i; q.st = "ask"; q.qn = (q.qn || 0) + 1; q.un = q.back = q.loud1 = q.v0 = q.v1 = q.t0 = q.nudged = q.spoke = q.pic = q.dots = q.mix = q.gave = q.used = q.tk = 0; q.hit = q.bad = q.part = ""; q.at = g.good = g.at = now(); q.over = T().his && T().his() ? 1 : 0; sees(q);
-    if (!c.way) c.way = "say"; if (deaf() || q.noisy > 1 || q.deaf > 1) c.way = "find"; if (c.way === "find" && !c.three) c.three = three(c.id, of(pidOf(q)), q.kg, q.name); step(asking(q)); paint();
+    if (!c.way) c.way = "say"; if (deaf() || q.noisy > 1 || q.deaf > 1) c.way = "find";
+    { const a = of(pidOf(q)).k[c.id]; if (a && a[2]) { a[2] = 0; c.way = "find"; save(); } }   // (the last time her pen couldn't tell what she said of it: now it is for her finger, on the star too)
+    if (c.way === "find" && !c.three) c.three = three(c.id, of(pidOf(q)), q.kg, q.name); step(asking(q)); paint();
     const nx = q.l[i + 1]; if (nx && nx.id !== ME) warm([I[c.id === ME ? nx.id : c.id].kept, I[nx.id].kept, I[nx.id].like || "", nx.way === "find" ? I[nx.id].seek : ""].filter(Boolean));
   }
   // (every English letter is asked with the same words, and they have no «إيه» in them: said back by her own voice it sounds like the A, the E and the I. A sentence of its own for those
@@ -372,6 +408,7 @@
   function unheard(why) {
     const g = X.state, q = g.q, c = card(q), m = of(pidOf(q)), k = kindOf(c.id), ears = why === "voice" || why === "time"; S.unheard++; q.mute = 0; q.undo = null; if (ears) q.deaf = (q.deaf || 0) + 1; q.dull = (q.dull || 0) + (why === "time" ? 1 : 0);
     if (q.dull > 2) { const l = K.say("quiet"); X.end("nobody is heard"); if (l) T().tell && T().tell(l); return; }
+    if (ears) { const a = Array.isArray(m.k[c.id]) ? m.k[c.id] : (m.k[c.id] = [0, 0]); a[2] = 1; }   // (her pen couldn't tell what she said of this card: the next time it comes, her finger says it)
     mark(q, c.id, "back"); q.put = (q.put || []).concat(c.id).slice(-6); const id = first1(m, k, q.l.map((x) => x.id).concat(q.put), q.kg, q.name) || first1(m, k, q.l.map((x) => x.id), q.kg, q.name) || c.id,   // (never one that was shown a moment ago: a card for the finger is one she hasn't just looked at)
        nw = { id, way: !ears || q.deaf > 1 ? "find" : "say" }; if (c.again) nw.again = 1; q.l[q.i] = nw;
     q.st = "swap"; q.hit = q.bad = ""; q.t0 = q.used = 0; g.good = g.at = q.at = now(); step([say("other")]); paint();
@@ -404,21 +441,24 @@
     over() { cut(); try { if (V()) V().show(null); if (W.Face && W.Face.look) W.Face.look(0, 0, 200); } catch (e) { oops(e); } },
     /** her star goes to its board: the board may stand over the game for a moment */
     away: () => { const q = q0(); return !!q && (q.st === "won" || q.st === "asked" || (q.st === "redo" && !!q.board)); },
+    /** a new star or X from his phone stands over the game (games.js tick; board.js comes up over anything since build 102): on = it came, the question's minute stops where it is; off = her face
+     *  is back, she asks her question again and what was left of its minute goes on (as after a talk of something else) */
+    held(on) { const q = q0(), t = now(); if (!q) return; if (on) { if (q.st === "ask") { if (q.t0) { q.used = Math.max(0, Math.min(t, q.tk || t) - q.t0); q.t0 = 0; } q.back = 1; } } else { q.tk = t; X.state.good = t; } paint(); },
     /** so long may a talk stand still while ten questions are on (talk.js: its own clock would close it after 45 s; and it doesn't end a ten at its twentieth minute) */
     waits: () => { const q = q0(); return q && q.st !== "asked" ? LIMIT + 20000 : 0; },
     // ---- the child's words, before anybody else gets them (talk.js): → what was done with them, "wait" = not whole yet, null = the ordinary way
     own(txt, whole, toHer, near) {
       const g = X.state, q = g.q, t = flat(txt), n = t.trim().split(" ").length; if (!t.trim()) return "wait"; near = near !== false; q.wordAt = now();
       if (g.ask) { if (!whole) return "wait"; if (!K.yes(t) || !near) return null; try { if (W.FaridaUI && W.FaridaUI.mode && W.FaridaUI.mode !== "face") W.FaridaUI.go("face"); } catch (e) { oops(e); } const board = q.board || 0; g.ask = false; g.idle = 0; g.fresh1 = 0; this.fresh(); g.q.st = "redo"; if (board > now()) g.q.board = board; step([say("redo")]); paint(); return "again"; }
-      if (q.st === "ask" && card(q)) {
-        const c = card(q), touchy = c.way === "find", r = judge(named(q, c), txt, whole);
-        if (r.r === "right" && !touchy && whole) { yes("voice"); return "yes"; }
-        if (K.out(t) && r.r !== "right") { if (!whole) return "wait"; if (toHer || near) cut(); return null; }   // «مع السلامة»، «وقعت»، «كفاية»، «لعبة تانية»: leaving costs nothing
+      if (q.st === "ask" && card(q) && !g.star0 && !(W.FaridaBoard && W.FaridaBoard.arriving)) {   // (under a new star's board nobody reads the card: what is said then is no answer, right or wrong)
+        const c = card(q), touchy = c.way === "find", r = judge(named(q, c), txt, whole), bye = n > 1 && K.out(t);   // («باي باي» is no B said twice: she is leaving. The last review)
+        if (r.r === "right" && !touchy && whole && !bye) { yes("voice"); return "yes"; }
+        if (K.out(t) && (r.r !== "right" || bye)) { if (!whole) return "wait"; if (toHer || near) cut(); return null; }   // «مع السلامة»، «وقعت»، «كفاية»، «لعبة تانية»: leaving costs nothing
         // (a right word counts once she has said all she had to say: «ماما» is the card's word, «ماما عايزة أشرب» is a talk: the review of build 103. And the pen writes a letter as it hears it
-        // and then sometimes makes another word of it, «تي» → «e g g»: what it heard first counts then; not when its first words are still there with more around them)
+        // and then sometimes makes another word of it, «تي» → «e g g»: what it heard first counts then; not when its first words are still there with more around them, nor when they only grew: «باب» → «بابا جه», «5» → «15», «خمسة» → «خمستاشر»)
         if (!whole) { if (!touchy && (r.r === "right" || (!t.trim().split(" ").every((x) => SMALL.test(x)) && judge(named(q, c), txt, true).r === "right"))) { q.part = c.id; q.partT = t.trim(); } return "wait"; }
         if (touchy && near && /^(?:right|unsure|mixed|clear)$/.test(r.r)) q.spoke = now();   // (three cards, for her ears are no use now: what is said over them is no answer, and no silence either)
-        const first = q.over, part = q.part === c.id && !(" " + t.trim() + " ").includes(" " + (q.partT || "") + " "); q.over = 0; q.part = ""; if (r.r === "right" || (part && !touchy && /^(?:clear|mixed|unsure)$/.test(r.r))) { if (touchy) return "pass"; yes("voice"); return "yes"; }
+        const first = q.over, part = q.part === c.id && !grew(q.partT || "", t.trim()); q.over = 0; q.part = ""; if (r.r === "right" || (part && !touchy && /^(?:clear|mixed|unsure)$/.test(r.r))) { if (touchy) return "pass"; yes("voice"); return "yes"; }
         if (ordered(txt)) return null;   // a grown-up's «اقفلي النور» in the middle of a question is the house's, not an answer nobody heard well
         if (wish(txt)) return null;   // («نلعب أرقام» in the middle of a question asks for another round of it: two words of it got a «ماسمعتش كويس»)
         if (r.r === "talk") return wish(txt) || toHer || n > 3 ? null : "pass";
@@ -429,9 +469,11 @@
         if (r.r === "lost") { if (q.gave) { no("", "lost"); return "no"; } q.gave = q.nudged = 1; step([nudge()]); return "again"; }
         if (touchy || before(q, txt)) return "pass";   // (three cards: only the finger is judged)
         q.spoke = now();
-        // another card's own name. One no ear takes for this card's: a mistake. One of its family (ب ت ث، سبعة وتسعة، كلب وقلب): asked once more, for the pen may be wrong; said again, whichever of
-        // them, it is a mistake (the review of build 103: she could try all three, each «ماسمعتش» telling her it wasn't that one)
-        if (r.r === "clear" || (r.r === "mixed" && r.sure && q.mix)) { no(r.id, "said"); return "no"; } if (r.r === "mixed" && r.sure) q.mix = 1;
+        // another card's own name. One no ear takes for this card's: a mistake. One of its family (ب ت ث، سبعة وتسعة، كلب وقلب): the pen may have written her right answer so (a true «خ» was
+        // written «ق», an «إف» «ار»): asked once more. Heard so a second time, the same one or another of them, nobody can know: no mistake, nothing told (a third asking would tell her it
+        // is neither: the review of build 103), the card is put back and comes again for her FINGER: that her pen doesn't judge. (The last review: said twice it was a mistake, and a child
+        // who knew her «خ» lost her star on it every time)
+        if (r.r === "clear") { no(r.id, "said"); return "no"; } if (r.r === "mixed" && r.sure) { if (q.mix) { S.unsure++; unheard("voice"); return "unsure"; } q.mix = 1; }
         unsure(); return "unsure";
       }
       if (K.out(t) || wish(txt)) { if (!whole) return "wait"; if (toHer || near) cut(); return null; } if (!whole) return "wait"; return toHer && n > 3 ? null : "pass";   // (her «برافو», the star that flies: what they shout meanwhile is no question of theirs)
