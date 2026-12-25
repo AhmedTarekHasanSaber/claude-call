@@ -32,6 +32,45 @@ class ClipsOnTvStayOn(Base):
         self.assertIn("ماتمسحوش", "".join(open(agent.__file__).read().split("def fix_problem")[1].split("def ")[0:1]))
 
 
+class CameraTriesSurviveRestarts(Base):
+    """Dec 25: every restart of the agent began the count of a stuck camera's fixes again, a new Claude run each time."""
+    def setUp(self):
+        super().setUp()
+        cams = os.path.join(self.d, "cams.json"); json.dump({"cameras": [{"name": "Cam2", "ip": "x"}]}, open(cams, "w"))
+        self.ran, self.ok = [], False
+        for k, v in (("CAM_TRIES", os.path.join(self.d, "tries.json")), ("CAM_FILE", cams), ("REAUTH_DONE", cams),
+                     ("cam_ok", lambda c: (True, self.ok)), ("cam_reauth", lambda c: False), ("problem", lambda *a: None),
+                     ("problem_ok", lambda *a: None), ("check_new_cams", lambda: None), ("cam_log", lambda l: None),
+                     ("_mutes", lambda: {}), ("alerts", {}), ("cam_state", {}), ("newcam_at", [time.time()]),
+                     ("cam_fix", lambda c, n, r: self.ran.append(c["name"]))):
+            p = mock.patch.object(agent, k, v); p.start(); self.addCleanup(p.stop)
+    def life(self, rounds):
+        """One life of the agent: so many rounds, then it is restarted."""
+        class Restart(BaseException): pass
+        left = [rounds + 1]   # the first sleep is the wait at the start
+        def sleep(s):
+            left[0] -= 1
+            if left[0] < 0 or (left[0] == 0 and s != 240): raise Restart
+        with mock.patch.object(agent, "time", mock.Mock(wraps=time, sleep=sleep)):
+            with self.assertRaises(Restart): agent.watch_cameras()
+
+    def test_two_tries_and_one_call_over_many_restarts(self):
+        for _ in range(5): self.life(3)
+        self.assertEqual(self.ran, ["Cam2"] * 2)
+        self.assertEqual(len(self.pub), 1)   # and he is told, once
+
+    def test_back_again_then_stuck_is_tried_anew(self):
+        for _ in range(3): self.life(3)
+        self.ok = True; self.life(1); self.ok = False; self.life(3)
+        self.assertEqual(self.ran, ["Cam2"] * 3)
+
+    def test_old_or_broken_file_starts_clean(self):
+        json.dump({"fixes": {"Cam2": [2, time.time() - 13 * 3600]}, "told": {"Cam2": time.time() - 13 * 3600}}, open(agent.CAM_TRIES, "w"))
+        self.assertEqual(agent.cam_tries_load(), ({}, {}))
+        for bad in ("", "[]", '{"fixes": 3, "told": {}}'):
+            open(agent.CAM_TRIES, "w").write(bad); self.assertEqual(agent.cam_tries_load(), ({}, {}))
+
+
 class YasminaHearsWords(Base):
     """Dec 25: a spoken command went through float() meant for the volume, so Friday's Al-Kahf was never asked for."""
     def setUp(self):

@@ -657,10 +657,29 @@ def check_new_cams():
     open(CAMS_KNOWN, "w", encoding="utf-8").write("\n".join(known + new) + "\n")   # asked once per camera
     cam_added(new)
 
+CAM_TRIES = "/data/cam_tries.json"   # {"fixes": {name: [count, time]}, "told": {name: time}}: written only when one changes
+
+def cam_tries_load():
+    """The tries already made and what he was already told, across the agent's own restarts (Dec 25: five updates in a day
+    each began the count again, a new Claude run every time for a fix that lacks the NAS's password). After 12 h it may try again."""
+    try:
+        with open(CAM_TRIES, encoding="utf-8") as f: d = json.load(f)
+        new = time.time() - 12 * 3600
+        return ({n: int(v[0]) for n, v in d["fixes"].items() if v[1] > new}, {n: float(t) for n, t in d["told"].items() if t > new})
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError): return {}, {}
+
+def cam_tries_save(fixes, told):
+    try:
+        with open(CAM_TRIES + ".tmp", "w", encoding="utf-8") as f:
+            json.dump({"fixes": {n: [k, time.time()] for n, k in fixes.items() if k}, "told": told}, f, ensure_ascii=False)
+        os.replace(CAM_TRIES + ".tmp", CAM_TRIES)
+    except OSError as e: print("camera tries:", e, flush=True)
+
 def watch_cameras():
     """Every 5 minutes: is each camera on the network and is the NAS getting its video? If not, fix it; call only if that fails."""
     time.sleep(240)   # after a power cut the NAS, router and cameras come back together: give them a few minutes
-    bad, fixes, told, discovered = {}, {}, {}, False
+    bad, discovered = {}, False
+    fixes, told = cam_tries_load()
     if not os.path.exists(REAUTH_DONE):
         threading.Thread(target=reauth_setup, daemon=True).start()
     while True:
@@ -676,24 +695,28 @@ def watch_cameras():
             for c in cams or []:
                 name = c.get("name") or c.get("ip")
                 if c.get("off"):   # the owner said leave this one alone (the switch, or it is unplugged)
-                    bad.pop(name, None); fixes.pop(name, None); told.pop(name, None); continue
+                    bad.pop(name, None)
+                    if any([fixes.pop(name, None), told.pop(name, None)]): cam_tries_save(fixes, told)
+                    continue
                 net, rec = cam_ok(c)
                 if name in _off_cams(): continue   # turned off while being checked
                 cam_state[name] = (net, rec, time.time())
                 if net and rec is not False:
                     problem_ok("cam:" + name)
                     if bad.get(name): cam_log(f"{name}: back")
-                    bad[name] = 0; fixes[name] = 0; continue
+                    bad[name] = 0
+                    if fixes.pop(name, None): cam_tries_save(fixes, told)
+                    continue
                 bad[name] = bad.get(name, 0) + 1
                 if bad[name] < 2: continue   # one miss can be a blip
                 problem("cam:" + name, f"الكاميرا {c.get('label') or name} مش بتسجّل",
                         "مش على الشبكة خالص (غالبًا فاصلة كهربا أو واي فاي)" if not net else "على الشبكة بس برنامج المراقبة على الـ NAS مش بيستقبل منها")
                 if bad[name] == 2 and net and cam_reauth(c): continue   # «Verify» right away: it's what works after a power cut
                 if fixes.get(name, 0) < 2 and bad[name] % 2 == 0:   # try to fix every 10 min, twice
-                    fixes[name] = fixes.get(name, 0) + 1
+                    fixes[name] = fixes.get(name, 0) + 1; cam_tries_save(fixes, told)   # before the run: a restart in the middle counts too
                     cam_fix(c, net, rec)
                 elif fixes.get(name, 0) >= 2 and time.time() - told.get(name, 0) > 12 * 3600 and time.time() > _mutes().get("cam:" + name, 0):
-                    told[name] = time.time()
+                    told[name] = time.time(); cam_tries_save(fixes, told)
                     aid = "h-alr-" + uuid.uuid4().hex[:12]
                     with lock: alerts[aid] = (f"الكاميرا {name}", "", "cam:" + name, False)
                     ntfy.publish("q", {"id": aid, "title": TITLE, "topic": "decision", **WHO,   # not "alert": a camera can wait for the morning
