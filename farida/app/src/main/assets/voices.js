@@ -203,14 +203,14 @@
 
   // ---- how a voice gets its owner
   /** his final words are known: there were some in this ask (q: what asked() found in them). Whoever says he is somebody else than the one who stands there teaches her nothing */
-  function words(u, n, q) { for (const r of S.turns) if (r.u === u) { if (q && (q.who || q.not)) { r.claim = q.who && (q.who.length || q.kin) ? q.who : null; r.deny = q.voiceOf ? [] : q.not || []; } if (q && q.me && q.me.length) r.claim = q.me; r.n2 = n; if (n >= 2) { r.words = true; learn(r); } } }
+  function words(u, n, q) { for (const r of S.turns) if (r.u === u) { if (q && (q.who || q.not)) { r.claim = q.who && (q.who.length || q.kin) ? q.who : null; r.deny = q.voiceOf ? [] : q.not || []; } if (q && q.me && q.me.length) r.claim = q.me; if (q && q.teach && !(q.of && q.of.length)) r.ask = true; r.n2 = n; if (n >= 2) { r.words = true; learn(r); } } }   // (ask: the words that ask for his own lesson are its first turn: the house counts in a lesson only what was said IN it, Dec 25)
   /** why a turn taught her nothing, as a mark in the talk's line (build 100: of his first 30 turns 28 taught nothing, and nothing said why) */
   function nobody(r) { const l = looks(r); return !l.some((e) => e.ids.length || e.strange || e.dim) ? "noface" : l.some((e) => e.strange) ? "stranger" : new Set(l.flatMap((e) => e.ids)).size > 1 ? "two" : !l.some((e) => e.ids.length) ? "dim" : "left"; }
   function learn(r) {
     if (r.learnt || !r.words || !r.end || !r.ans || S.busy === r || S.q.includes(r)) return; const no = (w) => { if (!r.un && S.uns++ < 6) mark("vox-un." + w); r.un = w; };
     if (r.trick) return; if (r.over || r.far || r.tv) return no(r.over ? "over" : r.far ? "far" : "tv"); if (!((r.ans.sec || 0) >= 1.2)) return no("short"); const e = speaker(r); if (!e) return no(nobody(r)); if (e.top < FACE) return no("face");   // (a face she is sure of: sisters look alike, and a voice must not get the other one's name)
     if ((r.claim && !r.claim.includes(e.id)) || (r.deny && r.deny.includes(e.id))) return no("claim"); r.by = e.id; if (r.ans.is !== "sure") for (const x of S.lines) if (x.u === r.u) owns(x.l, e.id); const L = S.les && S.les.id === e.id ? S.les : null; if (L && alien(r, e.id)) L.odd++;
-    r.learnt = true; V.post("farida/voice", Object.assign({ talk: S.talk, turn: String(r.id), eyes: e.id }, e.with.length ? { with: e.with } : {}, L ? { lesson: L.had && L.odd > 1 ? "new" : true } : {}), 4000).then((a) => { const n = counts(); n.eyes++; r.got = (a && a.got) || ""; r.whose = (a && a.of) || ""; if (r.got === "known") n.new++; if (a && a.k != null) S.known = a.k; }, () => { r.got = ""; }).then(() => call(r));
+    r.learnt = true; V.post("farida/voice", Object.assign({ talk: S.talk, turn: String(r.id), eyes: e.id }, e.with.length ? { with: e.with } : {}, L ? { lesson: L.had && L.odd > 1 ? "new" : true } : r.ask ? { lesson: true } : {}), 4000).then((a) => { const n = counts(); n.eyes++; r.got = (a && a.got) || ""; r.whose = (a && a.of) || ""; if (r.got === "known") n.new++; if (a && a.k != null) S.known = a.k; }, () => { r.got = ""; }).then(() => call(r));
   }
 
   // ---- who said it, for her memory
