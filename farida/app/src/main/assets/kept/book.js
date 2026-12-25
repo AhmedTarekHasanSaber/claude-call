@@ -21,6 +21,11 @@ window.FaridaKeptBook = {
     {"id": "more-1", "t": "نغني واحدة تانية؟", "file": "kept/more-1.ogg", "dur": 0.97},
     {"id": "more-2", "t": "حلوة؟ نغني كمان واحدة؟", "file": "kept/more-2.ogg", "dur": 1.7}
   ],
+  "net-out": [
+    {"id": "net-out-1", "t": "يا خبر! النت قاطع دلوقتي! أول ما يرجع هرد عليكم على طول.", "file": "kept/net-out-1.ogg", "dur": 5.08},
+    {"id": "net-out-2", "t": "مفيش نت عندي خالص! لو النور قاطع، شغّلولي النت من الموبايل وأنا أرجع أتكلم معاكم.", "file": "kept/net-out-2.ogg", "dur": 6.66},
+    {"id": "net-out-3", "t": "لسه مفيش نت! أنا هنا أهو، ومستنياه يرجع.", "file": "kept/net-out-3.ogg", "dur": 3.46}
+  ],
   "num": [
     {"id": "num-1", "t": "واحد", "file": "kept/num-1.ogg", "dur": 0.83},
     {"id": "num-2", "t": "اتنين", "file": "kept/num-2.ogg", "dur": 0.85},
@@ -619,6 +624,26 @@ window.FaridaKeptBook = {
   ],
   "rd-tell-m": [
     {"id": "rd-tell-m-1", "t": "قول لبابا إنك كسبت نجمة، عشان يحطها على اللوحة!", "file": "kept/read-rd-tell-m-1.ogg", "dur": 3.87}
+  ],
+  "rd-hello": [
+    {"id": "rd-hello-1", "t": "يلا نلعب على النجمة! عشر أسئلة، عربي وإنجليزي!", "file": "kept/read-rd-hello-1.ogg", "dur": 4.32},
+    {"id": "rd-hello-2", "t": "عندي لعبة حلوة أوي! عشر أسئلة، وكلهم صح يبقى كسبنا نجمة!", "file": "kept/read-rd-hello-2.ogg", "dur": 5.49},
+    {"id": "rd-hello-3", "t": "هييه! لعبة الحروف! عشر أسئلة ورا بعض، والنجمة مستنية!", "file": "kept/read-rd-hello-3.ogg", "dur": 5.36}
+  ],
+  "rd-only-w": [
+    {"id": "rd-only-w-1", "t": "يلا نقرا كلمات سوا! عشر كلمات ورا بعض!", "file": "kept/read-rd-only-w-1.ogg", "dur": 4.33}
+  ],
+  "rd-only-l": [
+    {"id": "rd-only-l-1", "t": "يلا نتعلم الحروف العربي! عشر حروف ورا بعض!", "file": "kept/read-rd-only-l-1.ogg", "dur": 4.13}
+  ],
+  "rd-only-n": [
+    {"id": "rd-only-n-1", "t": "يلا نتعلم الأرقام! عشر أرقام ورا بعض!", "file": "kept/read-rd-only-n-1.ogg", "dur": 3.9}
+  ],
+  "rd-only-e": [
+    {"id": "rd-only-e-1", "t": "يلا نتعلم الحروف الإنجليزي! عشر حروف ورا بعض!", "file": "kept/read-rd-only-e-1.ogg", "dur": 4.18}
+  ],
+  "rd-starnote": [
+    {"id": "rd-starnote-1", "t": "والنجمة في اللعبة الكبيرة، العربي والإنجليزي مع بعض!", "file": "kept/read-rd-starnote-1.ogg", "dur": 4.17}
   ],
   "rd-end": [
     {"id": "rd-end-1", "t": "نلعب كمان ولا لعبة تانية؟", "file": "kept/read-rd-end-1.ogg", "dur": 2.65},

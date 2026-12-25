@@ -264,6 +264,10 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   await page.evaluate(() => { Faces.people[0].seen_at = Date.now() / 1000 - 40 * 60; });   // away long, but greeted 1 min ago
   await hold(page, [[OWNER, 500]], 900);
   check((await greets(page)) === n0 + 1, 'not more than once per 30 min');
+  { // build 106 (Dec 25, 23:01: «نورت» in the middle of a child's question): a game is on: a glad look, not a word
+    const r = await page.evaluate(async () => { const p = Faces.people[0], G = window.FaridaGames, st = window.__starts.length; window.FaridaGames = { busy: true }; p.seen_at = Date.now() / 1000 - 40 * 60; Faces.S.greet[p.id] = Date.now() - 40 * 60000; Faces.S.greetQ = []; Faces.greetTry(p); await new Promise((r) => setTimeout(r, 1600)); window.FaridaGames = G; return [window.__starts.length - st, (Faces.S.greetQ || []).length, Date.now() - Faces.S.greet[p.id] < 5000]; });
+    check(r[0] === 0 && r[1] === 0 && r[2], 'nobody is welcomed aloud over a game: ' + JSON.stringify(r)); n0++;
+  }
   await leave(page);
 
   // 4. a stranger held 2 s → the police act (siren, police eyes) and «انت مين؟»; meet(name) → a guest

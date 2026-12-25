@@ -12,6 +12,8 @@ BOOK = {  # to anybody, a man, a woman or a child: no word that is for one of th
     "here": {"here-1": "أيوه؟ أنا هنا.", "here-2": "نعم؟ أنا سامعة أهو.", "here-3": "أيوه، أنا موجودة أهو.", "here-4": "أيوه أيوه، سامعة.", "here-5": "هاه؟ أنا صاحية!", "here-6": "أنا أهو!", "here-7": "نعم نعم، أنا هنا.", "here-8": "أيوه؟ خير؟", "here-9": "أيوه؟ مين بينادي؟"},
     "sing": {"sing-1": "يلا نغني سوا!", "sing-2": "هيييه! يلا بينا نغني!", "sing-3": "حاضر، يلا غنّوا معايا!", "sing-4": "واحد، اتنين، تلاتة، يلا!"},
     "more": {"more-1": "نغني واحدة تانية؟", "more-2": "حلوة؟ نغني كمان واحدة؟", "more-3": "هيييه! تاني؟"},
+    # build 106, a power cut (the router is off: neither Google nor the house): job r106n
+    "net-out": {"net-out-1": "يا خبر! النت قاطع دلوقتي! أول ما يرجع هرد عليكم على طول.", "net-out-2": "مفيش نت عندي خالص! لو النور قاطع، شغّلولي النت من الموبايل وأنا أرجع أتكلم معاكم.", "net-out-3": "لسه مفيش نت! أنا هنا أهو، ومستنياه يرجع."},
 }
 # build 97, hide and seek (seek.js, games.js): she counts, calls, opens her eyes and says where somebody is, the moment she wants to
 PLACE = {"curtain": "ورا الستارة", "door": "ورا الباب", "sofa": "ورا الكنبة", "chair": "ورا الكرسي", "table": "تحت الترابيزة", "desk": "تحت المكتب", "bed": "عند السرير", "blanket": "تحت البطانية", "plant": "ورا الزرعة", "cabinet": "جنب الدولاب"}

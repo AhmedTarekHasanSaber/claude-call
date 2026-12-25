@@ -1526,9 +1526,10 @@ async function says(W, text, ms, db) {
   await W.run(800); const c = W.now1(), i = W.q().i, n = W.q().n, h = W.q().help, un = W.q().un; if (c.way === "find" && text == null) { await W.until(() => W.q().t0 > 0, 12000); await W.run(200); ok(!!W.R.tap(c.three.indexOf(c.id)), "a finger on it"); return [0, W.q().st]; }
   const s = W.say(text == null ? W.name(c.id) : text, ms || 650, db == null ? -30 : db); await W.until(() => !W.q() || W.q().st !== "ask" || W.q().i !== i || W.q().n !== n || W.q().help !== h || W.q().un !== un || c.way !== "say", 6000); return [W.now - s.to, W.q() ? W.q().st : ""];
 }
+const hers1 = (W) => W.S.tr.filter((x) => x.r === "she").map((x) => x.t);
 const begins = async (W, t, ms) => { call(W, t || "فريدة يلا نلعب حروف وكلمات", ms || 2000); ok(await W.until(() => W.F.on === "read", 9000), "it begins: " + tl(W)); return ok(await asksCard(W, 24000), "her first question: " + (W.q() && W.q().st) + " " + tl(W)); };
 it("build 101: ten right answers one after another: at once each time, nothing asked of Google but her first line, a happy move of her face on each, the star on the board of the child in front, «نلعب كمان؟»", async () => {
-  const W = await reading(); await begins(W); const g0 = W.G.turns.length, waits = [], ten = W.q().l.map((c) => c.id); ok(EXACT.test(W.asked()) && /عشر أسئلة/.test(W.asked()), "her line, word for word: " + W.asked()); same(ten.filter((id) => /^[es]-/.test(id)).length, 5, "five English");
+  const W = await reading(); W.child.nick = "مشمشة"; await begins(W); const g0 = W.G.turns.length, waits = [], ten = W.q().l.map((c) => c.id); ok(EXACT.test(W.asked()) && /عشر أسئلة/.test(W.asked()), "her line, word for word: " + W.asked()); same(ten.filter((id) => /^[es]-/.test(id)).length, 5, "five English");
   for (let i = 0; i < 10; i++) {
     if (!ok(await asksCard(W), "question " + (i + 1) + ": " + JSON.stringify([W.q() && W.q().st, W.q() && W.q().i]) + " " + tl(W))) return; same(W.q().i, i, "one after another"); await W.run(400); const k = W.card && W.card.clock; ok(k && k.ms === 60000 && W.card.pic === 0 && W.card.dots === 0 && W.card.lit === 0, "its minute is on the card, and nothing that helps: " + JSON.stringify(W.card && [W.card.clock, W.card.pic, W.card.dots]));
     const c = W.now1(), r = await says(W); ok(/yes|won/.test(r[1]), c.id + " «" + W.name(c.id) + "» " + c.way + ": " + r[1] + " " + tl(W)); same(W.card.clock, null, "answered: no clock"); if (c.way === "say") waits.push(r[0]);
@@ -1599,8 +1600,42 @@ it("build 101: a child who is quicker than her question: said over «دي كلم
 }, ["words"]);
 it("build 101 (Dec 24, 22:02, a grown-up for the child: nothing began, she only talked of it): «قومي وريها الحروف وهي تقول لك اسم الحرف» begins it; then «هات الحروف بالإنجليزي …» the English ones, with no star to lose", async () => {
   const W = await reading(); await begins(W, "قومي يا فريدة وريها الحروف وهي تقول لك اسم الحرف", 3200); same([W.q().kind, W.q().star], ["", 1], "«الحروف» alone, and no tongue named: the star's ten of every kind"); await W.run(3000);   // (after her question and its echo: words of his that are her own question's, said over it, are taken for hers)
-  W.say("هات الحروف بالإنجليزي وهي تقول لك اسم الحرف", 2600, -30); ok(await W.until(() => W.q() && W.q().kind === "e", 7000), "the English ones: " + JSON.stringify(W.q() && W.q().kind) + tl(W)); ok(await asksCard(W, 24000), "a question: " + tl(W)); ok(W.q().l.every((c) => /^[es]-/.test(c.id)) && !W.q().star, "English letters only, practice"); ok(EXACT.test(W.asked()), W.asked());
+  W.say("هات الحروف بالإنجليزي وهي تقول لك اسم الحرف", 2600, -30); ok(await W.until(() => W.q() && W.q().kind === "e", 7000), "the English ones: " + JSON.stringify(W.q() && W.q().kind) + tl(W)); ok(await asksCard(W, 24000), "a question: " + tl(W)); ok(W.q().l.every((c) => /^[es]-/.test(c.id)) && !W.q().star, "English letters only, practice"); ok(/عشر حروف/.test(hers1(W).join(" ")), hers1(W).join(" "));
   const V = await reading(); await begins(V, "فريدة وريها كلمات سهلة وهي تقراها", 2400); same(V.q().kind, "w", "words"); const U = await reading(); await begins(U, "فريدة هات الحروف بالإنجليزي وهي تقول لك اسم الحرف", 3000); same(U.q().kind, "e", "and from nothing: English letters");
+}, ["words"]);
+
+// ---- build 106 (Dec 25, 23:13-23:46: «شغلي لعبة الحروف يا فريدة» broke Google's line every time it was said; and 22:20: «لما النور بيبقى قاطع … فريدة اللي ع التابلت ما بتعرفش [ترد]»)
+it("build 106: «شغلي لعبة الحروف يا فريدة»: her own hello at once, not one word to Google, and the first question", async () => {
+  const W = await reading(); const g0 = W.G.turns.length, s = call(W, "شغلي لعبة الحروف يا فريدة", 1700); ok(await W.until(() => W.F.on === "read" && W.aloud(s.to).n > 0, 9000), "it begins: " + tl(W)); ok(W.aloud(s.to).first - s.to < 1600, "at once: " + (W.aloud(s.to).first - s.to) + " " + tl(W));
+  ok(/عشر أسئلة/.test(hers1(W).join(" ")), "her hello: " + hers1(W)); ok(await asksCard(W, 24000), "a question: " + tl(W)); same(W.G.turns.length, g0, "nothing asked of Google: " + W.asked()); ok(W.S.tl.join(" ").includes("letters"), tl(W));
+}, ["words"]);
+it("build 106: a child with a pet name in front: the hello is Google's (the name is in it); its line breaks on it: she says her own, once, and the game goes on", async () => {
+  const W = await reading(); W.child.nick = "مشمشة"; await begins(W, "فريدة شغلي لعبة الحروف", 1600); ok(/مشمشة/.test(W.asked()), "the name: " + W.asked());
+  const V = await reading(); V.child.nick = "مشمشة"; let k = 0; V.G.answer = (q, ws) => { k++; V.later(() => ws.drop(1011, "Internal error occurred."), 200); return { silent: 1, wrote: "" }; };
+  call(V, "فريدة شغلي لعبة الحروف", 1600); ok(await V.until(() => V.F.on === "read", 9000), "it begins: " + tl(V)); ok(await asksCard(V, 24000), "her first question all the same: " + tl(V, 24)); same(k, 1, "Google was asked once"); same(hers1(V).filter((x) => /عشر أسئلة/.test(x)).length, 1, "one hello: " + JSON.stringify(hers1(V))); ok(!(V.S.wrote > 0), "no answer in writing");
+}, ["words"]);
+it("build 106: she offered it herself («نلعب لعبة الحروف سوا؟»): «ماشي» begins it with nobody's help; two things in one question, or a «ماشي» to something else, don't", async () => {
+  for (const [her, his, on] of [["زهقانة ليه بس؟ نلعب لعبة الحروف سوا؟", "ماشي", "read"], ["نلعب لعبة الحروف ولا استغماية؟", "ماشي", ""], ["أعملك وش مضحك؟", "ماشي", ""], ["نلعب لعبة الحروف سوا؟", "لا مش عايزة", ""]]) {
+    const W = await reading(); W.G.answer = () => ({ words: her, ms: 700, sec: 2 }); call(W, "فريدة أنا زعلانة شوية", 1500); await W.run(8500); const g0 = W.G.turns.length; W.G.answer = () => ({ words: "طيب يا قمر", ms: 700, sec: 1 }); W.say(his, 700, -28); await W.run(6000);
+    same(W.F.on === "read" ? "read" : "", on, her + " «" + his + "»: " + W.F.on + " " + tl(W)); if (on) same(W.G.turns.length, g0, "nothing asked of Google");
+  }
+}, ["words"]);
+it("build 106: the power is off (no Google, no house): touched, she says why, aloud, in her own kept voice; not twice in a breath; nobody touches her: not a sound; the house alone still there: she doesn't say it", async () => {
+  const cut = async (house) => { const W = await play({ kept: true }); W.net = false; W.G.refuse = () => ({ code: 1006, reason: "" }); W.G.voices.concat(W.G.pens).filter((x) => x.readyState === 1).forEach((x) => x.drop(1006, "")); if (!house) W.win.navigator.onLine = false; await W.run(20000); W.T.EARS.offUntil = house ? 0 : W.now + 1e9; return W; };
+  const W = await cut(false); same(W.S.netSays || 0, 0, "nobody asked: not a word"); W.T.touchOpens(); await W.run(1500); same(W.S.netSays, 1, "she says it: " + W.logs.slice(-6).join(" | ")); same(W.T.READY.solo, 1, "aloud, with no talk"); W.T.touchOpens(); await W.run(1500); same(W.S.netSays, 1, "not twice in a breath"); await W.run(20000); W.T.touchOpens(); await W.run(1500); same(W.S.netSays, 2, "later again");
+  W.win.Shush = { silent: true }; await W.run(20000); W.T.touchOpens(); await W.run(1500); same(W.S.netSays, 2, "silent: not a sound");
+  const V = await cut(true); V.T.touchOpens(); await V.run(9000); same(V.S.netSays || 0, 0, "the house answers for her");
+}, ["words"]);
+it("build 106, the review: an order to the house in the same sentence is still sent; asked over a story of hers: the story stops for the game; asked again, or for another kind of it, while she says hello or asks", async () => {
+  let W = await reading(); call(W, "فريدة اقفلي نور الصالة ونلعب لعبة الحروف", 2600); await W.run(9000); ok(!W.S.tl.join(" ").includes(" letters"), "the house's order isn't swallowed: " + tl(W, 20));
+  W = await reading(); W.G.answer = () => STORY; let s = call(W, "فريدة احكيلي حكاية", 1500); await W.until(() => W.aloud(s.to).n > 0, 9000); await W.run(1500); let g0 = W.G.turns.length; s = W.say("شغلي لعبة الحروف", 1500, -20);
+  ok(await W.until(() => W.F.on === "read" && /letters/.test(W.S.tl.join(" ")), 9000), "over her story: it begins: " + tl(W, 20)); ok(await asksCard(W, 16000), "and her question comes, not the rest of the story: " + tl(W, 20)); same(W.G.turns.length, g0, "nothing asked of Google");
+  W = await reading(); s = call(W, "شغلي لعبة الحروف يا فريدة", 1700); await W.until(() => W.F.on === "read" && W.aloud(s.to).n > 0, 9000); g0 = W.G.turns.length; W.say("لأ نلعب أرقام", 1200, -20); await W.until(() => W.F.state.q.kind === "n", 6000); same(W.F.state.q.kind, "n", "numbers, then: " + tl(W, 20)); ok(await asksCard(W, 24000), "their first question"); same(W.G.turns.length, g0, "by herself");
+  W.say("نلعب لعبة أرقام", 1200, -20); await W.run(7000); same([W.F.on, W.G.turns.length], ["read", g0], "the same wish over a question: Google isn't asked: " + tl(W, 20));
+}, ["words"]);
+it("build 106, the review: one connection that failed is no power cut: Google is looked at first; a question about the game offers nothing", async () => {
+  const W = await play({ kept: true }); W.S.netDown = true; W.T.EARS.offUntil = W.now + 1e9; W.T.noNetSaid(); await W.run(1500); same([W.S.netDown, W.S.netSays], [false, 0], "Google is there: not a word");
+  for (const her of ["عجبتك لعبة الحروف؟", "لعبتي لعبة الحروف النهارده؟"]) { const V = await reading(); V.G.answer = () => ({ words: her, ms: 700, sec: 2 }); call(V, "فريدة أنا مبسوطة", 1500); await V.run(8500); V.G.answer = () => ({ words: "طيب يا قمر", ms: 700, sec: 1 }); V.say("أيوه", 700, -28); await V.run(6000); ok(V.F.on !== "read", her); }
 }, ["words"]);
 
 (async () => {

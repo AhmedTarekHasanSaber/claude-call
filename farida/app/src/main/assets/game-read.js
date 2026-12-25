@@ -52,7 +52,7 @@
   };
   const ENG = {
     a: "a|ay|hey|اي|ايه|ا|ايي|اييه|يي", b: "b|bee|be|بي|بيي|به|بيه|باي", c: "c|see|sea|سي|سيي|سه|~س", d: "d|dee|دي|ديي|ديه|~ده|~د", e: "e|اي|ايي|يي|~ي|~ie", f: "f|اف|افف|ايف|~ف", g: "g|gee|جي|جيي|جيه|دجي|~ج", h: "h|اتش|ايتش|اتشي|هتش|ايش|اتس|hatch|عطش|~ه", i: "i|eye|اي|اااي|ايي|عاي|ا اي|hi|هاي", j: "j|jay|جي|جيه|جاي|جيي|دجيه|دجاي|~ج", k: "k|kay|كي|كيه|كيي|كاي|okay|~ك",
-    l: "l|ال|ايل|الل|اال|~ل", m: "m|ام|ايم|اام|~م|~اممم|~امم", n: "n|ان|اين|انن|اان|end|~ن", o: "o|oh|او|اوو|اوه|اووه|ووو|هو", p: "p|pee|بي|بيي|به|بيه|باي", q: "q|queue|cue|كيو|كيوو|قيو|كيوي", r: "r|are|ار|ارر|اار|عار|~ر", s: "s|اس|ايس|اسس|ااس|~س", t: "t|tea|تي|تيي|تيه|طي|~ته|~ت", u: "u|you|يو|يوو|يوه", v: "v|vee|في|فيي|ڤي|فيه",
+    l: "l|ال|ايل|الل|اال|~ل", m: "m|ام|ايم|اام|~م|~اممم|~امم", n: "n|ان|اين|انن|اان|end|~ن", o: "o|oh|0|او|اوو|اوه|اووه|ووو|هو", p: "p|pee|بي|بيي|به|بيه|باي", q: "q|queue|cue|كيو|كيوو|قيو|كيوي", r: "r|are|ار|ارر|اار|عار|~ر", s: "s|اس|ايس|اسس|ااس|~س", t: "t|tea|تي|تيي|تيه|طي|~ته|~ت", u: "u|you|يو|يوو|يوه", v: "v|vee|في|فيي|ڤي|فيه",
     w: "w|دبليو|دابليو|دبل يو|دابل يو|دابليوو|دبيليو|double u|double you|دبلي", x: "x|ex|اكس|ايكس|اكسس|اكث|اقس|~x", y: "y|why|واي|وااي|وايي|وى", z: "z|zed|zee|زد|زيد|زيي|زت|زاد|~زي|~ز",
   };
   // SAME: an ear (or a child of five) doesn't tell these two names apart: said for each other they are right.   MIXED: they sound alike, or the pen took one for the other: asked again, never a mistake
@@ -294,8 +294,10 @@
   const FETCH_RE = new RegExp(" (?:و)?" + FETCH + "(?: \\S+){0,4}? (?:و|ب|ف|في )?(?:ال)?(?:حروف|كلمات|ارقام)(?= )"), NEAR_RE = new RegExp(" (?:" + PLAY + "|" + TEACH + ")(?: \\S+){0,5}? (?:و|ب|ف|في )?(?:" + THING.map((x) => x[1]).join("|") + ")(?= )");   // («العبي مع … حروف»، «علمي البنت تقرا»: the thing comes right after the asking, or a name between them)
   // (English WORDS are not this game: «نتعلم كلمات إنجليزي جديدة» is a talk with her)
   const NOWISH = / (?:مش (?:عايز\S*|عاوز\S*|واضح\S*|فاهم\S*)|بلاش|كفايه|كان|كانت|كانوا|كنت|كنا|امبارح|زمان|بعدين|بكره|بعد|قبل|لما|رساله|رسايل|الرساله|الرسايل|واتساب|ايميل|تليفون|التليفون|موبايل|الموبايل|باسورد|السر|سر|جريده|الجريده|جرايد|الجرايد|قران|القران|الخبر|خبر|اخبار|الاخبار|قصه|القصه|حدوته|كتابي|الكتاب|المدرسه|مدرسه|الحضانه|كيبورد|الكيبورد|حساب|الحساب|معني|معناها|ترجم\S*|اكتب\S*|تكتب\S*|ابعت\S*|اغنيه|اغاني|غني\S*|نغني|شغلي|فيلم|كرتون|الشغل|مبيعات|المبيعات|عربيه|العربيه|كهربا|عداد|فاتوره|اتصل\S*|كلم(?:ي|ها|ه|هم|ني)|عليها النجمه|اديني|اديها|اديله|لوحه|اللوحه|كام نجمه|شطبي|امسحي|(?:ال)?(?:كلمات|كلمه|كلام|جمل|جمله) (?:بال|ال)?انجليزي) /;
+  // … «شغلي لعبة الحروف يا فريدة»، «افتحي لعبة الأرقام» (Dec 25, 23:13: «شغلي» is said of songs and films, so it was no wish; Google was asked, and that very sentence broke its line each time)
+  const STARTS = / (?:و|ف)?(?:ا?فتحي?|شغلي?|ابد[اي]ي?|نبد[اي]|هات(?:ي)?|رجعي?|طلعي?|حطي?|تشغلي|تفتحي|تبد[اي]ي?)(?:لي|لنا|لينا|لها|له|لهم)? (?=(?:(?:لي|لنا|لينا|لها|له|لهم|بقي|كده|تاني) )?(?:ال)?لعبه )/;
   function wish(txt, near1) {
-    const t = flat(txt).replace(/ (?:ال)?انجلي?زيه? /g, " انجليزي ").replace(LETS, " خليها "), w = t.trim().split(" "); if ((w.length < 2 && !near1) || w.length > 16 || NOWISH.test(t)) return null; const tongue = / (?:عربي|العربي|بالعربي) /.test(t);
+    const t = flat(txt).replace(/ (?:ال)?انجلي?زيه? /g, " انجليزي ").replace(LETS, " خليها ").replace(STARTS, " العبي "), w = t.trim().split(" "); if ((w.length < 2 && !near1) || w.length > 16 || NOWISH.test(t)) return null; const tongue = / (?:عربي|العربي|بالعربي) /.test(t);
     const h = {}; for (const [k, r] of THINGS_RE) if (r.test(t)) h[k] = 1; const n = ["l", "w", "n"].filter((k) => h[k]).length, play = PLAY_RE.test(t), her = HER_RE.test(t), me = ME_RE.test(t), show = SHOW_RE.test(t), teach = her || me || show, want = / (?:عايز\S*|عاوز\S*|عيز\S*|نفسي|ممكن) /.test(t); if (!Object.keys(h).length) return null;
     const kinds = () => (h.e ? { k: h.w || h.n || (h.r && !h.l) || tongue ? "" : "e" } : n > 1 ? { k: "" } : { k: h.l ? (tongue ? "l" : "") : h.w ? "w" : h.n ? "n" : "" });
     if (n && (w.length > 1 || near1) && BARE.test(t)) return kinds(); if (near1 && w.length < 5 && (n || h.r) && !/ (?:رقم|كلمه) /.test(t)) return kinds();   // (she has just told what she can play: the thing alone is the answer)
@@ -432,6 +434,19 @@
   }
   function done() { const q = q0(), n = q.l.filter((c) => c.ok1).length; q.st = "asked"; X.S.done++; X.state.rounds++; X.state.ask = true; X.state.good = X.state.at = now(); sfx("tada", { vol: .8 }); step(n >= TEN ? [say("ten"), say("end")] : [["", K.own("{قريتي|قريت|قريتوا} " + (["", "واحدة", "اتنين", "تلاتة", "أربعة", "خمسة", "ستة", "سبعة", "تمانية", "تسعة"][n] || "شوية") + " من عشرة! {شاطرة|شاطر|شاطرين} أوي!")], say("end")]); paint(); }
 
+  /** build 106: she can say her hello with nobody's help: a kept one (tools/read/make.py: hello, only-w …). Google's says a child's name too, so it stays the first choice while its line is well */
+  const opens = (q) => [say(q.star ? "hello" : "only-" + q.kind, q.star ? 1 + K.int((B.say.hello || [""]).length) : 0)].concat(q.note ? [say("starnote")] : []), sayable = (l) => l.every((x) => x[1] && kept(x[0]));
+  function hello() { const q = q0(); if (!q || q.st !== "hello" || q.step || deaf()) return false; const l = opens(q); if (!sayable(l)) return false; q.at = now(); step(l); return true; }
+  /** is a kept sentence of hers on its way or being said? */
+  const saying = () => { const q = q0(); return !!(q && (q.step || going || (row && row.on && row.on()))); };
+  /** does the hello have a child's name in it? */
+  const nicked = () => { const f = friend(); return !!(f && !f.many && f.nick); };
+  /** she offered it in her last line («نلعب لعبة الحروف سوا؟», Google's own words), and this is a yes: → his wish in plain words, or "" (two things in one question: he has to say which) */
+  function agreed(txt, hers) {
+    const t = flat(txt), l = String(hers || "").trim(); if (!/[؟?]\s*$/.test(l) || t.trim().split(" ").length > 5 || !K.yes(t) || wish(txt)) return ""; const q = l.replace(/[؟?]\s*$/, "").split(/[؟?!.…]+/).pop(); if (/ (?:ولا|او|والا) /.test(flat(q))) return "";
+    if (!/ (?:[نت]لعب\S*|العب\S*|يلا|ا?شغل\S*|نبدا\S*|نجرب\S*|نقرا\S*|نكمل\S*|تحب\S*|عايز\S*|تيجي\S*) /.test(flat(q))) return "";   // («عجبتك لعبة الحروف؟» offers nothing)
+    const w = wish(q); return !w ? "" : { "": "نلعب حروف وأرقام", w: "نلعب كلمات", n: "نلعب أرقام", l: "نلعب حروف عربي", e: "نلعب حروف إنجليزي بس" }[w.k] || "";
+  }
   const HELLO = ["يلا# نلعب على النجمة! عشر أسئلة، عربي وإنجليزي، ولو {جاوبتي|جاوبت|جاوبتوا} عليهم كلهم صح النجمة {ليكي|ليك|ليكم}!", "عندي لعبة حلوة أوي#! عشر أسئلة، {جاوبيهم|جاوبهم|جاوبوهم} كلهم صح {تكسبي|تكسب|تكسبوا} نجمة! يلا!"], ONLY = { w: "يلا# نقرا كلمات سوا! عشر كلمات ورا بعض!", l: "يلا# نتعلم الحروف العربي! عشر حروف ورا بعض!", n: "يلا# نتعلم الأرقام! عشر أرقام ورا بعض!", e: "يلا# نتعلم الحروف الإنجليزي! عشر حروف ورا بعض!" }, NOTE = " والنجمة في لعبة العربي والإنجليزي مع بعض!";
   const G1 = X.GAMES.read = {
     title: "نقرا سوا", can: () => true, face: true,
@@ -441,7 +456,7 @@
       if (pid) q.saw[pid] = 1; deal(q, ""); warm(["rd-yes", "rd-yes-f", "rd-q-w", "rd-q-l", "rd-q-n", "rd-q-e", "rd-hear", "rd-lost", "rd-other", "rd-late"]);
     },
     /** her first line is her voice's own (the child's name is in it): the first card comes when it is over */
-    ask(first) { const q = X.state.q, f = friend(), nick = f && !f.many && f.nick ? " يا " + f.nick : "", d = today(); q.st = "hello"; q.live = 1; q.from = now(); if (first === false) return K.own("يلا من الأول! عشر أسئلة جداد!"); const note = !q.star && M.note !== d ? NOTE : ""; if (note) { M.note = d; save(); } return K.own((q.star ? HELLO[K.int(HELLO.length)] : ONLY[q.kind]).replace("#", nick)) + note; },
+    ask(first) { const q = X.state.q, f = friend(), nick = f && !f.many && f.nick ? " يا " + f.nick : "", d = today(); q.st = "hello"; q.live = 1; q.from = now(); if (first === false) return K.own("يلا من الأول! عشر أسئلة جداد!"); const note = !q.star && M.note !== d ? NOTE : ""; q.note = note ? 1 : 0; if (note) { M.note = d; save(); } return K.own((q.star ? HELLO[K.int(HELLO.length)] : ONLY[q.kind]).replace("#", nick)) + note; },
     again() { return this.ask(false); },
     look() { const q = X.state.q, U = W.FaridaUI, v = V(); try { if (v) v.show(U && U.mode && U.mode !== "face" ? null : scene(q)); } catch (e) { oops(e); } return { eyes: null, dots: null }; },
     over() { cut(); try { if (V()) V().show(null); if (W.Face && W.Face.look) W.Face.look(0, 0, 200); } catch (e) { oops(e); } },
@@ -455,7 +470,7 @@
     // ---- the child's words, before anybody else gets them (talk.js): → what was done with them, "wait" = not whole yet, null = the ordinary way
     own(txt, whole, toHer, near) {
       const g = X.state, q = g.q, t = flat(txt), n = t.trim().split(" ").length; if (!t.trim()) return "wait"; near = near !== false; q.wordAt = now();
-      if (g.ask) { if (!whole) return "wait"; if (!K.yes(t) || !near) return null; try { if (W.FaridaUI && W.FaridaUI.mode && W.FaridaUI.mode !== "face") W.FaridaUI.go("face"); } catch (e) { oops(e); } const board = q.board || 0; g.ask = false; g.idle = 0; g.fresh1 = 0; this.fresh(); g.q.st = "redo"; if (board > now()) g.q.board = board; step([say("redo")]); paint(); return "again"; }
+      if (g.ask) { if (!whole) return "wait"; if (!K.yes(t) || !K.yesTo(t) || !near) return null; try { if (W.FaridaUI && W.FaridaUI.mode && W.FaridaUI.mode !== "face") W.FaridaUI.go("face"); } catch (e) { oops(e); } const board = q.board || 0; g.ask = false; g.idle = 0; g.fresh1 = 0; this.fresh(); g.q.st = "redo"; if (board > now()) g.q.board = board; step([say("redo")]); paint(); return "again"; }
       if (q.st === "ask" && card(q) && !g.star0 && !(W.FaridaBoard && W.FaridaBoard.arriving && !g.starMax)) {   // (under a new star's board nobody reads the card: what is said then is no answer, right or wrong)
         const c = card(q), touchy = c.way === "find", r = judge(named(q, c), txt, whole), bye = n > 1 && K.out(t);   // («باي باي» is no B said twice: she is leaving. The last review)
         if (r.r === "right" && !touchy && whole && !bye) { yes("voice"); return "yes"; }
@@ -508,6 +523,7 @@
       q.tk = t;
       if (going) { if (t - going < 4000) return true; going = 0; goes++; } const his = !!(T().his && T().his()); if (q.step && t >= q.step.at) go();
       const v = V(), done1 = over(q, t), c = card(q); if (v && v.ear) v.ear(q.st === "ask" && !!c && c.way === "say" && done1);
+      if (q.st === "hello" && (q.step || going || row)) { if (over(q, t) && t - q.from > 200) begin(); return true; }   // (her own hello, a kept one)
       if (q.st === "hello") { const a = T().overAt ? T().overAt(q.from) : t; if (a ? t - a > 200 : t - q.from > 15000) begin(); return true; }
       if (q.step || going) return true;
       if (q.st === "yes") { if (done1 && t >= (q.till || 0)) { if (c && !c.again) c.ok1 = 1; next(); } return true; }   // (her «برافو» and her move are over)
@@ -543,7 +559,7 @@
     return { st: q.st === "swap" ? "redo" : q.st, key: [q.n, q.i, c && c.way, q.lost, q.qn].join("."), cards: l.map((id) => face(q, id)), hit: open ? "" : q.hit, bad: open ? "" : q.bad, pic: open ? 0 : q.pic, lit: 0, dots: open ? 0 : q.dots, clock: open && q.t0 && !q.back ? { t0: q.t0, ms: LIMIT } : null,
       ten: q.star ? q.l.slice(0, TEN).map((x, i) => ({ e: english(x.id) ? 1 : 0, on: i < q.got ? 1 : 0 })) : Array.from({ length: TEN }, (_, i) => ({ e: q.kind === "e" ? 1 : 0, on: i < q.l.filter((x) => x.ok1).length ? 1 : 0 })), star: q.star ? { n: q.got, lost: q.lost, big: q.st === "won" || (q.st === "asked" && q.star) ? 1 : 0 } : null };
   }
-  W.FaridaRead = { S, I, L, ME, SAME, MIXED, LOOK, NOT, THINGS, MOVES, LIMIT, TRY, OWED, BACK, judge, plan, three, wish, deck: (pid, k, kg, name) => deck(of(pid), k, kg, name), line: (pid, k, kg, name) => line(of(pid), k, kg, name).slice(), settle: (pid, id, how) => { settle(of(pid), id, how); save(); }, owes: (pid, id) => owes(of(pid), id), played,
+  W.FaridaRead = { S, I, L, ME, SAME, MIXED, LOOK, NOT, THINGS, MOVES, LIMIT, TRY, OWED, BACK, judge, plan, three, wish, agreed, hello, saying, nicked, deck: (pid, k, kg, name) => deck(of(pid), k, kg, name), line: (pid, k, kg, name) => line(of(pid), k, kg, name).slice(), settle: (pid, id, how) => { settle(of(pid), id, how); save(); }, owes: (pid, id) => owes(of(pid), id), played,
     scene: () => { const q = q0(); return q ? scene(q) : null; }, tap: (i) => (X.on === "read" ? G1.tapCard(i) : ""), numWord: (n) => NUM[n][0], nameOf: (id) => (I[id].k === "e" ? ENG : NAMES)[I[id].c].split("|")[I[id].k === "e" ? 1 : 0], formsOf, onCard, who, load, save, reset: () => { M = { v: 2, p: {} }; row = null; going = 0; moved = ""; }, get memory() { return M; }, get row() { return row; },
     /** heartbeat: rounds . stars . lost . right . wrong . not heard well (of them: a voice and not a word written) . by the finger . by her voice from Google . the minute over: on silence / on words nobody heard */
     hb: () => [S.rounds, S.stars, S.lost, S.right, S.wrong, S.unsure + "/" + S.dumb, S.touch, S.live, S.late + "/" + S.unheard].join(".") };

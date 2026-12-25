@@ -463,6 +463,9 @@
     if (P && P.friend && P.friend() && /^ (?:(?:يا|فريده|انا|احنا|طب) )*(?:زهقان\S*|زهقت|زهقنا)(?: (?:اوي|قوي|يا|فريده|خالص|جدا|كده|بجد))* $/.test(t)) { offered = now(); return say("bored"); }   // a bored child: which game?, not a talk about it
     return null;
   }
+  /** «كمان ولا لعبة تانية؟», and this is a yes to it: said as an answer, not a talk that begins with «ماشي» («ماشي، تيجي نعمل…», Dec 25: another ten questions fell on a
+   *  child who was telling her about a toy) or has «تانية» somewhere in it. Build 107 */
+  const yesTo = (t) => { const l = bare(t); return / (?:نلعب\S*|العب\S*|لعبه|جول\S*|مره) /.test(t) ? l.length <= 6 && (YES.test(t) || MORE.test(t)) : MORE.test(t) ? l.length <= 4 : YES.test(t) && (YES.test(" " + l.join(" ") + " ") ? l.slice(1) : l).filter((w) => !YES.test(" " + w + " ") && !/^(?:بينا|بقي|اوي|قوي|كده|جدا)$/.test(w)).length <= 1; };
   const quit = () => { const l = say("bye"); end("enough"); return l; };
   function again() { const g = GAMES[G.id]; G.ask = false; g.fresh(); G.cue = null; const l = g.ask(false); draw(); return l; }
   function inGame(t) {
@@ -472,11 +475,13 @@
     if (BYE.test(t) || HURT.test(t)) { end("something else"); return null; }
     if (STOP.test(t) && !/ يا (?!(?:فريده|حبيبتي|قمر|روحي|عسل) )\S/.test(t) && !(G.id === "hide" && /^(?:hide|count|call)$/.test(G.q.st) && !G.q.quit)) return quit();
     if (by && by[0] !== G.id && (by[0] === "read" || WISH.test(t)) && GAMES[by[0]].can()) return start(by[0]); G.good = now();
-    if (OTHER.test(t) || (G.ask && / (?:تانيه|غيرها|جديده) /.test(t) && !/ (?:صوره|فزوره|مره|واحده) /.test(t))) return start(next()) || quit();
+    if (OTHER.test(t) || (G.ask && w.length <= 4 && / (?:تانيه|غيرها|جديده) /.test(t) && !/ (?:صوره|فزوره|مره|واحده) /.test(t))) return start(next()) || quit();
     if (G.ask) {
-      if (MORE.test(t) || YES.test(t) || (by && by[0] === G.id)) return again();
+      if (yesTo(t) || (by && by[0] === G.id)) return again();
       if (NO.test(t) || (W.FaridaSure && W.FaridaSure.play && W.FaridaSure.play(t, w))) return NO.test(t) && w.length < 2 ? quit() : start(next()) || quit();
-      return note(true);
+      // build 107 (Dec 25, 23:07: three times running «نلعبها تاني ولا لعبة تانية؟» at a child who was telling her about her «سكوشي»): she has asked, once. A talk is answered as a talk,
+      // and the second one ends the game with no word of it
+      G.idle = idle; G.notes = n + 1; if (G.notes > 1) { end("talk of other things"); return null; } return { line: ASIDE };
     }
     if (g.can && G.cue && G.cue.what === "next" && G.cue.q) { G.q = G.cue.q; G.cue = null; if (G.id === "gone") G.q.st = "gone"; }   // (the next picture was on its way: it is the one that is talked about)
     if (G.id === "gone" && G.q.st === "see") { G.cue = null; G.q.st = "gone"; draw(); return own("هوب! غمّضت وفتّحت! مين اللي اختفى؟"); }
@@ -496,6 +501,7 @@
   /** the question again */
   function repeat() { const g = GAMES[G.id]; if (g.repeat) return g.repeat(); if (G.id === "hide") return G.q.st === "guess" ? own("بقول {إنتي|إنت|إنتوا} ") + g.place() + "؟" : G.q.st === "where" ? say("lostHide") : g.ask(); if (G.id === "spot") return own("في كل عين صورة، وفيهم حاجات مختلفة! ") + own("{قوليلي|قولي|قولولي} إيه اللي هنا ومش هنا؟"); if (G.id === "gone") return own("كان في أربع صور، وواحدة اختفت! مين هي؟"); return g.again ? g.again(0, G.q) : g.ask(); }
   /** the child talks of something else: a friend's answer, and back to the game */
+  const ASIDE = "(اللعبة خلصت. ردّي على الكلام ده زي أي كلام، وماتسأليش عن اللعب تاني، وماتناديش أداة لعب.)\n\n";
   const back = (asked) => ({ line: "(إنتوا في نص لعبة «" + GAMES[G.id].title + "» على شاشتك، والتابلت هو اللي بيحكم فيها. ردّي على الكلام ده بجملة قصيرة مرحة" + (asked ? "، واسألي: نلعبها تاني ولا لعبة غيرها؟" : "، ورجّعي" + gx("{ها|ه|هم}", G.g) + " للعبة.") + " ماتقوليش الإجابة وماتناديش أداة.)\n\n" });
 
   const TIME = /^(?:at|idle|run|runAt|good|notes|hid)$/, snap = () => JSON.stringify([G, M, seed, R && R.mark()], (k, v) => (TIME.test(k) ? undefined : v));   // (what isn't put back: the clock, and a round of the camera that is on)
@@ -549,7 +555,7 @@
 
   const X = W.FaridaGames = { S, LINES, GAMES, ORDER, RIDDLES, PLACES, asksFor: (t) => asksFor(flat(t), flat(t).trim().split(" ")), echo, fits, own: (t, whole, toHer, near) => (G && GAMES[G.id].own ? GAMES[G.id].own(t, whole, toHer, near) : own1(t, whole, toHer)), upto: (t) => upto(flat(t)), hear, start, next, end, tap, tick, draw, flat, named, talk: null, now: null,
     /** what a game in a file of its own needs of this one (game-read.js). out: these words end the game or leave it; yes: «كمان» */
-    kit: { own, join, say, tell, right, wrong, shuffle, int, rnd, sex, said: () => said, fire: () => { fired++; }, out: (t) => BYE.test(t) || HURT.test(t) || OTHER.test(t) || (STOP.test(t) && !/ يا (?!(?:فريده|حبيبتي|قمر|روحي|عسل) )\S/.test(t)), yes: (t) => { const a = asksFor(t, t.trim().split(" "), true); return (MORE.test(t) || YES.test(t)) && !NO.test(t) && !OTHER.test(t) && (!a || a === "read"); } },
+    kit: { own, join, say, tell, yesTo, right, wrong, shuffle, int, rnd, sex, said: () => said, fire: () => { fired++; }, out: (t) => BYE.test(t) || HURT.test(t) || OTHER.test(t) || (STOP.test(t) && !/ يا (?!(?:فريده|حبيبتي|قمر|روحي|عسل) )\S/.test(t)), yes: (t) => { const a = asksFor(t, t.trim().split(" "), true); return (MORE.test(t) || YES.test(t)) && !NO.test(t) && !OTHER.test(t) && (!a || a === "read"); } },
     /** ms since it began (her tool asks for the game the child's words have just begun: talk.js) */
     age: () => (G ? now() - G.born : 1e9),
     /** ms a talk may stand still now for the game's sake: a question of the reading game waits a minute for its answer (game-read.js, Dec 25); 0 = as ever */

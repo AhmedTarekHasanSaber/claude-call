@@ -667,7 +667,8 @@
     (S.firstToday || (S.firstToday = {}))[p.id] = !prev || new Date(prev).toDateString() !== new Date(now).toDateString();   // night 1: the first time today
     S.greet[p.id] = now; saveGreet();
     log("greet (" + p.role + ")" + (night() ? " at night: a look" : ""));
-    if (night() || (window.FaridaPlug && !FaridaPlug.policy("greet", { role: p.role }))) { Face.set("happy", 2500); return; }   // build 9: a part's calm minutes (prayer.js): a look, no greeting
+    // build 106 (Dec 25, 23:01: a child was reading a card, he came in, and «نورت» fell into the middle of her question): while a game is on, a look too
+    if (night() || (window.FaridaGames && FaridaGames.busy) || (window.FaridaPlug && !FaridaPlug.policy("greet", { role: p.role }))) { Face.set("happy", 2500); return; }   // build 9: a part's calm minutes (prayer.js): a look, no greeting
     Face.set("joy", 2500); Face.bounce();
     // build 23: said ALOUD (his exception), and everyone who shows up within ~1.2 s is greeted together in one line
     S.greetQ = (S.greetQ || []).filter((x) => x !== p); S.greetQ.push(p);
@@ -1207,7 +1208,7 @@
   // every minute: who's still in front keeps their «seen» time fresh
   setInterval(() => { const now = Date.now(); for (const t of S.tracks) { const p = t.pid && byId(t.pid); if (p) seen(t, p, now, false); } }, 60000);
 
-  window.Faces = {
+  window.Faces = { greetTry: (p) => greet(p, {}, Date.now()),
     S, C, on(evt, fn) { (subs[evt] || []).push(fn); }, tool, context, onConf, process, push, sync, lookPics, applyDrops, picFlush, nasCopy, picFill, applyGot, keepPics, picHas, nasGet,
     /** build 20 (mind.js): the people she knows in front now (ids; no names) */
     presentIds() { const out = []; for (const t of S.tracks) if (t.pid && byId(t.pid) && !out.includes(t.pid)) out.push(t.pid); return out; },

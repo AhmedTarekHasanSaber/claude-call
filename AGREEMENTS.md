@@ -2227,6 +2227,25 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       a finger that comes beside one that has been resting there = nothing.
       `meet.js`; tests `meet_test.js`, `meet_ui.js` A, C, D.
       HIS FIRST SENTENCE AFTER A START (12:28: he opened her and spoke at once, and his first sentence waited 1.6 s): the rules about his words are made ready while she says hello too, in steps of a few hundredths of a second; before, they waited for the end of the talk (`ready.js`).
+    24.85 (versionCode 106, Dec 26, the night he left her to grow till six: «كل ماتخلص دوره تدخل فدوره تطوير جديده لحد الساعه ٦ الصبح»): THE LETTERS' GAME STARTS WITH NOBODY'S HELP, AND A POWER CUT IS SAID ALOUD.
+      · FOUND by reading the evening of Dec 25: «شغلي لعبة الحروف يا فريدة» was no wish for the game («شغلي» belongs to songs and films), so Google was asked, and its live line broke (1011) on that very sentence
+        each time it was said. MEASURED on the house's bench with her real setup: 6 of 6 broke, on both of her voices; the same with the tool's names changed, with free text in place of its lists and with a tool of
+        its own for the game; a sum asked in the same way 6 of 6 fine, a line she only reads out 5 of 6. So the sentence itself is what breaks it, and nothing in the setup mends it.
+      · NOW `game-read.js` `STARTS`: «شغلي / افتحي / ابدئي / هاتي لعبة الحروف …» is a wish; `hello()` says her hello from her kept sentences (`rd-hello`, `rd-only-w/l/n/e`, `rd-starnote`, recorded on the bench in the voice he chose);
+        `talk.js` `lettersSaid` / `lettersNow` begin it on his final words and nothing goes to Google. A child with a pet name in front of her and a line that is well: the hello stays Google's, for the name in it.
+        «ماشي» to her own offer of it («نلعب لعبة الحروف سوا؟») begins it too (`agreed`); an offer of two things doesn't.
+      · A POWER CUT (he asked, Dec 25, 22:20, on the phone: «لما النور بيبقى قاطع انت بتعرفي تردي عليا ع الموبايل عادي جدا، لكن فريدة اللي ع التابلت ما بتعرفش، إيه السبب؟»). THE REASON: his phone has a mobile line of its
+        own; the tablet has only the house's Wi-Fi, and with the router off she loses Google AND the house. It cannot be mended inside her: a battery for the router (the NAS already has one), his phone's hotspot (Android joins one it knows by itself), or a data SIM in
+        the tablet (it is the LTE model). What she does now: touched, she SAYS it from a kept sentence (`net-out`, three of them; `noNetSaid`), with the way out («شغّلولي النت من الموبايل»). Never by herself. Called by name in a cut she
+        still can't hear it (her name is heard by Google's ears or the house's); her own ears' model may (`spotWake`), with a face in front, once in three minutes.
+      · Over a game nobody is welcomed aloud (Dec 25, 23:01: «نورت» fell into a child's question): a glad look (`faces.js` greet). «أو» written «0» by the pen is right for the letter O.
+      · AFTER A GAME she asks «نلعبها تاني ولا لعبة تانية؟» ONCE (Dec 25, 23:07: three times running at a child who was telling her about her toy, and «ماشي، تيجي نعمل…» gave her ten new questions): a yes is
+        an answer (`yesTo`: a few words), a talk is answered as a talk, the second one ends the game with no word of it.
+      · Her voice out of order (written answers, not silent): what is said with no name gets an answer only within 8 s of her line, 15 s after a question of hers (`goesOn`; 23:49: a child's homework words each got one).
+      · An independent reviewer read it (the advisor's own model had reached its limit that night, so it was another one): eight findings, all fixed: an order to the house in the same sentence was swallowed; a story of hers
+        wasn't stopped by the game; «عجبتك لعبة الحروف؟» was taken for an offer; another kind asked for over the hello was lost; the wish said again over a question went to Google; one failed connection was called «no
+        internet» (Google is looked at first now); her own ears passed his switches; a wish heard before her name was sure.
+      Tests: `engine_test.js` «build 106» (six), `games_test.js` (once), `read_test.js` (the wishes and what is no wish), `faces_ui.js`. NOT KNOWN: not heard on the real tablet; a real power cut was not tried (made up in the tests).
     24.84 (house only, Dec 26): HIS VOICE FROM HIS PHONE'S CALLS. He said (Dec 25, to the phone's thread): «اتدرب على صوتي كتير لما بكلم فريدة وخد منه عينات عشان فريدة تتعرف عليا على التابلت. المفروض على
       التليفون انا الوحيد اللي بكلمك، فغذي فريدة بالمعلومات ديت بحيث انها تبقى معاها عينة صوت قوية جدا من صوتي تقدر تتعرف عليا في التابلت بسهولة.»
       · After a call at home the phone sends up to 8 of his turns (`op: farida_voice_phone`, μ-law, one by one). Each becomes 384 numbers and the sound is thrown away. The home Wi-Fi itself only (no

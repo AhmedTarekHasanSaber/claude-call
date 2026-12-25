@@ -254,7 +254,7 @@ async function askedHer(page) {
   await page.route('https://generativelanguage.googleapis.com/**', noNet);
   await page.evaluate(() => { Talk.S.netDown = true; }); await page.waitForTimeout(2500);
   const off = await page.evaluate(() => ({ m: Talk.eyeMode(), s: Face.state, t: Face.tint, n: document.getElementById('note').textContent, h: Talk.health() }));
-  check(off.m === 'offline' && off.s === 'offline' && off.t === 'grey' && /للنت/.test(off.n), 'no internet → grey offline + its line: ' + JSON.stringify(off));
+  check(off.m === 'offline' && off.s === 'offline' && off.t === 'grey' && /مفيش نت/.test(off.n), 'no internet → grey offline + its line: ' + JSON.stringify(off));
   await page.unroute('https://generativelanguage.googleapis.com/**', noNet);
   await page.waitForFunction(() => !Talk.S.netDown, null, { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(1300);
   check(await page.evaluate(() => !Talk.S.netDown && Face.tint === '' && Face.state === 'asleep'), 'internet back (seen by herself) → asleep again, not grey');
