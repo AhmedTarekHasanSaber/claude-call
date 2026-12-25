@@ -2830,6 +2830,22 @@ class PhotosScreensaver(Base):
         self.assertEqual(agent._photos_shown["folders"], {})               # a full round: a new one starts
         self.assertTrue(os.path.exists(agent.PHOTOS_SHOWN))
 
+    def test_heic_photos_come_once_the_reader_is_there(self):
+        # Dec 25: 24 folders were only iPhone HEIC; ffmpeg here can't read them, pillow-heif (in a child python) does
+        agent._heif.update(ok=False)
+        self._scan("/vol/Photos/A/1.jpg\n/vol/Photos/I/1.HEIC")
+        self.assertEqual(len(agent._photos_list_json()["photos"]), 1)       # not offered before the reader is there
+        agent._heif.update(ok=True)
+        self._scan("/vol/Photos/A/1.jpg\n/vol/Photos/I/1.HEIC")
+        js = agent._photos_list_json()["photos"]; self.assertEqual(len(js), 2)
+        pid = [p["id"] for p in js if agent._photos["by_id"][p["id"]].endswith(".HEIC")][0]
+        ssh = mock.Mock(returncode=0, stdout=b"ftypheic" + b"h" * 200)
+        with mock.patch.object(agent.subprocess, "run", return_value=ssh), \
+             mock.patch.object(agent, "_heif_jpeg", return_value=b"\xff\xd8jpeg") as hj:
+            self.assertEqual(agent._photos_img(pid), b"\xff\xd8jpeg"); hj.assert_called_once()
+        self.assertIn("pillow_heif", agent.HEIF_PY); self.assertIn("exif_transpose", agent.HEIF_PY)
+        agent._heif.update(ok=False)
+
     def test_downscale_writes_one_frame(self):
         # Dec 20: a JPEG with a second frame inside made ffmpeg's image2 fail («Cannot write more than one file») and a
         # good photo was dropped as bad. One frame only.

@@ -756,6 +756,9 @@ Rules for whoever changes this project (a person or Claude):
     and named in the log when a folder has nothing the TV can show; the NAS counts which folders the TV took a photo
     from and logs hourly «shown from N of M folders · not yet: …», a full round starts a new one. PREVENT: never a
     `head` cut on the album list; test `test_every_folder_comes_and_none_is_cut`.
+    The same night the log named 24 folders of iPhone HEIC only (1923 pictures, this ffmpeg can't read them): ✓ pillow-heif
+    (free) put once in /data/heif by a throw-away python container, each HEIC turned into an upright JPEG by a child
+    python; GIF / BMP / TIFF go straight to ffmpeg. Test `test_heic_photos_come_once_the_reader_is_there`.
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:

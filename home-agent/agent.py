@@ -8567,7 +8567,8 @@ def _photos_scan():
         rel = p[len(PHOTOS_DIR):].lstrip("/")
         if not rel: continue
         fd = folders.setdefault(os.path.dirname(rel), {"ok": 0, "other": 0})
-        if os.path.splitext(rel)[1].lower() not in PHOTOS_SHOWABLE:
+        ext = os.path.splitext(rel)[1].lower()
+        if ext not in PHOTOS_SHOWABLE and not (ext in PHOTOS_HEIF and _heif["ok"]):
             fd["other"] += 1; continue   # HEIC & co: this ffmpeg can't decode them yet, counted, not offered
         fd["ok"] += 1
         pid = hashlib.sha1(rel.encode("utf-8")).hexdigest()[:16]
@@ -8589,7 +8590,60 @@ def _photos_scan():
     except Exception: pass
 
 PHOTOS_MAX = 200000   # a safety bound only (the old 8000 cut whole folders out)
-PHOTOS_SHOWABLE = {".jpg", ".jpeg", ".png", ".webp"}
+PHOTOS_SHOWABLE = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff"}   # ffmpeg decodes these from a pipe
+PHOTOS_HEIF = {".heic", ".heif"}   # iPhone photos: this ffmpeg (bookworm 5.1) can't; pillow-heif does, once it is on the NAS
+
+# Dec 25: 24 of his folders hold only HEIC (1923 pictures). pillow-heif (free, its own libheif inside the wheel) is put
+# once in /data/heif by a throw-away python container (the cam-eyes way), and each HEIC is turned into a JPEG by a
+# child python (a crash there never takes the agent down). Tried again every 6 h while it isn't there.
+HEIF_DIR, HEIF_HOST_DIR = "/data/heif", "/volume1/docker/claude-home/data/heif"
+_heif = {"ok": False, "tried": 0.0, "err": ""}
+HEIF_INSTALL = r"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
+mkdir -p __DIR__ && docker run --rm --network host --memory 400m --memory-swap 400m --cpus 1 --cpu-shares 128 -e PIP_NO_CACHE_DIR=1 -v __DIR__:/h python:3.11-slim \
+  sh -c 'rm -rf /h/py.new && pip install -q --target /h/py.new pillow-heif==0.18.0 pillow==10.4.0 && touch /h/py.new/.ok && rm -rf /h/py && mv /h/py.new /h/py && echo installed' 2>&1 | tail -3"""
+HEIF_PY = (
+    "import sys,io\n"
+    "import pillow_heif\n"
+    "from PIL import Image, ImageOps\n"
+    "pillow_heif.register_heif_opener()\n"
+    "im=Image.open(io.BytesIO(sys.stdin.buffer.read()))\n"
+    "im=ImageOps.exif_transpose(im).convert('RGB')\n"
+    "im.thumbnail((1920,1080))\n"
+    "o=io.BytesIO(); im.save(o,'JPEG',quality=85); sys.stdout.buffer.write(o.getvalue())\n")
+
+def _heif_ready():
+    """True once pillow-heif sits in /data/heif/py (installed once, then never again)."""
+    if os.path.exists(os.path.join(HEIF_DIR, "py", ".ok")):
+        if not _heif["ok"]:
+            _heif["ok"] = True
+            try: cam_log("photos: the HEIC reader is ready: the iPhone photos come too")
+            except Exception: pass
+        return True
+    if time.time() - _heif["tried"] < 6 * 3600: return False
+    _heif["tried"] = time.time()
+    try:
+        out = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas",
+                              HEIF_INSTALL.replace("__DIR__", HEIF_HOST_DIR)],
+                             capture_output=True, text=True, timeout=900).stdout.strip()
+    except Exception as e: out = str(e)
+    ok = os.path.exists(os.path.join(HEIF_DIR, "py", ".ok"))
+    _heif.update(ok=ok, err="" if ok else out[-200:])
+    try: cam_log("photos: the HEIC reader " + ("installed: the iPhone photos come too" if ok else "couldn't be installed: " + out[-200:]))
+    except Exception: pass
+    return ok
+
+def _heif_jpeg(raw):
+    """A HEIC's bytes → a downscaled JPEG (upright), or None."""
+    try:
+        r = subprocess.run(["nice", "-n", "15", "python3", "-I", "-c", "import sys; sys.path.insert(0, %r)\n" % os.path.join(HEIF_DIR, "py") + HEIF_PY],
+                           input=raw, capture_output=True, timeout=120)
+        if r.returncode == 0 and r.stdout[:2] == b"\xff\xd8": return r.stdout
+        try: cam_log("photos: a HEIC couldn't be read (" + (r.stderr or b"").decode(errors="replace").strip().splitlines()[-1][:120] + ")")
+        except Exception: pass
+    except Exception as e:
+        try: cam_log("photos: HEIC read failed: " + str(e)[:100])
+        except Exception: pass
+    return None
 PHOTOS_SHOWN = "/data/photos_shown.json"   # which folders the TV has shown a photo from, this round (written hourly at most)
 _photos_shown = {"since": 0.0, "folders": {}, "dirty": False}
 
@@ -8673,6 +8727,13 @@ def _photos_img(pid):
             return None
         if not raw or len(raw) < 64 or len(raw) > 64 * 1024 * 1024: return None
         tmp = cache + ".tmp"
+        if os.path.splitext(src)[1].lower() in PHOTOS_HEIF:   # iPhone photo: pillow-heif, not ffmpeg
+            jpg = _heif_jpeg(raw)
+            if not jpg:
+                _photos_mark_bad(pid); return None
+            with open(tmp, "wb") as f: f.write(jpg)
+            os.replace(tmp, cache)
+            return jpg
         try:
             r = subprocess.run(["nice", "-n", "15", "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
                                 "-vf", "scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease",
@@ -13217,6 +13278,9 @@ def photos_loop():
         except Exception: pass
         try:
             _photos_scan()
+            try:   # after the scan (a first install may take minutes; the TV must not wait for it)
+                if not _heif["ok"] and _heif_ready(): _photos_scan()
+            except Exception: pass
             with _photos_lock:
                 v = _photos["v"]; first = _photos["items"][0]["id"] if _photos["items"] else None; n = len(_photos["items"])
             if first and v != warmed:   # verify the ssh-read + ffmpeg downscale really works on his photos, once per album version
