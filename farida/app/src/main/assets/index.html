@@ -34,7 +34,6 @@
     </div>
     <div class="strip">
       <div class="hours" id="hours" role="button" aria-label="Weather"></div>
-      <button class="pill" id="camsBtn"><span class="ic" id="camIc"></span><span>Cameras</span></button>
     </div>
   </section>
 
@@ -48,7 +47,7 @@
 
 <div id="faceBox"><canvas id="face"></canvas></div>
 <button id="faceClock" class="chip" data-nodbl="1" aria-label="Back to the clock"></button>
-<button id="faceWx" class="chip" data-nodbl="1" aria-label="The weather"></button><button id="faceApps" class="chip" data-nodbl="1" aria-label="Apps"></button><button id="faceBoard" class="chip" data-nodbl="1" aria-label="Stars board"></button>
+<button id="faceWx" class="chip" data-nodbl="1" aria-label="The weather"></button><button id="faceApps" class="chip" data-nodbl="1" aria-label="Apps"></button><button id="faceBoard" class="chip" data-nodbl="1" aria-label="Stars board"></button><button id="faceCams" class="chip" data-nodbl="1" aria-label="Cameras"></button>
 <div id="fetchCard" aria-hidden="true"></div>
 <div id="toast" dir="rtl"></div>
 <div id="note" dir="rtl" aria-live="polite"></div>
@@ -227,6 +226,8 @@
 <script>FaridaDiag.need("Prayer", "prayer.js");</script>
 <script src="office.js"></script>
 <script>FaridaDiag.need("Office", "office.js");</script>
+<script src="camkey.js"></script>
+<script>FaridaDiag.need("FaridaCamKey", "camkey.js");</script>
 <script src="moments.js"></script>
 <script>FaridaDiag.need("Moments", "moments.js");</script>
 <script src="body.js"></script>

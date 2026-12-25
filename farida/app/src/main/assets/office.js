@@ -419,10 +419,9 @@
     if (ownerAgo(now()) <= CFG.houseMs) return null;
     return { result: houseNo() };
   }
-  /** the clock page's «Cameras» button at work without his face (app.js asks Office.houseOk() first): a card, no cameras */
-  function camsNo() {
-    card({ icon: icon(ICON.camOff), title: "الكاميرات لصاحب البيت بس", lines: ["لو إنت هو: بُصّ لي ثانية ودوس تاني"], ms: 5000 });
-    return true;
+  /** the cameras' icon touched without his face (build 105, camkey.js: everywhere, not only at his work; `why`: its line): a card, no cameras, not a sound */
+  function camsNo(why) {
+    return card({ icon: icon(ICON.camOff), title: "الكاميرات لصاحب البيت بس", lines: [typeof why === "string" && why ? why : "لو إنت هو: بُصّ لي ثانية ودوس تاني"], ms: 5000 }) || true;   // (the card itself: camkey.js takes it away when the key turns)
   }
 
   // ---------------------------------------------------------------- 2. a new face: a friendly hello, no police act

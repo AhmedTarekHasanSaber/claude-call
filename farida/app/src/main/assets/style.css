@@ -69,7 +69,7 @@ body.meet > *:not(#faceBox):not(#meet):not(#meetRing):not(#strip), body.meet #fa
 .wnow small + small { font-weight: 500; }
 
 .strip { margin-top: auto; margin-bottom: 3.6vh; }
-.hours { display: flex; gap: 1.2vh; }
+.hours { display: flex; gap: 1.2vh; flex: 1; justify-content: space-between; }
 .hour { width: 9.6vh; display: flex; flex-direction: column; align-items: center; gap: .6vh; padding: 1.2vh 0 1.3vh;
   border-radius: 1.8vh; background: #0c0c0c; border: 1px solid #171717; }
 .hour .tm { font: 600 1.8vh/1 Manrope, sans-serif; color: var(--dim); }
@@ -146,6 +146,18 @@ body.face #faceWx { transform: none; }
 #faceWx:empty + #faceApps:not(.on) + #faceBoard { bottom: calc(10px + 6.6vh); }
 #faceBoard svg { width: 4.2vh; height: 4.2vh; margin: -.6vh 0; fill: #ffc940; } #faceBoard svg + svg { width: 3.6vh; height: 3.6vh; margin: -.3vh 0; fill: #ff8a7a; }
 #faceBoard.press { background: rgba(48, 44, 30, .9); border-color: #6b5a2a; transition-duration: .12s; }
+/* build 105 (he said «طلع زرار الكاميرا بره مع بقيه الزراير … تحت على اليمين … كأن وشي هو المفتاح»): the cameras, the uppermost of the column: a place higher for each one under it that is there.
+   Dim until her eyes see him, lit while the key holds (camkey.js); neither green nor red: it is no state of the house */
+#faceCams { left: auto; right: 12px; --w: 6.6vh; --a: 6vh; --b: 6.6vh; bottom: calc(10px + 6.6vh + var(--w) + var(--a) + var(--b)); transform: translateY(2vh); display: flex; align-items: center;
+  transition: opacity .32s cubic-bezier(.5, 0, .75, 0), color .32s cubic-bezier(.5, 0, .75, 0), border-color .32s cubic-bezier(.5, 0, .75, 0), background-color .32s cubic-bezier(.5, 0, .75, 0), transform .6s var(--ease); }
+#faceWx:empty ~ #faceCams { --w: 0vh; } #faceApps:not(.on) ~ #faceCams { --a: 0vh; } #faceBoard:not(.on) ~ #faceCams { --b: 0vh; }
+body.face #faceCams { transform: none; opacity: .42; transition: opacity .42s var(--ease), color .42s var(--ease), border-color .42s var(--ease), background-color .42s var(--ease), transform .6s var(--ease); }
+body.face #faceCams.out { transition: opacity .32s cubic-bezier(.5, 0, .75, 0), color .32s cubic-bezier(.5, 0, .75, 0), border-color .32s cubic-bezier(.5, 0, .75, 0), background-color .32s cubic-bezier(.5, 0, .75, 0), transform .6s var(--ease); }
+#faceCams:empty { display: none; }
+#faceCams svg { width: 3.6vh; height: 3.6vh; margin: -.6vh 0; fill: currentColor; }
+body.face #faceCams.key { opacity: 1; color: #f4f4f4; border-color: #707070; background-color: rgba(40, 40, 40, .9); }
+body.face #faceCams.ask { opacity: .62; } body.face #faceCams.press, body.face #faceCams.key.press { background-color: rgba(58, 58, 58, .95); transition-duration: .12s; }
+body.face.gaming #faceCams, body.face.gaming #faceCams.key, body.face.gaming #faceCams.ask { opacity: 0; }   /* a game hides the small icons (`body.face.gaming .chip`): an id's rule outweighs a class's */
 
 #toast { position: fixed; left: 50%; top: 4vh; transform: translateX(-50%) translateY(-1vh); opacity: 0; z-index: 7;
   font: 600 2.6vh/1.4 sans-serif; padding: 1.4vh 2.6vh; border-radius: 1.6vh; background: #161616; border: 1px solid #2a2a2a;

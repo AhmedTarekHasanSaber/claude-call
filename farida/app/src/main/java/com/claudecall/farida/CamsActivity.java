@@ -65,8 +65,9 @@ public class CamsActivity extends Activity {
     static volatile long startAt;             // the bridge started one a moment ago (not live yet)
     final List<String> events = new ArrayList<>();   // the event's window(s) it shows (none: he asked for the cameras)
     boolean over;                             // lastResult is written
-    boolean his;                              // he asked for the cameras while it was up: it doesn't close with the event
-    boolean on;                               // put on by his phone's button (Dec 23, build 78)
+    volatile boolean his;                              // he asked for the cameras while it was up: it doesn't close with the event
+    volatile boolean on;                               // put on by his phone's button (Dec 23, build 78)
+    volatile boolean stay;                    // build 105: his face opened them (camkey.js): they stay until HE leaves them
     long t0, firstAt, touchAt, nasAt;         // elapsedRealtime: opened, the first camera's picture, his last touch, the NAS's last word
     int shown;                                // cameras whose picture came
 
@@ -139,6 +140,7 @@ public class CamsActivity extends Activity {
         startAt = 0;
         String ev = getIntent() != null ? getIntent().getStringExtra("event") : null;
         on = getIntent() != null && getIntent().getBooleanExtra("on", false);
+        stay = getIntent() != null && getIntent().getBooleanExtra("stay", false);
         if (ev != null && ClipActivity.ID.matcher(ev).matches()) events.add(ev);
         t0 = nasAt = SystemClock.elapsedRealtime();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
@@ -236,7 +238,7 @@ public class CamsActivity extends Activity {
         over = true;
         long s = (SystemClock.elapsedRealtime() - t0) / 1000;
         try {
-            lastResult = new JSONObject().put("ids", new JSONArray(events)).put("his", events.isEmpty() ? 1 : 0).put("ok", shown > 0).put("n", shown).put("of", tiles.size())
+            lastResult = new JSONObject().put("ids", new JSONArray(events)).put("his", events.isEmpty() ? 1 : 0).put("free", stay || on ? 1 : 0).put("ok", shown > 0).put("n", shown).put("of", tiles.size())
                     .put("why", why).put("s", s).put("ms", firstAt > 0 ? firstAt - t0 : -1).put("at", System.currentTimeMillis()).toString();
         } catch (Exception e) { lastResult = ""; }
         if (events.isEmpty()) return;
@@ -259,8 +261,8 @@ public class CamsActivity extends Activity {
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
-    /** Any touch keeps the cameras up another 10 minutes. */
-    void poke() { h.removeCallbacks(idle); h.postDelayed(idle, on ? ON_MS : events.isEmpty() || his ? IDLE_MS : EVENT_MS); }   // (an event's view closes with the event)
+    /** Any touch keeps the cameras up another 10 minutes. What his face opened (build 105, `stay`) has no such clock: ✕, back, his word, his phone, a meeting or the screen off close it. */
+    void poke() { h.removeCallbacks(idle); if (stay) return; h.postDelayed(idle, on ? ON_MS : events.isEmpty() || his ? IDLE_MS : EVENT_MS); }   // (an event's view closes with the event)
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) { poke(); touchAt = SystemClock.elapsedRealtime(); return super.dispatchTouchEvent(e); }
 

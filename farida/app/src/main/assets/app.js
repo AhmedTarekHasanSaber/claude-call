@@ -125,6 +125,7 @@
     more("anim", () => window.Fx ? Fx.count : null); more("drw", () => window.Draw ? Draw.count : null);
     more("plc", () => window.Office ? Office.hb() : null);   // build 9 (office.js): home | away | offline | offline-out
     more("sky", () => window.FaridaSky && FaridaSky.scene ? FaridaSky.scene.kind + "." + FaridaSky.reacts + "." + FaridaSky.flashes : null);   // 24.4
+    more("ck", () => window.FaridaCamKey ? FaridaCamKey.hb() : null);   // build 105 (camkey.js): the cameras' key: holds now . times lit . opened . touches refused . by voice refused . by voice let . fresh looks
     more("sn", () => window.FaridaSeen ? FaridaSeen.hb() : null);   // build 22 (seen.js): the cameras' events got / stills / videos / failed / cards
     more("pal", () => window.FaridaPals ? FaridaPals.hb() : null); more("pas", () => window.FaridaPals ? FaridaPals.passes() : null);   // build 78 (pals.js): her calls to the children . answered . not answered . held back; faces that passed . known . children . too short . not known
     more("mov", () => { const T = window.Talk && Talk.S; return T ? [T.movesN || 0, T.topics || 0, T.tales || 0, T.kidShapes || 0].join(".") : null; });   // build 78: her moves (moves.js) asked for . spoken of . in her own stories . by herself in a child's talk (82)
@@ -198,8 +199,8 @@
     // build 23 (Dec 20 «فوق الساعه اللي تحت يمين بنفس الحجم و الشفافيه: ايكون الطقس و درجه الحراره»)
     $("faceWx").innerHTML = `${wxIcon(n.kind)}<span>${n.t}°</span>`;
     $("wnow").innerHTML = `${wxIcon(n.kind)}<b>${n.t}°</b><span><small>${cond}</small><small>${hl}</small></span>`;
-    // the next hours on the clock page: now and the five after it
-    const hrs = (w.hours || []).slice(0, 6);
+    // the next hours on the clock page: now and the eight after it (build 105: the cameras' button left this row for her face's screen, the hours took its place)
+    const hrs = (w.hours || []).slice(0, 9);
     $("hours").innerHTML = hrs.map((h, i) => `<div class="hour${i ? "" : " now"}"><span class="tm">${i ? hLabel(h.h) : "Now"}</span>${wxIcon(h.kind)}` +
       `<span class="tp">${h.t == null ? "—" : h.t + "°"}</span><span class="pp">${h.pop >= 20 ? h.pop + "%" : ""}</span></div>`).join("");
 
@@ -301,11 +302,16 @@
     const sp = plugSpec(name);   // build 9: a part's screen, with its own hold
     if (!["clock", "weather", "cameras", "face"].includes(name) && !sp) return Promise.resolve(false);
     const hold = (opts && opts.hold) || (sp ? sp.hold : name === "weather" ? 75000 : 120000);
-    showing = showing.then(() => fetchIn(name, hold, !!(opts && opts.keep))).catch(() => false);
+    showing = showing.then(() => fetchIn(name, hold, !!(opts && opts.keep), opts || {})).catch(() => false);
     return showing;
   }
-  async function fetchIn(name, hold, keep) {
+  async function fetchIn(name, hold, keep, o) {
     lastTouch = Date.now(); if (inMeet() && name !== "face") return false;
+    // build 105 (camkey.js; he said «كأن وشي هو المفتاح», and of asking by voice «لازم وشي برضه»): the cameras come on her screen only with his face (the key), or from his own phone's button (`his`);
+    // without the part itself nothing opens. And «تفضل شغاله لغايه لما اطلع»: what his face opened has no idle clock (FaridaNative.camsStay); her own cards and screens already wait while the
+    // cameras are over her (plug "pause"), so only what somebody asks for (another screen, «اقفلي الكاميرات», his phone) takes their place
+    const his = !!(o && o.his), K = window.FaridaCamKey;
+    if (name === "cameras" && !his && !(K && K.ok())) { if (K) K.no(o && o.by === "touch" ? "touch" : "show"); return false; }
     if (keep && name === mode && name !== "face") { kept = name; return true; }   // it is up already: it only stays now
     if (name !== "cameras") { const b = $("stills"); if (b && b.close) b.close(); }   // (the live stills away from home, too)
     if (name !== "cameras") { try { if (NAT && NAT.camsClose) NAT.camsClose(); } catch (e) {} }   // cameras on top: close them first (older builds lack it)
@@ -332,8 +338,8 @@
       await anim(card, [{ transform: `translate(${lx * 46}vw, ${ly * 40}vh) scale(.1) rotate(${lx * 30}deg)`, opacity: 0 },
         { transform: "translate(0,0) scale(1.08) rotate(0)", opacity: 1, offset: .75 }, { transform: "scale(1)", opacity: 1 }], 620, "cubic-bezier(.2,.8,.3,1.1)");
       Face.set("happy", 1400);
-      if (window.Office && Office.conn && Office.conn() && Office.conn() !== "home") { stills(keep); setTimeout(() => card.classList.remove("on"), 900); }   // build 23: away = stills
-      else if (NAT && NAT.cams) { UI.camsAt = Date.now(); if (keep && NAT.camsOn) NAT.camsOn(); else NAT.cams(); setTimeout(() => card.classList.remove("on"), 900); }
+      if (window.Office && Office.conn && Office.conn() && Office.conn() !== "home") { stills(keep, !his); setTimeout(() => card.classList.remove("on"), 900); }   // build 23: away = stills
+      else if (NAT && NAT.cams) { UI.camsAt = Date.now(); if (!his && NAT.camsStay) NAT.camsStay(); else if (keep && NAT.camsOn) NAT.camsOn(); else NAT.cams(); setTimeout(() => card.classList.remove("on"), 900); }   // (105: his face's stay; his phone's as before)
       else { toast("الكاميرات بتشتغل على التابلت بس"); setTimeout(() => card.classList.remove("on"), 1600); }
       return true;
     }
@@ -400,16 +406,12 @@
     Promise.race([Promise.resolve(B.poll && B.poll()), pause(4000)]).then(() => showing).then(() => (mode === "board" ? 0 : B.v ? up() : toast("لوحة النجوم مش واصلة من البيت دلوقتي")));   // (nothing of it here yet: she has just started, or the house is out of reach)
   });
   addEventListener("load", boardHere); if (window.FaridaPlug && FaridaPlug.on) FaridaPlug.on("place", boardHere);
-  $("camIc").innerHTML = ph("video-camera");
-  $("camsBtn").addEventListener("click", () => {
-    if (window.Office && !Office.houseOk()) { Office.camsNo(); return; }   // build 9 (office.js): at work, the house's cameras only with his face
-    if (window.Office && Office.conn && Office.conn() && Office.conn() !== "home") { stills(); return; }   // build 23: away = live stills
-    if (NAT && NAT.cams) { UI.camsAt = Date.now(); NAT.cams(); } else toast("الكاميرات بتشتغل على التابلت بس");
-  });
+  // (build 105: the clock page's «Cameras» button is gone: the cameras' icon is on her face's screen with the other small ones, and his face is its key: camkey.js, #faceCams)
   /** build 23 (Dec 20 «من بره البيت يجيبلي مكان الفيديوهات صوره بدل فيديو و تكون لحظيه عشان نوفر ال bandwidth»): away from
    *  home her «Cameras» is each camera as a still, refreshed every few seconds from the NAS over Tailscale; × or 3 minutes
-   *  closes it, and the screen going off stops it. Nothing is kept on the tablet. */
-  async function stills(keep) {
+   *  closes it, and the screen going off stops it. Nothing is kept on the tablet. Build 105: what his face opened (`stay`) stays an hour at most here, not three minutes (each still is his mobile
+   *  data: no longer than his phone's button gives) */
+  async function stills(keep, stay) {
     let box = $("stills");
     if (box) return;
     let list = null, every = 4;
@@ -423,13 +425,13 @@
     S_stills.n = (S_stills.n || 0) + 1;
     const imgs = [...box.querySelectorAll("img")];
     const load = () => { if (window.FaridaAsleep) return close("asleep"); imgs.forEach((im) => { const u = "nas/farida/still/" + im.dataset.n + ".jpg?t=" + Date.now(); const n = new Image(); n.onload = () => { im.src = u; im.classList.add("ok"); }; n.src = u; }); };
-    const t = setInterval(load, every * 1000), end = setTimeout(() => close("time"), keep ? 3600000 : 180000);
+    const t = setInterval(load, every * 1000), end = setTimeout(() => close("time"), keep || stay ? 3600000 : 180000);
     function close() { clearInterval(t); clearTimeout(end); box.classList.remove("on"); setTimeout(() => box.remove(), 400); }
     box.querySelector(".x").addEventListener("click", close); box.close = close;
     load();
   }
   addEventListener("faridatouch", () => { lastTouch = Date.now(); });   // build 90: a finger on a living drawing (living.js keeps it for itself)
-  const S_stills = window.Stills = { show: () => stills() };
+  const S_stills = window.Stills = { show: (o) => ((o && o.his) || (window.FaridaCamKey && FaridaCamKey.ok()) ? (stills(), true) : false) };   // (build 105: this way in has the key's door too)
   window.toast = toast;
   let sw = null;
   addEventListener("pointerdown", (e) => {

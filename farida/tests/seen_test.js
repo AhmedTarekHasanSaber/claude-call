@@ -1292,6 +1292,13 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
     void w;
     noErr(pg, "old news, his own look");
   }
+  for (const free of [0, 1]) {   // build 105: his face's view has no idle clock: left on for two hours, only its first ten minutes count as seen by him
+    const pg = page(), { P, nas, nat } = pg; nas.knows = true; await pg.poll(); P.emit("pause"); pg.tick(7200000);
+    const early = nas.add("الجنينة", 7200 - 120, { vid: true, from: 0, till: 9 }), late = nas.add("البوابة", 1800, { vid: true, from: 0, till: 9 });
+    nat.camsResult = JSON.stringify({ ids: [], his: 1, free, ok: true, n: 3, of: 3, why: "closed", s: 7200, at: Date.now() });
+    P.emit("resume"); await pg.poll(); await wait(30); const s = (pg.db() || { s: [] }).s;
+    eq([s.indexOf(early) >= 0, s.indexOf(late) >= 0], [true, !free], "two hours of cameras, " + (free ? "no idle clock: what happened long after he opened them is still told" : "touched all along: all of it seen"));
+  }
   {   // an event that began long before the cameras could come up; he closes them: all of it is done, not only what he saw
     const pg = page(), { P, S, nas, nat, T } = pg;
     nas.knows = true;

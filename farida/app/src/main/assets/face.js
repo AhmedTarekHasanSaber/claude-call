@@ -904,11 +904,14 @@
   cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", (e) => { clearTimeout(holdT); ptrs.delete(e.pointerId); if (!ptrs.size) { waker = false; multiEnd(); down = null; } });
 
   // a hidden corner: five taps on the top-left show what she senses (for checking her)
-  let corner = [];
+  let corner = [], sensesT = 0;
   addEventListener("pointerdown", (e) => {
     if (e.clientX > 120 || e.clientY > 120) return;
     const now = performance.now(); corner = corner.filter((t) => now - t < 2500); corner.push(now);
-    if (corner.length >= 5) { corner = []; window.showSenses = !window.showSenses; if (!window.showSenses) Face.status(""); }
+    if (corner.length >= 5) {   // build 105 (his photo of Dec 25, «ايه اللي طالع فالصوره من تحت ده ؟»: a child's taps had left the lines over her small icons): they go by themselves after two minutes
+      corner = []; clearTimeout(sensesT); window.showSenses = !window.showSenses;
+      if (window.showSenses) sensesT = setTimeout(() => { window.showSenses = false; Face.status(""); }, 120000); else Face.status("");
+    }
   });
 
   // shaken (the tablet moved hard): dizzy

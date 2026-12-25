@@ -64,6 +64,9 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
 - The reading game is played his way (he said Dec 25, AGREEMENTS 24.81): she asks and waits for the answer; ten varied right answers one after another = a star, one mistake = the ten from the start; what
   was answered right goes to the end of the line, what was missed comes back till it is learnt; NO hints of any kind («اهم حاجه متديهاش hints»); a minute at most a question, with a round clock that
   empties; all of it on her own face, with her eyes, moves and sounds. A change to it keeps `farida/tests/read_test.js` green, and each rule there pinned by a check that fails without it.
+- The cameras on her screen open with HIS FACE only (he said Dec 25, AGREEMENTS 24.83: «كأن وشي هو المفتاح»; by voice too: «لازم وشي برضه»): their small icon on her face's screen is dim until her eyes see
+  him and lit for ten seconds after her last sure look of him; what he opened stays until somebody closes it (no idle clock; away from home the stills: an hour). His own phone's button and a camera event's own view are not the key's. Any new way
+  to the cameras on the tablet goes through `fetchIn`'s door (`camkey.js`); `farida/tests/camkey_test.js` and `camkey_ui.js` keep it.
 - She asks for a voice herself (build 104, AGREEMENTS 24.82; built on his rules, the design is mine): only in a talk he opened, once a day for each one, never with an order or in the minute after one; it
   counts as asked only when her own answer said it; a no (a child's too) ends it without a word; a child learns by «قولي ورايا»; she never says a voice is learnt that the house doesn't have; a lesson's
   turn needs a face compared while he spoke (sisters). A change to it keeps the «build 104» tests of `farida/tests/engine_test.js` and `farida/tests/voices_test.js` green.

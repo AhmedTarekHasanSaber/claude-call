@@ -209,6 +209,9 @@
   // اللوحه بنفسها»): a new one waits ONLY for the screen he turned off with its button and a meeting (his two rules of no sound whatever happens). Her drawn
   // sleep is woken, a film over her is stopped (her home button's way), a song stops, a game / a drawing / the cameras are covered; after it what was on comes back.
   const screenOff = () => !!((W.FaridaScreen && (W.FaridaScreen.off || W.FaridaScreen.meet)) || (W.FaridaScreen ? false : W.FaridaAsleep));
+  /** build 105: the cameras' own screen is up now, and whose: "stay" (his face opened it: camkey.js), "on" (his phone's button), "his" / "ev"; "" = not up. (An app without the word: the old
+   *  guess, ten minutes from when they were asked for.) His face is the cameras' key now: only a screen that is really up comes back after the board, and as what it was */
+  const camsUp = () => { try { if (NAT && NAT.camsUp) return String(NAT.camsUp() || ""); } catch (e) { diag(e, "camsUp"); } const U = W.FaridaUI; return U && U.camsAt && Date.now() - U.camsAt < 600000 ? "his" : ""; };
   function busy(here) {   // here = a new star / X: only what it must never cut
     if (here) return screenOff();
     if (W.FaridaAsleep || D.hidden) return true;
@@ -216,7 +219,7 @@
     if (P.night && P.night()) return true;
     if (W.FaridaGames && W.FaridaGames.busy) return true;
     if ((W.Draw && W.Draw.busy) || (W.Rps && (W.Rps.busy || W.Rps.hiding)) || D.getElementById("stills")) return true;
-    { const U = W.FaridaUI; if (U && U.camsAt && Date.now() - U.camsAt < 600000) return true; }
+    if (camsUp()) return true;
     const T = W.Talk; if (T && T.S && T.S.state !== "idle") return true;   // somebody is talking with her
     const sh = P.shown && P.shown(); return !!(sh && sh !== "board");        // a game, a drawing, an album … of hers is on
   }
@@ -224,7 +227,7 @@
   function now() {
     const o = now0(), T = W.Talk;
     try { const a = W.FaridaScreen && W.FaridaScreen.away; if (a && a !== "meet") { o.over = true; const id = NAT && NAT.away ? String(NAT.away() || "") : ""; if (id && id !== "other") o.app = id; } } catch (e) { diag(e, "app"); }   // (an app opened from Android's own list: her face after it)
-    { const U = W.FaridaUI; if (!o.over && o.name === "face" && U && U.camsAt && Date.now() - U.camsAt < 600000 && NAT && NAT.cams) o.cams = true; }   // the cameras (a screen of the app's own): back after it
+    { const up = !o.over && o.name === "face" && NAT && NAT.cams ? camsUp() : ""; if (up && up !== "ev") o.cams = up; }   // the cameras (a screen of the app's own): back after it, as what they were (build 105)
     if (T && T.S && T.S.asleep) { o.slept = T.S.sleepWhy || "star"; }
     return o;
   }
@@ -236,7 +239,13 @@
   function back(was) {
     try {
       if (was && was.app && NAT && NAT.appOpen) { try { P.hide(); } catch (e) { /* fine */ } let r = ""; try { r = String(NAT.appOpen(was.app, "") || ""); } catch (e) { diag(e, "appOpen"); } if (r !== "bad") return; }   // the film's app comes back (paused where it was)
-      if (was && was.cams && NAT && NAT.cams) { try { P.hide(); } catch (e) { /* fine */ } try { W.FaridaUI.camsAt = Date.now(); NAT.cams(); } catch (e) { diag(e, "cams"); } return; }
+      if (was && was.cams && NAT && NAT.cams && shownNow()) {   // (somebody left the board meanwhile, his phone, «اقفلي الكاميرات»: nothing comes back)
+          // the cameras come back as what they were (build 105: "stay" = his face opened them, "on" = his phone's button), once her face is back under them:
+        try { P.hide(); } catch (e) { /* fine */ }   //  the fetch of her face closes «the cameras» on its way, and must never close the ones that just came back
+        const again = () => { try { W.FaridaUI.camsAt = Date.now(); if (was.cams === "stay" && NAT.camsStay) NAT.camsStay(); else if (was.cams === "on" && NAT.camsOn) NAT.camsOn(); else NAT.cams(); } catch (e) { diag(e, "cams"); } };
+        const U = W.FaridaUI; if (U && U.show) Promise.resolve(U.show("face")).then(again, again); else again();
+        return;
+      }
       if (was && was.slept && W.Talk && W.Talk.sleep) setTimeout(() => { try { const T = W.Talk; if (T.S && T.S.state === "idle" && !T.sleep(was.slept) && !T.S.asleep) { T.S.asleep = true; T.S.sleepWhy = was.slept; if (W.Face && W.Face.mode) W.Face.mode("asleep"); } } catch (e) { diag(e, "sleep"); } }, 400);   // her eyes close again (silent too)
       if (!shownNow()) return;   // somebody moved on already (a touch, a swipe, his phone)
       if (!was || was.name === "face") return void P.hide();

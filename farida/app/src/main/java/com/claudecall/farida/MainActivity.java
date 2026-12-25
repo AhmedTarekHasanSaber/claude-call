@@ -663,14 +663,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean hasMic() {
             return Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
         }
-        @JavascriptInterface public void cams() { openCams(false); }   // the cameras live, natively (libVLC), over the clock
-        @JavascriptInterface public void camsOn() { openCams(true); }   // build 78: his phone's button put them on: they stay until it puts them off
-        private void openCams(boolean on) {
+        @JavascriptInterface public void cams() { openCams(false, false); }   // the cameras live, natively (libVLC), over the clock
+        @JavascriptInterface public void camsOn() { openCams(true, false); }   // build 78: his phone's button put them on: they stay until it puts them off
+        /** build 105 (camkey.js; he said «طالما شغلت الكاميرات … تفضل شغاله لغايه لما اطلع من الشاشات بتاعت الكاميرات»): his face opened them: no idle close at all */
+        @JavascriptInterface public void camsStay() { openCams(false, true); }
+        /** build 105: the cameras' screen now, for the page (the stars board puts back only what is really up, as what it was): "" not up, "stay" his face opened it, "on" his phone's button,
+         *  "ev" an event's own view, "his" asked for another way */
+        @JavascriptInterface public String camsUp() {
+            try { CamsActivity c = CamsActivity.live; return c == null || c.isFinishing() ? "" : c.stay ? "stay" : c.on ? "on" : c.his || c.events.isEmpty() ? "his" : "ev"; } catch (Exception e) { return ""; }
+        }
+        private void openCams(boolean on, boolean stay) {
             if (screenOff || Meet.on()) return;   // 22.5: asleep: nothing turns the screen on; build 85: nor covers a meeting
             runOnUiThread(() -> {
                 CamsActivity c = CamsActivity.live;
-                if (c != null && !c.isFinishing()) { c.on |= on; c.mine(); return; }   // an event has them up already: his now
-                startActivity(new Intent(MainActivity.this, CamsActivity.class).putExtra("on", on));
+                if (c != null && !c.isFinishing()) { c.on |= on; c.stay |= stay; c.mine(); return; }   // an event has them up already: his now
+                startActivity(new Intent(MainActivity.this, CamsActivity.class).putExtra("on", on).putExtra("stay", stay));
             });
         }
         /** build 73 (Dec 23 «الكاميرات بتظهر كلها سوا»): an event is on: every camera live at once, like on the TV, muted; it closes

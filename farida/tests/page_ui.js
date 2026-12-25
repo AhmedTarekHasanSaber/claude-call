@@ -73,7 +73,7 @@ const ONLY = process.argv[2] || '';
   check(/^(Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day, \d{1,2} [A-Z][a-z]+$/.test(c.d), `date says ${c.d}`);
   // 3. the weather now and the next hours
   check(await page.evaluate(() => document.querySelector('#wnow b') && document.querySelector('#wnow b').textContent === '19°'), 'weather now 19°');
-  check(await page.evaluate(() => document.querySelectorAll('#hours .hour').length === 6 && document.querySelector('#hours .hour .tm').textContent === 'Now'), 'now + 5 hours');
+  check(await page.evaluate(() => document.querySelectorAll('#hours .hour').length === 9 && document.querySelector('#hours .hour .tm').textContent === 'Now'), 'now + 8 hours');
   check(await page.evaluate(() => window.__nat.includes('update 2')), 'a newer build on the NAS is offered to the updater');
   // 4. the weather page and back
   await page.click('#wnow'); await page.waitForTimeout(900);
@@ -87,8 +87,11 @@ const ONLY = process.argv[2] || '';
   check(await page.evaluate(() => document.body.classList.contains('face') && Face.full), 'small eyes open her face');
   await page.click('#faceClock'); await page.waitForTimeout(900);
   check(await page.evaluate(() => document.getElementById('clock').classList.contains('on')), 'time chip goes back to the clock');
-  await page.click('#camsBtn'); await page.waitForTimeout(300);
-  check(await page.evaluate(() => window.__nat.includes('cams')), 'Cameras opens the native camera grid');
+  // build 105: the clock page's «Cameras» button is gone: the cameras' icon is on her face's screen, and his face is its key (camkey_ui.js has all of it)
+  check(await page.evaluate(() => !document.getElementById('camsBtn') && !!document.querySelector('#faceCams svg') && !window.__nat.includes('cams')), 'the cameras\' button left the clock page for her face\'s screen, and nothing opened them');
+  check(await page.evaluate(() => FaridaUI.show('cameras')) === false && await page.evaluate(() => !window.__nat.includes('cams')), 'without his face nothing brings the cameras');
+  await page.evaluate(() => { FaridaUI.show('cameras', { his: true }); }); await page.waitForTimeout(1900);
+  check(await page.evaluate(() => window.__nat.includes('cams')), 'his own phone opens the native camera grid');
   check(await page.evaluate(() => window.__nat.some((x) => x.startsWith('bright '))), 'the brightness is set by the page');
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), 'nothing spills off the screen');
   // 5b. build 91: her word rules are made ready by themselves in the first quiet seconds after a start (ready.js), every part of them there, and no step of it is felt
@@ -100,7 +103,7 @@ const ONLY = process.argv[2] || '';
   await down.page.waitForTimeout(4500);
   await down.page.evaluate(() => FaridaUI.go('clock')); await down.page.waitForTimeout(600);
   check(await down.page.evaluate(() => /Looking for the house/.test(document.getElementById('wnow').textContent) && document.querySelector('#cardM .h.t span').textContent.length === 2), 'NAS down: clock + «Looking for the house»');
-  await down.page.click('#camsBtn'); await down.page.waitForTimeout(300);
+  await down.page.evaluate(() => { FaridaUI.show('cameras', { his: true }); }); await down.page.waitForTimeout(1900);
   check(await down.page.evaluate(() => document.getElementById('toast').classList.contains('on')), 'outside the tablet, Cameras says so');
   fails.push(...down.errs);
   // 6b. her Tailscale's one-time login (Dec 19): NeedsLogin = a small QR of the login page + the Arabic line; Running = gone for good

@@ -77,6 +77,7 @@
     liveTries: 3,
     winBeforeMs: 60000,            // an event's clip says it began up to a minute before its start mark (the TV's own rule)
     winKeepMs: 30 * 60000,
+    hisFreeMs: 10 * 60000,         // a view with no idle clock (his face's, his phone's; build 105): he surely saw this much of it, not hours
     hisMs: 3 * 60000,              // he closed the cameras: nothing by itself this long
     mixMs: 4 * 60000,              // the split screen is waited for this long, then the clips one by one
     mixAskMs: 2500,
@@ -488,7 +489,7 @@
       else { live = { id: id, at: at * 1000 + offset, end: 0, open: 0, st: "", tries: 0, heard: 0 }; wins.push(live); note("an event is on"); }
     }
     if (live) live.heard = Date.now();
-    while (wins.length && wins[0] !== live && (wins.length > 20 || t - (wins[0].end || t) > CFG.winKeepMs)) wins.shift();
+    while (wins.length && wins[0] !== live && (wins.length > 20 || t - (wins[0].kept || wins[0].end || t) > CFG.winKeepMs)) wins.shift();
     var m = o.mix && typeof o.mix === "object" ? o.mix : null, x = m ? mixes[str(m.id)] : null, till = m ? num(m.till) : null;
     if (x && x.is === "soon" && (m.is === "ready" || m.is === "none")) {
       x.is = m.is === "ready" && till > 0 ? "ready" : "none";
@@ -513,17 +514,18 @@
   }
   /** the cameras he opened himself went (FaridaNative.camsResult(), "his"): what they showed, he saw */
   function hisView() {
-    var o = nativeWord("camsResult"), at = o ? num(o.at) : null, t = nowMs(), ago, from;
+    var o = nativeWord("camsResult"), at = o ? num(o.at) : null, t = nowMs(), ago, from, end, free;
     if (!o || o.his !== 1 || at == null || at <= hisLast) return;
     hisLast = at;
     ago = Math.max(0, Date.now() - at);
     if (ago > CFG.winKeepMs) return;
     from = t - ago - Math.max(0, num(o.s) || 0) * 1000;
+    free = o.free === 1; end = free ? Math.min(t - ago, from + CFG.hisFreeMs) : t - ago;   // (build 105: left on for hours with nobody there, what passed on it isn't «seen»)
     if (o.ok === true) {
-      wins.push({ id: "his", at: from, end: t - ago, open: from, st: "seen", tries: 0, heard: 0 });
-      if (live && !live.st) { live.st = "seen"; live.open = from; }
+      wins.push({ id: "his", at: from, end: end, open: from, st: "seen", tries: 0, heard: 0, kept: t });   // (kept from now, however long ago it ended: the events are only asked for after it)
+      if (live && !live.st && (!free || o.why === "closed" || live.at <= end)) { live.st = "seen"; live.open = free ? Math.max(from, live.at) : from; }
     }
-    if (o.why === "closed") hisClose(from, ago);
+    if (o.why === "closed") hisClose(free ? t - ago : from, ago);
     note("his own look at the cameras: " + (int(o.s) || 0) + " s");
   }
   function absorb() {

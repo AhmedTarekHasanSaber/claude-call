@@ -8943,6 +8943,7 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "brd",   # build 100: the stars board: touches . sentences said . of them ready ones . sounds held . ms from the touch to her voice . stars won in the game . polls with no answer
                "vox",   # build 98: whose voice: turns heard . sure . maybe . tricks caught . «أنا مين؟» . told by her eyes . voices she knows . ms there and back (or why not)
                "hid",   # build 97: hide and seek: her counts . «لسه!» . rounds in her old voice . looks at the room . ms of one . rounds she saw where they went . places said for sure . why she couldn't look (cam, dark, mem, err)
+               "ck",   # build 105: the cameras' key (his face): holds now . times lit . opened by a touch . touches refused . by voice refused . by voice let . fresh looks asked (99 / 999 = or more)
                "gls", "tap",   # Dec 24 (build 94, «مش عايزه تصحي لما … المس الشاشه»): gls: things that lay on her glass . seconds one lies there now . where . fingers heard in spite of it . touches; tap: touches on her face . talks they opened . times they woke her . did nothing . why
                "meet",   # build 85: in a meeting (1/0) . meetings today . their minutes . pieces waiting on the tablet . why the last one ended
                "alb",   # build 86: her photo album: opened . by voice . photos taken away . brought back . how many there are (- = not read yet)

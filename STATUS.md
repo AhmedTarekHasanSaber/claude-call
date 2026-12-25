@@ -303,6 +303,15 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
     docker's 64-hex number came back (`tries` ≤ 3); `farida_voice.Voices.view()` «known» / «learnt»; `farida_lab.py` (`heard`, `eyes`, `name`, `only`, `clear`, `save`, `load`, `report`; `KEEP` 500, `NAMES` 150, `HOURS` 36, `MIN_S` 1.5, `CL` .45,
     `CAP` 260), hooked in `farida_voice_in` (both branches), `farida_hear_in` (`_lan` set at the door → `_lab_name(fmt, snd, hit, at)` by a 3 s `Timer`), `farida_voices_sync`, `_farida_voices_cmd` («voices lab», «forget»);
     `LAB_FILE` /data/farida_lab.json: `_lab_start()` (first line of `ears_loop`: read + removed + atexit `_lab_save`), `_lab_drop()`.
+  105 also: `free` in `camsResult` (a view with no idle clock counts as seen for `CFG.hisFreeMs` 10 min), `ck` in `_FARIDA_TK`, `Faces` compares up to 4 faces in a look asked for, the check lines (`showSenses`) go after 2 min.
+  Build 105 (24.83), the cameras' key: `camkey.js` (`FaridaCamKey`: `ok()` = an owner-named track with `sc >= SURE` .42 and `cmpAt` within `KEY_MS` 10 s, remembered in `S.at` (the tablet's clock) and `S.atM`
+    (`t.cmpM`, `performance.now()`: both must agree; a stamp ahead of now is void); `keen()` past `KEEN_MS` 5.5 s;
+    `fresh()` = `look()` → `Faces.again()` and a wait of `ASK_MS` 2.4 s at most; `press()`; `wants` / `guard` (plug); `blind()` = eyes / nobody / dark; `hb()` → heartbeat `ck`), `#faceCams` (index.html after
+    `#faceBoard`; style.css `--w / --a / --b` = the places under it), app.js `fetchIn(name, hold, keep, o)` (the door: `o.his` or `K.ok()`; `NAT.camsStay()` unless `his`; `stills(keep, stay)` one hour), talk.js
+    (the phone's control → `{ his: true }`; `K.fresh()` before `plug.check`), faces.js (`again()`: six a minute, `S.againLog`; `S.againAt` → `asked` in `tick()`; `keen()` asks the key too; `t.cmpM`), board.js
+    (`camsUp()`, `was.cams` = its kind, never "ev", back after `U.show("face")`), native `camsStay()` / `camsUp()` / `CamsActivity.stay` (no idle clock). `Stills.show(o)` has the door too (`o.his` or the
+    key); talk.js `show_screen`: a door that shut after `plug.check` answers «ماتفتحتش», never «مش موجودة». The icon goes in a game (`body.face.gaming #faceCams`) and a song. The clock page: nine hours, no
+    «Cameras» pill. Not the key's: his phone's button, an event's own view (a touch keeps it two minutes, as before), the cameras on the TV.
   Build 104 (24.82), the voices on the tablet: `voices.js`: `LAST` 250 (the piece since his breath goes at his turn's end), `S.q` (three turns wait, a `must` one is never dropped), `look()` every 500 ms →
     `S.eyes` {at, ids, strange, top, tops, tr, cmp} (`sc(x)` = 0 when the last look scored under `NOW` .42, else the face's `best`; `cmp[pid]` = when the picture of its last compare was taken), `looks(r)` /
     `stood(r)` / `speaker(r)` (who stood there while he spoke; `FACE` .5), the asking `may` → `offer(u)` (`S.due`, 90 s) → `asking(u)` / `offered(id, u)` (`S.reply`, `S.asks[id]`, `S.offd`; `GAP` 20 h, `REPLY`

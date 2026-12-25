@@ -293,7 +293,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   }
   check(dots.join() === 'home,online,offline', 'I: the Conn dot: ' + dots.join());
   // I2. away (blue): «Cameras» = live stills refreshed from the NAS, × closes them; at home it would be the native player
-  await page.evaluate(() => { window.__feed = { bat: { level: 62, charging: true, plugged: 'ac', temp: 31 }, net: { type: 'cell', via: 'ts' }, mob: 0, lux: -1, t: Date.now() }; window.onNativeFeed(JSON.parse(FaridaNative.diag())); Stills.show(); });
+  await page.evaluate(() => { window.__feed = { bat: { level: 62, charging: true, plugged: 'ac', temp: 31 }, net: { type: 'cell', via: 'ts' }, mob: 0, lux: -1, t: Date.now() }; window.onNativeFeed(JSON.parse(FaridaNative.diag())); Stills.show({ his: true }); });
   await page.waitForTimeout(2600);
   const stl = await page.evaluate(() => { const b = document.getElementById('stills'); return b ? { figs: b.querySelectorAll('figure').length, ok: b.querySelectorAll('img.ok').length, cap: b.querySelector('figcaption').textContent } : null; });
   check(stl && stl.figs === 2 && stl.ok === 2 && stl.cap === 'البوابة' && nas.stills >= 4, 'I2: away, the cameras as refreshed stills: ' + JSON.stringify(stl) + ' fetched ' + nas.stills);

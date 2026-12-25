@@ -516,8 +516,9 @@
       S.peekAt = now; if (!Face.sleeping) { Face.set("curious", 900); Face.bounce(); }
     }
   }
+  const monoNow = () => { try { return performance.now(); } catch (e) { return NaN; } };   // (a clock nobody can set; no such clock = no number, and the cameras' key never turns)
   function identify(t, emb, now) {
-    t.embAt = now; t.cmpAt = S.shotAt || now; S.embeds++; const was0 = t.pid;   // (cmpAt: when the picture it was compared from was taken: voices.js, a lesson's turn. Never `t.shot`: that is the passer-by's kept picture, three lines down)
+    t.embAt = now; t.cmpAt = S.shotAt || now; t.cmpM = monoNow() - Math.min(10000, Math.max(0, now - t.cmpAt)); S.embeds++; const was0 = t.pid;   // (cmpAt: when the picture it was compared from was taken: voices.js, a lesson's turn; cmpM, build 105: the same on a clock nobody can set, for the cameras' key. Never `t.shot`: that is the passer-by's kept picture, three lines down)
     if (t.clear) { t.embs.push(emb); if (t.embs.length > 6) t.embs.shift(); }
     // Dec 22: a face nobody she knows: its picture and icon taken now, while it is here (a passer-by is kept when gone)
     if (t.clear && !t.pid && !t.snapped && !t.shot && t.embs.length >= 2 && (t.top || -1) < .3) { t.shot = { img: picOf(t), icon: iconOf(t) }; }
@@ -921,20 +922,21 @@
     const sn = window.Senses, v = sn && sn.video, now = Date.now();
     if (!v || v.readyState < 2 || !v.videoWidth) return;
     const enrolling = !!S.enroll;
-    if (!enrolling && window.Talk && Talk.S.live && Talk.S.live.speaking && now - S.lastCheck < 2500) return;   // she speaks: fewer looks
-    if (!enrolling && now - S.lastCheck < 1500 && answering()) return;
+    const asked = now - (S.againAt || 0) < 2500;   // build 105 (camkey.js): a touch on the cameras' icon, or «وريني الكاميرات»: her eyes look now, whatever their pace
+    if (!enrolling && !asked && window.Talk && Talk.S.live && Talk.S.live.speaking && now - S.lastCheck < 2500) return;   // she speaks: fewer looks
+    if (!enrolling && !asked && now - S.lastCheck < 1500 && answering()) return;
     if (!enrolling) {
       const motion = performance.now() - (sn.seenAt || -1e9) < 4000, someone = S.tracks.length > 0;
-      if (!motion && !someone) return;                                                     // nobody there: no checks
+      if (!motion && !someone && !asked) return;                                           // nobody there: no checks
       if (sn.lum >= 0 && sn.lum < 10) { if (S.tracks.length) process([], now); return; }  // dark room
-      const gap = held() ? talking() ? 8000 : 1500 : night() ? 2000 : !motion ? 1000 : 333;
+      const gap = asked ? 333 : held() ? talking() ? 8000 : 1500 : night() ? 2000 : !motion ? 1000 : 333;
       if (now - S.lastCheck < gap) return;
     } else if (now - S.lastCheck < 333) return;
     S.lastCheck = now; S.busy = true; S.shotAt = Date.now();
     try {
-      const need = enrolling || C.due(S.tracks, now, keen());
+      const need = enrolling || asked || C.due(S.tracks, now, keen());
       const gapE = S.tracks.some((t) => !t.pid) ? 550 : 900;   // 24.8: a face she doesn't know yet: looks more often
-      const r = await look(v, v.videoWidth, v.videoHeight, need && now - S.lastEmbed > gapE ? (enrolling ? 1 : 2) : 0);
+      const r = await look(v, v.videoWidth, v.videoHeight, need && now - S.lastEmbed > gapE ? (enrolling ? 1 : asked ? 4 : 2) : 0);   // (a look asked for, the cameras' key: up to four faces, he may stand behind two children)
       process(r.faces, Date.now());
     } catch (e) { log("check: " + e.message); S.err = String(e.message || e).slice(0, 120); S.checkErrs = (S.checkErrs || 0) + 1; }
     finally { S.busy = false; S.shotAt = 0; }
@@ -1127,7 +1129,7 @@
   const LN = S.line = { ok: 0, n: 0, row: 0, good: 0, back: 0, t: 0, heard: false, rest: [300, 3000, 30000, 120000, 300000] };
   const canLine = () => !!(window.Worker && window.FaridaNative && typeof FaridaNative.modelsLine === "function" && !/[?&]noline\b/.test(Q));
   /** the page itself runs Android's models (no line ever came): seldom then, hardly in a talk */
-  const keen = () => { try { return window.FaridaVoices && FaridaVoices.keen && FaridaVoices.keen() ? 1500 : 5000; } catch (e) { return 5000; } };   // (a named face is compared again every 5 s; while she asks for a voice or learns one, every 1.5 s)
+  const keen = () => { try { return (window.FaridaVoices && FaridaVoices.keen && FaridaVoices.keen()) || (window.FaridaCamKey && FaridaCamKey.keen && FaridaCamKey.keen()) ? 1500 : 5000; } catch (e) { return 5000; } };   // (a named face is compared again every 5 s; while she asks for a voice or learns one, or the cameras' key is about to run out (build 105, camkey.js), every 1.5 s)
   const held = () => !!S.inPage && ORT === "native" && canLine(), talking = () => { const T = window.Talk && Talk.S; return !!(T && T.state && T.state !== "idle"); };
   let lineT = 0;
   function startLine(nth) {
@@ -1213,6 +1215,12 @@
     dropNote(pid, fact) { const p = byId(pid); if (!p || !(p.notes || []).length) return false; const r = C.forgetFact(p.notes, fact); if (!r.removed) return false; p.notes = r.notes; changed(p); log("a note he removed: off"); return true; },
     /** tests: a fake feed of faces [{x, y, w, h, score, clear, emb}] as one check */
     inject(list) { process(list || [], Date.now()); },
+    /** build 105 (camkey.js): one fresh look now: every face she follows is compared again at her eyes' next check, whatever their pace */
+    again() {   // six a minute at most: a child who touches the dim icon again and again never keeps her eyes at full pace (past that her eyes keep their own pace)
+      const now = Date.now(); S.againLog = (S.againLog || []).filter((x) => x <= now && now - x < 60000);
+      if (S.againLog.length >= 6) { S.againNo = (S.againNo || 0) + 1; return false; }
+      S.againLog.push(now); for (const t of S.tracks) t.embAt = 0; S.lastEmbed = 0; S.lastCheck = 0; S.againAt = now; S.agains = (S.agains || 0) + 1; return true;
+    },
     mergeUnknowns, greetWhen,
     /** tests: one hand check as the tick would do it (a fake worker answer) */
     shushTick, handsOnce, room, roomFree,

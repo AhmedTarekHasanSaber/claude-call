@@ -373,7 +373,7 @@
     if (cmd === "show") {   // his phone's buttons are on / off (Dec 23): what one puts on stays until it is put off (app.js `kept`); asleep she opens her eyes for it
       if (!UI || !["clock", "weather", "cameras", "face", "apps"].includes(arg) || (window.FaridaAsleep && arg !== "face")) return false;
       if (arg !== "face" && S.asleep) { try { if (window.Lamp && Lamp.enabled && Lamp.dark) Lamp.wake(); } catch (e) {} wakeUp("phone"); }
-      UI.show ? UI.show(arg, arg === "face" ? null : { keep: true }) : UI.go(arg); return true;
+      UI.show ? UI.show(arg, arg === "face" ? { his: true } : { keep: true, his: true }) : UI.go(arg); return true;   // (`his`, build 105: his own phone needs no face for the cameras, and takes what his face opened away)
     }
     if (cmd === "game") {   // cycle 28: his phone starts a game on her screen (looks and words only, never while asleep)
       const id = arg === "count" ? "fingers" : arg === "many" ? "count" : arg; if (window.FaridaGames && (id === "next" || Object.prototype.hasOwnProperty.call(FaridaGames.GAMES, id)) && phoneGame(id)) return true;   // («count» is his phone's old fingers button; «many» = «كام واحدة؟», counting the pictures, Dec 25)   // build 83 (games.js): with her voice; silent: the quiet ones below
@@ -3352,6 +3352,7 @@
     log("tool " + said + (said === fc.name ? "" : " → " + fc.name));
     const plug = window.FaridaPlug;   // build 9 (plug.js): the parts' tools; the parts' guards before any of her own
     if (plug && plug.has(fc.name)) return await plug.run(fc);
+    try { const K = window.FaridaCamKey; if (K && K.wants && K.wants(fc)) await K.fresh(); } catch (e) { log("cam key: " + e.message); }   // build 105 («وريني الكاميرات», he said «لازم وشي برضه»): her eyes take one fresh look at who asks (2.4 s at most) before the key answers
     const blocked = plug ? plug.check(fc) : null;
     if (blocked) return blocked;
     if (["send_command", "desk", "device_internet"].includes(fc.name) && await unclear(fc)) { S.garbled = (S.garbled || 0) + 1; tl("garbled"); log(fc.name + " not done: his words came garbled"); return { result: NOT_CLEAR }; }
@@ -3360,6 +3361,7 @@
       const n = a.name || a.what;
       if (n === "face" && window.Draw && Draw.tool && Draw.busy) { try { await Draw.tool("clear_drawing", {}, S.live); } catch (e) {} }
       const ok = window.FaridaUI ? await FaridaUI.show(n) : false;
+      if (!ok && window.FaridaCamKey && FaridaCamKey.wants && FaridaCamKey.wants(fc)) return FaridaCamKey.guard(fc) || { result: "(الكاميرات ماتفتحتش دلوقتي. ماتقوليش إنك فتحتيها: قولي في جملة قصيرة إنها ماتفتحتش ويطلبها تاني.)" };   // build 105: the key ran out on the way to the door (never «مش موجودة»)
       if (ok && n === "prayer" && window.Prayer && Prayer.answer) { try { return { result: "ok: الشاشة قدامه. " + Prayer.answer({ which: "all" }) }; } catch (e) {} }
       if (ok && n === "board" && window.FaridaHow && window.FaridaBoard && FaridaBoard.v) return { result: "ok: لوحة النجوم قدامه دلوقتي. " + FaridaHow.count(FaridaBoard.v) + " لو هتقولي عدد، ده هو بالظبط." };   // (build 100: she had said five, the board held two)
       return { result: ok ? "ok: الشاشة قدامه دلوقتي" : "الشاشة دي مش موجودة. الموجود: " + ["clock", "weather", "cameras", "face"].concat(window.FaridaPlug ? FaridaPlug.screens() : []).join(", ") + ".", scheduling: "SILENT" };

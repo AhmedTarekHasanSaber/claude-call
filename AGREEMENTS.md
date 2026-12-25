@@ -2218,6 +2218,51 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       a finger that comes beside one that has been resting there = nothing.
       `meet.js`; tests `meet_test.js`, `meet_ui.js` A, C, D.
       HIS FIRST SENTENCE AFTER A START (12:28: he opened her and spoke at once, and his first sentence waited 1.6 s): the rules about his words are made ready while she says hello too, in steps of a few hundredths of a second; before, they waited for the end of the talk (`ready.js`).
+    24.83 (versionCode 105, Dec 25): THE CAMERAS' ICON IS OUT ON HER FACE'S SCREEN AND HIS FACE IS ITS KEY. He said (Dec 25, 20:00, dictated): «طلع زرار الكاميرا بره مع بقيه الزراير اللي موجوده على الشاشه بره تحت على
+      اليمين، وخلي الزرار على طول دمد لغايه لما فريده تشوف وشي يبقى انا مسموح لي ان انا افتح الكاميرات. طول ما انا وشي مش موجود يبقى الزرار دوت دمد محدش يقدر يدوس عليه، كأن وشي هو المفتاح. بمجرد ما فريده تشوفني ولمده 10
+      ثواني اقدر ادوس على المفتاح دوت طول ما انا موجود قدامها. مجرد ما وشي يبعد الزرار ده تاني يرجع دمد. وطالما شغلت الكاميرات حتى لو انا مش موجود الكاميرات تفضل شغاله لغايه لما اطلع من الشاشات بتاعت الكاميرات.» Asked on
+      the phone (20:26) whether asking her for them BY VOICE, when he isn't in front, opens them as before: «لازم وشي برضه».
+      · WHERE: `#faceCams`, a small icon like the others on the right of her face's screen, the uppermost (cameras / stars board / apps / weather / clock); it comes down a place for each one under it that isn't
+        there, and goes with them in a game and in a song. The «Cameras» button of the clock page is gone (its place there: nine hours of weather instead of six).
+      · THE KEY (`camkey.js`; my reading of «ولمده 10 ثواني», told to him on the phone before building and not objected to): a face her eyes follow that bears his name, whose NEWEST compare scored not under
+        .42 for him (her own line for a name; `t.sc`, so a look-alike who steps into his place under her eyes turns nothing), from a picture taken in the last 10 s. It lights the moment she sees him and goes
+        dim 10 s after her last sure look of him. While it holds but 5.5 s passed without a sure look, her eyes compare every 1.5 s (`keen()`), so one turned head doesn't dim it while he stands there (in a
+        talk when the page itself runs the models she looks every 8 s; and by herself she compares the two widest faces only: behind two children it may be dim, and one touch compares up to four).
+        TWO CLOCKS must both say «within ten seconds»: the tablet's own (it goes on while she sleeps, so nothing from before a sleep holds) and one nobody can set (`performance.now()`, kept with each
+        compare as `t.cmpM`, faces.js): the tablet's clock put back to the minute he stood there opens nothing, and after a clock set back a new look counts at once
+        (her eyes' own pace may wait then; a touch brings the look).
+      · DIM: nobody opens them. A touch on the dim icon only makes her eyes look afresh at once (`Faces.again()`, 2.4 s at most, whatever their pace; six such looks a minute at most, so a child who keeps
+        touching it never keeps her eyes at full pace, least of all while she speaks; several touches during one look = one look, one answer): him → the cameras come from that one touch; not
+        him → a short WRITTEN line («الكاميرات لصاحب البيت بس» / «لو إنت هو: بُصّ لي ثانية ودوس تاني»; one in four seconds at most), not a sound, nothing opens. The line is honest about why when she can't see
+        at all: her eyes don't work, she has no face of his yet, the room is dark (then his phone is the way).
+      · BY VOICE THE SAME («لازم وشي برضه»): «وريني الكاميرات» → her eyes take the same fresh look first (`talk.js` waits for `FaridaCamKey.fresh()`), then a plug guard: without the key the tool isn't done,
+        and she is told to say so in one short kind sentence and never to say she opened them. At home and away.
+      · THE DOOR ITSELF (`app.js` `fetchIn`): «cameras» on her screen comes only with the key or from his own phone (`his`), whoever asks; without `camkey.js` nothing opens (it fails closed). The stills'
+        own hook (`Stills.show`) has the same door. A door that shut after her eyes' answer (the key ran out on the way) is told to her as «the cameras didn't open», never as «that screen doesn't exist».
+      · «تفضل شغاله لغايه لما اطلع»: what the key opened (by a touch or by voice) has NO idle clock (`FaridaNative.camsStay` → `CamsActivity.stay`; before: ten idle minutes). It goes by ✕, back, «اقفلي
+        الكاميرات», another screen somebody asks for, his phone, the screen's own button, a meeting, an app opened over it. Her own cards and screens already wait while the cameras are over her (plug
+        "pause": morning, what's new, seen …). A new star / X from his phone still takes the screen (his rule of 24.80), and the cameras come back after it AS WHAT THEY WERE (`FaridaNative.camsUp()`: "stay" /
+        "on" / plain) and only when they were REALLY up and nobody left the board meanwhile (before: any cameras asked for in the last ten minutes came back by themselves after a star, closed ones too: with a key that was a way round it); they
+        come back after her face's own return, never before it (its fetch closes «the cameras» on its way). An event's own view ("ev") is not put back as a plain one: it was never his (as before 105).
+        Under them her eyes rest: «وريني الكاميرات» while they are up is answered with nothing (they are there). Left on for hours they are not «he saw it all»: only the first ten minutes of a view with no idle
+        clock count as seen (`free` in `camsResult`, `CFG.hisFreeMs`); what passed later is still told to him.
+      · NOT THE KEY'S: his own phone's «الكاميرات» button (that is him: `his`, three hours as before), a camera event's own view (it comes by itself and goes with the event, a touch keeps it two minutes, as before; and while an event
+        is on, her `seen` tool, «حد جه البيت؟», opens that same view for anybody, as before), the cameras on the
+        TV, the `seen` screen.
+      · AWAY FROM HOME the key brings the stills (as that place always did), for an hour at most instead of three minutes, NOT without an end: each still is his mobile data (about 144 MB an hour for four
+        cameras). My decision, told to him.
+      · HOW STRONG: exactly as strong as her knowing his face. Somebody she takes for him at .42 or more turns it; in a dark room, asleep behind the screen's button or with her eyes off it never turns (his
+        phone remains). A PICTURE OF HIM HELD TO HER CAMERA TURNS IT TOO (nothing here tells a living
+        face from a photo). Her heartbeat's `ck` (kept by the house in `_FARIDA_TK`, 24 characters at most) counts: holds now . times lit . opened by a touch . touches refused . by voice refused . by voice let . fresh looks asked, to tune the line from his real days.
+      · NOT DONE / NOT KNOWN: not tried on the real tablet before it went out (the real page with made-up faces; the native side read, compiled and pinned by its text); how long a fresh look takes on the
+        tablet itself is an estimate (about a second); cameras left on for hours with the charger out empty her battery and stay at full brightness all night (no guard: he asked for no clock); her own
+        update or restart closes them and nothing brings them back; anybody's ✕ closes them.
+      · THE CHECK LINES (his photo, 22:12: «ايه اللي طالع فالصوره من تحت ده ؟»): what she senses, in small blue English lines at the bottom left, comes with FIVE quick taps in the top left corner (2.5 s) and used to stay
+        till five more: a child's taps left it over her small icons. It goes by itself after two minutes now (`face.js`, `camkey_ui.js` F).
+      Fable read it before it went out (eleven findings, all checked in the code: nine fixed, among them the cameras coming back though somebody had left the board, hours of them
+      counted as seen, his face never compared behind two children, and the counts the house dropped; the `seen` tool kept as it was and written above; the papers made true). Tests: `farida/tests/camkey_test.js` (the key's rule in a made-up world, and the lines of app.js / talk.js / faces.js / board.js and the two Java files
+      that keep it), `farida/tests/camkey_ui.js` (the real page: where it is, dim and lit, a touch with and without him, ten seconds, by voice, his phone, the stills, a new star over the cameras),
+      `farida/tests/page_ui.js`.
     24.82 (versionCode 104, Dec 25; THE VOICES' NIGHT, cycle 3, the tablet): SHE ASKS FOR A VOICE HERSELF AND COUNTS IT AS ASKED ONLY WHEN SHE REALLY SAID IT, A CHILD LEARNS BY «قولي ورايا», HIS WHOLE SENTENCE REACHES
       THE HOUSE, AN ORDER IS NEVER LATE FOR IT, AND A LOOK-ALIKE NEVER TEACHES ANOTHER ONE'S VOICE. He said (Dec 24, 23:46): «تحليل الاصوات سئ جدا / مش بتعرف تميز حد و حتي لما بتقولي حفظت الصوت بترجع تنساه كانه اول مره»,
       (23:49) «شوف حل لان الموضوع بتاع تحليل الصوت ده مش مظبوط خالص», and (Dec 25, 1:07) «عايز فريده توصل لدرجه مزهله فتحليل الاصوات». What his house's own numbers of a morning said (`house farida voices lab`, counts only):
