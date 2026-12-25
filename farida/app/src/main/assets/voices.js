@@ -116,16 +116,31 @@
 
   // ---- her eyes, twice a second: who stands in front of her
   function look() {
-    if (W.FaridaAsleep) return; const F = W.Faces, t = now(), l = (F && F.S && F.S.tracks) || [], ids = []; let strange = 0, top = 0;
-    const tops = {}; for (const x of l) if (x.pid && named(x.pid)) { if (!ids.includes(x.pid)) ids.push(x.pid); top = Math.max(top, +x.top || 0); tops[x.pid] = Math.max(tops[x.pid] || 0, +x.top || 0); }
-      else { const b = x.tid == null ? 0 : S.born[x.tid] || (S.born[x.tid] = t); if (t - b >= 1200) strange++; }   // (a face has no name in its first second, whoever it is: only one that stays so is a stranger, build 100)
+    if (W.FaridaAsleep) return; const F = W.Faces, t = now(), l = (F && F.S && F.S.tracks) || [], ids = [], tr = []; let strange = 0, top = 0;   // (tr: each face of this look [which face her eyes follow, whose, surely nobody's of hers: faces.js newOk, without a name for more than a second])
+    const tops = {}; for (const x of l) if (x.pid && named(x.pid)) { if (!ids.includes(x.pid)) ids.push(x.pid); top = Math.max(top, +x.top || 0); tops[x.pid] = Math.max(tops[x.pid] || 0, +x.top || 0); tr.push([x.tid, x.pid, 0]); }
+      else { const b = x.tid == null ? 0 : S.born[x.tid] || (S.born[x.tid] = t); const old = t - b >= 1200; if (old) strange++; tr.push([x.tid, "", (+x.top || -1) < .3 && (x.unknownN == null || x.unknownN >= 3) ? 1 : 0, old ? 1 : 0]); }   // (a face has no name in its first second, whoever it is: only one that stays so is a stranger, build 100)
     for (const k in S.born) if (!l.some((x) => String(x.tid) === k)) delete S.born[k];
-    S.eyes.push({ at: t, ids, strange, top, tops }); while (S.eyes.length > 120) S.eyes.shift();
+    S.eyes.push({ at: t, ids, strange, top, tops, tr }); while (S.eyes.length > 120) S.eyes.shift();
   }
   const front = () => S.eyes[S.eyes.length - 1] || { ids: [], strange: 0, top: 0 };
   /** who stood in front of her all through that turn, only people she knows → {ids, top} or null */
+  // build 101 (Dec 25, his «مش بتعرف تميز حد»: of 31 turns of a morning in his house her eyes gave 4 their owner, and a lone face she knows stood there in 19). Three things lost them:
+  //  · the looks counted ran till a second and a half after his last word, when a child has turned away already: now the looks WHILE he spoke (a third of a second around it, 1.6 s at least);
+  //  · a face that lost its name for a look (he turned his head) was «a stranger» and the whole turn nobody's, though her eyes follow a face from look to look (tid): it is whose face it was in this
+  //    very turn (one name only, and nobody else bears that name in the same look);
+  //  · a face that isn't made out yet (no three clear looks of it, or it looks like somebody) alone in front is a look that missed him, not a stranger: only a face that is surely nobody's of hers
+  //    (as faces.js says it: newOk) is one. Beside a face she knows, any face without a name still means: not alone.
+  function looks(r) {
+    const end = r.at + Math.max(0, (r.n || r.id) - r.id) * 20, hi = Math.min(r.till + 700, Math.max(end + 300, r.at + 1300)), l = S.eyes.filter((e) => e.at >= r.at - 300 && e.at <= hi), who = {};
+    for (const e of l) for (const [t, p] of e.tr || []) if (p && t != null) who[t] = who[t] && who[t] !== p ? "?" : p;
+    return l.map((e) => {
+      if (!e.tr || !e.tr.some((x) => !x[1])) return e; const ids = e.ids.slice(), was = []; let strange = 0, dim = 0;
+      for (const [t, p, sure, old] of e.tr) if (!p) { const w = t != null ? who[t] || "" : ""; if (w && w !== "?" && !e.ids.includes(w) && !was.includes(w)) was.push(w); else if (w || (old && sure)) strange++; else if (old) dim++; }   // (a face she never named, in its first second: not counted, as ever)
+      for (const w of was) ids.push(w); return Object.assign({}, e, { ids, strange: strange + (dim && ids.length ? dim : 0), dim });
+    });
+  }
   function stood(r) {
-    const l = S.eyes.filter((e) => e.at >= r.at - 700 && e.at <= r.till + 700), gone = l.filter((e) => !e.ids.length).length; if (l.length < 3 || l.some((e) => e.strange) || (gone && gone > l.length / 6)) return null;   // (one look of seven that missed him: he turned his head)
+    const l = looks(r), gone = l.filter((e) => !e.ids.length).length; if (l.length - gone < 3 || l.some((e) => e.strange) || gone > Math.max(1, l.length / 5)) return null;   // (one look that missed him: he turned his head)
     const tops = {}; for (const e of l) for (const i in e.tops) tops[i] = Math.max(tops[i] || 0, e.tops[i]);
     return { ids: [...new Set(l.flatMap((e) => e.ids))], top: Math.max(...l.map((e) => e.top)), tops };
   }
@@ -188,7 +203,7 @@
   /** his final words are known: there were some in this ask (q: what asked() found in them). Whoever says he is somebody else than the one who stands there teaches her nothing */
   function words(u, n, q) { for (const r of S.turns) if (r.u === u) { if (q && (q.who || q.not)) { r.claim = q.who && (q.who.length || q.kin) ? q.who : null; r.deny = q.voiceOf ? [] : q.not || []; } if (q && q.me && q.me.length) r.claim = q.me; r.n2 = n; if (n >= 2) { r.words = true; learn(r); } } }
   /** why a turn taught her nothing, as a mark in the talk's line (build 100: of his first 30 turns 28 taught nothing, and nothing said why) */
-  function nobody(r) { const l = S.eyes.filter((e) => e.at >= r.at - 700 && e.at <= r.till + 700); return !l.some((e) => e.ids.length || e.strange) ? "noface" : l.some((e) => e.strange) ? "stranger" : new Set(l.flatMap((e) => e.ids)).size > 1 ? "two" : "left"; }
+  function nobody(r) { const l = looks(r); return !l.some((e) => e.ids.length || e.strange || e.dim) ? "noface" : l.some((e) => e.strange) ? "stranger" : new Set(l.flatMap((e) => e.ids)).size > 1 ? "two" : !l.some((e) => e.ids.length) ? "dim" : "left"; }
   function learn(r) {
     if (r.learnt || !r.words || !r.end || !r.ans || S.busy === r || S.next === r) return; const no = (w) => { if (!r.un && S.uns++ < 6) mark("vox-un." + w); r.un = w; };
     if (r.trick) return; if (r.over || r.far || r.tv) return no(r.over ? "over" : r.far ? "far" : "tv"); if (!((r.ans.sec || 0) >= 1.2)) return no("short"); const e = speaker(r); if (!e) return no(nobody(r)); if (e.top < FACE) return no("face");   // (a face she is sure of: sisters look alike, and a voice must not get the other one's name)
