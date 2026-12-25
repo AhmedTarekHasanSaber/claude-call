@@ -8549,14 +8549,17 @@ def _photos_scan():
     # Dec 25 he said «في فولدرات مجيبتش منها ولا صوره»: the list was cut at 8000 (the find was cut there; the album read exactly
     # 8000), so every folder past the cut never came. No cut now (a safety bound only), and the pictures the TV can't
     # show yet (HEIC / HEIF from phones, GIF, BMP, TIFF) are counted per folder so a folder with none is named.
-    find = ("find " + shlex.quote(PHOTOS_DIR) + " -type f "
+    # -L (Dec 26): at 23:40 Dec 25 the folder became 18 bytes and every find came back empty: what is in it may be a link
+    # to where the photos went; -L follows it
+    find = ("find -L " + shlex.quote(PHOTOS_DIR) + " -type f "
             r"\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' "
             r"-o -iname '*.heic' -o -iname '*.heif' -o -iname '*.gif' -o -iname '*.bmp' -o -iname '*.tif' -o -iname '*.tiff' \) "
             "-not -path '*/#recycle/*' -not -path '*/@eaDir/*' 2>/dev/null | head -" + str(PHOTOS_MAX))
     try:
         r = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas",
                             find.replace(" 2>/dev/null |", " 2>/tmp/cc_photos_err |") + "; echo; echo \"#ERR $(ls -ld "
-                            + shlex.quote(PHOTOS_DIR) + " 2>&1 | head -1) :: $(tail -c 300 /tmp/cc_photos_err 2>/dev/null)\""],
+                            + shlex.quote(PHOTOS_DIR) + " 2>&1 | head -1) :: in it: $(ls -la " + shlex.quote(PHOTOS_DIR)
+                            + " 2>&1 | tail -n +2 | head -6 | tr '\\n' '|') :: $(tail -c 300 /tmp/cc_photos_err 2>/dev/null)\""],
                            capture_output=True, text=True, timeout=300)
         out = r.stdout
     except Exception as e:
