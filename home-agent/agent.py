@@ -17,6 +17,7 @@ import farida_apps   # Dec 23: Plex and the other apps her tablet installs by it
 import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
 import farida_board   # Dec 24: a child's stars board on her tablet; only his phone changes it (farida-naughty-board)
 import farida_say   # Dec 24: the board's sentences in her own voice, ready before a star is touched (farida-tablet, build 100)
+import farida_lab   # Dec 25: the turns she heard, in numbers: what the voices' limits rest on in HIS house (farida-tablet)
 import farida_meet   # Dec 23: meeting mode: what was said is written down in the house, and its summary (farida-tablet)
 import live_bench   # Dec 22: her voice's models / setups measured on Google's side with made-up sentences (farida-tablet)
 
@@ -1148,6 +1149,7 @@ def serve_clips(outside=False):
             if no: return self._send(*no)
             try: obj = json.loads(raw or b"{}")
             except ValueError: return self._send(400, {"error": "not json"})
+            if p == "/farida/hear" and isinstance(obj, dict): obj["_lan"] = _via_of(ip) == "lan"   # (Dec 25: her name's call is looked at as a voice at home only)
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
                                "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in,
                                "/farida/think": farida_think_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post, "/farida/heard": farida_heard_in, "/farida/selftest": self_test.took, "/farida/voice": farida_voice_in, "/farida/star": farida_star_in}[p](obj)
@@ -10592,7 +10594,7 @@ def farida_cmd(what):
     if what == "ears log":   # build 21: her ears' container as docker sees it, and its last lines (pip, the model, python; never words)
         cmd = ("export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin; "
                "docker inspect -f '{{.State.Status}} restarts={{.RestartCount}} started={{.State.StartedAt}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' farida-ears 2>&1; "
-               # build 100: what stopped them, when they came up again by themselves (137 = killed, 143 = asked to stop; «oom» = over their own 1400 MB), and how much memory there is
+               # build 100: what stopped them, when they came up again by themselves (137 = killed, 143 = asked to stop; «oom» = over their own room, 2200 MB since Dec 25), and how much memory there is
                "docker stats --no-stream --format 'mem {{.MemUsage}} cpu {{.CPUPerc}}' farida-ears 2>&1; free -m | sed -n 2,3p; "
                "(timeout 8 docker events --since 12h --until 1s --filter container=farida-ears --filter event=die --filter event=oom --format '{{.Time}} {{.Action}} {{.Actor.Attributes.exitCode}}' 2>&1 | tail -6); "
                "dmesg 2>/dev/null | grep -i -E 'out of memory|oom-kill|killed process' | tail -4 | cut -c1-200; "
@@ -10680,6 +10682,8 @@ EARS_DIR, EARS_HOST_DIR = "/data/ears", "/volume1/docker/claude-home/data/ears"
 EARS_MODEL = os.environ.get("FARIDA_EARS_MODEL", "small")
 FARIDA_HEAR_MAX = 768 * 1024
 EARS_PY = r'''# farida-ears v2: speech -> words (faster-whisper), 127.0.0.1 only; keeps nothing (written by the claude-home agent)
+# Dec 25 (the voices' night): /ping also says how much memory it holds and held at the most (mem()): on Dec 24 docker made it again 3 times in one evening, it sat at
+# 1.316 of its 1.367 GiB at rest, and nothing said why it had died (docker forgets a restart's reason, and its list of events is 256 long). A crash in native code now leaves its trace too.
 # v2 (build 23, Dec 20; measured on 1528 clips): every answer says why it holds no words (numbers only, never words: why
 # nsp alp cr db len ms q); a decode stops at 64 tokens and a looping one (compression > 2.4) is dropped; the encoder
 # looks at a 5 / 7 / 15 s window by the burst's length instead of whisper's 30 s (EARS_CTX; on faster-whisper 1.1.1 only, else nothing changes); the
@@ -10691,6 +10695,35 @@ M, CTX = None, 0   # the model and the encoder window in mel frames (0 = whisper
 ST = {"v": 2, "ver": "", "model": "", "ctx": 0, "n": 0, "ms": 0, "q": 0, "stale": 0, "up": time.time()}
 
 class Bad(ValueError): pass   # the request itself is wrong: a 400, never the ears' fault
+
+def mem():
+    """what this process holds now and held at the most (MB; anon: its own, without the files it read), what its container may hold (cap) and holds with those files (now, top), how often it hit that:
+    numbers only; whatever can't be read is left out"""
+    o = {}
+    def num(p, f=int):
+        try:
+            with open(p) as fh: return f(fh.read().split()[0])
+        except Exception: return None
+    try:
+        with open("/proc/self/status") as fh:
+            for l in fh:
+                if l.startswith("VmRSS:"): o["rss"] = int(l.split()[1]) // 1024
+                elif l.startswith("VmHWM:"): o["hwm"] = int(l.split()[1]) // 1024
+                elif l.startswith("RssAnon:"): o["anon"] = int(l.split()[1]) // 1024
+                elif l.startswith("VmSwap:"): o["swap"] = int(l.split()[1]) // 1024
+    except Exception: pass
+    for k, ps in (("cap", ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes")), ("top", ("/sys/fs/cgroup/memory.peak", "/sys/fs/cgroup/memory/memory.max_usage_in_bytes")),
+                  ("now", ("/sys/fs/cgroup/memory.current", "/sys/fs/cgroup/memory/memory.usage_in_bytes"))):
+        v = next((x for x in (num(p) for p in ps) if x is not None), None)
+        if v is not None and v < 1 << 50: o[k] = v >> 20
+    v = num("/sys/fs/cgroup/memory/memory.failcnt")
+    if v is not None: o["hit"] = v
+    try:
+        with open("/sys/fs/cgroup/memory.events") as fh:
+            e = dict(l.split()[:2] for l in fh if len(l.split()) >= 2)
+        o["hit"] = int(e.get("max", 0)); o["killed"] = int(e.get("oom_kill", 0))
+    except Exception: pass
+    return o
 
 def _ulaw(b):   # one G.711 mu-law byte -> a 16-bit sample (the standard decoder)
     b = ~b & 0xFF
@@ -10844,7 +10877,7 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b)))
         self.end_headers(); self.wfile.write(b)
     def do_GET(self):
-        if self.path == "/ping": return self._send(200, dict(ST, ctx=CTX))
+        if self.path == "/ping": return self._send(200, dict(ST, ctx=CTX, mem=mem()))
         self._send(404, {"error": "no"})
     def do_POST(self):
         t_in = time.time()
@@ -10863,6 +10896,9 @@ class H(http.server.BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     sys.path.insert(0, "/ears/py")
+    try:
+        import faulthandler; faulthandler.enable()   # a crash in native code says where (docker logs), instead of dying without a word
+    except Exception: pass
     with open(__file__, "rb") as fh: ST["ver"] = hashlib.sha256(fh.read()).hexdigest()[:12]   # the agent compares it with its own
     from faster_whisper import WhisperModel
     ST["model"] = os.environ.get("EARS_MODEL", "small")
@@ -10879,16 +10915,20 @@ if __name__ == "__main__":
 # One ssh: a container that runs but doesn't answer yet is installing / fetching the model: left alone unless __FORCE__
 # (ears.py changed, or silent for an hour). The install goes to py.new and becomes py only once whole (a cut install
 # never leaves a half one behind); --memory-swap = --memory: her ears never swap; cpu-shares: the cameras win the CPU.
+# Dec 25: 2200 MB instead of 1400 (whisper alone peaked at 1186 MB when measured, the voices' model adds 154, and both may work at once: it sat at 96 % of its room and docker made it
+# again 3 times in an evening, each time her name wasn't heard at home and no voice was told). Still no swap for it (the two numbers are the same), and never started with less than
+# EARS_MIN_FREE_MB free. MALLOC_ARENA_MAX=2: the server answers each request in a thread of its own, and glibc otherwise keeps a heap per thread.
 EARS_RUN = r"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
 D=__DIR__
 if [ "__FORCE__" != 1 ] && [ "$(docker inspect -f '{{.State.Running}}' farida-ears 2>/dev/null)" = true ]; then echo "running, not answering yet"; exit 0; fi
 docker rm -f farida-ears >/dev/null 2>&1
-docker run -d --name farida-ears --restart unless-stopped --network host --memory 1400m --memory-swap 1400m --cpus 3 --cpu-shares 512 \
-  -e EARS_PORT=__PORT__ -e EARS_MODEL=__MODEL__ -e EARS_THREADS=3 -e PIP_NO_CACHE_DIR=1 -e HF_HUB_DISABLE_TELEMETRY=1 -v $D:/ears python:3.11-slim \
+docker run -d --name farida-ears --restart unless-stopped --network host --memory 2200m --memory-swap 2200m --cpus 3 --cpu-shares 512 \
+  -e EARS_PORT=__PORT__ -e EARS_MODEL=__MODEL__ -e EARS_THREADS=3 -e MALLOC_ARENA_MAX=2 -e PIP_NO_CACHE_DIR=1 -e HF_HUB_DISABLE_TELEMETRY=1 -v $D:/ears python:3.11-slim \
   sh -c '[ -f /ears/py/.ok ] || { rm -rf /ears/py /ears/py.new && pip install -q --target /ears/py.new faster-whisper==1.1.1 requests && touch /ears/py.new/.ok && mv /ears/py.new /ears/py; }; exec python -u /ears/ears.py' 2>&1 | tail -2
 """
-EARS_MIN_FREE_MB = 1800   # her ears take ~0.9 GB: started only with this much RAM free (never swap pressure on the NAS)
-EARS_RSS_MB = 900         # what an answering one gives back first when it is made again (build 23)
+EARS_ROOM_MB = 2200       # their room (--memory above: the same number)
+EARS_MIN_FREE_MB = 2600   # her ears may take 2.2 GB (they rest at about 1.3): started only with this much RAM free (never swap pressure on the NAS)
+EARS_RSS_MB = 1300        # what an answering one gives back first when it is made again (build 23; measured Dec 25: 1.3 GiB at rest)
 # build 23: the container says which ears.py it runs (/ping «ver»: the first 12 hex of its sha256). Before, ears_ensure
 # returned as soon as the old one answered, so a changed EARS_PY never reached the NAS; now one that answers with another
 # ears.py is made again, once per version (10-20 s of «ears not up» on her side, once per deploy).
@@ -10923,12 +10963,28 @@ def _ears_ping(timeout=2):
         if not isinstance(o, dict): raise ValueError("not an object")
         up = o.get("up") if isinstance(o.get("up"), (int, float)) and not isinstance(o.get("up"), bool) else 0
         if up and _ears.get("up") and abs(up - _ears["up"]) > 5 and time.time() - _ears.pop("mine", 0) > 1800 and time.time() - _ears["start"] > 180:   # build 100: another start than the one she had, and the house didn't make it: docker did, after something stopped her ears
-            _ears["born"] = _ears.get("born", 0) + 1; diag(f"farida ears: they came up again by themselves ({_ears['born']} times since the house's start): something stopped them («house farida ears log» says what)")
+            was = _ears.get("mem") or {}   # (Dec 25: what they held at the house's last look before it: MB of their room)
+            _ears["born"] = _ears.get("born", 0) + 1; diag(f"farida ears: they came up again by themselves ({_ears['born']} times since the house's start): something stopped them («house farida ears log» says what)" + (f"; at the last look they held {was.get('anon', was.get('rss'))} MB of their own (most {was.get('hwm')}), and with the files they read {was.get('now')} of {was.get('cap', '?')} MB" if was else ""))
+            try: threading.Thread(target=_ears_why, daemon=True).start()   # (docker forgets why within the hour: asked now)
+            except Exception: pass
         if up: _ears["up"] = up
+        m = o.get("mem") if isinstance(o.get("mem"), dict) else {}
+        _ears["mem"] = {k: v for k, v in ((k, _ears_num(m.get(k), 0, 1 << 30)) for k in ("rss", "hwm", "anon", "swap", "cap", "top", "now", "hit", "killed")) if v is not None}   # (MB and counts, Dec 25)
         _ears.update(ok=True, t=time.time(), model=str(o.get("model", ""))[:20], ver=re.sub(r"[^0-9a-f]", "", str(o.get("ver") or ""))[:16],
                      v=_ears_num(o.get("v"), 1, 99) or 1, ctx=_ears_num(o.get("ctx"), 0, 3000) or 0)
         return True
     except Exception: _ears["ok"] = False; return False
+
+def _ears_why():
+    """they came up again by themselves: what docker and the kernel say stopped them, asked at once and said in the diag (137 = killed, with «oom» = over their own room; 139 = the program itself
+    fell, and its trace is in «house farida ears log»). Numbers and the kernel's own words only"""
+    cmd = ("export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin; "
+           "(timeout 8 docker events --since 30m --until 1s --filter container=farida-ears --filter event=die --filter event=oom --format '{{.Action}} {{.Actor.Attributes.exitCode}}' 2>&1 | tail -3 | tr '\\n' ' '); "
+           "docker inspect -f 'restarts={{.RestartCount}} oom={{.State.OOMKilled}}' farida-ears 2>&1; dmesg 2>/dev/null | grep -i -E 'out of memory|oom-kill|killed process' | tail -2 | cut -c1-160")
+    try:
+        out = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", cmd], capture_output=True, text=True, errors="replace", timeout=40)
+        diag("farida ears: what stopped them: " + " | ".join(x.strip() for x in (out.stdout + out.stderr).split("\n") if x.strip())[-300:])
+    except Exception as e: diag(f"farida ears: what stopped them: couldn't ask the NAS ({type(e).__name__})")
 
 def ears_ensure(force=False):
     """Her ears' container runs THIS ears.py (looked at every 5 min; a start at most every 20 min: the first one
@@ -10941,7 +10997,7 @@ def ears_ensure(force=False):
 
 def _ears_ensure(force):
     up = _ears_ping()
-    old = up and _ears["ver"] != EARS_VER
+    old = up and (_ears["ver"] != EARS_VER or 0 < (_ears.get("mem") or {}).get("cap", EARS_ROOM_MB) < EARS_ROOM_MB)   # (Dec 25: … or this very ears.py in the old, smaller room: docker started it again by itself in the container the old one made)
     if up and not old and not force: _ears["down"] = 0.0; return True
     now = time.time()
     if up: _ears["down"] = 0.0
@@ -10965,12 +11021,15 @@ def _ears_ensure(force):
         if hard and free is not None and free < need:
             _ears["err"] = f"only {free} MB RAM free"; diag(f"farida ears: not started, only {free} MB RAM free (needs {need})"); return up
         _ears["starts"] += 1
-        if old: _ears["redo"] = EARS_VER
+        if old:   # (Dec 25: «once per version» was used up before the NAS was asked: one refused ssh, and the new ears.py ran in the old room for good. Now: three tries, or one that docker really made)
+            _ears["tries"] = (_ears.get("tries", 0) if _ears.get("tried") == EARS_VER else 0) + 1; _ears["tried"] = EARS_VER
+            if _ears["tries"] >= 3: _ears["redo"] = EARS_VER
         if hard: _ears.update(down=now, ok=False)
         cmd = (EARS_RUN.replace("__DIR__", EARS_HOST_DIR).replace("__PORT__", str(EARS_PORT)).replace("__FORCE__", "1" if hard else "0")
                .replace("__MODEL__", re.sub(r"[^a-z0-9.\-]", "", EARS_MODEL)))
         out = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", cmd], capture_output=True, text=True, errors="replace", timeout=120)
         said = (out.stdout + out.stderr).strip()[-120:]
+        if old and re.search(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])", out.stdout + out.stderr): _ears["redo"] = EARS_VER   # (the new container's own number: it was made)
         if "running, not answering" not in said:
             diag(f"farida ears: started ({said})" + (f"; it ran an older ears.py ({_ears['ver'] or 'v1'}, now {EARS_VER})" if old else ""))
         else: _ears["err"] = "starting (installing / fetching the model)"
@@ -11066,6 +11125,8 @@ def farida_voice_in(obj):
         if not _voice_ready(): _vox["no"] = _vox.get("no", 0) + 1; return 503, {"error": "voices not up"}
         got = _voices.mine(eyes, talk, turn, kind=_voice_kind(eyes), lesson="new" if obj.get("lesson") == "new" else obj.get("lesson") is True, others=[(str(i)[:40], _voice_kind(str(i)[:40])) for i in obj.get("with")[:5]] if isinstance(obj.get("with"), list) else ()) if any(p.get("id") == eyes and p.get("name") and not p.get("unk") for p in _farida_people()) else ""
         if got: _vox["got"][got] = _vox["got"].get(got, 0) + 1
+        try: farida_lab.eyes(talk, turn, eyes, got or "gone", len(obj.get("with")) if isinstance(obj.get("with"), list) else 0, bool(obj.get("lesson")))
+        except Exception as e: _vox["err"] = "the lab: " + type(e).__name__
         if got in ("known", "again", "moved"): diag("farida voices: " + ("one more voice she knows" if got == "known" else "one voice learnt anew" if got == "again" else "one voice was another one's") + f" ({len(_voices.known())} in all)")   # (a count, never whose)
         try: _voices.save()
         except OSError as e: _vox["err"] = "the file: " + str(e)[:80]
@@ -11074,6 +11135,7 @@ def farida_voice_in(obj):
     snd = obj.get(fmt) if fmt in ("pcm", "ulaw") else None
     if not snd or not isinstance(snd, str): return 400, {"error": "no sound"}
     if not _voice_ready(): _vox["no"] = _vox.get("no", 0) + 1; return 503, {"error": "voices not up"}
+    _vox["asked"] = time.time()
     try:
         req = urllib.request.Request(f"http://127.0.0.1:{EARS_PORT}/voice", data=json.dumps({fmt: snd, "fmt": fmt}).encode(), headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=6) as r: o = json.load(r)
@@ -11088,12 +11150,18 @@ def farida_voice_in(obj):
     _vox["ms"] = (_vox["ms"] + [ms])[-41:]
     if vec is None: return 200, {"l": [], "g": 1, "j": [], "jg": 1, "n": 0, "s": 0, "o": [], "v": {i: _voices.size(i) for i in _voices.known()}, "k": len(_voices.known()), "z": 0, "kid": 0, "sec": sec, "hz": hz, "ms": ms}
     near = [str(x)[:40] for x in obj.get("near")[:6]] if isinstance(obj.get("near"), list) else []
-    return 200, {**_voices.told(vec, sec, talk, turn, prior={i: VOICE_NEAR for i in near}, guest=.5 if obj.get("strange") else farida_voice.GUEST, hz=hz), "sec": sec, "hz": hz, "ms": ms}
+    res = _voices.told(vec, sec, talk, turn, prior={i: VOICE_NEAR for i in near}, guest=.5 if obj.get("strange") else farida_voice.GUEST, hz=hz)
+    try: farida_lab.heard(talk, turn, vec, sec, hz, res, near, bool(obj.get("strange")))   # Dec 25: numbers of this turn, in RAM, for «house farida voices lab»
+    except Exception as e: _vox["err"] = "the lab: " + type(e).__name__
+    return 200, {**res, "sec": sec, "hz": hz, "ms": ms}
 
 def farida_voices_sync():
     """people he deleted lose their voice here too (never on an empty or odd list)"""
     if not _vox["loaded"]: return 0
     ids = {p.get("id") for p in _farida_people()}; n = _voices.only(ids) if ids else 0
+    try:
+        if ids: farida_lab.only(ids)
+    except Exception as e: _vox["err"] = "the lab: " + type(e).__name__
     if n: diag(f"farida voices: {n} forgotten with their people")
     try: _voices.save(n > 0)   # (and what was only waiting to be written, every half hour)
     except OSError as e: _vox["err"] = "the file: " + str(e)[:80]
@@ -11108,9 +11176,46 @@ def _farida_voices_cmd(what):
         except OSError: pass
         _vox["try"] = 0.0; _voice_files()
     elif arg == "forget":
-        _voice_ready(); _voices.clear(); _voices.save(True); diag("farida voices: every print was thrown away")
+        _voice_ready(); _voices.clear(); farida_lab.clear(); _lab_drop(); _voices.save(True); diag("farida voices: every print was thrown away")   # (out of the memory first, both; then the files)
+    elif arg == "lab":   # Dec 25: what the turns she heard were, in numbers (people as #1, #2 …)
+        return json.dumps({"up": _voice_ready(), "ears": dict(_ears.get("mem") or {}), **farida_lab.report(_voices)}, ensure_ascii=False)
     ready = _voice_ready(); ms = sorted(_vox["ms"])
     return json.dumps({"up": ready, "off": os.path.exists(VOICE_OFF), "model": _voice_have(), "ms_median": ms[len(ms) // 2] if ms else None, "fails": _vox["fail"], "refused": _vox.get("no", 0), "ears_born": _ears.get("born", 0), "err": _vox["err"], "got": _vox["got"], **_voices.view()}, ensure_ascii=False)
+
+LAB_FILE = "/data/farida_lab.json"
+def _lab_save():
+    """the lab's numbers are written when this program stops, and only then (one write of under 1 MB: his NVMe rule), for the next one to go on from (_lab_start reads it and removes it)"""
+    try: return farida_lab.save(LAB_FILE)
+    except OSError: return False
+
+def _lab_name(fmt, snd, hit=None, at=None, tries=0):
+    """her name woke her at home: that call's own numbers, a little later (her second hearing has the CPU first, and so has a turn that is being told right now), for «can she know who calls from
+    her name alone?». Not for a name the second hearing refused (a TV, a fan), not while a meeting has her ears"""
+    try:
+        if (hit or {}).get("again") is False or not _voice_ready() or farida_meet.holds(): return
+        if tries < 3 and time.time() - _vox.get("asked", 0) < 5:
+            t = threading.Timer(4.0, _lab_name, args=(fmt, snd, hit, at, tries + 1)); t.daemon = True; t.start(); return
+        req = urllib.request.Request(f"http://127.0.0.1:{EARS_PORT}/voice", data=json.dumps({fmt: snd, "fmt": fmt}).encode(), headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=6) as r: o = json.load(r)
+        if o.get("vec"): farida_lab.name(farida_voice.unpack(o["vec"]), _ears_num(o.get("sec"), 0, 60, 2) or 0.0, int(_ears_num(o.get("hz"), 0, 1000) or 0), now=at)
+    except Exception: pass
+
+def _lab_drop():
+    for p in (LAB_FILE, LAB_FILE + ".tmp"):
+        try: os.remove(p)
+        except OSError: pass
+
+def _lab_start():
+    """the PROGRAM itself, once (never whoever only imports this file: the update's import check, the helpers): what the last program left is read and its file REMOVED, so the turns' numbers lie on the
+    disk only while no program runs; this one writes them again when it stops (one write: his NVMe rule). A kill loses the lab and nothing else"""
+    if _vox.get("lab"): return
+    _vox["lab"] = True
+    try: farida_lab.load(LAB_FILE)
+    except Exception: pass
+    _lab_drop()
+    try:
+        import atexit as _ae3; _ae3.register(_lab_save)
+    except Exception: pass
 
 def _ears_rest(on=None):
     """for farida_meet: True = they rest (nobody is starting them at this moment, nobody will); False = back now, not at the next look; None = the MB they would give back"""
@@ -11120,6 +11225,7 @@ def _ears_rest(on=None):
     else: _ears.update(start=0.0, down=0.0, err=""); ears_ensure()
 
 def ears_loop():
+    _lab_start()
     time.sleep(60)
     while True:
         try: ears_ensure()
@@ -11274,6 +11380,9 @@ def farida_hear_in(obj):
         hit = {"at": time.strftime("%T"), "db": ans["db"], "len": ans["len"], "alp": ans["alp"], "nsp": ans["nsp"], "bare": _ears_bare(text),
                "strict": obj.get("strict") is not False, "again": twice, "clear": clear}
         _ears["hits"] = (_ears["hits"] + [hit])[-40:]
+        if obj.get("_lan") is True and not stale and (ans["len"] or 0) <= 6:   # Dec 25: at home only, as every voice (the lab; never when she is out with him)
+            try: t = threading.Timer(3.0, _lab_name, args=(fmt, snd, hit, time.time())); t.daemon = True; t.start()
+            except Exception: pass
         ans["sure"] = bool(twice) or not hot
         if not ans["sure"]:
             if clear: ans["clear"] = True
@@ -11321,7 +11430,7 @@ def _ears_view():
     her name, v1_text: her name added to an older tablet's text, retries after a dropped connection, the medians of the
     last 21 (ms: the decode alone, q: the queue, db: the burst's loudness)."""
     med = lambda xs: sorted(xs)[len(xs) // 2] if xs else None
-    return {"up": _ears["ok"], "model": _ears["model"], "heard": _ears["n"], "fails": _ears["fail"], "starts": _ears["starts"],
+    return {"up": _ears["ok"], "model": _ears["model"], "heard": _ears["n"], "fails": _ears["fail"], "starts": _ears["starts"], "born": _ears.get("born", 0), "mem": dict(_ears.get("mem") or {}),
             "ms_median": med(_ears["ms"]), "q_median": med(_ears["q"]), "db_median": med(_ears["db"]), "why": dict(_ears["why"]),
             "names": _ears["names"], "soft": dict(_ears["soft"]), "strict_no": _ears.get("strict_no", 0), "unsure_yes": _ears.get("unsure_yes", 0), "v1_text": _ears["v1"], "retries": _ears["retry"], "v": _ears["v"], "ctx": _ears["ctx"],
             "ver": _ears["ver"], "ver_ok": bool(_ears["ver"]) and _ears["ver"] == EARS_VER, "err": _ears["err"]}

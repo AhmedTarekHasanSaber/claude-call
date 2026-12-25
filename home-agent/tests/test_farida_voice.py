@@ -150,6 +150,8 @@ class Book(unittest.TestCase):
 
     def test_nothing_of_a_voice_in_the_counts(self):
         w = World(15); w.person("a"); w.teach("a"); w.told("a"); self.assertNotIn("a", [str(k) for k in w.v.view().values()]); self.assertEqual(w.v.view()["known"], 1)
+        # Dec 25: after a start of the house «known» read 0 with a voice on the disk (the count of the voices she has was written over by «how many became known since the start»)
+        w.v.save(True); v = V.Voices(w.v.path, w.v.clock); self.assertTrue(v.load()); self.assertEqual((v.view()["known"], v.view()["learnt"], v.view()["sentences"] == w.v.view()["sentences"]), (1, 0, True))
 
     def test_a_child_s_voice_and_a_grown_up_s(self):
         w = World(17); w.person("c", kid=1); w.person("o", kid=0); c = [w.say("c") for _ in range(20)]; o = [w.say("o") for _ in range(20)]

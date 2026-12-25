@@ -280,4 +280,5 @@ class Voices:
 
     def view(s):
         """numbers only: for «house farida voices»"""
-        with s.lock: return {"known": len(s.known()), "waiting": sum(1 for p in s.p if s.size(p) < FEW and s.p[p]["c"]), "sentences": sorted((s.size(p) for p in s.known()), reverse=True), **s.n}
+        # (Dec 25: s.n has a «known» of its own, how many became known since the start, and it was written over the number of voices she has: after every start of the house it read 0)
+        with s.lock: return {**s.n, "learnt": s.n["known"], "known": len(s.known()), "waiting": sum(1 for p in s.p if s.size(p) < FEW and s.p[p]["c"]), "sentences": sorted((s.size(p) for p in s.known()), reverse=True)}

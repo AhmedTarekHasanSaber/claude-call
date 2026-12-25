@@ -2,7 +2,7 @@
 python3.11 -W error::ResourceWarning -m unittest home-agent/tests/test_farida2.py"""
 from unittest import mock
 import http.client
-import contextlib, io, json, os, shutil, socket, struct, sys, tempfile, threading, time, unittest, urllib.error, urllib.parse, urllib.request
+import base64, contextlib, io, json, os, shutil, socket, struct, sys, tempfile, threading, time, unittest, urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("CLAUDE_CALL_CHANNEL", "test"); os.environ.setdefault("CLAUDE_CALL_HOME_SECRET", "test")
 import agent  # noqa: E402
@@ -50,8 +50,9 @@ class Farida2(unittest.TestCase):
         agent._ears.update(ok=False, t=0.0, start=time.time(), starts=0, n=0, fail=0, ms=[], err="", model="", down=0.0,
                            ver="", v=0, ctx=0, redo="", why={}, q=[], db=[], names=0, v1=0, retry=0, hits=[], soft={"yes": 0, "no": 0}, strict_no=0, unsure_yes=0, clear_kept=0)
         # build 98: whose voice it is: its files in the temp folder, and its model (18 MB) is never fetched in a test («try» = just now)
-        self.saved.update({k: getattr(agent, k) for k in ("EARS_DIR", "VOICE_FILE", "VOICE_OFF", "_voices")})
+        self.saved.update({k: getattr(agent, k) for k in ("EARS_DIR", "VOICE_FILE", "VOICE_OFF", "_voices", "LAB_FILE")})
         agent.EARS_DIR, agent.VOICE_FILE, agent.VOICE_OFF = os.path.join(self.d, "ears"), os.path.join(self.d, "voices.json"), os.path.join(self.d, "voices_off")
+        agent.LAB_FILE = os.path.join(self.d, "lab.json"); agent.farida_lab.clear()
         agent._voices = agent.farida_voice.Voices(agent.VOICE_FILE); agent._vox.update(loaded=False, ms=[], fail=0, err="", got={}, busy=False); agent._vox["try"] = time.time()
         # build 23: her Gemini models from Google's list: a file in the temp folder, never the network in a test
         self.saved["GMODELS_FILE"] = agent.GMODELS_FILE; agent.GMODELS_FILE = os.path.join(self.d, "gemini_models.json")
@@ -681,7 +682,7 @@ class Farida2(unittest.TestCase):
             agent._ears.update(start=0.0, down=time.time() - 3700)
             agent.ears_ensure()
             self.assertEqual(len(runs), 2); self.assertIn('[ "1" != 1 ]', runs[1])     # an hour silent: made again
-            for part in ("--memory 1400m --memory-swap 1400m", "--cpu-shares 512", "/ears/py.new", "touch /ears/py.new/.ok",
+            for part in ("--memory 2200m --memory-swap 2200m", "MALLOC_ARENA_MAX=2", "--cpu-shares 512", "/ears/py.new", "touch /ears/py.new/.ok",
                          "D=/volume1/docker/claude-home/data/ears", "-v $D:/ears"):   # volume1 = the NVMe, never the HDDs
                 self.assertIn(part, runs[1])
             self.assertTrue(any("farida ears: started" in d for d in self.diag))
@@ -1152,13 +1153,13 @@ class Farida2(unittest.TestCase):
         saved = agent.EARS_DIR; agent.EARS_DIR = os.path.join(self.d, "ears"); self.addCleanup(setattr, agent, "EARS_DIR", saved)
         ping = {"model": "small", "n": 3}   # build 20's ears.py: no ver / v
         self.ears_srv(lambda: ping, lambda b: (200, {}))
-        runs, free = [], [1000]
+        runs, free = [], [1400]
         def run(cmd, **kw):
-            runs.append(cmd[-1]); return mock.Mock(stdout="9c1e5d", stderr="")
+            runs.append(cmd[-1]); return mock.Mock(stdout="9c1e5d" + "0" * 58, stderr="")   # (docker's answer: the new container's number)
         with mock.patch.object(agent.subprocess, "run", side_effect=run), mock.patch.object(agent, "_mem_free_mb", side_effect=lambda: free[0]):
             agent._ears["start"] = 0.0
             self.assertFalse(agent.ears_ensure())
-            self.assertEqual(len(runs), 1); self.assertIn('[ "1" != 1 ]', runs[0])   # made again now (1000 MB: the old one gives its 900 back)
+            self.assertEqual(len(runs), 1); self.assertIn('[ "1" != 1 ]', runs[0])   # made again now (1400 MB: the old one gives its 1300 back)
             with open(os.path.join(agent.EARS_DIR, "ears.py"), "rb") as fh:
                 self.assertEqual(agent.hashlib.sha256(fh.read()).hexdigest()[:12], agent.EARS_VER)   # what its /ping will say
             self.assertTrue(any("farida ears: started" in d and "older ears.py (v1, now " + agent.EARS_VER in d for d in self.diag))
@@ -1425,6 +1426,61 @@ class Farida2(unittest.TestCase):
         agent._farida_people_save([]); self.assertEqual(agent.farida_voices_sync(), 0)   # (an empty list is no list)
         self.assertEqual(json.loads(agent.farida_cmd("voices forget"))["known"], 0); self.assertEqual(jload(agent.VOICE_FILE)["p"], {})
 
+    def test_the_voices_lab_is_numbers_only(self):
+        """Dec 25 (the voices' night): what the turns she heard were, in numbers, so the limits rest on his own house: never an id, a name or a word; written only when the program stops; gone with «forget»"""
+        got, say = self.voices_up(); self.family(("p1", "Zed"), ("p2", "Quo")); eyes = lambda who, turn, talk="t", **k: self.req("/farida/voice", {"talk": talk, "turn": turn, "eyes": who, **k})[1]["got"]
+        later = [0]; agent._voices.clock = lambda: time.time() + later[0]
+        for n, (v, i) in enumerate(("a1", "a2", "b3", "b4", "++", "a5", "b6", "a7", "b8")):
+            if v == "+": later[0] += 310; continue
+            T = "t" if n < 4 else "tt"; say(v, i, T, near=["p1"] if v == "a" else ["p2", "p1"]); eyes("p1" if v == "a" else "p2", i, T)
+        say("a", "9", "tt", near=["p1"]); say("a", "9", "tt", near=["p1"]); say("x", "1", "t9", strange=True)   # (a longer piece of the same turn is one turn)
+        a64 = base64.b64encode(b"a").decode(); agent._vox["asked"] = 0; t0 = time.time() - 9
+        agent._lab_name("pcm", a64, {"again": None}, t0); agent._lab_name("pcm", base64.b64encode(b"short").decode())   # her name, called by the first one (a sound too short for a voice is no call)
+        agent._lab_name("pcm", a64, {"again": False}); self.assertEqual([round(x["t"] - t0) for x in agent.farida_lab._L["names"]], [0], "a name the second hearing refused is no call; a call has its own time, not the later look's")
+        with mock.patch.object(agent.threading, "Timer") as later_:
+            agent._vox["asked"] = time.time(); n = len(got); agent._lab_name("pcm", a64, {"again": True}, t0); self.assertEqual((len(got), later_.call_count), (n, 1), "a turn is being told right now: her answer first, the call's numbers later")
+            self.assertEqual(later_.call_args[1]["args"][4], 1); agent._lab_name("pcm", a64, {"again": True}, t0, 3); self.assertEqual((len(got), later_.call_count), (n + 1, 1), "… three times at the most")
+        agent.farida_lab._L["names"].pop(); agent._vox["asked"] = 0
+        raw = agent.farida_cmd("voices lab"); v = json.loads(raw)
+        self.assertEqual((v["up"], v["turns"], v["names"], v["talks"], v["eyes"], v["strange"]), (True, 10, 1, 3, 8, 1)); self.assertEqual(v["near"], {"0": 1, "1": 5, "2": 4})
+        self.assertEqual([p["#"] for p in v["people"]], ["#1", "#2"]); self.assertEqual([(p["turns"], p["eyes"]) for p in v["people"]], [(5, 4), (4, 4)]); self.assertTrue(all(p["print"] >= 2 for p in v["people"]))
+        self.assertGreater(v["like"]["same"][1], v["like"]["other"][1] + .2, "one's own turns are more alike than two people's")
+        self.assertEqual(sorted(g["n"] for g in v["groups"]), [1, 4, 5], "alike turns fall together with no label at all"); self.assertEqual({k for g in v["groups"] for k in g["who"]}, {"#1", "#2", "?"})
+        self.assertEqual(v["calls"]["n"], 1); self.assertGreater(v["people"][0]["own"][1], .4)
+        for x in ("p1", "p2", "Zed", "Quo", '"tt"', '"t9"'): self.assertNotIn(x, raw)
+        for d in self.diag:
+            for x in ("p1", "p2", "Zed", "Quo"): self.assertNotIn(x, d)
+        self.assertFalse(os.path.exists(agent.LAB_FILE), "nothing is written while the program runs")
+        self.assertTrue(agent._lab_save()); self.assertEqual(os.stat(agent.LAB_FILE).st_mode & 0o777, 0o600); self.assertFalse(agent._lab_save(), "nothing new: no write")
+        agent.farida_lab.clear(); self.assertEqual(agent.farida_lab.load(agent.LAB_FILE), 11); self.assertEqual(json.loads(agent.farida_cmd("voices lab"))["groups"], v["groups"], "the next program goes on from it")
+        self.family(("p2", "Quo")); agent.farida_voices_sync(); w = json.loads(agent.farida_cmd("voices lab")); self.assertEqual([p["#"] for p in w["people"]], ["#1"], "a person he deleted is nobody here either")
+        self.assertTrue(os.path.exists(agent.LAB_FILE)); agent._vox.pop("lab", None); agent.farida_lab.clear()
+        with mock.patch("atexit.register") as reg:
+            agent._lab_start(); agent._lab_start(); self.assertEqual(reg.call_count, 1, "the program reads it once …"); self.assertFalse(os.path.exists(agent.LAB_FILE), "… and removes it: on the disk only while no program runs")
+        self.assertGreater(json.loads(agent.farida_cmd("voices lab"))["turns"], 0); self.assertTrue(agent._lab_save()); self.assertTrue(os.path.exists(agent.LAB_FILE))
+        with mock.patch.object(agent._voices, "save", side_effect=OSError("disk")):
+            with self.assertRaises(OSError): agent.farida_cmd("voices forget")
+        self.assertEqual(json.loads(agent.farida_cmd("voices lab"))["turns"], 0); self.assertFalse(os.path.exists(agent.LAB_FILE), "forget: out of the memory and off the disk, even when the prints' own file couldn't be written")
+        self.assertEqual(json.loads(agent.farida_cmd("voices forget"))["known"], 0); self.assertFalse(agent._lab_save(), "nothing left to write")
+        say("a", "1", "t"); boom = mock.patch.object(agent.farida_lab, "heard", side_effect=RuntimeError("x")); boom.start(); r = say("a", "2", "t"); boom.stop()
+        self.assertEqual((r[0], "l" in r[1], agent._vox["err"]), (200, True, "the lab: RuntimeError"), "the lab can never cost her the answer")
+        with mock.patch.object(agent.farida_lab, "only", side_effect=KeyError("x")): agent.farida_voices_sync()
+        self.assertEqual(agent._vox["err"], "the lab: KeyError", "nor stop the prints' own housekeeping")
+        # her name's call is looked at as a voice only at home, a little later (never in the way of her second hearing), and never a long sound
+        heard = (200, {"text": "يا فريدة", "raw": "يا فريدة", "why": "ok", "alp": -.2, "nsp": .05, "len": 1.2, "ms": 90, "db": -30})
+        with mock.patch.object(agent, "_ears_ask", return_value=heard), mock.patch.object(agent.threading, "Timer") as timer:
+            self.assertTrue(self.req("/farida/hear", {"pcm": "AAAA", "hot": "", "v": 2})[1]["name"]); self.assertEqual(timer.call_count, 1); self.assertEqual((timer.call_args[0][0], timer.call_args[0][1]), (3.0, agent._lab_name))
+            f_, s_, hit, at = timer.call_args[1]["args"]; self.assertEqual((f_, s_, "again" in hit), ("pcm", "AAAA", True)); self.assertLess(abs(time.time() - at), 5)
+            timer.side_effect = RuntimeError("can't start new thread"); self.assertEqual(self.req("/farida/hear", {"pcm": "AAAA", "hot": "", "v": 2})[0], 200, "a thread that can't start never costs her name its answer"); timer.side_effect = None; timer.reset_mock()
+            self.assertTrue(self.req("/farida/hear", {"pcm": "AAAA", "hot": "", "v": 2})[1]["name"]); self.assertEqual(timer.call_count, 1)
+            with mock.patch.object(agent, "_via_of", return_value="ts"): self.assertTrue(self.req("/farida/hear", {"pcm": "AAAA", "hot": "", "v": 2, "_lan": True})[1]["name"])
+            self.assertEqual(timer.call_count, 1, "out of the house: never")
+            agent.farida_hear_in({"pcm": "AAAA", "hot": "", "v": 2}); self.assertEqual(timer.call_count, 1, "only what came in through the house's own door says where it came from")
+        agent.farida_cmd("voices off"); n = len(got); agent._lab_name("pcm", a64); self.assertEqual(len(got), n, "voices off: her name's call isn't looked at either")
+        agent.farida_cmd("voices on")
+        with mock.patch.object(agent.farida_meet, "holds", return_value=True): agent._lab_name("pcm", a64)
+        self.assertEqual(len(got), n, "a meeting has her ears: not now")
+
     def test_the_voice_must_fit_the_one_who_stands_there(self):
         """the review: a mother who speaks for the little one, a child who speaks from beside her father: neither voice gets the other's name; a lesson is one talk"""
         got, say = self.voices_up(); eyes = lambda who, turn, **k: self.req("/farida/voice", {"talk": "t", "turn": turn, "eyes": who, **k})[1]["got"]
@@ -1459,7 +1515,8 @@ class Farida2(unittest.TestCase):
 
     def test_her_ears_coming_up_again_by_themselves_is_said(self):
         """build 100: docker starts her ears again when something stopped them (three times in one evening, Dec 24), and nothing said so"""
-        up = {"model": "small", "v": 2, "up": 1000.0}; self.ears_srv(lambda: up, lambda b: (200, {}))
+        up = {"model": "small", "v": 2, "up": 1000.0}; self.ears_srv(lambda: up, lambda b: (200, {})); why = []
+        p = mock.patch.object(agent, "_ears_why", side_effect=lambda: why.append(1)); p.start(); self.addCleanup(p.stop)
         agent._ears.update(start=0.0); [agent._ears.pop(k, None) for k in ("up", "born", "mine")]; said = lambda: len([d for d in self.diag if "by themselves" in d])
         self.assertTrue(agent._ears_ping()); up["up"] = 1001.0; agent._ears_ping(); self.assertEqual(said(), 0)
         up["up"] = 2000.0; agent._ears_ping(); agent._ears_ping(); self.assertEqual((agent._ears["born"], said()), (1, 1))
@@ -1468,6 +1525,48 @@ class Farida2(unittest.TestCase):
         up["up"] = 5000.0; agent._ears_ping(); self.assertEqual((agent._ears["born"], said()), (2, 2), "and the next one after it is docker's again")
         self.assertEqual(self.req("/farida/star", [1, 2])[0], 400, "a body that is no object")
         self.assertEqual(json.loads(agent.farida_cmd("voices"))["ears_born"], 2)
+        for _ in range(100):
+            if len(why) == 2: break
+            time.sleep(.02)
+        self.assertEqual(len(why), 2, "each time, what stopped them is asked at once (docker forgets it)"); p.stop()
+        with mock.patch.object(agent.subprocess, "run", return_value=mock.Mock(stdout="die 137 oom \nrestarts=4 oom=true\n[12.3] Killed process 77 (python) anon-rss:2190000kB\n", stderr="")) as run:
+            agent._ears_why(); self.assertEqual(run.call_args[0][0][:4], ["ssh", "-o", "BatchMode=yes", "nas"]); self.assertNotIn("rm ", run.call_args[0][0][4]); self.assertNotIn("restart", run.call_args[0][0][4].replace("restarts=", ""))
+        self.assertIn("farida ears: what stopped them: die 137 oom | restarts=4 oom=true | [12.3] Killed process 77 (python) anon-rss:2190000kB", self.diag[-1])
+        with mock.patch.object(agent.subprocess, "run", side_effect=OSError("no ssh")): agent._ears_why()
+        self.assertIn("couldn't ask the NAS (OSError)", self.diag[-1]); p.start()
+
+    def test_her_ears_say_how_much_memory_they_hold(self):
+        """Dec 25: they were made again by docker 3 times in an evening at 96 % of their room, and nothing said how near they were: /ping tells it now, the house keeps the numbers only"""
+        ns, _, _ = self.ears_py(); m = ns["mem"](); self.assertIsInstance(m, dict); self.assertTrue(all(isinstance(v, int) and not isinstance(v, bool) for v in m.values()), m)
+        self.assertIn("rss", m); self.assertGreater(m["rss"], 0); self.assertGreaterEqual(m.get("hwm", m["rss"]), m["rss"] - 1)
+        self.assertIn("anon", m, "its own memory, without the files it read (the room's numbers count those too)"); self.assertLessEqual(m["anon"], m["rss"])
+        up = {"model": "small", "v": 2, "up": 1000.0, "mem": {"rss": 1310, "hwm": 1390, "anon": 1100, "swap": 0, "cap": 2200, "top": 1395, "hit": 7, "killed": 0, "odd": "x", "now": True, "words": "never"}}
+        self.ears_srv(lambda: up, lambda b: (200, {})); agent._ears.update(start=0.0); [agent._ears.pop(k, None) for k in ("up", "born", "mine")]; self.assertTrue(agent._ears_ping())
+        v = agent._ears_view(); self.assertEqual(v["mem"], {"rss": 1310, "hwm": 1390, "anon": 1100, "swap": 0, "cap": 2200, "top": 1395, "hit": 7, "killed": 0}, "numbers only, and only the ones it knows")
+        with mock.patch.object(agent, "_ears_why"):
+            up["up"] = 2000.0; up["mem"] = dict(up["mem"], now=1900); agent._ears_ping(); self.assertTrue(any("by themselves" in d and "they held 1100 MB of their own (most 1390)" in d and "None of 2200 MB" in d for d in self.diag), self.diag[-2:])
+            up["up"] = 3000.0; agent._ears_ping(); self.assertTrue(any("with the files they read 1900 of 2200 MB" in d for d in self.diag), "what they held at the last look BEFORE they fell")
+        self.assertIn("born", v); up.pop("mem"); agent._ears_ping(); self.assertEqual(agent._ears_view()["mem"], {}, "an older ears.py says nothing of it")
+        self.assertIn("--memory 2200m --memory-swap 2200m", agent.EARS_RUN); self.assertGreaterEqual(agent.EARS_MIN_FREE_MB, 2200 + 300, "never started into a swap")
+
+    def test_her_ears_are_made_again_until_docker_really_made_them(self):
+        """Dec 25 (the review): «once per version» was used up before the NAS was even asked, so one refused ssh left the new ears.py in the old small room for good, and /ping said all was well"""
+        saved = agent.EARS_DIR; agent.EARS_DIR = os.path.join(self.d, "ears"); self.addCleanup(setattr, agent, "EARS_DIR", saved)
+        ping = {"model": "small", "v": 2, "ver": "0123456789ab"}; self.ears_srv(lambda: ping, lambda b: (200, {}))
+        runs, say = [], ["ssh: connect to host nas port 22: Connection refused"]
+        def run(cmd, **kw): runs.append(cmd[-1]); return mock.Mock(stdout=say[0], stderr="")
+        with mock.patch.object(agent.subprocess, "run", side_effect=run), mock.patch.object(agent, "_mem_free_mb", return_value=9000):
+            for k in ("tries", "tried"): agent._ears.pop(k, None)
+            agent._ears.update(start=0.0, redo=""); agent.ears_ensure(); self.assertEqual((len(runs), agent._ears["redo"]), (1, ""), "refused: it wasn't made, so it is tried again")
+            agent._ears["start"] = 0.0; agent.ears_ensure(); self.assertEqual((len(runs), agent._ears["redo"]), (2, ""))
+            agent._ears["start"] = 0.0; agent.ears_ensure(); self.assertEqual((len(runs), agent._ears["redo"]), (3, agent.EARS_VER), "three tries for one version, no more")
+            agent._ears["start"] = 0.0; agent.ears_ensure(); self.assertEqual(len(runs), 3)
+            # this very ears.py, but in the old room (docker started it again by itself in the container the old one made): made again
+            ping.update(ver=agent.EARS_VER, mem={"rss": 900, "cap": 1400}); agent._ears.update(start=0.0, redo="", tries=0); say[0] = "WARNING: something\n" + "a1" * 32
+            agent.ears_ensure(); self.assertEqual(len(runs), 4); self.assertIn('[ "1" != 1 ]', runs[3]); self.assertEqual(agent._ears["redo"], agent.EARS_VER, "docker's own number says it was made")
+            ping["mem"]["cap"] = agent.EARS_ROOM_MB; agent._ears["start"] = 0.0; self.assertTrue(agent.ears_ensure()); self.assertEqual(len(runs), 4, "its own room: left alone")
+            ping.pop("mem"); agent._ears.update(start=0.0, redo=""); self.assertTrue(agent.ears_ensure()); self.assertEqual(len(runs), 4, "a room that can't be read is no reason")
+        self.assertIn(f"--memory {agent.EARS_ROOM_MB}m --memory-swap {agent.EARS_ROOM_MB}m", agent.EARS_RUN)
 
     def test_the_voices_model_is_fetched_once_and_checked(self):
         self.voices_up(model=False); good = b"a small model" * 9; asked = []
