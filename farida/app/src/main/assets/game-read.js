@@ -120,7 +120,7 @@
   /** the words that make a sentence of an answer: all of them but the card's own (mine says which), the words an answer is given in, and whom she says it to after it. me1: on her name's card «أنا» is one of them */
   // («استني.. باب» buys her a moment and is her answer; «ماما استني», «بابا خلاص» call somebody: such words count only BEFORE the card's own)
   const STALL = /^(?:استني|استنوا|اصبري|اصبر|خلاص|بقي|هيا|اها|ياي|هيه|هييه|و)$/;
-  function extra(all, mine, me1) { const at = all.findIndex((x) => mine(x)); return all.filter((x, i) => !mine(x) && !ANS(x) && !(at >= 0 && i < at && STALL.test(x)) && !(all[i - 1] === "يا" && at >= 0 && i > at) && !(x === "هنا" && /^مكتوبه?$/.test(all[i - 1] || "")) && !(at >= 0 && i > at && i === all.length - 1 && /^(?:بس|كده)$/.test(x)) && !(x === "انا" && (me1 || SAYS.test(all[i + 1] || "")))); }
+  function extra(all, mine, me1) { const at = all.findIndex((x) => mine(x)); return all.filter((x, i) => !mine(x) && !ANS(x) && !(at >= 0 && i < at && STALL.test(x)) && !(all[i - 1] === "يا" && at >= 0 && i > at) && !(x === "هنا" && /^مكتوبه?$/.test(all[i - 1] || "")) && !(x === "انا" && (me1 || SAYS.test(all[i + 1] || "")))); }
   const called = (all, mine) => all.some((x, i) => (x === "يا" || x === "مش") && mine(all[i + 1] || ""));
   /** what the pen puts beside a word or a number now and then: a letter alone, a letter's school name («لام زرافة», «ذال 17», «فاء يد»): no word of a sentence */
   const JUNK = {}; for (const id in NAMES) if (id !== "alef" && id !== "ain" && id !== "waw") JUNK[flat(NAMES[id].split("|")[0]).trim()] = 1; const junk = (y) => (/^[\u0621-\u064A]$/.test(y) && y !== "و") || JUNK[y] === 1;
