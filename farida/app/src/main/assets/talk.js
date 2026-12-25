@@ -1316,7 +1316,7 @@
     if (!txt) { if (done) nothingSaid(u, live); return; }
     if (u.own && his && !u.hisOk && !(u.hisOk = hisToo(u, his))) { if (soon || !done) return; u.parts = u.parts.filter((x) => x.own); u.words = ""; stillOwed(u, live); return goOn(live); }
     if (!u.asked && gameOn() && FaridaGames.own && !S.doubt) {   // build 97, hide and seek: her eyes are shut and she counts: «لسه!» = more, and what the children shout to each other isn't said to her
-      const g = u.did || FaridaGames.own(nameRight(his || txt), !soon && done, callsHer(his || txt)); if (g && g !== "wait") u.did = g;
+      const g = u.did || FaridaGames.own(nameRight(his || txt), !soon && done, callsHer(his || txt), !(loudAs(u) < 0 || farOff(u))); if (g && g !== "wait") u.did = g;
       if (g) { if (!soon && done && !u.pass) { u.pass = true; S.waitAt = 0; tl(g); goOn(live); const left = Math.max(0, (S.keptTill || 0) - Date.now()); if (S.aiTurn && (S.hearTill || 0) > Date.now()) hearOn(S.aiTurn, left, S.hearTill - Date.now() - left); } return; }
     }
     if (!u.asked && gameOn() && FaridaGames.echo(txt)) { if (!soon && done && !u.pass) { u.pass = true; S.waitAt = 0; tl("echo"); goOn(live); } return; }   // «أسد»، and «أسد» again from her sister: her «برافو» goes on

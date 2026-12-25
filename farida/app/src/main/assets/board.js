@@ -377,7 +377,7 @@
     for (let i = 0; i < 3; i++) {
       try {
         const r = await post("farida/star", { game: String(o.game || "read"), pid: String(o.pid || "") }, 6000); if (!r || !r.earn) return "";
-        if (r.earn === "added") { B.won++; if (o.show !== false) setTimeout(() => { try { if (W.FaridaUI && W.FaridaUI.show) W.FaridaUI.show("board"); else P.showScreen("board"); } catch (e) { diag(e, "won"); } }, 2500); setTimeout(poll, o.show !== false ? 1200 : 50); }
+        if (r.earn === "added") { B.won++; if (o.show !== false) setTimeout(() => { try { if (shownNow()) return; if (W.FaridaUI && W.FaridaUI.show) W.FaridaUI.show("board"); else P.showScreen("board"); } catch (e) { diag(e, "won"); } }, 2500); setTimeout(poll, o.show !== false ? 1200 : 50); }
         return String(r.earn);
       } catch (e) { if (e && e.code >= 400 && e.code < 500) return ""; }   // (no: the house is asked again; it never counts the same star twice)
       await wait(1500);

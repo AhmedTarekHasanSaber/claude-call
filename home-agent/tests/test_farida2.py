@@ -1928,6 +1928,11 @@ class Farida2(unittest.TestCase):
         c = self.req("/farida/conf.json")[1]
         self.assertEqual((c["tune"]["idle_s"], c["key"]), (60, GEMINI))
 
+    def test_the_reading_game_can_be_ordered_from_his_phone(self):
+        """build 101: «نقرا سوا» is one of the games his phone may start on her screen"""
+        self.assertEqual(self.ctl_op({"op": "farida_act", "cmd": "game", "arg": "read"})["farida_act"]["cmd"], "game")
+        self.assertEqual([(x["cmd"], x["arg"]) for x in agent._farida_acts_out()][-1], ("game", "read"))
+
     def test_acts_reach_her_once_and_the_heartbeat_acks(self):
         a = self.ctl_op({"op": "farida_act", "cmd": "say", "arg": "  ازيك   يا ستي  "})
         self.assertEqual((a["farida_act"], a["result"]), ({"id": 1, "cmd": "say", "done": False}, "✓ اتبعت لفريدة"))

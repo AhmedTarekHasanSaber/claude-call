@@ -14,11 +14,11 @@
   }
   /** a certain one, by its id (a number of her count) */
   const one = (id) => { all(""); for (const q of Object.keys(book)) { const x = all(q).find((y) => y.id === id); if (x) return x; } return null; };
-  const got = new Map();   // the sounds, decoded: a dozen of a second or two each, kept for as long as she is up
+  const got = new Map(), GOT = 60;   // the sounds, decoded, a second or two each: the last sixty that were said (build 101: the reading game has 357 of them, and all of them held would be tens of MB)
   async function buf(x, rate) {
-    rate = rate || 48000; const key = x.id + "@" + rate; if (got.has(key)) return got.get(key);
+    rate = rate || 48000; const key = x.id + "@" + rate; if (got.has(key)) { const p = got.get(key); got.delete(key); got.set(key, p); return p; }
     const p = (async () => { const r = await W.fetch(x.file); if (!r.ok) throw new Error(x.id + ": no sound (" + r.status + ")"); const O = W.OfflineAudioContext || W.webkitOfflineAudioContext; return await new O(1, 1, rate).decodeAudioData(await r.arrayBuffer()); })();
-    got.set(key, p); p.catch(() => got.delete(key)); return p;
+    got.set(key, p); p.catch(() => got.delete(key)); while (got.size > GOT) got.delete(got.keys().next().value); return p;
   }
   /** as her voice comes from Google: 24 kHz, 16 bits */
   async function pcm(x) { const b = await buf(x, 24000), f = b.getChannelData(0), o = new Int16Array(f.length); for (let i = 0; i < f.length; i++) o[i] = Math.max(-32768, Math.min(32767, Math.round(f[i] * 32767))); return o; }

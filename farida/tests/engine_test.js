@@ -1345,6 +1345,79 @@ it("build 93: a speaker so loud in her ears that she takes a sound of hers for a
   const W2 = await home(), Y = W2.effects(-46); G0(W2); const s2 = call(W2, "فريدة إزيك", 1300); await W2.run(5200); for (let i = 0; i < 6; i++) { const h = Y.play("engine", { loop: true }); await W2.run(900 + i * 70); W2.say(["قوليلي حاجة عن البحر", "وعن السمك", "طب والقمر", "احكيلي عن القطط", "وبعدين", "وعن الشمس"][i], [1500, 900, 700, 1300, 420, 800][i], -30); await W2.run(6500); h.stop(); await W2.run(400); } ok(Math.abs(K(Y) - back(-46)) < 5, "his words over them are not hers: " + K(Y) + ", right is " + back(-46));
 });
 
+// ---- build 101 (he said, Dec 24: «العبي مع … العبا تعليميه تناسب KG2 … و هيا تنطقها وتتعرف عليها لوحدها», «لو جاوبت ١٠ اسئله ٥ عربي و ٥ انجليزي تاخد نجمه … ولو غلطت غلطه واحده … تعيد م الاول»):
+// reading with a child in a real talk: her kept sentences, what Google writes of the child, the finger (game-read.js; its judge, its plan and its memory: read_test.js)
+const READ_JS = ["read/book.js", "game-read.js"].map((f) => [f, require("fs").readFileSync(require("path").join(__dirname, "../app/src/main/assets", f), "utf8")]);
+async function reading(o) {
+  const W = await play(Object.assign({ kept: true }, o)); for (const [f, s] of READ_JS) require("vm").runInContext(s, W.win, { filename: f });
+  W.card = null; W.earned = []; W.win.FaridaReadView = { show: (v) => { W.card = v; }, ear: () => {} }; W.win.FaridaBoard = { earn: async (x) => { W.earned.push(x); return (o && o.board) || "added"; } }; W.R = W.win.FaridaRead; W.q = () => (W.F.on === "read" ? W.F.state.q : null);
+  W.open = () => { const q = W.q(); return !!q && q.st === "ask" && !q.step && (!W.R.row || !W.R.row.on()) && W.now - q.at > 400 && !W.S.live.remainingMs; };   // her question is over, it is the child's turn
+  W.now1 = () => W.q().l[W.q().i]; W.name = (id) => (id === "me" ? W.child.name : W.R.I[id].k === "w" ? W.R.I[id].w : W.R.I[id].k === "n" ? W.R.numWord(W.R.I[id].n) : W.R.nameOf(id)); return W;
+}
+const asksCard = (W, ms) => W.until(() => W.open(), ms || 16000), tl = (W, k) => W.S.tl.slice(-(k || 14)).join(" | ");
+/** the child answers the question on the card (0.8 s after it), the finger where three are shown: → [how long until she knew, what became of it] */
+async function says(W, text, ms, db) {
+  await W.run(800); const c = W.now1(), i = W.q().i, n = W.q().n, h = W.q().help, un = W.q().un; if (c.way === "find" && text == null) { ok(!!W.R.tap(c.three.indexOf(c.id)), "a finger on it"); return [0, W.q().st]; }
+  const s = W.say(text == null ? W.name(c.id) : text, ms || 650, db == null ? -30 : db); await W.until(() => !W.q() || W.q().st !== "ask" || W.q().i !== i || W.q().n !== n || W.q().help !== h || W.q().un !== un || c.way !== "say", 6000); return [W.now - s.to, W.q() ? W.q().st : ""];
+}
+const begins = async (W, t, ms) => { call(W, t || "فريدة يلا نلعب حروف وكلمات", ms || 2000); ok(await W.until(() => W.F.on === "read", 9000), "it begins: " + tl(W)); return ok(await asksCard(W, 24000), "her first question: " + (W.q() && W.q().st) + " " + tl(W)); };
+it("build 101: ten right answers one after another: at once each time, nothing asked of Google but her first line, the star on the board of the child in front, «نلعب كمان؟»", async () => {
+  const W = await reading(); await begins(W); const g0 = W.G.turns.length, waits = []; ok(EXACT.test(W.asked()) && /عشر أسئلة/.test(W.asked()), "her line, word for word: " + W.asked()); same(W.q().l.filter((c) => /^[es]-/.test(c.id)).length, 5, "five English");
+  for (let i = 0; i < 10; i++) {
+    if (!ok(await asksCard(W), "question " + (i + 1) + ": " + JSON.stringify([W.q() && W.q().st, W.q() && W.q().i]) + " " + tl(W))) return; same(W.q().i, i, "one after another"); const c = W.now1(), r = await says(W); ok(/yes|won/.test(r[1]), c.id + " «" + W.name(c.id) + "» " + c.way + ": " + r[1] + " " + tl(W)); if (c.way === "say") waits.push(r[0]);
+  }
+  ok(await W.until(() => W.q() && W.q().st === "asked", 14000), "won: " + (W.q() && W.q().st)); same([W.R.S.stars, W.R.S.lost, W.earned.length, W.earned[0] && W.earned[0].game], [1, 0, 1, "read"], "one star"); ok(Math.max(...waits) < 1600, "she knows it at once: " + waits.join(" ")); same([W.G.turns.length - g0, W.R.S.live], [0, 0], "her kept sentences, nothing of Google's");
+  await W.run(6000); ok(W.F.state && W.F.state.ask, "she asks for another"); W.say("أيوه", 500, -28); ok(await W.until(() => W.q() && W.q().st === "ask", 9000), "and it begins again: " + (W.q() && W.q().st) + tl(W));
+}, ["words"]);
+/** she plays on till a question that is said aloud (the finger's ones are answered) */
+const spoken = async (W, k) => { for (let i = 0; i < 9; i++) { if (!(await asksCard(W))) return null; const c = W.now1(); if (c.way === "say" && (!k || k.test(c.id))) return c; await says(W); } return null; };
+it("build 101: one clear mistake: the star flies off, she says the right one and the child says it with her, and ten others begin at once with the missed one among the first three; no «غلط», nothing asked of Google", async () => {
+  const W = await reading(); await begins(W); const g0 = W.G.turns.length, c = await spoken(W, /^(?:n|w)-/); ok(c, "a word or a number"); if (!c) return; const ten = W.q().l.map((x) => x.id), other = c.id[0] === "n" ? W.R.L.n.find((id) => W.R.judge(c, W.name(id), true).r === "clear") : W.R.L.w.find((id) => W.R.judge(c, W.name(id), true).r === "clear");
+  const r = await says(W, W.name(other), 750); same(r[1], "no", c.id + " read as " + other + ": " + tl(W)); same([W.q().lost, W.q().got, W.card.star.lost], [1, 0, 1], "the star is gone"); ok(await W.until(() => W.q() && W.q().st === "with", 9000), "said together: " + (W.q() && W.q().st));
+  await W.run(500); W.say(W.name(c.id), 700, -29); ok(await asksCard(W, 12000), "it begins again: " + (W.q() && W.q().st) + " " + tl(W)); const l = W.q().l.map((x) => x.id); same([W.q().i, W.q().got, l.length], [0, 0, 10], "from the first question"); ok(l.slice(0, 3).includes(c.id), "the missed one among the first three: " + l.indexOf(c.id)); ok(l.filter((x) => ten.includes(x)).length <= 3, "other questions: " + l.filter((x) => ten.includes(x)).length + " of the old ones");
+  same([W.G.turns.length - g0, W.R.S.live, W.earned.length], [0, 0, 0], "her kept sentences did it all"); ok(!/غلط/.test(W.heardAloud.map((x) => x.text || x.words || "").join(" ")), "never «غلط»");
+}, ["words"]);
+it("build 101: nobody answers: a gentle help after 7.5 s, then she says it herself; the second question nobody answers ends the game, and the talk closes by itself", async () => {
+  const W = await reading(); await begins(W); const t0 = W.now; ok(await W.until(() => W.q().help === 1, 11000), "a help"); ok(W.now - t0 > 5500, "not too soon: " + (W.now - t0)); ok(await W.until(() => !W.q() || W.q().st === "no", 16000), "she says it herself: " + (W.q() && W.q().st)); same([W.R.S.wrong, W.R.S.mute], [1, 0], "once");
+  ok(await W.until(() => !W.q(), 60000), "the game is over: " + JSON.stringify(W.q() && [W.q().st, W.q().i, W.q().mute])); same(W.R.S.mute, 1, "nobody answers"); ok(await W.until(() => W.S.state === "idle", 60000), "the talk closes: " + W.S.state + " " + tl(W));
+}, ["words"]);
+it("build 101: «مش عارفة» = a help, and then the right answer is right (it comes back another day)", async () => {
+  const W = await reading(); await begins(W); const c = await spoken(W); ok(c, "a question"); if (!c) return; await says(W, "مش عارفة", 800); same([W.q().st, W.q().help], ["ask", 1], "a help, no mistake"); ok(await asksCard(W, 9000), "her help is over"); const r = await says(W); same(r[1], "yes", tl(W)); const k = W.R.memory[Object.keys(W.R.memory)[0]].k[c.id]; ok(!k || !k[0], "with a help it isn't known yet: " + k);
+}, ["words"]);
+it("build 101: a voice and not a word written of it: «ماسمعتش كويس»، twice at the most, then three cards and the finger; never a mistake", async () => {
+  const W = await reading(); await begins(W); const c = await spoken(W); ok(c, "a question"); if (!c) return; const pen = W.G.pen; W.G.pen = () => null; W.G.hints = false; const lost = W.q().lost;
+  for (let i = 0; i < 3 && W.now1().way === "say"; i++) { await asksCard(W, 9000); await W.run(700); if (W.now1().way !== "say") break; W.say("مم", 420, -30); await W.run(4200); } W.G.pen = pen; W.G.hints = true; ok(await asksCard(W, 12000), "asked: " + (W.q() && W.q().st)); same([W.now1().id, W.now1().way, W.q().lost], [c.id, "find", lost], "the finger says which: " + JSON.stringify(W.R.S) + " " + tl(W, 24));
+  W.R.tap(W.now1().three.indexOf(c.id)); same([W.q().st, W.R.S.wrong], ["yes", 0], "and it is right");
+}, ["words"]);
+it("build 101: a question of theirs in the middle of it, with her name: answered by Google as ever, and her question comes again; what the sisters say to each other isn't answered", async () => {
+  const W = await reading(); await begins(W); const c = await spoken(W); ok(c, "a question"); if (!c) return; W.G.answer = (q) => (/قولي بصوتك/.test(q) ? { words: (/«([^]*)»$/.exec(q) || [0, "طيب"])[1], ms: 700, sec: 2 } : { words: "الفيل بياكل ورق الشجر", ms: 700, sec: 1.8 }); const g0 = W.G.turns.length;
+  await W.run(700); W.say("فريدة هو الفيل بياكل إيه", 1500, -28); ok(await W.until(() => W.G.turns.length > g0, 6000), "asked of Google: " + tl(W)); ok(/الفيل بياكل إيه$/.test(W.asked()), W.asked()); await W.run(6500); ok(W.q() && W.q().st === "ask" && W.now1().id === c.id && !W.q().back, "the same question again: " + JSON.stringify(W.q() && [W.q().st, W.q().back]) + tl(W)); ok(await asksCard(W, 6000), "asked");
+  const n = W.G.turns.length; W.say("هاتي القلم بتاعي يا بت من على الكنبة", 1700, -52); await W.run(4000); same([W.G.turns.length - n, W.q() && W.q().st, W.q() && W.q().lost], [0, "ask", 0], "not hers: " + tl(W)); await asksCard(W, 9000); const r = await says(W); same(r[1], "yes", tl(W));
+}, ["words"]);
+it("build 101: her pen is down: every question is for the finger, her own voice says them, and the star can be won", async () => {
+  const W = await reading(); await begins(W); W.S.live.words = false; ok(await W.until(() => W.now1().way === "find", 1500), "the one on her screen becomes one for the finger"); for (let i = 0; i < 14 && W.q() && W.q().st !== "won" && W.q().st !== "asked"; i++) { if (!(await asksCard(W, 20000))) break; await W.run(600); const c = W.now1(); if (!ok(c.way === "find", "for the finger: " + c.id)) break; W.R.tap(c.three.indexOf(c.id)); await W.until(() => W.q().st !== "ask", 1500); }
+  ok(await W.until(() => W.q() && W.q().st === "asked", 20000), "won with the finger alone: " + JSON.stringify([W.q() && W.q().st, W.R.S]) + tl(W)); same(W.R.S.stars, 1, "a star");
+}, ["words"]);
+it("build 101: «مع السلامة» in the middle of it ends the game and the talk; «كفاية» ends the game alone", async () => {
+  for (const [t, idle] of [["مع السلامة يا فريدة", true], ["كفاية بقى عايزة ألعب حاجة تانية", false]]) { const W = await reading(); await begins(W); const c = await spoken(W); if (!ok(c, "a question")) return; W.G.answer = (q) => ({ words: idle ? "مع السلامة يا قمر" : (/«([^]*)»$/.exec(q) || [0, "ماشي"])[1], ms: 600, sec: 1.2 }); await W.run(700); W.say(t, 1300, -28); await W.run(12000); ok(W.F.on !== "read", t + ": over: " + W.F.on + " " + tl(W)); if (idle) same(W.S.state, "idle", "closed"); }
+}, ["words"]);
+it("build 101: begun from his phone, and by Google's own play tool", async () => {
+  const W = await reading(); same(W.T.doAct("game", "read"), true, "his phone"); ok(await W.until(() => W.F.on === "read", 9000), "it begins: " + tl(W)); ok(await asksCard(W, 24000), "a question");
+  const V = await reading(); let k = 0; V.G.answer = (q) => (/قولي بصوتك/.test(q) ? { words: (/«([^]*)»$/.exec(q) || [0, "طيب"])[1], ms: 700, sec: 2 } : k++ ? { words: "طيب", ms: 500, sec: 1 } : { ms: 500, tools: [{ name: "play", args: { game: "read", action: "start" } }], sec: 0 }); V.G.toolBack = (fr) => ({ words: (/«([^»]+)»/.exec(JSON.stringify(fr)) || [0, "يلا"])[1], ms: 500, sec: 3 }); call(V, "فريدة عايزين حاجة نتعلم منها سوا", 2200); ok(await V.until(() => V.F.on === "read", 12000), "by the tool: " + tl(V)); ok(await asksCard(V, 24000), "a question: " + tl(V));
+}, ["words"]);
+it("build 101: a child who is quicker than her question: said over «دي كلمة إيه؟» it is heard and it is right; two answers one after the other are one", async () => {
+  const W = await reading(); await begins(W); for (let i = 0, k = 0; i < 9 && k < 3; i++) {
+    if (!(await W.until(() => W.q() && W.q().st === "ask" && W.q().i === i, 12000))) { ok(false, "question " + (i + 1) + " " + tl(W)); return; } const c = W.now1(); if (c.way === "find") { await asksCard(W); await says(W); continue; }
+    k++; await W.until(() => W.R.row && W.R.row.on(), 3000); await W.run(k === 1 ? 120 : 350); const n = W.q().n; W.say(W.name(c.id) + (k === 2 ? " " + W.name(c.id) : ""), k === 2 ? 1100 : 650, -26); await W.until(() => W.q().st !== "ask", 7000); same([W.q().st, W.q().i, W.q().n], ["yes", i, n], c.id + " over her question: " + tl(W));
+  }
+  same([W.R.S.wrong, W.R.S.lost], [0, 0], "no mistake");
+}, ["words"]);
+it("build 101 (Dec 24, 22:02, a grown-up for the child: nothing began, she only talked of it): «قومي وريها الحروف وهي تقول لك اسم الحرف» begins it; then «هات الحروف بالإنجليزي …» the English ones, with no star to lose", async () => {
+  const W = await reading(); await begins(W, "قومي يا فريدة وريها الحروف وهي تقول لك اسم الحرف", 3200); same([W.q().kind, W.q().star], ["ll", 1], "letters of both, on the star"); await W.run(600);
+  W.say("هات الحروف بالإنجليزي وهي تقول لك اسم الحرف", 2600, -30); ok(await W.until(() => W.q() && W.q().kind === "e", 7000), "the English ones: " + JSON.stringify(W.q() && W.q().kind) + tl(W)); ok(await asksCard(W, 24000), "a question: " + tl(W)); ok(W.q().l.every((c) => /^[es]-/.test(c.id)) && !W.q().star, "English letters only, practice"); ok(EXACT.test(W.asked()), W.asked());
+  const V = await reading(); await begins(V, "فريدة وريها كلمات سهلة وهي تقراها", 2400); same(V.q().kind, "w", "words"); const U = await reading(); await begins(U, "فريدة هات الحروف بالإنجليزي وهي تقول لك اسم الحرف", 3000); same(U.q().kind, "e", "and from nothing: English letters");
+}, ["words"]);
+
 (async () => {
   const t0 = Date.now();
   for (const [t, f, w] of ALL) { way = w; name = "[" + w + "] " + t.split(":")[0]; const k = fails.length; try { await f(); } catch (e) { fails.push(name + ": " + (e && e.stack || e)); } if (process.argv[3] || only) console.log((fails.length === k ? "ok   " : "FAIL ") + "[" + w + "] " + t); }

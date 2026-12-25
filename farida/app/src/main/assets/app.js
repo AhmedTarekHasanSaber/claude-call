@@ -135,6 +135,7 @@
     more("gls", () => window.FaridaGlass ? FaridaGlass.hb() : null);   // build 94 (glass.js): things that lay on her glass . seconds one lies there now . where . fingers heard in spite of it . touches
     more("bk", () => window.FaridaRiddles ? FaridaRiddles.hb() : null);   // build 100: what she tells: told . solved . riddles never told yet . told by Google itself
     more("brd", () => window.FaridaBoard && FaridaBoard.hb ? FaridaBoard.hb() : null);   // build 100: the stars board: touches . sentences said . of them ready ones . sounds held . ms from the touch to her voice . stars won in the game . polls with no answer
+    more("rdg", () => window.FaridaRead && FaridaRead.hb ? FaridaRead.hb() : null);   // build 101: the reading game: rounds . stars . lost . right . wrong . not heard well/of them nothing written . by the finger . said by Google's voice
     more("vox", () => window.FaridaVoices ? FaridaVoices.hb() : null);   // build 98: whose voice: turns heard . sure . maybe . tricks caught . «أنا مين؟» . told by her eyes . voices she knows . ms there and back (or why not)
     more("hid", () => window.FaridaGames && FaridaGames.hidHb ? FaridaGames.hidHb() : null);   // build 97: hide and seek: counts . «لسه!» . by her old voice . looks at the room . ms of one . rounds she saw where they went . places said for sure . why she couldn't look
     more("ink", () => window.Ink ? Ink.hb() : null);   // 24.31: his finger's drawings: strokes.drawings.sent.talks-opened.smokes

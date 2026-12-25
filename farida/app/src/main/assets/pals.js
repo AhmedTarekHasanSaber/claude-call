@@ -36,6 +36,7 @@
     spot: ["#! خبّيت تلات اختلافات في عينيا، {تيجي تطلعيهم|تيجي تطلعهم|تيجوا تطلعوهم}؟", "يا #! في عينيا صورتين شبه بعض بس مش زي بعض! {تعرفي تقوليلي|تعرف تقولي|تعرفوا تقولولي} إيه اللي مختلف؟"],
     hide: ["#! نلعب استغماية؟ {إنتي تستخبي|إنت تستخبى|إنتوا تستخبوا} في الأوضة وأنا أخمّن {إنتي|إنت|إنتوا} فين!", "يا #! لو {استخبيتي|استخبيت|استخبيتوا} مني أنا هعرف {إنتي|إنت|إنتوا} فين من غير ما أقوم! {تجربي|تجرب|تجربوا}؟"],
     song: ["#! اتعلمت أغنية جديدة، {تيجي تغنيها|تيجي تغنيها|تيجوا تغنوها} معايا؟", "يا #! نفسي أغني ومش عايزة أغني لوحدي، {تيجي|تيجي|تيجوا} نغني سوا؟"],
+    read: ["#! عندي لعبة جديدة: حروف وكلمات سهلة، واللي يجاوب صح ياخد نجمة! {تيجي تكسبيها|تيجي تكسبها|تيجوا تكسبوها}؟", "يا #! في نجمة مستنيا{كي|ك|كم}! {تعالي نقرا|تعالى نقرا|تعالوا نقرا} حروف وأرقام سوا، {تيجي|تيجي|تيجوا}؟"],
     ask: ["إيه ده! #! {وحشتيني|وحشتني|وحشتوني} أوي! @", "يا # يا {حبيبتي|حبيبي|حبايبي}! كنت عايزة أسأل{ك|ك|كم}: @"],
   };
   const CFG = { gather: 900, between: MIN, chat: 10 * MIN, alone: 20 * MIN, twice: 60 * MIN, stays: 30 * MIN, away: MIN, after: 45000, wait: 15000, unheard: 3 * MIN };
@@ -49,6 +50,7 @@
     { k: "rps", en: "you want to play rock paper scissors together", ar: "عايزة تلعبي {معاها|معاه|معاهم} حجرة ورقة مقص", go: "نادي play بـ game rps دلوقتي من غير ما تقولي اختيارك", need: () => !!W.Rps, game: "rps" },
     { k: "spot", en: "you hid three differences between two pictures in your eyes and want them found", ar: "خبيتي تلات اختلافات بين صورتين في عينيكي وعايزة{ها تطلعهم|ه يطلعهم|هم يطلعوهم}", go: "نادي play بـ game spot دلوقتي", need: () => can("spot"), game: "spot" },
     { k: "hide", en: "you want to play hide and seek: they hide in the room and you guess where", ar: "عايزة تلعبوا استغماية: {تستخبي هي|يستخبى هو|يستخبوا هم} وإنتي تخمّني", go: "نادي play بـ game hide_seek دلوقتي", need: () => can("hide"), game: "hide" },
+    { k: "read", en: "you have a game of ten easy questions (letters, little words, numbers) with a star to win and want to play it together", ar: "عندك لعبة حروف وكلمات سهلة وأرقام، {واللي تجاوبها صح تكسب|واللي يجاوبها صح يكسب|واللي يجاوبوها صح يكسبوا} نجمة، وعايزة تلعبيها {معاها|معاه|معاهم}", go: "نادي play بـ game read دلوقتي", need: () => can("read"), game: "read" },   // build 101 (Dec 24, «العبي مع … العبا تعليميه تناسب KG2»)
     { k: "day", en: "you want to know what happened in their day", ar: "عايزة تعرفي {عملت|عمل|عملوا} إيه النهارده" },
     { k: "riddle", en: "you have a riddle and wonder if they can solve it", ar: "عندك فزورة ومش عارفة {هتقدر تحلها|هيقدر يحلها|هيقدروا يحلوها} ولا لأ", go: () => (W.FaridaSure && W.FaridaSure.riddle ? W.FaridaSure.riddle() : "قولي الفزورة دلوقتي على طول في جملة كاملة، واستني {إجابتها|إجابته|إجابتهم}"), game: "riddle" },
     { k: "story", en: "you have a new story to tell", ar: "عندك حدوتة جديدة وعايزة تحكيها{لها|له|لهم}", go: () => book("story") || "احكي الحدوتة دلوقتي من أولها لآخرها في خمس ست جمل، من غير ما تسألي" },
@@ -114,6 +116,8 @@
   }
   /** what she calls with: the child's own news first (what the last chats left her to ask), then the one used longest ago */
   function theme(k, id) {
+    // a child of the kindergarten: his wish of Dec 24 first, once a visit (two hours), then the others as ever
+    const y = W.Mind && W.Mind.kid && W.Mind.kid(id); if (y && y.kg && can("read") && k.lastTh !== "read" && !(now() - (k.readAt || -1e12) < 120 * MIN)) { k.readAt = now(); return THEMES.find((x) => x.k === "read"); }
     const asks = ((W.Mind && W.Mind.asks && W.Mind.asks(id)) || []).filter((a) => a && !(k.asked || []).includes(a));
     if (asks.length && k.lastTh !== "ask") return { k: "ask", ask: asks[0], en: "you want to ask: «" + asks[0] + "»", ar: "عايزة تسألي: «" + asks[0] + "»" };
     S.nc = (S.nc || 0) + 1; if (S.nc % 3 === 1 && k.lastTh !== "play") return THEMES.find((x) => x.k === "play");   // «تعالي العبي معايا»: his own words, one call in three

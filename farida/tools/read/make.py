@@ -1,0 +1,59 @@
+# What the reading game shows and says (assets/game-read.js): one list of the letters, the numbers and the easy words of a five-year-old → assets/read/book.js, with the pictures in it.
+#   python3 -I make.py PICTURES [OUT]      PICTURES = icons.json of npm's @iconify-json/fluent-emoji-flat (Microsoft's Fluent Emoji, MIT)
+#   python3 -I make.py --say               her sentences, {id: what she says}: for the bench on the house's NAS (farida/tests/bench/) and kept.py
+# The fonts beside it are whole and as they come from npm: @fontsource/noto-naskh-arabic (arabic, 700) and @fontsource/andika (latin, 700), both SIL OFL 1.1.
+import json, os, sys
+
+WORDS = [  # id, written plainly, as it stands on the card (light tashkeel), how hard (1-3), what she says when it isn't what is written, the picture
+ ("baba","بابا","بَابَا",1,"","man"), ("mama","ماما","مَامَا",1,"","woman"), ("bab","باب","بَاب",1,"","door"), ("fil","فيل","فِيل",1,"","elephant"), ("dobb","دب","دُبّ",1,"دُبّ","bear"), ("beit","بيت","بَيْت",1,"","house"),
+ ("dik","ديك","دِيك",1,"","rooster"), ("moz","موز","مَوْز",1,"","banana"), ("tag","تاج","تَاج",1,"","crown"), ("nar","نار","نَار",1,"","fire"), ("hout","حوت","حُوت",1,"","spouting-whale"), ("yad","يد","يَد",1,"يَد","raised-hand"),
+ ("ein","عين","عَيْن",1,"","eye"), ("rozz","رز","رُزّ",1,"رُزّ","cooked-rice"), ("shams","شمس","شَمْس",2,"","sun"), ("amar","قمر","قَمَر",2,"","crescent-moon"), ("samak","سمك","سَمَك",2,"","fish"), ("kalb","كلب","كَلْب",2,"","dog"),
+ ("asad","أسد","أَسَد",2,"","lion"), ("batta","بطة","بَطَّة",2,"","duck"), ("otta","قطة","قُطَّة",2,"","cat"), ("ward","ورد","وَرْد",2,"","rose"), ("namla","نملة","نَمْلَة",2,"","ant"), ("nahla","نحلة","نَحْلَة",2,"","honeybee"),
+ ("bent","بنت","بِنْت",2,"","girl"), ("walad","ولد","وَلَد",2,"","boy"), ("gamal","جمل","جَمَل",2,"جَمَل","camel"), ("erd","قرد","قِرْد",2,"","monkey"), ("alb","قلب","قَلْب",2,"","red-heart"), ("alam","قلم","قَلَم",2,"","pencil"),
+ ("enab","عنب","عِنَب",2,"","grapes"), ("laban","لبن","لَبَن",2,"","glass-of-milk"), ("gazar","جزر","جَزَر",2,"جَزَر","carrot"), ("bahr","بحر","بَحْر",2,"","water-wave"), ("matar","مطر","مَطَر",2,"","cloud-with-rain"), ("garas","جرس","جَرَس",2,"","bell"),
+ ("eish","عيش","عِيش",2,"","flatbread"), ("kora","كرة","كُرَة",2,"كورة","soccer-ball"), ("arnab","أرنب","أَرْنَب",3,"","rabbit"), ("baara","بقرة","بَقَرَة",3,"","cow"), ("toffaha","تفاحة","تُفَّاحَة",3,"","red-apple"), ("negma","نجمة","نَجْمَة",3,"","star"),
+ ("shagara","شجرة","شَجَرَة",3,"","deciduous-tree"), ("saa","ساعة","سَاعَة",3,"","alarm-clock"), ("kharouf","خروف","خَرُوف",3,"","ewe"), ("hosan","حصان","حُصَان",3,"","horse"), ("zarafa","زرافة","زَرَافَة",3,"","giraffe"), ("farasha","فراشة","فَرَاشَة",3,"","butterfly"),
+ ("asfour","عصفور","عُصْفُور",3,"","bird"), ("dofda","ضفدع","ضُفْدَع",3,"","frog"), ("lamoun","ليمون","لَيْمُون",3,"","lemon"), ("battikh","بطيخ","بَطِّيخ",3,"","watermelon"), ("beida","بيضة","بَيْضَة",3,"","egg"), ("gebna","جبنة","جِبْنَة",3,"","cheese-wedge"),
+ ("ketab","كتاب","كِتَاب",3,"","open-book"), ("korsi","كرسي","كُرْسِي",3,"","chair"), ("serir","سرير","سَرِير",3,"","bed"), ("moftah","مفتاح","مُفْتَاح",3,"","key"), ("arabeya","عربية","عَرَبِيَّة",3,"","automobile"), ("tayara","طيارة","طَيَّارَة",3,"","airplane"),
+]
+LETTERS = [  # the easy ones first. id, the letter, its name at school, the same alone, the word it is known by, that word's picture
+ ("alef","أ","الألف","ألف","أرنب","rabbit"), ("beh","ب","الباء","باء","بطة","duck"), ("mim","م","الميم","ميم","موز","banana"), ("dal","د","الدال","دال","ديك","rooster"), ("reh","ر","الراء","راء","ريشة","feather"), ("sin","س","السين","سين","سمك","fish"), ("nun","ن","النون","نون","نملة","ant"),
+ ("lam","ل","اللام","لام","ليمون","lemon"), ("feh","ف","الفاء","فاء","فيل","elephant"), ("kaf","ك","الكاف","كاف","كلب","dog"), ("waw","و","الواو","واو","ورد","rose"), ("teh","ت","التاء","تاء","تفاحة","red-apple"), ("yeh","ي","الياء","ياء","يد","raised-hand"), ("heh","ه","الهاء","هاء","هدية","wrapped-gift"),
+ ("ain","ع","العين","عين","عصفور","bird"), ("hah","ح","الحاء","حاء","حصان","horse"), ("gim","ج","الجيم","جيم","جمل","camel"), ("shin","ش","الشين","شين","شمس","sun"), ("qaf","ق","القاف","قاف","قمر","crescent-moon"), ("zein","ز","الزين","زين","زرافة","giraffe"), ("khah","خ","الخاء","خاء","خروف","ewe"),
+ ("sad","ص","الصاد","صاد","صاروخ","rocket"), ("tah","ط","الطاء","طاء","طيارة","airplane"), ("theh","ث","الثاء","ثاء","ثعلب","fox"), ("zal","ذ","الذال","ذال","ذرة","ear-of-corn"), ("dad","ض","الضاد","ضاد","ضفدع","frog"), ("ghain","غ","الغين","غين","غزالة","deer"), ("zah","ظ","الظاء","ظاء","ظرف","envelope"),
+]
+NUMBERS = "واحد اتنين تلاتة أربعة خمسة ستة سبعة تمانية تسعة عشرة حداشر اتناشر تلتاشر أربعتاشر خمستاشر ستاشر سبعتاشر تمنتاشر تسعتاشر عشرين".split()
+ENGLISH = "A B O C E S T M X D P K L F R N H I J G Y U V W Z Q".split()   # the easy ones first (he said, Dec 24: «حروف انجليزي فقط من غير كلمات»)
+SAY = {  # what she says every time: to anybody, or to a girl (-f) / a boy (-m)
+ "yes": ["هييه! صح كده!","أيوه! برافو!","يا سلام! صح!","الله! صح الصح!","أيوه بقى! هي دي!"],
+ "yes-f": ["برافو عليكي!","شاطرة أوي!","الله عليكي!","إنتي بتقري حلو أوي!","يا سلام عليكي!"], "yes-m": ["برافو عليك!","شاطر أوي!","الله عليك!"],
+ "q-w": ["دي كلمة إيه؟","طب ودي؟ كلمة إيه؟","مكتوب هنا إيه؟"], "q-l": ["ده حرف إيه؟","والحرف ده؟ اسمه إيه؟"], "q-n": ["ده رقم كام؟","والرقم ده؟ يبقى كام؟"], "q-e": ["والحرف الإنجليزي ده؟ اسمه إيه؟","ده حرف إيه بالإنجليزي؟"],
+ "first": ["نبص على أول حرف!"], "letpic": ["الصورة دي بتبدأ بالحرف ده! يبقى حرف إيه؟"], "dots": ["نعدّهم سوا! يبقوا كام؟"], "with": ["نقولها سوا!","يلا نقولها مع بعض!"], "wait": ["على مهلنا، نبص كويس!","ها، يا ترى إيه؟"],
+ "hear": ["ماسمعتش كويس، تاني كده؟","إيه؟ ماسمعتش! كمان مرة؟"], "touch": ["طب نشاور عليها بصباعنا!"], "then": ["حلو أوي كده!","أيوه كده! جميل!"], "ok": ["مش مشكلة خالص!"],
+ "lost": ["يا خسارة! النجمة طارت!","أوبا! النجمة طارت مننا!"], "restart": ["يلا نبدأ من الأول ونجيبها!","يلا من الأول، والمرة دي هنجيبها!"], "redo": ["يلا نبدأ من الأول!"],
+ "half": ["خمسة صح! فاضل خمسة على النجمة!"], "one": ["فاضل واحد بس على النجمة!"], "won": ["عشرة من عشرة! كسبنا النجمة!","هيييه! عشرة صح ورا بعض! النجمة بتاعتنا!"], "ten": ["عشرة من عشرة! إيه الشطارة دي!"],
+ "q-a": ["الحرف الإنجليزي ده بقى؟ يلا!"],   # (for A, E and I: a question with no «إيه» in it. For 2.6 s after her sentence its own words are taken out of what is written, and a child's «إيه» was one of them)
+ "name-q": ["ودي بقى كلمة حلوة أوي! مكتوب إيه؟"], "name-is-f": ["ده اسمك إنتي!"], "name-is-m": ["ده اسمك إنت!"], "find-me-f": ["فين اسمك إنتي؟"], "find-me-m": ["فين اسمك إنت؟"], "name-f": ["أيوه! ده اسمك إنتي!"], "name-m": ["أيوه! ده اسمك إنت!"], 
+ "added-f": ["النجمة نزلت على لوحتِك!"], "added-m": ["النجمة نزلت على لوحتَك!"], "mine-f": ["كسبتي نجمة معايا!"], "mine-m": ["كسبت نجمة معايا!"], "tell-f": ["قولي لبابا إنك كسبتي نجمة، عشان يحطها على اللوحة!"], "tell-m": ["قول لبابا إنك كسبت نجمة، عشان يحطها على اللوحة!"],
+ "end": ["نلعب كمان ولا لعبة تانية؟","نلعبها تاني ولا لعبة غيرها؟"],
+}
+
+def say():
+    b = {"w-" + w[0]: f"دي كلمة {w[4] or w[1]}!" for w in WORDS}; b.update({"fw-" + w[0]: f"فين كلمة {w[4] or w[1]}؟" for w in WORDS})
+    for l in LETTERS: b["l-" + l[0]] = f"ده حرف {l[2]}!"; b["lz-" + l[0]] = f"{l[3]}، زي {l[4]}!"; b["fl-" + l[0]] = f"فين حرف {l[2]}؟"
+    for i, t in enumerate(NUMBERS): b[f"n-{i + 1}"] = f"ده رقم {t}!"; b[f"fn-{i + 1}"] = f"فين رقم {t}؟"
+    for c in ENGLISH: b["e-" + c.lower()] = f"ده حرف الـ {c}!"; b["fe-" + c.lower()] = f"فين حرف الـ {c}؟"
+    for k, v in SAY.items(): b.update({f"rd-{k}-{i + 1}": t for i, t in enumerate(v)})
+    return b
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--say"]: print(json.dumps(say(), ensure_ascii=False, indent=0)); sys.exit()
+    I = json.load(open(sys.argv[1], encoding="utf-8"))["icons"]; out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../app/src/main/assets/read/book.js")
+    pics = {}
+    for k in [w[5] for w in WORDS] + [l[5] for l in LETTERS]: pics.setdefault(k, I[k]["body"])
+    j = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":"))
+    with open(out, "w", encoding="utf-8") as f:
+        f.write("// made by farida/tools/read/make.py: what the reading game shows (game-read.js). The pictures: Fluent Emoji by Microsoft (MIT), read/CREDITS.txt\nwindow.FaridaReadBook = {\n")
+        f.write(" words: [\n  " + ",\n  ".join(j([w[0], w[1], w[2], w[3], w[4] or w[1], w[5]]) for w in WORDS) + "\n ],\n letters: [\n  " + ",\n  ".join(j(list(l)) for l in LETTERS) + "\n ],\n")
+        f.write(" numbers: " + j(NUMBERS) + ",\n english: " + j(ENGLISH) + ",\n say: " + j(SAY) + ",\n pics: {\n  " + ",\n  ".join(j(k) + ":" + j(v) for k, v in pics.items()) + "\n }\n};\n")
+    print(len(WORDS), "words", len(LETTERS), "letters", len(NUMBERS), "numbers", len(ENGLISH), "English letters", len(pics), "pictures", len(say()), "sentences", os.path.getsize(out), "bytes")
