@@ -22,6 +22,9 @@
 //   a mistake        is only: another card's own name said alone and clearly, a finger on the wrong card, «مش عارفة» said twice, the clock. What an ear can't tell apart at all (SAME), a word
 //                    inside a sentence, a noise, a grown-up's order for the house: never. One an ear MAY take for this card's own (MIXED: the pen wrote a true «خ» as «ق»): asked once more;
 //                    heard so twice, nobody can know: no mistake, nothing told, the card is put back and comes again for her FINGER (so does any card her pen couldn't judge)
+//   an answer        is the card's name said as one: alone, in the words an answer is given in («ده حرف الباء»), said again, or as the last of several of its kind («تاء.. لأ، باء»). The same name in
+//                    a sentence about something else («بابا في الشغل» on ف, «اقفل الباب», «الساعة خمسة», «يا ماما!», «ماما استني») is none: a house talks all day, and its words are no reading of a card
+//   under a board    a new star or X from his phone comes up over the game too (board.js, build 102): the game stands still under it (games.js tick, held below), a question's minute too
 //   her face         a right answer: one of her happy moves with the game's sounds; a wrong one or the clock: an «oops» move and the soft sound; never the same move twice running; the star: confetti
 // The judge, the queue and the plan are pure (read_test.js); the card is read/view.js, the things read/book.js (tools/read/make.py), her sentences are kept ones (kept.js: said at once) and her
 // voice from Google says what is missing among them, whatever has the child's name in it, and all of it when her pen is down (then every question is for the finger). One of games.js's games.

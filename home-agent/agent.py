@@ -8693,7 +8693,7 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                  # 22.3: why talks opened (n name, t tap, g gated, o other), open minutes in all   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
                "mut",   # 24.16: her mic closed by his tap (1/0) . taps . minutes it has been closed (build 79)
                "bk",   # build 100: riddles, jokes, facts: told . solved . riddles never told yet . told by Google itself
-               "rdg",   # build 101: the reading game: rounds . stars . lost . right . wrong . not heard well/of them nothing written . by the finger . said by Google's voice
+               "rdg",   # build 103: the reading game: rounds . stars . lost . right . wrong . not heard well/of them nothing written . by the finger . said by Google's voice
                "brd",   # build 100: the stars board: touches . sentences said . of them ready ones . sounds held . ms from the touch to her voice . stars won in the game . polls with no answer
                "vox",   # build 98: whose voice: turns heard . sure . maybe . tricks caught . «أنا مين؟» . told by her eyes . voices she knows . ms there and back (or why not)
                "hid",   # build 97: hide and seek: her counts . «لسه!» . rounds in her old voice . looks at the room . ms of one . rounds she saw where they went . places said for sure . why she couldn't look (cam, dark, mem, err)
@@ -8917,7 +8917,7 @@ def farida_act(cmd, arg=None):
         if a not in farida_apps.IDS: raise ValueError("app: one of " + ", ".join(farida_apps.IDS))
     elif cmd == "game":
         a = str(arg or "")
-        if a not in ("hide", "count", "rps", "read"): raise ValueError("game: hide, count, rps or read")   # (read: build 101, the reading game)
+        if a not in ("hide", "count", "rps", "read"): raise ValueError("game: hide, count, rps or read")   # (read: build 103, the reading game)
     if cmd in ("reload", "restart"):
         farida_ctl(cmd)
     if cmd == "moves_now":

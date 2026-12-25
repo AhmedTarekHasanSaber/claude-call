@@ -61,6 +61,9 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
   measured fix of his open complaints + one new visible thing a night, from the ideas in `farida/GROWTH.md`, logged there with the build number.
   And EVERY DAY NEW SHAPES AND MOVES on her screen for the children (Dec 23, «مهم جدا يوميا تتعلم اشكال و حركات جديده عالشاشه عشان ميزهقوش»): at least 3 new
   drawn moves in every night's build (GROWTH.md «كل ليلة: أشكال جديدة»); the new ones come first the next day, THREE at a time, never all at once.
+- The reading game is played his way (he said Dec 25, AGREEMENTS 24.81): she asks and waits for the answer; ten varied right answers one after another = a star, one mistake = the ten from the start; what
+  was answered right goes to the end of the line, what was missed comes back till it is learnt; NO hints of any kind («اهم حاجه متديهاش hints»); a minute at most a question, with a round clock that
+  empties; all of it on her own face, with her eyes, moves and sounds. A change to it keeps `farida/tests/read_test.js` green, and each rule there pinned by a check that fails without it.
 - Fable is the advisor (he said Dec 23 «use fable as advisor»): before a hard or risky change ships, a read-only agent on Fable reads it and says what is
   wrong or missing; check its points in the code, then do them.
 - Look: what he sends as a reference (the Etisalat video) is for the menu moves and page transitions; the colours
@@ -117,7 +120,8 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - Workflows / subagents only for big builds; read-only and routine agents on Sonnet (or Haiku), few reviewers.
 - The NAS's own Claude jobs run on Sonnet (naming on Haiku), at most 15 turns; text jobs go to the Dynabook's ollama
   when it answers.
-- An all-night or many-hours run paces itself (Dec 25: two workflows of five helpers at full effort ate the 5-hour allowance in two hours, and the night stood still for six): at most two helpers at a time, helpers at a
+- An all-night or many-hours run paces itself (Dec 25: two workflows of five helpers at full effort ate the 5-hour allowance in two hours, and the night stood still for six; the allowance is the ACCOUNT's, his
+  other sessions eat it too, and it ran out a second time that day): at most two helpers at a time, helpers at a
   lower effort where it fits, the core path solo; a reminder set for after the hour the allowance comes back.
 
 ## Rules from the parts (the details are in STATUS.md)

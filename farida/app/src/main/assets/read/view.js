@@ -1,4 +1,4 @@
-// The reading game on her own screen (game-read.js; build 101, on her face since Dec 25: «كل ده علي شاشه فريده الاساسيه مع التفاعل معاها بعنيكي و بحركات»). Her face stays the screen: her eyes at 60 % of
+// The reading game on her own screen (game-read.js; build 103, on her face as he said Dec 25: «كل ده علي شاشه فريده الاساسيه مع التفاعل معاها بعنيكي و بحركات»). Her face stays the screen: her eyes at 60 % of
 // themselves in the middle of the width, the top of their canvas at the top of the screen (so every move of hers is whole there: her moves' canvas #fx goes with her eyes; what rains over the whole
 // screen keeps the whole screen); under them, in the lower middle, the card: one letter, one word or one number, three of them side by side when the finger answers; beside the card a round clock
 // that empties through the question's time («دايره ساعه كده بتنقص فالوقت»); at the bottom ten small marks and the star. Nothing else to read is on the screen, no picture and nothing to count before
