@@ -3216,6 +3216,40 @@
   // «فريدة على التابلت» (Farida 2, Dec 19): her settings live on this phone only and reach the tablet through the NAS: the
   // Gemini key, the voice, the language and the name he likes to be called, as a signed devices command over the home
   // Wi-Fi ONLY (never ntfy, never Tailscale: the key doesn't leave the house); the NAS keeps them for the paired tablet
+  // Dec 25 (he said «اتدرب على صوتي كتير لما بكلم فريدة وخد منه عينات عشان فريدة تتعرف عليا على التابلت … على التليفون انا الوحيد
+  // اللي بكلمك»): his own turns in a call (never while the voice talks: live.js _keep drops those), 1.5-5 s each, at most 8 a call,
+  // kept in RAM only (never localStorage, never a log); after the call, at home on the Wi-Fi only (never Tailscale or ntfy), each goes
+  // to the house as μ-law, which makes it numbers for HIS print and throws the sound away (farida_voice_phone, the tablet thread's side).
+  const VoiceGift = {
+    MAX: 8, MIN_N: 24000, CAP_N: 80000, turns: [],
+    on() { return localStorage.getItem("voiceGift") !== "off" && !(+localStorage.getItem("voiceGiftNo") > Date.now()); },
+    take(chunks) {
+      if (!this.on() || this.turns.length >= this.MAX) return;
+      const n = chunks.reduce((a, c) => a + c.length, 0); if (n < this.MIN_N) return;   // under 1.5 s: too little of him
+      const pcm = new Int16Array(Math.min(n, this.CAP_N)); let o = 0;
+      for (const c of chunks) { if (o >= pcm.length) break; pcm.set(c.subarray(0, pcm.length - o), o); o += Math.min(c.length, pcm.length - o); }
+      this.turns.push(pcm);
+    },
+    ulaw(pcm) {   // G.711 μ-law: half the size, what /farida/voice already reads
+      const u = new Uint8Array(pcm.length);
+      for (let i = 0; i < pcm.length; i++) { let x = pcm[i], sg = x < 0 ? 0x80 : 0; if (x < 0) x = -x; x = Math.min(x, 32635) + 132;
+        let e = 7; for (let m = 0x4000; (x & m) === 0 && e > 0; m >>= 1) e--; u[i] = ~(sg | (e << 4) | ((x >> (e + 3)) & 0x0f)) & 0xff; }
+      let bin = ""; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+      return btoa(bin);
+    },
+    async flush(callId) {
+      const turns = this.turns; this.turns = [];
+      if (!turns.length || !this.on()) return;
+      const b = Lan.base(); if (!b || /^https?:\/\/100\./.test(b) || !(await FaridaTab.home())) return;   // home Wi-Fi only: away, the turns are dropped
+      let got = 0;
+      for (let i = 0; i < turns.length; i++) {
+        try { const r = await FaridaTab.lan({ op: "farida_voice_phone", ulaw: this.ulaw(turns[i]), talk: String(callId || "").slice(0, 40), turn: String(i) }); got += r && r.ok !== false ? 1 : 0; }
+        catch (e) { localStorage.setItem("voiceGiftNo", String(Date.now() + 6 * 3600e3)); break; }   // the house can't take it now (or doesn't know it yet): again in 6 h
+      }
+      localStorage.setItem("voiceGiftN", String((+localStorage.getItem("voiceGiftN") || 0) + got));   // a count only
+    }
+  };
+  window.__VoiceGift = VoiceGift;   // (for the tests)
   const FaridaTab = {
     OFF: "مش لاقي الـ NAS دلوقتي. هبعت إعدادات فريدة لوحدي أول ما ألاقيه",
     call() { return (localStorage.getItem("faridaCall") || "").trim(); },
@@ -5271,6 +5305,7 @@
       state = "ended";
       stopRingback();
       shareTranscript();
+      VoiceGift.flush(q.id).catch(() => {});
       clearInterval(timerH); clearTimeout(ringH); clearTimeout(maxH); clearTimeout(endH); clearTimeout(idleH);
       if (live) { const l2 = live; live = null; l2.stop(); }
       if (pre) { pre.live.stop(); pre = null; }
@@ -5409,7 +5444,7 @@
             if (!resume) { const l = live; setTimeout(() => { if (!greeted && l === live && !muted) { greeted = true; l.setMuted(false); } }, 15000); }   // never stay deaf if the hello never comes
             if (resume) toast("الاتصال رجع ✓");
           },
-          onUtterance: (chunks, start) => betterWords(chunks, start),
+          onUtterance: (chunks, start) => { betterWords(chunks, start); VoiceGift.take(chunks); },
           onText: (role, t) => {
             if (echoMute) { if (role === "ai") return; echoMute = false; clearTimeout(echoH); if (live) live.silenced = false; }   // he spoke: Claude may answer again
             // the ringback stops on its sound (onLevel), not on its words: the words can come seconds before the sound
