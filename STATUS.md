@@ -155,6 +155,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   from Android's per-app network cuts, `tv photodiag` + `_photos_tv_check` when the TV stops reading),
   `photos_watch_tick` (every 2 min) heals a silent screensaver in steps and logs why (Claude TV 17 sends its reasons, Dec 23);
   root cause of the silent screensaver: the shared "nas" key rewritten by clips / live (:8979); Claude TV 18 has its own `photo_nas`;
+  the album list has no 8000 cut (Dec 25); `_photos_coverage` logs hourly which folders the TV has shown from (`/data/photos_shown.json`);
   The 0 key on the remote hides the photo for good in one press, the screensaver stays (Claude TV 16, `/photos/hide/<id>` → `/data/photos_hidden.json`), `_photos_tv_assert` gated on the installed Claude
   TV versionCode ≥ 10 (the build that carries PhotoDream). Fallback if a TV ignores a third-party daydream: `tv photos`
   launches PhotoActivity full-screen (`tv nophotos` dismisses it). The remote browses the photos while the screensaver is

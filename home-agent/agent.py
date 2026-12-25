@@ -1002,8 +1002,12 @@ def serve_clips(outside=False):
                     return self._send(200 if ok else 400, {"ok": True} if ok else {"error": "bad id"})
                 if p.startswith("/photos/img/"):   # one downscaled photo, cached on NVMe
                     _photos_tv["seen_at"] = time.time()   # the TV is getting photos (the watch below counts on it)
-                    img = _photos_img(urllib.parse.unquote(p[len("/photos/img/"):]))
-                    if img: return self._send(200, img, "image/jpeg", cache="public, max-age=86400")
+                    pid = urllib.parse.unquote(p[len("/photos/img/"):])
+                    img = _photos_img(pid)
+                    if img:
+                        try: _photos_note_shown(pid)
+                        except Exception: pass
+                        return self._send(200, img, "image/jpeg", cache="public, max-age=86400")
                     return self._send(404, {"error": "no photo"})
             if not self.path.startswith("/cc/"):
                 return self._send(404, {"error": "no"}) if outside else super().do_GET()
@@ -8542,22 +8546,30 @@ def _photos_folder(rel):
 def _photos_scan():
     """Build the id→path manifest from a bounded, read-only `find` over ssh nas (no image reads, so it is cheap and the
     HDDs don't wake). Skips the recycle bin and @eaDir thumbnails."""
+    # Dec 25 he said «في فولدرات مجيبتش منها ولا صوره»: the list was cut at 8000 (the find was cut there; the album read exactly
+    # 8000), so every folder past the cut never came. No cut now (a safety bound only), and the pictures the TV can't
+    # show yet (HEIC / HEIF from phones, GIF, BMP, TIFF) are counted per folder so a folder with none is named.
     find = ("find " + shlex.quote(PHOTOS_DIR) + " -type f "
-            r"\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) "
-            "-not -path '*/#recycle/*' -not -path '*/@eaDir/*' 2>/dev/null | head -8000")
+            r"\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' "
+            r"-o -iname '*.heic' -o -iname '*.heif' -o -iname '*.gif' -o -iname '*.bmp' -o -iname '*.tif' -o -iname '*.tiff' \) "
+            "-not -path '*/#recycle/*' -not -path '*/@eaDir/*' 2>/dev/null | head -" + str(PHOTOS_MAX))
     try:
         out = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", find],
-                             capture_output=True, text=True, timeout=120).stdout
+                             capture_output=True, text=True, timeout=300).stdout
     except Exception as e:
         try: cam_log("photos scan failed: " + str(e)[:120])
         except Exception: pass
         return
-    items, by_id = [], {}
+    items, by_id, folders = [], {}, {}
     for line in out.splitlines():
         p = line.strip()
         if not p.startswith(PHOTOS_DIR): continue
         rel = p[len(PHOTOS_DIR):].lstrip("/")
         if not rel: continue
+        fd = folders.setdefault(os.path.dirname(rel), {"ok": 0, "other": 0})
+        if os.path.splitext(rel)[1].lower() not in PHOTOS_SHOWABLE:
+            fd["other"] += 1; continue   # HEIC & co: this ffmpeg can't decode them yet, counted, not offered
+        fd["ok"] += 1
         pid = hashlib.sha1(rel.encode("utf-8")).hexdigest()[:16]
         by_id[pid] = p
         if pid in _photos_bad: continue   # ffmpeg couldn't decode it before: keep it out of the TV's list
@@ -8566,9 +8578,53 @@ def _photos_scan():
     items.sort(key=lambda x: x["id"])
     ver = hashlib.sha1("".join(x["id"] for x in items).encode()).hexdigest()[:12]
     with _photos_lock:
-        _photos.update(items=items, by_id=by_id, v=ver, at=time.time())
-    try: cam_log(f"photos: {len(items)} in the album (v={ver})")
+        _photos.update(items=items, by_id=by_id, v=ver, at=time.time(), folders=folders)
+    none = sorted(f for f, c in folders.items() if not c["ok"])
+    other = sum(c["other"] for c in folders.values())
+    try:
+        cam_log(f"photos: {len(items)} in the album from {len(folders)} folders (v={ver})"
+                + (f"; {other} pictures the TV can't show yet (HEIC / GIF / TIFF…)" if other else "")
+                + (f"; {len(none)} folders with none it can show: " + ", ".join(x or "(top)" for x in none[:8]) if none else "")
+                + (" · CUT at the safety bound" if len(out.splitlines()) >= PHOTOS_MAX else ""))
     except Exception: pass
+
+PHOTOS_MAX = 200000   # a safety bound only (the old 8000 cut whole folders out)
+PHOTOS_SHOWABLE = {".jpg", ".jpeg", ".png", ".webp"}
+PHOTOS_SHOWN = "/data/photos_shown.json"   # which folders the TV has shown a photo from, this round (written hourly at most)
+_photos_shown = {"since": 0.0, "folders": {}, "dirty": False}
+
+def _photos_shown_load():
+    try: _photos_shown.update(json.load(open(PHOTOS_SHOWN)), dirty=False)
+    except (OSError, ValueError): pass
+
+def _photos_note_shown(pid):
+    """A photo the TV took: count its folder (he asked Dec 25 to make sure every folder gets shown)."""
+    with _photos_lock:
+        src = _photos["by_id"].get(pid)
+    if not src: return
+    f = os.path.dirname(src[len(PHOTOS_DIR):].lstrip("/"))
+    if not _photos_shown["since"]: _photos_shown["since"] = time.time()
+    fs = _photos_shown["folders"]
+    fs[f] = fs.get(f, 0) + 1
+    _photos_shown["dirty"] = True
+
+def _photos_coverage():
+    """How many of the album's showable folders the TV has shown from this round; a full round starts a new one."""
+    with _photos_lock:
+        folders = {f for f, c in (_photos.get("folders") or {}).items() if c["ok"]}
+    if not folders: return None
+    shown = folders & set(_photos_shown["folders"])
+    left = sorted(folders - shown)
+    r = {"shown": len(shown), "of": len(folders), "left": left[:8], "since": _photos_shown["since"]}
+    if not left:
+        _photos_shown.update(since=time.time(), folders={}, dirty=True)   # every folder came: a new round
+    if _photos_shown["dirty"]:
+        try: json.dump({"since": _photos_shown["since"], "folders": _photos_shown["folders"]}, open(PHOTOS_SHOWN, "w"))
+        except OSError: pass
+        _photos_shown["dirty"] = False
+    return r
+
+_photos_shown_load()
 
 _photos_tv = {"read_at": 0.0, "ip": "", "ver": 0, "need_base": True, "started": time.time(), "checked": 0.0}   # need_base: push the album base again after each NAS start
 
@@ -13167,6 +13223,11 @@ def photos_loop():
                 got = _photos_img(first)
                 cam_log(f"photos: sample downscale {('ok ' + str(len(got) // 1024) + ' KB') if got else 'FAILED'} · {n} photos")
                 if got: warmed = v
+            c = _photos_coverage()
+            if c and c["shown"] < c["of"]:
+                cam_log(f"photos: the TV has shown from {c['shown']} of {c['of']} folders this round"
+                        + (" · not yet: " + ", ".join(x or "(top)" for x in c["left"]) if c["left"] else ""))
+            elif c: cam_log(f"photos: every one of the {c['of']} folders has been shown: a new round starts")
         except Exception: pass
         with _photos_lock:
             empty = 0 if _photos["items"] else empty + 1

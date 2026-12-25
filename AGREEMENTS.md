@@ -750,6 +750,12 @@ Rules for whoever changes this project (a person or Claude):
     one that answers; the watch's step 1 pushes the album address again (`tv photoset` + `tv dreamnow`).
     PREVENT: nothing outside the screensaver may write `photo_nas`; the album stays on FACE_PORT 8973. Test
     `test_screensaver_has_its_own_album_address`.
+  - Every folder comes (he said Dec 25 «في فولدرات مجيبتش منها ولا صوره … اتأكد انك بتعرض صور من كل الملفات»): the NAS's
+    list was cut at the first 8000 files the find met (the album read 7888 = 8000 minus the bad / hidden), so the
+    folders after the cut never came. ✓ How: no cut (a safety bound of 200 000), HEIC / GIF / TIFF counted per folder
+    and named in the log when a folder has nothing the TV can show; the NAS counts which folders the TV took a photo
+    from and logs hourly «shown from N of M folders · not yet: …», a full round starts a new one. PREVENT: never a
+    `head` cut on the album list; test `test_every_folder_comes_and_none_is_cut`.
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:

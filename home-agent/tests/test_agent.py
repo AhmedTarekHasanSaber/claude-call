@@ -2810,6 +2810,26 @@ class PhotosScreensaver(Base):
             agent._photos_tv_read("10.0.0.9", "/photos/list.json?tv=17&fail=0&why=java.net.ConnectException%3A+EPERM&net=1")
         self.assertIn("why it couldn't: java.net.ConnectException: EPERM", logs[0]); self.assertIn("network object", logs[0])
 
+    def test_every_folder_comes_and_none_is_cut(self):
+        # Dec 25 «في فولدرات مجيبتش منها ولا صوره»: the list was cut at 8000 so whole folders never came. No cut now,
+        # HEIC & co are counted (not offered), and the folders the TV hasn't shown from yet are named.
+        src = open(agent.__file__, encoding="utf-8").read()
+        self.assertNotIn("head -8000", src); self.assertGreaterEqual(agent.PHOTOS_MAX, 100000)
+        agent.PHOTOS_SHOWN = os.path.join(self.d, "shown.json"); agent._photos_shown.update(since=0.0, folders={}, dirty=False)
+        logs = []
+        with mock.patch.object(agent, "cam_log", logs.append):
+            self._scan("\n".join([f"/vol/Photos/A/{i}.jpg" for i in range(9000)] + ["/vol/Photos/B/1.jpg", "/vol/Photos/C/1.HEIC"]))
+        ids = [p["id"] for p in agent._photos_list_json()["photos"]]
+        self.assertEqual(len(ids), 9001)                                  # nothing past 8000 is dropped
+        self.assertIn("1 pictures the TV can't show yet", logs[-1]); self.assertIn("C", logs[-1].split("folders with none")[1])
+        b = [x for x in ids if agent._photos["by_id"][x].endswith("B/1.jpg")][0]
+        agent._photos_note_shown(ids[0])
+        c = agent._photos_coverage(); self.assertEqual((c["shown"], c["of"]), (1, 2)); self.assertEqual(c["left"], ["B"])
+        agent._photos_note_shown(b)
+        c = agent._photos_coverage(); self.assertEqual(c["left"], [])
+        self.assertEqual(agent._photos_shown["folders"], {})               # a full round: a new one starts
+        self.assertTrue(os.path.exists(agent.PHOTOS_SHOWN))
+
     def test_downscale_writes_one_frame(self):
         # Dec 20: a JPEG with a second frame inside made ffmpeg's image2 fail («Cannot write more than one file») and a
         # good photo was dropped as bad. One frame only.
