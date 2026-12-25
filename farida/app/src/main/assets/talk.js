@@ -802,7 +802,7 @@
   function herTurnDone(live) {
     const d = live.done || {}, u = S.cur; if (d.spoke) S.lastAct = S.herDoneAt = Date.now();
     if (S.gated) return gateTurnDone(live);
-    const said = S.aiTurn; S.aiTurn = ""; if (said.trim()) S.herLast = said.trim(); if (d.spoke) tl("done");
+    const said = S.aiTurn; S.aiTurn = ""; if (said.trim()) { S.herLast = said.trim(); S.herSeq = (S.herSeq || 0) + 1; S.hers = (S.hers || []).concat({ n: S.herSeq, t: S.herLast }).slice(-4); } if (d.spoke) tl("done");   // (hers: her last answers, counted: did she say the line that asks for his voice? voxHeard())
     if (S.held.length || hisNow(live)) {   // not heard yet: he is still in his turn
       if (d.spoke) live.doneSoon = true; else if (u && u.askN && !d.tool && !d.skip) u.mute = u.askN;
       return;
@@ -1199,26 +1199,32 @@
   if (window.FaridaVoices) { FaridaVoices.post = nasPost; FaridaVoices.mark = (m) => tl(m); FaridaVoices.call = () => (S.conf && S.conf.call) || ""; }
   const ordered = (t) => { if (WANTS.test(bare(t))) return true; try { return !!(window.FaridaSure && FaridaSure.house && FaridaSure.house(nameRight(t))); } catch (e) { return false; } };
   const PLAYS = /(?:^| )\S*(?:لعب|فزور|حدوت|حكاي|غني|اغني|ارسم|استغماي|نكت|احزر|سباق|مسابق)\S*(?: |$)/;   // (he asks for a game, a song, a drawing: that comes, and no lesson is offered on top of it)
-  // Dec 25 (the review of build 101: the line that asks for his voice never reached her, and the lesson had begun all the same). She asks in three steps (voices.js offer()): at a turn's end
+  // Dec 25 (the review of build 104: the line that asks for his voice never reached her, and the lesson had begun all the same). She asks in three steps (voices.js offer()): at a turn's end
   //   he is found to be one to ask; her line goes with the put of his NEXT turn, last of all that may go before his words (beside()), and counts as said only when she answers that very put
   //   (voxTold()); what he says then begins the lesson, or drops it without a word. When she may: in a talk HE opened (her name, a tap: never her own hello, her stars, a song), never on an
   //   order or what follows one up («وطيه شوية كمان»), a game, a song, a goodbye, away from home, at night, silent, or when what he said hurts
   const hurts = (t) => !!(window.FaridaPals && FaridaPals.calm && FaridaPals.calm(t));
-  const offerOk = (u, his) => (S.openWhy === "her name" || S.openWhy === "tap") && !playing() && !singing() && !placeAway() && !night() && !S.heBye && !(window.Shush && Shush.silent) && !PLAYS.test(plain(his)) && !LESSON_END.test(plain(his)) && !hurts(his) && !ordered(his) && !plainAsk(u, his);   // (the rules of his words last: they cost, and run only when there is somebody to ask)
-  const REFUSES = /^(?:(?:يا|فريده|طب|طيب|بس|يعني) )*لا+ء?(?: (?:لا+ء?|شكرا|يا|فريده|خلاص|بقي|كده))*$|(?:^| )(?:مش عا[يو]ز\S*|مش دلوقتي|بعدين|مش وقته|مش قادر\S*|مش حاب\S*)(?: |$)/;   // a bare «لا», «مش عايزة», «بعدين», «مش دلوقتي»: not a word more about it («لا أنا بحب المكرونة» is an answer)
-  const voiceNeeds = (t, u) => { try { return ((FaridaVoices.lesson() || FaridaVoices.awaits(u)) && !gameOn()) || !!FaridaVoices.asked(nameRight(t), { game: gameOn() }); } catch (e) { return false; } };   // (awaits: she has asked for his voice, and this is his answer)
+  // the second review (Dec 25): «خليه على عشرين» / «كمان شوية» after an order are orders that no rule of hers knows: for a minute after anything he had her do, she asks for no voice, and what he
+  //   says is no answer to her asking. And did she really SAY the line? Only her own words say so (voxHeard): Google answered «ماشي يا قمر», and his next sentence began a lesson nobody announced
+  const afterOrder = () => Date.now() - (S.orderAt || 0) < 60000;
+  const voxHeard = () => { const p = VX().S.reply, a = p && p.u, n = a && a.voxSeq != null ? a.voxSeq : 1e9, her = " " + plain((S.aiTurn || "") + " " + (S.hers || []).filter((x) => x.n > n).map((x) => x.t).join(" ")) + " "; if (!her.trim()) return false;
+    if ((/صوت/.test(her) && /حفو?ظ/.test(her)) || / قولي? ورايا /.test(her)) return true; const w = words(plain((/«([^»]+)»/.exec((p && p.note) || "") || [])[1] || "")); for (let i = 0; i + 2 < w.length; i++) if (her.includes(" " + w[i] + " " + w[i + 1] + " " + w[i + 2] + " ")) return true; return false; };   // (she spoke of keeping his voice, or of the game, or said three words in a row of the «…» she was to say)
+  const offerOk = (u, his) => (S.openWhy === "her name" || S.openWhy === "tap") && !afterOrder() && !playing() && !singing() && !placeAway() && !night() && !S.heBye && !(window.Shush && Shush.silent) && !PLAYS.test(plain(his)) && !LESSON_END.test(plain(his)) && !hurts(his) && !ordered(his) && !plainAsk(u, his);   // (the rules of his words last: they cost, and run only when there is somebody to ask)
+  const REFUSES = /^(?:(?:يا|فريده|طب|طيب|بس|يعني) )*(?:لا+[ءه]?|بلاش|تؤ(?: تؤ)*)(?: (?:لا+[ءه]?|بلاش|شكرا|يا|فريده|خلاص|بقي|كده))*$|(?:^| )(?:مش عا[يو]ز\S*|مش دلوقتي|بعدين|مش وقته|مش قادر\S*|مش حاب\S*|بلاش|مش ه(?:قول|تكلم|اتكلم|عمل|لعب|رد)\S*)(?: |$)/;   // a bare «لا» / «لأه» / «تؤ», «بلاش», «مش عايزة», «مش هقول», «بعدين», «مش دلوقتي»: not a word more about it («لا أنا بحب المكرونة» is an answer)
+  const voiceNeeds = (t, u) => { try { return ((FaridaVoices.lesson() || FaridaVoices.awaits(u)) && !gameOn() && !WANTS.test(bare(t))) || !!FaridaVoices.asked(nameRight(t), { game: gameOn() }); } catch (e) { return false; } };   // (awaits: she has asked for his voice, and this is his answer)
   /** his final words: does he say he is somebody else, or ask her who he is? → true: they wait for the voice that is on its way (a second at most). u.voice = what she answers with, word for word ("" = as always), u.voxNote = what goes before his words in a lesson */
   function voiceAsk(u, his) {
-    const V = VX(), live = S.live; if (!V || u.own || u.voiceOf === his) return false; let q = null, les = false, rep = false;
+    const V = VX(), live = S.live; if (!V || u.own || u.voiceOf === his) return false; let q = null, les = false, rep = false; if (WANTS.test(bare(his))) S.orderAt = Date.now();
     try {
       q = V.asked(nameRight(his), { game: gameOn() }); V.words(u, words(his).length, q); les = !q && V.lesson(); if (q && (q.who || q.pend || q.again) && ordered(his)) q = null;   // («أنا بابا، افتحي النور»: what he wants done comes first, whoever he is)
       const p = plain(his), hurt = hurts(his), order = () => ordered(his) || !!plainAsk(u, his), asks = LESSON_ASK.test(p + " " + (/[؟?]\s*$/.test(his) ? "؟" : "")); if (hurt) V.spare();   // (Dec 25: what follows an order up is an order, in his own lesson too; an upset child is asked for nothing in this talk)
       if (les && (gameOn() || LESSON_END.test(p) || hurt || (V.S.les.own && REFUSES.test(p)) || order())) { V.endLesson(); les = false; } else if (les && asks) les = false;   // (in a lesson an order of his is an order still, and what hurts him comes before it)
-      rep = !les && V.awaits(u); if (rep && (q || gameOn() || PLAYS.test(p) || LESSON_END.test(p) || S.heBye || asks || REFUSES.test(p) || order())) { V.reply(u, true); rep = false; }   // (she had asked for his voice, and this is no answer to it: dropped, and he is answered as always)
+      rep = !les && V.awaits(u); if (rep && !voxHeard()) { V.unheard(); rep = false; }   // (her answer never said the line: he was asked nothing, and this is no answer)
+      if (rep && (q || gameOn() || PLAYS.test(p) || LESSON_END.test(p) || S.heBye || asks || REFUSES.test(p) || afterOrder() || order())) { V.reply(u, true); rep = false; }   // (she had asked for his voice, and this is no answer to it: dropped, and he is answered as always)
     } catch (e) { log("voices: " + e.message); }
     if (q || les || rep) { const ms = V.wait(u); if (ms > 0) { V.then(u, ms, () => { if (S.live === live && S.cur === u && !S.turn) ask(u); }); return true; } }
     u.voiceOf = his; u.voice = u.voxNote = ""; try { let x = q ? V.line(u, q) : les ? V.teach(u) : rep ? V.reply(u) : ""; if (!x && q && q.who && q.who.length && !gameOn() && V.lesson()) x = V.teach(u);
-      if (!x && !q && !les && !rep && V.may() && offerOk(u, his)) V.offer(u);   // build 101: is he one to ask for his voice? Nothing is said now (step 0)
+      if (!x && !q && !les && !rep && V.may() && offerOk(u, his)) V.offer(u);   // build 104: is he one to ask for his voice? Nothing is said now (step 0)
       if (x && x.note) { u.voxNote = x.note; u.voxAsk = (/«([^»]+)»/.exec(x.note) || [])[1] || ""; } else u.voice = x || ""; } catch (e) { log("voices: " + e.message); }
     if (u.voice && u.trick && !u.tricked) { u.tricked = true; tl("trick"); try { Face.set("joy", 2600); Face.bounce(); } catch (e) {} moveNow({ style: "m:trick", names: ["detective"] }, "trick"); } return false;
   }
@@ -1347,7 +1353,8 @@
     if (S.toSing && his) { S.toSing = null; tl("no-sing"); }   // (she was about to sing, and he said something else or more: his words come first)
     if (u.here && !u.asked) { u.at1 = 0; u.spoke = false; }   // (she had said «أيوه؟», and there was more in it)
     if (u.asked) { S.fixes = (S.fixes || 0) + 1; tl("fix"); } u.asked = txt; u.tailN = 0; if (his) S.asks = (S.asks || []).concat(his).slice(-6); u.askN = (u.askN || 0) + 1; u.askAt = Date.now();
-    if (his && !u.voice && !u.own && VX()) try { const x = FaridaVoices.note(u); if (x) know(x, "ear"); } catch (e) { log("voices: " + e.message); }   // build 98: somebody she doesn't see, by his voice
+    if (his && !u.voice && !u.own && VX()) try { const x = FaridaVoices.note(u); if (x) know(x, "ear"); } catch (e) { log("voices: " + e.message); }
+    if (VX() && !u.own) try { const y = FaridaVoices.owed(() => !!(u.voice || u.voxNote || gameOn() || afterOrder() || (his && ordered(his)))); if (y) know(y, "vox"); } catch (e) { log("voices: " + e.message); }   // (a lesson she asked for ended without his voice: her voice must know it)   // build 98: somebody she doesn't see, by his voice
     if (WHO_HERE.test(plain(txt)) && !u.voice) know(eyesNote(window.Faces ? Faces.context() : ""), "here");
     const nt = takeNotes(), over = !!(live.asked || live.busy || live.old); S.held = []; live.doneSoon = false; goOn(live, true);
     live.asked = true; S.msgs0 = live.msgs || 0; if (!soon) { S.waitAt = Date.now(); if (!S.waitReal) S.waitReal = S.waitAt; } tl(soon ? "soon" : "ask");
@@ -3163,7 +3170,7 @@
     const mine = c && tabletAsk(c); return mine && mine !== "cartoon" ? "" : c;
   }
   /** sent when her answer begins to be heard (he had the time to go on: «شغلي التلفزيون… على قناة سي بي سي»، «لا خلاص»), a second and a half after his words at the latest */
-  function houseSoon(u) { albumDo(u); if (!(u.toHouse && !u.house) && !(u.toLoud && !u.loud) && !(u.toApp && !u.app) && !(u.toSum && !u.sum) && !(u.toAlbum && !u.album)) return; clearTimeout(u.houseT); u.houseT = setTimeout(() => { if (S.live && S.state === "open") houseDo(u); }, 1500); }
+  function houseSoon(u) { albumDo(u); if (u.toHouse || u.toLoud || u.toApp || u.toSum || u.toAlbum) S.orderAt = Date.now(); if (!(u.toHouse && !u.house) && !(u.toLoud && !u.loud) && !(u.toApp && !u.app) && !(u.toSum && !u.sum) && !(u.toAlbum && !u.album)) return; clearTimeout(u.houseT); u.houseT = setTimeout(() => { if (S.live && S.state === "open") houseDo(u); }, 1500); }
   function houseDo(u) {
     if (u.toLoud && !u.loud && u.toHouseOk && S.cur === u && !S.turn) { u.loud = loudNow(u.toLoud) || "-"; S.louder = u.loud; try { if (u.nap) localStorage.setItem(NAP_KEY, String(Date.now())); else localStorage.removeItem(NAP_KEY); } catch (e) {} tl("loud"); log("her loudness: " + u.loud); }
     if (u.toApp && !u.app && u.toHouseOk && S.cur === u && !S.turn) { u.app = u.toApp.id; tl("app"); log("an app of the tablet: " + u.app); FaridaApps.go(u.toApp, "voice"); }
@@ -3207,14 +3214,14 @@
     const hw = window.FaridaHow && !S.gated ? FaridaHow.line(nameRight(txt)) : null; if (hw) { if (u.how !== hw.k) { u.how = hw.k; tl("how-" + hw.k); } u.howShow = !!hw.show; howShow(u); u.exact = hw.say; return exactly(u.exact) + "\n\n"; }   // build 99: how her stars board is used, and how many are on it
     const l = lookAsked(u, txt), asked = l && !/^\(وشك حاسس/.test(l), P = window.FaridaPals; return asked ? l : newsLine(u, txt) || sureLine(txt) || (P && P.line(txt)) || l || voxLine(u, txt);   // (a child she is chatting with: pals.js; last of all: she asks for his voice)
   }
-  /** build 101 (Dec 25, the review): the line that asks for his voice, when nothing else of hers goes before his words: an order, an app, a song, a game, a drawing, her stars always win.
+  /** build 104 (Dec 25, the review): the line that asks for his voice, when nothing else of hers goes before his words: an order, an app, a song, a game, a drawing, her stars always win.
    *  beside() runs for every put of a turn: `u.offer` says whether the LAST one carried it. It is said only once she answers that put with his final words (voxTold) */
   function voxLine(u, txt) {
     const V = VX(); if (!V || u.own || S.gated || words(txt).length < 2) return ""; let x = null; try { x = V.asking(u); } catch (e) { log("voices: " + e.message); }
-    if (!x || !offerOk(u, txt)) return ""; u.offer = x.id; return x.note + "\n\n";
+    if (!x || !offerOk(u, txt)) return ""; u.offer = x.id; u.voxSeq = S.herSeq || 0; return x.note + "\n\n";   // (voxSeq: her answers before this put. Only what she says after it can have said the line, voxHeard())
   }
   /** … he hears it now; or he went on, and what she answers doesn't carry it any more: then it was never said */
-  function voxTold(u) { const V = VX(); if (!V) return; try { if (u.offer) V.offered(u.offer, u); else V.unsaid(u); } catch (e) { log("voices: " + e.message); } }
+  function voxTold(u) { const V = VX(); if (!V) return; try { if (u.offer) V.offered(u.offer, u); else V.unsaid(u); } catch (e) { log("voices: " + e.message); } }   // (his words over her voice are a new turn: they never come here for the turn that asked, engine_test «an order over her voice»)
   /** build 86 (Dec 23: «اتعلمت حاجات جديدة…» in the middle of an order at 15:52, and to a child at 22:53): what is new in her is told with her answer to a plain hello of a
    *  grown-up («إزيك يا فريدة»، «صباح الخير»), one line of it, once; the gift on her screen shows all of it. (What else waited for her name goes first) */
   const HI = / (?:ازيك|ازايك|اخبارك|عامله ايه|صباح (?:الخير|النور|الفل|الورد)|مساء (?:الخير|النور|الفل|الورد)|السلام عليكم|سلام عليكم|اهلا|اهلين|هاي|هالو|وحشتيني|وحشتينا) /, HIW = /^(?:و?(?:يا|فريده|ازيك|ازايك|اخبارك|عامله|ايه|صباح|مساء|الخير|النور|الفل|الورد|السلام|سلام|عليكم|اهلا|اهلين|بيكي|هاي|هالو|وحشتيني|وحشتينا|اوي|قوي|انتي|انت|النهارده|يومك|دلوقتي|حبيبتي|قلبي|قمر|جميله|حلوه|بقي|كده|طيب|طب))$/;
@@ -3411,13 +3418,13 @@
       const id = uuid(), said = S.ownerSaid.trim().replace(/\s+/g, " ");
       try { await nasPost("farida/cmd", { id: id, text: c, said: said }, 15000); }
       catch (e) { return fv.nasError(e); }
-      S.sentCmds.push(c); S.ownerSaid = ""; S.pending[id] = Date.now(); poll();
+      S.sentCmds.push(c); S.orderAt = Date.now(); S.ownerSaid = ""; S.pending[id] = Date.now(); poll();
       return "اتبعت للبيت، ولسه هينفّذه ويرد. قولي «بعته» ومعاها الطلب في كلمتين بس (لو لسه ماقلتيهاش)، وماتقوليش إنه اتعمل ولا تسأليه حاجة تانية.";
     }
     if (fc.name === "desk") {
       const d = fv.deskArgs(a);
       if (d.say) return d.say;
-      S.sentCmds.push(d.note);
+      S.sentCmds.push(d.note); S.orderAt = Date.now();
       S.pending.desk = Date.now();   // the talk stays open while it moves
       try { return fv.deskResult(await nasDevices({ op: "act", what: "desk", args: d.args })); }
       catch (e) { return fv.deskError(e); }
@@ -3430,7 +3437,7 @@
       }
       const r = fv.netPick(fv.netList(S.devs || [], null, false), a, { now: new Date(), loc: "ar-EG" });
       if (r.say) return r.say;
-      S.sentCmds.push(r.note);
+      S.sentCmds.push(r.note); S.orderAt = Date.now();
       try {
         const b = await nasDevices(r.cmd);
         if (/^✓/.test(b.result || "")) (S.devs || []).forEach((x) => { if (x.mac === r.cmd.mac) { if (r.cmd.what === "pause") x.paused = r.min ? Date.now() / 1000 + r.min * 60 : 0; else if (r.cmd.what === "resume") delete x.paused; } });

@@ -532,8 +532,8 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
       Face.react('knock'); await new Promise((r) => setTimeout(r, 400)); return { a, b, c: Face.expression, n: Face.counts }; });
     check(['love', 'pleased', 'shy'].includes(tc.a) && tc.b === 'giggle' && tc.c === 'squint' && tc.n.head === 1 && tc.n.tickle === 1 && tc.n.knock === 1, '9: head / tickle / knock: ' + JSON.stringify(tc));
     // Dec 25 (the voices' review): a named face keeps what its last compared look scored for its name (`sc`) beside its best under that name (`top`): voices.js trusts a face for a voice by both
-    const nt = await p9.evaluate(() => { const t = Date.now() + 60000, f = () => [Object.assign(box(200), { emb: faceOf(31) })]; Faces.process(f(), t); Faces.process(f(), t + 400); return Faces.S.tracks.map((x) => [!!x.pid, x.sc, x.top]); });
-    check(nt.length === 1 && nt[0][0] && typeof nt[0][1] === 'number' && nt[0][1] >= .42 && nt[0][2] >= nt[0][1], '9: a named face keeps its last look\'s score and its best under this name: ' + JSON.stringify(nt));
+    const nt = await p9.evaluate(() => { const t = Date.now() + 60000, f = () => [Object.assign(box(200), { emb: faceOf(31) })]; Faces.process(f(), t); Faces.process(f(), t + 400); return Faces.S.tracks.map((x) => [!!x.pid, x.sc, x.top, x.best, typeof x.shot]); });
+    check(nt.length === 1 && nt[0][0] && typeof nt[0][1] === 'number' && nt[0][1] >= .42 && nt[0][2] >= nt[0][1] && nt[0][3] >= nt[0][1] && nt[0][4] === 'number', '9: a named face keeps its last look\'s score and its best under this name: ' + JSON.stringify(nt));
     fails.push(...e9); await p9.close();
   }
 

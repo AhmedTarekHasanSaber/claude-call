@@ -517,7 +517,7 @@
     }
   }
   function identify(t, emb, now) {
-    t.embAt = now; S.embeds++; const was0 = t.pid;
+    t.embAt = now; t.shot = S.shotAt || now; S.embeds++; const was0 = t.pid;   // (shot: when the picture it was compared from was taken: voices.js, a lesson's turn)
     if (t.clear) { t.embs.push(emb); if (t.embs.length > 6) t.embs.shift(); }
     // Dec 22: a face nobody she knows: its picture and icon taken now, while it is here (a passer-by is kept when gone)
     if (t.clear && !t.pid && !t.snapped && !t.shot && t.embs.length >= 2 && (t.top || -1) < .3) { t.shot = { img: picOf(t), icon: iconOf(t) }; }
@@ -930,14 +930,14 @@
       const gap = held() ? talking() ? 8000 : 1500 : night() ? 2000 : !motion ? 1000 : 333;
       if (now - S.lastCheck < gap) return;
     } else if (now - S.lastCheck < 333) return;
-    S.lastCheck = now; S.busy = true;
+    S.lastCheck = now; S.busy = true; S.shotAt = Date.now();
     try {
-      const need = enrolling || !S.tracks.length || S.tracks.some((t) => !t.pid || now - t.embAt > 5000);
+      const need = enrolling || C.due(S.tracks, now, keen());
       const gapE = S.tracks.some((t) => !t.pid) ? 550 : 900;   // 24.8: a face she doesn't know yet: looks more often
       const r = await look(v, v.videoWidth, v.videoHeight, need && now - S.lastEmbed > gapE ? (enrolling ? 1 : 2) : 0);
       process(r.faces, Date.now());
     } catch (e) { log("check: " + e.message); S.err = String(e.message || e).slice(0, 120); S.checkErrs = (S.checkErrs || 0) + 1; }
-    finally { S.busy = false; }
+    finally { S.busy = false; S.shotAt = 0; }
   }
   // build 76: the camera's frame handed to the worker as a picture: reading its bytes in the page held it still too (two canvases read back, 3 to 6
   // times a second). Checked once on a real frame against the bytes the page reads itself: another picture (a black one) = the old way stays
@@ -1127,6 +1127,7 @@
   const LN = S.line = { ok: 0, n: 0, row: 0, good: 0, back: 0, t: 0, heard: false, rest: [300, 3000, 30000, 120000, 300000] };
   const canLine = () => !!(window.Worker && window.FaridaNative && typeof FaridaNative.modelsLine === "function" && !/[?&]noline\b/.test(Q));
   /** the page itself runs Android's models (no line ever came): seldom then, hardly in a talk */
+  const keen = () => { try { return window.FaridaVoices && FaridaVoices.keen && FaridaVoices.keen() ? 1500 : 5000; } catch (e) { return 5000; } };   // (a named face is compared again every 5 s; while she asks for a voice or learns one, every 1.5 s)
   const held = () => !!S.inPage && ORT === "native" && canLine(), talking = () => { const T = window.Talk && Talk.S; return !!(T && T.state && T.state !== "idle"); };
   let lineT = 0;
   function startLine(nth) {

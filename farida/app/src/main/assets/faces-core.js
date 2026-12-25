@@ -168,13 +168,17 @@
    *  another's place under her eyes starts again at its own score and never inherits her old .7. `sc` = what this very look scores for that name (null without a name): voices.js
    *  trusts a face for a voice only while its last look was a sure one. t = the face, m = match() of this look, was = the name it bore before the look, person = whose name it bears now */
   function noted(t, m, emb, was, person) {
-    if (!t.pid) { t.sc = null; return t; }
-    if (was !== t.pid) t.top = m.score;
+    if (!t.pid) { t.sc = t.best = null; t.scs = null; return t; }
+    if (was !== t.pid) { t.top = m.score; t.scs = []; }
     t.sc = m.near && m.near.id === t.pid ? m.score : Math.max(-1, ...((person && person.emb) || []).map((e) => cosine(e, emb)));
-    return t;
+    (t.scs || (t.scs = [])).push(t.sc); if (t.scs.length > 6) t.scs.shift(); t.best = Math.max.apply(null, t.scs);   // (`best`: of its last six compared looks under this name. A look-alike who
+    return t;                                                                                                          //  took her place and scores .42 for her name doesn't keep her old .7 for ever: the second review)
   }
+  /** does any face she follows need comparing with the people she knows now? One without a name always; one with a name every `every` ms (5 s; a second and a half while a voice is being
+   *  asked for or learnt, voices.js keen(): the second review, Dec 25: a sister who stepped into her place was «her, surely» for five seconds) */
+  function due(tracks, now, every) { return !tracks.length || tracks.some(function (t) { return !t.pid || now - t.embAt > every; }); }
   const api = { SAME, TEMPLATE, MAX_EMB, MAX_NOTES, detectInput, decode, nms, iou, similarity, align, embedInput, unit, cosine, round4,
-    match, noted, addEmb, lookKey, clear, addFact, forgetFact, norm, sameName, realName, lmPoints };
+    match, noted, due, addEmb, lookKey, clear, addFact, forgetFact, norm, sameName, realName, lmPoints };
   if (typeof module === "object" && module.exports) module.exports = api;
   root.FacesCore = api;
 })(typeof self !== "undefined" ? self : this);
