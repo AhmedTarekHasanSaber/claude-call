@@ -1016,7 +1016,11 @@ def serve_clips(outside=False):
             if p.startswith("/farida/meet/"):   # build 85: one meeting: how far it is, its summary, ?text=1 its words (Wi-Fi + Tailscale)
                 return self._send(*(_farida_gate("/farida/meet", ip, self.headers.get("X-Farida-Key", "")) or farida_meet.get(p, qs)))
             if p == "/farida/board.json":   # Dec 24: the stars board (Wi-Fi + Tailscale); she reads it, never changes it
-                return self._send(*(_farida_gate("/farida/board", ip, self.headers.get("X-Farida-Key", "")) or (200, farida_say.view(farida_board.get()))))
+                no = _farida_gate("/farida/board", ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                v = farida_say.view(farida_board.get()); sig = hashlib.sha1(json.dumps(v, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+                if qs.get("sig") == sig: return self._send(200, {"same": True, "sig": sig})   # Dec 25: she asks every few seconds (a new star shows at once): unchanged = a few bytes
+                return self._send(200, dict(v, sig=sig))
             bs = re.fullmatch(r"/farida/board/([0-9a-f]{16})\.ogg", p)
             if bs:   # build 100: the sentence of a star, in her voice
                 no = _farida_gate("/farida/board", ip, self.headers.get("X-Farida-Key", ""))

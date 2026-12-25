@@ -234,7 +234,8 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   check(bye.state === 'idle' && bye.end === 'goodbye' && bye.audio === 'audio false', 'his goodbye, answered, closes the talk: ' + JSON.stringify(bye));
 
   // 7. a tap on her face: a kept «أيوه؟» of hers at once, nobody at Google is asked (build 91); with none of them she is asked «يا فريدة»
-  await until(page, () => window.FaridaKept && FaridaKept.has('here'), null, 9000); const asks = async () => (await socks(page)).reduce((n, w) => n + asked(w).length, 0), was = await asks(); await page.mouse.click(640, 380); const kept = await until(page, () => Talk.state === 'open' && Talk.S.tl.some((x) => / kept$/.test(x)), null, 4000);
+  await until(page, () => window.FaridaKept && FaridaKept.has('here'), null, 9000); await until(page, () => Date.now() - Talk.S.aiAt > 450);   // (her goodbye before has no length here: the tap waits till her voice is over)
+  const asks = async () => (await socks(page)).reduce((n, w) => n + asked(w).length, 0), was = await asks(); await page.mouse.click(640, 380); const kept = await until(page, () => Talk.state === 'open' && Talk.S.tl.some((x) => / kept$/.test(x)), null, 4000);
   const k0 = await page.evaluate(() => ({ tl: Talk.S.tl.join(' '), said: Talk.S.herLast || Talk.S.aiTurn, all: (FaridaKept.all ? FaridaKept.all('here') : []).length })); await page.waitForTimeout(1200); check(kept && (await asks()) === was, 'a tap: her kept hello, nothing asked of Google: ' + JSON.stringify([kept, was, await asks(), k0]));
   await page.evaluate(() => { Talk.close('test'); Talk.S.tune.here = false; }); await until(page, () => Talk.state === 'idle'); await page.waitForTimeout(700);
   await page.evaluate(() => { window.__live.said = 'أيوه؟'; });

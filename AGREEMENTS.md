@@ -2204,6 +2204,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       a finger that comes beside one that has been resting there = nothing.
       `meet.js`; tests `meet_test.js`, `meet_ui.js` A, C, D.
       HIS FIRST SENTENCE AFTER A START (12:28: he opened her and spoke at once, and his first sentence waited 1.6 s): the rules about his words are made ready while she says hello too, in steps of a few hundredths of a second; before, they waited for the end of the talk (`ready.js`).
+    24.80 (build 102, Dec 25, thread «Farida Naughty Board»): A NEW STAR / X BREAKS THROUGH ANYTHING, AT ONCE (15:10, he said again «لما بابا او ماما
+      يدوها نجم … في ساعتها على طول اللوحه تتفتح ويعمل صوت التشجيع ويتقال لها سبب النجم او الاكس ايه، وترجع تاني للحاجه اللي هي عايزاها … لو اي حاجه شغاله على التابلت
+      المفروض تقف»). Build 101 still waited while she was asleep (drawn sleep), under a film, a song, a game, the cameras, at night, and she asked only
+      every 20 s. Now she asks every 4 s at home (`?sig=`: the house answers «same» in a few bytes; 20 s away; also by Away.java's tick under a film);
+      a new one waits ONLY for the screen he turned off with its button and a meeting; otherwise her eyes open (silent too), a film is stopped her home
+      button's way and its app opened again after (paused), a song stops, a game / a drawing / the cameras are covered and come back; at night (23-6)
+      drawn and written, no sound. Heartbeat `brd` + shown . waiting . what it came over (app / cams / asleep / face …). Test `board_ui.js`.
     24.79 (the house only, no new build; Dec 25, THE VOICES' NIGHT, cycle 2): A VOICE SHE HAS IS KEPT, A VOICE GOES TO NOBODY ELSE, AND «SURE» IS NO LONGER CHEAP. He said (Dec 24, 23:46): «تحليل الاصوات سئ جدا / مش بتعرف تميز حد و
       حتي لما بتقولي حفظت الصوت بترجع تنساه كانه اول مره». Found by five readers of the code and on 240 made-up houses (real recorded voices of strangers, NOT his house: every number here is from them): a people list that came
       short for five minutes threw every other voice away for good; the turns that wait for their owner were written every half hour at the most, and every update of the house lost them («by the way» needs two talks);

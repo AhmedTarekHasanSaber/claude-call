@@ -20,7 +20,7 @@
   "use strict";
   const D = W.document, P = W.FaridaPlug, NAT = W.FaridaNative || null;
   if (!P || !D) return;
-  const POLL_MS = 20000, SEEN_KEY = "boardSeen";
+  const POLL_MS = 20000, FAST_MS = 4000, SEEN_KEY = "boardSeen";
   const AR = (n) => String(n).replace(/\d/g, (c) => "٠١٢٣٤٥٦٧٨٩"[+c]);
   const STAR = '<path d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"/>';
   const XS = '<path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/>';
@@ -205,25 +205,39 @@
   // (the same screen, kept if his phone had kept it; her face). It still waits for: the screen off, a meeting, an app (Plex) or a song over her,
   // a game in the middle (its turn would be lost), and the night.
   let spk = false; P.on && P.on("speaking", (d) => { spk = !!(d && d.on); });
+  // Dec 25, 15:10, he said it again («لو اي حاجه شغاله على التابلت المفروض تقف واللوحه دي تطلع تعرض الحاجه اللي حصلت وبعدين ترجع تاني … مش لازم تخش على
+  // اللوحه بنفسها»): a new one waits ONLY for the screen he turned off with its button and a meeting (his two rules of no sound whatever happens). Her drawn
+  // sleep is woken, a film over her is stopped (her home button's way), a song stops, a game / a drawing / the cameras are covered; after it what was on comes back.
+  const screenOff = () => !!((W.FaridaScreen && (W.FaridaScreen.off || W.FaridaScreen.meet)) || (W.FaridaScreen ? false : W.FaridaAsleep));
   function busy(here) {   // here = a new star / X: only what it must never cut
-    if (W.FaridaAsleep || (W.FaridaScreen && W.FaridaScreen.meet) || D.hidden) return true;
+    if (here) return screenOff();
+    if (W.FaridaAsleep || D.hidden) return true;
     if ((W.FaridaApps && W.FaridaApps.away && W.FaridaApps.away()) || (W.FaridaSongs && W.FaridaSongs.on)) return true;   // Plex over her, a song
-    if (P.night && P.night()) return true;   // at night it waits for the morning (no sound)
-    if (W.FaridaGames && W.FaridaGames.busy) return true;   // a game's turn isn't cut
-    if ((W.Draw && W.Draw.busy) || (W.Rps && (W.Rps.busy || W.Rps.hiding)) || D.getElementById("stills")) return true;   // a drawing, a hand game, the cameras' stills
-    { const U = W.FaridaUI; if (U && U.camsAt && Date.now() - U.camsAt < 600000) return true; }   // the cameras over her (they close by themselves in 10 min)
-    if (here) return false;
+    if (P.night && P.night()) return true;
+    if (W.FaridaGames && W.FaridaGames.busy) return true;
+    if ((W.Draw && W.Draw.busy) || (W.Rps && (W.Rps.busy || W.Rps.hiding)) || D.getElementById("stills")) return true;
+    { const U = W.FaridaUI; if (U && U.camsAt && Date.now() - U.camsAt < 600000) return true; }
     const T = W.Talk; if (T && T.S && T.S.state !== "idle") return true;   // somebody is talking with her
     const sh = P.shown && P.shown(); return !!(sh && sh !== "board");        // a game, a drawing, an album … of hers is on
   }
   /** what is on now, to come back to after the board: a part's screen, the clock / the weather (kept or not), or her face */
   function now() {
+    const o = now0(), T = W.Talk;
+    try { const a = W.FaridaScreen && W.FaridaScreen.away; if (a && a !== "meet") { o.over = true; const id = NAT && NAT.away ? String(NAT.away() || "") : ""; if (id && id !== "other") o.app = id; } } catch (e) { diag(e, "app"); }   // (an app opened from Android's own list: her face after it)
+    { const U = W.FaridaUI; if (!o.over && o.name === "face" && U && U.camsAt && Date.now() - U.camsAt < 600000 && NAT && NAT.cams) o.cams = true; }   // the cameras (a screen of the app's own): back after it
+    if (T && T.S && T.S.asleep) { o.slept = T.S.sleepWhy || "star"; }
+    return o;
+  }
+  function now0() {
     const sh = P.shown && P.shown(), U = W.FaridaUI;
     if (sh && sh !== "board") return { name: sh, kept: !!(U && U.kept === sh) };
     const m = U && U.mode; return { name: m && m !== "face" && m !== "board" ? m : "face", kept: !!(U && U.kept) };
   }
   function back(was) {
     try {
+      if (was && was.app && NAT && NAT.appOpen) { try { P.hide(); } catch (e) { /* fine */ } let r = ""; try { r = String(NAT.appOpen(was.app, "") || ""); } catch (e) { diag(e, "appOpen"); } if (r !== "bad") return; }   // the film's app comes back (paused where it was)
+      if (was && was.cams && NAT && NAT.cams) { try { P.hide(); } catch (e) { /* fine */ } try { W.FaridaUI.camsAt = Date.now(); NAT.cams(); } catch (e) { diag(e, "cams"); } return; }
+      if (was && was.slept && W.Talk && W.Talk.sleep) setTimeout(() => { try { const T = W.Talk; if (T.S && T.S.state === "idle" && !T.sleep(was.slept) && !T.S.asleep) { T.S.asleep = true; T.S.sleepWhy = was.slept; if (W.Face && W.Face.mode) W.Face.mode("asleep"); } } catch (e) { diag(e, "sleep"); } }, 400);   // her eyes close again (silent too)
       if (!shownNow()) return;   // somebody moved on already (a touch, a swipe, his phone)
       if (!was || was.name === "face") return void P.hide();
       const U = W.FaridaUI;
@@ -237,15 +251,24 @@
     if (busy(true) || arriving) { B.pending = (B.pending || []).concat(news.filter((x) => !(B.pending || []).some((y) => y.id === x.id))); return; }
     B.pending = []; arriving = true;
     const was = shownNow() ? null : now(), t0 = Date.now();
+    B.lastWhy = was ? (was.over ? "app" : was.cams ? "cams" : was.slept ? "asleep" : was.name) : "board";
+    try {   // what is on gives way
+      if (was && was.over && NAT && NAT.comeBack) NAT.comeBack("board");   // a film over her: her home button's way (it stops)
+      if (W.FaridaSongs && W.FaridaSongs.on && W.FaridaSongs.stop) W.FaridaSongs.stop("board");
+      const T = W.Talk; if (T && T.S && T.S.asleep && T.wakeUp && !T.wakeUp("star") && T.S.state === "idle") { T.S.asleep = false; T.S.sleepWhy = ""; if (W.Face && W.Face.mode) W.Face.mode("idle"); }   // (silent: wakeUp says no; her eyes open all the same, no sound)
+      if (W.Face && W.Face.seen) W.Face.seen("touch");
+    } catch (e) { diag(e, "wake"); }
     const go = async () => {
       try {
+        for (let ok = 0; ok < 40 && W.FaridaAsleep && !screenOff(); ok++) await wait(100);   // (a film closing: her page comes back first)
+        if (!shownNow()) { try { P.showScreen("board", { hold: 90000 }); } catch (e) { diag(e, "show"); } }
         for (let ok = 0; ok < 30 && !shownNow(); ok++) await wait(100);   // (showScreen hands it to her eyes' fetch: wait till it is really up)
         let round = news, first = true;
         while (round.length) {
           if (!first && !shownNow()) break;   // somebody left the board (a touch, a swipe, his phone): what is left waits for its next showing
           draw(round.map((x) => x.id)); B.popped += round.length;
           const last = round[round.length - 1], good = last.k === "star";
-          try { if (W.FaridaSfx) W.FaridaSfx.play(good ? "yay" : "aww", { vol: .9 }); } catch (e) { diag(e, "sfx"); }
+          try { if (W.FaridaSfx && !(P.night && P.night())) W.FaridaSfx.play(good ? "yay" : "aww", { vol: .9 }); } catch (e) { diag(e, "sfx"); }   // (23-6: drawn and written, no sound)
           try { if (W.Face) { W.Face.set(good ? "joy" : "sad", 3000); if (good) W.Face.bounce(); } } catch (e) { diag(e, "face"); }
           keepSeen(B.v.items.map((x) => x.id));
           setTimeout(() => weather(good ? 30 : 24), 900);
@@ -258,7 +281,7 @@
             clearTimeout(whyT); why.className = "bwhy on " + (x.k === "star" ? "s" : "x"); why.textContent = x.why;
             try { if (W.Face) W.Face.set(x.k === "star" ? "joy" : "sad", 2600); } catch (e) { diag(e, "face"); }
             const q0 = B.quick, T = W.Talk, live0 = T && T.S && T.S.state;
-            await Promise.race([say(x, Date.now()), wait(12000)]);
+            if (!(P.night && P.night())) await Promise.race([say(x, Date.now()), wait(12000)]);   // at night (23-6) the reason is written, not said
             const ts = Date.now(), least = Math.max(3500, line(x).length * 75), live = B.quick === q0 && live0 !== undefined;
             if (live) for (let i = 0; i < 20 && !spk; i++) await wait(400);   // her live voice comes a few seconds later: wait for it to begin
             await wait(1200);
@@ -325,13 +348,14 @@
   P.on && P.on("seen", (d) => { try { if (d && d.who === "known" && isHer(d.name)) Promise.race([poll(), wait(1500)]).then(() => recap("seen")); } catch (e) { diag(e, "seen"); } });
 
   let going = null, asks = 0; const poll = () => going || (going = look().then((x) => { going = null; return x; }, (e) => { going = null; diag(e, "poll"); }));
-  async function look() {
-    if (W.FaridaAsleep) return;
+  let sig = "";
+  async function look() {   // (the screen off too: a new one waits for it to come on, ready)
     B.polls++;
     let v = null;
-    try { const r = await fetch("nas/farida/board.json", { cache: "no-store" }); if (r.ok) v = await r.json(); } catch (e) { /* the NAS is away */ }
+    try { const r = await fetch("nas/farida/board.json" + (sig && B.v ? "?sig=" + sig : ""), { cache: "no-store" }); if (r.ok) v = await r.json(); } catch (e) { /* the NAS is away */ }
+    if (v && v.same) { B.same = (B.same || 0) + 1; if (B.pending.length && !busy(true) && !arriving) { const n = B.pending; B.pending = []; arrive(n); } return; }
     if (!v || !Array.isArray(v.items)) { B.fails++; return; }
-    take(v);
+    take(v); sig = String(v.sig || "");
   }
   function take(v) {
     const first = B.ver < 0, had = seen(), same = v.ver === B.ver; if (!same) asks = 0;
@@ -382,11 +406,13 @@
 
   try { build(); } catch (e) { diag(e, "build"); return; }
   setInterval(poll, POLL_MS);
+  setInterval(() => { const O = W.Office; if (!(O && O.place && O.place() === "away")) poll(); }, FAST_MS);   // Dec 25: at home a new star shows in a few seconds (the house answers «same» in a few bytes)
   setInterval(() => { if (!D.hidden && B.v && (shownNow() || (B.v.items.some((x) => !keyOf(x)) && asks++ < 8))) poll(); }, 5000);   // the board is looked at, or a new star's sentence is being made
   setTimeout(poll, 4000);
+  addEventListener("load", () => { const f = W.onAwayTick; W.onAwayTick = function () { try { poll(); } catch (e) { diag(e, "tick"); } if (typeof f === "function") return f.apply(this, arguments); }; });   // (under a film her timers are slowed: Away.java's tick every 5 s asks too)
   P.on && P.on("resume", () => { poll(); if (B.pending.length && !busy(true)) { const n = B.pending; B.pending = []; arrive(n); } });
   P.on && P.on("close", () => { if (B.pending.length && !busy(true)) { const n = B.pending; B.pending = []; arrive(n); } });
   Object.defineProperty(B, "arriving", { get: () => arriving }); B.poll = poll; B.recap = recap; B.isHer = isHer; B.recapText = recapText; B.draw = draw; B.mood = mood; B.line = line; B.reason = reason; B.tap = tap; B.say = say; B.earn = earn; B.SND = SND;
-  /** counts only: touches . sentences said . of them ready ones . sounds held . the middle of the last ones, ms from the touch to her voice . stars won in the game . no answer from the house */
-  B.hb = () => { const m = ((W.Talk && W.Talk.READY && W.Talk.READY.ms) || []).slice().sort((a, b) => a - b); return [B.taps, B.said, B.quick, SND.raw.size, m.length ? m[m.length >> 1] : 0, B.won, B.fails].join("."); };
+  /** counts only: touches . sentences said . of them ready ones . sounds held . the middle of the last ones, ms from the touch to her voice . stars won in the game . no answer from the house . new ones shown over what was on . waiting (screen off / meeting) . what they came over (Dec 25) */
+  B.hb = () => { const m = ((W.Talk && W.Talk.READY && W.Talk.READY.ms) || []).slice().sort((a, b) => a - b); return [B.taps, B.said, B.quick, SND.raw.size, m.length ? m[m.length >> 1] : 0, B.won, B.fails, B.shown || 0, B.pending.length, String(B.lastWhy || "-").replace(/[^a-z]/g, "").slice(0, 8)].join("."); };
 })(window);

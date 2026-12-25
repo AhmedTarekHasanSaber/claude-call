@@ -100,3 +100,4 @@ class OtherPhone(unittest.TestCase):
         self.assertIn('if p == "/board/pair":\n        if _via_of(ip) != "lan"', src)                    # the code from the home Wi-Fi only
         self.assertIn('if not outside and self.path.split("?")[0] in ("/board/pair", "/board/op")', src)   # never the outside door
         self.assertIn("farida_board.other(", src)
+        self.assertIn('if qs.get("sig") == sig: return self._send(200, {"same": True, "sig": sig})', src)   # her quick look: a few bytes when unchanged
