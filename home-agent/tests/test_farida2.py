@@ -1933,6 +1933,21 @@ class Farida2(unittest.TestCase):
         self.assertEqual(self.ctl_op({"op": "farida_act", "cmd": "game", "arg": "read"})["farida_act"]["cmd"], "game")
         self.assertEqual([(x["cmd"], x["arg"]) for x in agent._farida_acts_out()][-1], ("game", "read"))
 
+    def test_every_game_of_hers_can_be_ordered_from_his_phone(self):
+        """Dec 25: his phone has a button for each of her games and the house refused eight of them. The house's list is the tablet's own (read from its files), and «next»"""
+        import re as _re; A = os.path.join(os.path.dirname(os.path.abspath(agent.__file__)), "..", "farida", "app", "src", "main", "assets")
+        g = open(os.path.join(A, "games.js"), encoding="utf-8").read(); a = g.index("\n  const GAMES = {\n"); block = g[a:g.index("\n  };\n", a)]
+        hers = set(_re.findall(r"(?m)^    ([a-z]+): \{$", block))
+        for f in sorted(os.listdir(A)):
+            if f.startswith("game-") and f.endswith(".js"): hers |= set(_re.findall(r"X\.GAMES\.([a-z]+) = \{", open(os.path.join(A, f), encoding="utf-8").read()))
+        self.assertGreaterEqual(len(hers), 12); self.assertIn("read", hers); self.assertIn("spot", hers)
+        self.assertEqual(set(agent.FARIDA_GAMES), hers | {"next"})
+        for i in agent.FARIDA_GAMES:
+            self.assertEqual(self.ctl_op({"op": "farida_act", "cmd": "game", "arg": i})["farida_act"]["cmd"], "game", i)
+            self.assertEqual([(x["cmd"], x["arg"]) for x in agent._farida_acts_out()][-1], ("game", i))
+        for bad in ("chess", "constructor", "", "Spot", "spot ", "next2", None):
+            self.assertIn("error", self.ctl_op({"op": "farida_act", "cmd": "game", "arg": bad}), bad)
+
     def test_acts_reach_her_once_and_the_heartbeat_acks(self):
         a = self.ctl_op({"op": "farida_act", "cmd": "say", "arg": "  ازيك   يا ستي  "})
         self.assertEqual((a["farida_act"], a["result"]), ({"id": 1, "cmd": "say", "done": False}, "✓ اتبعت لفريدة"))

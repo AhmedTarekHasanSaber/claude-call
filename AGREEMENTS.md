@@ -2468,7 +2468,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
         a finger on a picture is as good as a word; a small ear beside the game's name is lit when she waits for a word. Her build number and the minutes stay in sight.
       · A wrong guess gets a warm line and a hint; ~9 s of silence a hint, then another, then the answer; a question nobody answers at all ends the game; «كفاية» ends it at once; after three
         rounds «كمان ولا لعبة تانية؟». Talk in the middle of a game is answered as a friend's, and she comes back to the game. Hurt, crying, a goodbye end it. Silent, asleep, the clock or
-        the cameras on her screen end it. His phone's «ألعاب» start one too (`game` = next or its id). A game that is on may go on for 20 minutes, not 10.
+        the cameras on her screen end it. His phone's «ألعاب» start one too (`game` = next or its id; the house lets through `FARIDA_GAMES` in agent.py, which is the tablet's own list: Dec 25 it still knew four games of twelve and eight of
+        the phone's buttons answered with an error; `test_farida2` and `games_test.js` each read the other side's file, so a game added on one side only fails a suite). A game that is on may go on for 20 minutes, not 10.
       · WHAT DOES NOT START A GAME, AND WHAT IS NO ANSWER (Fable's 12 points before it shipped): the house's own talk starts none («الغاز خلص»، «العيال بيلعبوا»، «نلعب بعد الأكل»: `asksFor` in
         games.js, 107 sentences in the tests); «بتعرفي تلعبي إيه؟» = she tells her games and the next word chooses; a bored child is asked which one. In a game: talk at the other end of the room, a
         television, a word that is no thing on the pictures is never a wrong guess and is not hers (`fits`, `farOff`); the same right word once more changes nothing (`echo`); a line that breaks

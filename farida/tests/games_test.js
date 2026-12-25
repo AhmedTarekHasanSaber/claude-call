@@ -131,5 +131,11 @@ const each = (o, f) => { for (let s = 1; s <= 40; s++) f(house(Object.assign({ s
 
   // ---- small children's letters
   { const h = house(), P = h.W.FaridaPics.by, l = ["cat", "elephant", "sun", "strawberry"].map((i) => ({ words: P[i].words, id: i })), who = (t) => h.X.named(l, h.X.flat(t)).map((x) => x.id).join(); for (const [t, w] of [["القطة", "cat"], ["قطه", "cat"], ["الفيل يا فريدة", "elephant"], ["السمس", "sun"], ["شمث", ""], ["الفلاولة", "strawberry"], ["فراوله", "strawberry"], ["البيت", ""], ["والشمس", "sun"]]) ok(who(t) === w, "«" + t + "» → " + who(t) + " (" + w + ")"); }
+  // ---- the game buttons of his phone: the house lets through only the games it knows (home-agent/agent.py FARIDA_GAMES). Dec 25: it knew four of twelve, and eight buttons answered with an error.
+  //      A game added here is added there too (the house's own suite reads these files the other way round)
+  { const h = house(), py = fs.readFileSync(path.join(__dirname, "../../home-agent/agent.py"), "utf8"), m = /^FARIDA_GAMES = \(([^)]*)\)/m.exec(py), list = m ? m[1].split(",").map((x) => x.trim().replace(/"/g, "")).filter(Boolean) : [];
+    const extra = fs.readdirSync(A).filter((f) => /^game-.*\.js$/.test(f)).flatMap((f) => [...fs.readFileSync(A + f, "utf8").matchAll(/X\.GAMES\.([a-z]+) = \{/g)].map((x) => x[1])), hers = [...new Set([...Object.keys(h.X.GAMES), ...extra])].sort();
+    ok(hers.length >= 12 && hers.includes("read") && hers.includes("spot"), "her games are found: " + hers.join());
+    ok(list.slice().sort().join() === [...hers, "next"].sort().join(), "the house lets his phone ask for each of her games and «next», no more: " + list.join() + " / " + hers.join()); }
   console.log(bad ? bad + " BAD of " + n : "no errors (" + n + " checks)"); process.exit(bad ? 1 : 0);
 })();

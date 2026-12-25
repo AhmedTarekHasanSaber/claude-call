@@ -8902,6 +8902,10 @@ def _farida_tune_set(t):
     diag("farida tune from his phone: " + ", ".join(f"{k} {v}" for k, v in sorted(new.items())))
     return new, True
 
+# her games as his phone may ask for them: the ids of games.js / game-read.js (FaridaGames.GAMES) and «next» = another one. Dec 25: the house knew four of them, so eight of the phone's
+# game buttons answered with an error while the tablet would have played them. One list, and test_farida2 reads the tablet's own files: a game added there and not here fails the suite
+FARIDA_GAMES = ("spot", "riddle", "hide", "gone", "shadow", "odd", "count", "cry", "rps", "fingers", "draw", "read", "next")
+
 def farida_act(cmd, arg=None):
     """one command from his phone → {id, cmd, done}. reload / restart go through her ctl; moves_now runs here"""
     if cmd not in FARIDA_ACTS: raise ValueError("cmd: one of " + ", ".join(FARIDA_ACTS))
@@ -8917,7 +8921,7 @@ def farida_act(cmd, arg=None):
         if a not in farida_apps.IDS: raise ValueError("app: one of " + ", ".join(farida_apps.IDS))
     elif cmd == "game":
         a = str(arg or "")
-        if a not in ("hide", "count", "rps", "read"): raise ValueError("game: hide, count, rps or read")   # (read: build 103, the reading game)
+        if a not in FARIDA_GAMES: raise ValueError("game: one of " + ", ".join(FARIDA_GAMES))   # (the tablet takes «count» as its fingers game, as his phone's button means it)
     if cmd in ("reload", "restart"):
         farida_ctl(cmd)
     if cmd == "moves_now":
