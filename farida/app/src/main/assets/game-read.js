@@ -120,7 +120,7 @@
     const k = c.id === ME ? "me" : I[c.id].k, short = all.length <= 4, mine = k === "w" ? formsOf(c.id) : [], w = all.filter((x) => !FILL.test(x) || mine.includes(x));   // («أم» is a hum everywhere but on its own card)
     /** nothing but the answer was said: one word, and the words an answer is given in */
     const bare = all.filter((x, i) => !PLAIN.test(x) && !HUM.test(x) && x !== all[i - 1]).length === 1;
-    const myName = flat(c.name || "").trim(), sent = k === "me" ? all.filter((x) => x !== myName && x !== "ال" + myName && !ANS(x)) : [], hailed = k === "me" && all.some((x, i) => x === "يا" && all[i + 1] === myName);
+    const myName = flat(c.name || "").trim(), sent = k === "me" ? all.filter((x) => x !== myName && x !== "ال" + myName && x !== "اسمي" && !ANS(x)) : [], hailed = k === "me" && all.some((x, i) => x === "يا" && all[i + 1] === myName);
     if (k === "me" && all.length < 4 && !all.includes("ايه") && all.includes(myName) && !sent.length && !hailed) return { r: "right" };   // (a name can be a little word too: «هنا», «نور», «ملك»)
     if (k === "me" && all.includes(myName) && (sent.length || hailed)) return !whole ? { r: "" } : sent.length ? beside(sent) : { r: "unsure" };   // («يا …، تعالي»: her sister calls her; nobody read the card)
     // (a hum is no answer; but on the card «أم» nobody can tell her «امممم» from its word: she is asked again, and its time doesn't run out on a silence. The review of build 102)
@@ -412,12 +412,13 @@
       if (g.ask) { if (!whole) return "wait"; if (!K.yes(t) || !near) return null; try { if (W.FaridaUI && W.FaridaUI.mode && W.FaridaUI.mode !== "face") W.FaridaUI.go("face"); } catch (e) { oops(e); } const board = q.board || 0; g.ask = false; g.idle = 0; g.fresh1 = 0; this.fresh(); g.q.st = "redo"; if (board > now()) g.q.board = board; step([say("redo")]); paint(); return "again"; }
       if (q.st === "ask" && card(q)) {
         const c = card(q), touchy = c.way === "find", r = judge(named(q, c), txt, whole);
-        if (r.r === "right" && !touchy) { if (!(q.over && !whole)) { yes("voice"); return "yes"; } }
+        if (r.r === "right" && !touchy && whole) { yes("voice"); return "yes"; }
         if (K.out(t) && r.r !== "right") { if (!whole) return "wait"; if (toHer || near) cut(); return null; }   // «مع السلامة»، «وقعت»، «كفاية»، «لعبة تانية»: leaving costs nothing
-        // (the pen writes a letter as it hears it and then sometimes makes a word of it, «تي» → «e g g»: what it heard first counts)
-        if (!whole) { if (!touchy && !t.trim().split(" ").every((x) => SMALL.test(x)) && judge(named(q, c), txt, true).r === "right") q.part = c.id; return "wait"; }
+        // (a right word counts once she has said all she had to say: «ماما» is the card's word, «ماما عايزة أشرب» is a talk: the review of build 102. And the pen writes a letter as it hears it
+        // and then sometimes makes another word of it, «تي» → «e g g»: what it heard first counts then; not when it only went on with more words)
+        if (!whole) { if (!touchy && (r.r === "right" || (!t.trim().split(" ").every((x) => SMALL.test(x)) && judge(named(q, c), txt, true).r === "right"))) { q.part = c.id; q.partT = t.trim(); } return "wait"; }
         if (touchy && near && /^(?:right|unsure|mixed|clear)$/.test(r.r)) q.spoke = now();   // (three cards, for her ears are no use now: what is said over them is no answer, and no silence either)
-        const first = q.over, part = q.part === c.id; q.over = 0; q.part = ""; if (r.r === "right" || (part && !touchy && /^(?:clear|mixed|unsure)$/.test(r.r))) { if (touchy) return "pass"; yes("voice"); return "yes"; }
+        const first = q.over, part = q.part === c.id && !(t.trim() + " ").startsWith((q.partT || "") + " "); q.over = 0; q.part = ""; if (r.r === "right" || (part && !touchy && /^(?:clear|mixed|unsure)$/.test(r.r))) { if (touchy) return "pass"; yes("voice"); return "yes"; }
         if (ordered(txt)) return null;   // a grown-up's «اقفلي النور» in the middle of a question is the house's, not an answer nobody heard well
         if (wish(txt)) return null;   // («نلعب أرقام» in the middle of a question asks for another round of it: two words of it got a «ماسمعتش كويس»)
         if (r.r === "talk") return wish(txt) || toHer || n > 3 ? null : "pass";
