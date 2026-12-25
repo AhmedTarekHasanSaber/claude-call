@@ -8431,6 +8431,55 @@ for f in $(find /volume1/@appdata /volume1/@appconf /volume1/@apphome $P -maxdep
 done
 """
 
+SURV_PROBE = r"""
+for d in /volume1/Surveillance* /volume2/Surveillance* /volume1/surveillance* /volume2/surveillance*; do
+  [ -e "$d" ] || continue
+  echo "== $d"
+  ls -ld "$d" 2>&1 | head -1
+  echo "size: $(du -sh "$d" 2>/dev/null | cut -f1) files: $(find "$d" -type f 2>/dev/null | wc -l) zero: $(find "$d" -type f -size 0 2>/dev/null | wc -l)"
+  echo "top: $(ls -A "$d" 2>&1 | head -12 | tr '\n' ' ')"
+  echo "newest: $(find "$d" -type f -printf '%T@ %TY-%Tm-%Td %TH:%TM %s %P\n' 2>/dev/null | sort -n | tail -3 | cut -d' ' -f2- | tr '\n' '|')"
+  echo "oldest: $(find "$d" -type f -printf '%T@ %TY-%Tm-%Td %P\n' 2>/dev/null | sort -n | head -2 | cut -d' ' -f2- | tr '\n' '|')"
+  echo "last 3 days: $(find "$d" -type f -mtime -3 2>/dev/null | wc -l) files, last hour: $(find "$d" -type f -mmin -60 2>/dev/null | wc -l)"
+done
+A=$(ls -d /volume2/Surveillance 2>/dev/null); B=$(ls -d /volume1/Surveillance1 2>/dev/null)
+if [ -n "$A" ] && [ -n "$B" ]; then
+  echo "== in $A and not in $B (same path and size)"
+  (cd "$A" && find . -type f -printf '%P %s\n' 2>/dev/null) | sort > /tmp/sv_a.txt
+  (cd "$B" && find . -type f -printf '%P %s\n' 2>/dev/null) | sort > /tmp/sv_b.txt
+  comm -23 /tmp/sv_a.txt /tmp/sv_b.txt > /tmp/sv_only.txt
+  echo "only in A: $(wc -l < /tmp/sv_only.txt) files, $(awk '{s+=$NF} END {printf "%.1f GB", s/1e9}' /tmp/sv_only.txt)"
+  echo "of them newer than 10 days: $(cd "$A" && cut -d' ' -f1 /tmp/sv_only.txt | while read f; do find "$f" -mtime -10 2>/dev/null; done | wc -l)"
+  echo "only-in-A kinds: $(sed 's/ [0-9]*$//' /tmp/sv_only.txt | sed 's/.*\.//' | sort | uniq -c | sort -rn | head -6 | tr '\n' ' ')"
+  echo "only-in-A dirs: $(sed 's/ [0-9]*$//' /tmp/sv_only.txt | cut -d/ -f1-3 | sort | uniq -c | sort -rn | head -6 | tr '\n' ' ')"
+  rm -f /tmp/sv_a.txt /tmp/sv_b.txt /tmp/sv_only.txt
+fi
+echo "== who has them open"
+for p in /proc/[0-9]*; do l=$(ls -l $p/fd 2>/dev/null | grep -io '/volume[12]/surveillance[^ ]*' | head -1); [ -n "$l" ] && echo "$(cat $p/comm 2>/dev/null) ${p#/proc/}: $l"; done | sort | uniq | head -10
+echo "== mounts"; grep -i surveillance /proc/mounts | head -5
+export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
+for c in $(docker ps -q 2>/dev/null); do docker inspect -f '{{.Name}} {{range .Mounts}}{{.Source}}->{{.Destination}} {{end}}' $c 2>/dev/null | grep -i surveil; done | head -5
+grep -rIl -i "surveillance" /volume1/@appstore/*/etc /usr/ugreen/etc 2>/dev/null | head -5
+echo "== df"; df -h /volume1 /volume2 2>/dev/null | tail -2
+"""
+SURV_PROBE_DONE = "/data/surv_probe.txt"
+
+def surv_probe_once():
+    """Dec 25 «في فولدر عال NAS: surveillance & servaillance 1. شوف مين ملوش لازمه و امسحه»: a read-only look at both
+    recording folders (size, files, newest / oldest, what is only in the old one, who has them open, mounts), once."""
+    time.sleep(200)
+    if os.path.exists(SURV_PROBE_DONE): return
+    diag("surv-probe: looking now (read-only)")
+    try:
+        r = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", SURV_PROBE],
+                           capture_output=True, text=True, errors="replace", timeout=900)
+        out = r.stdout or f"no answer (exit {r.returncode}): {(r.stderr or '')[-200:]}"
+    except Exception as e: out = f"probe failed: {e}"
+    try: open(SURV_PROBE_DONE, "w", encoding="utf-8").write(time.strftime("%F %T\n") + out)
+    except OSError: pass
+    lines = [l for l in out.splitlines() if l.strip()]
+    for i in range(0, min(len(lines), 80), 6): diag("surv-probe: " + " | ".join(lines[i:i + 6])[:390])
+
 def people_probe_once():
     """One read-only look for UGREEN Photos' people index (schema and counts only, see PEOPLE_PROBE)."""
     time.sleep(150)
@@ -14800,6 +14849,7 @@ if __name__ == "__main__":
     threading.Thread(target=net_by_container_once, daemon=True).start()
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=lgtv_probe_once, daemon=True).start()   # Dec 18: look at the LG NetCast TV so `house diag lgtv` has it after a deploy
+    threading.Thread(target=surv_probe_once, daemon=True).start()   # Dec 25: the two recording folders, read-only, once
     # (people_probe_once: done Dec 22: Photos keeps its people in a Postgres only the NAS password opens; not run any more)
     threading.Thread(target=photos_probe_once, daemon=True).start()   # Dec 18: find the UGREEN Photos album path for the local screensaver (`house diag photos`)
     threading.Thread(target=photos_loop, daemon=True).start()          # Dec 18: keep the photo-album manifest fresh for the TV screensaver
