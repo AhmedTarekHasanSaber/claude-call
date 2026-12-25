@@ -19,7 +19,7 @@
   "use strict";
   const SURE = .9, GOOD = .7, HALF = .5, LOW = .1, NOT = .0005, KID = .5, OLD = -.5;   // (KID, OLD: `kid` of the house's answer, over .5 surely a child's voice, under -.5 surely a grown-up's)
   // (voiceprint.py measured them: of 100 who say they are somebody else 88 are told who they are, of 100 who tell the truth 0.2 are doubted)
-  const LOUD = 600, MORE = 900, LONG = 300, WAIT = 1100, REST = 5 * 60000, FACE = .5;   // ms of his voice worth a question, and so much more of it another one; frames (6 s); how long his words wait for the answer
+  const LOUD = 600, MORE = 900, LAST = 250, LONG = 300, WAIT = 1100, REST = 5 * 60000, FACE = .5;   // ms of his voice worth a question, and so much more of it another one; frames (6 s); how long his words wait for the answer
   const S = { talk: "", turns: [], eyes: [], born: {}, uns: 0, lesAt: -1e12, busy: null, next: null, off: 0, told: "", tells: 0, tricks: 0, lines: [], day: "", n: null, ms: [], known: 0, v: null, vAt: 0, i: {}, why: "", slow: 0, bad: 0, les: null, saidAt: -1e12, pend: 0, pends: 0 };
   const now = () => (W.FaridaPlug && W.FaridaPlug.clock ? W.FaridaPlug.clock().getTime() : Date.now());
   const list = () => { try { return (W.Faces && W.Faces.people) || []; } catch (e) { return []; } }, byId = (id) => list().find((p) => p.id === id), named = (id) => { const p = byId(id); return !!(p && !p.unk && String(p.name || "").trim()); };
@@ -157,7 +157,9 @@
     if (!r) { r = { id: o.from, at: now() - (o.now - o.from) * 20, sent: 0, ans: null, cbs: [] }; S.turns.push(r); if (S.turns.length > 12) S.turns.shift(); }
     Object.assign(r, { u: o.u, ms: Math.max(r.ms || 0, o.ms), far: !!o.far, over: r.over || !!o.over, tv: !!o.tv, end: r.end || !!o.end, till: now(), n: o.n, from: Math.max(r.id, o.clean || 0), sound: o.sound }); go(r);
   }
-  const wants = (r) => (r.ms >= LOUD && (!r.sent || r.ms >= r.sent + MORE)) || (r.must && !r.sent && r.ms >= 250);
+  // build 101 (Dec 25, his «مش بتعرف تميز حد»): a piece went again only when it had grown by 900 ms, so of «فريدة … أنا بابا» the house heard her name (0.7 s) and never the sentence: too short to learn from, and
+  // the claim was judged by the name alone. Now what he said since his breath goes too at his turn's END (LAST: a quarter of a second more is worth it), once
+  const wants = (r) => (r.ms >= LOUD && (!r.sent || r.ms >= r.sent + MORE || (r.end && r.ms >= r.sent + LAST))) || (r.must && !r.sent && r.ms >= 250);
   function go(r) {
     if (rests() || !wants(r)) return; if (S.busy) { S.next = r; return; }
     const x = r.sound(Math.max(r.from, r.n - LONG), r.n); if (!x) return; const e = front(), talk = S.talk, t0 = Date.now(); r.sent = r.ms; S.busy = r;
@@ -168,7 +170,7 @@
         const c = er && er.code; S.slow = c === -1 ? S.slow + 1 : 0; S.bad = c === -1 ? 0 : S.bad + 1;
         S.off = Date.now() + (c === 403 || c === 404 ? REST : S.slow ? Math.min(REST, 15000 * 2 ** S.slow) : Math.min(60000, 4000 * 2 ** Math.min(4, S.bad - 1)));
         S.why = String((er && (er.code || er.message)) || "no").replace(/[^\w]/g, "").slice(0, 8); mark("vox-no" + (c > 0 ? "." + c : "")); })
-      .then(() => { S.busy = null; const n = S.next; S.next = null; if (n && S.turns.includes(n)) go(n); learn(r); call(r); });
+      .then(() => { S.busy = null; const n = S.next; S.next = null; if (n && S.turns.includes(n)) go(n); learn(r); if (S.busy !== r) call(r); });   // (a longer piece of this very turn is on its way: whoever waits for the voice waits for that one)
   }
   const call = (r) => { for (const f of r.cbs.splice(0)) try { f(); } catch (e) {} };
   const best = (l) => (l && l[0]) || ["", 0];
