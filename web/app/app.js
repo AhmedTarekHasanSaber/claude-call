@@ -3243,7 +3243,7 @@
       const b = Lan.base(); if (!b || /^https?:\/\/100\./.test(b) || !(await FaridaTab.home())) return;   // home Wi-Fi only: away, the turns are dropped
       let got = 0;
       for (let i = 0; i < turns.length; i++) {
-        try { const r = await FaridaTab.lan({ op: "farida_voice_phone", ulaw: this.ulaw(turns[i]), talk: String(callId || "").slice(0, 40), turn: String(i) }); got += r && r.ok !== false ? 1 : 0; }
+        try { const r = await FaridaTab.lan({ op: "farida_voice_phone", ulaw: this.ulaw(turns[i]), talk: String(callId || "").slice(0, 40), turn: String(i) }); if (r && r.ok === false) { if (/home only|not now|no owner/.test(r.got || "")) break; continue; } got++; }   // ok:false = not taken (busy, a meeting, away): not counted
         catch (e) { localStorage.setItem("voiceGiftNo", String(Date.now() + 6 * 3600e3)); break; }   // the house can't take it now (or doesn't know it yet): again in 6 h
       }
       localStorage.setItem("voiceGiftN", String((+localStorage.getItem("voiceGiftN") || 0) + got));   // a count only

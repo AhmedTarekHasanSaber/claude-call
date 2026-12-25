@@ -333,6 +333,11 @@ Rules for whoever changes this project (a person or Claude):
   «المايك» lit while open (`now.mic`), a tap `mic_off` / `mic_on` (lit at once, held 4 s), and «افتحه» next to the `shut`
   problem in «المشاكل». «اسكتي» now has the mute icon. Lit buttons are blue (on), not amber (amber = above the usual).
   Test: `farida_ins_ui.js`.
+- His voice from his phone's calls for Farida (Dec 25, «اتدرب على صوتي كتير لما بكلم فريدة … على التليفون انا الوحيد اللي بكلمك»):
+  the phone keeps his own turns of a call (never while the voice talks), 1.5-5 s, 8 at most, in RAM only (`VoiceGift` in app.js);
+  after the call, on the home Wi-Fi only, one signed `farida_voice_phone` {ulaw, talk, turn} after the other; the house makes them
+  numbers for a «phone» print beside the tablet's (24.84) and throws the sound away. Away from home they are dropped. An ok:false
+  isn't counted; «home only» / «not now» / «no owner» ends the rest. Test `voicegift_ui.js`.
 - A call he couldn't take, again from «السجل» (Dec 25, «من السجل لما اضغط على اي مكالمه ما تردش عليها او فائتها او كنسلتها … اعرف
   اتواصل تاني بخصوص نفس القصه»): a tap on any call in the log → «كلّمني تاني: كانت عن إيه؟» → a call (`#call-back`, the question
   kept in the log entry's `cb`) where the voice starts «أيوه، كنت بكلمك عشان…» with the topic and what it needs from him, and goes
