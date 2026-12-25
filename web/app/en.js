@@ -1303,6 +1303,7 @@ I18N.add({
 "حركة على": "Motion at",
 "حركة على {}": "Motion on {}",
 "حركة على {} (# ثانية)": "Motion on {} (# s)",
+"حروف وأرقام": "Letters and numbers",
 "حرّكه لـ {} سم": "Move it to {} cm",
 "حصلت مشكلة": "Something went wrong",
 "حصلت مشكلة وأنا بشغّل Claude": "Something went wrong while starting Claude",
