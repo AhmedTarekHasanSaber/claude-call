@@ -376,7 +376,7 @@
       UI.show ? UI.show(arg, arg === "face" ? null : { keep: true }) : UI.go(arg); return true;
     }
     if (cmd === "game") {   // cycle 28: his phone starts a game on her screen (looks and words only, never while asleep)
-      const id = arg === "count" ? "fingers" : arg; if (window.FaridaGames && (id === "next" || FaridaGames.GAMES[id]) && phoneGame(id)) return true;   // build 83 (games.js): with her voice; silent: the quiet ones below
+      const id = arg === "count" ? "fingers" : arg === "many" ? "count" : arg; if (window.FaridaGames && (id === "next" || Object.prototype.hasOwnProperty.call(FaridaGames.GAMES, id)) && phoneGame(id)) return true;   // («count» is his phone's old fingers button; «many» = «كام واحدة؟», counting the pictures, Dec 25)   // build 83 (games.js): with her voice; silent: the quiet ones below
       if (!window.Rps || window.FaridaAsleep || S.asleep || Rps.busy || Rps.hiding) return false;
       if (arg === "hide") { Rps.hide().catch(() => {}); return true; }
       if (arg === "count") { Rps.count().catch(() => {}); return true; }

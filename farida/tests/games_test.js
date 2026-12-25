@@ -136,6 +136,6 @@ const each = (o, f) => { for (let s = 1; s <= 40; s++) f(house(Object.assign({ s
   { const h = house(), py = fs.readFileSync(path.join(__dirname, "../../home-agent/agent.py"), "utf8"), m = /^FARIDA_GAMES = \(([^)]*)\)/m.exec(py), list = m ? m[1].split(",").map((x) => x.trim().replace(/"/g, "")).filter(Boolean) : [];
     const extra = fs.readdirSync(A).filter((f) => /^game-.*\.js$/.test(f)).flatMap((f) => [...fs.readFileSync(A + f, "utf8").matchAll(/X\.GAMES\.([a-z]+) = \{/g)].map((x) => x[1])), hers = [...new Set([...Object.keys(h.X.GAMES), ...extra])].sort();
     ok(hers.length >= 12 && hers.includes("read") && hers.includes("spot"), "her games are found: " + hers.join());
-    ok(list.slice().sort().join() === [...hers, "next"].sort().join(), "the house lets his phone ask for each of her games and «next», no more: " + list.join() + " / " + hers.join()); }
+    ok(list.slice().sort().join() === [...hers, "next", "many"].sort().join(), "the house lets his phone ask for each of her games, «next» and «many» (the phone's name for the pictures' count), no more: " + list.join() + " / " + hers.join()); }
   console.log(bad ? bad + " BAD of " + n : "no errors (" + n + " checks)"); process.exit(bad ? 1 : 0);
 })();

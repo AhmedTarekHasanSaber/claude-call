@@ -8927,7 +8927,8 @@ def _farida_tune_set(t):
 
 # her games as his phone may ask for them: the ids of games.js / game-read.js (FaridaGames.GAMES) and «next» = another one. Dec 25: the house knew four of them, so eight of the phone's
 # game buttons answered with an error while the tablet would have played them. One list, and test_farida2 reads the tablet's own files: a game added there and not here fails the suite
-FARIDA_GAMES = ("spot", "riddle", "hide", "gone", "shadow", "odd", "count", "cry", "rps", "fingers", "draw", "read", "next")
+# («count» is the phone's old button for her fingers game and the tablet takes it so; «many» is the phone's name for her counting-the-pictures game, `count` in games.js: tablet build 104 on)
+FARIDA_GAMES = ("spot", "riddle", "hide", "gone", "shadow", "odd", "count", "cry", "rps", "fingers", "draw", "read", "next", "many")
 
 def farida_act(cmd, arg=None):
     """one command from his phone → {id, cmd, done}. reload / restart go through her ctl; moves_now runs here"""

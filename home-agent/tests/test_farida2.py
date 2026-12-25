@@ -1941,7 +1941,8 @@ class Farida2(unittest.TestCase):
         for f in sorted(os.listdir(A)):
             if f.startswith("game-") and f.endswith(".js"): hers |= set(_re.findall(r"X\.GAMES\.([a-z]+) = \{", open(os.path.join(A, f), encoding="utf-8").read()))
         self.assertGreaterEqual(len(hers), 12); self.assertIn("read", hers); self.assertIn("spot", hers)
-        self.assertEqual(set(agent.FARIDA_GAMES), hers | {"next"})
+        self.assertEqual(set(agent.FARIDA_GAMES), hers | {"next", "many"})   # («many»: the phone's name for her `count`, whose own name is the fingers game's old button)
+        t = open(os.path.join(A, "talk.js"), encoding="utf-8").read(); self.assertIn('arg === "count" ? "fingers" : arg === "many" ? "count" : arg', t)
         for i in agent.FARIDA_GAMES:
             self.assertEqual(self.ctl_op({"op": "farida_act", "cmd": "game", "arg": i})["farida_act"]["cmd"], "game", i)
             self.assertEqual([(x["cmd"], x["arg"]) for x in agent._farida_acts_out()][-1], ("game", i))
