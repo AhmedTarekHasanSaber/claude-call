@@ -367,6 +367,9 @@
   //       2 · reply(): what he says then. An answer of the same lone face begins the lesson, and is its first turn; anything else drops it without a word
   const GAP = 20 * 3600000, DUE = 90000, REPLY = 45000;
   const fresh = (d) => !!d && d.talk === S.talk && now() - d.at <= DUE;
+  /** talk.js, before it looks at his words (their rules cost, and her answers must not get slower): is there anybody to ask at all? Whoever stands alone in front of her now, without a voice at
+   *  home, not asked today. In a house whose voices are all known this is never true */
+  function may() { if (rests() || !S.v || S.les || S.offd || S.tricks || S.pend) return false; const f = front(), i = f.ids.length === 1 && !f.strange ? f.ids[0] : ""; return !!i && !S.v[i] && Date.now() - (S.asks[i] || 0) >= GAP; }
   /** talk.js (step 0), his final words that are no order, no game and nothing about voices → true: he may be asked on his next turn */
   function offer(u) {
     if (rests() || !S.v || S.les || S.offd || S.tricks || S.pend || !u) return false; const r = of(u); if (!r || r.trick || r.far || r.over || r.tv || r.claim || (r.deny && r.deny.length) || !((r.n2 || 0) >= 2)) return false;
@@ -419,7 +422,7 @@
 
   /** heartbeat `vox`: turns heard . sure . maybe . tricks caught . «أنا مين؟» . told by her eyes . voices she knows . ms there and back (middle), or why not */
   function hb() { const n = counts(), l = S.ms.slice().sort((a, b) => a - b); return [n.heard, n.sure, n.maybe, n.trick, n.who, n.eyes, S.known, rests() ? S.why || "no" : l.length ? l[l.length >> 1] : "-"].join(".").slice(0, 24); }
-  const V = W.FaridaVoices = { S, LINES, ASKS, TELL, post: null, mark: null, call: null, begin, turn, wait, then, words, asked, line, lesson, teach, offer, asking, offered, unsaid, awaits, reply, spare, REPEAT, speaker, kindOf, endLesson: () => { S.les = null; }, note, said, heard, look, of, alone, hb, off: () => rests() };
+  const V = W.FaridaVoices = { S, LINES, ASKS, TELL, post: null, mark: null, call: null, begin, turn, wait, then, words, asked, line, lesson, teach, may, offer, asking, offered, unsaid, awaits, reply, spare, REPEAT, speaker, kindOf, endLesson: () => { S.les = null; }, note, said, heard, look, of, alone, hb, off: () => rests() };
   /** what is true of the voices, for her whole talk (build 100: whatever he says of voices that asked() doesn't take, she must not promise or claim) */
   V.fact = () => {
     if (rests() || !S.v) return "مش قادرة تميزي الأصوات دلوقتي: ماتقوليش لحد إنك عارفاه من صوته، ولا إنك حفظتي صوته أو بتتعلميه"; const l = Object.keys(S.v).filter((i) => S.v[i] && named(i));   // (Dec 24, 23:37: «بقيت أميز الأصوات أكتر من الأول»، «أنا بتعلم طول الوقت»: Google's own words, with one voice known. Now it always has what is true)

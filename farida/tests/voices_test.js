@@ -149,7 +149,7 @@ const told = (o, x) => Object.assign({ l: o, g: 0, j: o, jg: 0, n: 1, s: 2, o, v
   // ---- build 101: where the talk engine lets her ask for a voice (talk.js offerOk): only in a talk HE opened, never on an order or what follows one up, a game, a song, a goodbye, away from home, at night or silent
   { const T = fs.readFileSync(path.join(A, "talk.js"), "utf8"), h = (/const offerOk = [^\n]*/.exec(T) || [""])[0];
     for (const g of ['(S.openWhy === "her name" || S.openWhy === "tap")', "!playing()", "!singing()", "!placeAway()", "!night()", "!S.heBye", "Shush.silent", "!ordered(his)", "!plainAsk(u, his)", "!PLAYS.test(plain(his))", "!LESSON_END.test(plain(his))", "!hurts(his)"]) ok(h.includes(g), "the offer is kept by: " + g);
-    ok(T.includes("if (!x && !q && !les && !rep && offerOk(u, his)) V.offer(u);") && T.includes("|| !offerOk(u, txt)) return \"\";"), "… at his turn's end (is he one to ask) and with the put that asks");
+    ok(T.includes("if (!x && !q && !les && !rep && V.may() && offerOk(u, his)) V.offer(u);") && T.includes("if (!x || !offerOk(u, txt)) return \"\";"), "… at his turn's end (is he one to ask) and with the put that asks; the rules of his words only when there is somebody to ask");
     const P = new RegExp((/const PLAYS = \/(.+?)\/;/.exec(T) || ["", "$^"])[1].replace(/\\\\/g, "\\"));
     for (const [t, want] of [["العبي معايا", true], ["عايزه العب", true], ["قوليلي فزوره", true], ["احكيلي حدوته", true], ["غنيلي اغنيه", true], ["ارسميلي قطه", true], ["نلعب استغمايه", true], ["قولي نكته", true], ["عامله ايه", false], ["الساعه كام", false], ["انا جيت من الشغل", false], ["الجو عامل ايه النهارده", false]]) same(P.test(t), want, "he asks to play: " + t);
     // Dec 25 (the review): «لا» to her asking, or in the lesson she asked for herself, is the end of it (his words as talk.js sees them: plain())
@@ -179,7 +179,11 @@ const told = (o, x) => Object.assign({ l: o, g: 0, j: o, jg: 0, n: 1, s: 2, o, v
     const asks = async () => { const u0 = await turn(); V.offer(u0); const u = await turn(), x = V.asking(u); if (x) V.offered(x.id, u); return [u, x]; };
     /** … and his answer to it, n words → what reply() says */
     const answer = async (n, x, no) => { const u = await W.speak(2000, Object.assign({ after: 0 }, x)); V.words(u, n == null ? 4 : n, null); for (let i = 0; i < 20 && V.wait(u) > 0; i++) await W.run(100); return [V.reply(u, no), u]; };
-    await fresh(["k"]); let u = await turn(); same([V.offer(u), V.S.due], [false, null], "whose voice she has is asked for nothing");
+    await fresh(["k"]); let u = await turn(); same([V.offer(u), V.S.due, V.may()], [false, null, false], "whose voice she has is asked for nothing");
+    // may(): is there anybody to ask at all (talk.js looks at his words only then)
+    for (const [f, want, why, set] of [[[["h"]], true, "her face alone, and no voice of hers"], [[], false, "nobody in front"], [[["h"], ["m"]], false, "two of them"], [[["h"], [""]], false, "a stranger beside her"], [[["h"]], false, "asked two hours ago", () => { V.S.asks = { h: W.now - 2 * 3600000 }; }], [[["h"]], true, "asked yesterday", () => { V.S.asks = { h: W.now - 21 * 3600000 }; }],
+      [[["h"]], false, "once in this talk", () => { V.S.offd = 1; }], [[["h"]], false, "a trick in this talk", () => { V.S.tricks = 1; }], [[["h"]], false, "a longer sentence is awaited", () => { V.S.pend = W.now; }], [[["h"]], false, "the house rests", () => { V.S.off = W.now + 60000; }], [[["h"]], false, "a lesson is on", () => { V.line({ parts: [] }, V.asked("احفظي أصواتنا")); }]]) {
+      await fresh(...f); if (set) set(); same(V.may(), want, "anybody to ask? " + why); V.S.off = V.S.pend = 0; V.endLesson(); }
     await fresh(["h"]); u = await turn(); same(V.offer(u), true, "her face alone, known, and no voice of hers: she is one to ask");
     same([V.asking(u), Object.keys(V.S.asks).length, V.S.offd, V.lesson(), asked(), V.awaits()], [null, 0, 0, false, 0, false], "… and that is all: not a word with this very turn, nothing stamped, no lesson");
     let u2 = await turn(), x = V.asking(u2);
