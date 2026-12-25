@@ -128,7 +128,7 @@
     ONE = new RegExp("^" + SOFT + " (?:ال)?لعبه" + SOFT + " $"), ALLOF = new RegExp("^" + SOFT + "(?: (?:وريني|ورينا|فين))? (?:ال)?العاب(?:ك)?" + SOFT + " $");
   /** the game these words ask for ("" = none). near = she has just told which ones she has */
   function asksFor(t, w, near) {
-    if (W.FaridaRead && W.FaridaRead.wish(t, near)) return "read";   // (build 102, game-read.js: letters, words, numbers)
+    if (W.FaridaRead && W.FaridaRead.wish(t, near)) return "read";   // (build 103, game-read.js: letters, words, numbers)
     if (NOTNOW.test(t)) return ""; const c = CALLED.find((x) => x[1].test(t)); if (c && w.length <= 10) return c[0]; if (near && w.length <= 6) { const n = NAME.find((x) => x[1].test(t)); if (n) return n[0]; }
     const s = SURE.find((x) => x[1].test(t)); if (!s) return ""; const far = s[0] === "hide" && upto(t) > 0, rest = t.replace(s[1], " ").replace(new RegExp(WISH.source, "g"), " ").replace(new RegExp(WISH.source, "g"), " ").trim().split(" ").filter((x) => x && !PLAIN.test(x) && !(far && (/^(?:و?ت?عدي?|لحد|لغايه|لغايت|لحديت|حد)$/.test(x) || numb(x) > 0))); return rest.length <= (WISH.test(t) && s[0] !== "gone" ? 1 : 0) ? s[0] : "";
   }

@@ -3450,7 +3450,7 @@
       const game = playing();
       const lim = game && !S.gated ? Math.max(GAME_MS, gameWaits()) : (S.openWhy === "greet" || S.openWhy === "song") && !S.real ? (S.openO && S.openO.wait) || S.noReplyMs : faceNow() ? S.idleMs : Math.min(S.idleMs, ALONE_MS);
       if (!busy && !S.waitAt && !S.tells.length && now - last > lim) close(S.gated ? "nobody called her" : S.real ? "quiet" : "no reply");
-      else if (now - S.openedAt > CAP_MS * (gameOn() ? (gameWaits() ? 4 : 2) : 1) && !busy && !S.waitAt) close("10 min");   // (ten questions of the reading game are on: they are not ended at their twentieth minute, build 102)
+      else if (now - S.openedAt > CAP_MS * (gameOn() ? (gameWaits() ? 4 : 2) : 1) && !busy && !S.waitAt) close("10 min");   // (ten questions of the reading game are on: they are not ended at their twentieth minute, build 103)
       else if (S.gated && now - S.openedAt > GATED_CAP_MS) close("gated 3 min");
     }
     if (S.offUntil && S.offUntil <= Date.now()) { S.offUntil = 0; S.offWhy = ""; }

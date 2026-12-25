@@ -1,4 +1,4 @@
-// Reading with a small child (build 102; its first draft, of Dec 24, never went out). He said, Dec 24: «العبي مع … العبا تعليميه تناسب KG2 … و هيا تنطقها وتتعرف عليها لوحدها / و الارقام برضو», «وخلي في كمان
+// Reading with a small child (build 103; its first draft, of Dec 24, never went out). He said, Dec 24: «العبي مع … العبا تعليميه تناسب KG2 … و هيا تنطقها وتتعرف عليها لوحدها / و الارقام برضو», «وخلي في كمان
 // حروف انجليزي فقط من غير كلمات / … ١٠ اسئله ٥ عربي و ٥ انجليزي تاخد نجمه», and Dec 25, 8:50: «… اخدت الحروف العربيه كلها / و كلمات بسيطه من ٣ حروف زي ملح . اب . ام . اخت . باب . نمل / و اخدت
 // الحروف الانجليزي كلها بس من غير كلمات / و اخدت الارقام لحد ٢٠ / عايزك تطوري لعبه تلعبيها معاها علي الشاشه و تساليها و تستني منها اجابه / ولما تجاوب صح ١٠ اسئله متنوعه تديها نجمه / و لو
 // جاوبت سؤال واحد غلط تعيد م الاول ال ١٠ اسئله / و الاسئله اللي تجاوبها صح تبقي فاخر ال Q و متتعادش قريب / و تعيدي ليها الحجات اللي بتغلط فيها باستمرار عشان تتعلم / و اهم حاجه متديهاش
@@ -87,7 +87,7 @@
   const WORDS = {}, MAIN = {}; L.w.forEach((id) => { MAIN[I[id].w] = id; formsOf(id).forEach((f) => { if (!WORDS[f] || I[id].w === f) WORDS[f] = id; }); });
   const HOME = /^(?:ماما|بابا|بنت|ولد|بيت|باب|نار|يد|ايد|عين|نجمه|ساعه)$/;   // said all day in a house with children (and in this very game): heard alone they are no answer to another card
   // NOT: other words of every day one small step from a card's word («أخ» from «أخت», «نمر» from «نمل», «بلح» from «ملح», «فين» from «فيل»): never taken for it. Said alone: asked again, and a
-  // mistake when it is said twice (the review of build 102: a child who guessed a word from its first letters had read it «right»). What a small child's tongue makes of the card's own word
+  // mistake when it is said twice (the review of build 103: a child who guessed a word from its first letters had read it «right»). What a small child's tongue makes of the card's own word
   // («أمل» of «قمر», «كُلة» of «كرة») is not in it
   const NOT = {}; Object.entries({ malh: "بلح|ملك|مالح|فلح|صلح", ab: "كب|قب", omm: "كم|قم", okht: "اخ|اخد|احد|اخر", bab: "ناب|تاب|بات|بان|باع|جاب|ساب|شاب|غاب|باس|بال|بار", naml: "نمر|امل|عمل|نمت|حمل|كمل|نزل", fil: "فين|ليل|نيل|ميل|فول|قيل|كيل|ديل|خيل",
     beit: "بيض|بين|بيع|زيت|ميت|بات|ليت|بيك", dik: "ديب|ديل|دين|ليك|بيك", moz: "لوز|جوز|موت|موج|فوز|كوز|مول", tag: "حاج|تاب|تاجر|راج|هاج|تاه", nar: "نام|ناس|جار|فار|دار|حار|نور|بار|طار|غار|ناي", hout: "صوت|توت|موت|قوت|بوت|حوش|فوت|حول",
@@ -105,7 +105,7 @@
   const TEEN = { احد: 11, احدي: 11, حدي: 11, اثنا: 12, اثني: 12, اتنا: 12, اتني: 12 }, teen = (m, a, b) => { const x = numOf(a), n = TEEN[a] || (x > 2 && x < 10 && !(b === "عشره" && /ه$/.test(a)) ? 10 + x : 0); return n ? " " + NUM[n][0] : m; };
   /** what is it, said by the child, to the card c = {id, name?}: {r: "right" | "clear" (surely another one: id) | "mixed" (another one, and an ear may be wrong: id; sure = it was that one's own name, alone) | "unsure" (a word, a noise: nobody knows) |
    *  "lost" | "again" | "think" | "talk" (it isn't an answer)}. whole = these are all the words (a letter's name is short: it is judged only then) */
-  // (the review of build 102: a card's own name is a word of every day too: «في», «إيه», «دي», «باب», «ماما», «خمسة». It is the answer when it is said as one: alone, in the words an answer is given
+  // (the review of build 103: a card's own name is a word of every day too: «في», «إيه», «دي», «باب», «ماما», «خمسة». It is the answer when it is said as one: alone, in the words an answer is given
   // in, said again, or beside others of its kind («تاء.. لأ، باء»). In a sentence about something else, «بابا في الشغل», «هو الفيل بياكل إيه», «اقفل الباب», «الساعة خمسة», it is none: one other word
   // beside it and nobody knows (asked again), two and it is a talk. «يا ماما!» calls somebody: no reading of the card either)
   const WANT = /^(?:عايز|عايزه|عاوز|عاوزه|بتاع|بتاعت|بتاعي|بتاعتي)$/, ANS = (y) => (FILL.test(y) && !WANT.test(y)) || /^(?:لا|لاء|مش)$/.test(y) || HUM.test(y), beside = (more) => (more.length > 1 ? { r: "talk" } : { r: "unsure" });
@@ -123,7 +123,7 @@
     const myName = flat(c.name || "").trim(), sent = k === "me" ? all.filter((x) => x !== myName && x !== "ال" + myName && x !== "اسمي" && !ANS(x)) : [], hailed = k === "me" && all.some((x, i) => x === "يا" && all[i + 1] === myName);
     if (k === "me" && all.length < 4 && !all.includes("ايه") && all.includes(myName) && !sent.length && !hailed) return { r: "right" };   // (a name can be a little word too: «هنا», «نور», «ملك»)
     if (k === "me" && all.includes(myName) && (sent.length || hailed)) return !whole ? { r: "" } : sent.length ? beside(sent) : { r: "unsure" };   // («يا …، تعالي»: her sister calls her; nobody read the card)
-    // (a hum is no answer; but on the card «أم» nobody can tell her «امممم» from its word: she is asked again, and its time doesn't run out on a silence. The review of build 102)
+    // (a hum is no answer; but on the card «أم» nobody can tell her «امممم» from its word: she is asked again, and its time doesn't run out on a silence. The review of build 103)
     if (k === "me" || k === "w" || k === "n") { if (!w.length || w.every((x) => HUM.test(x) && !mine.includes(x))) return { r: !whole ? "" : mine.includes("ام") && all.some((x) => /^ا?م{3,}$/.test(x)) ? "unsure" : "think" }; }
     if (k === "me") return own(c, t, w, whole, bare, all);
     if (k === "n") {
@@ -208,7 +208,7 @@
   const MIX = [{ w: 2, l: 2, n: 1 }, { w: 2, l: 1, n: 2 }, { w: 1, l: 2, n: 2 }];
   /** the ten questions of a round. kind "" = the star round: five Arabic (a letter, a word and a number at least) and five English letters, mixed, never three of one tongue running; "w" | "l" |
    *  "n" | "e" = practice of one kind. Each one is the head of its kind's queue. first = the one she has just missed: second or third, never the very next. What she still owes from before comes
-   *  as early as that order allows (he said: «تعيدي ليها الحجات اللي بتغلط فيها باستمرار»; the review of build 102: a card missed before another one waited up to thirty questions) */
+   *  as early as that order allows (he said: «تعيدي ليها الحجات اللي بتغلط فيها باستمرار»; the review of build 103: a card missed before another one waited up to thirty questions) */
   function plan(pid, kind, name, first, kg) {
     const m = of(pid), star = !kind, eng = (k) => k === "e"; KINDS.forEach((k) => line(m, k, kg, name)); if (first && !(first === ME ? !!name : !!I[first])) first = "";
     const kf = first ? kindOf(first) : "", mix0 = MIX[m.n % MIX.length], AR3 = ["l", "w", "n"], due = {}; AR3.forEach((k) => { due[k] = m.q[k].filter((id) => id !== first && owes(m, id) > 0).length + (kf === k ? 1 : 0); });
@@ -231,7 +231,7 @@
     let s = base; for (let i = 0; i < 600; i++) { s = K.shuffle(base); if (s.some((k, j) => run3(s, j, k))) continue; if (!kf || (s[0] !== kf && (s[1] === kf || s[2] === kf))) break; } return put(s);
   }
   /** three cards for the finger: the one asked for and two of its kind, of those in play first. The two look like it when they can (the same body with other dots, a mirror, a word that begins
-   *  alike): knowing a letter is knowing it from those. Never one whose name sounds like its own from her speaker (the review of build 102: by chance the easy ones stood there, or the hard) */
+   *  alike): knowing a letter is knowing it from those. Never one whose name sounds like its own from her speaker (the review of build 103: by chance the easy ones stood there, or the hard) */
   function three(id, m, kg, name) {
     if (id === ME) return K.shuffle([ME].concat(K.shuffle(deck(m, "w", kg, name).filter((o) => o !== ME)).slice(0, 2)));
     const x = I[id], k = x.k, key = (o) => I[o].c + " " + x.c, hear = (o) => (k === "l" ? !!(SAMEP.l[key(o)] || HEAR[key(o)]) : k === "e" ? I[o].c === x.c || !!SAMEP.e[key(o)] || !!MIXP.e[key(o)] : k === "n" ? (NEAR[x.n] || []).includes(I[o].n) : off(baby(I[o].w), baby(x.w)) <= 1);
@@ -287,7 +287,7 @@
   /** her name as it can stand on a card: the first word of it, in Arabic letters, short enough to read. It lives in this page's memory only */
   const onCard = (n) => { const w = String(n || "").replace(/[\u064B-\u0652\u0640]/g, "").trim().split(/\s+/)[0] || ""; return /^[\u0621-\u064A]{2,8}$/.test(w) ? w : ""; };
   /** whose ten this is: the child in front of her when it was dealt (of several: the one seen most till then). Its queue, what is owed and its star stay hers to its end, whoever comes to stand
-   *  there meanwhile (the review of build 102: the star went to one sister and what was answered was kept for the other). Nobody she knew was there: the first child she sees takes it, with
+   *  there meanwhile (the review of build 103: the star went to one sister and what was answered was kept for the other). Nobody she knew was there: the first child she sees takes it, with
    *  all that was answered in it so far (mark keeps that) */
   const most = (q) => Object.keys(q.saw).sort((a, b) => q.saw[b] - q.saw[a])[0] || q.pid || "", pidOf = (q) => (typeof q.mem === "string" ? q.mem : most(q));
   function sees(q) {
@@ -327,9 +327,9 @@
   }
 
   const paint = () => { try { X.draw(); } catch (e) { oops(e); } }, card = (q) => q.l[q.i];
-  /** the last two answers, said once more (also the one she was told when the star flew: the review of build 102): no answer to this card */
+  /** the last two answers, said once more (also the one she was told when the star flew: the review of build 103): no answer to this card */
   const before = (q, txt) => (q.last || []).some((id) => judge(named(q, { id }), txt, true).r === "right"), named = (q, c) => (c.id === ME ? { id: ME, name: q.name } : c);
-  /** ten questions: whose they are, which, in what order. On the star every one is to be said (the review of build 102: two of ten were one of three for the finger, a third of a guess); in
+  /** ten questions: whose they are, which, in what order. On the star every one is to be said (the review of build 103: two of ten were one of three for the finger, a third of a guess); in
    *  practice three are for the finger from the start: never the first, never the one she missed or still owes: those she says */
   function deal(q, first) {
     q.mem = most(q); q.log = []; const pid = pidOf(q), m = of(pid), l = plan(pid, q.kind, q.name, first, q.kg).map((id) => ({ id }));
@@ -342,7 +342,7 @@
     const nx = q.l[i + 1]; if (nx && nx.id !== ME) warm([I[c.id === ME ? nx.id : c.id].kept, I[nx.id].kept, I[nx.id].like || "", nx.way === "find" ? I[nx.id].seek : ""].filter(Boolean));
   }
   // (every English letter is asked with the same words, and they have no «إيه» in them: said back by her own voice it sounds like the A, the E and the I. A sentence of its own for those
-  // three told her it was one of them: the review of build 102. Her own name: always «دي كلمة إيه؟»: «مكتوب هنا إيه؟» has a word in it that is a girl's name, and her ears take her own words
+  // three told her it was one of them: the review of build 103. Her own name: always «دي كلمة إيه؟»: «مكتوب هنا إيه؟» has a word in it that is a girl's name, and her ears take her own words
   // out of what they hear)
   const asking = (q) => { const c = card(q); if (c.way === "find") return [c.id === ME ? whereHer(q) : seek(c.id)]; const k = c.id === ME ? "w" : I[c.id].k; return [k === "e" ? say("q-a", 1) : q.i && c.id !== ME ? say("q-" + k) : say("q-" + k, 1)]; }, nudge = () => (sex() === 2 ? ["", K.own("مستنياكم يا أبطال!")] : fm("nudge"));
   const THINGS = { fil: "elephant", asad: "roar", otta: "meow", kalb: "bark", batta: "duck", baara: "cow", kharouf: "sheep", hosan: "horse", erd: "monkey", dik: "rooster", asfour: "bird", dofda: "frog", nahla: "bee", nar: "fire", bahr: "waves", matar: "rain", garas: "doorbell", bab: "doorshut", saa: "ticktock", moftah: "keys", arabeya: "carpass", tayara: "plane", alb: "heartbeat", samak: "splash", hout: "splash", toffaha: "crunch", gazar: "crunch", alam: "pencil", kora: "bounce", eish: "crunch" };
@@ -383,7 +383,7 @@
   /** what became of her star, and once more? A child whose face she doesn't know has no board: «قولوا لبابا» (the reviewer's point 9) */
   function tail(q) {
     const g = sex(), r = q.star1, k = r === "added" ? "added" : pidOf(q) && (r === "other" || r === "enough") ? "mine" : "tell"; q.st = "asked"; X.state.ask = true; X.state.good = X.state.at = now();
-    // (the board has had its stars of today: she says so; the review of build 102: «كسبتي نجمة معايا» alone, and no star on the board, was a riddle)
+    // (the board has had its stars of today: she says so; the review of build 103: «كسبتي نجمة معايا» alone, and no star on the board, was a riddle)
     if (k === "mine" && r === "enough") return step([["", K.own("{كسبتي|كسبت|كسبتوا} نجمة معايا! لوحة النجوم خدت نجوم النهارده كلها، فالنجمة دي هتفضل معايا أنا!")], say("end")]);
     step([g === 2 ? ["", K.own(k === "added" ? "النجمة نزلت على لوحتكم!" : k === "mine" ? "كسبتوا نجمة معايا!" : "قولوا لبابا إنكم كسبتوا نجمة، عشان يحطها على اللوحة!")] : fm(k), say("end")]);
   }
@@ -414,7 +414,7 @@
         const c = card(q), touchy = c.way === "find", r = judge(named(q, c), txt, whole);
         if (r.r === "right" && !touchy && whole) { yes("voice"); return "yes"; }
         if (K.out(t) && r.r !== "right") { if (!whole) return "wait"; if (toHer || near) cut(); return null; }   // «مع السلامة»، «وقعت»، «كفاية»، «لعبة تانية»: leaving costs nothing
-        // (a right word counts once she has said all she had to say: «ماما» is the card's word, «ماما عايزة أشرب» is a talk: the review of build 102. And the pen writes a letter as it hears it
+        // (a right word counts once she has said all she had to say: «ماما» is the card's word, «ماما عايزة أشرب» is a talk: the review of build 103. And the pen writes a letter as it hears it
         // and then sometimes makes another word of it, «تي» → «e g g»: what it heard first counts then; not when its first words are still there with more around them)
         if (!whole) { if (!touchy && (r.r === "right" || (!t.trim().split(" ").every((x) => SMALL.test(x)) && judge(named(q, c), txt, true).r === "right"))) { q.part = c.id; q.partT = t.trim(); } return "wait"; }
         if (touchy && near && /^(?:right|unsure|mixed|clear)$/.test(r.r)) q.spoke = now();   // (three cards, for her ears are no use now: what is said over them is no answer, and no silence either)
@@ -430,7 +430,7 @@
         if (touchy || before(q, txt)) return "pass";   // (three cards: only the finger is judged)
         q.spoke = now();
         // another card's own name. One no ear takes for this card's: a mistake. One of its family (ب ت ث، سبعة وتسعة، كلب وقلب): asked once more, for the pen may be wrong; said again, whichever of
-        // them, it is a mistake (the review of build 102: she could try all three, each «ماسمعتش» telling her it wasn't that one)
+        // them, it is a mistake (the review of build 103: she could try all three, each «ماسمعتش» telling her it wasn't that one)
         if (r.r === "clear" || (r.r === "mixed" && r.sure && q.mix)) { no(r.id, "said"); return "no"; } if (r.r === "mixed" && r.sure) q.mix = 1;
         unsure(); return "unsure";
       }
@@ -439,7 +439,7 @@
     /** words that are no answer: another kind of it is asked for, or a talk of something else (she answers as a friend, and asks her question again) */
     answer(t) {
       const q = q0(), w = wish(t); if (w && w.k !== q.kind) { cut(); this.fresh(); return this.ask(true); }
-      if (q.st === "ask" && q.t0) { q.used = now() - q.t0; q.t0 = 0; }   // (her clock stands still while they talk of something else, and goes on from there: the review of build 102: «عايزة أشرب» gave a new minute)
+      if (q.st === "ask" && q.t0) { q.used = now() - q.t0; q.t0 = 0; }   // (her clock stands still while they talk of something else, and goes on from there: the review of build 103: «عايزة أشرب» gave a new minute)
       q.back = 1; X.state.good = now(); paint(); return null;
     },
     miss: () => null, hint: () => "", give: () => "", repeat() { const q = q0(); if (q.st === "ask") step(asking(q)); return ""; },
@@ -473,7 +473,7 @@
         if (his) { q.v1 = 0; if (!q.v0) q.v0 = t; } else if (q.v0) { const v0 = q.v0; if (t - (q.v1 || (q.v1 = t)) < 500) return true; q.v0 = q.v1 = 0; if ((q.wordAt || 0) < v0 && !q.back) { q.spoke = now(); if (c.way === "say") { S.dumb++; unsure(); return true; } } }
         const quiet = T().quiet ? T().quiet() : 0; if (q.back) { if (quiet > 900) { q.back = 0; g.good = t; step(asking(q)); paint(); } return true; }   // (a talk of something else is over: her question again, and what was left of its minute)
         const left = q.t0 + LIMIT - t;
-        if (left <= 0) { if ((his || quiet < 1200) && left > -GRACE) return true; if (q.spoke && q.spoke > q.t0 + LIMIT - TRY) unheard("time"); else no("", "time"); return true; }   // (somebody is saying something this very moment: its words may still come. One word and then a long silence saves nobody: the review of build 102)
+        if (left <= 0) { if ((his || quiet < 1200) && left > -GRACE) return true; if (q.spoke && q.spoke > q.t0 + LIMIT - TRY) unheard("time"); else no("", "time"); return true; }   // (somebody is saying something this very moment: its words may still come. One word and then a long silence saves nobody: the review of build 103)
         if (!q.nudged && left <= LIMIT / 2 && quiet > 2000) { q.nudged = 1; step([nudge()]); return true; }   // (half of it is gone: a word that says nothing of the card)
         if (quiet) q.loud1 = 0; else if (!q.loud1) q.loud1 = t; else if (t - q.loud1 > LIVE && c.way === "say") { q.noisy++; q.loud1 = 0; unheard("noisy"); }   // (a television, a full room: nobody can be heard here)
         return true;
