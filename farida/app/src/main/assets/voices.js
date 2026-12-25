@@ -169,7 +169,7 @@
   }
 
   // ---- a turn of his: its sound goes home, the answer comes back
-  function begin() { S.talk = Date.now().toString(36); S.turns = []; S.les = null; S.told = ""; S.tells = S.tricks = S.uns = S.pend = S.pends = 0; S.lines = []; S.q = []; S.offd = 0; S.due = S.reply = null; }
+  function begin() { S.talk = Date.now().toString(36); S.turns = []; S.les = null; S.told = ""; S.tells = S.tricks = S.uns = S.pend = S.pends = 0; S.lines = []; S.q = []; S.offd = 0; }   // (who was found or asked in the talk before: `talk` in S.due / S.reply says it is over)
   const rests = () => Date.now() < S.off;
   /** talk.js, at his breath and at his turn's end: {from, n (frames), u: his ask, ms: how long he was loud in it, far, over: said over her own voice (then `clean`: from this frame on she is silent, and only that is sent), tv, end, sound(a, b) → {ulaw|pcm, fmt}} */
   function turn(o) {
@@ -264,7 +264,7 @@
   const ASKS = ["إيه أكتر أكلة {بتحبيها|بتحبها}، وليه؟", "{عملتي|عملت} إيه النهارده من أول ما {صحيتي|صحيت}؟", "لو {معاكي|معاك} عصاية سحرية، أول حاجة {هتعمليها|هتعملها} إيه؟", "إيه أحلى مكان {روحتيه|روحته} في حياتك؟", "مين أكتر واحد بيضحكك، وبيعمل إيه؟", "نفسك {تعملي|تعمل} إيه الأسبوع ده؟", "إيه أحلى لعبة {بتحبي تلعبيها|بتحب تلعبها}، وبتتلعب إزاي؟", "إيه أكتر حاجة {فرحتي|فرحت} بيها قريب؟"];
   const TELL = ["احكيلي أكتر شوية بقى، عايزة أسمع صوتك كتير!", "{قوليلي|قولي} جملة طويلة أوي، زي حكاية صغيرة!", "{وصفيلي|وصفلي} أوضتك: فيها إيه؟"];
   // what a child says after her (D2): a child of five can say each, and it takes two seconds and a half or more
-  const REPEAT = ["أنا بحب ألعب مع فريدة كل يوم", "القطة الصغيرة بتشرب اللبن وبتنام على السرير", "أنا باكل فطاري كله وبشرب اللبن الصبح", "العصفورة الحلوة بتغني فوق الشجرة كل يوم", "أنا بغسل إيدي بالصابون قبل ما آكل", "الشمس بتطلع الصبح والقمر بيطلع بالليل", "أنا بحب أرسم وألوّن بألوان كتير حلوة", "الأرنب الأبيض بينط وبياكل جزر في الجنينة"];
+  const REPEAT = ["أنا بحب أشرب العصير الساقع في الصيف", "القطة الصغيرة بتشرب اللبن وبتنام على السرير", "أنا باكل فطاري كله وبشرب اللبن الصبح", "العصفورة الصغيرة بتطير فوق الشجرة كل يوم", "أنا بغسل إيدي بالصابون قبل ما آكل", "الشمس بتطلع الصبح والقمر بيطلع بالليل", "أنا عندي ألوان كتير حلوة في الشنطة", "الأرنب الأبيض بينط وبياكل جزر في الجنينة"];
   const gx = (t, g) => t.replace(/\{([^|}]*)\|([^|}]*)\}/g, (_, f, m) => (g === 1 ? f : m));
   const nameOf = (id) => { const p = byId(id); return !p ? "" : p.role === "owner" && V.call && V.call() ? V.call() : String(p.name).trim(); };
   const several = (ids) => { const l = ids.map(nameOf).filter(Boolean); return l.length < 2 ? l.join("") : l.slice(0, -1).join(" و") + " و" + l[l.length - 1]; };
@@ -369,7 +369,7 @@
   const fresh = (d) => !!d && d.talk === S.talk && now() - d.at <= DUE;
   /** talk.js (step 0), his final words that are no order, no game and nothing about voices → true: he may be asked on his next turn */
   function offer(u) {
-    if (rests() || !S.v || S.les || S.offd || S.tricks || S.pend || S.reply || !u) return false; const r = of(u); if (!r || r.trick || r.far || r.over || r.tv || r.claim || (r.deny && r.deny.length) || !((r.n2 || 0) >= 2)) return false;
+    if (rests() || !S.v || S.les || S.offd || S.tricks || S.pend || !u) return false; const r = of(u); if (!r || r.trick || r.far || r.over || r.tv || r.claim || (r.deny && r.deny.length) || !((r.n2 || 0) >= 2)) return false;
     if (S.busy === r || S.q.includes(r) || !r.ans) { r.cand = u; return false; } r.cand = null;   // (the house hasn't said yet whose voice the WHOLE sentence is: the father from behind her lone face was «nobody's» by its first piece. When it has: go())
     const a = r.ans, s = a.sec >= 1 ? speaker(r) : null, p = s && byId(s.id), f = front(); if (!s || s.by !== "alone" || s.top < FACE || !named(s.id) || S.v[s.id] || !/^(?:owner|family)$/.test(p.role || "")) return false;   // (the house heard it, and it can be his voice; a visitor is asked for nothing)
     if ((a.o || []).some((x) => x[1] >= HALF && named(x[0])) || f.strange || f.ids.length !== 1 || f.ids[0] !== s.id) return false;   // (it sounds like somebody she knows: he speaks from behind this one; and he still stands there alone)
@@ -379,8 +379,8 @@
   /** talk.js (step 1), for every put of a turn, when nothing else of hers goes before his words → {id, note} or null. The same line for every put of the turn */
   function asking(u) {
     const p = S.reply && S.reply.u === u ? S.reply : null, d = p ? p.due : S.due;   // (p: it went with this turn's put before, and he went on: put again, it goes again)
-    if (!fresh(d) || d.u === u || rests() || !S.v || S.v[d.id] || S.les || S.tricks || S.pend || (!p && (S.offd || S.reply || Date.now() - (S.asks[d.id] || 0) < GAP))) return null;
-    const f = front(); if (now() - f.at > 3000 || f.strange || f.ids.length !== 1 || f.ids[0] !== d.id || (f.tops[d.id] || 0) < FACE || !named(d.id)) return null;   // (the same one, alone in front of her NOW)
+    if (!fresh(d) || d.u === u || rests() || !S.v || S.v[d.id] || S.les || S.tricks || S.pend) return null;
+    const f = front(); if (now() - f.at > 3000 || f.strange || f.ids.length !== 1 || f.ids[0] !== d.id || f.top < FACE || !named(d.id)) return null;   // (the same one, alone in front of her NOW)
     return { id: d.id, note: d.note || (d.note = say(kidOf(d.id) ? "askKid" : "askBig", d.id)) };
   }
   /** talk.js: his final words are in and she answers the put that carried the line: now it is said. Once a day for each one, once a talk; what he says next is his answer */
