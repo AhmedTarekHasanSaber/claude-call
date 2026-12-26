@@ -812,7 +812,9 @@ Rules for whoever changes this project (a person or Claude):
     `tv arrive LAT LON SAY_BASE64 [TILES {z}/{x}/{y}] [PIC_URL] [AUDIO_URL]`: only while the TV is on (never wakes it),
     20 s, then finishes and the TV is back on what it showed; any key ends it at once. The light map is the NAS's own
     OSM tiles (none yet: the ground alone), his photo in a red pin, a white card with Farida's eyes and the sentence.
-    The NAS side that calls it on a new arrival is the car thread's (`tv_note` / `farida_car.arrive()`).
+    The NAS side that calls it on a new arrival is the car thread's (`tv_note` / `farida_car.arrive()`). Claude TV 24:
+    a tiles value ending in map.json is the house's own vector map (the tablet's arrive.js draw / words ported), with
+    «© OpenStreetMap» on it.
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:

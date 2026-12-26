@@ -50,6 +50,7 @@ public class ArriveActivity extends Activity {
     double lat, lon;
     String say, tileUrl;
     MapView view;
+    org.json.JSONObject map;   // {"w","h","areas":[[kind,[x,y,…],…]],"roads":[[class,name,[x,y,…]]],"names":[[text,x,y,"place"|"poi"]]}
 
     @Override
     protected void onCreate(Bundle b) {
@@ -90,6 +91,12 @@ public class ArriveActivity extends Activity {
                 if (p != null) h.post(() -> { pic = p; view.invalidate(); });
             }
             if (tileUrl.isEmpty()) return;
+            if (tileUrl.contains("map.json")) {   // the house's own vector map (Dec 26, the tablet thread): drawn here
+                String js = fetchText(tileUrl);
+                if (js != null) try { final org.json.JSONObject m = new org.json.JSONObject(js); h.post(() -> { map = m; view.invalidate(); }); }
+                catch (Exception e) { Log.w(TAG, "arrive: bad map: " + e); }
+                return;
+            }
             double[] c = px(lat, lon);
             int cx = (int) Math.floor(c[0] / TILE), cy = (int) Math.floor(c[1] / TILE);
             for (int dy = -3; dy <= 3; dy++) for (int dx = -5; dx <= 5; dx++) {
@@ -98,6 +105,19 @@ public class ArriveActivity extends Activity {
                 if (t != null) h.post(() -> { tiles.put(x + "/" + y, t); view.invalidate(); });
             }
         }).start();
+    }
+
+    static String fetchText(String u) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+            c.setConnectTimeout(4000); c.setReadTimeout(10000);
+            if (c.getResponseCode() != 200) return null;
+            try (InputStream in = c.getInputStream()) {
+                ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] buf = new byte[16384]; int n;
+                while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+                return o.toString("UTF-8");
+            }
+        } catch (Exception e) { return null; }
     }
 
     static Bitmap fetch(String u) {
@@ -143,6 +163,7 @@ public class ArriveActivity extends Activity {
             float s = hh / 720f;                       // drawn for 720p, scaled to the TV
             cv.drawColor(0xFFF2EFE9);                  // Google Maps' light ground
             double[] c = px(lat, lon);
+            if (map != null) drawMap(cv, w, hh, s);
             float sc = s * 1.5f;                       // map tiles a little bigger on a far TV
             for (Map.Entry<String, Bitmap> t : tiles.entrySet()) {
                 String[] k = t.getKey().split("/");
@@ -179,9 +200,96 @@ public class ArriveActivity extends Activity {
             p.setColor(0xFF3CF2E6);
             cv.drawRoundRect(new RectF(fx + 22 * s, fy + 30 * s, fx + 50 * s, fy + 80 * s), 8 * s, 8 * s, p);
             cv.drawRoundRect(new RectF(fx + 70 * s, fy + 30 * s, fx + 98 * s, fy + 80 * s), 8 * s, 8 * s, p);
+            if (map != null) {   // the licence asks for it
+                p.setColor(0xFF70757A); p.setTextSize(13 * s); p.setTypeface(Typeface.DEFAULT); p.setTextAlign(Paint.Align.LEFT);
+                cv.drawText("© OpenStreetMap", 16 * s, 24 * s, p);
+            }
             p.setColor(0xFF202124); p.setTextSize(52 * s); p.setTypeface(Typeface.DEFAULT_BOLD);
             p.setTextAlign(Paint.Align.RIGHT);
             cv.drawText(say, fx - 28 * s, cy0 + ch / 2f + 18 * s, p);
+        }
+
+        // farida/app/src/main/assets/arrive.js draw() + words(), the same colours, widths and names-never-over-each-other;
+        // the place (the map's middle) sits under the pin's point at 42 % of the height
+        void drawMap(Canvas cv, int w, int hh, float s) {
+            try {
+                org.json.JSONObject m = map;
+                float mw = (float) m.getDouble("w"), mh = (float) m.getDouble("h");
+                float k = Math.max(w / mw, 1.16f * hh / mh), tx = w / 2f - mw / 2f * k, ty = hh * 0.42f - mh / 2f * k;
+                cv.save(); cv.translate(tx, ty); cv.scale(k, k);
+                Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
+                org.json.JSONArray areas = m.getJSONArray("areas");
+                String[] kinds = {"land", "grey", "green", "water"}; int[] col = {0xFFF4F3EF, 0xFFE8EAED, 0xFFC8E6C9, 0xFFAADAFF};
+                q.setStyle(Paint.Style.FILL);
+                for (int ki = 0; ki < kinds.length; ki++) {
+                    q.setColor(col[ki]);
+                    for (int i = 0; i < areas.length(); i++) {
+                        org.json.JSONArray a = areas.getJSONArray(i);
+                        if (!kinds[ki].equals(a.getString(0))) continue;
+                        Path pa = new Path(); pa.setFillType(Path.FillType.EVEN_ODD);
+                        for (int r = 1; r < a.length(); r++) line(pa, a.getJSONArray(r), true);
+                        cv.drawPath(pa, q);
+                    }
+                }
+                org.json.JSONArray roads = m.getJSONArray("roads");
+                q.setStyle(Paint.Style.STROKE); q.setStrokeCap(Paint.Cap.ROUND); q.setStrokeJoin(Paint.Join.ROUND);
+                int[] wide = {0, 6, 10, 13, 17};
+                for (int c = 1; c <= 4; c++) for (int edge = 1; edge >= 0; edge--) {
+                    q.setColor(c == 4 ? (edge == 1 ? 0xFFEEB033 : 0xFFF9C74F) : edge == 1 ? 0xFFDADCE0 : 0xFFFFFFFF);
+                    q.setStrokeWidth(wide[c] + (edge == 1 ? 2 : 0));
+                    Path pa = new Path();
+                    for (int i = 0; i < roads.length(); i++) { org.json.JSONArray x = roads.getJSONArray(i); if (x.getInt(0) == c) line(pa, x.getJSONArray(2), false); }
+                    cv.drawPath(pa, q);
+                }
+                // words: never over another, never under the pin or the card (their screen boxes in the map's units)
+                java.util.List<float[]> took = new java.util.ArrayList<>();
+                float R = 54 * s;
+                took.add(new float[]{(w / 2f - R * 1.4f - tx) / k, (hh * 0.42f - R * 3.6f - ty) / k, (w / 2f + R * 1.4f - tx) / k, (hh * 0.42f + R * 0.3f - ty) / k});
+                took.add(new float[]{0, (hh - 210 * s - ty) / k, mw, mh});
+                Paint t = new Paint(Paint.ANTI_ALIAS_FLAG); t.setTextAlign(Paint.Align.CENTER); t.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+                java.util.Set<String> said = new java.util.HashSet<>(); int[] n = {0};
+                org.json.JSONArray names = m.getJSONArray("names");
+                for (int i = 0; i < names.length(); i++) { org.json.JSONArray x = names.getJSONArray(i);
+                    if ("place".equals(x.optString(3))) put(cv, t, took, x.getString(0), (float) x.getDouble(1), (float) x.getDouble(2), 0, 21, 0xFF3C4043, mw, n); }
+                for (int c = 4; c >= 1; c--) for (int i = 0; i < roads.length(); i++) {
+                    org.json.JSONArray x = roads.getJSONArray(i); String nm = x.optString(1, "");
+                    if (x.getInt(0) != c || nm.isEmpty() || said.contains(nm) || n[0] > 34) continue;
+                    org.json.JSONArray l = x.getJSONArray(2); double best = 0; float[] at = null;
+                    for (int j = 0; j + 3 < l.length(); j += 2) {
+                        double dx = l.getDouble(j + 2) - l.getDouble(j), dy = l.getDouble(j + 3) - l.getDouble(j + 1), d = Math.hypot(dx, dy);
+                        double mx = (l.getDouble(j) + l.getDouble(j + 2)) / 2, my = (l.getDouble(j + 1) + l.getDouble(j + 3)) / 2;
+                        if (d > best && mx > 0 && my > 0 && mx < mw && my < mh) { best = d; at = new float[]{(float) mx, (float) my, (float) Math.atan2(dy, dx)}; }
+                    }
+                    int size = c > 2 ? 17 : 14; t.setTextSize(size);
+                    if (at == null || best < t.measureText(nm) * .9) continue;
+                    float a = at[2]; if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI;
+                    if (put(cv, t, took, nm, at[0], at[1], a, size, 0xFF5F6368, mw, n)) said.add(nm);
+                }
+                for (int i = 0; i < names.length(); i++) { org.json.JSONArray x = names.getJSONArray(i);
+                    if ("poi".equals(x.optString(3)) && n[0] < 44) put(cv, t, took, x.getString(0), (float) x.getDouble(1), (float) x.getDouble(2), 0, 14, 0xFF5F6368, mw, n); }
+                cv.restore();
+            } catch (Exception e) { Log.w(TAG, "arrive: map draw: " + e); }
+        }
+
+        void line(Path pa, org.json.JSONArray l, boolean close) throws org.json.JSONException {
+            if (l.length() < 4) return;
+            pa.moveTo((float) l.getDouble(0), (float) l.getDouble(1));
+            for (int i = 2; i + 1 < l.length(); i += 2) pa.lineTo((float) l.getDouble(i), (float) l.getDouble(i + 1));
+            if (close) pa.close();
+        }
+
+        boolean put(Canvas cv, Paint t, java.util.List<float[]> took, String txt, float x, float y, float a, int size, int col, float mw, int[] n) {
+            t.setTextSize(size);
+            float hw = t.measureText(txt) / 2 + 6, bw = (float) (Math.abs(Math.cos(a)) * hw + 9), bh = (float) (Math.abs(Math.sin(a)) * hw + 9);
+            float[] b = {x - bw, y - bh, x + bw, y + bh};
+            if (b[0] < 4 || b[1] < 4 || b[2] > mw - 4) return false;
+            for (float[] q : took) if (b[0] < q[2] && q[0] < b[2] && b[1] < q[3] && q[1] < b[3]) return false;
+            took.add(b);
+            cv.save(); cv.translate(x, y); cv.rotate((float) Math.toDegrees(a));
+            float base = size * 0.35f;   // middle baseline, like textBaseline = "middle"
+            t.setStyle(Paint.Style.STROKE); t.setStrokeWidth(4); t.setColor(0xEBFFFFFF); cv.drawText(txt, 0, base, t);
+            t.setStyle(Paint.Style.FILL); t.setColor(col); cv.drawText(txt, 0, base, t);
+            cv.restore(); n[0]++; return true;
         }
     }
 }

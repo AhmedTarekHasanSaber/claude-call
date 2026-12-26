@@ -28,3 +28,9 @@ class Arrive(unittest.TestCase):
         self.assertIn("--es say64", case)
         act = open(os.path.join(os.path.dirname(SRC), "ArriveActivity.java"), encoding="utf-8").read()
         self.assertIn('getIntExtra("secs", 20)', act); self.assertIn("this::finish", act)
+
+    def test_the_houses_vector_map_is_drawn_with_its_licence(self):
+        act = open(os.path.join(os.path.dirname(SRC), "ArriveActivity.java"), encoding="utf-8").read()
+        self.assertIn('tileUrl.contains("map.json")', act)
+        self.assertIn("© OpenStreetMap", act)
+        self.assertIn("EVEN_ODD", act)                       # the areas' rings, as arrive.js fills them
