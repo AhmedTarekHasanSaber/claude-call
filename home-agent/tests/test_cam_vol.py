@@ -21,4 +21,8 @@ class CamVol(unittest.TestCase):
         agent.CAM_LOUD.update({"Cam2": [-50, -50, -10], "Cam3": [-50]})
         self.assertEqual(agent.cam_vol("Cam2"), 100)
 
+    def test_alike_cameras_are_left_as_they_are(self):
+        agent.CAM_LOUD.update({"Cam2": [-50], "Cam3": [-48]})
+        self.assertEqual(agent.cam_vol("Cam2"), 100); self.assertEqual(agent.cam_vol("Cam3"), 100)
+
 if __name__ == "__main__": unittest.main()

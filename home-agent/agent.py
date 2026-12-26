@@ -3457,19 +3457,21 @@ def _hi(u):   # alone on the screen = the camera's better stream (EZVIZ: …/ch1
 LIVE_TV_EXTRA = 1.8   # the TV shows a frame this long after the memory got it (Dec 15: 37 s on the TV vs 35.2 measured, 28 vs 26.0)
 
 CAM_LOUD = {}   # cam -> its microphone's last loudness readings (mean dB, RAM only), from the memory's pieces
+LOUD_WHY = {}   # cam -> why its last reading gave nothing (for the log)
 
 def _cam_loud_read(cam):
     """The camera's mean loudness over its last ~minute in the RAM memory (no new link to the camera), None = no sound."""
     segs = _ring_segs(cam, raw=True)[-7:-1]
-    if len(segs) < 3: return None
+    if len(segs) < 3: LOUD_WHY[cam] = f"{len(segs)} pieces in memory"; return None
     lst = f"/tmp/loud-{re.sub(r'[^A-Za-z0-9]', '', cam)}.txt"
     try:
         with open(lst, "w") as fh: fh.write("".join(f"file '{f}'\n" for _, f in segs))
         r = subprocess.run(["nice", "-n", "15", "ffmpeg", "-hide_banner", "-nostats", "-f", "concat", "-safe", "0", "-i", lst,
                             "-vn", "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True, timeout=90)
         m = re.search(r"mean_volume:\s*(-?[\d.]+) dB", r.stderr or "")
+        if not m: LOUD_WHY[cam] = "no sound: " + (" ".join((r.stderr or "").split()[-14:]) or f"ffmpeg {r.returncode}")[-110:]
         return float(m.group(1)) if m else None
-    except (OSError, subprocess.SubprocessError): return None
+    except (OSError, subprocess.SubprocessError) as e: LOUD_WHY[cam] = type(e).__name__; return None
     finally:
         try: os.remove(lst)
         except OSError: pass
@@ -3485,7 +3487,9 @@ def cam_vol(cam):
     med = {n: sorted(v)[len(v) // 2] for n, v in CAM_LOUD.items() if v}
     if cam not in med or len(med) < 2: return 100
     outs = sorted(_vlc_out(v) for v in med.values()); ref = outs[(len(outs) - 1) // 2]
-    return int(max(15, min(130, round(100 * 10 ** ((ref - _vlc_out(med[cam])) / 20)))))
+    d = ref - _vlc_out(med[cam])
+    if abs(d) < 4: return 100   # alike enough: left as it is (no small steps from one reading to the next)
+    return int(max(15, min(130, round(100 * 10 ** (d / 20)))))
 
 def cam_loud_loop():
     """Reads every camera's loudness 4 min after start and every 2 hours (RAM, a few lines in the log)."""
@@ -3494,9 +3498,10 @@ def cam_loud_loop():
         try:
             for cam in list(RING["p"]):
                 v = _cam_loud_read(cam)
-                if v is not None and v > -90: CAM_LOUD[cam] = (CAM_LOUD.get(cam, []) + [v])[-7:]
-            if CAM_LOUD:
-                cam_log("camera sound: " + ", ".join(f"{n} {sorted(v)[len(v) // 2]:.0f} dB = volume {cam_vol(n)}" for n, v in sorted(CAM_LOUD.items())))
+                if v is not None and v > -90: CAM_LOUD[cam] = (CAM_LOUD.get(cam, []) + [v])[-7:]; LOUD_WHY.pop(cam, None)
+            if CAM_LOUD or LOUD_WHY:
+                cam_log("camera sound: " + ", ".join(f"{n} {sorted(v)[len(v) // 2]:.0f} dB = volume {cam_vol(n)}" for n, v in sorted(CAM_LOUD.items()))
+                        + "".join(f"; {n}: {w}" for n, w in sorted(LOUD_WHY.items())))
         except Exception as e: cam_log(f"camera sound: {type(e).__name__}: {str(e)[:100]}")
         time.sleep(2 * 3600)
 
