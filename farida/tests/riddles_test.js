@@ -14,7 +14,7 @@ const flat = (t) => " " + String(t || "").replace(/[\u064B-\u0652\u0640]/g, "").
 
 // ---- the book: every row whole, one answer, no two the same to a child, and nothing says itself
 { const W = page({}), B = W.FaridaBook, P = W.FaridaPics, seen = {}, SOUNDS = /^(?:الأسد|البقرة|الكلب|القطر|الساعة)$/;   // (their sound or name stands in them on purpose)
-  ok(B.riddles.length >= 250 && B.jokes.length >= 50 && B.facts.length >= 55 && B.secrets.length >= 20, "a book: " + [B.riddles.length, B.jokes.length, B.facts.length, B.secrets.length]);
+  ok(B.riddles.length >= 250 && B.jokes.length >= 67 && B.facts.length >= 75 && B.secrets.length >= 20, "a book: " + [B.riddles.length, B.jokes.length, B.facts.length, B.secrets.length]);
   for (const r of B.riddles) {
     const k = W.R.key(r); ok(!seen[k], "two riddles with one answer: " + r[1]); seen[k] = 1; ok(/؟$/.test(r[0]) && /[!؟]$/.test(r[3]) && r[0].length <= 88 && r[3].length <= 60, "a question, a hint, short enough to be said: " + r[1]);
     ok(!r[4] || P.by[r[4]], "its picture: " + r[1] + " " + r[4]); ok(!/[أإآةى]/.test(r[2]), "its words are written as they are heard (flat): " + r[2]); ok(W.R.is(r, flat(r[1])) && W.R.is(r, flat(r[1].replace(/^ال/, ""))), "its own answer is right, with and without «ال»: " + r[1]);
