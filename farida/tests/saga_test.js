@@ -61,6 +61,9 @@ const clean = (l) => ok(l && !/[{}|#@«»]|undefined|null|\\S/.test(l) && !/\s{2
   for (const s of ["احكيلي حدوتة", "احكيلي حدوتة تانية", "كمان"]) { const h = await at("star", 3); h.V.say("التورتة"); await h.V.run(4500); const r = h.V.say(s); ok(r && h.X.busy && h.q().id !== "star" && h.q().part === 0, "another one: " + s + " " + JSON.stringify(r)); }
   for (const [s, y] of [["مش عايزة حدوتة", 0], ["عايزة أقولك حكاية", 0], ["عايزة حدوتة ليلى والديب", 0], ["كملي الحدوتة", 1], ["احكيلي حدوتة", 1]]) { const h = house(); h.V.say("فزورة"); h.V.say(s); ok(!!(h.X.state && h.X.state.id === "saga") === !!y, "in a riddle: " + s); }
   { const h = house(); ok(h.X.named1("حدوتة كل يوم") === "saga", "her phone's button finds it by name: " + h.X.named1("حدوتة كل يوم")); }
+  // the review of 115: the hero he names; the one they were in the middle of waits
+  for (const [s, id] of [["احكيلي حدوتة الضفدعة نطوطة", "frog"], ["احكيلي حدوتة الديك صياح", "clock"], ["عايزة حدوتة بطبوطة", "sun"], ["احكيلي حدوتة سمسمة", "sea"]]) for (const seed of [1, 2, 3]) { const h = house({ seed }); h.V.say(s); ok(h.q() && h.q().id === id && h.q().part === 0, s + " → " + (h.q() && h.q().id)); }
+  { const h = await at("star", 2); h.X.end("t"); h.V.say("احكيلي حدوتة نطوطة"); ok(h.q().id === "frog" && h.q().part === 0, "another by its name"); h.X.end("t"); h.V.say("احكيلي حدوتة فلفل"); ok(h.q().id === "star" && h.q().part === 2, "and the first one from where it stood: " + JSON.stringify(h.Z.memory)); }
   // a broken memory is no memory
   { const st = store(); st.m["farida.saga"] = '{"id":"old","part":9}'; const h = house({ store: st }); ok(h.V.say("احكيلي حدوتة") && h.q().part === 0, "begun anew"); }
   console.log(bad ? bad + " of " + n + " failed" : "no errors (" + n + " checks)"); process.exit(bad ? 1 : 0);
