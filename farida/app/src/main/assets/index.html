@@ -88,6 +88,7 @@
     /** a file that didn't load leaves a stand-in, so the files after it still start (her ears and voice never wait on her eyes) */
     need: function (name, file) {
       if (window[name]) return true;
+      if (window.FaridaCar && FaridaCar.off.indexOf(file) >= 0) return true;   // (left out of the car on purpose)
       D.add("start", file + " didn't load");
       if (STUB[name]) window[name] = STUB[name]();
       return false;
@@ -95,6 +96,7 @@
     /** the end of the page: who started, who didn't; the native side waits for this (its 60 s watchdog) */
     started: function () {
       var miss = [], want = ["Face", "Shush", "FaridaPlug", "GeminiLive", "FaridaVoice", "FaridaTablet", "Ears", "Senses", "FaridaUI", "Lamp", "Faces", "Photo", "Fx", "Draw", "Room", "Talk"];
+      if (window.FaridaCar && FaridaCar.on) want = ["Face", "Shush", "FaridaPlug", "GeminiLive", "FaridaVoice", "FaridaTablet", "Ears", "Senses", "FaridaUI", "Talk"];
       for (var i = 0; i < want.length; i++) if (!window[want[i]] || window[want[i]].stub) miss.push(want[i]);
       if (miss.length) D.add("start", "missing: " + miss.join(","));
       D.ready = true; D.miss = miss;
@@ -142,6 +144,8 @@
   };
 })();
 </script>
+<!-- build 121: is she in his car? before every other part -->
+<script src="car.js"></script>
 <script src="busy.js"></script>
 <script src="polyfills.js"></script>
 <script src="glass.js"></script>
@@ -156,6 +160,7 @@
 <script src="shush.js"></script>
 <script src="plug.js"></script>
 <script>FaridaDiag.need("FaridaPlug", "plug.js");</script>
+<script>FaridaCar.start();</script>
 <script src="voice/live.js"></script>
 <script src="voice/voice-core.js"></script>
 <script src="voice-tablet.js"></script>

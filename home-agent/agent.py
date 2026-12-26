@@ -15,6 +15,7 @@ import farida_name   # Dec 22: her own model for «فريدة», trained on his 
 import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
 import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
 import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
+import farida_car   # Dec 26: her app in his car, a second device with a key and a role of its own (asked for by farida-car)
 import farida_board   # Dec 24: a child's stars board on her tablet; only his phone changes it (farida-naughty-board)
 import farida_say   # Dec 24: the board's sentences in her own voice, ready before a star is touched (farida-tablet, build 100)
 import farida_lab   # Dec 25: the turns she heard, in numbers: what the voices' limits rest on in HIS house (farida-tablet)
@@ -106,6 +107,7 @@ def _spoken(text):
 
 def report(text: str, session_id: str, title: str = TITLE):
     text = _spoken(text)
+    farida_car.report(text)
     if _farida_listens(): _farida_out_add("report", text.strip())   # فريدة on the tablet hears the house too (the call still rings)
     with _rep["lock"]:
         now = time.time()
@@ -1019,7 +1021,10 @@ def serve_clips(outside=False):
             ip = self.client_address[0]
             qs = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
             if p == "/farida/home.json":
-                try: return self._send(200, _farida_home(ip, qs.get("v", 0) if str(qs.get("v", "")).isdigit() else 0, qs.get("ts", ""), qs.get("fc", ""), qs.get("tk", ""), qs.get("upd") == "1"))
+                try:
+                    who = _farida_role(self.headers.get("X-Farida-Key", ""), ip)
+                    if who in ("car", "other"): return self._send(200, _farida_home_car(ip, who, qs))   # (never «where the tablet is»)
+                    return self._send(200, _farida_home(ip, qs.get("v", 0) if str(qs.get("v", "")).isdigit() else 0, qs.get("ts", ""), qs.get("fc", ""), qs.get("tk", ""), qs.get("upd") == "1"))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
             if p in ("/farida/name", "/farida/name/model.json"):   # Dec 22: her name's own model (Wi-Fi + Tailscale)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
@@ -1060,6 +1065,9 @@ def serve_clips(outside=False):
             if p in ("/farida/cams.json", "/farida/conf.json", "/farida/hb", "/farida/out", "/farida/people", "/farida/mind.json", "/farida/events"):   # the paired tablet on the Wi-Fi only
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))   # (camera links can carry a password; conf = his Gemini key)
                 if no: return self._send(*no)
+                if p in ("/farida/conf.json", "/farida/out") and farida_car.is_car(self.headers.get("X-Farida-Key", "")):   # (what the tablet's page asks marks «she listens», her buttons done …: not from the car)
+                    try: return self._send(200, farida_car.conf(_farida_conf_out()) if p == "/farida/conf.json" else farida_car.out(qs.get("since")))
+                    except Exception as e: return self._send(500, {"error": str(e)[:200]})
                 try:
                     if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
                     if p == "/farida/conf.json": return self._send(200, _farida_conf_out())   # (+ her Gemini models, hear v2: build 23)
@@ -1182,7 +1190,13 @@ def serve_clips(outside=False):
             if no: return self._send(*no)
             try: obj = json.loads(raw or b"{}")
             except ValueError: return self._send(400, {"error": "not json"})
-            if p == "/farida/hear" and isinstance(obj, dict): obj["_lan"] = _via_of(ip) == "lan"   # (Dec 25: her name's call is looked at as a voice at home only)
+            car = farida_car.is_car(self.headers.get("X-Farida-Key", ""))
+            if car and p == "/farida/diag":
+                code, body, new = farida_car.diag_in(obj, _FDIAG_DEV, _fdiag_mask)
+                for m in new: diag("farida car: " + m)
+                return self._send(code, body)
+            if car and p == "/farida/hear" and isinstance(obj, dict): obj.pop("keep", None); obj.pop("who", None); obj["_car"] = True   # (nothing said in the car goes to her memory)
+            if p == "/farida/hear" and isinstance(obj, dict): obj["_lan"] = _via_of(ip) == "lan" and not car; obj["_car"] = car   # (Dec 25: her name's call is looked at as a voice at home only)
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
                                "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in,
                                "/farida/think": farida_think_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post, "/farida/heard": farida_heard_in, "/farida/selftest": self_test.took, "/farida/voice": farida_voice_in, "/farida/star": farida_star_in}[p](obj)
@@ -9652,6 +9666,32 @@ def _farida_home(ip, v=0, ts="", fc="", tk="", upd=False):
     return {"t": time.time(), "weather": wx, "wx_at": at, "app": app, "net": _farida_net(ip),
             "cams": [{"n": c["name"], "l": c["label"]} for c in _portal_cams()]}
 
+def _farida_role(key, ip):
+    """whose key this is: "tablet" | "car" | "other" (somebody else's while a tablet is paired) | "" (no key said, or no tablet paired yet: as before)"""
+    try:
+        with open(FARIDA_FILE) as fh: k = str(json.load(fh).get("key") or "")
+    except (OSError, ValueError, AttributeError): k = ""
+    if farida_car.is_car(key): return "car"
+    if not key or not k: return ""
+    if _farida_paired(key, ip, first=False): return "tablet"
+    if not farida_car.take(key, _via_of(ip) == "lan"): return "other"
+    diag("farida car: let in (its place is closed again)"); return "car"
+
+def _farida_home_car(ip, who, qs):
+    """home.json for the car (and for a Farida nobody let in: the weather, as ever, and no place in the tablet's state)"""
+    v = int(qs["v"]) if str(qs.get("v", "")).isdigit() else 0
+    if who == "car":
+        gone = farida_car.seen(_via_of(ip), v=v, ts=re.sub(r"[^A-Za-z]", "", str(qs.get("ts") or ""))[:16])
+        if gone: diag(f"farida car: a word from her after {gone} min of silence (over {_via_of(ip)}, build {v})")
+        threading.Thread(target=_farida_apk_sync, daemon=True).start()
+    if _wx["data"] is None: _wx_refresh()
+    else: threading.Thread(target=_wx_refresh, daemon=True).start()
+    try:
+        with open(FARIDA_APK_INFO) as fh: app = int(json.load(fh).get("versionCode") or 0) if os.path.exists(FARIDA_APK) else 0
+    except (OSError, ValueError): app = 0
+    with _wx_lock: wx, at = _wx["data"], _wx["at"]
+    return {"t": time.time(), "weather": wx, "wx_at": at, "app": app, "net": None, "cams": [], **({"role": "car"} if who == "car" else {})}
+
 def _farida_paired(key, ip, first=True):
     """Trust on first use: the first tablet that asks with its own random key is the one (its hash kept here); any other
     key is refused, so another device on the Wi-Fi can't read the cameras' links. `house farida pair` frees the place."""
@@ -9663,7 +9703,7 @@ def _farida_paired(key, ip, first=True):
             with open(FARIDA_FILE) as fh: d = json.load(fh)
         except (OSError, ValueError): d = {}
         if not d.get("key"):
-            if not first: return False   # (over Tailscale: never the first to pair)
+            if not first or farida_car.is_car(key) or farida_car.open_now(): return False   # (over Tailscale: never the first to pair; the car's Farida never is)
             with open(FARIDA_FILE, "w") as fh: json.dump({"key": h, "at": time.strftime("%F %T"), "ip": ip}, fh)
             diag(f"farida: paired with the tablet at .{str(ip).rsplit('.', 1)[-1]}")
             return True
@@ -9741,6 +9781,10 @@ def _farida_gate(path, ip, key):
     is logged once in 10 min per address and path, with the address's last number only and never the key.
     A person event's clip (build 22, "/farida/event.mp4": one path for every id) stays home Wi-Fi only too."""
     ts = _via_of(ip) != "lan"
+    if farida_car.is_car(key):
+        farida_car.seen(_via_of(ip)); no = farida_car.gate(path); k = ("car", path)
+        if no and time.time() - _fgate_said.get(k, 0) > 600: _fgate_said[k] = time.time(); diag(f"farida car: refused {path[:24]}")
+        return no
     if ts and path in ("/farida/cams.json", "/farida/event.mp4", "/farida/whisper", "/farida/voice", "/farida/star"): why, body = "not the home Wi-Fi", {"error": "home Wi-Fi only"}
     elif not _farida_paired(key, ip, first=not ts): why, body = "not the paired tablet", {"error": "not paired"}
     else:
@@ -10955,6 +10999,12 @@ def farida_cmd(what):
     if what == "wifi try": return f"asked (seq {farida_ctl('wifi')}): she closes the Wi-Fi once and must bring it back by herself; within 3 min: farida state, page_errors «wifi: a test»"   # build 80
     if what in ("mic on", "mic off"): return json.dumps(farida_act("mic_" + what[4:]), ensure_ascii=False)   # Dec 23: opened / closed from here, like the touch on her minutes chip
     if what == "apps" or what.startswith("apps "): return farida_apps.cmd(what[4:])   # Dec 23: Plex and the others on her tablet
+    if what == "pair car":   # Dec 26: her app in his car
+        try:
+            with open(FARIDA_FILE) as fh: ok = bool(json.load(fh).get("key"))
+        except (OSError, ValueError, AttributeError): ok = False
+        return farida_car.arm() if ok else "no tablet is paired yet: the first new Farida would be taken for the tablet; let the tablet ask first"
+    if what in ("car", "car forget"): return farida_car.forget() if what == "car forget" else farida_car.view()
     if what == "board": return farida_board.counts() + "\n" + farida_say.counts()   # Dec 24: the stars board, counts only
     if what == "meet" or what.startswith("meet "): return farida_meet.cmd(what[4:])   # Dec 23: the meetings, counts only (never a title or a word); try = does the scribe start, and how fast
     if what == "reload":   # her page again (no adb needed: her own channel, on the Wi-Fi or over Tailscale on mobile data)
@@ -10974,7 +11024,8 @@ def farida_cmd(what):
         with _farida_lock:
             try: os.remove(FARIDA_FILE)
             except OSError: pass
-        return "the tablet's pairing is open: the first Farida that asks for the cameras pairs"
+        farida_car.S["till"] = 0.0
+        return "the tablet's pairing is open: the first Farida that asks for the cameras pairs (a car's box that was never let in: keep it off till then)"
     try: apk = json.load(open(FARIDA_APK_INFO))
     except (OSError, ValueError): apk = {}
     seen, dv = _farida_seen, _farida_diag_view()
@@ -11748,8 +11799,10 @@ def farida_hear_in(obj):
          with her name: sure: it was heard twice (or with no hot word to copy); else sure: false + id: the second hearing
          runs now, `GET /farida/again?id=` says it (Dec 22);
          400 = her request is wrong, 503 = her ears are down (she falls back)."""
-    t0 = _ears["asked"] = time.time()
+    t0 = time.time()
     if not isinstance(obj, dict): return 400, {"error": "no sound"}
+    car = obj.get("_car") is True   # (the car's: heard the same, and in none of the tablet's numbers)
+    if not car: _ears["asked"] = t0
     fmt = obj.get("fmt") or ("ulaw" if obj.get("ulaw") and not obj.get("pcm") else "pcm")
     if fmt not in ("pcm", "ulaw"): return 400, {"error": "unknown fmt"}
     snd = obj.get(fmt)
@@ -11794,11 +11847,11 @@ def farida_hear_in(obj):
     if stale: ans["stale"] = True
     if name and (_ears_num(obj.get("v"), 0, 99) or 1) < 2 and not _ears_v1_hit(text):   # an older tablet tests `text` itself
         ans["text"] = (text + " " + (hot if _ears_v1_hit(hot) else "فريدة")).strip(); _ears["v1"] += 1
-    _ears["n"] += 1; _ears["why"][why] = _ears["why"].get(why, 0) + 1; _ears["names"] += int(name)
+    if not car: _ears["n"] += 1; _ears["why"][why] = _ears["why"].get(why, 0) + 1; _ears["names"] += int(name)
     if name:   # Dec 22: each time her name woke her, in numbers only (RAM): was it checked again, and what a check says
         hit = {"at": time.strftime("%T"), "db": ans["db"], "len": ans["len"], "alp": ans["alp"], "nsp": ans["nsp"], "bare": _ears_bare(text),
                "strict": obj.get("strict") is not False, "again": twice, "clear": clear}
-        _ears["hits"] = (_ears["hits"] + [hit])[-40:]
+        if not car: _ears["hits"] = (_ears["hits"] + [hit])[-40:]
         if obj.get("_lan") is True and not stale and (ans["len"] or 0) <= 6:   # Dec 25: at home only, as every voice (the lab; never when she is out with him)
             try: t = threading.Timer(3.0, _lab_name, args=(fmt, snd, hit, time.time())); t.daemon = True; t.start()
             except Exception: pass
@@ -11808,6 +11861,7 @@ def farida_hear_in(obj):
             ans["id"], a = _again_new()
             if twice is False: a["name"] = False; a["ev"].set()   # (heard again already, just above)
             else: threading.Thread(target=_ears_soft, args=(hit, fmt, snd, t0, a), daemon=True).start()
+    if car: return 200, ans
     if not stale: _ears["ms"] = (_ears["ms"] + [ans["ms"]])[-21:]
     if ans["q"] is not None: _ears["q"] = (_ears["q"] + [ans["q"]])[-21:]
     if ans["db"] is not None: _ears["db"] = (_ears["db"] + [ans["db"]])[-21:]

@@ -398,3 +398,7 @@ body.asleep #tsqr.on { opacity: .55; }
 #namerec .nr-st.ok { color: #34c759; } #namerec .nr-st.bad { color: #f39b26; } #namerec .nr-st.now { color: #e0559b; font-weight: 700; }
 #namerec .nr-bar { height: 1.2vmin; border-radius: 1vmin; background: rgba(255,255,255,.14); overflow: hidden; margin-top: 2vmin; }
 #namerec .nr-bar i { display: block; height: 100%; width: 0; background: #e0559b; transition: width .42s cubic-bezier(.22,1,.36,1); }
+
+/* build 121: in his car: her eyes, the time and the weather small in the corner; nothing to press but her (the chips let the finger through to her face) */
+.car #faceApps, .car #faceBoard, .car #faceCams, .car #hours, .car .eyespot, .car #strip > #officeData { display: none !important; }
+.car .chip, .car #strip > div { pointer-events: none !important; }

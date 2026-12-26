@@ -108,7 +108,7 @@ final class Updater {
         boolean dark = !MainActivity.interactive(app);
         if (dark && (!Owner.is(app) || !Keep.plugged(app))) return;
         try {
-            Nas.Res r = Nas.fetch(app, "farida/home.json", 15000, false);
+            Nas.Res r = Nas.fetch(app, "farida/home.json", 15000, true);
             if (r.code != 200) return;
             int v = new org.json.JSONObject(r.text()).optInt("app", 0);
             if (v > mine(app)) offer(app, v, dark);
@@ -128,7 +128,7 @@ final class Updater {
         lastGit = System.currentTimeMillis();
         new Thread(() -> {
             try {
-                Nas.Res r = Nas.fetch(app, "farida/home.json", 15000, false);
+                Nas.Res r = Nas.fetch(app, "farida/home.json", 15000, true);
                 if (r.code == 200) {   // the NAS is there: its home.json carries her new build (the page asks too; build 72: a broken page can't keep it away)
                     int nv = new org.json.JSONObject(r.text()).optInt("app", 0);
                     if (nv > mine(app)) offer(app, nv);

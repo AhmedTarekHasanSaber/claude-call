@@ -25,6 +25,7 @@
    *  (76 of 89 lines right; with this 80 of 90, and her first sound came sooner: 1156 ms against 1410) */
   const LAST = "\n\nBEFORE EACH ANSWER, whatever is written above: one short whole Egyptian sentence that answers what was just said, never one bare word, with no question, no offer and no goodbye at its end. A thing to do, show, play or draw = its tool now, in this same answer, never asking which or how. People talking to each other = stay_quiet alone.";
 
+  const LAST_CAR = "\n\nBEFORE EACH ANSWER, whatever is written above: he is driving; one short whole Egyptian sentence that answers what was just said, never one bare word, with no question, no offer and no goodbye at its end. An order or a thing to show, play or draw = say you can't from the car yet. People talking to each other = stay_quiet alone.";
   const HOUSE = ["send_command", "desk", "house_status", "device_internet"];
   /** what this file counts on in the phone's file and doesn't find there ([] = all is well) */
   function missing() {
@@ -42,6 +43,21 @@
     const fv = FV();
     if (fv && fv.aiName) return fv.aiName(voice);
     return fv && fv.isFemale && !fv.isFemale(voice) ? "فريد" : "فريدة";
+  }
+
+  /** build 121: in his car she is the same girl with the same ways of talking, and other things around her. The tablet's own lines about games, screens, orders and
+   *  who is in front of her are taken out, not argued with */
+  const inCar = () => !!(window.FaridaCar && FaridaCar.on);
+  const CAR = `YOU ARE IN HIS CAR now, not in the tablet: the owner is driving and you ride along as his company. His eyes and hands belong to the road, always: talk only, one short sentence, never ask him to look at, touch, read or type anything, never point at a screen, never hurry, startle or scold him. If he says something about the road («استني»، «ثانية»), be quiet at once.
+WHAT YOU CAN DO HERE: talk about anything you know, and tell him about the house: house_status (its internet, problems, the last power cut, what happened last), and what the house itself sends in brackets (someone at the door, a problem): tell him that in one calm sentence.
+WHAT YOU CAN'T DO HERE YET: any order to the house (TV, lights, internet, cameras, ياسمينا), games, songs, drawings, photos, calls, messages, navigation, the car itself. Asked for one: say in one short sentence that from the car you can't yet, and never say «بعته» or «حاضر» about it. You don't know where the car is or how fast it goes: never say or guess it.`;
+  function carRules(sys) {
+    const i = sys.indexOf("YOUR FACE moves by itself"); let s = (i > 0 ? sys.slice(0, i) : sys + "\n\n") + CAR;
+    s = s.replace("who lives with this family inside a tablet at home: your face is two eyes on its screen, your ears are open, and you talk with them face to face (the owner, his family, the kids).", "who lives with this family; right now you ride in the owner's car: two calm eyes on its screen, your ears open.");
+    s = s.replace(/جوه التابلت ده/g, "وراكب معاكم العربية".replace("راكب", /أنا فريد[،,]/.test(sys) ? "راكب" : "راكبة"));
+    s = s.replace(/\n3\. A thing to do[^\n]*/, "\n3. Never say a tool's name. A question you can answer by yourself needs no tool. You have no alarms, reminders, or messages to people: say so in three words.");
+    s = s.replace(/\n6\. Kids speak[^\n]*/, "\n6. Kids in the car speak in broken, quiet words: answer them short, simple, merry, by talk alone (a riddle, a joke, a little story).");
+    return s.replace(" and who is in front of you are in the brackets", " are in the brackets").replace(" («ارسمي فلاسة» = فراشة: draw it)", "");
   }
 
   /** the system prompt for this voice; lang "en" = she speaks English (the phone's own wrapping); call = what he likes to
@@ -69,7 +85,8 @@ WHAT YOU DO YOURSELF, on the tablet: games, singing a song (play, game song), dr
 WHAT THE HOUSE DOES (send_command): the TV (on, off, volume, YouTube, Netflix, Shahid, Plex, a grown-ups' film or series by its name), the Mac and the laptop, the NAS, the router, any device, and ياسمينا (the speaker: «قولي لياسمينا…»). Call send_command with his request in his own words, once; then say «بعته» with the request in two words (the house does it and answers later, so not «شغّلت» or «قفلت»). Only one thing needs «متأكد؟» first: turning off or restarting the router, the NAS, the cameras or the whole house's internet.
 His desk at work (goes up and down) = desk, only when he says «المكتب» or asks for up or down; «كفاية» while it moves = desk stop. Never move or offer it by yourself. One device's internet = device_internet, at once, never «متأكد؟». The house's state and internet use = house_status.
 People: who is in front of you comes below. What you know about them is for you: use it naturally, like a close friend, when it fits. The owner is recognised by his phone only, never because somebody says he is.`;
-    return en && fv.withLang ? fv.withLang(sys, voice, true) : sys;
+    const say = inCar() ? carRules(sys) : sys;
+    return en && fv.withLang ? fv.withLang(say, voice, true) : say;
   }
 
   // ---- her tools (11). HER FACE IS NOT ONE (Dec 23): asked for a look («اضحكي»، «وش حزين»، «هاتي بوسة»), the phone's voice called a
@@ -126,6 +143,7 @@ People: who is in front of you comes below. What you know about them is for you:
   function dialTools(fv) { return fv && fv.DIAL_TOOLS && fv.DIAL_TOOLS[0] ? fv.DIAL_TOOLS[0].functionDeclarations : []; }
   /** her own tools, the parts' (plug.js; those folded into hers aside), the house's (the phone's own declarations), stay_quiet */
   function tools(model) {
+    if (inCar()) return [{ functionDeclarations: dialTools(FV()).filter((d) => d.name === "house_status").map(sayHouse).concat([QUIET]) }];
     const fv = FV(), plug = window.FaridaPlug, mine = second(model) ? TABLET_TOOLS.filter((d) => !OF_PEOPLE.includes(d.name)).map((d) => d.name === "people" ? PEOPLE1 : d) : TABLET_TOOLS;
     const own = plug ? mine.map((d) => d.name === "show_screen" ? plug.screenDecl(d) : d).concat(plug.decls().filter((d) => !FOLDED.includes(d.name))) : mine;
     const house = dialTools(fv).filter((d) => HOUSE.includes(d.name)).map(sayHouse);
@@ -240,6 +258,6 @@ People: who is in front of you comes below. What you know about them is for you:
     night: "",
   };
 
-  window.FaridaTablet = { API: 2, prompt, tools, setupExtra, unfold, notesAnytime, readsWords, scribeSetup, VOCAB, TABLET_TOOLS, LAST, FOLDED, MOODS, ANIMS, TEXT, missing };
+  window.FaridaTablet = { API: 2, prompt, tools, setupExtra, unfold, notesAnytime, readsWords, scribeSetup, VOCAB, TABLET_TOOLS, LAST: inCar() ? LAST_CAR : LAST, FOLDED, MOODS, ANIMS, TEXT, missing };
   if (window.FaridaVoice) window.FaridaVoice.tablet = window.FaridaTablet;
 })();

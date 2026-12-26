@@ -1,0 +1,68 @@
+// Farida in his car (build 121, Dec 26): the page at 800x480 as Car.java hands it out: only the car's parts, calm, one place to tap, no camera, no
+// door of the house she has no business at; and on the tablet nothing of it. Run: node farida/tests/car_ui.js [folder for pictures]
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const M = path.join(__dirname, '..', 'app', 'src', 'main'), ASSETS = path.join(M, 'assets'), WEBAPP = path.join(__dirname, '..', '..', 'web', 'app');
+const JAVA = fs.readFileSync(path.join(M, 'java/com/claudecall/farida/Car.java'), 'utf8');
+const KEEP = new Set(JAVA.slice(JAVA.indexOf('asList('), JAVA.indexOf('));')).match(/"[^"]+\.js"/g).map((x) => x.slice(1, -1)));
+const PY = fs.readFileSync(path.join(__dirname, '..', '..', 'home-agent', 'farida_car.py'), 'utf8');
+const OPEN = new Set((PY.match(/^GET = .*$/m)[0] + PY.match(/^POST = .*$/m)[0]).match(/\/farida\/[a-z./]+/g).concat('/farida/home.json'));
+const OUT = process.argv[2] || '', TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', wasm: 'application/wasm', json: 'application/json', ogg: 'audio/ogg' };
+const fails = [], ok = (c, w) => { if (!c) fails.push(w); };
+const HOME = (role) => ({ t: Date.now() / 1000, app: 1, cams: [], net: null, ...(role ? { role } : {}), weather: { now: { t: 19, feels: 18, hum: 60, wind: 9, wdir: 320, rain: 0, code: 2, kind: 'partly', day: 1 }, hours: [], days: [], air: {} } });
+async function open(b, car, role, hour) {
+  const p = await b.newPage({ viewport: car ? { width: 800, height: 480 } : { width: 1280, height: 800 } }), errs = [], asked = new Set(); await p.context().grantPermissions(['microphone'], { origin: 'https://farida.app' });
+  p.on('pageerror', (e) => errs.push('pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
+  await p.route('https://farida.app/**', (r) => {
+    const f = decodeURIComponent(new URL(r.request().url()).pathname).slice(1) || 'index.html', js = (o, s) => r.fulfill({ status: s || 200, contentType: 'application/json', body: JSON.stringify(o) });
+    if (f.startsWith('nas/')) {
+      asked.add(f.slice(3)); if (f === 'nas/farida/home.json') return js(HOME(role));
+      if (car && !OPEN.has(f.slice(3))) return js({ error: 'not for the car' }, 403);
+      if (f === 'nas/farida/conf.json') return js({ key: 'AIzaTESTKEY0123456789abcdefghijkl', voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 1, role: car ? 'car' : undefined, talk: { min: 60 } });
+      if (f === 'nas/farida/out') return js([]); if (f === 'nas/farida/hb') return js({ t: Date.now() / 1000, u: {} }); return js({}, 404);
+    }
+    if (car && f.endsWith('.js') && !f.startsWith('vendor/') && !KEEP.has(f)) return r.fulfill({ status: 200, contentType: TYPES.js, body: `window.FaridaCar&&FaridaCar.skip("${f}")` });
+    const base = f.startsWith('voice/') ? WEBAPP : ASSETS, file = path.join(base, f.replace(/^voice\//, '')); if (!fs.existsSync(file)) return r.fulfill({ status: 404, body: '' });
+    r.fulfill({ status: 200, contentType: TYPES[f.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(file) });
+  });
+  await p.addInitScript(({ car, hour }) => {
+    window.__n = []; window.__posts = []; window.__ws = []; window.__cam = 0; let role = car ? 'car' : localStorage.getItem('__role') || '';
+    window.FaridaNative = { version: () => 121, role: () => role, setRole: (r) => { window.__n.push('role ' + r); localStorage.setItem('__role', r); role = r; return true; }, owner: () => false, brightness() {}, tsState: () => '{}', update: (v) => window.__n.push('update'),
+      pageError: (l) => window.__n.push('err ' + l), nasPost: (id, path, json) => { window.__posts.push(path); setTimeout(() => window.__nasCb && window.__nasCb(id, path === 'farida/hear' ? 200 : 403, path === 'farida/hear' ? '{"v":2,"text":"","raw":"","name":false,"why":"none"}' : '{}', ''), 20); }, hasMic: () => true };
+    window.WebSocket = class { constructor(u) { this.readyState = 0; window.__ws.push(this); this.sent = []; setTimeout(() => { this.readyState = 1; this.onopen && this.onopen({}); }, 20); } send(x) { this.sent.push(x); } close() { this.readyState = 3; this.onclose && this.onclose({ code: 1000, reason: '' }); } addEventListener(k, f) { this['on' + k] = f; } };
+    const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = (o) => { if (o && o.video) window.__cam++; return gum(o); };
+    if (hour != null) { const D0 = Date, d = new D0(), off = new D0(d.getFullYear(), d.getMonth(), d.getDate(), hour).getTime() - d.getTime(); window.Date = class extends D0 { constructor(...a) { if (a.length) super(...a); else super(D0.now() + off); } static now() { return D0.now() + off; } }; }
+  }, { car, hour });
+  await p.goto('https://farida.app/index.html'); return { p, errs, asked };
+}
+(async () => {
+  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+  for (const hour of [14, 2]) {
+    const { p, errs, asked } = await open(b, true, 'car', hour), at = ' (' + hour + ':00)'; await p.waitForTimeout(6000);
+    const s = await p.evaluate(() => ({ on: FaridaCar.on, off: FaridaCar.off.length, miss: FaridaDiag.miss, ring: FaridaDiag.ring, cam: window.__cam, sc: window.Senses && Senses.cam, car: document.documentElement.classList.contains('car'), full: Face.full, sl: Face.sleeping || Face.dozing || !!window.FaridaAsleep, mic: Ears.state,
+      gone: ['FaridaGames', 'Draw', 'Ink', 'Faces', 'Photo', 'FaridaMeet', 'FaridaBoard', 'FaridaRead', 'FaridaSongs', 'FaridaPals', 'FaridaSeen', 'FaridaApps', 'FaridaSfx', 'Moments', 'FaridaWhatsNew', 'FaridaLiving', 'Lamp'].filter((k) => window[k] && !window[k].stub),
+      tools: FaridaTablet.tools('')[0].functionDeclarations.map((d) => d.name), sys: FaridaTablet.prompt('Kore', 'ar', 'يا باشا') + FaridaTablet.LAST, n: window.__n, shown: ['faceApps', 'faceBoard', 'faceCams'].filter((i) => getComputedStyle(document.getElementById(i)).display !== 'none') }));
+    ok(s.on && s.car && s.full, 'the car\'s page, her face on it' + at); ok(s.off > 50, 'the other parts are out: ' + s.off + at); ok(!s.miss.length && !s.ring.length, 'nothing missing, nothing broken: ' + s.miss + ' ' + s.ring + at); ok(!s.gone.length, 'not in the car: ' + s.gone + at);
+    ok(s.cam === 0 && s.sc === 'car', 'no camera is asked for: ' + s.cam + s.sc + at); ok(!s.sl, 'she isn\'t asleep in the car' + at); ok(!s.shown.length, 'no buttons: ' + s.shown + at);
+    ok(s.tools.join() === 'house_status,stay_quiet', 'her tools: ' + s.tools + at);
+    for (const w of ['send_command', 'open_app', 'on the tablet', 'جوه التابلت', 'device_internet', 'who is in front', 'its tool now', 'CALL ITS TOOL', 'pick a game']) ok(!s.sys.includes(w), 'her words still say: ' + w + at); ok(/YOU ARE IN HIS CAR/.test(s.sys) && /house_status/.test(s.sys) && /راكبة معاكم العربية/.test(s.sys) && /NEVER|Never/.test(s.sys), 'she knows where she is' + at);
+    await p.evaluate(() => { document.activeElement && document.activeElement.blur(); });
+    if (OUT) await p.screenshot({ path: path.join(OUT, 'car-' + hour + '.png') });
+    // the corners where the tablet's chips are open her too
+    await p.mouse.click(760, 455); await p.waitForTimeout(1500);
+    const t = await p.evaluate(() => ({ st: Talk.state, ws: window.__ws.length, setup: window.__ws.map((w) => w.sent.map((x) => typeof x === 'string' ? x : new TextDecoder().decode(x)).join('')).join('').slice(0, 60000), nn: window.__ws.map((w) => w.sent.length), mode: FaridaUI.mode })); ok(t.ws >= 1 && t.st !== 'idle' && t.mode === 'face', 'a tap anywhere calls her: ' + JSON.stringify([t.st, t.ws, t.mode]) + at);
+    ok(/YOU ARE IN HIS CAR/.test(t.setup) && !/"play"|send_command/.test(t.setup), 'her line opens as the car\'s: ' + t.nn + t.setup.slice(0, 200) + at);
+    if (OUT) await p.screenshot({ path: path.join(OUT, 'car-talk-' + hour + '.png') });
+    await p.waitForTimeout(3000); const bad = [...asked].filter((x) => !OPEN.has(x)), posts = await p.evaluate(() => window.__posts.filter((x) => true)), badP = posts.filter((x) => !OPEN.has('/' + x));
+    ok(!bad.length, 'she asks the house for what isn\'t hers: ' + bad + at); ok(!badP.length, 'she sends the house what it refuses: ' + [...new Set(badP)] + at); ok(!errs.length, errs.slice(0, 4).join(' | ') + at);
+    // the check of her name costs his data: 8 bursts at once, no more
+    const n = await p.evaluate(() => { let k = 0; for (let i = 0; i < 30; i++) if (FaridaPlug.policy('namecheck', { gated: false, burst: 'x' + i, first: true })) k++; return [k, FaridaPlug.policy('namecheck', { gated: false, burst: 'x1', first: false }), FaridaPlug.policy('namecheck', { gated: true })]; });
+    ok(n[0] <= 8 && n[0] >= 5 && n[1] === true && n[2] === false, 'her name\'s checks: ' + n + at); await p.close();
+  }
+  // the tablet: nothing of the car, until the house itself says «car»; then once, and the page starts again
+  { const { p } = await open(b, false, ''); await p.waitForTimeout(3500); const s = await p.evaluate(() => [FaridaCar.on, FaridaCar.off.length, document.documentElement.className, window.__n.filter((x) => /^role/.test(x)).length, FaridaTablet.tools('')[0].functionDeclarations.length > 10, /YOU ARE IN HIS CAR/.test(FaridaTablet.prompt('Kore', 'ar', '')), FaridaTablet.LAST.includes('driving')]);
+    ok(JSON.stringify(s) === '[false,0,"",0,true,false,false]', 'the tablet is as it was: ' + JSON.stringify(s)); await p.close(); }
+  { const { p } = await open(b, false, 'car'); await p.waitForTimeout(5000); const s = await p.evaluate(() => [localStorage.getItem('__role'), FaridaCar.on]); ok(s[0] === 'car' && s[1] === true, 'the house says «car»: she is the car\'s from then on: ' + s); await p.close(); }
+  for (const f of KEEP) ok(fs.existsSync(path.join(f.startsWith('voice/') ? WEBAPP : ASSETS, f.replace(/^voice\//, ''))), 'no such part: ' + f);
+  await b.close(); console.log(fails.length ? 'FAILED\n- ' + fails.join('\n- ') : 'no errors'); process.exit(fails.length ? 1 : 0);
+})();

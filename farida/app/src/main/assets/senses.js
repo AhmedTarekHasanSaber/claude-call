@@ -83,7 +83,7 @@
   /** build 84: another app is in front of her: the camera is closed for real (Plex and the others get the tablet to themselves), and open again when she is back */
   sense.backAt = 0; if (window.FaridaScreen && FaridaScreen.app) FaridaScreen.app((id) => sense.rest(!!id));
   sense.rest = (on) => {
-    on = !!on; if (on === resting) return; resting = on;
+    if (sense.cam === "car") return; on = !!on; if (on === resting) return; resting = on;
     if (on) { clearTimeout(againT); const s = video.srcObject; video.srcObject = null; if (s) stop(s); prev = null; sense.motion = sense.near = 0; if (!opening) sense.cam = "rest"; }
     else { sense.backAt = Date.now(); calmSince = performance.now(); if (!opening) { sense.cam = "off"; startCamera(); } }
   };
@@ -177,6 +177,6 @@
     Face.status(`Farida ${v}${own} · camera ${sense.cam} · mic ${sense.mic}${faces}\nmotion ${(sense.motion * 100).toFixed(1)}% · light ${sense.lum.toFixed(0)} · sound ${sense.level.toFixed(3)} (room ${sense.floor.toFixed(3)}) · ${Face.expression}`);
   }, 300);
 
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) { startCamera(); if (window.Ears) earsMic(); else startMic(); }
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) { if (window.FaridaCar && FaridaCar.on) sense.cam = "car"; else startCamera(); if (window.Ears) earsMic(); else startMic(); }
   else { sense.cam = sense.mic = "not on this page"; }
 })();

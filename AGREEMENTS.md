@@ -3364,6 +3364,17 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - The car's screen (demo `farida-car/demo/index.html?s=idle|listen|speak|door|confirm|offline`, her own face.js): the
   eyes in the middle, one line of what she said in big letters under them, one big mic button, a small card for what
   happened (green done, amber the door, red needs his «أكيد»), the house and the internet as two dots with words.
+- **Build 121 (25.0), her app there** (he said «ماشي» on the phone, Dec 26). The house: `home-agent/farida_car.py`. A second Farida is let in only in the 10 minutes
+  after `house farida pair car`, from the home Wi-Fi, by her own key (the first new one; its hash in /data/farida_car.json, 600); `house farida car` = her state,
+  `car forget` = out. `pair` (the tablet's) closes that window and the car never becomes the tablet. She may ask for her settings, the house's state and reports,
+  her name's second hearing, an answer from the house; everything else is 403. **Orders to the house (cmd / devices) are still refused in this build**: «the car is the key»
+  above opens them in the next one, once he has said it to this thread too (anybody who rides in the car could give them). Nothing of hers touches the tablet's place, numbers, problems or reports; nothing said in
+  the car goes to the memory or to the voices. An unknown Farida gets the weather and no more, and is never taken for the tablet.
+- The app: home.json's `role: "car"` (now asked with her key) is kept by `Car.java`; from then the page gets only the parts in `Car.KEEP` (a new part is out of the
+  car until its name is put there): eyes, ears, voice, 800x480, no buttons, the whole screen = one tap to call her, the box's own brightness (never forced to
+  full: he drives at night), no camera asked for, no wallpaper, awake at night too. Her words: `carRules()` in `voice-tablet.js` (talk only, one short
+  sentence, never «بصّ» or «دوس», an order = «لسه ماقدرش من العربية»), tools `house_status` + `stay_quiet` only. Her name's checks over the SIM: 8 at once, 40 an hour.
+  Tests: `farida/tests/car_ui.js`, `home-agent/tests/test_farida_car.py`. Not tried on the box itself yet (its mic, speakers and Android's call mode).
 - Away from home she reaches the NAS through Tailscale inside her (as on the tablet). Her pairing today is ONE tablet
   (TOFU in `/data/farida.json`): a second device needs its own key, asked for in the tablet thread.
 - No locations, home coordinates, names or plates in git or logs. No new sound without his OK.

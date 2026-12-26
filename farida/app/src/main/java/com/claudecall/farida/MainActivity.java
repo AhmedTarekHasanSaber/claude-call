@@ -214,6 +214,7 @@ public class MainActivity extends Activity {
     /** the screen at its full brightness, always (he said Dec 20: never dark while her app is open, even asleep; her
      *  sleep is drawn in the page, never by dimming): the window's own brightness = 1.0 overrides adaptive brightness */
     void fullBright() {
+        if (Car.on(this)) return;   // build 121: at night in the car the box's own brightness holds (a white light in his eyes while he drives)
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         if (lp.screenBrightness != 1f) { lp.screenBrightness = 1f; getWindow().setAttributes(lp); }
     }
@@ -236,7 +237,7 @@ public class MainActivity extends Activity {
      *  on black as the tablet's home AND lock wallpaper, set once by the app itself (a mark in her prefs; v1 = this picture) */
     static void wallpaperOnce(final Context c) {
         final android.content.SharedPreferences p = Nas.prefs(c);
-        if (p.getInt("wallpaperV", 0) >= 1) return;
+        if (p.getInt("wallpaperV", 0) >= 1 || Car.blind(c)) return;   // (the car's box keeps its own)
         new Thread(() -> {
             try {
                 android.app.WallpaperManager wm = android.app.WallpaperManager.getInstance(c);
@@ -311,6 +312,7 @@ public class MainActivity extends Activity {
                     WebResourceResponse res = new WebResourceResponse("image/jpeg", null, new ByteArrayInputStream(im)); Map<String, String> h = new HashMap<>(); h.put("Cache-Control", "no-store"); res.setResponseHeaders(h); return res;
                 }
                 if (path.startsWith("app-icon/")) { byte[] ic = Apps.icon(MainActivity.this, path.substring(9).replace(".png", "")); return ic == null ? none(404) : new WebResourceResponse("image/png", null, new ByteArrayInputStream(ic)); }
+                if (Car.out(MainActivity.this, path)) return new WebResourceResponse("application/javascript", "utf-8", new ByteArrayInputStream(("window.FaridaCar&&FaridaCar.skip(\"" + path.replaceAll("[^a-z0-9./-]", "") + "\")").getBytes()));   // build 121: not a part of the car's
                 try {
                     InputStream in = getAssets().open(path);
                     WebResourceResponse res = new WebResourceResponse(mime(path), "utf-8", in);
@@ -466,7 +468,7 @@ public class MainActivity extends Activity {
     // gate). Dec 22: farida/think (her answers with no internet), farida/name, farida/heard, farida/stills.json and
     // farida/still/ were asked by the page and missing here, so her own app refused them (403) for days and nothing said it:
     // farida/tests/paths_test.js compares these lists with the page and with the NAS. A new path goes in here first.
-    static final String[] MINE = { "farida/conf.json", "farida/hb", "farida/out", "farida/people", "farida/mind.json", "farida/events", "farida/event/",
+    static final String[] MINE = { "farida/home.json", "farida/conf.json", "farida/hb", "farida/out", "farida/people", "farida/mind.json", "farida/events", "farida/event/",
             "farida/moves.json", "farida/apps.json", "farida/stills.json", "farida/still/", "farida/name", "farida/again", "farida/selftest", "farida/meet",
             "farida/meet/",   // build 85: a meeting's summary, on her own screen (meet.js)
             "farida/board/",   // build 100: her sentences of the stars, as sound
@@ -521,7 +523,7 @@ public class MainActivity extends Activity {
 
     boolean hasAll() {
         if (Build.VERSION.SDK_INT < 23) return true;
-        return checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        return (Car.blind(this) || checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
                 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     }
 
@@ -545,7 +547,7 @@ public class MainActivity extends Activity {
         askedAt = System.currentTimeMillis();
         if (Build.VERSION.SDK_INT >= 23) asking = true;
         if (Build.VERSION.SDK_INT >= 23)
-            requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, REQ);
+            requestPermissions(Car.blind(this) ? new String[]{Manifest.permission.RECORD_AUDIO} : new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, REQ);
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] g) {
@@ -734,6 +736,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String apps() { return Apps.state(MainActivity.this); }
         @JavascriptInterface public void appsLook(String v) { Apps.look(MainActivity.this, v); }
         @JavascriptInterface public String appOpen(String id, String find) { return Apps.open(MainActivity.this, String.valueOf(id), find); }
+        /** build 121: "car" on his car's box, as the house said; else "" */
+        @JavascriptInterface public String role() { return Car.on(MainActivity.this) ? "car" : ""; }
+        @JavascriptInterface public boolean setRole(String r) { return Car.set(MainActivity.this, String.valueOf(r)); }
         @JavascriptInterface public String away() { return Away.id; }
         @JavascriptInterface public void comeBack(String why) { Away.home(MainActivity.this, String.valueOf(why)); }
         /** build 85: meeting mode (Meet.java): «ok» / «on» / «no mic» / «no room» / «busy» / «err: …»; «ok» / «off»; where it is now, the same words
