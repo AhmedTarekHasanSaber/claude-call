@@ -778,6 +778,10 @@ Rules for whoever changes this project (a person or Claude):
     by name first, its volume root can't be listed by our user, the old Photos after); an empty scan never wipes the
     album (`/data/photos_list.json`). ✓ 01:18: 17615 photos from 160 folders, none left out, HEIC included.
     Tests `test_the_album_follows_him_to_memories`, `test_an_empty_scan_never_wipes_the_album`.
+  - The TV app is «Farida TV» (he said Dec 26 «سميه Farida TV و اديله نفس الايكون بتاع فريده»): its label, icon and
+    TV-home tile are Farida's own face (her two cyan eyes on the dark screen, `ic_farida` copied from the tablet's,
+    `banner_farida` the 16:9 tile); the package stays com.claudecall.tv so the NAS, the screensaver and the updates don't
+    change. Claude TV 19. «كليبات الكاميرات» keeps its own tile.
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:
