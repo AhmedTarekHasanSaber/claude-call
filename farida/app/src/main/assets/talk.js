@@ -1844,7 +1844,7 @@
     const wasAwake = S.awake, back = /^again/.test(why0 || "");   // «again»: the connection broke, the same talk goes on
     // nobody answered her: counted against her name only when nothing confirmed it (a real «فريدة» with nothing after it is his right)
     if (S.real) { S.nrAt = []; S.nrTap = []; } else if (why0 === "no reply" && S.openWhy === "tap" && !faceNow() && !seenWithin(60000)) S.nrTap.push(Date.now());   // build 94: touches that nobody was behind
-    if (why0 === "no reply" && S.openWhy !== "song") { S.nr++; if (S.openWhy === "her name" && S.sureBy === "trust") { S.nrAt.push(Date.now()); S.nrAt = S.nrAt.filter((t) => Date.now() - t < 3600000); } }
+    if (why0 === "no reply" && S.openWhy !== "song") { S.nr++; if (S.openWhy === "her name" && (S.sureBy === "trust" || (DRIVER && S.sureBy === "clear"))) { S.nrAt.push(Date.now()); S.nrAt = S.nrAt.filter((t) => Date.now() - t < 3600000); } }
     // build 20: a talk she was awake for goes to her memory (his words and hers, who was in front, home or work)
     if (wasAwake && !back && !S.test && why0 !== "not her name" && window.Mind) {
       try { Mind.talked({ lines: why0 === "shush" ? [] : S.tr, who: S.trWho.concat(heardHere().filter((x) => !S.trWho.includes(x))), place: S.trPlace, mins: (Date.now() - S.openedAt) / 60000, log: S.tl }); } catch (e) { log("mind: " + e.message); }
@@ -2072,7 +2072,8 @@
   const placeAway = () => { try { return !!(window.Office && Office.place && Office.place() !== "home"); } catch (e) { return false; } };
   const faceNow = () => !!(window.Faces && Faces.here > 0);
   /** build 22.4: someone was seen in front in the last `ms` (her eyes' last sight of a person) */
-  const seenWithin = (ms) => { const sn = window.Senses; return !!(sn && sn.cam === "on" && performance.now() - (sn.seenAt || -1e9) < ms); };
+  const DRIVER = !!(window.FaridaCar && FaridaCar.on);   // build 132: his car has no camera and always somebody in it: she stays as ready as with a face seen just now (it waited for one that never comes)
+  const seenWithin = (ms) => { if (DRIVER) return true; const sn = window.Senses; return !!(sn && sn.cam === "on" && performance.now() - (sn.seenAt || -1e9) < ms); };
   const STRICT_MS = 10 * 60000;   // nobody seen for 10 min: the NAS hears her name again without the hot word (strict)
   /** his first words hold more than her name («فريدة، الجو ايه؟»): a real ask even before she answers */
   const moreThanName = (t) => String(t || "").replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((x) => x && x !== "يا" && !nameIn(x)).length >= 2;
@@ -2114,7 +2115,7 @@
     if (why()) return "off-" + why(); if (S.netDown || navigator.onLine === false) return "net"; if (!rested().length) return "quota";
     if (S.test) return S.test.ready ? "" : "test";
     const now = Date.now(), face = faceNow();
-    if (night() && !face) return "night";
+    if (night() && !face && !DRIVER) return "night";
     if (!someoneNear()) return "alone";
     if (now < S.warmOff) return "rest"; if ((budget().warm || 0) >= WARM.max) return "max";
     return "";
@@ -2131,7 +2132,7 @@
   /** a finger opened the stars board, or touched a star: who it is may be too small for her camera, and a line waits all the same (build 100) */
   function near() { S.fingerAt = Date.now(); if (S.state === "idle" && !S.warm) { try { warmUp(); } catch (e) { log("warm: " + e.message); } } }
   /** a line of her pen waits with the ready session; and, while she may only write, for the moment somebody seems to call her */
-  const penWanted = () => (!S.warmWhy ? inWords(voices()[0]) : S.state === "idle" && !window.FaridaAsleep && !(window.Ears && Ears.muted) && mustWrite() && penOk() && !night() && someoneNear());
+  const penWanted = () => (!S.warmWhy ? inWords(voices()[0]) : S.state === "idle" && !window.FaridaAsleep && !(window.Ears && Ears.muted) && mustWrite() && penOk() && (!night() || DRIVER) && someoneNear());
   setInterval(() => { try { warmTick(); S.penWant = penWanted(); } catch (e) { log("warm: " + e.message); } }, 2000);
   /** hold: somebody seems to call from where nobody was seen: a session for that moment */
   function warmUp(hold) {
@@ -2149,7 +2150,7 @@
     const daily = /per.?day|daily|PerDay|RPD/i.test(reason || ""), m = wm.live.model || wm.live.trying;
     if (quota || daily) aside(m, daily ? nextReset() : Date.now() + ASIDE_MS);
     if (!wm.ok || quota) S.warmFails++;
-    S.warmOff = Date.now() + (S.warmFails ? Math.min(10 * 60000, 15000 * Math.pow(2, S.warmFails - 1)) : 1000);
+    S.warmOff = Date.now() + (S.warmFails ? Math.min(10 * 60000, 15000 * Math.pow(2, S.warmFails - 1)) : DRIVER ? 20000 : 1000);
     dropWarm("lost " + code + " " + String(reason || "").slice(0, 60));
   }
   function dropWarm(why0) {
@@ -2359,7 +2360,7 @@
     if (Ears.speaking) h.lastN = Ears.n;   // the talk it was heard in still goes on: it is read to its end (4.5 s at most), who calls her right after it is in it too
     const gone = j && j.flowAt ? Math.max(j.flowAt, now - Math.max(0, Ears.n - (now - h.at < HUNCH.talkMs ? Math.max(h.toN, h.lastN || 0) : h.toN)) * 20) : 0;
     const twice = now - S.clearAt < HUNCH.twiceMs, clear = h.how.clear && !silentNow() && (!t || nearMiss(t) || (twice && words(t).length < 3)), told = !!(gone && now - gone > (t ? HUNCH.tellMs : clear ? HUNCH.clearMs : HUNCH.slowMs) && (t || pen.spoke || h.again === "no")), mute = (!j || S.netDown || !pen.ready) && faceNow(), late = now - h.at > (!mute ? HUNCH.maxMs : h.hit && !h.again ? HUNCH.talkMs : HUNCH.slowMs); if (!late && !(h.again && (told || !j))) return;   // (mute: Google's line can't tell now, the internet is off; who stands in front isn't left waiting for it)
-    if (clear && (twice || seenWithin(STRICT_MS))) return hunchSure(h, "clear");   // nobody could tell, and she had heard it clearly
+    if (clear && (twice || (seenWithin(STRICT_MS) && !(DRIVER && S.wrongAt.length >= 2)))) return hunchSure(h, "clear");   // nobody could tell, and she had heard it clearly
     if (told || t || h.again === "no" || silentNow() || !faceNow()) return dropHunch(told || t ? "not in its words" : h.again === "no" ? "the second hearing" : "nobody can tell", true);
     hunchSure(h, "trust");   // no pen, no NAS, and somebody in front: the first hearing counts
   }
@@ -2398,8 +2399,8 @@
   /** build 22.4: 3 talks her name opened that nobody answered within the hour, and nobody in front: her name is not
    *  trusted until a face or a touch (a night's hum can't spend her day) */
   function capped() {
-    S.nrAt = S.nrAt.filter((t) => Date.now() - t < 3600000); if (S.nrAt.length < NR_CAP) return false;
-    if (faceNow() || seenWithin(60000)) { S.nrAt = []; return false; }
+    S.nrAt = S.nrAt.filter((t) => Date.now() - t < (DRIVER ? 600000 : 3600000)); if (S.nrAt.length < NR_CAP) return false;   // (in the car ten minutes: he can't touch her while he drives)
+    if (faceNow() || (!DRIVER && seenWithin(60000))) { S.nrAt = []; return false; }
     S.wc++; log("her name, but " + S.nrAt.length + " talks went unanswered this hour: a face or a touch first (" + S.wc + ")"); return true;
   }
   /** it is her name: her eyes say she heard (before the session is even asked for), the talk opens from just before it */
@@ -2575,7 +2576,7 @@
     netAt = Date.now(); netN++;
     netProbe().then((up) => {
       if (!up) S.netGone = true;   // no internet at all (build 80): its waits go when it is back. Google there all along, and refusing: they stay
-      else if (S.netDown && S.state === "idle") { S.netDown = false; log("the internet answers again"); if (S.netGone) netWaits(); S.netGone = false; mood(); }
+      else if (S.netDown && S.state === "idle") { S.netDown = false; log("the internet answers again"); if (S.netGone || (DRIVER && S.offNet)) netWaits(); S.netGone = false; mood(); }
     });
   }
   /** the waits a dead line left her go with it (build 80: opened with the Wi-Fi off on Dec 23, she kept them for minutes after it came back, and he

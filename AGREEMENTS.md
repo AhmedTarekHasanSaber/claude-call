@@ -3393,6 +3393,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   - Tests: `test_farida_car.py`, `car_ui.js`.
 - Her buttons on the car's screen (he asked in the car thread, Dec 26: «عايز يبقى في على الشاشه زرار … تيرن اوف للابلكيشن … زرار يعمل ميوت وزرار يقفل الميكروفون»; build 131, 25.10,
   `car-controls.js`, the car only): sound, mic, OFF on a second tap within 3 s; by voice `car_quiet`, `car_mic`, `car_off`. The sign-in QR is big and centred there («كبر لي مساحه الكيو ار كود»). Test: `car_ui.js`.
+- She hears her name in the car EVERY time (he said Dec 26: she answered once after the install and never again; he wants the answer almost at once; build 132, 25.11). Why: (1) `car.js` let only 8 bursts be
+  asked of the house, then 32 an hour, and the road's noise spent them in a minute: now 40 at once and 600 an hour, a voice right at her always (what it costs him in data is `ears.kb`); (2) half of «answer quickly» waits for a face seen lately, and the box
+  has no camera: in the car somebody is always there (`talk.js` DRIVER), so a line stays ready, at night too; (3) after an update, a fall or a start of the box nothing opened her when she had been behind
+  the map: now she opens and goes behind the map again at once (`Keep.carBack` / `behind`); (4) a dark screen put her to sleep: not in the car; (5) one cut of the hotspot left her without a voice for 1 to
+  10 min: she is back as soon as the net is. The radio can't open her for ever: 3 unanswered in 10 min and she rests. `house farida car` now shows her talk's numbers (`talk`) and what the house heard (`ears`).
 - The box's name on his tailnet is «farida-car» (build 130, 25.9; it was a second «farida-tablet»). The sign-in lives in the app's own files (`Ts.dir`): an update keeps it, another package or an
   uninstall loses it. The QR shows only where `tsOk` was never set, so a QR on a box he had signed in on = the app's data is new (the tablet's Farida was on it before «فريدة كار»): one more sign-in.
 - He said: «عايز فريدة تشتغل في العربية وأنا سايق علي جهاز ال carlinkit اللي عندي». His Carlinkit is an Android box
@@ -3462,7 +3467,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - The app: home.json's `role: "car"` (now asked with her key) is kept by `Car.java`; from then the page gets only the parts in `Car.KEEP` (a new part is out of the
   car until its name is put there): eyes, ears, voice, 800x480, no buttons, the whole screen = one tap to call her, the box's own brightness (never forced to
   full: he drives at night), no camera asked for, no wallpaper, awake at night too. Her words: `carRules()` in `voice-tablet.js` (talk only, one short
-  sentence, never «بصّ» or «دوس», an order = «لسه ماقدرش من العربية»), tools `house_status` + `stay_quiet` only. Her name's checks over the SIM: 8 at once, 40 an hour.
+  sentence, never «بصّ» or «دوس», an order = «لسه ماقدرش من العربية»), tools `house_status` + `stay_quiet` only. Her name's checks over the SIM: 40 at once, 600 an hour (build 132; 8 and 40 before made her deaf in a minute).
   Tests: `farida/tests/car_ui.js`, `home-agent/tests/test_farida_car.py`. Not tried on the box itself yet (its mic, speakers and Android's call mode).
 - **Build 125 (25.4), her hands in the car** (his words of Dec 26: «لما اقولها انا مروح تفتح ال google maps»، سبوتيفاي، «كلّمي بابا ماما»; written by farida-car, reviewed and merged by farida-tablet): tools
   car_go / car_music / car_app / car_call beside my_face and house_status, in the car only. `CarHands` tells `Car.top`, so her name over the box's own home brings her face, over the map her voice alone.

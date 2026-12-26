@@ -16,13 +16,15 @@
       if (!on && h.role === "tablet") return false;
       setTimeout(function () { location.reload(); }, 300); return true;   // the page again, as the car's
     } };
-  // her name is asked of the house over the car's own SIM: 8 bursts of speech at once, 40 in any hour (as at his work on mobile data); a tap always opens her
-  var B = { n: 8, at: 0, held: {}, ids: [], no: 0 };
+  // her name is asked of the house over the car's line: 40 bursts of speech at once, 600 in an hour (a long talk or a song on the radio is one burst, heard piece by piece: `kb` in «house farida car» says what it costs him). It was 8 and 32 an hour till build 132:
+  // the road and the radio spent them in the first minute, and then his «يا فريدة» was asked of nobody (Dec 26: she answered once and never again)
+  var MAX = 40, HOUR = 600, B = { n: MAX, at: 0, held: {}, ids: [], no: 0 };
   function check(i) {
     i = i || {}; if (i.gated) return false;
     var id = i.burst != null ? String(i.burst) : "", t = Date.now(); if (id && i.first === false && B.held[id]) return true;
-    if (B.at && t > B.at) B.n = Math.min(8, B.n + (t - B.at) * 32 / 3600000); B.at = t;
-    if (B.n < 1) { B.no++; return false; } B.n--;
+    if (B.at && t > B.at) B.n = Math.min(MAX, B.n + (t - B.at) * HOUR / 3600000); B.at = t;
+    if (B.n < 1 && !i.near) { B.no++; return false; } B.n = Math.max(0, B.n - 1);   // (a voice right at her is asked always)
+   
     if (id) { B.held[id] = 1; B.ids.push(id); while (B.ids.length > 40) delete B.held[B.ids.shift()]; } return true;
   }
   if (on) {
@@ -30,7 +32,7 @@
     try { W.Ink = undefined; } catch (e) { /* the browser has an «Ink» of its own, which isn't her pen */ }
     // what office.js says on the tablet: here she is always out of the house
     W.Office = { place: function () { return "away"; }, hb: function () { return "car." + B.no; }, away: function () { return true; },
-      refund: function (id) { id = String(id); if (!B.held[id]) return false; delete B.held[id]; B.n = Math.min(8, B.n + 1); return true; } };
+      refund: function (id) { id = String(id); if (!B.held[id]) return false; delete B.held[id]; B.n = Math.min(MAX, B.n + 1); return true; } };
   }
   // build 123: she lives behind the map. «وريني وشك» = her face over it, «ارجعي ورا» = behind it again; her name alone brings her out only over the box's own home
   function face(how) { try { return !!(NAT && NAT.carFace && NAT.carFace(how)); } catch (e) { return false; } }

@@ -53,6 +53,8 @@ async function open(b, car, role, hour) {
     const bg = await p.evaluate(async () => { const say = (d) => FaridaPlug.run({ id: '1', name: 'my_face', args: { do: d } }).then((r) => JSON.stringify(r)); window.__front = false; window.onNativePause && onNativePause(); const n0 = Ears.n; FaridaPlug.emit('open', {}); await new Promise((r) => setTimeout(r, 900));
       const called = window.__front, heard = Ears.n - n0, show = await say('show'), up = window.__front, hide = await say('hide'), down = !window.__front; window.__stuck = true; const stuck = await say('show'); window.__stuck = false; window.__front = true; window.onNativeResume && onNativeResume(); return { called, heard, show, up, hide, down, stuck }; });
     ok(!bg.called && bg.heard > 5 && bg.up && /in front/.test(bg.show) && bg.down && /still hear/.test(bg.hide) && /did NOT/.test(bg.stuck), 'behind the map: ' + JSON.stringify(bg) + at);
+    ok(await p.evaluate(() => /سلمى/.test(Mind.note()) && /بتحب الرسم/.test(Mind.note())), 'her memory in words (a line that was ready before it came gets it as a note: talk.js)' + at);
+    ok(await p.evaluate(() => Talk.seenWithin(1000)), 'somebody is always in the car: she waits for no face' + at);
     // his buttons on the car's screen (Dec 26): sound, mic, and OFF only on a second tap
     const cc = await p.evaluate(async () => { const C = window.FaridaCarControls, b = document.getElementById('carctl'); if (!C || !b) return { none: true };
       let quit = 0; const q0 = window.FaridaNative.quit; window.FaridaNative.quit = () => { quit++; };
@@ -65,7 +67,7 @@ async function open(b, car, role, hour) {
     // the corners where the tablet's chips are open her too
     await p.mouse.click(760, 455); await p.waitForTimeout(1500);
     const t = await p.evaluate(() => ({ st: Talk.state, ws: window.__ws.length, setup: window.__ws.map((w) => w.sent.map((x) => typeof x === 'string' ? x : new TextDecoder().decode(x)).join('')).join('').slice(0, 60000), nn: window.__ws.map((w) => w.sent.length), mode: FaridaUI.mode })); ok(t.ws >= 1 && t.st !== 'idle' && t.mode === 'face', 'a tap anywhere calls her: ' + JSON.stringify([t.st, t.ws, t.mode]) + at);
-    ok(/YOU ARE IN HIS CAR/.test(t.setup) && !/"name":"play"/.test(t.setup) && /"name":"send_command"/.test(t.setup) && /سلمى/.test(t.setup) && /بتحب الرسم/.test(t.setup), 'her line opens as the car\'s: ' + t.nn + t.setup.slice(0, 200) + at);
+    ok(/YOU ARE IN HIS CAR/.test(t.setup) && !/"name":"play"/.test(t.setup) && /"name":"send_command"/.test(t.setup), 'her line opens as the car\'s: ' + t.nn + t.setup.slice(0, 200) + at);
     if (OUT) await p.screenshot({ path: path.join(OUT, 'car-talk-' + hour + '.png') });
     await p.waitForTimeout(3000); const bad = [...asked].filter((x) => !OPEN.has(x)), posts = await p.evaluate(() => window.__posts.filter((x) => true)), badP = posts.filter((x) => !OPEN.has('/' + x));
     ok(!bad.length, 'she asks the house for what isn\'t hers: ' + bad + at); ok(!badP.length, 'she sends the house what it refuses: ' + [...new Set(badP)] + at); ok(!errs.length, errs.slice(0, 4).join(' | ') + at);
@@ -74,9 +76,9 @@ async function open(b, car, role, hour) {
       T('اقفلي الراوتر', 'v', 'اقفلي الراوتر'); out.push(!!C.yes('اقفلي الراوتر', b, 'أيوه')); await w(1300); out.push(!!C.yes('اقفلي الراوتر', a, 'أيوه'), !!C.yes('اقفلي الراوتر', b, 'اقفلي الراوتر أكيد'), !!C.yes('امسحي كل الأفلام', b, 'أيوه'), !!C.yes('اقفلي الراوتر', b, 'الجو حلو'), !!C.yes('اقفلي الراوتر', b, 'أيوه أكيد'), !!C.yes('اقفلي الراوتر', b, 'أيوه'));
       T('اقفلي الراوتر', 'v', ''); await w(1300); out.push(!!C.yes('اقفلي الراوتر', b, 'لأ بلاش'), !!C.yes('اقفلي الراوتر', b, 'أيوه')); T('اقفلي الراوتر', 'v', 'أيوه'); await w(1300); out.push(!!C.yes('إغلاق جهاز الراوتر الرئيسي', b, 'أيوه مش مشكلة')); return [out.map(Number).join(''), Object.keys(localStorage).filter((k) => /mind/i.test(k)).join(), Mind.keepHeard(), Mind.talked({ lines: [1], who: [], mins: 3 })]; });
     ok(y[0] === '0000010001' && !y[1] && !y[2] && !y[3], 'his yes, and her memory in RAM only: ' + JSON.stringify(y) + at);
-    // the check of her name costs his data: 8 bursts at once, no more
-    const n = await p.evaluate(() => { let k = 0; for (let i = 0; i < 30; i++) if (FaridaPlug.policy('namecheck', { gated: false, burst: 'x' + i, first: true })) k++; return [k, FaridaPlug.policy('namecheck', { gated: false, burst: 'x1', first: false }), FaridaPlug.policy('namecheck', { gated: true })]; });
-    ok(n[0] <= 8 && n[0] >= 5 && n[1] === true && n[2] === false, 'her name\'s checks: ' + n + at); await p.close();
+    // the check of her name costs his data, and a minute of the road must never spend it: 40 at once
+    const n = await p.evaluate(() => { let k = 0; for (let i = 0; i < 90; i++) if (FaridaPlug.policy('namecheck', { gated: false, burst: 'x' + i, first: true })) k++; return [k, FaridaPlug.policy('namecheck', { gated: false, burst: 'x1', first: false }), FaridaPlug.policy('namecheck', { gated: true }), FaridaPlug.policy('namecheck', { gated: false, burst: 'near', first: true, near: true })]; });
+    ok(n[0] <= 41 && n[0] >= 30 && n[1] === true && n[2] === false && n[3] === true, 'her name\'s checks: ' + n + at); await p.close();
   }
   // the tablet: nothing of the car, until the house itself says «car»; then once, and the page starts again
   { const { p } = await open(b, false, ''); await p.waitForTimeout(3500); const s = await p.evaluate(() => [FaridaCar.on, FaridaCar.off.length, document.documentElement.className, window.__n.filter((x) => /^role/.test(x)).length, FaridaTablet.tools('')[0].functionDeclarations.length > 10, /YOU ARE IN HIS CAR/.test(FaridaTablet.prompt('Kore', 'ar', '')), FaridaTablet.LAST.includes('driving')]);

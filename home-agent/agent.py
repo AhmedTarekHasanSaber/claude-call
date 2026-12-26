@@ -1198,7 +1198,7 @@ def serve_clips(outside=False):
             if no: return self._send(*no)
             try: obj = json.loads(raw or b"{}")
             except ValueError: return self._send(400, {"error": "not json"})
-            car = farida_car.is_car(self.headers.get("X-Farida-Key", ""))
+            car = farida_car.is_car(self.headers.get("X-Farida-Key", "")); t_in = time.time()
             if car and p == "/farida/diag":
                 code, body, new = farida_car.diag_in(obj, _FDIAG_DEV, _fdiag_mask)
                 for m in new: diag("farida car: " + m)
@@ -1214,6 +1214,7 @@ def serve_clips(outside=False):
                                "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in,
                                "/farida/think": farida_think_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post, "/farida/heard": farida_heard_in, "/farida/selftest": self_test.took, "/farida/voice": farida_voice_in, "/farida/star": farida_star_in}[p](obj)
             except Exception as e: code, body = 500, {"error": str(e)[:200]}
+            if car and p == "/farida/hear": farida_car.heard(code, body, (time.time() - t_in) * 1000, int(self.headers.get("Content-Length") or 0))
             self._send(code, body)
         def do_PUT(self):   # her people's backup (PUT or POST /farida/people: whichever her page's bridge can send)
             if not outside and self.path.split("?")[0] == "/farida/people": return self._farida_post("/farida/people")
@@ -9702,7 +9703,7 @@ def _farida_home_car(ip, who, qs):
     """home.json for the car (and for a Farida nobody let in: the weather, as ever, and no place in the tablet's state)"""
     v = int(qs["v"]) if str(qs.get("v", "")).isdigit() else 0
     if who == "car":
-        gone = farida_car.seen(_via_of(ip), v=v, ts=re.sub(r"[^A-Za-z]", "", str(qs.get("ts") or ""))[:16])
+        gone = farida_car.seen(_via_of(ip), v=v, ts=re.sub(r"[^A-Za-z]", "", str(qs.get("ts") or ""))[:16], **({"tk": _farida_pairs(qs["tk"], _FARIDA_TK)} if qs.get("tk") else {}))
         if gone: diag(f"farida car: a word from her after {gone} min of silence (over {_via_of(ip)}, build {v})")
         threading.Thread(target=_farida_apk_sync, daemon=True).start()
     if _wx["data"] is None: _wx_refresh()

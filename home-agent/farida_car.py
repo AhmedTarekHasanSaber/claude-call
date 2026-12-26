@@ -13,7 +13,7 @@ GET = {"/farida/conf.json", "/farida/hb", "/farida/out", "/farida/again", "/fari
 POST = {"/farida/diag", "/farida/hear", "/farida/think", "/farida/cmd", "/farida/devices"}
 CONF = ("key", "voice", "lang", "call", "v", "models", "hear", "talk")
 _lock = threading.Lock()
-S = {"till": 0.0, "t": 0.0, "via": "", "v": 0, "ts": "", "dev": {}, "lines": collections.deque(maxlen=30), "asked": 0, "no": 0, "polled": 0.0, "rep": collections.deque(maxlen=8), "hour": collections.deque(maxlen=12)}
+S = {"till": 0.0, "t": 0.0, "via": "", "v": 0, "ts": "", "dev": {}, "lines": collections.deque(maxlen=30), "asked": 0, "no": 0, "polled": 0.0, "rep": collections.deque(maxlen=8), "tk": {}, "ears": {"n": 0, "kb": 0, "names": 0, "sure": 0, "why": {}, "ms": collections.deque(maxlen=21)}, "hour": collections.deque(maxlen=12)}
 
 def _hash(key): return hashlib.sha256(key.encode()).hexdigest() if re.fullmatch(r"[0-9a-f]{32,128}", str(key or "")) else ""
 
@@ -60,6 +60,11 @@ def seen(via, now=None, **k):
     """a word from the car; → minutes of silence before it when they were more than 10 (else 0)"""
     now = now or time.time(); was = S["t"]; S.update(t=now, via=via, **k); S["asked"] += 1
     return round((now - was) / 60) if was and now - was > 600 else 0
+
+def heard(code, ans, ms, n=0):
+    """what her ears at home made of a burst from the car: numbers only"""
+    e = S["ears"]; e["n"] += 1; e["kb"] += n // 1024; e["ms"].append(int(ms)); w = str(ans.get("why") or "") if code == 200 else str(code); e["why"][w] = e["why"].get(w, 0) + 1
+    if code == 200 and ans.get("name"): e["names"] += 1; e["sure"] += int(bool(ans.get("sure")))
 
 def gate(path):
     """None = the car may ask for this, else (403, body)"""
@@ -147,4 +152,4 @@ def view(now=None):
     """`house farida car`"""
     now = now or time.time(); d = _load()
     return json.dumps({"paired": bool(d.get("key")), "paired_at": d.get("at", ""), "open_for_s": max(0, int(S["till"] - now)), "seen_ago_s": int(now - S["t"]) if S["t"] else None,
-                       "via": S["via"], "app": S["v"], "tailscale": S["ts"], "asked": S["asked"], "refused": S["no"], "device": S["dev"], "errors": list(S["lines"])}, ensure_ascii=False)
+                       "via": S["via"], "app": S["v"], "tailscale": S["ts"], "asked": S["asked"], "refused": S["no"], "device": S["dev"], "talk": S["tk"], "ears": {**{k: v for k, v in S["ears"].items() if k != "ms"}, "ms": sorted(S["ears"]["ms"])[len(S["ears"]["ms"]) // 2] if S["ears"]["ms"] else None}, "errors": list(S["lines"])}, ensure_ascii=False)

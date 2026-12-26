@@ -55,13 +55,17 @@ final class Keep {
         if (Quit.closed(c)) return;
         if (!mayShow(c)) { tries = 0; return; }
         if (tries == 0) Diag.add("she was gone: opened again by herself (" + cause + (MainActivity.interactive(c) ? "" : ", in the dark") + ")");
+        if (Car.on(c)) { behind = BlackBox.front ? 0 : SystemClock.elapsedRealtime(); open(c, true); H.postDelayed(this, ++tries < 3 ? 12_000 : 5 * 60_000); return; }   // (his car: by name, never as the box's home; three tries, then rarely: the map is what he drives by)
         open(c, tries % 2 == 1);
         H.postDelayed(this, ++tries < 6 ? 12_000 : 5 * 60_000);   // still not there: once more, the other way
     } };
 
     /** he was in another app when she fell (YouTube for the children…), or she took a new build then: she never jumps over it;
      *  the home button opens her */
-    static boolean mayShow(Context c) { return BlackBox.front || (Car.tablet(c) && !MainActivity.interactive(c)); }
+    static boolean mayShow(Context c) { return BlackBox.front || (Car.tablet(c) && !MainActivity.interactive(c)) || carBack(c); }
+    /** build 132, in his car: after an update, a fall or a start of the box she must be there to hear her name, and behind the map again at once (MainActivity.onResume). Not before he let her use the mic (that question is his to see) */
+    static volatile long behind;
+    static boolean carBack(Context c) { return Car.on(c) && MainActivity.here == 0 && (Build.VERSION.SDK_INT < 23 || c.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED); }
 
     /** her face as the tablet's home (no name in the intent: Android then holds her as a home, not as an app over the
      *  launcher), or by name */

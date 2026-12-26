@@ -79,6 +79,7 @@ public class MainActivity extends Activity {
         }
     };
     void offNow(boolean off) {
+        if (off && Car.on(this)) return;   // build 132: in the car a dark screen is no «sleep»: the map talks on, and she hears her name
         if (off == screenOff && (off || !mutedByOff(this))) return;
         screenOff = off;
         Diag.add(off ? "screen off: asleep" : "screen on: awake");
@@ -262,7 +263,7 @@ public class MainActivity extends Activity {
         if (old != null && old != this && !old.isFinishing() && !old.isDestroyed()) { Diag.add("two screens of hers: the older one goes"); old.finishAndRemoveTask(); }
         one = new java.lang.ref.WeakReference<>(this); counted = true; here++;
         if (BlackBox.shortLives >= 3 && !rested) { rest(); return; }
-        screenOff = !interactive(this);   // 22.5: started while he has the screen off (an update, a restart): it stays off
+        screenOff = !interactive(this) && !Car.on(this);   // 22.5: started while he has the screen off (an update, a restart): it stays off
         mute(this, screenOff);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
@@ -577,7 +578,10 @@ public class MainActivity extends Activity {
         if (isFinishing() || isChangingConfigurations() || one == null || one.get() != this || screenOff || !interactive(this)) return;
         if (CamsActivity.live == null && !ClipActivity.busy()) { BlackBox.front(false); Away.gone(this); }
     }
-    @Override protected void onResume() { super.onResume(); inFront = true; BlackBox.front(true); fullBright(); Away.back(this); if (pageLater) { pageLater = false; recreate(); return; } if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
+    @Override protected void onResume() { super.onResume(); inFront = true;
+        final boolean back = Keep.behind > 0 && android.os.SystemClock.elapsedRealtime() - Keep.behind < 10_000; Keep.behind = 0;
+        if (back) { ui.postDelayed(() -> { if (!isFinishing()) moveTaskToBack(true); }, 700); } else BlackBox.front(true);   // (his car: she came back by herself, the map comes back over her)
+        fullBright(); Away.back(this); if (pageLater) { pageLater = false; recreate(); return; } if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
     @Override protected void onPause() { inFront = false; if (web != null) web.evaluateJavascript("window.onNativePause&&onNativePause()", null); super.onPause(); }
     @Override public void onBackPressed() { if (!Car.tablet(this)) moveTaskToBack(true); /* her tablet: back does nothing */ }
 

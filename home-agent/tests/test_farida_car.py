@@ -119,6 +119,12 @@ class FaridaCar(unittest.TestCase):
         with mock.patch.object(agent, "farida_hear_in", side_effect=lambda o: (got.append(o), (200, {}))[1]): self.ask("/farida/hear", obj={"pcm": "AA==", "keep": 1, "who": "k1"}); self.ask("/farida/hear", TAB, {"pcm": "AA==", "keep": 1})
         self.assertEqual([(o["_lan"], "keep" in o, "who" in o, o["_car"]) for o in got], [(False, False, False, True), (True, True, False, False)])
 
+    def test_her_ears_and_talk_in_numbers(self):
+        self.let_in(); self.ask("/farida/home.json?v=132&tk=wake:3,gok:2,zz:1,why:a%20b")
+        with mock.patch.object(agent, "farida_hear_in", side_effect=[(200, {"name": True, "sure": True, "why": "ok", "text": "words"}), (503, {"error": "x"})]):
+            for _ in range(2): self.ask("/farida/hear", obj={"pcm": "AA=="})
+        v = json.loads(agent.farida_cmd("car")); self.assertEqual(v["talk"], {"wake": "3", "gok": "2", "why": "ab"}); self.assertEqual({k: v["ears"][k] for k in ("n", "names", "sure", "why")}, {"n": 2, "names": 1, "sure": 1, "why": {"ok": 1, "503": 1}}); self.assertNotIn("words", json.dumps(v))
+
     def test_silence_is_said_once_it_ends(self):
         self.let_in(); car.S["t"] = time.time() - 3600; self.diag.clear(); self.ask("/farida/home.json?v=121"); self.assertTrue(any("60 min" in x for x in self.diag)); self.assertFalse(agent._fprob["open"])
 

@@ -310,6 +310,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   Build 129 (25.8): the car reads her memory (GET /farida/mind.json with a car key = `farida_car.mind`) and gives orders (POST /farida/cmd, /farida/devices through `farida_car.allow`: 403 cameras and all else, 409 = ask «أكيد؟», then the same with `sure`); hotspot switch in «فريدة كار» settings, off by default.
   Build 130 (25.9): `TsService` names the box «farida-car» on the tailnet (`Car.build`), the tablet stays «farida-tablet».
   Build 131 (25.10): `car-controls.js` (the car only): sound / mic / off buttons and the tools car_quiet, car_mic, car_off; the Tailscale QR big in the car.
+  Build 132 (25.11): the car hears her name every time: `car.js` MAX 40 / HOUR 600, `talk.js` DRIVER (somebody is always there), `farida_car.heard` + `tk` = numbers in `house farida car`.
   Build 127 (25.6): a new face is judged by each person's MIDDLE (`FacesCore.match` → mid, close; `onePerson`), not by the best of hundreds of looks; heartbeat `nwf`; `house farida faces` measures it.
   Build 125 (25.4): her hands in the car (farida-car: CarHands / CarCall / CarPlace / CarBridge.java, car-tools.js); `Car.top` filled by CarHands; the NAS takes the car's permissions back off the tablet after an adb install.
   Build 124 (25.3): birthdays: `home-agent/farida_bday.py` (/data/farida_bday.json), op `farida_bday`, mind.json `bd`, mind.js `ageLine / style / days / soon`, faces.js `bday() / nearDays()`.
