@@ -54,6 +54,9 @@ foreach ($p in @("RECORD_AUDIO", "CALL_PHONE", "READ_CONTACTS", "ACCESS_FINE_LOC
 }
 Say $true "her permissions given (those her build asks for)"
 A shell cmd location set-location-enabled true | Out-Null
+A shell appops set $car WRITE_SETTINGS allow | Out-Null
+A shell settings put global hidden_api_policy 1 | Out-Null
+Say $true "she may turn the box's hotspot on at start (only if you switch it on in her settings)"
 Say $true "location on (home is learned on the house's Wi-Fi)"
 A shell dumpsys deviceidle whitelist +$car | Out-Null
 Say $true "battery saver leaves her alone"
