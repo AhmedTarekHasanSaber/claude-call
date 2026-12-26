@@ -12431,7 +12431,7 @@ def _farida_mind_view():
             ppl[pid] = {"facts": _nick_clean(ok([f["t"] for f in p["facts"]]), pid, nicks), "bond": _nick_clean(ok(p["bond"]), pid, nicks),
                         "ask": _nick_clean(ok([a["t"] for a in p["ask"] if a.get("until", 0) > now]), pid, nicks), "talks": p["talks"], "mins": p["mins"],
                         "first": p["first"], "last": p["last"]}
-        return {"people": ppl, "nicks": nicks, "bd": farida_bday.dates(set(_mind_people_names())), "kids": {pid: _farida_kid(pid, i, s)[:2] + [x for x in [((s.get("kid_said") or {}).get(pid) or {}).get("kg")] if x] for pid, i in _mind_people_names().items() if i["role"] != "owner"},
+        return {"people": ppl, "nicks": nicks, "bd": farida_bday.dates(set(_mind_people_names())), "kids": {pid: _kid_entry(pid, i, s) for pid, i in _mind_people_names().items() if i["role"] != "owner"},
                 "house": [f["t"] for f in s["house"] if not _mind_stale(f["t"])], "self": [f["t"] for f in s["self"] if not _mind_stale(f["t"])], "lessons": [f["t"] for f in s.get("lessons") or [] if not _mind_stale(f["t"])],
                 "gone": [{"pid": g["pid"], "t": g["t"]} for g in s["gone"]], "at": s.get("at", 0)}
 
@@ -12536,6 +12536,36 @@ def _kid_words(text):
     kid = (1 if age <= KID_YEARS else 0) if age is not None else 1 if _KID_SMALL.search(t) else 0 if _kid_grown(t) else 1 if _KID_MINE.search(t) else None
     return kid, _kid_girl(t)[0]
 
+# Dec 26, he said: «بنته الكبيرة واحدة كبيرة تينيجر عندها 12-13 سنة وفي جريد 6 … ماتكلمهاش كطفلة لان هي مش الصغيرة»: a child of 10 and more (grade 4 and up,
+# prep school, «تينيجر») is a BIG one: still a child of the house she calls and plays with, but talked to as a grown-up friend of her age, with hard
+# riddles and challenges for her mind, never letters, numbers or baby words. On the tablet: kids[pid][2] == 3 (1 / 2 = KG1 / KG2).
+_BIG_WORDS = re.compile(r" (?:تينيجر\S*|تين ايجر|teen\S*|مراهق\S*|اعدادي\S*|الاعدادي\S*|ثانوي\S*|الثانوي\S*|prep|middle school|بقت كبيره|كبيره وريسبونسبل\S*|ريسبونسبل\S*|responsible) ")
+_BIG_GRADE = re.compile(r" (?:grade|جريد|جرايد|الصف|صف|سنه|سنة|كلاس|class|year) ?(?:ال)?(\d{1,2}|رابع\S*|خامس\S*|سادس\S*|سابع\S*|تامن\S*|ثامن\S*|تاسع\S*|اول\S*|اولي|تاني\S*|تالت\S*|ثالث\S*)(?= )")
+
+def _kid_big(text):
+    """his words say a child of 10 or more (age, school year, «تينيجر») → 1, a small one → 0, nobody said → None"""
+    t = " " + _mind_norm(str(text or "")).translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")) + " "
+    if not t.strip(): return None
+    m = re.search(r" (\d{1,2}) ?(?:-|ل|او|أو|/) ?\d{0,2} ?(?:سنه|سنين|سنوات|سنة) ", t) or re.search(r" (\d{1,2}) (?:سنه|سنين|سنوات) ", t)
+    age = int(m.group(1)) if m else None
+    if age is None:
+        m = re.search(r" (\S+) (?:سنه|سنين|سنوات) ", t); age = _KID_NUM.get(m.group(1)) if m else None
+    if age is not None: return int(age >= 10)
+    if _BIG_WORDS.search(t): return 1
+    g = _BIG_GRADE.search(t)
+    if g:
+        x = g.group(1); n = int(x) if x.isdigit() else 1 if re.match(r"اول|تاني|تالت|ثالث", x) else 4
+        return int(n >= 4)
+    if re.search(r" (?:كي جي|kg\d?|حضانه|الحضانه) ", t): return 0
+    return None
+
+def _kid_entry(pid, i, s):
+    """what the tablet gets for one person: [child?, girl?] + [1 | 2 = KG year, 3 = a big one (10+)]"""
+    k = _farida_kid(pid, i, s)[:2]; o = (s.get("kid_said") or {}).get(pid) or {}
+    if o.get("kg"): return k + [o["kg"]]
+    big = o.get("big") if "big" in o else next((b for b in (_kid_big(i.get("who")), _kid_big(i.get("how"))) if b is not None), None)
+    return k + [3] if k[0] and big else k
+
 def _kid_grown(t):
     """a grown-up's word that says who the person IS, not somebody of theirs. Dec 25: his little girl was a GROWN MAN for the house (her voice could never get her name, and she was no child for the
     games), because his words about her began with her father: «بابا دلعها …». «بتحب بابا», «حبيبة ماما», «مع جدو» (somebody of theirs), «بابا بيدلعها» (he does it to them) and a father's word
@@ -12585,21 +12615,23 @@ def _farida_kid(pid, i, s):
     return [k, g, by]
 
 def farida_kid(what):
-    """house farida kid: who is what, and the family words it was read from (ids, never names) · kid <name or id>=girl | boy | child | grown · kg1 | kg2 (build 100: which school year, for the reading game) · =- forgets what was told"""
+    """house farida kid: who is what, and the family words it was read from (ids, never names) · kid <name or id>=girl | boy | child | grown · kg1 | kg2 (build 100: which school year, for the reading game) · teen | small (Dec 26: a big one of 10+ is talked to as a grown-up friend, with hard riddles and challenges) · =- forgets what was told"""
     with _mind["lock"]:
         s, names = _mind_store(), _mind_people_names(); who, eq, v = (x.strip() for x in str(what or "").partition("="))
         if eq:
             l = [p for p, i in names.items() if (len(who) >= 4 and p.startswith(who)) or (_mind_norm(who) and _mind_norm(i["name"]) == _mind_norm(who))]
             if len(l) != 1: return f"{len(l)} people are called that: a name she knows, or the first 6 letters of an id"
-            if v not in ("girl", "boy", "child", "grown", "kg1", "kg2", "-"): return "girl, boy, child, grown, kg1, kg2 or -"
+            if v not in ("girl", "boy", "child", "grown", "kg1", "kg2", "teen", "small", "-"): return "girl, boy, child, grown, kg1, kg2, teen (10+: talked to as a grown-up friend), small or -"
             o = (s.setdefault("kid_said", {})).setdefault(l[0], {})
             if v == "-": s["kid_said"].pop(l[0], None)
             elif v in ("girl", "boy"): o.update(g=int(v == "girl")); o.setdefault("k", 1)
-            elif v in ("kg1", "kg2"): o.update(k=1, kg=int(v[2]))
+            elif v in ("kg1", "kg2"): o.update(k=1, kg=int(v[2]), big=0)
+            elif v == "teen": o.update(k=1, big=1); o.pop("kg", None)
+            elif v == "small": o.update(k=1, big=0)
             else: o.update(k=int(v == "child"))
             _mind_save(); diag("farida mind: told who is a child")
         t = lambda i: " " + _mind_norm(re.sub(r"(?<![\u0621-\u064A])[اإ]بنة(?![\u0621-\u064A])", "ابنته", str(i.get("who") or i.get("how") or ""))) + " "
-        return json.dumps({p[:6]: _kid_word(_farida_kid(p, i, s)) + (" · " + _kid_girl(t(i))[1] if _kid_girl(t(i))[1] else "") + (f" · kg{(s.get('kid_said') or {})[p]['kg']}" if ((s.get("kid_said") or {}).get(p) or {}).get("kg") else "") for p, i in names.items() if i["role"] != "owner"}, ensure_ascii=False)
+        return json.dumps({p[:6]: _kid_word(_farida_kid(p, i, s)) + (" · " + _kid_girl(t(i))[1] if _kid_girl(t(i))[1] else "") + (f" · kg{(s.get('kid_said') or {})[p]['kg']}" if ((s.get("kid_said") or {}).get(p) or {}).get("kg") else " · teen" if _kid_entry(p, i, s)[2:] == [3] else "") for p, i in names.items() if i["role"] != "owner"}, ensure_ascii=False)
 
 # ---- pet names (Dec 23, 22:20: he calls his girls by theirs, «و لما تشوف حد فيهم نادي عليهم»; an hour earlier she had called one of them twice by the other's, and the child
 # told her so). A pet name is one person's: from his own words about them first («دلعها …»), else what `house farida nick` was told. Kept on the NAS only: never git, never a log

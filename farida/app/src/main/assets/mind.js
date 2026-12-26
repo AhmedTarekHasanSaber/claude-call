@@ -197,7 +197,9 @@
     /** talk.js: keep what her ears hear now for her memory? (at home, not at night, not silent) */
     keepHeard: function () { return Core.keep({ home: !away(), silent: !!(W.Shush && W.Shush.silent), night: night() }); },
     /** pals.js: a child of the house? (mind.json `kids`: the NAS knows it from his own words about each person) → null or {g: 1 a girl | 0 a boy | null nobody said} */
-    kid: function (pid) { var k = S.mind && S.mind.kids && S.mind.kids[pid]; return k && k[0] ? { g: k[1] === 1 ? 1 : k[1] === 0 ? 0 : null, nick: this.nick(pid), kg: k[2] === 1 || k[2] === 2 ? k[2] : 0 } : null; },   // (kg: her school year, build 100)
+    kid: function (pid) { var k = S.mind && S.mind.kids && S.mind.kids[pid]; return k && k[0] ? { g: k[1] === 1 ? 1 : k[1] === 0 ? 0 : null, nick: this.nick(pid), kg: k[2] === 1 || k[2] === 2 ? k[2] : 0, big: k[2] === 3 || (!(k[2] === 1 || k[2] === 2) && this.bigAge(pid)) ? 1 : 0 } : null; },
+    /** build 126: her birthday says 10 or more (and a KG year wasn't told): a big one too */
+    bigAge: function (pid) { try { var b = this.bday(pid); return !!(b && b.age != null && b.age >= 10); } catch (e) { return false; } },   // (kg: her school year, build 100)
     /** voices.js: 1 a child | 0 a grown-up | null nobody said (build 100) */
     child: function (pid) { var k = S.mind && S.mind.kids && S.mind.kids[pid]; return k && (k[0] === 1 || k[0] === 0) ? k[0] : null; },
     /** build 124: the date of birth he told ("" = nobody said), and the days of the others that are near */

@@ -3346,6 +3346,21 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   MOBILE DATA (Dec 19 «هيشتغل بره البيت عال data»), cloud Claude has full control of her (no tests on his side unless
   nothing else can tell), and every reply is مصري. Read this file before asking him anything about her.
 
+- **A big one of the house is no small child** (he said Dec 26: «بنته الكبيرة واحدة كبيرة تينيجر عندها 12-13 سنة وفي جريد 6 … ما ينفعش تكلمها
+  زي الصغيرة … فوازير صعبة بجد … تشالنج لعقلها … ماتكلمهاش كطفلة … لازم تكلميها كأنها حد كبير»), build 124:
+  - The NAS marks a child of 10+ as BIG: `kids[pid][2] == 3` (1 / 2 = KG1 / KG2), from his words (an age of 10+, «grade / جريد / الصف» 4 and up,
+    «اعدادي»، «تينيجر») or `house farida kid <name>=teen` (`=small` takes it back; a KG year told beats an age), or her birthday (build 124) says 10+
+    (`Mind.bigAge`). `_kid_big`, `_kid_entry`.
+  - On the tablet (`Mind.kid(pid).big`): pals.js calls her with her own lines and themes (`TEEN_LINES` / `TEEN_THEMES`: a challenge one call
+    in three, a hard riddle, «لو تختاري», her day / school, rps, drawing her idea), never «يا قمر»، «زهقانة لوحدي»، letters, numbers, animals'
+    sounds or children's songs, no pet name, no «الصغيرة»; each of her words in the talk goes with «مش طفلة صغيرة: كلميها زي صاحبة في سنها».
+  - teen.js (`FaridaTeen`): 28 challenges for her mind (logic, maths, lateral thinking), each with its answer and why: Google is told the answer
+    and never to say it before she tries; a hint after a miss, the answer after two. 12 «لو تختاري» questions. The one told longest ago comes;
+    «عايزة تحدي»، «لغز صعب»، «لو تختاري» in her words bring one. Only which ones were told is kept (localStorage), never a name or her words.
+  - riddles.js: a big one in front and no small child with her = only the hard riddles (riddles-w.js rows with [5] = 1: 10 new, 24 in all).
+  - Her bracket line (faces.js context) and the voice's rule 6 (voice-tablet.js, the car's too) say she is no small child.
+  - Tests: `farida/tests/teen_test.js` (in page_ui), test_farida2 `test_a_big_one_is_no_small_child`.
+
 ## فريدة in the car (he asked Dec 26, thread «Farida Car»)
 - He said: «عايز فريدة تشتغل في العربية وأنا سايق علي جهاز ال carlinkit اللي عندي». His Carlinkit is an Android box
   (Carlinkit TBox Ambient, model CPC200-TBOX, 5 V 1 A over USB-C; Android 13, Snapdragon SM6225, 8 GB RAM, 128 GB; full Android, apps install on it; its picture

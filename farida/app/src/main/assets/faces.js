@@ -866,6 +866,7 @@
       if (p.unk) { lines.push("قدامك حد شفتيه قبل كده بس لسه ماتعرفيش اسمه: لو كلّمك اسأليه اسمه، ولما يقوله احفظي الاسم ده (meet)."); continue; }
       const nick = window.Mind && Mind.nick ? Mind.nick(p.id) : "";   // build 82: she had called one of the girls by the other's
       lines.push(`اللي قدامك دلوقتي: ${display(p)} (${ROLE[p.role] || p.role})${nick ? "، واسم الدلع بتاع " + display(p) + ": " + nick : ""}`);
+      try { const k = window.Mind && Mind.kid ? Mind.kid(p.id) : null; if (k && k.big) lines.push(`${display(p)} مش طفلة صغيرة: ${k.g === 0 ? "ولد كبير" : "بنت كبيرة"} في سن ١٠ لـ ١٣ تقريبًا، ${k.g === 0 ? "مسؤول" : "مسؤولة"} وبتتضايق لو حد كلمها كطفلة. كلميها زي صاحبة في سنها بتحترميها: من غير دلع ولا كلام أطفال ولا «يا قمر»، ومن غير حروف وأرقام وألعاب الصغيرين. لو عايزة تلعب: تحديات لعقلها، ألغاز صعبة بجد، أسئلة «لو تختاري»، ورأيك ورأيها في حاجات.`); } catch (x) {}   // build 126 (Dec 26: «ماتكلمهاش كطفلة … كلميها كأنها حد كبير»)
       const ab = infoLine(p); if (ab) lines.push(ab);
       if (window.Mind) { for (const l of Mind.about(p, display(p))) lines.push(l); continue; }   // build 20: her memory (mind.js)
       const n = (p.notes || []).slice(-15);

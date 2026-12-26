@@ -387,6 +387,7 @@ async function open(b, ctx, query, google) {
   check(sent.img.length === 1 && /^image\/jpeg:\d{3,}:\/9j\//.test(sent.img[0]) && sent.said.length === 1 && /^ink:.*رسمها بصباعه/.test(sent.said[0]) && !/draw|svg|viewBox/i.test(sent.said[0]) && /نادي draw بـ add/.test(sent.next) && /where over/.test(sent.next) && /رسم بصباعه/.test(sent.tr) && sent.hb === '2.1.1.0.0.0.0',
     '24.31: 4 s after: the drawing goes to her with the ask (guess it, draw back), and into her memory of the talk: ' + JSON.stringify(sent).slice(0, 400));
   await page.evaluate(() => { Talk.S.aiAt = Date.now(); }); await wait(3000);
+  for (let i = 0; i < 20 && (await page.evaluate(() => Ink.smokes)) === h0[4]; i++) await wait(150);   // (a busy page: up to 3 s more)
   const sm1 = await page.evaluate(() => Ink.smokes) - h0[4]; await wait(1800);
   const ink2 = await inkPx();
   check(sm1 === 1 && ink2 === 0, '24.31: once she has answered: smoke, and the drawing is gone: ' + sm1 + ' / ' + ink2);

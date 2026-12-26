@@ -58,9 +58,11 @@
   function is(r, t) { const w = words(r), k = keyOf(r) + (r[4] && cards()[r[4]] ? "+" : ""); try { return !!w && (cache[k] || (cache[k] = new RegExp(" و?(?:ال|بال|لل|فال|عال)?(?:" + w + ")(?= )"))).test(t); } catch (e) { return false; } }
   /** a small one in front of her (he told the house: «KG»): none that needs thinking */
   function small() { try { return ((W.Faces && W.Faces.presentIds && W.Faces.presentIds()) || []).some((i) => { const k = W.Mind && W.Mind.kid && W.Mind.kid(i); return !!(k && k.kg); }); } catch (e) { return false; } }
+  /** build 126: a big one of the house (10+) in front, and no small child with her: only riddles that need thinking */
+  function big() { try { return !!(W.FaridaTeen && W.FaridaTeen.here()); } catch (e) { return false; } }
   function riddle(ok, said) {
-    const hard = / (?:و?صعب\S*|جامده|للكبار) /.test(flat(said)), kg = !hard && small(); let l = rows.map((r, i) => i).filter((i) => (!ok || ok(rows[i])) && !(kg && rows[i][5]));
-    if (hard) { const h = l.filter((i) => rows[i][5] && !M.r[keyOf(rows[i])]); if (h.length) l = h; }
+    const hard = / (?:و?صعب\S*|جامده|للكبار) /.test(flat(said)) || (!small() && big()), kg = !hard && small(); let l = rows.map((r, i) => i).filter((i) => (!ok || ok(rows[i])) && !(kg && rows[i][5]));
+    if (hard) { const h = l.filter((i) => rows[i][5] && !M.r[keyOf(rows[i])]), all = l.filter((i) => rows[i][5]); if (h.length) l = h; else if (all.length && !small() && big()) l = all; }   // (a big one: the hard ones told longest ago, never a baby's)
     const k = pick(M.r, l.map((i) => keyOf(rows[i]))); if (k < 0) return -1; const i = l[k], e = M.r[keyOf(rows[i])]; set(M.r, keyOf(rows[i]), [minute(), (e && e[1]) || 0]); set(last, "riddle", [now(), i]); S.told++; save(); return i;
   }
   /** solved, or she gave the answer: known, either way */
