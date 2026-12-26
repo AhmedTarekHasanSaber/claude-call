@@ -1036,6 +1036,7 @@ I18N.add({
 "بتفتح زي المكالمة الحقيقية": "Opens like a real call",
 "بتفضى لوحدها كل سبت الساعة # بالليل": "Clears itself every Saturday at # at night",
 "بتفضى لوحدها كل سبت الساعة ١٢ بالليل": "Clears itself every Saturday at 12 midnight",
+"بتفضى لوحدها كل سبت الساعة ٨ بالليل": "Clears itself every Saturday at 8 in the evening",
 "بتفكر": "Thinking",
 "بتقول التاجات": "Says the tags",
 "بتلقط اسمك": "she catches your call",

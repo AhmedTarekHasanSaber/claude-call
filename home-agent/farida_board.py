@@ -5,7 +5,8 @@
 #    one way in is his own word (Dec 24, 22:15: «لو جاوبت ١٠ اسئله ٥ عربي و ٥ انجليزي تاخد نجمه»): a game's star (`earn`), its reason from GAMES, never the tablet's words;
 #  - the child's name and the reasons live in /data/farida_board.json (mode 600) and on his screens: never git, never a log or a -diag line (counts only);
 #  - the NVMe first: the file is written only when he changes something or the week turns (a few times a day at most);
-#  - the week ends Saturday at 12 at night, Cairo time (= Sunday 00:00): the board starts empty; last week's counts stay (`last`).
+#  - the week ends Saturday at 8 in the evening, Cairo time (Dec 26, he said «الساعه ٨ من كل يوم سبت النجوم و ال اكس يتمسحوا كلهم», 8 at night; before it was
+#    Saturday 12 at night): the board starts empty; last week's counts stay (`last`).
 import json, os, re, threading, time, uuid
 from datetime import datetime, timedelta
 try:
@@ -24,11 +25,14 @@ _lock = threading.Lock()
 _mem = {"s": None}
 
 
+RESET_DAY, RESET_HOUR = 5, 20   # Saturday (Monday 0), 8 in the evening, Cairo
+
+
 def week_start(now=None):
-    """the last Sunday 00:00 Cairo (Saturday 12 at night) at or before `now` (epoch s) -> epoch s"""
+    """the last Saturday 20:00 Cairo at or before `now` (epoch s) -> epoch s"""
     d = datetime.fromtimestamp(time.time() if now is None else now, CAIRO)
-    back = (d.weekday() + 1) % 7   # Monday 0 … Sunday 6 -> days since Sunday
-    s = (d - timedelta(days=back)).replace(hour=0, minute=0, second=0, microsecond=0)
+    s = (d - timedelta(days=(d.weekday() - RESET_DAY) % 7)).replace(hour=RESET_HOUR, minute=0, second=0, microsecond=0)
+    if s > d: s -= timedelta(days=7)   # Saturday before 8
     return s.timestamp()
 
 
@@ -225,6 +229,15 @@ def pair(code, key, now=None):
     return True
 
 
+_seen = {}   # RAM: the build each linked phone's app last came with, and when (for `house farida board`; never on the disk)
+
+
+def phone_seen(key, build):
+    try: b = int(build or 0)
+    except ValueError: b = 0
+    _seen[_hash(key)[:8]] = (b, int(time.time()))
+
+
 def key_ok(key):
     import hmac
     key = str(key or "")
@@ -246,4 +259,5 @@ def other(req):
 def counts():
     """for `house farida board` and the diag: counts only, never a name or a reason"""
     v = get()
-    return f"board: {v['star']} stars, {v['x']} x this week (ver {v['ver']}); last week {v['last'] and (v['last']['star'], v['last']['x'])}"
+    ph = "; ".join(f"phone build {b}, {round((time.time() - t) / 60)} min ago" for b, t in _seen.values())
+    return f"board: {v['star']} stars, {v['x']} x this week (ver {v['ver']}); last week {v['last'] and (v['last']['star'], v['last']['x'])}" + (f"; {ph}" if ph else "")

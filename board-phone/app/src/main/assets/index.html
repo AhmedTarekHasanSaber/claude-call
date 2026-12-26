@@ -101,7 +101,7 @@
   function draw(b) {
     if (!b || (v && b.ver < v.ver && b.week === v.week)) return; v = b;   // (a slow read that comes back after a change never draws the older board)
     const mood = v.star > v.x ? ["ok", "النجوم كسبانة · أسبوع حلو"] : v.x > v.star ? ["warn", "الـ X أكتر من النجوم"] : ["", "النجوم والـ X قد بعض"];
-    st("", "بتفضى لوحدها كل سبت الساعة ١٢ بالليل" + (v.last ? " · الأسبوع اللي فات: " + AR(v.last.star) + " نجوم و" + AR(v.last.x) + " X" : ""));
+    st("", "بتفضى لوحدها كل سبت الساعة ٨ بالليل" + (v.last ? " · الأسبوع اللي فات: " + AR(v.last.star) + " نجوم و" + AR(v.last.x) + " X" : ""));
     $("tot").innerHTML = `<span class="s">${STAR}${AR(v.star)}</span><span class="x">${X}${AR(v.x)}</span><small class="${mood[0]}">${esc(mood[1])}</small>`;
     if (document.activeElement !== $("name")) $("name").value = v.name || "";
     const items = (v.items || []).slice().reverse();

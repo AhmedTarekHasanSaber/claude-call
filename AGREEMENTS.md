@@ -3520,7 +3520,8 @@ He said (by voice): «عايزك تعملي لي board على التابلت ب�
   Her face seen (faces.js «seen», a known person whose name matches the board's name, ة/ه أ/ا alike): the board comes, she says the week's
   count and one small piece of advice (Talk with the reasons, else a fixed line with the tablet's voice), and her face is back after 22 s;
   at most once in 30 min, never at night, silent, in a meeting or a talk. Test: `farida/tests/board_ui.js`.
-- The week: it empties by itself Saturday 12 at night, Cairo (= Sunday 00:00, `week_start`); last week's counts stay (`last`).
+- The week: it empties by itself SATURDAY AT 8 IN THE EVENING, Cairo (Dec 26, he said «الساعه ٨ من كل يوم سبت النجوم و ال اكس يتمسحوا كلهم», 8 at night; before
+  it was Saturday 12 at night; `week_start`, `RESET_DAY` / `RESET_HOUR`); last week's counts stay (`last`).
 - His phone (tab «فريدة» → «لوحة النجوم», `web/app/app.js` `boardOpen`): the reason, then «نجمة» / «X»; his last reasons as chips; the
   week's list (newest first) with delete; the name on the board; «فضّي اللوحة دلوقتي». Test: `web/tests/board_ui.js`.
 - Privacy: the child's name and the reasons are only on the NAS, his phone and the tablet's memory (the tablet keeps ids only); never git,

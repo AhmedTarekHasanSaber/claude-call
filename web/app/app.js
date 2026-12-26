@@ -3945,7 +3945,7 @@
       const draw = (b) => {
         if (!b) return; v = b;
         const mood = v.star > v.x ? ["ok", "النجوم كسبانة · أسبوع حلو"] : v.x > v.star ? ["warn", "الـ X أكتر من النجوم"] : ["", "النجوم والـ X قد بعض"];
-        st("", "بتفضى لوحدها كل سبت الساعة ١٢ بالليل" + (v.last ? " · الأسبوع اللي فات: " + AR(v.last.star) + " نجوم و" + AR(v.last.x) + " X" : ""));
+        st("", "بتفضى لوحدها كل سبت الساعة ٨ بالليل" + (v.last ? " · الأسبوع اللي فات: " + AR(v.last.star) + " نجوم و" + AR(v.last.x) + " X" : ""));
         $("fbtot").innerHTML = `<span class="s"><svg viewBox="0 0 256 256">${BOARD_STAR}</svg>${AR(v.star)}</span><span class="x"><svg viewBox="0 0 256 256">${BOARD_X}</svg>${AR(v.x)}</span><small class="wrap ${mood[0]}">${esc(mood[1])}</small>`;
         if (document.activeElement !== $("fbname")) $("fbname").value = v.name || "";
         const items = (v.items || []).slice().reverse();

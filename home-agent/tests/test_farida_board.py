@@ -20,12 +20,14 @@ class Board(unittest.TestCase):
         with self.assertRaises(ValueError): B.add("star", "  ", now)
         with self.assertRaises(ValueError): B.add("heart", "x", now)
 
-    def test_week_ends_saturday_midnight_cairo(self):
-        B.add("star", "a", self.t(2026, 12, 26, 23, 59))   # Saturday night
-        self.assertEqual(B.get(self.t(2026, 12, 26, 23, 59, 30))["star"], 1)
-        v = B.get(self.t(2026, 12, 27, 0, 0, 1))           # Sunday 00:00 = a new week
+    def test_week_ends_saturday_8pm_cairo(self):   # Dec 26: «الساعه ٨ من كل يوم سبت … يتمسحوا كلهم» (8 at night)
+        B.add("star", "a", self.t(2026, 12, 26, 19, 59))   # Saturday before 8
+        self.assertEqual(B.get(self.t(2026, 12, 26, 19, 59, 30))["star"], 1)
+        v = B.get(self.t(2026, 12, 26, 20, 0, 1))          # Saturday 20:00 = a new week
         self.assertEqual(v["items"], []); self.assertEqual(v["last"]["star"], 1)
-        self.assertEqual(datetime.fromtimestamp(B.week_start(self.t(2026, 12, 30, 9)), B.CAIRO).strftime("%a %H:%M"), "Sun 00:00")
+        B.add("x", "b", self.t(2026, 12, 26, 21, 0)); self.assertEqual(B.get(self.t(2027, 1, 2, 19, 0))["x"], 1)   # it stays the whole week, till the next Saturday 8
+        self.assertEqual(datetime.fromtimestamp(B.week_start(self.t(2026, 12, 30, 9)), B.CAIRO).strftime("%a %H:%M"), "Sat 20:00")
+        self.assertEqual(datetime.fromtimestamp(B.week_start(self.t(2027, 1, 2, 19, 59)), B.CAIRO).strftime("%d %H:%M"), "26 20:00")
 
     def test_phone_ops_and_no_tablet(self):
         v = B.phone({"op": "farida_board_add", "k": "star", "why": "ساعدت"})["farida_board"]

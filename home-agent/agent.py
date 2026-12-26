@@ -999,7 +999,7 @@ def serve_clips(outside=False):
                 if p.startswith("/farida/"):   # «فريدة» on the tablet: her clock's weather, her cameras, her updates
                     return self._farida(p)
                 if p == "/board/v.json":   # Dec 25: the stars board for another phone's app (his wife's), its own key, never the house's secret (farida_board.py)
-                    return self._send(*_board_get(self.client_address[0], self.headers.get("X-Board-Key", "")))
+                    return self._send(*_board_get(self.client_address[0], self.headers.get("X-Board-Key", ""), self.headers.get("X-Board-V", "")))
                 if p in ("/f", "/f/", "/farida.apk"):   # her app for a browser on the tablet (the first install without a cable)
                     return self._farida("/farida/app.apk", name="Farida.apk")
                 if p == "/photos/list.json":   # the TV photo screensaver's album list (ids + folder captions)
@@ -1254,7 +1254,7 @@ def serve_clips(outside=False):
                 try: obj = json.loads(self.rfile.read(n) or b"{}")
                 except ValueError: obj = None
                 if not isinstance(obj, dict): return self._send(400, {"error": "not json"})
-                return self._send(*_board_post(self.path.split("?")[0], self.client_address[0], self.headers.get("X-Board-Key", ""), obj))
+                return self._send(*_board_post(self.path.split("?")[0], self.client_address[0], self.headers.get("X-Board-Key", ""), obj, self.headers.get("X-Board-V", "")))
             if not self.path.startswith("/cc/in/"): return self._send(404, {"error": "no"})
             try:
                 n = int(self.headers.get("Content-Length") or 0)
@@ -9850,9 +9850,10 @@ def _via_of(ip):   # how a client reached the LAN server: "ts" for Tailscale (10
     return "ts" if x == 100 and 64 <= y <= 127 else "lan"
 
 _board_said = {}
-def _board_get(ip, key):
+def _board_get(ip, key, build=""):
     """GET /board/v.json: the board for a phone he let in (farida_board.key_ok), on the home Wi-Fi or over Tailscale"""
     if not farida_board.key_ok(key): return _board_no(ip, "read")
+    farida_board.phone_seen(key, build)
     return 200, farida_board.get()
 
 def _board_no(ip, what):
@@ -9860,7 +9861,7 @@ def _board_no(ip, what):
     if time.time() - _board_said.get(k, 0) > 600: _board_said[k] = time.time(); diag(f"board phone: refused {what} to .{str(ip).rsplit('.', 1)[-1]} (not let in)")
     return 403, {"error": "not paired"}
 
-def _board_post(p, ip, key, obj):
+def _board_post(p, ip, key, obj, build=""):
     """POST /board/pair {code, key} (the home Wi-Fi only: the code he shows on his phone) · /board/op {op, …} (the same ops as his, the board's own only).
     Diag lines carry counts only, never her name or a reason."""
     if p == "/board/pair":
@@ -9869,6 +9870,7 @@ def _board_post(p, ip, key, obj):
         except ValueError as e: _board_no(ip, "pairing"); return 403, {"error": str(e)}
         diag(f"board phone: a phone let in at .{str(ip).rsplit('.', 1)[-1]}"); return 200, {"ok": True, "farida_board": farida_board.get()}
     if not farida_board.key_ok(key): return _board_no(ip, "op")
+    farida_board.phone_seen(key, build)
     op = str(obj.get("op") or "farida_board")
     try: out = farida_board.other(dict(obj, op=op))
     except ValueError as e: return 400, {"error": str(e)}
