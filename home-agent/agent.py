@@ -7,7 +7,7 @@ Flow:  phone --signed command--> <channel>-cmd --> agent --> `claude -p` in ./wo
        phone --signed follow-up--> <channel>-a --> agent resumes the same Claude session
 Anything that changes state goes through hook.py, which rings the phone for approval.
 """
-import base64, collections, glob, hashlib, json, os, random, re, shlex, shutil, socket, subprocess, threading, time, urllib.error, urllib.parse, urllib.request, uuid
+import base64, collections, glob, hashlib, hmac, json, os, random, re, shlex, shutil, socket, subprocess, threading, time, urllib.error, urllib.parse, urllib.request, uuid
 import ntfy, signing, mcp_server, router_scripts, tv_portal, tv_stream
 import cam_eyes   # Dec 22: the cameras' own person detector (cameras thread)
 import album_faces   # Dec 22: faces Farida learns from his album (cameras thread)
@@ -999,6 +999,7 @@ def serve_clips(outside=False):
                     return self._tv2_stream()
                 if p.startswith("/farida/"):   # «فريدة» on the tablet: her clock's weather, her cameras, her updates
                     return self._farida(p)
+                if p.startswith("/arrive/"): st, b, ct = _tv_arrive_get(p); return self._send(st, b, ct)   # Dec 27: his arrival's map for the TV
                 if p == "/board/v.json":   # Dec 25: the stars board for another phone's app (his wife's), its own key, never the house's secret (farida_board.py)
                     return self._send(*_board_get(self.client_address[0], self.headers.get("X-Board-Key", ""), self.headers.get("X-Board-V", "")))
                 if p in ("/f", "/f/", "/farida.apk"):   # her app for a browser on the tablet (the first install without a cable)
@@ -9533,11 +9534,33 @@ def farida_car_msg_out(it):
     if it.get("audio") and "play" in FARIDA_ACTS:
         try: farida_act("play", it["id"])
         except Exception as e: diag("farida car msg: play failed: " + str(e)[:80])
-    tv = globals().get("tv_note")
-    if callable(tv):
-        try: tv(it["say"], it["id"] if it.get("audio") else "")
+    if it["kind"] == "arrive": threading.Thread(target=farida_tv_arrive, daemon=True, name="tv-arrive").start()
+    tv_say = globals().get("tv_note")
+    if callable(tv_say) and it["kind"] != "arrive":
+        try: tv_say(it["say"], it["id"] if it.get("audio") else "")
         except Exception as e: diag("farida car msg: the TV failed: " + str(e)[:80])
     diag(f"farida car: a {it['kind']} message to the house" + (f" ({len(it['audio']) // 1024} KB)" if it.get("audio") else ""))   # (never its words, never a place)
+
+_tvarr = {"key": "", "till": 0.0, "a": {}}   # his last arrival for the TV: a key made for it alone, 5 minutes
+def farida_tv_arrive():
+    """he arrived (Dec 26 «يتفتح خريطه علي ال TV»): Claude TV's `tv arrive` with the house's map and his picture; it shows only on a TV that is on (tv.sh), 20 s, then what was there"""
+    a = farida_car.arrive()
+    if not a: return ""
+    try:
+        try: v = int(re.sub(r"\D", "", tv("appver", TV_APP).split("\n")[-1]) or 0)
+        except (ValueError, IndexError): v = 0
+        base = _clips_url(); k = uuid.uuid4().hex; _tvarr.update(key=k, till=time.time() + 300, a=a); u = f"{base}/arrive/{k}/"
+        out = tv("arrive", str(a["lat"]), str(a["lon"]), base64.b64encode(a["say"].encode()).decode(), u + "map.json" if v >= 24 and farida_map.have() else "", u + "pin.jpg" if os.path.exists(farida_map.PIN) else "", "")
+        out = "shown" if "arrive shown" in out else "the TV is off" if "TV off" in out else "the TV didn't take it"
+    except Exception as e: out = "failed " + type(e).__name__
+    diag("farida car: the arrival on the TV: " + out); return out   # (never where)
+
+def _tv_arrive_get(p, now=None):
+    """/arrive/<key>/map.json | pin.jpg for the TV on the home Wi-Fi: only his last arrival, only for 5 minutes"""
+    m = re.fullmatch(r"/arrive/([0-9a-f]{32})/(map\.json|pin\.jpg)", p)
+    if not m or not _tvarr["key"] or not hmac.compare_digest(m[1], _tvarr["key"]) or (now or time.time()) > _tvarr["till"]: return 404, {"error": "gone"}, "application/json"
+    if m[2] == "pin.jpg": b = farida_map.pin_jpg(); return (200, b, "image/jpeg") if b else (404, {"error": "no picture"}, "application/json")
+    v = farida_map.view(_tvarr["a"]["lat"], _tvarr["a"]["lon"], 1280, 900); return (200, v, "application/json") if v else (404, {"error": "no map"}, "application/json")
 
 def farida_act(cmd, arg=None):
     """one command from his phone → {id, cmd, done}. reload / restart go through her ctl; moves_now runs here"""

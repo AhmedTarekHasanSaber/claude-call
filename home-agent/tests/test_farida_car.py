@@ -73,10 +73,20 @@ class FaridaCar(unittest.TestCase):
         self.assertEqual(self.ask("/farida/carmsg", key="", obj={"kind": "text", "text": "x"})[0], 403)
         self.assertEqual(self.ask("/farida/carmsg", obj={"kind": "voice", "audio": "!!"})[0], 400)
 
+    def test_his_arrival_on_the_tv_by_a_key_of_its_own_for_five_minutes(self):   # Dec 26: «يتفتح خريطه علي ال TV … Pin بصورتي»
+        self.let_in(); calls, said = [], []; v = ["24"]
+        def tv(*a, **k): calls.append(a); return v[0] if a[0] == "appver" else "arrive shown"
+        with mock.patch.object(agent, "farida_act"), mock.patch.object(agent, "farida_tv_arrive"): self.ask("/farida/carmsg", obj={"kind": "arrive", "place": "home", "lat": 30.1, "lon": 31.2})
+        with mock.patch.object(agent, "tv", tv), mock.patch.object(agent, "diag", said.append), mock.patch.object(agent.farida_map, "have", return_value=True), mock.patch.object(agent.farida_map, "view", return_value={"roads": []}):
+            self.assertEqual(agent.farida_tv_arrive(), "shown"); c = calls[-1]; self.assertEqual(c[:3], ("arrive", "30.1", "31.2")); self.assertTrue(c[4].endswith("/map.json"))
+            p = "/arrive/" + c[4].split("/arrive/")[1]; self.assertEqual(self.ask(p, key="")[0], 200); self.assertEqual(self.ask("/arrive/" + "0" * 32 + "/map.json", key="")[0], 404)
+            self.assertEqual(agent._tv_arrive_get(p, now=time.time() + 400)[0], 404); v[0] = "23"; agent.farida_tv_arrive(); self.assertEqual(calls[-1][4], ""); self.assertEqual(self.ask(p, key="")[0], 404)   # (an older one draws no lines; a new arrival, a new key)
+        self.assertFalse([x for x in said if "30.1" in x or "31.2" in x])
+
     @mock.patch.object(agent.farida_car, "CAM_ASK", True)   # (held till he says so; the code is ready)
     def test_he_arrives_and_the_house_says_it_with_his_place_for_the_map(self):   # Dec 26: «بابا فالبيت … بابا فالشغل»
         self.let_in(); acts = []
-        with mock.patch.object(agent, "farida_act", side_effect=lambda c, a=None: acts.append((c, a))):
+        with mock.patch.object(agent, "farida_tv_arrive"), mock.patch.object(agent, "farida_act", side_effect=lambda c, a=None: acts.append((c, a))):
             for o in ({"kind": "arrive", "place": "home", "lat": 30.1, "lon": 31.2}, {"kind": "arrive", "place": "work", "lat": 30.2, "lon": 31.3},
                       {"kind": "arrive", "place": "other", "name": "كارفور", "lat": 30.3, "lon": 31.4}):
                 self.assertEqual(self.ask("/farida/carmsg", obj=o)[0], 200)
@@ -87,7 +97,7 @@ class FaridaCar(unittest.TestCase):
         a = agent.farida_car.arrive(); self.assertEqual((a["lat"], a["place"], a["name"]), (30.3, "other", "كارفور"))
         self.assertEqual(self.ask("/farida/carplace.json")[0], 403)   # (the tablet's: the car itself is refused)
         for p in ("carmap.json", "carpin.jpg"): self.assertEqual(self.ask("/farida/" + p)[0], 403)
-        with mock.patch.object(agent, "farida_act"): self.ask("/farida/carmsg", obj={"kind": "arrive", "place": "shop", "lat": 30.4, "lon": 31.4})
+        with mock.patch.object(agent, "farida_tv_arrive"), mock.patch.object(agent, "farida_act"): self.ask("/farida/carmsg", obj={"kind": "arrive", "place": "shop", "lat": 30.4, "lon": 31.4})
         self.assertEqual(agent.farida_car.arrive()["say"], "بابا بيشتري الطلبات"); self.assertRaises(ValueError, agent.farida_act, "map", "0" * 12)
         self.assertEqual(agent.farida_car.arrive(now=time.time() + 7 * 3600), {})
 

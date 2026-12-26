@@ -3477,7 +3477,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   picture in the pin, the white card with her eyes; she says the line; silent = the picture only; never asleep, in a meeting, or where the tablet is away with him). His three places come
   from the house's one copy (`CarPlace.at`), the shop says «بابا بيشتري الطلبات». The map is the house's own (`farida_map.py`: all of Egypt from OpenStreetMap, once, ≈ 90 MB in /data,
   `house farida map get` / `map`), so no map service learns where he is (only a place that isn't his gets its name from the box's own Geocoder). His picture: `house farida pin`, kept in
-  /data (600), never in git or a log. The place itself stays in RAM 6 h. Tests: `arrive_ui.js`, `test_farida_map.py`, `test_farida_car.py`.
+  /data (600), never in git or a log. The place itself stays in RAM 6 h. The TV (Dec 27): `farida_tv_arrive` calls `tv arrive` with /arrive/<a key for this arrival, 5 min>/map.json + pin.jpg (home Wi-Fi door only);
+  the map's lines need Claude TV 24, before it the pin and the card alone. Tests: `arrive_ui.js`, `test_farida_map.py`, `test_farida_car.py`.
   uninstall loses it. The QR shows only where `tsOk` was never set, so a QR on a box he had signed in on = the app's data is new (the tablet's Farida was on it before «فريدة كار»): one more sign-in.
 - He said: «عايز فريدة تشتغل في العربية وأنا سايق علي جهاز ال carlinkit اللي عندي». His Carlinkit is an Android box
   (Carlinkit TBox Ambient, model CPC200-TBOX, 5 V 1 A over USB-C; Android 13, Snapdragon SM6225, 8 GB RAM, 128 GB; full Android, apps install on it; its picture
