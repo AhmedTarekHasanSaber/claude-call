@@ -72,10 +72,38 @@ def gate(path):
     S["no"] += 1
     return 403, {"error": "not for the car", "role": "car"}
 
+PLACES = "/data/farida_places.json"
+def places():
+    """the one shared copy for every app of hers (he said Dec 26: «معلومات مشتركه فالعقل الرئيسي»): {home|work|shop: {"p": "lat,lon", "at": ms}}. Whoever uses it keeps no copy, logs no point"""
+    try:
+        with open(PLACES) as fh: d = json.load(fh)
+        return {k: d[k] for k in ("home", "work", "shop") if isinstance(d.get(k), dict)} if isinstance(d, dict) else {}
+    except (OSError, ValueError, RecursionError): return {}
+
+def place(words):
+    """`house farida place home|work|shop <lat>,<lon>` (or `off`): where his home, his work and the shop he buys the house's things from are, as he sent them (Dec 26: three Google Maps links). On the NAS only (mode 600) and on the car's box; the point
+    is never in an answer, a log or git, and only the car's own settings carry it"""
+    m = re.fullmatch(r"(home|work|shop)(?:\s+(off|(-?\d{1,2}\.\d{3,8}),\s*(-?\d{1,3}\.\d{3,8})))?", str(words or "").strip())
+    if not m: return "place: home | work | shop, then <lat>,<lon> or off (nothing = is it kept)"
+    k = m.group(1); d = places()
+    if not m.group(2): return f"{k}: " + ("kept" if k in d else "not kept")
+    if m.group(2) == "off": d.pop(k, None)
+    else:
+        la, lo = float(m.group(3)), float(m.group(4))
+        if not (-90 <= la <= 90 and -180 <= lo <= 180): return "not a place"
+        d[k] = {"p": f"{la:.6f},{lo:.6f}", "at": int(time.time() * 1000)}
+    with _lock:
+        fd = os.open(PLACES + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as fh: json.dump(d, fh)
+        os.replace(PLACES + ".tmp", PLACES)
+    return f"{k}: " + ("kept; the car takes it with its next settings" if k in d else "forgotten here")
+
 def conf(c):
     """her settings, without what is the tablet's (its buttons, faces, meetings, apps, a recording of her name)"""
     out = {k: c[k] for k in CONF if k in c}; out["role"] = "car"
     if isinstance(c.get("name"), dict): out["name"] = {"rec": None, "mv": c["name"].get("mv", 0)}
+    p = places()
+    if p: out["places"] = p
     return out
 
 def _flat(t): return " " + re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", re.sub(r"[\u064B-\u0652\u0640]", "", str(t or "")).translate(str.maketrans("أإآةى", "اااهي")).lower())).strip() + " "

@@ -144,6 +144,19 @@ class FaridaCar(unittest.TestCase):
             for _ in range(2): self.ask("/farida/hear", obj={"pcm": "AA=="})
         v = json.loads(agent.farida_cmd("car")); self.assertEqual(v["talk"], {"wake": "3", "gok": "2", "why": "ab"}); self.assertEqual({k: v["ears"][k] for k in ("n", "names", "sure", "why")}, {"n": 2, "names": 1, "sure": 1, "why": {"ok": 1, "503": 1}}); self.assertNotIn("words", json.dumps(v))
 
+    def test_his_places_go_to_the_car_only(self):   # build 136: home, work, shop; the point is in no answer, no log, and never the tablet's
+        import tempfile, stat; car = agent.farida_car; d = tempfile.mkdtemp(); f = os.path.join(d, "p.json")
+        with mock.patch.object(car, "PLACES", f), mock.patch.object(agent, "diag") as log:
+            self.assertNotIn("places", car.conf({"key": "k"}))
+            for k in ("home", "work", "shop"):
+                r = agent.farida_cmd(f"place {k} 12.345678,23.456789"); self.assertIn("kept", r); self.assertNotIn("12.3", r)
+            self.assertEqual(stat.S_IMODE(os.stat(f).st_mode), 0o600)
+            p = car.conf({"key": "k"})["places"]; self.assertEqual(sorted(p), ["home", "shop", "work"]); self.assertEqual(p["shop"]["p"], "12.345678,23.456789"); self.assertGreater(p["home"]["at"], 1e12)
+            self.assertNotIn("12.3", agent.farida_cmd("place home")); self.assertNotIn("12.3", json.dumps(car.view())); self.assertIn("kept", agent.farida_cmd("place work"))
+            for bad in ("place", "place home 1,2", "place gym 12.345,23.456", "place home 95.1234,23.4567", "place home 12.3456,23.4567; x"): agent.farida_cmd(bad)
+            self.assertEqual(car.conf({})["places"]["home"]["p"], "12.345678,23.456789"); agent.farida_cmd("place shop off"); self.assertNotIn("shop", car.conf({})["places"])
+            self.assertNotIn("12.3", str(log.mock_calls))
+
     @mock.patch.object(agent.farida_car, "CAM_ASK", False)
     def test_no_question_about_the_cameras_till_he_opens_it(self):   # (the switch; he opened it Dec 26)
         self.assertEqual(agent.farida_car.allow("/farida/cmd", {"text": "مين دخل على الكاميرات النهارده"})[0], 403)

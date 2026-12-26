@@ -11213,6 +11213,7 @@ def farida_cmd(what):
             with open(FARIDA_FILE) as fh: ok = bool(json.load(fh).get("key"))
         except (OSError, ValueError, AttributeError): ok = False
         return farida_car.arm() if ok else "no tablet is paired yet: the first new Farida would be taken for the tablet; let the tablet ask first"
+    if what == "place" or what.startswith("place "): return farida_car.place(what[6:])
     if what in ("car", "car forget"): return farida_car.forget() if what == "car forget" else farida_car.view()
     if what == "faces": return farida_faces_lab.report(_farida_people())   # Dec 26: numbers only
     if what == "birthdays": return farida_bday.counts()   # Dec 26: counts only

@@ -11,15 +11,17 @@
   function said(r, done) { return r.ok ? { result: done } : { result: "it did NOT happen (" + r.why + "): say so in a few words, never that it is done" }; }
   var S = function (e, d) { var o = { type: "STRING" }; if (e) o.enum = e; if (d) o.description = d; return o; };
   var TOOLS = [
-    [{ name: "car_go", description: "Google Maps drives him somewhere. «أنا مروّح»، «ودّيني البيت»، «على البيت» = to home; any other place = to, in his own words («مول العرب»، «أقرب بنزينة»). Call it at once, never ask which way.",
-       parameters: { type: "OBJECT", properties: { home: { type: "BOOLEAN", description: "true = to his home" }, to: S(null, "any other place, in his words") } } },
-     function (a) { var to = String(a && a.to || "").trim(), home = !!(a && a.home) || !to || /^(home|the house|my house|(ال)?بيت(ي|نا)?|(ال)?منزل(ي)?|عالبيت|على البيت)$/i.test(to);
+    [{ name: "car_go", description: "Google Maps drives him somewhere. «أنا مروّح»، «ودّيني البيت»، «على البيت» = to home; any other place = to, in his own words («مول العرب»، «أقرب بنزينة»); «رايح الشغل»، «ودّيني الشغل» = place work; «رايح أجيب طلبات البيت»، «السوبر ماركت بتاعنا»، «المحل بتاعنا» = place shop (where he always buys the house's things). Call it at once, never ask which way.",
+       parameters: { type: "OBJECT", properties: { home: { type: "BOOLEAN", description: "true = to his home" }, place: S(["work", "shop"], "his work, or his usual shop for the house"), to: S(null, "any other place, in his words") } } },
+     function (a) { var to = String(a && a.to || "").trim(), home = !!(a && a.home) || (!to && !(a && a.place)) || /^(home|the house|my house|(ال)?بيت(ي|نا)?|(ال)?منزل(ي)?|عالبيت|على البيت)$/i.test(to);
+       var pl = home ? "" : a && (a.place === "work" || a.place === "shop") ? a.place : /^(work|the office|my work|(ال)?شغل(ي|نا)?|(ال)?مكتب(ي)?|عالشغل|على الشغل)$/i.test(to) ? "work" : "";
+       if (pl) { var w = act({ "do": pl }); if (!w.ok && /not known/.test(w.why)) return { result: "you don't know where that is yet: say «لما توصل قولّي هنا " + (pl === "work" ? "الشغل" : "محل الطلبات") + " وأنا أحفظه» in one short sentence" }; return said(w, "the map is driving him there now"); }
        var r = act(home ? { "do": "home" } : { "do": "go", to: to });
        if (!r.ok && home && /not learned/.test(r.why)) return { result: "you don't know where home is yet: say «قولّي هنا البيت لما توصل وأنا أحفظه» in one short sentence" };
        return said(r, "the map is driving him there now"); }],
-    [{ name: "car_home_here", description: "He tells you this place is home («هنا البيت»، «احفظي إن ده البيت»، «ده بيتي»): the box keeps where it is now as home, for «أنا مروّح» later.",
-       parameters: { type: "OBJECT", properties: {} } },
-     function () { return said(act({ "do": "home_here" }), "home is kept: «أنا مروّح» drives here from now on"); }],
+    [{ name: "car_home_here", description: "He tells you this place is home («هنا البيت»، «احفظي إن ده البيت»، «ده بيتي») or his work («هنا الشغل») or his shop for the house («هنا بشتري طلبات البيت»): the box keeps where it is now, for later.",
+       parameters: { type: "OBJECT", properties: { place: S(["home", "work", "shop"]) } } },
+     function (a) { var w = a && (a.place === "work" || a.place === "shop") ? a.place : ""; return said(act({ "do": "home_here", place: w || "home" }), w ? "the place is kept: «" + (w === "work" ? "رايح الشغل" : "رايح أجيب طلبات البيت") + "» drives here from now on" : "home is kept: «أنا مروّح» drives here from now on"); }],
     [{ name: "car_music", description: "His music on Spotify: play = what he asks for (a song, a singer, «أغانيّ» = his own songs; empty = his songs), pause, next, previous. The map comes back by itself.",
        parameters: { type: "OBJECT", properties: { do: S(["play", "pause", "next", "previous"]), what: S(null, "the song or singer, in his words") } } },
      function (a) { var d = String(a && a.do || "play"), w = String(a && a.what || "");
@@ -31,6 +33,8 @@
        parameters: { type: "OBJECT", properties: { who: S(null, "the person or number"), do: S(["call", "hang_up"]) } } },
      function (a) { return a && a.do === "hang_up" ? said(act({ "do": "hangup" }), "the call is ended") : said(act({ "do": "call", who: String(a && a.who || "") }), "it is ringing now"); }]
   ];
+  // build 136: his home, his work and his shop, from the house's settings straight to the box; nothing of them stays in the page, and her model never gets them
+  W.FaridaCarPlaces = function (c) { if (!c || !c.places) return; var p = c.places; delete c.places; if (NAT) act({ "do": "places", places: p }); };
   var CC = function () { return W.FaridaCarControls; };
   // ---- her eyes and finger on the car's screen (he said Dec 26 «هي اللي بتاخد الfull control على شاشة العربية»): read what the app in front
   // shows, tap it, back / home / scroll. For what has no tool of its own; read first, then tap the words that are there.

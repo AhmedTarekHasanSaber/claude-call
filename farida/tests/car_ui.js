@@ -27,6 +27,8 @@ async function open(b, car, role, hour) {
     r.fulfill({ status: 200, contentType: TYPES[f.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(file) });
   });
   await p.addInitScript(({ car, hour }) => {
+    window.__car = []; if (car) window.FaridaCarNative = { act: (j) => { window.__car.push(JSON.parse(j)); return '{"ok":false,"why":"no hands"}'; } };
+    window.__tools = {}; let plug; Object.defineProperty(window, 'FaridaPlug', { configurable: true, get: () => plug, set: (v) => { plug = v; let f = v.tool; Object.defineProperty(v, 'tool', { configurable: true, get: () => f && function (d, h, o) { window.__tools[d.name] = h; return f.apply(v, arguments); }, set: (x) => { f = x; } }); } });
     window.__n = []; window.__posts = []; window.__ws = []; window.__cam = 0; let role = car ? 'car' : localStorage.getItem('__role') || '';
     window.FaridaNative = { version: () => 121, carFace: (h) => { if (!window.__stuck) { if (h === 'show') window.__front = true; if (h === 'hide') window.__front = false; } return window.__front !== false; }, role: () => role, setRole: (r) => { if (r === role) return false; window.__n.push('role ' + r); localStorage.setItem('__role', r); role = r; return true; }, owner: () => false, brightness() {}, tsState: () => '{}', update: (v) => window.__n.push('update'),
       pageError: (l) => window.__n.push('err ' + l), nasPost: (id, path, json) => { window.__posts.push(path); setTimeout(() => window.__nasCb && window.__nasCb(id, path === 'farida/hear' ? 200 : 403, path === 'farida/hear' ? '{"v":2,"text":"","raw":"","name":false,"why":"none"}' : '{}', ''), 20); }, hasMic: () => true };
@@ -76,6 +78,11 @@ async function open(b, car, role, hour) {
       T('اقفلي الراوتر', 'v', 'اقفلي الراوتر'); out.push(!!C.yes('اقفلي الراوتر', b, 'أيوه')); await w(1300); out.push(!!C.yes('اقفلي الراوتر', a, 'أيوه'), !!C.yes('اقفلي الراوتر', b, 'اقفلي الراوتر أكيد'), !!C.yes('امسحي كل الأفلام', b, 'أيوه'), !!C.yes('اقفلي الراوتر', b, 'الجو حلو'), !!C.yes('اقفلي الراوتر', b, 'أيوه أكيد'), !!C.yes('اقفلي الراوتر', b, 'أيوه'));
       T('اقفلي الراوتر', 'v', ''); await w(1300); out.push(!!C.yes('اقفلي الراوتر', b, 'لأ بلاش'), !!C.yes('اقفلي الراوتر', b, 'أيوه')); T('اقفلي الراوتر', 'v', 'أيوه'); await w(1300); out.push(!!C.yes('إغلاق جهاز الراوتر الرئيسي', b, 'أيوه مش مشكلة')); return [out.map(Number).join(''), Object.keys(localStorage).filter((k) => /mind/i.test(k)).join(), Mind.keepHeard(), Mind.talked({ lines: [1], who: [], mins: 3 })]; });
     ok(y[0] === '0000010001' && !y[1] && !y[2] && !y[3], 'his yes, and her memory in RAM only: ' + JSON.stringify(y) + at);
+    // build 136: his places go to the box and stay nowhere in the page
+    const pl = await p.evaluate(() => { window.__acts = []; const c = { places: { home: { p: '12.3456,23.4567', at: 5 } } }; FaridaCarPlaces(c); return ['places' in c, JSON.stringify(localStorage).includes('12.3456'), window.__car.filter((x) => x.do === 'places').length]; });
+    ok(pl.join() === 'false,false,1', 'his places: to the box only: ' + pl + at);
+    const go = await p.evaluate(async () => { const t = window.__tools, l = []; for (const a of [{ home: true }, { to: 'البيت' }, { place: 'work' }, { to: 'الشغل' }, { place: 'shop' }, { to: 'مول العرب' }, {}]) { window.__car.length = 0; await t.car_go(a); l.push(window.__car.map((x) => x.do).join('+')); } return l.join(); });
+    ok(go === 'home,home,work,work,shop,go,home', 'where each word drives: ' + go + at);
     // the check of her name costs his data, and a minute of the road must never spend it: 40 at once
     const n = await p.evaluate(() => { let k = 0; for (let i = 0; i < 90; i++) if (FaridaPlug.policy('namecheck', { gated: false, burst: 'x' + i, first: true })) k++; return [k, FaridaPlug.policy('namecheck', { gated: false, burst: 'x1', first: false }), FaridaPlug.policy('namecheck', { gated: true }), FaridaPlug.policy('namecheck', { gated: false, burst: 'near', first: true, near: true })]; });
     ok(n[0] <= 41 && n[0] >= 30 && n[1] === true && n[2] === false && n[3] === true, 'her name\'s checks: ' + n + at); await p.close();
