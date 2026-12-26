@@ -3390,7 +3390,9 @@
   // حجات كتير»): everything of hers lives here (moved out of «الاتصال ومساعد البيت»); her next things go here too.
   const BOARD_STAR = '<path d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"/>';   // Phosphor star (fill)
   const BOARD_X = '<path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/>';   // Phosphor x (bold)
-  const FARIDA_ICON = '<path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24ZM92,96a12,12,0,1,1-12,12A12,12,0,0,1,92,96Zm82.92,60c-10.29,17.79-27.39,28-46.92,28s-36.63-10.2-46.92-28a8,8,0,1,1,13.84-8c7.47,12.91,19.21,20,33.08,20s25.61-7.1,33.08-20a8,8,0,1,1,13.84,8ZM164,120a12,12,0,1,1,12-12A12,12,0,0,1,164,120Z"/>';
+  // Dec 26 (he said «غير صوره فريده اللي عالموبايل بنفس الايكون اللي عالتابلت … اوحد ال icon ده فكل ال apps»): her face from the tablet's
+  // ic_farida.xml (the dark screen, two eyes), one colour here (the eyes cut out) so the state colours still read on it
+  const FARIDA_ICON = '<path fill-rule="evenodd" transform="scale(2.37037)" d="M22,18h64a14,14 0,0 1,14 14v44a14,14 0,0 1,-14 14h-64a14,14 0,0 1,-14 -14v-44a14,14 0,0 1,14 -14zM30,40h16a5,5 0,0 1,5 5v18a5,5 0,0 1,-5 5h-16a5,5 0,0 1,-5 -5v-18a5,5 0,0 1,5 -5zM62,40h16a5,5 0,0 1,5 5v18a5,5 0,0 1,-5 5h-16a5,5 0,0 1,-5 -5v-18a5,5 0,0 1,5 -5z"/>';
   // Dec 23 (he asked «طلع الحاجات اللي جوا زرار حالتها والتحكم فيها بره عالوش … و ضيفلي اوبشنز اكتر»; Fable advised):
   // her state is a hero card on top that loads by itself, the quick commands a grid under it, «قولي حاجة» always open
   // with his saved sentences, then her cards (arrangeable), her people (load by themselves), her memory, and the

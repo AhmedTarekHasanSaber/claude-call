@@ -186,7 +186,7 @@ const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'ال
   { const tn = cmds.map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_tune').pop(); if (!tn || tn.tune.sounds !== 'soft') errs.push('sounds: ' + JSON.stringify(tn)); }
   // build 83-85: games, her apps (the open one lit), meetings
   ins = JSON.parse(JSON.stringify(FULL)); await p.click('#finsget'); await p.waitForTimeout(1500);
-  if ((await p.$$('.fgames .fact[data-cmd=game]')).length !== 12) errs.push('games: ' + (await p.$$('.fgames .fact')).length);
+  if ((await p.$$('.fgames .fact[data-cmd=game]')).length !== 17) errs.push('games: ' + (await p.$$('.fgames .fact')).length);
   if ((await p.$$('.fapps .chip')).length !== 2 || !(await p.$('.fapps .chip.on'))) errs.push('apps: only hers, the open one lit');
   await p.click('.fapps .fact[data-arg=youtube]'); await p.waitForTimeout(1200);
   if (last().cmd !== 'app' || last().arg !== 'youtube') errs.push('app: ' + JSON.stringify(last()));

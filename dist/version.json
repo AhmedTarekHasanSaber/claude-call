@@ -1,5 +1,5 @@
 {
- "versionCode": 44,
+ "versionCode": 45,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "Tailscale اللي جوه البرنامج بيرجع لوحده لما تسيب واي فاي البيت أو النت يتغيّر"
+ "notes": "أيقونة فريدة بقت نفس أيقونة التابلت"
 }
