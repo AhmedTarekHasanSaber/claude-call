@@ -13,7 +13,8 @@
 (function () {
   "use strict";
   var W = typeof window !== "undefined" ? window : globalThis;
-  var KEY = "faridaMind", QKEY = "faridaMindQ", SYNC_MS = 5 * 60000, Q_MAX = 6, AR = "٠١٢٣٤٥٦٧٨٩";
+  var KEY = "faridaMind", QKEY = "faridaMindQ", SYNC_MS = 5 * 60000, Q_MAX = 6, AR = "٠١٢٣٤٥٦٧٨٩",
+    MON = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 
   function str(v) { return v == null ? "" : String(v); }
   function arr(a) { return Object.prototype.toString.call(a) === "[object Array]" ? a : []; }
@@ -62,6 +63,38 @@
       var r = Core.rel(m, now); if (r) l.push(r + "، فكلّميه على قد العِشرة دي");
       return l;
     },
+    /** build 124 (Dec 26, «سجل عيد ميلاد كل شخص عشان تعرف لما عيد ميلاده يقرب و تعرف سنه كام سنه فتكلمه باسلوب مناسب»): "2017-03-05" (or "03-05": the year
+     *  isn't known) on this day → {age, days to the next one (0 = today), turns: the age it makes}; null = no date */
+    bday: function (d, now) {
+      var x = /^(?:(\d{4})-)?(\d\d)-(\d\d)$/.exec(str(d)); if (!x) return null;
+      var t = new Date(now), y0 = t.getFullYear(), at = Date.UTC(y0, t.getMonth(), t.getDate()), y = +x[1] || 0;
+      var on = function (yy) { var v = new Date(Date.UTC(yy, x[2] - 1, +x[3])); return v.getTime(); };   // (29 February: the 1st of March in another year)
+      var yn = on(y0) < at ? y0 + 1 : y0, days = Math.round((on(yn) - at) / 86400000), turns = y ? yn - y : null;
+      return { age: y ? (days ? turns - 1 : turns) : null, days: days, turns: turns, on: +x[3] + " " + MON[x[2] - 1] };
+    },
+    years: function (n) { return n === 1 ? "سنة" : n === 2 ? "سنتين" : n >= 3 && n <= 10 ? n + " سنين" : n + " سنة"; },
+    after: function (n) { return n === 0 ? "النهارده" : n === 1 ? "بكرة" : n === 2 ? "بعد يومين" : n <= 10 ? "بعد " + n + " أيام" : "بعد " + n + " يوم"; },
+    /** how one talks with somebody of that age ("" = as with any grown-up) */
+    style: function (age, g) {
+      if (age == null) return ""; var a = g === 1 ? "كلّميها " : "كلّميه ", h = g === 1 ? "ها" : "ه";
+      return age <= 3 ? a + "بكلمتين تلاتة سهلين وبأصوات ولعب، ومن غير أسئلة صعبة" : age <= 6 ? a + "بجمل قصيرة وكلمات سهلة ولعب وتشجيع، ومن غير كلام كبار" :
+        age <= 9 ? a + "زي صاحبت" + h + ": هزار وفوازير فيها تفكير ومعلومة حلوة، من غير دلع البيبيهات" : age <= 12 ? a + "كحد فاهم: رأي" + h + " مهم، هزار أذكى ومعلومات أكتر، من غير كلام أطفال" :
+        age <= 17 ? a + "باحترام وهزار خفيف، ماتعامليه" + (g === 1 ? "اش كعيلة" : "وش كعيل") + " ولا توعظي" + h : "";
+    },
+    /** the line about one person's age and day, for her talk with them */
+    ageLine: function (name, d, g, now) {
+      var b = Core.bday(d, now); if (!b) return ""; var w = [], f = g === 1, s = Core.style(b.age, g);
+      if (b.age != null) w.push(name + (b.age ? (f ? " عندها " : " عنده ") + Core.years(b.age) : f ? " لسه ماكمّلتش سنة" : " لسه ماكمّلش سنة"));
+      if (!b.days) w.push("والنهارده عيد ميلاد" + (f ? "ها" : "ه") + (b.turns ? "، " + (f ? "كمّلت " : "كمّل ") + Core.years(b.turns) : "") + "! هنّي" + (f ? "ها" : "ه") + " بفرحة أول ما تتكلموا");
+      else if (b.days <= 14) w.push("وعيد ميلاد" + (f ? "ها " : "ه ") + Core.after(b.days) + (b.turns ? " و" + (f ? "هتكمل " : "هيكمل ") + Core.years(b.turns) : ""));
+      return (w.length ? (b.age == null && w.length ? name + " " : "") + w.join("، ") : "") + (s ? (w.length ? ". " : "") + s : "");
+    },
+    /** the days she knows, the nearest first, for whoever asks her («عيد ميلاد مين قرب؟») */
+    days: function (bd, name, now) {
+      var l = []; for (var k in bd || {}) if (bd.hasOwnProperty(k)) { var n = name(k), b = n && Core.bday(bd[k], now); if (b) l.push({ n: n, id: k, b: b }); }
+      return l.sort(function (x, y) { return x.b.days - y.b.days; }).slice(0, 12);
+    },
+    dayText: function (x) { return x.n + " يوم " + x.b.on + " (" + Core.after(x.b.days) + (x.b.turns ? (x.g === 1 ? "، تكمل " : "، يكمل ") + Core.years(x.b.turns) : "") + ")"; },
     /** her personality and the house, for her prompt */
     note: function (mind) {
       var s = arr(mind && mind.self), h = arr(mind && mind.house), out = "";
@@ -167,6 +200,15 @@
     kid: function (pid) { var k = S.mind && S.mind.kids && S.mind.kids[pid]; return k && k[0] ? { g: k[1] === 1 ? 1 : k[1] === 0 ? 0 : null, nick: this.nick(pid), kg: k[2] === 1 || k[2] === 2 ? k[2] : 0 } : null; },   // (kg: her school year, build 100)
     /** voices.js: 1 a child | 0 a grown-up | null nobody said (build 100) */
     child: function (pid) { var k = S.mind && S.mind.kids && S.mind.kids[pid]; return k && (k[0] === 1 || k[0] === 0) ? k[0] : null; },
+    /** build 124: the date of birth he told ("" = nobody said), and the days of the others that are near */
+    bd: function (pid) { return away() ? "" : str(S.mind && S.mind.bd && S.mind.bd[pid]); },
+    bday: function (pid) { return Core.bday(this.bd(pid), Date.now()); },
+    days: function () {
+      var l = []; if (away()) return []; try { l = arr(W.Faces && W.Faces.people); } catch (e) {}
+      return Core.days(S.mind && S.mind.bd, function (id) { for (var i = 0; i < l.length; i++) if (l[i] && l[i].id === id && !l[i].unk) return str(l[i].role === "owner" && W.Faces.nameOf ? W.Faces.nameOf(id) : l[i].name); return ""; }, Date.now());
+    },
+    /** what he hears from her without asking, once a day: a week, three days, one day before, and the day itself */
+    soon: function () { return this.days().filter(function (x) { return [0, 1, 3, 7].indexOf(x.b.days) >= 0; }); },
     /** what he calls them for love (mind.json `nicks`, build 82), "" = nobody said */
     nick: function (pid) { var n = S.mind && S.mind.nicks && S.mind.nicks[pid]; return n ? str(n).slice(0, 24) : ""; },
     /** faces.js: a girl / a woman? 1 | 0 | null: nobody said */
@@ -179,10 +221,12 @@
     /** faces.js: what she knows about one person, in lines */
     about: function (p, name) {
       var m = S.mind && S.mind.people && S.mind.people[p.id];
-      return Core.about(name, p.notes || [], m, Core.gone(S.mind, p.id), Date.now());
+      var l = Core.about(name, p.notes || [], m, Core.gone(S.mind, p.id), Date.now()), a = Core.ageLine(name, this.bd(p.id), this.girl(p.id), Date.now());
+      return a ? [a].concat(l) : l;
     },
     /** talk.js: her personality and the house for her prompt (at work: her personality only) */
-    note: function () { var m = S.mind; if (!m) return ""; return Core.note(away() ? { self: m.self } : m); },
+    note: function () { var m = S.mind; if (!m) return ""; if (away()) return Core.note({ self: m.self }); var me = this, d = this.days(); d.forEach(function (x) { x.g = me.girl(x.id); });
+      return Core.note(m) + (d.length ? "\n\n(أعياد الميلاد اللي تعرفيها، قوليها بس لو حد سأل أو صاحبها قدامك: " + d.map(Core.dayText).join("؛ ") + ")" : ""); },
     /** her heartbeat: facts she knows (all people), the house, herself, talks waiting, last read (s) */
     status: function () {
       var m = S.mind || {}, n = 0, p = m.people || {};

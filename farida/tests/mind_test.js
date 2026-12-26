@@ -14,6 +14,13 @@ ok(C.same("بيحب القهوة من غير سكر", "بيحب القهوه م�
 ok(C.same("بيحب القهوة", "بيحب القهوة من غير سكر"), "same: one inside the other");
 ok(!C.same("بيحب الشاي", "بيحب القهوة"), "not the same: tea / coffee");
 ok(!C.same("", "x"), "empty is nothing");
+// build 124: birthdays, ages and how one talks with that age
+{ const now = new Date(2026, 11, 26, 23, 30).getTime(), B = (d) => C.bday(d, now), j = (x) => JSON.stringify(x);
+  ok(j(B("2017-03-05")) === j({ age: 9, days: 69, turns: 10, on: "5 مارس" }), "9, ten in 69 days: " + j(B("2017-03-05"))); ok(B("2017-12-26").days === 0 && B("2017-12-26").age === 9, "today"); ok(B("12-28").age === null && B("12-28").days === 2, "no year said"); ok(B("2016-02-29").days === 65, "29 February"); ok(B("") === null && B("x") === null, "no date");
+  ok(/مريم عندها 9 سنين/.test(C.ageLine("مريم", "2017-03-05", 1, now)) && !/عيد ميلاد/.test(C.ageLine("مريم", "2017-03-05", 1, now)) && /زي صاحبتها/.test(C.ageLine("مريم", "2017-03-05", 1, now)), "her age and how: " + C.ageLine("مريم", "2017-03-05", 1, now));
+  ok(/وعيد ميلاده بعد يومين وهيكمل 5 سنين/.test(C.ageLine("كريم", "2021-12-28", 0, now)) && /كلمات سهلة/.test(C.ageLine("كريم", "2021-12-28", 0, now)), "near: " + C.ageLine("كريم", "2021-12-28", 0, now)); ok(/النهارده عيد ميلادها، كمّلت 7 سنين/.test(C.ageLine("هدى", "2019-12-26", 1, now)), "today: " + C.ageLine("هدى", "2019-12-26", 1, now));
+  ok(C.ageLine("سامي", "1980-05-01", 0, now) === "سامي عنده 46 سنة", "a grown-up: his age, no lesson in how: " + C.ageLine("سامي", "1980-05-01", 0, now)); ok(C.ageLine("سامي", "05-01", 0, now) === "" && /^سامي وعيد ميلاده بكرة$/.test(C.ageLine("سامي", "12-27", 0, now)), "no year, far / near: " + C.ageLine("سامي", "12-27", 0, now)); ok(C.ageLine("x", "", 0, now) === "", "nobody said: not a word");
+  const l = C.days({ a: "2017-03-05", b: "12-28", gone: "2000-01-01" }, (i) => ({ a: "مريم", b: "كريم" })[i] || "", now); ok(l.map((x) => x.n).join() === "كريم,مريم" && C.dayText(l[0]) === "كريم يوم 28 ديسمبر (بعد يومين)", "the nearest first: " + l.map(C.dayText)); for (let a = 0; a < 90; a++) ok(typeof C.style(a, a % 2) === "string" && (a > 17) === !C.style(a, 1), "style " + a); }
 
 const m = { facts: ["عنده اجتماع مهم يوم الخميس", "بيحب الكشري"], bond: ["بيحب الهزار"], ask: ["عمل إيه في الاجتماع"], talks: 12, mins: 40.4,
   first: Math.floor(Date.now() / 1000) - 3 * 86400 - 60 };

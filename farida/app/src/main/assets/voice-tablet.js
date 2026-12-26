@@ -116,7 +116,7 @@ People: who is in front of you comes below. What you know about them is for you:
     // build 107: a tool for each (they were one, with a «do»): «افتكري إني بحب المانجا» broke Google's line, or was promised and not kept
     { name: "people", description: "Who is in front of you now." },
     { name: "meet", description: "Somebody new said their name.", parameters: O({ name: Str(null, "the name") }) },
-    { name: "remember", description: "«افتكري إن …», or something important they tell you about themselves: keep it.", parameters: O({ fact: Str(null, "a short sentence") }) },
+    { name: "remember", description: "«افتكري إن …», or something important they tell you about themselves, or a birthday (whose, the day, the month, the year): keep it.", parameters: O({ fact: Str(null, "a short sentence") }) },
     { name: "forget", description: "«انسي …».", parameters: O({ fact: Str(null, "what to forget") }) },
   ];
   // her second voice (the one that takes over when the first breaks) is the other way round: with the four it broke on 3 sentences of 5, with the old one on none

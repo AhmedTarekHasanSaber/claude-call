@@ -306,6 +306,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
     `CAP` 260), hooked in `farida_voice_in` (both branches), `farida_hear_in` (`_lan` set at the door → `_lab_name(fmt, snd, hit, at)` by a 3 s `Timer`), `farida_voices_sync`, `_farida_voices_cmd` («voices lab», «forget»);
     `LAB_FILE` /data/farida_lab.json: `_lab_start()` (first line of `ears_loop`: read + removed + atexit `_lab_save`), `_lab_drop()`.
   105 also: `free` in `camsResult` (a view with no idle clock counts as seen for `CFG.hisFreeMs` 10 min), `ck` in `_FARIDA_TK`, `Faces` compares up to 4 faces in a look asked for, the check lines (`showSenses`) go after 2 min.
+  Build 124 (25.3): birthdays: `home-agent/farida_bday.py` (/data/farida_bday.json), op `farida_bday`, mind.json `bd`, mind.js `ageLine / style / days / soon`, faces.js `bday() / nearDays()`.
   Build 123 (25.2): the car's Farida lives behind the map (visible WebView, `my_face`, `FaridaNative.carFace`, `Car.top`); full light on her own screen only.
   Build 122 (25.1): `Car.tablet()`: she takes a whole device (home, light, Wi-Fi, apps) only where the house said `role: "tablet"`; a new box is nobody's till then.
   Build 121 (25.0): the car: `Car.java` (role kept, KEEP = the parts the car loads), `car.js` (first in the page), `farida_car.py` (`house farida pair car` / `car` / `car forget`).

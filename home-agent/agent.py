@@ -16,6 +16,7 @@ import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
 import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
 import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
 import farida_car   # Dec 26: her app in his car, a second device with a key and a role of its own (asked for by farida-car)
+import farida_bday   # Dec 26: the birthdays of the people she knows: who is how old, whose day is near (farida-tablet)
 import farida_board   # Dec 24: a child's stars board on her tablet; only his phone changes it (farida-naughty-board)
 import farida_say   # Dec 24: the board's sentences in her own voice, ready before a star is touched (farida-tablet, build 100)
 import farida_lab   # Dec 25: the turns she heard, in numbers: what the voices' limits rest on in HIS house (farida-tablet)
@@ -7328,6 +7329,8 @@ def watch_faces():
         time.sleep(10)
 
 def handle(prompt: str, resume: str = None, origin: str = None, cid: str = ""):
+    b = None if resume or origin else _farida_bday(prompt)   # Dec 26: «سجلي عيد ميلاد … يوم …» / «عيد ميلاد … إمتى؟» from his phone: kept and answered at home
+    if b: report(b, None); return
     result, sid = run_claude(prompt, resume)
     if origin == "farida":   # her own command (POST /farida/cmd): the answer goes to her (/farida/out), not a call to his phone,
         _farida_out_add("answer", _spoken(result), cid)
@@ -10540,12 +10543,12 @@ def farida_people_in(obj):
 
 def _farida_people_view():
     """For the phone's list: no embeddings; what she remembers counted (her tool's notes + her mind, build 20)."""
-    out = []
+    out, bd = [], farida_bday.dates()
     for p in _farida_people():
         n, talks = _mind_count(p.get("id"), p.get("notes") or [])
         out.append({"id": p.get("id"), "name": p.get("name"), "role": p.get("role"), "pics": len(p.get("emb") or []),
                     "seen_at": p.get("seen_at") or 0, "met_at": p.get("met_at") or 0, "notes": n, "talks": talks,
-                    "who": p.get("who") or "", "how": p.get("how") or "", "icon": _farida_icon(p), "unk": bool(p.get("unk"))})
+                    "who": p.get("who") or "", "how": p.get("how") or "", "icon": _farida_icon(p), "unk": bool(p.get("unk")), "bd": bd.get(p.get("id"), ""), "age": farida_bday.count(bd[p["id"]])[0] if p.get("id") in bd else None})
     return out
 
 _ficon = {}   # look key → its 96 px icon (base64): in memory only, never on the NVMe
@@ -10578,6 +10581,36 @@ def _farida_pic_icon(k):
     if len(_ficon) > 400: _ficon.clear()
     _ficon[k] = ic
     return ic
+
+def _farida_bday(text, me=None, boss=True, force=False, off=False):
+    """a sentence about somebody's birthday (farida_bday.py): kept or answered here; None = it isn't one. me None = he himself, from his phone"""
+    try:
+        t = str(text or "").split("\n(كلامه زي ما")[0]
+        if not farida_bday.TOPIC.search(farida_bday.norm(t)): return None
+        with _mind["lock"]:
+            s, names = _mind_store(), _mind_people_names(); nicks = _nicks(s, names); girls = {pid: _farida_kid(pid, i, s)[1] for pid, i in names.items() if i["role"] != "owner"}
+        ppl = [(p["id"], names[p["id"]]["name"], nicks.get(p["id"], ""), p.get("name") or "") for p in _farida_people() if p.get("id") in names and not p.get("unk")]
+        own = next((pid for pid, i in names.items() if i["role"] == "owner"), "")
+        n0 = farida_bday.dates(); out = farida_bday.said(t, ppl, me=own if me is None else me, boss=boss, girls=girls, force=force, off=off)
+        if farida_bday.dates() != n0: diag("farida " + farida_bday.counts())
+        return out
+    except ValueError as e: return str(e)
+    except Exception as e: diag("farida birthdays: " + type(e).__name__); return None
+
+def _farida_bday_op(req, tablet):
+    """op farida_bday. The tablet: {text, said, pid (who is in front), own}. His phone: {id, d: "2017-03-05" | "03-05" | ""} for one person of the list, or {text}"""
+    if tablet or "id" not in req:
+        first = None
+        for t in (req.get("text"), req.get("said") if tablet else None):
+            out = _farida_bday(str(t or "")[:400], me=str(req.get("pid") or "") if tablet else None, boss=bool(req.get("own")) if tablet else True, force=True, off=tablet and bool(req.get("off")))
+            if out and out.startswith(("حفظت", "تمام، شلت")): return out
+            first = first or out
+        return first   # None: not a birthday's sentence, the tablet goes on with it as before
+    if not any(p.get("id") == req["id"] for p in _farida_people()): raise ValueError("مش لاقياه في القايمة: حدّث القايمة وجرّب تاني")
+    d = str(req.get("d") or "").strip()
+    if d and farida_bday.date_of("2000-" + d if len(d) == 5 else d) != ("2000-" + d if len(d) == 5 else d): raise ValueError("التاريخ ده مش مظبوط")
+    if farida_bday.put(req["id"], d, "him"): diag("farida " + farida_bday.counts())
+    return "✓ فريدة هتفتكر عيد ميلاده" if d else "✓ اتشال"
 
 def _farida_learn(pid=None, name=None, who=None, how=None, role=None):
     """24.15 (Dec 21, he said: «عايز اقدر اضيف اشخاص او امسحهم من الموبايل app و احطلهم شخصيات فالتعامل و يبقي في زرار
@@ -10918,6 +10951,8 @@ def _farida_forget(pid):
         if pid not in c["forget"]:
             c["forget"] = (c["forget"] + [pid])[-50:]; c["v"] += 1; _farida_conf_write(c)
     diag(f"farida people: one forgotten from the phone ({len(keep)} left)")
+    try: farida_bday.forget(pid)
+    except ValueError: pass
     try: _voice_forget(pid, {p.get("id") for p in keep} if len(keep) != len(lst) else None)   # (outside the people's lock)
     except Exception as e: _vox["err"] = "forget: " + type(e).__name__
     return len(keep) != len(lst)
@@ -11006,6 +11041,7 @@ def farida_cmd(what):
         except (OSError, ValueError, AttributeError): ok = False
         return farida_car.arm() if ok else "no tablet is paired yet: the first new Farida would be taken for the tablet; let the tablet ask first"
     if what in ("car", "car forget"): return farida_car.forget() if what == "car forget" else farida_car.view()
+    if what == "birthdays": return farida_bday.counts()   # Dec 26: counts only
     if what == "board": return farida_board.counts() + "\n" + farida_say.counts()   # Dec 24: the stars board, counts only
     if what == "meet" or what.startswith("meet "): return farida_meet.cmd(what[4:])   # Dec 23: the meetings, counts only (never a title or a word); try = does the scribe start, and how fast
     if what == "reload":   # her page again (no adb needed: her own channel, on the Wi-Fi or over Tailscale on mobile data)
@@ -12395,7 +12431,7 @@ def _farida_mind_view():
             ppl[pid] = {"facts": _nick_clean(ok([f["t"] for f in p["facts"]]), pid, nicks), "bond": _nick_clean(ok(p["bond"]), pid, nicks),
                         "ask": _nick_clean(ok([a["t"] for a in p["ask"] if a.get("until", 0) > now]), pid, nicks), "talks": p["talks"], "mins": p["mins"],
                         "first": p["first"], "last": p["last"]}
-        return {"people": ppl, "nicks": nicks, "kids": {pid: _farida_kid(pid, i, s)[:2] + [x for x in [((s.get("kid_said") or {}).get(pid) or {}).get("kg")] if x] for pid, i in _mind_people_names().items() if i["role"] != "owner"},
+        return {"people": ppl, "nicks": nicks, "bd": farida_bday.dates(set(_mind_people_names())), "kids": {pid: _farida_kid(pid, i, s)[:2] + [x for x in [((s.get("kid_said") or {}).get(pid) or {}).get("kg")] if x] for pid, i in _mind_people_names().items() if i["role"] != "owner"},
                 "house": [f["t"] for f in s["house"] if not _mind_stale(f["t"])], "self": [f["t"] for f in s["self"] if not _mind_stale(f["t"])], "lessons": [f["t"] for f in s.get("lessons") or [] if not _mind_stale(f["t"])],
                 "gone": [{"pid": g["pid"], "t": g["t"]} for g in s["gone"]], "at": s.get("at", 0)}
 
@@ -12542,6 +12578,8 @@ def _farida_kid(pid, i, s):
     a = (s.get("ages") or {}).get(pid) or {}
     if k is None and a.get("a") in ("child", "teen", "adult"): k, by = int(a["a"] == "child"), "digest"
     if g is None and a.get("s") in ("girl", "boy"): g = int(a["s"] == "girl")
+    b = farida_bday.child(pid)   # Dec 26: her real age is known
+    if b is not None: k, by = b, "birthday"
     o = (s.get("kid_said") or {}).get(pid) or {}   # told so (house farida kid …): it stands above all
     if o: k, g, by = o.get("k", k), o.get("g", g), "told"
     return [k, g, by]
@@ -14417,6 +14455,12 @@ def devices(msg, out=None):
             try: v, res = album_op(op, req)
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
             st({"id": rid, "kind": "devices", "album": v, **({"result": res} if res else {})}); return
+        if op == "farida_bday":   # Dec 26: a birthday told to the tablet, or written on his phone (names and dates: the home door only)
+            if not msg.get("_farida") and (not msg.get("_lan") or msg.get("_door") == "out"): st({"id": rid, "kind": "devices", "error": "أعياد الميلاد بتتكتب على واي فاي البيت أو Tailscale بس"}); return
+            try: res = _farida_bday_op(req, bool(msg.get("_farida")))
+            except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+            if res is None and msg.get("_farida"): st({"id": rid, "kind": "devices", "result": "", "none": 1}); return
+            st({"id": rid, "kind": "devices", "result": res or "قوللي اسمه، واليوم والشهر والسنة.", **({} if msg.get("_farida") else {"farida_people": _farida_people_view()})}); return
         if op in ("farida_people", "farida_forget", "farida_person", "farida_learn"):   # the people فريدة knows (phase 2): their names, so the home Wi-Fi only
             if not msg.get("_lan") or msg.get("_farida"):
                 diag(f"{op} refused: not on the Wi-Fi")

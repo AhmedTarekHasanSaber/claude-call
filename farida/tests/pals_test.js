@@ -92,6 +92,10 @@ function house(store) {
   // a call nobody could hear is no call: the child who still stands there is called again after 3 min; a page that begins again in the middle of one doesn't call twice
   { const H = house(); await H.pass("ma", "مريم"); H.end(false, false); for (let i = 0; i < 8; i++) { await H.run(30000); H.see("ma", "مريم"); } await H.run(1500); ok(H.hello.length === 2, "not heard, still there: called again after 3 min: " + H.hello.length); }
   { const H = house(); await H.pass("ma", "مريم"); const H2 = house(H.store); H2.t = H.t + 5000; await H2.pass("ma", "مريم"); ok(!H2.hello.length, "her page began again in the middle of a call: not twice"); }
+  { // build 124: her own day: congratulated by name before any other subject, once that day, also over a restart
+    const H = house(), day = () => ({ days: 0, age: 7 }); H.w.Mind.bday = (i) => i === "ma" ? day() : null; await H.pass("ma", "مريم"); ok(/كل سنة وإنتي طيبة يا مريم! النهارده عيد ميلادك/.test(H.hello[0][0].text) && H.hello[0][1].pal.th === "bday", "her day: " + H.hello[0][0].text); H.end(true);
+    const H2 = house(H.store); H2.w.Mind.bday = H.w.Mind.bday; H2.t = H.t + 30 * MIN; await H2.pass("ma", "مريم"); ok(H2.hello.length === 1 && H2.hello[0][1].pal.th !== "bday", "once a day");
+    const Z = house(); Z.w.Mind.bday = (i) => i === "zi" ? day() : { days: 5 }; await Z.pass("zi", "زياد"); ok(/وإنت طيب يا زياد!/.test(Z.hello[0][0].text), "a boy's: " + Z.hello[0][0].text); }
   // a call that stops at the name
   { const H = house(); await H.pass("zi", "زياد"); const u = H.P.unfinished; ok(/زياد وقف وبصلك: اسأليه/.test(u("زياد زياد،")) && !/[{|}]/.test(u("زياد زياد،")), "«زياد زياد،»: the rest: " + u("زياد زياد،")); ok(!u("آدم عامل إيه؟") && !u("يا زياد يا حبيبي وحشتني أوي النهارده") && !u(""), "a whole one: nothing more"); H.end(true); ok(!u("زياد زياد،"), "not in another talk"); }
   // kept over a restart

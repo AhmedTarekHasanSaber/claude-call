@@ -489,8 +489,8 @@ class Farida2(unittest.TestCase):
         self.req("/farida/people", [self.person("p1", "سامي تجربة", "owner", 4, ["أ", "ب"]), self.person("p2", "ضيف تجربة", embs=2)], method="PUT")
         a = self.phone_op({"op": "farida_people"})
         self.assertEqual(a["farida_people"], [
-            {"id": "p1", "name": "سامي تجربة", "role": "owner", "pics": 4, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 2, "talks": 0, "who": "", "how": "", "icon": "", "unk": False},
-            {"id": "p2", "name": "ضيف تجربة", "role": "guest", "pics": 2, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 0, "talks": 0, "who": "", "how": "", "icon": "", "unk": False}])
+            {"id": "p1", "name": "سامي تجربة", "role": "owner", "pics": 4, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 2, "talks": 0, "who": "", "how": "", "icon": "", "unk": False, "bd": "", "age": None},
+            {"id": "p2", "name": "ضيف تجربة", "role": "guest", "pics": 2, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 0, "talks": 0, "who": "", "how": "", "icon": "", "unk": False, "bd": "", "age": None}])
         self.assertNotIn("emb", json.dumps(a))
         v0 = self.req("/farida/conf.json")[1]["v"]
         a = self.phone_op({"op": "farida_forget", "id": "p2"})

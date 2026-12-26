@@ -3450,7 +3450,7 @@
       return await Draw.tool(fc.name, a, S.live);
     }
     if (["meet", "remember", "forget", "who_is_here"].includes(fc.name)) {
-      const r = window.Faces ? Faces.tool(fc.name, a) : null;
+      const r = window.Faces ? await Faces.tool(fc.name, Object.assign({ said: S.cur && S.cur.asked }, a)) : null;
       return r || { result: "عينيك مش شغالة دلوقتي." };
     }
     const fv = FV();
@@ -3467,6 +3467,7 @@
       const c = String(a.command || "").trim();
       // 24.9: something on her own face / screen: hers to do, never sent to the house. 24.12: the TV (a film, cartoons, the
       // cameras on it) goes to the house like from his phone («شغلي زوتوبيا» failed on her and worked on the phone)
+      if (/عيد\s*ميلاد/.test(c) && /(?:سجل|احفظ|افتكر|اكتب)/.test(c) && window.Faces) { const b = await Faces.tool("bday", { fact: c }); if (b) { log("send_command kept: a birthday"); return b; } }   // build 124
       const mine = tabletAsk(c);
       if (mine === "make_faces") { S.notSent = (S.notSent || 0) + 1; log("send_command kept: her face"); if (Date.now() - (S.lookAt || 0) > 6000 && !lookAsked({}, c)) makeFaces("funny"); return { result: "وشك بيعملها دلوقتي. قولي معاها جملة صغيرة وبس، وماتقوليش «بعته»." }; }
       if (mine === "open_app") { S.notSent = (S.notSent || 0) + 1; log("send_command kept: the tablet's app"); const ap = FaridaApps.here(c); FaridaApps.go(ap, "tool"); return { result: FaridaApps.line(ap).trim() }; }

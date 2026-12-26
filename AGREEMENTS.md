@@ -1062,6 +1062,13 @@ build it a portal «زي الـ native appz» that shows up first thing, and run
   gives a modern look with what's already there, and true smooth video for the cameras (a browser screenshot loop wouldn't).
 
 ## «فريدة» on the tablet (he asked Dec 19)
+
+- **Birthdays and ages** (he said Dec 26: «سجل عيد ميلاد كل شخص عشان تعرف لما عيد ميلاده يقرب و تعرف سنه كام سنه فتكلمه باسلوب مناسب»; build 124, 25.3): each person's date is kept at home
+  (`home-agent/farida_bday.py`, /data/farida_bday.json, mode 600; the year may be missing). Said to the tablet («افتكري عيد ميلاد … يوم … سنة …») or to his phone's Farida, or by op `farida_bday`
+  {id, d} from his people page (the field itself belongs to the mobile thread, not made yet). He sets anybody's (his face there now, or his phone); somebody else only their own, once: a child never moves
+  a date. She gets the age with whoever is in front and how to talk at that age (`MindCore.style`: up to 3, 4-6, 7-9, 10-12, 13-17; his own «تتعامل معاه ازاي» stands beside it); up to 13 = a child
+  everywhere. The day itself: «كل سنة وإنت طيب» in her hello. He is reminded in her hello a week, three days, a day before and on the day, once a day (`nearDays`). Counts only in logs; forgetting a
+  person forgets the date. Tests `test_farida_bday.py`, `mind_test.js`.
 He formatted his Huawei MatePad for her alone: «زي اليكسا بس اسمه فريده … عين وودان و لسان و شاشه عرض … عيون تعمل
 expressions شبه Emo … خد full access علي الجهاز», «المشروع ده مهم جدا بالنسبالي و عايزه يطلع روعه»; then «ال interface
 بتاعها يتغير لساعه المكتب و … ال weather condetions او حتي تعرضلي الكاميرات», with a photo of his flip clock.

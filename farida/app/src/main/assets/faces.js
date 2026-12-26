@@ -689,13 +689,22 @@
     const first = q.every((p) => p._firstToday || (S.firstToday || {})[p.id]);
     return first ? (new Date().getHours() < 12 ? "صباح الخير" : "مساء الخير") : many ? "نورتوا" : girl ? "نورتي" : "نورت";
   }
+  /** build 124: he comes in and a birthday is a week, three days, a day away, or today: she reminds him in her hello, once a day each */
+  function nearDays(q) {
+    if (q.length !== 1 || q[0].role !== "owner" || !window.Mind || !Mind.soon) return "";
+    const day = new Date().toDateString(); let said = {}; try { said = JSON.parse(localStorage.getItem("faridaBdays") || "{}"); } catch (e) {} if (said.day !== day) said = { day, ids: [] };
+    const l = Mind.soon().filter((x) => x.id !== q[0].id && !said.ids.includes(x.id)).slice(0, 2); if (!l.length) return "";
+    q._bd = () => { said.ids.push(...l.map((x) => x.id)); try { localStorage.setItem("faridaBdays", JSON.stringify(said)); } catch (e) {} };   // (said only once her hello was)
+    return l.map((x) => `${x.n} ${MindCore.after(x.b.days)}${x.b.turns ? (Mind.girl(x.id) === 1 ? " (هتكمل " : " (هيكمل ") + MindCore.years(x.b.turns) + ")" : ""}`).join("، وعيد ميلاد ");
+  }
   /** her hello to who came in: who they are, what she knows, one word that fits. Measured Dec 23 on Google (24 calls, made-up names): the text before this
    *  one came back empty 2 times in 14 and once turned into a game; «رحّبي … بصوتك دلوقتي … في جملة واحدة كاملة» 8 of 8 good. again: the other way to ask */
   function greetText(q) {
     const ns = q.map(display), who = ns.length === 1 ? ns[0] : ns.slice(0, -1).join("، ") + " و" + ns[ns.length - 1], prof = q.map(profileOf).filter(Boolean).join(". "), one = q.length === 1;
-    const g = one && window.Mind && Mind.girl && Mind.girl(q[0].id) === 1, w = greetWhen(q, !one, g), a = g ? "ا" : "";
-    return one ? { text: `(${who} لسه ${g ? "ظهرت" : "ظهر"} قدامك${q[0].role === "owner" ? " (ده صاحب البيت)" : ""} وبقاله${a} فترة مش هنا.${prof ? " " + prof + "." : ""} رحّبي بيه${a} باسمه${a} «${who}» بصوتك دلوقتي وبكلمة «${w}»${q[0].how ? "، وبالطريقة اللي صاحب البيت قالها" : ""}، في جملة واحدة كاملة تناسبه${a}، ومن غير أسئلة كتير.)`,
-      again: [`(${who} ${g ? "واقفة قدامك ومستنية" : "واقف قدامك ومستني"} ترحيبك: قولي${g ? "لها" : "له"} دلوقتي جملة ترحيب كاملة فيها اسمه${a} و«${w}».)`] }
+    const g = one && window.Mind && Mind.girl && Mind.girl(q[0].id) === 1, bd = one && window.Mind && Mind.bday && Mind.bday(q[0].id), w = bd && !bd.days ? (g ? "كل سنة وإنتي طيبة" : "كل سنة وإنت طيب") : greetWhen(q, !one, g), a = g ? "ا" : "";
+    const near = nearDays(q);
+    return one ? { text: `(${who} لسه ${g ? "ظهرت" : "ظهر"} قدامك${q[0].role === "owner" ? " (ده صاحب البيت)" : ""} وبقاله${a} فترة مش هنا.${prof ? " " + prof + "." : ""} رحّبي بيه${a} باسمه${a} «${who}» بصوتك دلوقتي وبكلمة «${w}»${q[0].how ? "، وبالطريقة اللي صاحب البيت قالها" : ""}، في جملة واحدة كاملة تناسبه${a}${near ? "، وبعدها فكّريه في جملة تانية إن عيد ميلاد " + near : ""}، ومن غير أسئلة كتير.)`,
+      again: [`(${who} ${g ? "واقفة قدامك ومستنية" : "واقف قدامك ومستني"} ترحيبك: قولي${g ? "لها" : "له"} دلوقتي جملة ترحيب كاملة فيها اسمه${a} و«${w}»${near ? "، وبعدها إن عيد ميلاد " + near : ""}.)`] }
       : { text: `(قدامك دلوقتي ${who} مع بعض وبقالهم فترة مش هنا.${prof ? " " + prof + "." : ""} رحّبي بيهم كلهم مع بعض بأساميهم بصوتك دلوقتي وبكلمة «${w}»، في جملة واحدة كاملة تناسب كل واحد فيهم، ومن غير أسئلة كتير.)`,
         again: [`(${who} واقفين قدامك ومستنيين ترحيبك: قوليلهم دلوقتي جملة ترحيب كاملة فيها أساميهم و«${w}».)`] };
   }
@@ -705,7 +714,7 @@
     S.greetsAloud = S.greetsAloud || 0;
     const T = window.Talk, can = T && T.hello && !night() && !(window.Shush && Shush.silent) && !window.FaridaAsleep;
     Promise.resolve(can ? T.hello(kick) : false).then((ok) => {
-      if (ok) { S.greetsAloud++; log("greeted aloud (" + q.length + ")"); return; }
+      if (ok) { S.greetsAloud++; if (q._bd) q._bd(); log("greeted aloud (" + q.length + ")"); return; }
       if (!speak(kick.text, "greet")) { note("أهلاً يا " + who, 6000); Face.chirp && Face.chirp([[620, 900, .09], [900, 1250, .11]], .1); }
     });
   }
@@ -772,6 +781,16 @@
   }
 
   // ---- her tools (voice-tablet.js declares them; talk.js routes them here)
+  /** build 124: a birthday he tells her («افتكري عيد ميلاد مريم ٥ مارس ٢٠١٧») is kept at home with the person, never as one more line of talk. He sets anybody's (his
+   *  face the nearest one now); somebody else only their own, once. null = the house says it isn't a birthday told («نفسها في عجلة في عيد ميلادها»): it goes on as before */
+  async function bday(name, a) {
+    const p = S.tracks.length ? front() : null, own = !!p && p.role === "owner", T = window.Talk, dated = /[0-9٠-٩]/.test(String(a.fact || ""));   // (never whoever was here ten minutes ago)
+    if (!T || !T.nasPost || (window.Office && Office.away && Office.away())) return null;
+    try { const r = await T.nasPost("farida/devices", { op: "farida_bday", text: String(a.fact || "").slice(0, 300), said: String(a.said || "").slice(0, 300), pid: p ? p.id : "", own: own, off: name === "forget" }, 9000);
+      if (!r || r.none) return null;
+      if (window.Mind && Mind.sync) Mind.sync(); return { result: String((r && (r.result || r.error)) || "ماتسجلش، قوليها كده.") + " (قوليها بكلامك في جملة قصيرة)" };
+    } catch (e) { return dated && name === "remember" ? { result: "ماتسجلش: البيت مردّش. قوليله يقولها تاني كمان شوية." } : null; }
+  }
   function front() {   // the person in front: the BIGGEST face (the one talking to her), when she knows it
     // build 9: a face she doesn't know is nobody's: a colleague's facts never go under his name, also when he sits
     // further back in the same picture; with nobody in front, the owner only when she saw him in the last 10 minutes
@@ -809,6 +828,7 @@
         (ownerName ? " بس خدي بالك: ده مش صاحب البيت حتى لو اسمه زيه، صاحب البيت بيتعرّف من موبايله بس." : "") +
         " قوليله أهلاً باسمه بفرحة في جملة قصيرة وسيبك من دور البوليس." };
     }
+    if (!a._nb && (name === "bday" || ((name === "remember" || name === "forget") && /عيد\s*ميلاد|مولود|اتولد|مواليد/.test(String(a.fact || ""))))) return bday(name, a).then((r) => r || (name === "bday" ? null : tool(name, Object.assign({}, a, { _nb: 1 }))));   // build 124
     if (name === "remember" || name === "forget") {
       if (!String(a.fact || "").trim()) return { result: "ماتسجلش حاجة: ابعتي fact، جملة قصيرة باللي قالوه." };   // build 107
       const p = front();
@@ -1210,7 +1230,7 @@
   // every minute: who's still in front keeps their «seen» time fresh
   setInterval(() => { const now = Date.now(); for (const t of S.tracks) { const p = t.pid && byId(t.pid); if (p) seen(t, p, now, false); } }, 60000);
 
-  window.Faces = { greetTry: (p) => greet(p, {}, Date.now()),
+  window.Faces = { greetText, nameOf: (id) => { const p = byId(id); return p ? display(p) : ""; }, greetTry: (p) => greet(p, {}, Date.now()),
     S, C, on(evt, fn) { (subs[evt] || []).push(fn); }, tool, context, onConf, process, push, sync, lookPics, applyDrops, picFlush, nasCopy, picFill, applyGot, keepPics, picHas, nasGet,
     /** build 20 (mind.js): the people she knows in front now (ids; no names) */
     presentIds() { const out = []; for (const t of S.tracks) if (t.pid && byId(t.pid) && !out.includes(t.pid)) out.push(t.pid); return out; },

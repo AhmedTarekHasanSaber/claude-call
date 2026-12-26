@@ -79,7 +79,7 @@
   const now = () => (P && P.clock ? P.clock().getTime() : Date.now()), can = (id) => { try { return !!(W.FaridaGames && W.FaridaGames.GAMES[id].can()); } catch (e) { return false; } };
   function counts() { const d = new Date(now()).toDateString(); if (S.day !== d || !S.n) { S.day = d; S.n = { c: 0, a: 0, u: 0, h: 0, all: 0, known: 0, kid: 0, brief: 0, who: 0 }; } return S.n; }
   function load() { try { const o = JSON.parse(W.localStorage.getItem(KEY) || "null"); if (o) { S.kids = o.kids || {}; S.th = o.th || {}; S.ln = o.ln || {}; S.nn = o.nn || 0; S.nc = o.nc || 0; S.day = o.day || ""; S.n = o.n || null; for (const k in S.kids) S.kids[k].seen = S.kids[k].seen || 0; } } catch (e) {} }
-  function save() { try { const k = {}; for (const id in S.kids) { const x = S.kids[id]; k[id] = { next: x.next || 0, un: x.un || 0, at: x.at || 0, seen: x.seen || 0, asked: (x.asked || []).slice(-6) }; } W.localStorage.setItem(KEY, JSON.stringify({ kids: k, th: S.th, ln: S.ln, nn: S.nn, nc: S.nc, day: S.day, n: S.n })); } catch (e) {} }
+  function save() { try { const k = {}; for (const id in S.kids) { const x = S.kids[id]; k[id] = { next: x.next || 0, un: x.un || 0, at: x.at || 0, seen: x.seen || 0, asked: (x.asked || []).slice(-6), bdDay: x.bdDay }; } W.localStorage.setItem(KEY, JSON.stringify({ kids: k, th: S.th, ln: S.ln, nn: S.nn, nc: S.nc, day: S.day, n: S.n })); } catch (e) {} }
   const kidOf = (pid) => { try { return W.Mind && W.Mind.kid ? W.Mind.kid(pid) : null; } catch (e) { return null; } };
   const T = () => W.Talk || {}, st = () => T().S || {};
 
@@ -117,6 +117,11 @@
   }
   /** what she calls with: the child's own news first (what the last chats left her to ask), then the one used longest ago */
   const readToday = (id) => { try { return !!(W.FaridaRead && W.FaridaRead.played && W.FaridaRead.played(id)); } catch (e) { return false; } };
+  /** build 124: today is the child's own day and she hasn't said it yet: that comes before anything, by name */
+  function bdayOf(ids) {
+    const day = new Date().toDateString(), i = ids.find((x) => { const b = S.kids[x].bdDay !== day && W.Mind && W.Mind.bday && W.Mind.bday(x); return b && !b.days; }); if (!i) return null;
+    const k = S.kids[i], n = k.nick || k.name; return { k: "bday", id: i, day, line: gx("كل سنة و{إنتي طيبة|إنت طيب|إنتوا طيبين} يا # ! النهارده عيد ميلادك، نفسك في إيه؟", k.g === 1 ? 1 : 0).replace("# ", n), en: "today is " + k.name + "'s birthday: congratulate and ask for a wish", ar: "النهارده عيد ميلاد " + k.name + ": هنّي وغنّي لو حب" };
+  }
   function theme(k, id) {
     const asks = ((W.Mind && W.Mind.asks && W.Mind.asks(id)) || []).filter((a) => a && !(k.asked || []).includes(a));
     if (asks.length && k.lastTh !== "ask") return { k: "ask", ask: asks[0], en: "you want to ask: «" + asks[0] + "»", ar: "عايزة تسألي: «" + asks[0] + "»" };
@@ -131,7 +136,7 @@
   function textOf(ids, th) {
     const l = ids.map((i) => S.kids[i]), n = l.map((k) => k.name), many = l.length > 1, g = many ? 2 : l[0].g === 1 ? 1 : l[0].g === 0 ? 0 : null, x = g === 1 ? "her" : g === 0 ? "him" : "them", he = g === 1 ? "she stops and chats" : g === 0 ? "he stops and chats" : "they stop and chat";
     const mind = " What is on your mind: " + th.en + ". No tool, just say it.)";
-    const mine = g == null ? "" : lineOf(l, th, g); if (mine) { const y = freeText(n, x, he, many, th, mind); return { call: true, line: mine, text: "قولي بصوتك الجملة دي زي ما هي يا فريدة: «" + mine + "»", again: ["(قولي بصوتك دلوقتي على طول: «" + mine + "» وبس.)\n\nفريدة، قوليها!", y.text] }; }
+    const mine = th.line || (g == null ? "" : lineOf(l, th, g)); if (mine) { const y = freeText(n, x, he, many, th, mind); return { call: true, line: mine, text: "قولي بصوتك الجملة دي زي ما هي يا فريدة: «" + mine + "»", again: ["(قولي بصوتك دلوقتي على طول: «" + mine + "» وبس.)\n\nفريدة، قوليها!", y.text] }; }
     return freeText(n, x, he, many, th, mind);
   }
   /** what she calls with, whole: the line of this theme said longest ago, with the child's pet name two times in three */
@@ -158,10 +163,10 @@
     if (q && q.length) {   // a grown-up came in with them and is about to be greeted: one hello to all of them
       for (const i of ids) { const p = (F.people || []).find((x) => x.id === i), k = S.kids[i]; if (p && !q.includes(p)) q.push(p); k.called = true; k.at = t; k.next = t + CFG.chat; } S.last = t; save(); return true;
     }
-    const k0 = S.kids[ids[0]], th = theme(k0, ids[0]), x = textOf(ids, th); S.last = t; for (const i of ids) { const k = S.kids[i]; k.called = true; k.at = t; k.was = k.next || 0; k.next = t + CFG.alone; } save();
+    const k0 = S.kids[ids[0]], th = bdayOf(ids) || theme(k0, ids[0]), x = textOf(ids, th); S.last = t; for (const i of ids) { const k = S.kids[i]; k.called = true; k.at = t; k.was = k.next || 0; k.next = t + CFG.alone; } save();
     let ok = false; try { ok = await T().hello(x, { wait: CFG.wait, pal: { ids, th: th.k } }); } catch (e) { P.err && P.err(e, "pals"); }
     if (!ok) { counts().h++; S.last = t - CFG.between + 15000; for (const i of ids) { S.kids[i].called = false; S.kids[i].next = S.kids[i].was; } save(); return false; }
-    counts().c++; S.th[th.k] = t; k0.lastTh = th.k; if (th.ask) k0.asked = (k0.asked || []).concat(th.ask).slice(-6); save();
+    counts().c++; S.th[th.k] = t; k0.lastTh = th.k; if (th.day) S.kids[th.id].bdDay = th.day; if (th.ask) k0.asked = (k0.asked || []).concat(th.ask).slice(-6); save();
     try { W.FaridaDiag && W.FaridaDiag.log && W.FaridaDiag.log("pals: called (" + ids.length + ", " + th.k + ")"); } catch (e) {}
     return true;
   }
