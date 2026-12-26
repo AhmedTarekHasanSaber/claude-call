@@ -40,6 +40,22 @@
       if (face("") === show) return done({ result: show ? "your face is in front now" : "you are behind now and still hear him" });
       if (Date.now() - t > 4000) return done({ result: "it did NOT happen: say so in three words" }); setTimeout(look, 250); })(); });
   }
+  // build 129 (he said Dec 26 «الذاكرة والأوامر»): orders for the house from here. The house itself asks for a yes before what cuts, deletes or moves something (409);
+  // she asks him «أكيد؟», and only his own yes in his NEXT words does that same order (never another one, never her word for it)
+  var ask = null;
+  function flat(t) { return " " + String(t || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^\u0621-\u064Aa-z0-9\s]/gi, " ").replace(/\s+/g, " ").toLowerCase().trim() + " "; }
+  var YES = / (?:اه|ايوه|ايوا|ايوة|اكيد|تمام|ماشي|طبعا|نفذي?|اعمليها|اعمليه|موافق|اوك|اوكي|yes|yeah|ok|okay|sure|يلا|اقفليه|اقفليها|اقفله|امسحيه|امسحيها|اقطعيه|اعملي كده) /, NO = / (?:لا|لاء|مش|بلاش|استني|سيبيها|سيبيه|كنسلي|الغي|no|not|wait|cancel) /;
+  X.ask = function (key, v, turn, said) { ask = { key: String(key), v: v, turn: turn, said: flat(said).trim(), at: Date.now() };
+    return "لسه ماتعملش حاجة. اسأليه في جملة قصيرة «أكيد؟» ومعاها الطلب نفسه، واستني رده. لو قال أيوه نادي نفس الأداة تاني بنفس الطلب؛ لو قال لأ سيبيها."; };
+  /** the order she asked him about, when his words now are a yes to it and she calls for the same again; else null */
+  X.yes = function (key, turn, said) {
+    var a = ask, t = flat(said).replace(/ (?:مش|مفيش) (?:مشكله|مانع) /g, " اوكي "); if (!a) return null; if (Date.now() - a.at > 90000) { ask = null; return null; }
+    if (Date.now() - a.at < 1200 || (a.said && !YES.test(" " + a.said + " ") && t.trim().indexOf(a.said) === 0) || t.trim().split(" ").length > 8) return null;   // (the same sentence still being heard, or another talk altogether, is no answer)
+    if (turn === a.turn || !YES.test(t) || NO.test(t)) { if (turn !== a.turn && NO.test(t)) ask = null; return null; }
+    var w = flat(key).trim().split(" "), o = flat(a.key), n = w.filter(function (x) { return o.indexOf(" " + x + " ") >= 0; }).length;
+    // the same thing said in other words is the same order; another one shares nothing with it. What runs is the one he was asked about, always
+    if (!n) return null; ask = null; return a;
+  };
   X.start = function () {
     var P = W.FaridaPlug; if (!P || P.stub) return;
     P.on("home", X.role); if (on) { P.policy("namecheck", check); P.policy("greet", function () { return false; }); P.policy("police", function () { return false; });

@@ -250,6 +250,13 @@
       .then(async (r) => { clearTimeout(t); return done(r.status, await r.text()); }, (e) => { clearTimeout(t); return done(e && e.name === "AbortError" ? -1 : 0, "", e && e.message); });
   }
   const nasDevices = (obj) => nasPost("farida/devices", obj, 130000);
+  /** build 129: an order to a device; from his car the house may want his «أيوه» first (car.js) */
+  async function carOrder(key, cmd) {
+    const C = window.FaridaCar; if (!C || !C.on) return nasDevices(cmd);
+    const y = C.yes(key, S.cur, hisOf(S.cur));
+    try { return await nasDevices(y ? Object.assign({}, y.v, { sure: true }) : cmd); }
+    catch (e) { if (e.code === 409) e.say = C.ask(key, cmd, S.cur, hisOf(S.cur)); else if (e.code === 403) e.say = "ماتعملتش: " + e.message + ". قوليله كده في جملة قصيرة."; throw e; }
+  }
   window.FaridaNasPost = nasPost;   // Dec 22: namem.js (her name's takes and model, POST farida/name with her key)
   // build 23 (Dec 20 «يفضل برضو تعمل caching لكل قرايات الاجهزه و البيت بحيث لما تتسال تبقي الاجابه جاهزه عندها local علي
   // طول»): the house's readings (its heartbeat: power, lines, usage, cameras, desk, TVs; and the devices on the network)
@@ -3469,15 +3476,16 @@
       // 24.9: something on her own face / screen: hers to do, never sent to the house. 24.12: the TV (a film, cartoons, the
       // cameras on it) goes to the house like from his phone («شغلي زوتوبيا» failed on her and worked on the phone)
       if (/عيد\s*ميلاد/.test(c) && /(?:سجل|احفظ|افتكر|اكتب)/.test(c) && window.Faces) { const b = await Faces.tool("bday", { fact: c }); if (b) { log("send_command kept: a birthday"); return b; } }   // build 124
-      const mine = tabletAsk(c);
+      const car = window.FaridaCar && FaridaCar.on, yes = car ? FaridaCar.yes(c, S.cur, hisOf(S.cur)) : null;   // build 129: from his car (car.js)
+      const mine = car ? "" : tabletAsk(c);
       if (mine === "make_faces") { S.notSent = (S.notSent || 0) + 1; log("send_command kept: her face"); if (Date.now() - (S.lookAt || 0) > 6000 && !lookAsked({}, c)) makeFaces("funny"); return { result: "وشك بيعملها دلوقتي. قولي معاها جملة صغيرة وبس، وماتقوليش «بعته»." }; }
       if (mine === "open_app") { S.notSent = (S.notSent || 0) + 1; log("send_command kept: the tablet's app"); const ap = FaridaApps.here(c); FaridaApps.go(ap, "tool"); return { result: FaridaApps.line(ap).trim() }; }
       if (mine && mine !== "cartoon" && mine !== "tv_cameras") { S.notSent = (S.notSent || 0) + 1; log("send_command kept: " + mine); return { result: "ماتبعتيش ده للبيت: ده على التابلت وإنتي اللي بتعمليه. نادي " + (OWN[mine] || mine) + " دلوقتي على طول، وماتقوليش «بعته»." }; }
       if (window.FaridaSure && FaridaSure.told(c) && S.cur && FaridaSure.told(S.cur.asked)) { S.notSent = (S.notSent || 0) + 1; log("send_command kept: hers to say"); return { result: "ده مش للبيت ومااتبعتش: قوليه إنتي بصوتك دلوقتي للي بيقصدوه، كأنه واقف قدامك." }; }
       if (fv.sameRequest(S.sentCmds, c)) return fv.CMD_DUP;
-      const id = uuid(), said = S.ownerSaid.trim().replace(/\s+/g, " ");
-      try { await nasPost("farida/cmd", { id: id, text: c, said: said }, 15000); }
-      catch (e) { return fv.nasError(e); }
+      const id = uuid(), said = (car ? hisOf(S.cur) || S.ownerSaid : S.ownerSaid).trim().replace(/\s+/g, " ");   // (the car: this order's own words; an older sentence about the cameras never refuses a new one)
+      try { await nasPost("farida/cmd", yes ? { id: id, text: yes.v, said: "", sure: true } : { id: id, text: c, said: said }, 15000); }
+      catch (e) { if (car && e.code === 409) { S.ownerSaid = ""; return FaridaCar.ask(c, c, S.cur, said); } if (car && e.code === 403) return "ماتعملتش: " + e.message + ". قوليله كده في جملة قصيرة."; return fv.nasError(e); }
       S.sentCmds.push(c); S.orderAt = Date.now(); S.ownerSaid = ""; S.pending[id] = Date.now(); poll();
       return "اتبعت للبيت، ولسه هينفّذه ويرد. قولي «بعته» ومعاها الطلب في كلمتين بس (لو لسه ماقلتيهاش)، وماتقوليش إنه اتعمل ولا تسأليه حاجة تانية.";
     }
@@ -3486,8 +3494,9 @@
       if (d.say) return d.say;
       S.sentCmds.push(d.note); S.orderAt = Date.now();
       S.pending.desk = Date.now();   // the talk stays open while it moves
-      try { return fv.deskResult(await nasDevices({ op: "act", what: "desk", args: d.args })); }
-      catch (e) { return fv.deskError(e); }
+      const cmd = { op: "act", what: "desk", args: d.args };
+      try { return fv.deskResult(await carOrder("desk", cmd)); }
+      catch (e) { return e.say || fv.deskError(e); }
       finally { delete S.pending.desk; }
     }
     if (fc.name === "device_internet") {
@@ -3501,10 +3510,10 @@
       if (r.say) return r.say;
       S.sentCmds.push(r.note); S.orderAt = Date.now();
       try {
-        const b = await nasDevices(r.cmd);
+        const b = await carOrder(r.cmd.what + " " + r.cmd.mac, r.cmd);
         if (/^✓/.test(b.result || "")) (S.devs || []).forEach((x) => { if (x.mac === r.cmd.mac) { if (r.cmd.what === "pause") x.paused = r.min ? Date.now() / 1000 + r.min * 60 : 0; else if (r.cmd.what === "resume") delete x.paused; } });
         return fv.netResult(b);
-      } catch (e) { return fv.nasError(e); }
+      } catch (e) { return e.say || fv.nasError(e); }
     }
     return "unknown";
   }

@@ -271,7 +271,7 @@ class Farida2(unittest.TestCase):
 
     def test_answers_to_her_not_to_the_phone(self):
         rep = []
-        agent.report = lambda t, *a: rep.append(t)
+        agent.report = lambda t, *a, **k: rep.append(t)
         with mock.patch.object(agent, "run_claude", return_value=("**تمام** فتحت التلفزيون", "s1")):
             agent._farida_out(0)   # she listens
             agent.handle("افتح التلفزيون", origin="farida", cid="u-2")

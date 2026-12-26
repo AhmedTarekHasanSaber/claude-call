@@ -107,10 +107,10 @@ def _spoken(text):
     if m and len(m.group(1).strip()) > 20: text = m.group(1).strip()
     return re.sub(r"\*\*|__|`|^#+\s*", "", text, flags=re.M)   # no markdown read out loud
 
-def report(text: str, session_id: str, title: str = TITLE):
+def report(text: str, session_id: str, title: str = TITLE, phone_only=False):
     text = _spoken(text)
-    farida_car.report(text)
-    if _farida_listens(): _farida_out_add("report", text.strip())   # فريدة on the tablet hears the house too (the call still rings)
+    if not phone_only: farida_car.report(text)   # (phone_only: an answer whose own device went quiet: his phone, never said on the other one)
+    if not phone_only and _farida_listens(): _farida_out_add("report", text.strip())   # فريدة on the tablet hears the house too (the call still rings)
     with _rep["lock"]:
         now = time.time()
         if not _rep["q"]: _rep["t0"] = now
@@ -1068,8 +1068,8 @@ def serve_clips(outside=False):
             if p in ("/farida/cams.json", "/farida/conf.json", "/farida/hb", "/farida/out", "/farida/people", "/farida/mind.json", "/farida/events"):   # the paired tablet on the Wi-Fi only
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))   # (camera links can carry a password; conf = his Gemini key)
                 if no: return self._send(*no)
-                if p in ("/farida/conf.json", "/farida/out") and farida_car.is_car(self.headers.get("X-Farida-Key", "")):   # (what the tablet's page asks marks «she listens», her buttons done …: not from the car)
-                    try: return self._send(200, farida_car.conf(_farida_conf_out()) if p == "/farida/conf.json" else farida_car.out(qs.get("since")))
+                if p in ("/farida/conf.json", "/farida/out", "/farida/mind.json") and farida_car.is_car(self.headers.get("X-Farida-Key", "")):   # (what the tablet's page asks marks «she listens», her buttons done …: not from the car)
+                    try: return self._send(200, farida_car.conf(_farida_conf_out()) if p == "/farida/conf.json" else farida_car.mind(_farida_mind_view(), _mind_people_names()) if p == "/farida/mind.json" else farida_car.out(qs.get("since")))
                     except Exception as e: return self._send(500, {"error": str(e)[:200]})
                 try:
                     if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
@@ -1198,6 +1198,11 @@ def serve_clips(outside=False):
                 code, body, new = farida_car.diag_in(obj, _FDIAG_DEV, _fdiag_mask)
                 for m in new: diag("farida car: " + m)
                 return self._send(code, body)
+            if car and p in ("/farida/cmd", "/farida/devices"):   # build 129 (he said «الذاكرة والأوامر»): what the car may order, and what only after «أكيد؟»
+                no = farida_car.allow(p, obj)
+                if no: diag(f"farida car: an order {'waits for his yes' if no[0] == 409 else 'refused'}"); return self._send(*no)
+                if p == "/farida/cmd": obj = {"id": obj.get("id"), "text": obj.get("text"), "said": obj.get("said"), "sure": obj.get("sure") is True, "_car": True}
+            elif isinstance(obj, dict): obj.pop("_car", None)
             if car and p == "/farida/hear" and isinstance(obj, dict): obj.pop("keep", None); obj.pop("who", None); obj["_car"] = True   # (nothing said in the car goes to her memory)
             if p == "/farida/hear" and isinstance(obj, dict): obj["_lan"] = _via_of(ip) == "lan" and not car; obj["_car"] = car   # (Dec 25: her name's call is looked at as a voice at home only)
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
@@ -7333,11 +7338,14 @@ def handle(prompt: str, resume: str = None, origin: str = None, cid: str = ""):
     b = None if resume or origin else _farida_bday(prompt)   # Dec 26: «سجلي عيد ميلاد … يوم …» / «عيد ميلاد … إمتى؟» from his phone: kept and answered at home
     if b: report(b, None); return
     result, sid = run_claude(prompt, resume)
+    if origin == "car":   # build 129: ordered from his car: the answer goes to her there; not listening any more = his phone, as always
+        farida_car.answer(_spoken(result), cid)
+        if farida_car.listens(): return
     if origin == "farida":   # her own command (POST /farida/cmd): the answer goes to her (/farida/out), not a call to his phone,
         _farida_out_add("answer", _spoken(result), cid)
         if _farida_listens(): return
         diag(f"farida cmd {cid}: she isn't listening, the answer rings the phone")   # (her app closed meanwhile: not lost)
-    report(result, sid or resume)
+    report(result, sid or resume, **({"phone_only": True} if origin in ("car", "farida") else {}))
 
 ALWAYS_FILE = "/data/always.json"
 
@@ -10370,8 +10378,9 @@ def farida_cmd_in(obj):
         for k in [k for k, t in _fout["ids"].items() if now - t > FARIDA_OUT_KEEP]: _fout["ids"].pop(k, None)
         if cid in _fout["ids"]: return 200, {"ok": True, "id": cid, "dup": True}
         _fout["ids"][cid] = now
-    threading.Thread(target=handle, args=(_his_words(text, obj.get("said")),), kwargs={"origin": "farida", "cid": cid}, daemon=True).start()
-    diag(f"farida cmd {cid}"); return 200, {"ok": True, "id": cid}
+    car = obj.get("_car") is True; words = _his_words(text, obj.get("said"))
+    threading.Thread(target=handle, args=(farida_car.order(words, obj.get("sure") is True) if car else words,), kwargs={"origin": "car" if car else "farida", "cid": cid}, daemon=True).start()
+    diag(f"farida cmd {cid}" + (" (from the car)" if car else "")); return 200, {"ok": True, "id": cid}
 
 def farida_devices_in(obj):
     """POST /farida/devices: the phone's «devices» command run by the same handler; its -st answer comes back here."""

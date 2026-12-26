@@ -46,12 +46,41 @@ class FaridaCar(unittest.TestCase):
 
     def test_what_it_may_ask(self):
         self.let_in()
-        for p in ("/farida/cams.json", "/farida/people", "/farida/mind.json", "/farida/events", "/farida/stills.json", "/farida/board.json", "/farida/apps.json", "/farida/moves.json", "/farida/name", "/farida/selftest", "/farida/event/0123456789ab.jpg", "/farida/meet/x"):
+        for p in ("/farida/cams.json", "/farida/people", "/farida/events", "/farida/stills.json", "/farida/board.json", "/farida/apps.json", "/farida/moves.json", "/farida/name", "/farida/selftest", "/farida/event/0123456789ab.jpg", "/farida/meet/x"):
             self.assertEqual(self.ask(p)[0], 403, p)
         with mock.patch.object(agent, "handle", side_effect=AssertionError("ran")), mock.patch.object(agent, "devices", side_effect=AssertionError("ran")):
-            for p in ("/farida/cmd", "/farida/devices", "/farida/star", "/farida/voice", "/farida/people", "/farida/talk", "/farida/mind", "/farida/heard", "/farida/meet"):
+            for p in ("/farida/star", "/farida/voice", "/farida/people", "/farida/talk", "/farida/mind", "/farida/heard", "/farida/meet"):
                 self.assertEqual(self.ask(p, obj={"id": "1", "text": "x"})[0], 403, p)
         self.assertEqual(self.ask("/farida/hb")[0], 200)
+
+    def test_her_memory_is_read_and_never_written(self):
+        self.let_in(); view = {"people": {"p1": {"facts": ["بتحب الرسم"], "bond": ["x"], "ask": ["y"], "talks": 3}, "gone1": {"facts": ["z"]}}, "house": ["h"], "self": ["s"], "lessons": [], "kids": {"p1": [1, 1, 0]}, "bd": {"p1": "2020-05-01"}, "gone": ["g"], "at": 5}
+        with mock.patch.object(agent, "_farida_mind_view", return_value=view), mock.patch.object(agent, "_mind_people_names", return_value={"p1": {"name": "سلمى", "role": "family", "notes": ["n"], "who": "w"}}): c, m = self.ask("/farida/mind.json")
+        self.assertEqual((c, m["people"], m["names"], m["house"]), (200, {"p1": {"facts": ["بتحب الرسم"]}}, {"p1": ["سلمى", "family"]}, ["h"])); self.assertNotIn("bond", json.dumps(m))
+        self.assertEqual(self.ask("/farida/mind", obj={"x": 1})[0], 403); self.assertEqual(self.ask("/farida/mind.json", THIRD)[0], 403)
+
+    def test_orders_of_the_house_and_the_ones_that_ask_first(self):
+        self.let_in(); ran = []; dev = []; go = threading.Event()
+        def did(p, resume=None, origin=None, cid=""): ran.append((p, origin, cid)); go.set()
+        with mock.patch.object(agent, "handle", side_effect=did), mock.patch.object(agent, "devices", side_effect=lambda m, out=None: (dev.append(json.loads(m["command"])), out({"id": m["id"], "kind": "devices", "result": "✓"}))):
+            self.assertEqual(self.ask("/farida/cmd", obj={"id": "c1", "text": "شغلي التلفزيون", "said": "شغلي التلفزيون"})[0], 200); self.assertTrue(go.wait(3)); self.assertEqual(ran[0][1:], ("car", "c1")); self.assertIn("العربية", ran[0][0])
+            for t in ("وريني الكاميرات", "هاتي كاميرة الباب على التلفزيون", "افتحي الكاميرا", "شغلي البث المباشر على التلفزيون", "شغلي اللايف", "وريني الباب على التلفزيون", "سجلي إن عيد ميلاد سلمى بكرة", "افتكري معلومة عن سلمى"): self.assertEqual(self.ask("/farida/cmd", obj={"id": "c2", "text": t, "sure": True})[0], 403, t)
+            for t in ("اقفلي الراوتر", "اقطعي النت عن اللابتوب", "امسحي الأفلام", "افتحي الباب", "اعملي ريستارت للـ NAS", "ابعتي رسالة", "نزلي المكتب", "ارفعي المكتب", "ممكن تقفلي النت", "واقفلي النت", "هتمسحي الأفلام", "ابعتيله رسالة وقوليله اتأخرت", "انقلي الأفلام لفولدر تاني", "اقفلي النت عن نور", "اقفلي النت والتلفزيون", "اعملي اللي قلتلك عليه"): self.assertEqual(self.ask("/farida/cmd", obj={"id": "c3", "text": t})[0], 409, t)
+            for t in ("اقفلي التلفزيون", "وطي الصوت", "طفي النور", "شغلي أغنية على ياسمينا", "علي صوت التلفزيون", "شغلي فيلم كرتون على التلفزيون", "إيه أخبار البيت", "مين في البيت"): self.assertFalse(car.risky("/farida/cmd", {"text": t}), t)
+            n = len(ran); go.clear(); self.assertEqual(self.ask("/farida/cmd", obj={"id": "c4", "text": "اقفلي الراوتر", "sure": True})[0], 200); self.assertTrue(go.wait(3)); self.assertEqual(len(ran), n + 1)
+            self.assertEqual(self.ask("/farida/cmd", obj={"id": "c5", "text": "اقفلي الراوتر", "sure": "yes"})[0], 409)
+            for o in ({"op": "farida_kid_play", "key": "1"}, {"op": "act", "what": "live_on"}, {"op": "farida_pics"}, {"op": "act", "what": "nas_update"}, {"set": "farida_conf"}, {"op": "act", "what": "desk", "set": "farida_conf"}, []): self.assertIn(self.ask("/farida/devices", obj=o)[0], (400, 403), o)
+            self.assertEqual(dev, []); self.assertEqual(self.ask("/farida/devices", obj={"op": "act", "what": "pause", "mac": "x"})[0], 409); self.assertEqual(self.ask("/farida/devices", obj={"op": "act", "what": "desk", "args": ["go", "80"]})[0], 409); self.assertEqual(dev, [])
+            for o in ({"op": "act", "what": "desk", "args": ["status"]}, {"op": "act", "what": "desk", "args": ["stop"]}, {"op": "act", "what": "resume", "mac": "x"}, {"op": "act", "what": "pause", "mac": "x", "sure": True}): self.assertEqual(self.ask("/farida/devices", obj=o)[0], 200, o)
+
+    def test_a_cars_answer_goes_to_the_car_only(self):
+        self.let_in(); self.ask("/farida/out?since=0")
+        with mock.patch.object(agent, "run_claude", return_value=("اتعمل", "s")), mock.patch.object(agent, "report") as rep:
+            agent.handle("x", origin="car", cid="c9"); self.assertFalse(rep.called); self.assertEqual([(x["id"], x["kind"]) for x in self.ask("/farida/out?since=0")[1]], [("c9", "answer")]); self.assertEqual([x for x in agent._farida_out(0) if x["id"] == "c9"], [])
+            car.S["polled"] = 0; agent.handle("x", origin="car", cid="c10"); self.assertTrue(rep.called); self.assertEqual(rep.call_args[1], {"phone_only": True})
+        with mock.patch.object(agent, "_report_flush"):
+            agent._fout["polled"] = car.S["polled"] = time.time(); n, m = len(car.S["rep"]), len(agent._farida_out(0)); agent.report("late", "s", phone_only=True); agent._rep["q"].clear(); self.assertEqual((len(car.S["rep"]), len(agent._farida_out(0))), (n, m)); agent._fout["polled"] = 0.0
+        self.assertIn("وقال أيوه", car.order("x", True)); self.assertNotIn("وقال أيوه", car.order("x"))
 
     def test_its_settings_and_the_houses_reports(self):
         self.let_in(); agent._farida_conf_write({"key": f2.GEMINI, "voice": "Kore", "call": "x", "v": 3, "forget": ["p1"], "enroll": 1})

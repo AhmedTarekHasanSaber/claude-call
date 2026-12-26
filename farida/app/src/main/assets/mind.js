@@ -105,6 +105,17 @@
       if (ls.length) out += "\n\n(دروس اتعلمتيها من مراجعة كلامك اللي فات، اتبعيها من غير ما تقوليها: " + ls.join("؛ ") + ")";
       return out;
     },
+    /** build 129: everybody she knows, by name, for his car: nobody is «in front» there (≤ 6000 letters, him first) */
+    folk: function (m, now) {
+      var N = (m && m.names) || {}, out = [], n = 0;
+      for (var k in N) if (N.hasOwnProperty(k) && N[k] && N[k][0]) {
+        var p = (m.people || {})[k], f = arr(p && p.facts), g = m.kids && m.kids[k] && m.kids[k][1], a = Core.ageLine(N[k][0], m.bd && m.bd[k], g, now);
+        var t = N[k][0] + (N[k][1] === "owner" ? " (صاحب البيت، وهو اللي سايق غالبًا)" : "") + ": " + [a].concat(f).filter(Boolean).join("؛ "); if (!a && !f.length) continue;
+        if (n + t.length > 6000) break; n += t.length; out.push(t);
+      }
+      var d = Core.days(m && m.bd, function (id) { return N[id] ? N[id][0] : ""; }, now); d.forEach(function (x) { x.g = m.kids && m.kids[x.id] ? m.kids[x.id][1] : null; });
+      return (out.length ? "\n\n(ناسك اللي تعرفيهم، معلومة ليكي مش كلام تقوليه من نفسك: " + out.join(" / ") + ")" : "") + (d.length ? "\n\n(أعياد الميلاد اللي تعرفيها: " + d.map(Core.dayText).join("؛ ") + ")" : "");
+    },
     /** keep what her ears hear right now for her memory? at home only, not at night (0-7), not while silent */
     keep: function (o) { return !!(o && o.home && !o.silent && !o.night); },
     /** the transcript of a talk: a chunk of words joins the line before it (same speaker, < 4 s), else a new line */
@@ -125,10 +136,12 @@
   W.MindCore = Core;
   if (typeof document === "undefined") return;
 
+  var CAR = !!(W.FaridaCar && W.FaridaCar.on);   // build 129: in his car she reads it (with the names: the box knows no faces), keeps it in RAM only and writes nothing into it
   var S = { mind: null, at: 0, err: "", q: [], sent: 0, failed: 0, gone: 0 };
   function ls() { try { return W.localStorage || null; } catch (e) { return null; } }
   function load() {
     var l = ls(); if (!l) return;
+    if (CAR) { try { l.removeItem(KEY); l.removeItem(QKEY); } catch (e0) {} return; }
     try { S.mind = JSON.parse(l.getItem(KEY) || "null"); } catch (e) { S.mind = null; }
     try { S.q = arr(JSON.parse(l.getItem(QKEY) || "[]")); } catch (e2) { S.q = []; }
   }
@@ -151,7 +164,7 @@
       function (e) { if (e && e.code >= 400 && e.code < 500 && e.code !== 403) { S.q.shift(); saveQ(); } });
   }
   function sync() {
-    clearTimeout(sync.t); sync.t = setTimeout(sync, SYNC_MS);
+    clearTimeout(sync.t); sync.t = setTimeout(sync, CAR ? (S.at ? 30 : 1) * 60000 : SYNC_MS);
     var done = function () {};
     return flush().then(function () {
       return fetch("nas/farida/mind.json", { cache: "no-store" });
@@ -161,7 +174,7 @@
     }).then(function (m) {
       if (!m || typeof m !== "object" || typeof m.people !== "object") throw new Error("bad");
       S.mind = m; S.at = Date.now(); S.err = "";
-      var l = ls(); if (l) try { l.setItem(KEY, JSON.stringify(m)); } catch (e) {}
+      var l = CAR ? null : ls(); if (l) try { l.setItem(KEY, JSON.stringify(m)); } catch (e) {}
       dropGone(m);
     }).then(done, function (e) { S.err = str(e && e.message).slice(0, 60); });
   }
@@ -183,6 +196,7 @@
     sync: sync,
     /** talk.js: a talk ended (she was awake): its transcript to the NAS (queued when the NAS can't take it now) */
     talked: function (t) {
+      if (CAR) return false;
       if (!t || (!arr(t.lines).some(function (x) { return x.r === "he"; }) && !arr(t.log).length)) return false;   // (Dec 23: no word of his written down: its times still go, for the reader of the talks)
       var o = { lines: arr(t.lines).map(function (x) { var l = { r: x.r, t: str(x.t).trim().slice(0, 600) }; if (x.r === "he" && x.w && x.w !== "?") l.w = str(x.w).slice(0, 40); return l; }).filter(function (x) { return x.t; }), who: arr(t.who).slice(0, 6),
         place: t.place === "office" ? "office" : "home", mins: Math.round((+t.mins || 0) * 10) / 10 };
@@ -192,8 +206,8 @@
       return true;
     },
     /** her remember / forget tools (faces.js): also into her memory on the NAS */
-    remember: function (pid, fact) { if (pid && fact) post("farida/mind", { add: { pid: pid, fact: str(fact) } }).then(null, function () { queue("farida/mind", { add: { pid: pid, fact: str(fact) } }); }); },
-    forget: function (pid, fact) { if (pid && fact) post("farida/mind", { forget: { pid: pid, fact: str(fact) } }).then(null, function () { queue("farida/mind", { forget: { pid: pid, fact: str(fact) } }); }); },
+    remember: function (pid, fact) { if (!CAR && pid && fact) post("farida/mind", { add: { pid: pid, fact: str(fact) } }).then(null, function () { queue("farida/mind", { add: { pid: pid, fact: str(fact) } }); }); },
+    forget: function (pid, fact) { if (!CAR && pid && fact) post("farida/mind", { forget: { pid: pid, fact: str(fact) } }).then(null, function () { queue("farida/mind", { forget: { pid: pid, fact: str(fact) } }); }); },
     /** talk.js: keep what her ears hear now for her memory? (at home, not at night, not silent) */
     keepHeard: function () { return Core.keep({ home: !away(), silent: !!(W.Shush && W.Shush.silent), night: night() }); },
     /** pals.js: a child of the house? (mind.json `kids`: the NAS knows it from his own words about each person) → null or {g: 1 a girl | 0 a boy | null nobody said} */
@@ -227,7 +241,7 @@
       return a ? [a].concat(l) : l;
     },
     /** talk.js: her personality and the house for her prompt (at work: her personality only) */
-    note: function () { var m = S.mind; if (!m) return ""; if (away()) return Core.note({ self: m.self }); var me = this, d = this.days(); d.forEach(function (x) { x.g = me.girl(x.id); });
+    note: function () { var m = S.mind; if (!m) return ""; if (CAR) return Core.note(m) + Core.folk(m, Date.now()); if (away()) return Core.note({ self: m.self }); var me = this, d = this.days(); d.forEach(function (x) { x.g = me.girl(x.id); });
       return Core.note(m) + (d.length ? "\n\n(أعياد الميلاد اللي تعرفيها، قوليها بس لو حد سأل أو صاحبها قدامك: " + d.map(Core.dayText).join("؛ ") + ")" : ""); },
     /** her heartbeat: facts she knows (all people), the house, herself, talks waiting, last read (s) */
     status: function () {
@@ -237,5 +251,5 @@
     }
   };
   try { load(); } catch (e) {}
-  setTimeout(function () { try { sync(); } catch (e) {} }, 20000);
+  setTimeout(function () { try { sync(); } catch (e) {} }, CAR ? 3000 : 20000);
 })();

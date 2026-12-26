@@ -3381,8 +3381,16 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - ONE IDENTITY (he said Dec 26: «ايدنتيتي واحده … كلهم بيتشاركوا نفس المعلومات ونفس المخ ونفس كل حاجه»): the tablet's فريدة and «فريدة كار» are one
   Farida on two devices: the same icon (`ic_farida`), the same face, voice and brain (the NAS); each device only does its own job. One app on the box
   (he said Dec 26: «application واحد اسمه فريدة كار»): `-Pcar` builds Farida as com.claudecall.faridacar over the app that was there, updating from
-  dist/farida-car*; debugging at start is a switch in its settings (CarSettings), never a second app. What the NAS still keeps from the car
-  (people, memory: farida_car.py) is to be opened so the car shares them, safety rules kept.
+  dist/farida-car*; debugging at start is a switch in its settings (CarSettings), never a second app. Her memory and the house's
+  orders are open to the car since build 129 (below).
+- **THE MEMORY AND THE ORDERS, FROM THE CAR** (he was told on the phone, Dec 26, that no camera there can tell it is him, and that whoever sits in the car can ask her what she remembers or order the
+  house; he answered «الذاكرة والأوامر»; build 129, 25.8). The lock is on the NAS (`farida_car.allow`), never only in her page:
+  - Memory: she READS it (names, what she knows of each, birthdays, the house, herself: `farida_car.mind`), in RAM only on the box; nothing said in the car is written into it, and no picture, voice or
+    star goes there. What is private about somebody is told only when asked for.
+  - Orders: `send_command`, `device_internet`, `desk`. What cuts, deletes, sends or moves something is answered 409 by the house till he says yes to «أكيد؟» (`FaridaCar.ask` / `yes`: his own next
+    short words, for that same order, within 90 s). THE CAMERAS STAY CLOSED from the car, on the TV too.
+  - The answer of an order from the car goes to the car (`origin="car"`), never to the tablet; if she stopped listening there it rings his phone.
+  - Tests: `test_farida_car.py`, `car_ui.js`.
 - He said: «عايز فريدة تشتغل في العربية وأنا سايق علي جهاز ال carlinkit اللي عندي». His Carlinkit is an Android box
   (Carlinkit TBox Ambient, model CPC200-TBOX, 5 V 1 A over USB-C; Android 13, Snapdragon SM6225, 8 GB RAM, 128 GB; full Android, apps install on it; its picture
   reaches the car only over Android Auto / CarPlay, no HDMI), so she runs on the box itself, like on the tablet.

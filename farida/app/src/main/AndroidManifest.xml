@@ -6,6 +6,8 @@
     <!-- farida-car (Dec 26): in his car she calls on the box's own SIM, finds the people he names in its contacts, knows where home is
          (learned on the house's Wi-Fi, kept on the box) and ends a call. Granted on the car's box only (install.ps1); the tablet never grants them -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- farida-car: the box's hotspot at start when he chooses it (granted on the box only: appops in install.ps1) -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" xmlns:tools="http://schemas.android.com/tools" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

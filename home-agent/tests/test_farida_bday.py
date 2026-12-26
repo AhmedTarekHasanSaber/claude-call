@@ -83,7 +83,7 @@ class House(unittest.TestCase):
         log = " ".join(self.said); self.assertIn("birthdays: 1", log); self.assertNotIn("مريم", log); self.assertNotIn("2017", log); self.assertIn("birthdays: 0", agent.farida_cmd("birthdays"))
 
     def test_words_to_his_phone_are_answered_at_home(self):
-        got = []; run, rep = agent.run_claude, agent.report; agent.run_claude = lambda p, r=None: (got.append(("claude", p)), ("x", None))[1]; agent.report = lambda t, s=None: got.append(("said", t))
+        got = []; run, rep = agent.run_claude, agent.report; agent.run_claude = lambda p, r=None: (got.append(("claude", p)), ("x", None))[1]; agent.report = lambda t, s=None, **k: got.append(("said", t))
         try:
             agent.handle("سجلي عيد ميلاد مريم 5 مارس 2017\n(كلامه زي ما اتكتب أوتوماتيك، …: «سجلي عيد ميلاد مريم خمسة مارس»)"); self.assertEqual(got[0][0], "said"); self.assertIn("حفظت", got[0][1]); got.clear()
             agent.handle("احجزي تورتة لعيد ميلاد مريم"); self.assertEqual(got[0][0], "claude"); got.clear()

@@ -22,6 +22,9 @@ final class CarDebug {
     static boolean usb(Context c) { return prefs(c).getBoolean("dbgUsb", true); }
     static boolean wifi(Context c) { return prefs(c).getBoolean("dbgWifi", true); }
     static void choose(Context c, boolean usb, boolean wifi) { prefs(c).edit().putBoolean("dbgUsb", usb).putBoolean("dbgWifi", wifi).apply(); ensure(c); }
+    /** the box's hotspot at every start: OFF unless he turns it on in her settings */
+    static boolean hotspot(Context c) { return prefs(c).getBoolean("hotspot", false); }
+    static String chooseHotspot(Context c, boolean on) { prefs(c).edit().putBoolean("hotspot", on).apply(); return on ? CarHotspot.start(c) : null; }
 
     static boolean isOn(Context c, String key) {
         try { return Settings.Global.getInt(c.getContentResolver(), key, 0) == 1; } catch (Throwable t) { return false; }
@@ -39,6 +42,16 @@ final class CarDebug {
         catch (Throwable t) { return "error"; }
     }
 
+    /** a long press on her icon on the box → «الإعدادات» (her settings, also by «افتحي إعداداتك») */
+    static void shortcut(Context c) {
+        try {
+            android.content.pm.ShortcutManager sm = c.getSystemService(android.content.pm.ShortcutManager.class);
+            android.content.Intent i = new android.content.Intent(c, CarSettings.class).setAction(android.content.Intent.ACTION_VIEW);
+            sm.setDynamicShortcuts(java.util.Collections.singletonList(new android.content.pm.ShortcutInfo.Builder(c, "car_settings")
+                    .setShortLabel("الإعدادات").setIcon(android.graphics.drawable.Icon.createWithResource(c, R.drawable.ic_farida)).setIntent(i).build()));
+        } catch (Throwable ignored) { }
+    }
+
     /** in the car: now, a few times after a start (the firmware turns them off a while after it), and whenever anything turns them off */
     static void start(Context c0) {
         final Context c = c0.getApplicationContext();
@@ -46,6 +59,8 @@ final class CarDebug {
         String why = ensure(c);
         if (why != null) Diag.add("car debug: " + why);
         if (watching) return;
+        shortcut(c);
+        if (hotspot(c)) { H.postDelayed(() -> { String w = CarHotspot.start(c); if (w != null) Diag.add("car hotspot: " + w); }, 15_000); }   // after the box's radio is up
         watching = true;
         ContentObserver o = new ContentObserver(H) { @Override public void onChange(boolean self) { ensure(c); } };
         try {

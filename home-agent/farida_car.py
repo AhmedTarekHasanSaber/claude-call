@@ -2,15 +2,15 @@
 · It is let in only after `house farida pair car` (10 minutes, the home Wi-Fi only): the first new key in them. Never by itself (the tablet's place is another thing: farida.json).
 · The role is the house's word: her app there shows and does what fits a car because home.json / conf.json say «car». The box itself has no name of its own.
 · What it may ask is a list (GET, POST): her settings, the house's reports, her name's second hearing, an answer from the house. No cameras, no clips, no children's star, no voices, no
-  people, no memory, no meeting. Orders for the house (cmd / devices) are refused till he says who may give them there (no camera in the box: his face can't be asked for).
+  faces, no meeting. Since build 129 (he said on the phone, Dec 26: «الذاكرة والأوامر») her memory to READ (nothing said in the car is written into it) and orders for the house:
+  no camera in the box tells who speaks, so `allow` is the lock, here and not in her page: never a camera, and what cuts, deletes or moves something only with «أكيد؟» answered.
 · Its state is its own: never the tablet's place on the Wi-Fi, never her problems, her numbers or her commands. RAM only but the key's hash (/data/farida_car.json, written once).
 No place, no plate, no name here or in a log."""
 import collections, hashlib, hmac, json, os, re, threading, time, uuid
 
 FILE, WINDOW = "/data/farida_car.json", 600
-GET = {"/farida/conf.json", "/farida/hb", "/farida/out", "/farida/again", "/farida/name/model.json"}
-POST = {"/farida/diag", "/farida/hear", "/farida/think"}
-LATER = {"/farida/cmd", "/farida/devices"}
+GET = {"/farida/conf.json", "/farida/hb", "/farida/out", "/farida/again", "/farida/name/model.json", "/farida/mind.json"}
+POST = {"/farida/diag", "/farida/hear", "/farida/think", "/farida/cmd", "/farida/devices"}
 CONF = ("key", "voice", "lang", "call", "v", "models", "hear", "talk")
 _lock = threading.Lock()
 S = {"till": 0.0, "t": 0.0, "via": "", "v": 0, "ts": "", "dev": {}, "lines": collections.deque(maxlen=30), "asked": 0, "no": 0, "polled": 0.0, "rep": collections.deque(maxlen=8), "hour": collections.deque(maxlen=12)}
@@ -65,13 +65,57 @@ def gate(path):
     """None = the car may ask for this, else (403, body)"""
     if path in GET or path in POST: return None
     S["no"] += 1
-    return 403, {"error": "not from the car yet" if path in LATER else "not for the car", "role": "car"}
+    return 403, {"error": "not for the car", "role": "car"}
 
 def conf(c):
     """her settings, without what is the tablet's (its buttons, faces, meetings, apps, a recording of her name)"""
     out = {k: c[k] for k in CONF if k in c}; out["role"] = "car"
     if isinstance(c.get("name"), dict): out["name"] = {"rec": None, "mv": c["name"].get("mv", 0)}
     return out
+
+def _flat(t): return " " + re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", re.sub(r"[\u064B-\u0652\u0640]", "", str(t or "")).translate(str.maketrans("أإآةى", "اااهي")).lower())).strip() + " "
+_CAMS = re.compile(r"كام[يا]*ر|كمير|camera|cctv| (?:ال)?بث | (?:ال)?(?:لايف|live) | cams? ")
+_LOOK = re.compile(r" \S*(?:وري|شوف|فرج|اعرض|عرض|هات|show)\S* .*(?:باب|بوابه|شارع|جراج|مدخل|سلم|مراقبه)")   # «وريني الباب على التلفزيون» = a camera without its name
+_KEEP = re.compile(r" \S{0,2}(?:سجل|احفظ|افتكر|اكتب)\S* .*(?:ميلاد|معلومه|ذاكر|ان )")   # nothing said in the car goes into her memory
+# What needs no «أكيد؟» is what is listed here, and all the rest asks (the other way round, a list of dangerous words, let «واقفلي النت» and «ابعتيله رسالة» through)
+_ASK = re.compile(r" (?:ايه|امتي|فين|مين|كام|ليه|ازاي|هل|اخبار|حاله|what|who|when|how|is) ")
+_FUN = re.compile(r"تلفز|تليفز|صوت|اغن|اغاني|موسيق|مزيك|فيلم|مسلسل|كرتون|نور |لمب|اضاء|ياسمينا| tv |music|light|movie|volume")
+_DO = re.compile(r" \S{0,3}(?:شغل|وطي|علي|طفي|قفل|افتح|وقف|كمل|ولع|نور|play|pause|stop|turn|open)\S* ")
+_HEAVY = re.compile(r"قطع|فصل|مسح|حذف|بلوك|حظر|منع|عطل|انقل|نقل|حرك|بعت|رساله|اتصل|اشتري|ادفع|فلوس|راوتر|انترنت|واي ?فاي|باسورد|باسوورد|كلمه (?:ال)?سر|سيرفر|مكتب|ديسك|باب|بوابه|سخان|غاز|بوتاجاز|تكييف|ستارت|فورمات|تحديث|غير|شيل"
+                    r"| (?:و|ال|عن |ل)*نت | (?:ال)?ناس |nas|router|wi ?fi|internet|password|restart|reboot|delete|remove|block|format|send|desk|door|update")
+
+def risky(path, obj):
+    """what cuts, deletes, sends or moves something: only after «أكيد؟»"""
+    if path == "/farida/devices":
+        a = [str(x) for x in obj.get("args") or []] if isinstance(obj.get("args"), list) else []
+        return obj.get("op") == "act" and (obj.get("what") in ("pause", "sched") or (obj.get("what") == "desk" and (a[:1] or [""])[0] not in ("status", "stop")))
+    t = _flat(str(obj.get("text") or "") + " " + str(obj.get("said") or ""))
+    return bool(_HEAVY.search(t)) or not (_ASK.search(t) or (_FUN.search(t) and _DO.search(t)))
+
+def allow(path, obj):
+    """an order from the car → None: do it, or (code, body): 403 never from there, 409 ask him «أكيد؟» first (then the same with "sure": true)"""
+    if not isinstance(obj, dict): return 400, {"error": "not json"}
+    if path == "/farida/devices" and ("set" in obj or not (obj.get("op") == "net" or (obj.get("op") == "act" and obj.get("what") in ("desk", "pause", "resume", "sched")))): S["no"] += 1; return 403, {"error": "ده مابيتعملش من العربية"}
+    if path == "/farida/cmd":
+        t = _flat(str(obj.get("text") or "") + " " + str(obj.get("said") or ""))
+        if _CAMS.search(t) or _LOOK.search(t): S["no"] += 1; return 403, {"error": "الكاميرات مابتتفتحش من العربية"}
+        if _KEEP.search(t): S["no"] += 1; return 403, {"error": "الحفظ في الذاكرة مش من العربية، يقولهالها في البيت"}
+    return (409, {"error": "محتاجة تأكيد", "ask": True}) if risky(path, obj) and obj.get("sure") is not True else None
+
+def order(text, sure=False):
+    """the order as the house's own Claude gets it: where it comes from, whether he confirmed it, and what it may never do for it"""
+    return (str(text) + "\n(الطلب ده جاي بالصوت من فريدة في العربية، ومحدش متأكد مين اللي بيتكلم: ماتفتحش كاميرات ولا بث على أي شاشة، ولا تبعت صور ولا كلمات سر ولا معلومات خاصة عن حد، وماتقربش من الـ VPN، وماتسجلش حاجة في ذاكرة فريدة. "
+            + ("هو اتسأل «أكيد؟» وقال أيوه على الطلب ده بالظبط: اعمله هو بس ومتزودش عليه. " if sure else "هو مااتسألش «أكيد؟»: لو تنفيذه فيه مسح أو قطع أو قفل خدمة أو تغيير إعدادات ماتعملهوش، وقول إنه محتاج يتأكد. ")
+            + "رد في جملة أو اتنين يتسمعوا وهو سايق.)")
+
+def answer(text, cid="", now=None): S["rep"].append({"id": str(cid or ""), "t": now or time.time(), "kind": "answer", "text": str(text or "").strip()[:2500]})
+def listens(now=None): return (now or time.time()) - S["polled"] < 60
+
+def mind(view, names):
+    """her memory for the car: what the tablet reads, with the names (the box knows no faces), and without what she would ask each one or how she is with them"""
+    ppl = view.get("people") or {}
+    return {"people": {k: {"facts": (v.get("facts") or [])[-14:]} for k, v in ppl.items() if k in names}, "names": {k: [str(n.get("name") or "")[:40], n.get("role") or ""] for k, n in names.items() if n.get("name")},
+            "kids": view.get("kids") or {}, "bd": view.get("bd") or {}, "house": view.get("house") or [], "self": view.get("self") or [], "lessons": view.get("lessons") or [], "gone": [], "at": view.get("at", 0)}
 
 def report(text, now=None):
     """a report of the house, for a car that asked in the last minute (its own list: the tablet's isn't touched, and never an answer to what was asked there)"""
