@@ -669,6 +669,7 @@ I18N.add({
 "التابلت متوصّل بالـ NAS بس مش مسموحلي أكلّمه. على التابلت دوس «السماح» على رسالة تصحيح USB، ولو مفيش رسالة: الإعدادات، النظام والتحديثات، خيارات المطور، وشغّل «تصحيح USB» و«السماح بتصحيح ADB في وضع الشحن فقط». وأنا هحاول تاني لوحدي.": "The tablet is plugged into the NAS but won't let me talk to it. On the tablet, tap «Allow» on the USB debugging message. If there's no message: Settings, System & updates, Developer options, and turn on «USB debugging» and «Allow ADB debugging in charge only mode». I'll try again by myself.",
 "التابلت وعرّفها عليّا والناس اللي تعرفهم": "the tablet, Introduce me and the people she knows",
 "التاجات": "Tags",
+"التجربة": "The experiment",
 "التحديث لوحده": "Auto-update",
 "التحديث هيقطعه": "the update would interrupt it",
 "التحكم": "Controls",

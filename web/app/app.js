@@ -3544,7 +3544,7 @@
     ACT: { silent_on: "تسكت", silent_off: "ترجّع صوتها", sleep: "تنام", wake: "تصحى", say: "تقول", show: "تفتح شاشة", photo: "تصوّر", reload: "تفتح الصفحة تاني", restart: "تفتح البرنامج من الأول", moves_now: "حركة جديدة", game: "تلعب", mic_on: "تفتح المايك", mic_off: "تقفل المايك", meet_on: "تبدأ اجتماع", meet_off: "تخلّص الاجتماع", app: "تفتح برنامج" },
     // build 83 / 84: her games and her apps (ids the tablet knows)
     GAMES: [["spot", "لاقي الفرق"], ["hide", "استغماية"], ["riddle", "فزورة"], ["gone", "مين اختفى"], ["cry", "مين بيعيط"], ["shadow", "ضل مين"], ["rps", "حجرة ورقة مقص"],
-      ["odd", "مين المختلف"], ["read", "حروف وأرقام"], ["many", "كام واحدة؟"], ["feel", "خمّن وشي"], ["hunt", "هاتيلي لون"], ["saga", "حدوتة كل يوم"], ["draw", "ارسم"], ["fingers", "الصوابع"], ["next", "لعبة غيرها"]],
+      ["odd", "مين المختلف"], ["read", "حروف وأرقام"], ["many", "كام واحدة؟"], ["feel", "خمّن وشي"], ["hunt", "هاتيلي لون"], ["saga", "حدوتة كل يوم"], ["try", "التجربة"], ["draw", "ارسم"], ["fingers", "الصوابع"], ["next", "لعبة غيرها"]],
     APPS: [["youtube", "يوتيوب"], ["plex", "Plex"], ["shahid", "شاهد"], ["prime", "Prime Video"], ["vlc", "VLC"], ["games", "ألعاب"]],
     MST: { on: ["ok", "شغال دلوقتي"], writing: ["", "بيتكتب"], summing: ["", "بيتلخّص"], done: ["ok", "جاهز"], err: ["bad", "فيه مشكلة"] },
     MODES: { calm: ["هادية", { anims: "few", dance: false, mirror: false, touch: false }], usual: ["عادية", { anims: "normal", dance: true, mirror: true, touch: true }],
