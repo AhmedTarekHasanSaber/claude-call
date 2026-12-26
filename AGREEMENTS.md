@@ -3373,6 +3373,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   - Tests: `farida/tests/teen_test.js` (in page_ui), test_farida2 `test_a_big_one_is_no_small_child`.
 
 ## فريدة in the car (he asked Dec 26, thread «Farida Car»)
+- ONE IDENTITY (he said Dec 26: «ايدنتيتي واحده … كلهم بيتشاركوا نفس المعلومات ونفس المخ ونفس كل حاجه»): the tablet's فريدة and «فريدة كار» are one
+  Farida on two devices: the same icon (`ic_farida`), the same face, voice and brain (the NAS); each device only does its own job. One app on the box
+  (he said Dec 26: «application واحد اسمه فريدة كار»): `-Pcar` builds Farida as com.claudecall.faridacar over the app that was there, updating from
+  dist/farida-car*; debugging at start is a switch in its settings (CarSettings), never a second app. What the NAS still keeps from the car
+  (people, memory: farida_car.py) is to be opened so the car shares them, safety rules kept.
 - He said: «عايز فريدة تشتغل في العربية وأنا سايق علي جهاز ال carlinkit اللي عندي». His Carlinkit is an Android box
   (Carlinkit TBox Ambient, model CPC200-TBOX, 5 V 1 A over USB-C; Android 13, Snapdragon SM6225, 8 GB RAM, 128 GB; full Android, apps install on it; its picture
   reaches the car only over Android Auto / CarPlay, no HDMI), so she runs on the box itself, like on the tablet.
