@@ -306,6 +306,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
     `CAP` 260), hooked in `farida_voice_in` (both branches), `farida_hear_in` (`_lan` set at the door → `_lab_name(fmt, snd, hit, at)` by a 3 s `Timer`), `farida_voices_sync`, `_farida_voices_cmd` («voices lab», «forget»);
     `LAB_FILE` /data/farida_lab.json: `_lab_start()` (first line of `ears_loop`: read + removed + atexit `_lab_save`), `_lab_drop()`.
   105 also: `free` in `camsResult` (a view with no idle clock counts as seen for `CFG.hisFreeMs` 10 min), `ck` in `_FARIDA_TK`, `Faces` compares up to 4 faces in a look asked for, the check lines (`showSenses`) go after 2 min.
+  Build 109 (24.88): `game-hunt.js` (`FaridaHunt.patch(px, colour)` = the biggest patch's share, `light()` = the lamp's colour taken out, `GAMES.hunt` with its own `beat` / `own` / `waits` / `held`), `Senses.rgb` / `rgbAt` = her small picture.
   Build 108 (24.87): `games.js` `FEELS`, `GAMES.feel` (`wear()`, `first(t)`: its answers come before HURT / STOP), `face.js` `wear(name)` / `worn` / `wornProps()`, `moves-new.js` (turtle, penguin, dragon; sounds in `sfx-cues.js`).
   Build 107 (24.86), her tools at Google: `voice-tablet.js` `TABLET_TOOLS` (`play` = one free field `game`; `people` / `meet` / `remember` / `forget`), `PEOPLE1` + `second(model)` for the v12 voice, `tools(model)` takes
     `required` off every declaration; `gameOf()` → `unfold()`; `talk.js` `makeLive(…, lean)`, `S.leans`; `draw.js` plays O itself (`herTurn`), `keep`.

@@ -91,10 +91,10 @@
   function look() {
     if (video.readyState < 2 || window.FaridaAsleep) return;   // 22.5: asleep: no eyes
     wctx.drawImage(video, 0, 0, FW, FH); sense.frames++;
-    const px = wctx.getImageData(0, 0, FW, FH).data, g = new Uint8Array(FW * FH);
+    const px = sense.rgb = wctx.getImageData(0, 0, FW, FH).data, g = new Uint8Array(FW * FH);
     let lum = 0;
     for (let i = 0, j = 0; i < g.length; i++, j += 4) { g[i] = (px[j] * 3 + px[j + 1] * 6 + px[j + 2]) / 10; lum += g[i]; }
-    lum /= g.length; sense.lum = lum;
+    lum /= g.length; sense.lum = lum; sense.rgbAt = Date.now();   // (rgb: her small picture, for the colours' game: game-hunt.js)
     if (prev) {
       let n = 0, sx = 0, sy = 0;
       for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {

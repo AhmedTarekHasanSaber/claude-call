@@ -2256,6 +2256,17 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       · The moves (`moves-new.js`, where each night's new ones go): a turtle who hides in her shell from a noise, a penguin who slips and slides on the ice, a dragon who tries to breathe fire and blows bubbles. «اعملي سلحفاة / بطريق /
         تنين». 84 moves now; the test holds 80. Their sounds are ones she had already.
       Tests: `feel_test.js`, `feel_ui.js`, `engine_test.js` «build 108», `moves_test.js`, `sfx_test.js`.
+    24.88 (versionCode 109, Dec 26, the night's fourth round): «هاتيلي لون», A GAME AWAY FROM THE SCREEN (`game-hunt.js`, `hunt`).
+      · She asks for a thing of a colour (red, yellow, green, blue, pink), a splash of it in both her eyes for who doesn't know its name yet. The child looks for one in the house («بس براحة، من غير جري») and holds it up. The TABLET
+        sees the colour, in the small picture her eyes have anyway (64 × 48): nothing of it leaves the tablet. Three colours a round, three dots.
+      · KEEP: a colour somebody wears or that hangs in the room now isn't asked for. «جبتها» and she sees nothing: «قربيها شوية», and the second time she believes the child («مش شايفاها كويس من هنا، بس أنا مصدقاكي»), never
+        «غلط». «مش لاقية»: where to look, then another colour. Only safe things are named (a toy, a crayon, clothes). What they shout to each other on the way isn't said to her. Nobody back after 35 s: a word; after 70 s it is over.
+      · A dark room or no camera: the game isn't offered.
+      · Measured on 31 photos of rooms and people under five lights: a thing held up was seen 2611 times of 3100 (84 %), a child coming nearer was taken for one 3 times of 676. A look costs .08 ms here. The things were
+        drawn onto the photos; not tried yet with a real child at the tablet.
+      · Read by an independent reviewer before it shipped: ten things, all handled. The ones to keep: a child who is hurt, needs the toilet or wants to stop is NEVER told «قربيها»; «مالقيتش», «زهقت», another game's name are heard on
+        the way too; «أهي!» as she sees it by herself is about that thing, not the next colour; her minute of waiting begins again when they come back; news («ماما جابت لعبة ألوان», «حاجة مهمة») is no wish for it.
+      Tests: `hunt_test.js`, `hunt_ui.js`, `engine_test.js` «build 109».
     24.85 (versionCode 106, Dec 26, the night he left her to grow till six: «كل ماتخلص دوره تدخل فدوره تطوير جديده لحد الساعه ٦ الصبح»): THE LETTERS' GAME STARTS WITH NOBODY'S HELP, AND A POWER CUT IS SAID ALOUD.
       · FOUND by reading the evening of Dec 25: «شغلي لعبة الحروف يا فريدة» was no wish for the game («شغلي» belongs to songs and films), so Google was asked, and its live line broke (1011) on that very sentence
         each time it was said. MEASURED on the house's bench with her real setup: 6 of 6 broke, on both of her voices; the same with the tool's names changed, with free text in place of its lists and with a tool of

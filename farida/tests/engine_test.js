@@ -1666,6 +1666,18 @@ it("build 108 «نلعب خمن وشي»: her face is on before her first word, 
   same(W.win.FaridaTablet.unfold({ name: "play", args: { game: "خمن وشي" } }).args.id, "feel", "Google's own play"); same(W.errors, [], "nothing failed");
 }, ["words"]);
 
+// ---- build 109: «هاتيلي لون» (game-hunt.js; hunt_test.js has the game, hunt_ui.js the picture) in a real talk: the child goes away for a minute and the talk waits; what is shouted on the way isn't hers; the thing is seen without a word
+it("build 109 «نلعب لعبة الألوان»: she waits while the child looks for it, sees it by herself, and a child who is hurt isn't told «closer»", async () => {
+  const W = await play(); for (const f of ["game-pics.js", "game-hunt.js"]) require("vm").runInContext(require("fs").readFileSync(require("path").join(__dirname, "../app/src/main/assets", f), "utf8"), W.win, { filename: f });
+  const H = W.win.FaridaHunt, RGB = { red: [205, 40, 45], yellow: [245, 205, 50], green: [60, 160, 70], blue: [35, 90, 200], pink: [235, 100, 165] }; let hold = ""; ok(H, "it is there");
+  H.eye = () => { const px = new Uint8ClampedArray(64 * 48 * 4); for (let i = 0; i < 64 * 48; i++) { const c = hold && i % 64 < 16 && i > 64 * 24 && i < 64 * 44 ? RGB[hold] : [178, 172, 164]; px.set([c[0], c[1], c[2], 255], i * 4); } return { px, at: Math.floor(W.win.Date.now() / 500), lum: 120 }; };
+  call(W, "فريدة يلا نلعب لعبة الألوان", 1700); await W.run(9000); same(W.F.on, "hunt", "it is on: " + W.S.tl.slice(-6).join(" ")); ok(/لونها/.test(W.asked()) && EXACT.test(W.asked()), W.asked());
+  const k = W.asked(); W.say("تعالي ندور في الأوضة التانية", 1500, -30); await W.run(22000); ok(W.F.on === "hunt" && W.S.state === "open" && W.asked() === k, "the talk waits, and their own words are theirs: " + W.S.state + " " + W.asked());
+  hold = W.F.state.q.c; await W.run(4000); same(W.F.S.right, 1, "seen, nobody said a word"); ok(/شايفة|أهي/.test(W.asked()), W.asked()); hold = ""; await W.run(9000);
+  W.G.answer = () => ({ words: "يا حبيبتي، ألف سلامة عليكي", ms: 700, sec: 2 }); W.say("بصي أنا وقعت", 1300, -26); await W.run(6000); ok(!W.F.busy && !/قرب|ارفع/.test(W.asked()), "she fell: " + W.F.on + " " + W.asked());
+  same(W.win.FaridaTablet.unfold({ name: "play", args: { game: "colour hunt" } }).args.id, "hunt", "Google's own play"); same(W.win.FaridaTablet.unfold({ name: "play", args: { game: "draw with colors" } }).args.id, "draw", "drawing stays drawing"); same(W.errors, [], "nothing failed");
+}, ["words"]);
+
 (async () => {
   const t0 = Date.now();
   for (const [t, f, w] of ALL) { way = w; name = "[" + w + "] " + t.split(":")[0]; const k = fails.length; try { await f(); } catch (e) { fails.push(name + ": " + (e && e.stack || e)); } if (process.argv[3] || only) console.log((fails.length === k ? "ok   " : "FAIL ") + "[" + w + "] " + t); }
