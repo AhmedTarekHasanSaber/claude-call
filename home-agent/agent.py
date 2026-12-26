@@ -8592,6 +8592,28 @@ def surv_clean_once():
     except OSError: pass
     for l in [l for l in out.splitlines() if l.strip()][:8]: diag("surv-clean: " + l[:300])
 
+def cam4_probe_once():
+    """Dec 26: Surveillance Center says it can't reach the new EZVIZ H7c (Cam4, BW1885220) over RTSP: which ports answer
+    from the NAS and which stream path opens (the code from cam_codes.json, never logged). Once, its answer kept in RAM."""
+    time.sleep(150)
+    ip, code = "192.168.3.173", _cam_codes().get("BW1885220")
+    ports = []
+    for port in (80, 443, 554, 8000, 8554, 9010, 9020):
+        try:
+            with socket.create_connection((ip, port), timeout=3): ports.append(f"{port} open")
+        except OSError as e: ports.append(f"{port} {type(e).__name__}")
+    diag("cam4-probe: ports " + ", ".join(ports))
+    if not code: diag("cam4-probe: no code saved"); return
+    for path in ("h264/ch1/main/av_stream", "h264/ch1/sub/av_stream", "h264/ch2/main/av_stream", "ch1/main", "Streaming/Channels/101",
+                 "Streaming/Channels/201", "live/ch0", "onvif1"):
+        try:
+            r = subprocess.run(["ffprobe", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "6000000", "-show_entries",
+                                "stream=codec_name,width,height", "-of", "csv=p=0", f"rtsp://admin:{code}@{ip}:554/{path}"],
+                               capture_output=True, text=True, timeout=20)
+            out = (r.stdout.strip().replace("\n", " ") or r.stderr.strip().splitlines()[-1:] and r.stderr.strip().splitlines()[-1] or "?")
+        except Exception as e: out = type(e).__name__
+        diag(f"cam4-probe: /{path}: {out.replace(code, '***')[:160]}")
+
 def people_probe_once():
     """One read-only look for UGREEN Photos' people index (schema and counts only, see PEOPLE_PROBE)."""
     time.sleep(150)
@@ -15119,6 +15141,7 @@ if __name__ == "__main__":
     threading.Thread(target=net_by_container_once, daemon=True).start()
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=lgtv_probe_once, daemon=True).start()   # Dec 18: look at the LG NetCast TV so `house diag lgtv` has it after a deploy
+    threading.Thread(target=cam4_probe_once, daemon=True).start()   # Dec 26: the new H7c over RTSP
     threading.Thread(target=surv_clean_once, daemon=True).start()   # Dec 26: he said «امسحه» for the old folder
     threading.Thread(target=surv_probe_once, daemon=True).start()   # Dec 25: the two recording folders, read-only, once
     # (people_probe_once: done Dec 22: Photos keeps its people in a Postgres only the NAS password opens; not run any more)
