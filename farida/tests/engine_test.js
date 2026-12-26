@@ -1651,6 +1651,10 @@ it("build 107: her line breaks on words that want a game: the one that opens for
   await W.run(90000); W.T.close("test"); await W.run(3000); W.G.answer = () => ({ words: "أيوه", ms: 500, sec: 1 }); call(W, "فريدة إزيك", 1000); await W.run(6000); const z = W.G.voices.filter((x) => x.setup).slice(-1)[0]; ok(has(z), "the next talk: as ever");
 }, ["words"]);
 
+it("build 116: «احكيلي حدوتة قبل النوم»: one quiet tale, word for word, and no game on her eyes", async () => {
+  const W = await reading(); require("vm").runInContext(require("fs").readFileSync(require("path").join(__dirname, "../app/src/main/assets/game-bed.js"), "utf8"), W.win, { filename: "game-bed.js" }); const s = call(W, "فريدة احكيلي حدوتة قبل النوم", 1900); ok(await W.until(() => W.aloud(s.to).n > 0, 9000), "told: " + tl(W)); ok(/بصوت واطي وهادي/.test(W.asked()) && /على خير/.test(W.asked()), "quiet: " + W.asked()); ok(!W.F.on, "no game");
+}, ["words"]);
+
 it("build 115: «هاتي مسابقة أكسب فيها» begins the star game on the tablet, not one word to Google", async () => {
   const W = await reading(), g0 = W.G.turns.length, s = call(W, "فريدة هاتي مسابقة أكسب فيها", 1900); ok(await W.until(() => W.F.on === "read" && W.aloud(s.to).n > 0, 9000), "it begins: " + tl(W)); same(W.G.turns.length, g0 + 0, "Google wasn't asked");
 }, ["words"]);

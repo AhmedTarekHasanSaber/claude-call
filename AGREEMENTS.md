@@ -2297,6 +2297,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       Tests: `back_test.js`, `mic_ui.js`, `engine_test.js` «build 114».
     24.94 (versionCode 115, Dec 26, the night's tenth round): two more stories in parts (now 6), six more questions of «التجربة» (now 20), and «هاتي مسابقة», «عايزة أكسب نجمة», «اسأليني أسئلة» begin the star game on the tablet (`game-read.js` STARQ; Dec 25 she only asked back, twice).
       · «هاتي لعبة» alone may be a toy: only «… جديدة / تانية» begins a game. Tests: `saga_test.js`, `try_test.js`, `read_test.js`.
+    24.95 (versionCode 116, Dec 26, the night's eleventh round): a tale to sleep on (`game-bed.js`): «احكيلي حدوتة قبل النوم», «نيميني» / «نيميها», and «مش عارفة أنام» from a child. One quiet tale, nothing asked, «تصبحي على خير» at its end; one more if asked, no third.
+      · KEEP: her eyes get heavy with it and shut near its end (drawn: the screen stays at full brightness); it is no game (no pictures, no star); a plain «احكيلي حدوتة» is still the story they lead. Tests: `bed_test.js`, `bed_ui.js`, `engine_test.js` «build 116».
     24.85 (versionCode 106, Dec 26, the night he left her to grow till six: «كل ماتخلص دوره تدخل فدوره تطوير جديده لحد الساعه ٦ الصبح»): THE LETTERS' GAME STARTS WITH NOBODY'S HELP, AND A POWER CUT IS SAID ALOUD.
       · FOUND by reading the evening of Dec 25: «شغلي لعبة الحروف يا فريدة» was no wish for the game («شغلي» belongs to songs and films), so Google was asked, and its live line broke (1011) on that very sentence
         each time it was said. MEASURED on the house's bench with her real setup: 6 of 6 broke, on both of her voices; the same with the tool's names changed, with free text in place of its lists and with a tool of

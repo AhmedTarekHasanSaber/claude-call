@@ -763,7 +763,7 @@
       const s = Mind.girl ? Mind.girl(p.id) : null; return (s === null || s === undefined ? p.role !== "owner" || g === 0 : s === g) ? "يا " + String(p.name).trim().split(/\s+/).slice(0, 2).join(" ") : "";
     } catch (e) { return ""; }
   }
-  const exactly = (t) => "قولي بصوتك الجملة دي زي ما هي يا فريدة: «" + t + "»", exactAgain = (t) => "(قولي بصوتك دلوقتي على طول: «" + t + "» وبس.)\n\nفريدة، قوليها!";
+  const exactly = (t, how) => "قولي بصوتك الجملة دي زي ما هي يا فريدة" + (how ? "، " + how : "") + ": «" + t + "»", exactAgain = (t, how) => "(قولي بصوتك دلوقتي على طول" + (how ? "، " + how : "") + ": «" + t + "» وبس.)\n\nفريدة، قوليها!";
   /** her turn from a text (and a picture): she answers it with her voice */
   function say(live, text, img, exact, again) {
     S.waitAt = S.waitReal = Date.now(); S.lastAct = Date.now(); S.cur = live.words ? ownAsk("tell", exact ? { text, exact, again: [exactAgain(exact)] } : { text, img, again }) : null;
@@ -835,7 +835,7 @@
    *  didn't in 6 of 10. Twice at most, half a second each */
   const AGAIN = ["ها يا فريدة؟ مستنيك تردي.", "طب قولي يا فريدة، ها؟"];
   function blank(live, u) {
-    const n = u.blank || 0, l = u.own && u.again && !hisOf(u) ? u.again : u.exact ? [exactAgain(u.exact)] : u.sayIt ? [FaridaMovesSay.again(u.sayIt)] : u.voxNote && u.voxAsk ? [exactAgain(u.voxAsk)] : AGAIN; if (!live.words || !u.asked || n >= l.length || S.doubt || S.gated || (u.first && S.openWhy === "her name" && S.tune.nudge === false)) return false;   // (his phone's switch «تفوق لوحدها لو سكتت»)
+    const n = u.blank || 0, l = u.own && u.again && !hisOf(u) ? u.again : u.exact ? [exactAgain(u.exact, u.tone)] : u.sayIt ? [FaridaMovesSay.again(u.sayIt)] : u.voxNote && u.voxAsk ? [exactAgain(u.voxAsk)] : AGAIN; if (!live.words || !u.asked || n >= l.length || S.doubt || S.gated || (u.first && S.openWhy === "her name" && S.tune.nudge === false)) return false;   // (his phone's switch «تفوق لوحدها لو سكتت»)
     u.blank = n + 1; S.blankN = (S.blankN || 0) + 1; S.waitAt = Date.now(); live.asked = true; S.msgs0 = live.msgs || 0; tl("blank"); log("an empty turn: asked again");
     put(live, l[n]); return true;
   }
@@ -1377,7 +1377,7 @@
     const r0 = Date.now(), by = hers && !his ? "" : beside(u, hers ? his : txt); if (Date.now() - r0 > 120) tl("rules-" + (Date.now() - r0));   // build 91: his words' rules held her page (ready.js says why): it is seen from the house
     const back = cut ? "(الخط قطع لحظة ورجع. ردّي على آخر حاجة اتقالتلك عادي:)\n\n" : "";
     if (nt && u.exact && by) know(nt, "kept");   // (a game's line goes alone: what she only has to know waits for the next one)
-    put(live, (nt && !(u.exact && by) ? nt + "\n\n" : "") + (hers && !his ? hers : u.exact && by ? back + exactly(u.exact) : !hers && u.sayIt && by ? back + FaridaMovesSay.sayIt(u.sayIt) : hers + by + back + (hers ? his : u.first && S.openWhy === "her name" ? nameRight(txt) : txt)), over, hers && !his ? u.img : null);
+    put(live, (nt && !(u.exact && by) ? nt + "\n\n" : "") + (hers && !his ? hers : u.exact && by ? back + exactly(u.exact, u.tone) : !hers && u.sayIt && by ? back + FaridaMovesSay.sayIt(u.sayIt) : hers + by + back + (hers ? his : u.first && S.openWhy === "her name" ? nameRight(txt) : txt)), over, hers && !his ? u.img : null);
     u.toHouseOk = done && !soon; if (done && !soon) { newsTold(u); voxTold(u); houseSoon(u); }
   }
   /** build 85 (Dec 23, he said «تعرف اني فاجتماع»): «أنا في اجتماع» in his words → not a word of hers: the talk closes and she writes the meeting down (meet.js) */
@@ -3251,7 +3251,7 @@
     u.sayIt = u.news = u.toHouse = u.offer = ""; u.toApp = u.toAlbum = null;
     if (bareName(txt)) return "(نادوا عليكي باسمك بس: «أيوه، أنا معاك أهو».)\n\n";
     if ((u.toSum = !S.doubt && !!window.FaridaMeet && FaridaMeet.asked(txt) === "sum")) return FaridaMeet.line();   // build 85: the summary's page comes on her screen; its words stay in the house, she only says that it is there
-    u.toLoud = 0; u.exact = ""; const FS = !S.gated && window.FaridaSure, call = FS && FS.callOut ? FS.callOut(nameRight(txt)) : "", mine = !call && FS && FS.voice ? FS.voice(nameRight(txt)) : ""; if (call || mine) { if (call && !u.shout) { u.shout = true; S.shouts = (S.shouts || 0) + 1; } u.exact = call || mine; return exactly(u.exact) + "\n\n"; }   // build 86: «نادي على كريم بصوت عالي», «اعملي أي صوت» (only words: in doubt they wait unheard with the rest)
+    u.toLoud = 0; u.exact = u.tone = ""; const FS = !S.gated && window.FaridaSure, call = FS && FS.callOut ? FS.callOut(nameRight(txt)) : "", mine = !call && FS && FS.voice ? FS.voice(nameRight(txt)) : ""; if (call || mine) { if (call && !u.shout) { u.shout = true; S.shouts = (S.shouts || 0) + 1; } u.exact = call || mine; return exactly(u.exact) + "\n\n"; }   // build 86: «نادي على كريم بصوت عالي», «اعملي أي صوت» (only words: in doubt they wait unheard with the rest)
     if (u.voice) { u.exact = u.voice; return exactly(u.exact) + "\n\n"; } if (u.voxNote) return u.voxNote + "\n\n";   // build 98: «أنا ماما» in somebody else's voice, «أنا مين؟»; she learns a voice
     if (u.songs) { u.exact = songsLine(); return exactly(u.exact) + "\n\n"; }   // build 91
     if ((u.toAlbum = albumAsk(txt, u))) { u.exact = FaridaAlbum.line(u.toAlbum); return exactly(u.exact) + "\n\n"; }   // build 86: her photo album
@@ -3293,7 +3293,7 @@
   function gameLine(u, txt) {
     const F = window.FaridaGames; u.exact = ""; if (!F || S.gated || S.test || S.tune.games === false || (window.Kids && Kids.open && !F.busy)) return "";
     const r = F.hear(nameRight(txt), u); if (!r) return ""; S.lookLast = null; S.tells = S.tells.filter((x) => x.key !== "game"); if (r.line) return r.line;
-    u.exact = r.say; S.plays = (S.plays || 0) + 1; return exactly(r.say) + "\n\n";
+    u.exact = r.say; S.plays = (S.plays || 0) + 1; u.tone = r.how || ""; return exactly(r.say, u.tone) + "\n\n";
   }
   /** a game's line that nobody's words asked for: a hint, «عشرة! فتّحت عينيا», what came out of a round */
   const tellGame = (line, o) => tell(exactly(line), "game", null, { exact: line, under: !!(o && o.under) });

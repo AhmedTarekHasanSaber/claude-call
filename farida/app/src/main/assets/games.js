@@ -561,7 +561,7 @@
   function hear(txt, u) {
     const had = !!G; if (u) { if (!u.gameWas) { u.gameWas = snap(); u.gameN = fired; } else if (u.gameDid !== u.gameWas) { if (fired !== u.gameN) return u.gameSaid || null; putBack(u.gameWas); } }
     const t = said = flat(txt); if (!t.trim()) { if (had && !G) { draw(); save(); } return null; }
-    let r = null; try { r = G ? inGame(t) : wants(t); } catch (e) { W.FaridaDiag && W.FaridaDiag.add && W.FaridaDiag.add("games hear", e); end("error"); return null; }
+    let r = null; try { const b = W.FaridaBed && W.FaridaBed.line(t); if (b && G) end("bedtime"); r = b || (G ? inGame(t) : wants(t)); } catch (e) { W.FaridaDiag && W.FaridaDiag.add && W.FaridaDiag.add("games hear", e); end("error"); return null; }
     said = ""; if (G || had) { draw(); save(); } r = !r ? null : typeof r === "string" ? { say: r } : r; if (u) { u.gameDid = snap(); u.gameSaid = r; } return r;
   }
   /** the word that was right a moment ago, said once more (the same child, her sister): nothing new, and her «برافو» goes on */
