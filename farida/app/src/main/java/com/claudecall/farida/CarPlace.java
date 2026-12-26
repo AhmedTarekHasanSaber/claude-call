@@ -36,7 +36,7 @@ final class CarPlace {
     private static boolean atHome() { return "lan".equals(Nas.via) && System.currentTimeMillis() - Nas.viaAt < 120_000; }
 
     private static void keep(Context c, Location l) {
-        if (l == null || l.getAccuracy() > 150 || !atHome()) return;
+        if (l == null || l.getAccuracy() > 150 || !atHome() || prefs(c).getLong("his_home", 0) > 0) return;   // (a place he gave himself is never moved by a guess)
         prefs(c).edit().putString("home", l.getLatitude() + "," + l.getLongitude()).putLong("at", System.currentTimeMillis()).apply();
     }
 
@@ -63,30 +63,30 @@ final class CarPlace {
     }
 
     /** «هنا البيت» from him in the car (Dec 26: the box had never been on the house's Wi-Fi, so «أنا مروّح» didn't know home): the fix now becomes home */
-    static String here(Context c) {
+    static String here(Context c, String place) {
+        String k = "work".equals(place) || "shop".equals(place) ? place : "home";
         Location l = now(c);
         if (l == null || System.currentTimeMillis() - l.getTime() > 5 * 60_000) return "no fresh place yet";
         if (l.getAccuracy() > 200) return "the place isn't sure enough yet";
-        prefs(c).edit().putString("home", l.getLatitude() + "," + l.getLongitude()).putLong("at", System.currentTimeMillis()).apply();
+        prefs(c).edit().putString(k, l.getLatitude() + "," + l.getLongitude()).putLong("his_" + k, System.currentTimeMillis()).apply();
         return null;
     }
 
-    /** «هنا الشغل»: the fix now becomes work */
-    static String workHere(Context c) {
-        Location l = now(c);
-        if (l == null || System.currentTimeMillis() - l.getTime() > 5 * 60_000) return "no fresh place yet";
-        if (l.getAccuracy() > 200) return "the place isn't sure enough yet";
-        prefs(c).edit().putString("work", l.getLatitude() + "," + l.getLongitude()).apply();
-        return null;
-    }
-    static double[] work(Context c) {
-        try { String[] p = prefs(c).getString("work", "").split(","); return new double[]{Double.parseDouble(p[0]), Double.parseDouble(p[1])}; }
-        catch (Exception e) { return null; }
+    /** build 136: his home, his work and his shop as he sent them himself, from the house's settings (kept on the NAS and here only). The newest word wins: a link he sent, or «هنا البيت» said later in the car */
+    static boolean his(Context c, org.json.JSONObject o) {
+        if (o == null) return false;
+        for (String k : new String[]{"home", "work", "shop"}) {
+            org.json.JSONObject x = o.optJSONObject(k); if (x == null) continue;
+            long at = x.optLong("at"); String p = x.optString("p");
+            if (at > prefs(c).getLong("his_" + k, 0) && p.matches("-?\\d{1,2}\\.\\d{3,8},-?\\d{1,3}\\.\\d{3,8}")) prefs(c).edit().putString(k, p).putLong("his_" + k, at).apply();
+        }
+        return true;
     }
 
     /** {lat, lon} of home, or null before the box has been home with a fix */
-    static double[] home(Context c) {
-        String s = prefs(c).getString("home", "");
+    static double[] home(Context c) { return at(c, "home"); }
+    static double[] at(Context c, String k) {
+        String s = prefs(c).getString(k, "");
         try { String[] p = s.split(","); return new double[]{Double.parseDouble(p[0]), Double.parseDouble(p[1])}; }
         catch (Exception e) { return null; }
     }

@@ -459,12 +459,21 @@ public class PhotoShow extends FrameLayout {
         // nothing to show yet: stay on the dark frame (quieter than an error splash on a screensaver)
     }
 
+    // Dec 26 23:18 the line came up on a blank screen while the NAS was only restarting (two restarts in 6 min, each
+    // ~1 min without an album): a short gap is not «I can't reach it». The line shows only after 90 s of failing in a
+    // row; until then the photo stays (or the clock alone) and it keeps retrying every 20 s as before.
+    static final long QUIET_FAIL_MS = 90000;
+    long failSince = 0;
+
     void showOffline() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (failSince == 0) failSince = now;
+        if (now - failSince < QUIET_FAIL_MS) return;
         msgT.setText(nas == null ? "مستني عنوان الـ NAS… هحاول تاني لوحدي" : "مش قادر أوصل للـ NAS… هحاول تاني لوحدي");
         msgT.setVisibility(View.VISIBLE);
     }
 
-    void hideOffline() { msgT.setVisibility(View.GONE); }
+    void hideOffline() { failSince = 0; msgT.setVisibility(View.GONE); }
 
     // the folder caption under the current photo (empty / unknown folder -> hidden)
     void setCaption(String id) {

@@ -1338,7 +1338,7 @@ def lan_post(kind, obj, outside=False, via=""):
     if kind == "cmd":
         if isinstance(obj, dict): obj["_lan"] = True; obj["_door"] = "out" if outside else "in"; obj["_via"] = via   # came over the home Wi-Fi / Tailscale, not ntfy (a camera code only this way); _door: the outside one is plain HTTP over the internet
         if on_cmd(obj) is False: return 403, {"error": "not signed"}
-        if "farida_voice_phone" not in str(obj.get("command"))[:99]: diag(f"lan cmd {obj.get('kind') or 'text'} {obj.get('id')}")   # (up to eight of those after each call: ntfy's day is 250 posts)
+        if not re.search(r"farida_voice_phone|farida_where|farida_place_go", str(obj.get("command"))[:99]): diag(f"lan cmd {obj.get('kind') or 'text'} {obj.get('id')}")   # (up to eight of those after each call: ntfy's day is 250 posts)
         return 200, {"ok": True}
     if kind == "a":
         if not signing.sign(str(obj.get("id")), int(obj.get("ts") or 0), str(obj.get("answer", ""))) == obj.get("sig"):
@@ -3342,11 +3342,21 @@ def _tv_app_ready():
         except Exception: pass
     return ok or have > 0
 
+def _portal_cams_names():
+    try: return [n for n in (json.load(open(RTSP_FILE, encoding="utf-8")) or {})]
+    except (OSError, ValueError): return [c["name"] for c in _portal_cams()]
+
 def _tv_app_seen():
     """The cameras Claude TV showed a picture of since it last opened (its log: «picture Cam2»), and its last complaint."""
     lines = tv("tvlog", "60").splitlines()
     k = max([i for i, l in enumerate(lines) if "showing " in l] or [0])
-    seen = {m.group(1) for l in lines[k:] for m in [re.search(r"(?<!no )picture (\S+)", l)] if m}
+    names = sorted({n for n in _portal_cams_names()}, key=len, reverse=True)   # «Car Cam 2» before «Car Cam» (Dec 26: «Car» alone)
+    seen = set()
+    for l in lines[k:]:
+        m = re.search(r"(?<!no )picture (.+)$", l)
+        if not m: continue
+        got = m.group(1).strip()
+        seen.add(next((n for n in names if got == n or got.startswith(n + " ")), got.split()[0] if got else got))
     bad = [l.split("ClaudeTV", 1)[-1].lstrip("():0123456789 ") for l in lines[k:] if "no picture" in l]
     return seen, (bad[-1] if bad else "")
 
@@ -8635,6 +8645,22 @@ def cam4_probe_once():
         except Exception as e: out = type(e).__name__
         diag(f"cam4-probe: /{path}: {out.replace(code, '***')[:160]}")
 
+def carcam_cloud_off_once():
+    """Dec 26 he said «امنع رفعها للسحابه»: the H7c sends its video to EZVIZ's cloud (Alibaba OSS, aliyuncs.com, ~115 MB a
+    quarter hour). That one item is blocked on that camera only (cc-block.sh, by name, never its MAC); the NAS still reads
+    it at home over RTSP. Once: skipped when the block is there already. Its MAC is found by its name / host, never in git."""
+    time.sleep(200)
+    try:
+        nm = dev_names()
+        devs = (json.load(open(NETDEV, encoding="utf-8")).get("devs") or {})
+        mac = next((m for m, v in nm.items() if v == "Car Cam"), None) or \
+              next((m for m, v in devs.items() if str((v or {}).get("host") or "").startswith("H7c_")), None)
+        if not mac: diag("car cam cloud: the camera isn't on the network list yet"); return
+        if any(e.get("mac") == mac and e.get("label") == "aliyuncs.com" and e.get("state") in ("on", "doing") for e in _blocks()):
+            diag("car cam cloud: its EZVIZ cloud upload is blocked already"); return
+        diag("car cam cloud: " + block_name(mac, "Car Cam", "aliyuncs.com", said="امنع رفعها للسحابه"))
+    except Exception as e: diag(f"car cam cloud: {type(e).__name__}: {str(e)[:120]}")
+
 def carcam_join_once():
     """Dec 26: he added the EZVIZ H7c («Car Cam», 192.168.3.173) and asked to see it on Farida's tablet and the TV now: it
     goes into cameras.json (no check command yet: no alarms) and the cameras' links (its small stream; alone on the screen
@@ -8687,6 +8713,45 @@ def carcam_wire_once():
     if re.search(r"اشتغل|نجح|works|ok", result or "", re.I):
         try: open(CARCAM_WIRE_DONE, "w").write(time.strftime("%F %T"))
         except OSError: pass
+
+CARCAM_RELAY_DONE = "/data/carcam_relay.done"
+
+def carcam_relay_once():
+    """Dec 26 23:10 he saw only two of the four cameras live on the TV, a different two each time («الكاميرا مش بترد»):
+    the H7c was opened by everyone straight (the memory, Surveillance Center, the TV, the tablet: too many sessions for it).
+    Like Cam2/Cam3 (Dec 15), the relay (mediamtx in cam-live) takes each lens once and everyone takes it from the relay."""
+    time.sleep(300)
+    if os.path.exists(CARCAM_RELAY_DONE): return
+    result, sid = run_claude(
+        "صاحب البيت شاف على التلفزيون كاميرتين بس من أربعة في البث المباشر، وكل مرة اتنين غير التانيين، والكاميرا الجديدة بتقول «مش بترد». "
+        "السبب الأقرب: كاميرا EZVIZ CS-H7c (192.168.3.173، عدستين) بيفتحها كذا حد على طول: ذاكرة الـ NAS، وSurveillance Center، والتلفزيون، والتابلت، "
+        "وهي مش مستحملة الاتصالات دي كلها. "
+        "المطلوب زي ما Cam2 وCam3 متعمولين (اقرا /volume1/docker/cam-live كله و" + CAM_NOTES + "): ضيف في mediamtx بتاع cam-live مسارين "
+        "rtsp://127.0.0.1:8554/carcam1 من h264/ch1/sub/av_stream و/carcam2 من h264/ch2/sub/av_stream على 192.168.3.173:554 (rtsp over tcp، الصورة والصوت)، "
+        f"اسم المستخدم admin والباسورد كود التحقق اللي تحت المفتاح BW1885220 في {CAM_CODES}. "
+        "قواعد صارمة: الكود ميتكتبش أبدا في أي مخرج أو لوج أو ملاحظات أو git، بس في إعدادات cam-live. اعمل نسخة احتياطية قبل أي تغيير، "
+        "وماتكسرش cam2/cam3 (اتأكد إنهم لسه شغالين بعد ما تخلص)، وماتغيرش Surveillance Center ولا التسجيل. "
+        "اتأكد بـ ffprobe إن rtsp://127.0.0.1:8554/carcam1 و/carcam2 بيطلعوا صورة. "
+        "في الآخر سطر واحد بس: «RELAY OK» لو الاتنين شغالين وcam2/cam3 سليمين، وإلا «RELAY FAIL: السبب».", mode="command")
+    cam_log("car cam relay: " + result[:300]); diag("car cam relay: " + result[:300])
+    if "RELAY OK" not in (result or ""): return
+    def opens(url):
+        try: return subprocess.run(["ffprobe", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "8000000", "-show_entries",
+                                    "stream=width", "-of", "csv=p=0", url], capture_output=True, text=True, timeout=20).stdout.strip() != ""
+        except Exception: return False
+    try:
+        u = json.load(open(RTSP_FILE, encoding="utf-8")) or {}
+        moved = []
+        for name, path in (("Car Cam", "carcam1"), ("Car Cam 2", "carcam2")):
+            r = f"rtsp://127.0.0.1:8554/{path}"
+            if opens(r): u[name] = r; moved.append(name)
+        if moved:
+            fd = os.open(RTSP_FILE + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as f: json.dump(u, f)
+            os.replace(RTSP_FILE + ".tmp", RTSP_FILE)
+            open(CARCAM_RELAY_DONE, "w").write(time.strftime("%F %T"))
+        diag(f"car cam relay: through the relay now: {', '.join(moved) or 'none'}")
+    except Exception as e: diag(f"car cam relay: {type(e).__name__}: {str(e)[:150]}")
 
 def people_probe_once():
     """One read-only look for UGREEN Photos' people index (schema and counts only, see PEOPLE_PROBE)."""
@@ -8908,7 +8973,9 @@ PHOTOS_HEIF = {".heic", ".heif"}   # iPhone photos: this ffmpeg (bookworm 5.1) c
 # once in /data/heif by a throw-away python container (the cam-eyes way), and each HEIC is turned into a JPEG by a
 # child python (a crash there never takes the agent down). Tried again every 6 h while it isn't there.
 HEIF_DIR, HEIF_HOST_DIR = "/data/heif", "/volume1/docker/claude-home/data/heif"
-_heif = {"ok": False, "tried": 0.0, "err": ""}
+# ok from the first second when it is already there (Dec 26: each restart's first scan left the HEIC out, the album's
+# version flipped twice and the TV asked for HEIC ids the NAS didn't have for a minute: «مش قادر أوصل»)
+_heif = {"ok": os.path.exists("/data/heif/py/.ok"), "tried": 0.0, "err": ""}
 HEIF_INSTALL = r"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
 docker run --rm --network host --memory 400m --memory-swap 400m --cpus 1 --cpu-shares 128 -e PIP_NO_CACHE_DIR=1 -v __DIR__:/h python:3.11-slim \
   sh -c 'rm -rf /h/py.new && pip install -q --target /h/py.new pillow-heif==0.18.0 pillow==10.4.0 && touch /h/py.new/.ok && rm -rf /h/py && mv /h/py.new /h/py && echo installed' 2>&1 | tail -3"""
@@ -8992,6 +9059,7 @@ def _photos_coverage():
     return r
 
 _photos_shown_load()
+_photos_manifest_load()   # Dec 26: the album is served from the first second after a NAS restart (it was ~1 min of 503 / 404)
 
 _photos_tv = {"read_at": 0.0, "ip": "", "ver": 0, "need_base": True, "started": time.time(), "checked": 0.0}   # need_base: push the album base again after each NAS start
 
@@ -11210,6 +11278,7 @@ def farida_cmd(what):
             with open(FARIDA_FILE) as fh: ok = bool(json.load(fh).get("key"))
         except (OSError, ValueError, AttributeError): ok = False
         return farida_car.arm() if ok else "no tablet is paired yet: the first new Farida would be taken for the tablet; let the tablet ask first"
+    if what == "place" or what.startswith("place "): return farida_car.place(what[6:])
     if what in ("car", "car forget"): return farida_car.forget() if what == "car forget" else farida_car.view()
     if what == "faces": return farida_faces_lab.report(_farida_people())   # Dec 26: numbers only
     if what == "birthdays": return farida_bday.counts()   # Dec 26: counts only
@@ -11794,6 +11863,27 @@ def farida_voice_in(obj):
     try: farida_lab.heard(talk, turn, vec, sec, hz, res, near, bool(obj.get("strange")))   # Dec 25: numbers of this turn, in RAM, for «house farida voices lab»
     except Exception as e: _vox["err"] = "the lab: " + type(e).__name__
     return 200, {**res, "sec": sec, "hz": hz, "ms": ms}
+
+# Dec 26 (he said «تستخدمها مع كل ال apps و تبقي معلومات مشتركه فالعقل الرئيسي»): his places live once, in farida_car.places(); the phone
+# sends where it is and gets back only the word. Nothing of the place is kept, logged or sent on (counts only).
+WHERE_R = {"home": 200, "work": 300, "shop": 120}   # metres from the kept point that still count as there
+_where_n = collections.Counter()
+def phone_where(req):
+    import math
+    try: la, lo, acc = float(req.get("la")), float(req.get("lo")), float(req.get("acc") or 0)
+    except (TypeError, ValueError): return {"where": "", "why": "no place"}
+    if not (-90 <= la <= 90 and -180 <= lo <= 180): return {"where": "", "why": "no place"}
+    if acc > 800: _where_n["vague"] += 1; return {"where": "", "why": "too vague"}
+    best, bd = "out", 1e12
+    for k, v in farida_car.places().items():
+        try: pla, plo = (float(x) for x in str(v.get("p") or "").split(","))
+        except (TypeError, ValueError): continue
+        f1, f2 = math.radians(la), math.radians(pla)
+        h = math.sin((f2 - f1) / 2) ** 2 + math.cos(f1) * math.cos(f2) * math.sin(math.radians(plo - lo) / 2) ** 2
+        d = 2 * 6371000 * math.asin(min(1.0, math.sqrt(h)))
+        if d <= WHERE_R.get(k, 150) + min(acc, 150) and d < bd: best, bd = k, d
+    _where_n[best] += 1
+    return {"where": best, "known": len(farida_car.places())}
 
 def farida_voice_phone(req):
     """The phone's calls teach her HIS voice (Dec 25, he said to the phone's thread «اتدرب على صوتي كتير لما بكلم فريدة وخد منه عينات عشان فريدة تتعرف عليا على التابلت … المفروض على التليفون انا
@@ -14591,6 +14681,16 @@ def devices(msg, out=None):
                     st({"id": rid, "kind": "devices", "farida_pics": _farida_pic_move(req.get("id"), req.get("k"), req.get("to")), "result": "✓ الصورة اتنقلت، وفريدة هتعرفه صح"}); return
                 st({"id": rid, "kind": "devices", "farida_pics": _farida_pic_del(req.get("id"), req.get("k")), "result": "✓ فريدة شالت الصورة دي"}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+        if op == "farida_place_go":   # Dec 26 («وصّل فريدة الموبايل بالأماكن كمان»): one place for the map, to the phone's call only (home Wi-Fi / Tailscale; never ntfy, the outside door or a log)
+            k = str(req.get("place") or "")
+            if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out" or k not in ("home", "work", "shop"):
+                ntfy.keep("st", {"id": rid, "kind": "devices", "p": "", "why": "home door only"}); return
+            p = str((farida_car.places().get(k) or {}).get("p") or "")
+            ntfy.keep("st", {"id": rid, "kind": "devices", "p": p, "why": "" if p else "not known"}); return
+        if op == "farida_where":   # Dec 26: where the phone is, as a word only (home Wi-Fi / Tailscale; never ntfy: a place)
+            if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out":   # (the outside door is plain HTTP: no place over it)
+                ntfy.keep("st", {"id": rid, "kind": "devices", "where": "", "why": "home door only"}); return
+            ntfy.keep("st", {"id": rid, "kind": "devices", **phone_where(req)}); return
         if op == "farida_voice_phone":   # Dec 26: his voice from his phone's calls: the home Wi-Fi itself only (no Tailscale, no ntfy, not the tablet)
             if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") != "in" or msg.get("_via") != "lan":
                 diag("farida_voice_phone refused: not on the home Wi-Fi"); ntfy.keep("st", {"id": rid, "kind": "devices", "ok": False, "got": "home only"}); return   # (keep: read at home only, never sent out)
@@ -15236,8 +15336,10 @@ if __name__ == "__main__":
     threading.Thread(target=net_by_container_once, daemon=True).start()
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=lgtv_probe_once, daemon=True).start()   # Dec 18: look at the LG NetCast TV so `house diag lgtv` has it after a deploy
+    threading.Thread(target=carcam_relay_once, daemon=True).start()   # Dec 26: the H7c through the relay (2 of 4 on the TV)
     threading.Thread(target=carcam_wire_once, daemon=True).start()   # Dec 26: its names in the range / face scripts
     carcam_join_once()   # Dec 26: the new H7c on the tablet and the TV (before the loops read the cameras)
+    threading.Thread(target=carcam_cloud_off_once, daemon=True).start()   # Dec 26: he said «امنع رفعها للسحابه»
     threading.Thread(target=surv_clean_once, daemon=True).start()   # Dec 26: he said «امسحه» for the old folder
     threading.Thread(target=surv_probe_once, daemon=True).start()   # Dec 25: the two recording folders, read-only, once
     # (people_probe_once: done Dec 22: Photos keeps its people in a Postgres only the NAS password opens; not run any more)

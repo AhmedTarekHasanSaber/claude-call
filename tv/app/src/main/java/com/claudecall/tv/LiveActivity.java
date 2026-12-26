@@ -48,6 +48,7 @@ public class LiveActivity extends Activity {
 
     final Handler h = new Handler(Looper.getMainLooper());
     final List<Tile> tiles = new ArrayList<>();
+    static final int HW_MAX = 2;   // the Haier TV's hardware video decoders (Dec 26: the 3rd and 4th tiles hung on «بيوصل…»)
     LibVLC vlc;
     FrameLayout root;
     TextView empty;
@@ -56,7 +57,7 @@ public class LiveActivity extends Activity {
     class Tile {
         String name, label, lo, hi, now;
         FrameLayout box; VLCVideoLayout video; TextView tag, status;
-        MediaPlayer p; boolean seen; int fails;
+        MediaPlayer p; boolean seen, hw; int fails;
         final Runnable retry = () -> open(now);
         final Runnable stuck = () -> { if (!seen) again("no picture in 12 s"); };
 
@@ -70,7 +71,14 @@ public class LiveActivity extends Activity {
             // the decoder's own frames straight to the TV's video plane, like VLC (Dec 16 «الالوان ف vlc احلي بكتير»: the
             // TV showed our tiles as 957x538 sRGB pictures drawn by OpenGL and stretched to 4K, VLC's as 1280x720 BT.709
             // video the TV's picture engine works on). Forced for the first tries; a camera the decoder refuses falls back.
-            m.setHWDecoderEnabled(true, fails < 2);
+            // Dec 26 (from the cameras thread, he filmed it 4 times 23:10-23:15): with 4 cameras only 2 showed, a different
+            // 2 each time: this TV has two hardware video decoders. At most HW_MAX tiles take one; the others, and a tile
+            // that failed twice, decode in software (the sub streams are 768x432, light for the CPU).
+            int hwUsed = 0;
+            for (Tile t : tiles) if (t != this && t.hw && t.p != null) hwUsed++;
+            hw = fails < 2 && hwUsed < HW_MAX;
+            if (hw) m.setHWDecoderEnabled(true, true);
+            else m.setHWDecoderEnabled(false, false);
             m.addOption(":network-caching=" + CACHE_MS);
             m.addOption(":rtsp-tcp");
             p.setMedia(m);

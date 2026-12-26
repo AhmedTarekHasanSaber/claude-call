@@ -1686,6 +1686,26 @@ class AStrangerIsNamedWithATap(Base):
         cam_strangers.S.clear()
 
 
+class CarCamCloudOff(unittest.TestCase):
+    """Dec 26 «امنع رفعها للسحابه»: the H7c's EZVIZ cloud (aliyuncs.com) is blocked on that camera only, by name, once."""
+    def test_once_by_name(self):
+        d = tempfile.mkdtemp(); nd = os.path.join(d, "nd.json"); calls = []
+        json.dump({"devs": {"aa:bb:cc:00:00:01": {"host": "H7c_X_EZVIZ"}, "aa:bb:cc:00:00:02": {"host": "Cam2"}}}, open(nd, "w"))
+        with mock.patch.object(agent, "NETDEV", nd), mock.patch.object(agent, "dev_names", lambda: {}), mock.patch.object(agent, "diag", lambda *a: None), \
+             mock.patch.object(agent.time, "sleep", lambda s: None), mock.patch.object(agent, "_blocks", lambda: []), \
+             mock.patch.object(agent, "block_name", lambda *a, **k: calls.append((a, k)) or "ok"):
+            agent.carcam_cloud_off_once()
+        self.assertEqual(calls[0][0][0], "aa:bb:cc:00:00:01"); self.assertEqual(calls[0][0][2], "aliyuncs.com")
+        self.assertNotIn("scope", calls[0][1])   # that camera only, never the house
+        calls.clear()
+        with mock.patch.object(agent, "NETDEV", nd), mock.patch.object(agent, "dev_names", lambda: {"aa:bb:cc:00:00:01": "Car Cam"}), \
+             mock.patch.object(agent, "diag", lambda *a: None), mock.patch.object(agent.time, "sleep", lambda s: None), \
+             mock.patch.object(agent, "_blocks", lambda: [{"mac": "aa:bb:cc:00:00:01", "label": "aliyuncs.com", "state": "on"}]), \
+             mock.patch.object(agent, "block_name", lambda *a, **k: calls.append(a) or "ok"):
+            agent.carcam_cloud_off_once()
+        self.assertEqual(calls, [])   # there already: not again
+
+
 class LagRetriesBackOff(unittest.TestCase):
     """Dec 22 Cam2's lag couldn't be measured and was tried every 10 min all night (a minute of its recording read off
     the HDDs each time): a failing camera is tried again in 10, 20, 40 ... min, up to the usual 3 h."""
@@ -2902,6 +2922,17 @@ class PhotosScreensaver(Base):
             self._scan("")
         self.assertEqual(len(agent._photos_list_json()["photos"]), 2)
 
+    def test_a_nas_restart_doesnt_blank_the_album(self):
+        # Dec 26 23:18: two NAS restarts in 6 min, each a minute with no album, and the TV said «مش قادر أوصل»
+        src = open(agent.__file__, encoding="utf-8").read()
+        self.assertIn("\n_photos_manifest_load()   #", src)                 # the kept list is served from the start
+        self.assertIn('_heif = {"ok": os.path.exists("/data/heif/py/.ok")', src)   # HEIC not dropped by the first scan
+        d = os.path.join(os.path.dirname(__file__), "..", "..", "tv", "app", "src", "main", "java", "com", "claudecall", "tv")
+        show = open(os.path.join(d, "PhotoShow.java"), encoding="utf-8").read()
+        self.assertIn("QUIET_FAIL_MS = 90000", show)                           # the line only after 90 s of failing
+        self.assertIn("if (now - failSince < QUIET_FAIL_MS) return;", show)
+        self.assertIn("failSince = 0; msgT.setVisibility(View.GONE)", show)
+
     def test_heic_photos_come_once_the_reader_is_there(self):
         # Dec 25: 24 folders were only iPhone HEIC; ffmpeg here can't read them, pillow-heif (in a child python) does
         agent._heif.update(ok=False)
@@ -3449,6 +3480,42 @@ class RentedServersSaidPlainly(unittest.TestCase):
                 except OSError: pass
             got = json.load(open(p))
         self.assertEqual(got["مش معروف (NET-151)"], "Legend Next (سيرفر مأجر)"); self.assertEqual(got["x"], "YouTube")
+
+
+class PhoneWhereIsAWord(unittest.TestCase):
+    """Dec 26: the phone sends where it is, the house answers only the word (home / work / shop / out) from the one shared copy"""
+    P = {"home": {"p": "30.000000,31.000000"}, "work": {"p": "30.050000,31.050000"}, "shop": {"p": "30.001500,31.000000"}}
+    def w(self, la, lo, acc=20):
+        with mock.patch.object(agent.farida_car, "places", return_value=self.P): return agent.phone_where({"la": la, "lo": lo, "acc": acc})
+    def test_words(self):
+        self.assertEqual(self.w(30.0003, 31.0002)["where"], "home")
+        self.assertEqual(self.w(30.0501, 31.0499)["where"], "work")
+        self.assertEqual(self.w(30.0015, 31.0)["where"], "shop")          # nearer the shop than home: the shop
+        self.assertEqual(self.w(30.2, 31.2)["where"], "out")
+    def test_nothing_of_the_place_comes_back(self):
+        r = self.w(30.0003, 31.0002)
+        self.assertNotIn("30.", json.dumps(r)); self.assertEqual(set(r), {"where", "known"})
+    def test_vague_or_bad(self):
+        self.assertEqual(self.w(30.0, 31.0, acc=2000)["where"], "")
+        self.assertEqual(agent.phone_where({"la": "x"})["where"], "")
+        with mock.patch.object(agent.farida_car, "places", return_value={}): self.assertEqual(agent.phone_where({"la": 30, "lo": 31, "acc": 5})["where"], "out")
+
+
+class PhonePlaceGo(unittest.TestCase):
+    """Dec 26: one place for the call's map, only from the home Wi-Fi / Tailscale, kept in the house's outbox (never ntfy)"""
+    def run_(self, place, **m):
+        kept = []
+        msg = {"id": "c-dev-1", "command": json.dumps({"op": "farida_place_go", "place": place}), "_lan": True, "_door": "in", **m}
+        with mock.patch.object(agent.farida_car, "places", return_value={"home": {"p": "30.000000,31.000000"}}), \
+             mock.patch.object(agent.ntfy, "keep", side_effect=lambda s, p: kept.append(p)), mock.patch.object(agent.ntfy, "publish") as pub:
+            agent.devices(msg)
+        self.assertFalse(pub.called); return kept[-1]
+    def test_place(self):
+        self.assertEqual(self.run_("home")["p"], "30.000000,31.000000")
+        self.assertEqual(self.run_("work"), {"id": "c-dev-1", "kind": "devices", "p": "", "why": "not known"})
+    def test_refused(self):
+        for m in ({"_lan": False}, {"_door": "out"}, {"_farida": True}): self.assertEqual(self.run_("home", **m)["p"], "")
+        self.assertEqual(self.run_("../x")["p"], "")
 
 
 class CertificateNames(unittest.TestCase):

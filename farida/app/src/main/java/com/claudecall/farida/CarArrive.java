@@ -8,7 +8,7 @@ import android.os.Looper;
 /**
  * He arrives somewhere: the house shows it (he said Dec 26: «لما اوصل لاي مكان يتفتح خريطه علي ال TV و ال Tablet فيها Pin بصورتي و فريده
  * تتكلم تقولهم مثلا بابا فالبيت او بابا فالشغل او بابا بيشتري الطلبات»). Every 30 s she looks at the box's place: after a drive of 1 km or
- * more, standing within 80 m for 2 minutes is an arrival, sent once: home / work (kept on the box by «هنا البيت» / «هنا الشغل») or the
+ * more, standing within 80 m for 2 minutes is an arrival, sent once: home / work / his shop (his places, build 136) or the
  * place's own name from Android's Geocoder. The house keeps it in RAM only (farida_car.msg_in, kind "arrive"); never logged here.
  */
 final class CarArrive {
@@ -34,9 +34,11 @@ final class CarArrive {
     }
 
     static String kindOf(Context c, Location l) {
-        double[] h = CarPlace.home(c), w = CarPlace.work(c); float[] d = new float[1];
-        if (h != null) { Location.distanceBetween(l.getLatitude(), l.getLongitude(), h[0], h[1], d); if (d[0] < 200) return "home"; }
-        if (w != null) { Location.distanceBetween(l.getLatitude(), l.getLongitude(), w[0], w[1], d); if (d[0] < 250) return "work"; }
+        float[] d = new float[1];
+        for (String k : new String[]{"home", "work", "shop"}) {   // (his places of build 136: from the house's settings or «هنا …» in the car)
+            double[] p = CarPlace.at(c, k); if (p == null) continue;
+            Location.distanceBetween(l.getLatitude(), l.getLongitude(), p[0], p[1], d); if (d[0] < ("home".equals(k) ? 200 : 250)) return k;
+        }
         return "other";
     }
 

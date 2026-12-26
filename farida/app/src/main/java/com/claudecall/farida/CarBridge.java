@@ -21,9 +21,10 @@ final class CarBridge {
             String d = a.optString("do"), why;
             CarPlace.tick(c);
             switch (d) {
-                case "home_here": why = CarPlace.here(c); break;
-                case "work_here": why = CarPlace.workHere(c); break;
+                case "home_here": why = CarPlace.here(c, a.optString("place")); break;
+                case "places": return r.put("ok", CarPlace.his(c, a.optJSONObject("places"))).toString();   // (from the house's settings: never in the log)
                 case "home": { double[] h = CarPlace.home(c); why = h == null ? CarHands.navigate(c, Double.NaN, 0, "Home") : CarHands.navigate(c, h[0], h[1], null); break; }
+                case "work": case "shop": { double[] h = CarPlace.at(c, d); why = h == null ? "place not known yet" : CarHands.navigate(c, h[0], h[1], null); break; }
                 case "go": why = CarHands.navigate(c, Double.NaN, 0, a.optString("to")); break;
                 case "map": why = CarHands.open(c, CarHands.MAPS); break;
                 case "settings": try { c.startActivity(new android.content.Intent(c, CarSettings.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); why = null; } catch (Exception e) { why = "didn't open"; } break;

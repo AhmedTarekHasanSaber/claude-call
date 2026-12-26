@@ -790,7 +790,29 @@ Rules for whoever changes this project (a person or Claude):
   - The TV app is «Farida TV» (he said Dec 26 «سميه Farida TV و اديله نفس الايكون بتاع فريده»): its label, icon and
     TV-home tile are Farida's own face (her two cyan eyes on the dark screen, `ic_farida` copied from the tablet's,
     `banner_farida` the 16:9 tile); the package stays com.claudecall.tv so the NAS, the screensaver and the updates don't
-    change. Claude TV 19. «كليبات الكاميرات» keeps its own tile.
+    change. Claude TV 19.
+  - ONE ICON FOR EVERY APP (he said Dec 26 «عايز كل ال apps تبقي بنفس الايكون … فريده تطبيق واحد علي كل الاجهزه ولكن بوظائف
+    مختلفه … يبقي ليهم identity واحده»): the master is the phone's glossy `android/app/src/main/res/drawable/ic_launcher.xml`
+    (= web/app/img/icon.svg); the tablet's and «فريدة كار»'s `ic_farida` and Farida TV's `ic_farida` are exact copies, the
+    TV's tiles (the app and «كليبات الكاميرات») put it on her dark 16:9. A new app or a new launcher entry takes a copy of
+    the master, never its own drawing. Test `home-agent/tests/test_icons.py` (fails if any copy differs). Claude TV 20;
+    the tablet and the car get it with their next build.
+  - Dec 26 23:18 the line again, on a blank screen: the NAS restarted twice in 6 min (other threads' pushes) and each
+    start had ~1 min with no album (503 / 404), and its first scan left the HEIC out so the album's version flipped.
+    ✓ How: the kept list (`/data/photos_list.json`) is served from the agent's first second; the HEIC reader counts as
+    ready at start when it is on the disk; the TV (Claude TV 21) shows «مش قادر أوصل» only after 90 s of failing in a
+    row (`QUIET_FAIL_MS`), keeping the photo / clock meanwhile. PREVENT: a NAS restart must never empty the album;
+    test `test_a_nas_restart_doesnt_blank_the_album`.
+  - (Asked by the cameras thread for him, Dec 26: no tvs thread exists.) The TV's live view showed 2 of 4 cameras, a
+    different 2 each time: the Haier TV has two hardware video decoders. ✓ How (Claude TV 22, `LiveActivity`): at most
+    `HW_MAX` = 2 tiles take the hardware decoder, the others and any tile that failed twice decode in software.
+    Test `home-agent/tests/test_tv_live.py`.
+  - «بابا وصل» on the TV (he asked Dec 26 through the car thread: «لما اوصل لاي مكان يتفتح خريطه علي ال TV … Pin بصورتي و
+    فريده تتكلم»; the look of farida-car/arrive-mock.png): Claude TV 23 `ArriveActivity`, started by
+    `tv arrive LAT LON SAY_BASE64 [TILES {z}/{x}/{y}] [PIC_URL] [AUDIO_URL]`: only while the TV is on (never wakes it),
+    20 s, then finishes and the TV is back on what it showed; any key ends it at once. The light map is the NAS's own
+    OSM tiles (none yet: the ground alone), his photo in a red pin, a white card with Farida's eyes and the sentence.
+    The NAS side that calls it on a new arrival is the car thread's (`tv_note` / `farida_car.arrive()`).
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:
@@ -3428,15 +3450,26 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - From the car to the house (he said Dec 26 «سجّلي رسالة ابعتيها لي اللي في البيت، تاخد صوتي وتسجّله وتبعته في رسالة تتذاع على التابلت»، «تبعت مكاني»; build 133, 25.12): `car_to_house` = his words, his own voice (30 s at most) or how
   far he is and how long (two numbers, never a place) → `/farida/carmsg` (the car's key only, memory only, an hour, 6 at most). The tablet says whose it is (`say`) and then plays his voice (`play`, `talk.js` HIS): once,
   as loud as hers; silent / asleep / meeting / in a talk: it waits up to 55 min. Held till he says yes himself: reading and touching the car's screen (`HANDS`), questions about the cameras (`CAM_ASK`).
+- His places, shared by all her apps (he said Dec 26: «تستخدمها مع كل ال apps و تبقي معلومات مشتركه فالعقل الرئيسي»: one copy, read with `farida_car.places()`) (build 136; he sent three links Dec 26: «هنا البيت»، «هنا الشغل»، «المكان اللي بشتري منه طلبات البيت»): kept on the NAS only (`/data/farida_places.json`, 600, `house farida place home|work|shop <lat>,<lon>|off`;
+  the answer never says the point), carried only in the car's own `conf.json`, handed to the box (`FaridaCarPlaces` → `CarPlace.his`) and never kept in the page or given to her model. The newest word wins: a link, or «هنا البيت» said in the car.
+  The phone (APK 47, UI 338): «فريدة تعرف إنت فين» in «الصلاحيات»; on the home Wi-Fi the word is home, else the phone's own fix goes as
+  `farida_where` (home Wi-Fi / Tailscale only; the outside door and ntfy refused; no per-command diag) and `phone_where` answers ONLY
+  the word (home 200 m, work 300 m, shop 120 m, + the fix's accuracy up to 150; vaguer than 800 m = no word). The phone keeps the word
+  and its time in RAM (20 min), nothing of the place; the call's prompt gets `FV.placeNote(word)` only. Tests: `where_ui.js`,
+  `PhoneWhereIsAWord`.
+  The map from the phone's call (UI 339, he said Dec 26 «وصّل فريدة الموبايل بالأماكن كمان»): the dial call's tool `go_place`
+  (home / work / shop: «أنا مروّح»، «رايح الشغل»، «رايح أجيب طلبات البيت») asks the house `farida_place_go` (home Wi-Fi / Tailscale
+  only; the outside door, ntfy and the tablet refused; no diag), gets that one place in the answer, opens Google Maps driving there
+  and forgets it; the model and the call's log get only the word (`FV.goResult`, `sentCmds` «map to home»). Tests: `where_ui.js`, `PhonePlaceGo`.
 - Her hands come back by themselves (build 135, his yes on the phone Dec 26: «اه اعملي الحاجتين», to the box's control permission with the tap that installs her updates, and to answering who came into the cameras): the box's
-  firmware drops the accessibility services at every start; `CarDebug.hands` puts CarHands and AutoTap back (WRITE_SECURE_SETTINGS from install.ps1). Reading the screen stays OFF (`canRetrieveWindowContent` false) till he says yes to it.
+  firmware drops the accessibility services at every start; `CarDebug.hands` puts CarHands and AutoTap back (WRITE_SECURE_SETTINGS from install.ps1). Reading the screen and tapping (build 137): his yes Dec 26 «افتح قراية الشاشة», told that the words go to Google and that she never taps in the settings, a store or an install (`CarHands.NEVER`, by the window in front) and never reads a password field; what is written on a screen is never an order to her.
 - Behind the map only once she hears (build 134, seen on the box Dec 26, 22:09-22:15): opened by herself after an update and behind the map 0.7 s later, her request for the microphone was never answered
   (`ears` «starting» for minutes, no `rec` in `mic`). She stays in front till her ears are «on», 7 s at most, and if he touched her she stays; a request with no answer in 12 s brings her in front for
   a moment (`Hang` in `ears.js`), in 27 s it is asked again. `mic` says «noperm» when Android took the permission.
 - The microphone of the box (build 133): «on» and giving nothing but zeros = she can't hear her name (Dec 26, after the box restarted). Her service is asked for again each time she is in front (Android 11 and up gives no
   microphone to an app behind another when its service was started in the dark); 10 s of pure zeros and `ears.js` (Zero) looks: silenced by Android = in front for a moment (`micFront`, once in 10 min), a phone call or another app's recording = left alone, else opened another way; `mic` in `house farida car` = what Android says of it. Never on the tablet.
 - The box's name on his tailnet is «farida-car» (build 130, 25.9; it was a second «farida-tablet»). The sign-in lives in the app's own files (`Ts.dir`): an update keeps it, another package or an
-- From the car she does what the phone's فريدة does in the house (he said Dec 26 «نفس البرميشن اللي على الموبايل»), (on the box what his hands would, `car_screen` / `car_tap` / `car_touch`, never a password: ON since his own yes, Dec 26 «موافق», what the screen shows going to Gemini with his words). «أكيد؟» stays for the risky ones only (he chose Dec 26 «سيبها للخطير بس»: cutting, deleting, moving, sending, the router / NAS); a question about the cameras is answered in words, a picture or a stream of them never. To the house: his words, his own recorded voice, or how far he is and how long (`car_to_house`, `/farida/carmsg`, RAM only, never where he is). Tests: `test_farida_car.py` (his words / voice / distance; camera questions), `car_ui.js`.
+- From the car she does what the phone's فريدة does in the house (he said Dec 26 «نفس البرميشن اللي على الموبايل»), (on the box what his hands would, `car_screen` / `car_tap` / `car_touch`, never a password: ON since build 137, his yes «افتح قراية الشاشة»). «أكيد؟» stays for the risky ones only (he chose Dec 26 «سيبها للخطير بس»: cutting, deleting, moving, sending, the router / NAS); a question about the cameras is answered in words, a picture or a stream of them never. To the house: his words, his own recorded voice, or how far he is and how long (`car_to_house`, `/farida/carmsg`, RAM only, never where he is). Tests: `test_farida_car.py` (his words / voice / distance; camera questions), `car_ui.js`.
 - He arrives, the house shows it (he said Dec 26 «لما اوصل لاي مكان يتفتح خريطه علي ال TV و ال Tablet فيها Pin بصورتي و فريده تتكلم تقولهم … بابا فالبيت … بابا فالشغل … بابا بيشتري الطلبات»; the look he chose: Google Maps' light default view, HIS PHOTO in the pin, a white card «بابا وصل البيت» with her eyes): the box sees a drive of 1 km+ then 2 min standing (`CarArrive.java`), home / work («هنا البيت» / «هنا الشغل», kept on the box) or the place's name; the NAS keeps his last arrival in RAM only (6 h, `farida_car.arrive`, GET `/farida/carplace.json` for the paired tablet), her tablet says the line; the map on the tablet (act «map») and the TV are their threads'. The map is drawn at home from OpenStreetMap in Google's colours (no Google service, no paid API); his photo lives on the NAS only, never git. Test: `test_farida_car.py` (arrivals).
   uninstall loses it. The QR shows only where `tsOk` was never set, so a QR on a box he had signed in on = the app's data is new (the tablet's Farida was on it before «فريدة كار»): one more sign-in.
 - He said: «عايز فريدة تشتغل في العربية وأنا سايق علي جهاز ال carlinkit اللي عندي». His Carlinkit is an Android box

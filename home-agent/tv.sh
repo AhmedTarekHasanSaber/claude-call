@@ -192,6 +192,10 @@ case "$cmd" in
   live) connect || exit 1   # tv live <base64 of the camera list>: Claude TV shows them straight from the cameras
     awake || key KEYCODE_WAKEUP
     a shell am start -n com.claudecall.tv/.LiveActivity --es cams "$1" >/dev/null 2>&1 && echo "Claude TV: live" ;;
+  arrive) connect || exit 1   # tv arrive LAT LON SAY_BASE64 [TILES_TEMPLATE] [PIC_URL] [AUDIO_URL]: «بابا وصل…» for 20 s, only while the TV is on (never wakes it)
+    awake || { echo "TV off: not shown"; exit 0; }
+    a shell am start -n com.claudecall.tv/.ArriveActivity --ed lat "$1" --ed lon "$2" --es say64 "$3" \
+      --es tiles "'${4:-}'" --es pic "'${5:-}'" --es audio "'${6:-}'" --ei secs 20 >/dev/null 2>&1 && echo "arrive shown" ;;
   appver) connect || exit 1   # the installed versionCode of a package (empty = not installed)
     a shell dumpsys package "$1" 2>/dev/null | tr -d '\r' | grep -m1 -o 'versionCode=[0-9]*' | cut -d= -f2 ;;
   install) connect || exit 1; a install -r "$1" 2>&1 | tr -d '\r' | tail -2 ;;
