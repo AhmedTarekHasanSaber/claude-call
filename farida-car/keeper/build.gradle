@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+
+// The car box's debugging keeper (he asked Dec 26: «يفتح ال usb & wireless debug automatic»). The Carlinkit TBox
+// Ambient's firmware turns USB and Wireless debugging off at every boot and the box has no screen of its own away from
+// the car, so this little app turns both back on at boot, when opened, and whenever something turns them off.
+// It needs WRITE_SECURE_SETTINGS, granted once over adb:  adb shell pm grant com.claudecall.faridacar android.permission.WRITE_SECURE_SETTINGS
+// Built: gradle -p farida-car assembleRelease -PversionCode=N
+def vc = (project.findProperty('versionCode') ?: '1') as Integer
+def ks = System.getenv('CC_KEYSTORE')
+
+android {
+    namespace 'com.claudecall.faridacar'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.claudecall.faridacar'
+        minSdk 26
+        targetSdk 28   // a boot receiver may start its service with no foreground rules of 34
+        versionCode vc
+        versionName "1.${vc}"
+    }
+    signingConfigs {
+        release {
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('CC_KEYSTORE_PASS')
+                keyAlias 'claudecall'
+                keyPassword System.getenv('CC_KEYSTORE_PASS')
+            }
+        }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig ks ? signingConfigs.release : signingConfigs.debug } }
+    lint { checkReleaseBuilds false; abortOnError false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

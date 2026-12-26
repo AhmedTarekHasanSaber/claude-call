@@ -1,0 +1,5 @@
+build/
+keeper/build/
+.gradle/
+local.properties
+demo/*.png

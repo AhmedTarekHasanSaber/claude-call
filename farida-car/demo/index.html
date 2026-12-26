@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=800,height=480">
+<title>Farida Car · demo</title>
+<style>
+  /* The car's screen: 800x480, landscape, seen at a glance while driving. Big, calm, few things; colours mean something
+     (green fine, amber above the usual, red needs him, always with words). No games, no photos, no cameras here. */
+  html, body { margin: 0; width: 800px; height: 480px; background: #000; color: #e8f4f2; overflow: hidden;
+    font-family: "Noto Sans Arabic", "Segoe UI", sans-serif; }
+  #faceBox { position: absolute; inset: 44px 0 96px 0; }
+  #face { width: 100%; height: 100%; display: block; }
+  .bar { position: absolute; top: 0; left: 0; right: 0; height: 44px; display: flex; align-items: center;
+    justify-content: space-between; padding: 0 18px; font-size: 20px; color: #9fb8b4; }
+  .bar .r { display: flex; gap: 14px; align-items: center; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-inline-start: 6px; }
+  .ok { background: #3ccf7a; } .warn { background: #f0b43c; } .bad { background: #f2443a; }
+  .say { position: absolute; left: 110px; right: 110px; bottom: 18px; height: 70px; display: flex; align-items: center;
+    justify-content: center; text-align: center; font-size: 30px; line-height: 1.25; color: #fff; }
+  .say.dim { color: #7f9a96; font-size: 24px; }
+  .mic { position: absolute; bottom: 14px; right: 18px; width: 78px; height: 78px; border-radius: 50%;
+    background: #12302c; border: 2px solid #3cf2e6; display: grid; place-items: center; }
+  .mic svg { width: 40px; height: 40px; fill: #3cf2e6; }
+  .mic.on { background: #2a1450; border-color: #b25cff; } .mic.on svg { fill: #b25cff; }
+  .card { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); padding: 10px 22px; border-radius: 16px;
+    font-size: 24px; display: flex; gap: 10px; align-items: center; }
+  .card.door { background: #3a2a08; color: #ffd27a; border: 1px solid #f0b43c; }
+  .card.done { background: #0b2e1c; color: #8ff0b4; border: 1px solid #3ccf7a; }
+  .card.ask { background: #331010; color: #ffb0a8; border: 1px solid #f2443a; }
+</style></head>
+<body>
+<div class="bar">
+  <span id="clock">10:24</span>
+  <span class="r"><span>البيت<span id="nas" class="dot ok"></span></span><span>النت<span id="net" class="dot ok"></span></span><span style="font-size:16px">car 1</span></span>
+</div>
+<div id="faceBox"><canvas id="face"></canvas></div>
+<div id="card"></div>
+<div class="say dim" id="say">قول «فريدة»</div>
+<div class="mic" id="mic"><svg viewBox="0 0 256 256"><path d="M80,128V64a48,48,0,0,1,96,0v64a48,48,0,0,1-96,0Zm128,0a8,8,0,0,0-16,0,64,64,0,0,1-128,0,8,8,0,0,0-16,0,80.11,80.11,0,0,0,72,79.6V232a8,8,0,0,0,16,0V207.6A80.11,80.11,0,0,0,208,128Z"/></svg></div>
+<script>window.FaridaDiag = window.FaridaDiag || { need() {}, err() {} };</script>
+<script src="../../farida/app/src/main/assets/face.js"></script>
+<script>
+  // The demo's scenes, picked by ?s=… (the screenshots for him); the real thing comes from her app's car profile.
+  const S = new URLSearchParams(location.search).get("s") || "idle";
+  const $ = id => document.getElementById(id);
+  const card = (cls, txt) => { $("card").innerHTML = `<div class="card ${cls}">${txt}</div>`; };
+  const say = (t, dim) => { $("say").textContent = t; $("say").className = "say" + (dim ? " dim" : ""); };
+  const F = window.Face;
+  if (S === "listen") { F.mode && F.mode("attentive"); $("mic").classList.add("on"); say("سامعاك…", true); }
+  if (S === "think") { F.mode && F.mode("thinking"); say("النور في الصالة…", true); }
+  if (S === "speak") { F.mode && F.mode("speaking"); setInterval(() => F.talk(.4 + Math.random() * .5), 90); say("قفلت نور الصالة ✓"); card("done", "نور الصالة · اتقفل"); }
+  if (S === "door") { F.set && F.set("surprised", 60000); say("فيه حد عند الباب، تحب أكلّمه؟"); card("door", "الباب · حد واقف"); }
+  if (S === "confirm") { F.mode && F.mode("attentive"); say("هقفل النت عن تابلت ليان ساعة، أكيد؟"); card("ask", "محتاجة «أكيد»"); }
+  if (S === "offline") { F.mode && F.mode("offline"); $("nas").className = "dot warn"; $("net").className = "dot bad"; say("مفيش نت دلوقتي، هرجع أول ما الإشارة ترجع"); }
+</script>
+</body></html>

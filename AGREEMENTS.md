@@ -3356,6 +3356,14 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - The box tells nothing of itself: `ro.product.model` «Bengal for arm64», maker QUALCOMM, device `bengal_515`, screen
   800x480 at 178 dpi, landscape; no camera of its own. So she knows she is the car's by the NAS (the key it paired as
   «car»), never by guessing the model.
+- The debugging keeper (he asked Dec 26 «يفتح ال usb & wireless debug automatic»): `farida-car/keeper`
+  (com.claudecall.faridacar, `dist/farida-car-keeper.apk`) turns USB and Wireless debugging back on at boot, when
+  opened and whenever they go off; it needs `adb shell pm grant com.claudecall.faridacar android.permission.WRITE_SECURE_SETTINGS`
+  once. Wireless debugging still lets in only a computer paired by its code (the Dynabook). Its job moves into her car
+  profile later.
+- The car's screen (demo `farida-car/demo/index.html?s=idle|listen|speak|door|confirm|offline`, her own face.js): the
+  eyes in the middle, one line of what she said in big letters under them, one big mic button, a small card for what
+  happened (green done, amber the door, red needs his «أكيد»), the house and the internet as two dots with words.
 - Away from home she reaches the NAS through Tailscale inside her (as on the tablet). Her pairing today is ONE tablet
   (TOFU in `/data/farida.json`): a second device needs its own key, asked for in the tablet thread.
 - No locations, home coordinates, names or plates in git or logs. No new sound without his OK.
