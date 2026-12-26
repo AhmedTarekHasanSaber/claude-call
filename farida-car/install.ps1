@@ -33,7 +33,16 @@ $devs = @(adb devices | Select-String "\sdevice$" | ForEach-Object { ($_ -split 
 $s = if ($Addr -and ($devs -contains $Addr)) { $Addr } elseif ($devs.Count -ge 1) { $devs[0] } else { "" }
 Say ([bool]$s) "the box: $s"
 if (-not $s) { Write-Host "Turn on Wireless debugging on the box and run again with its IP address & Port."; exit 1 }
-function A { & adb -s $s @args }
+# the hotspot drops wireless adb now and then (a big upload): reconnect and try again, up to 3 times
+function A {
+    for ($i = 0; $i -lt 3; $i++) {
+        $o = & adb -s $s @args 2>&1
+        if (-not ("$o" -match "device offline|not found|closed|protocol fault|no devices")) { return $o }
+        Write-Host "     (the box dropped off: connecting again)" -ForegroundColor Yellow
+        & adb disconnect $s 2>&1 | Out-Null; Start-Sleep 3; & adb connect $s 2>&1 | Out-Null; Start-Sleep 3
+    }
+    return $o
+}
 
 # 3. «فريدة كار» over the app already there (an update: what it was given stays)
 $r = "$(A install -r -g (Join-Path $dir 'farida-car.apk'))"; Say ($r -match "Success") "فريدة كار installed: $r"
@@ -63,7 +72,7 @@ Say ($now -match "AutoTap" -and $now -match "CarHands") "updates with no tap (Au
 A shell am start -n "$car/$cls.MainActivity" | Out-Null
 Start-Sleep 8
 $v = (A shell dumpsys package $car) | Select-String "versionCode=(\d+)" | Select-Object -First 1
-Say ([bool]$v) "فريدة كار runs: build $($v.Matches[0].Groups[1].Value)"
+Say ([bool]$v) "فريدة كار runs: build $(if ($v) { $v.Matches[0].Groups[1].Value })"
 $k = "$(A shell settings get global adb_wifi_enabled)".Trim()
 Say ($k -eq "1") "Wireless debugging on: $k"
 Say (-not ("$(A shell pm path $tablet)" -match "package:")) "one app on the box: $car"
