@@ -51,6 +51,15 @@ Rules for whoever changes this project (a person or Claude):
   portal or Farida; the face script and the event mark are filtered in the agent (`_off_cams`, `_drop_off_clips`). Older
   clips stay, and Surveillance Center keeps recording (the sheet says so). Any new reader of cameras.json honours `off`.
   Tests `CameraSwitch`, `camswitch_ui.js`.
+- **«شخص مش معروف» is named from his phone with a tap** (he asked Dec 26, through the cameras thread): an event's faces that
+  match nobody in Farida's one people list are kept in RAM only (128 bytes + a 96 px picture, 3 days, 40 at most;
+  `cam_strangers.py`, `cam_eyes.who_faces`, `_frame_crop`); «الكليبات» shows them as a purple «+ شخص مش معروف»
+  (`sids` in the clip list, `strangerView`); his tap shows the face (devices ops `cam_stranger`, `cam_stranger_name`
+  {sid, id | name}, `cam_stranger_forget`, the home Wi-Fi only) and never sends the event to the TV. A name he gives lends
+  that face to the person for the cameras (`/data/cam_named.json`, mode 600, written only on his tap; `with_named`); a new
+  name is made as a person with no face yet, like the album's; her list is never changed otherwise. Names and pictures never
+  in git, logs or ntfy. UGREEN Photos' «People» can't be read without the NAS password, so the album faces stand in for it
+  (the album page shows the named + the 40 biggest groups first, «اعرض الباقي»). Tests `AStrangerIsNamedWithATap`, `stranger_ui.js`.
 - **The event almost live, with its sound** (Dec 15 «الاحداث… بتتاخر… ٤ دقايق… خلي الحدث almost live… الصوت لسه
   واطي جدا»): the memory's ffmpeg studies the stream 6 s (`-analyzeduration 6000000`; at 1 s it missed the cameras'
   late audio, so every split screen made from memory was silent: «split screen sound» never showed), the round waits
@@ -334,6 +343,11 @@ Rules for whoever changes this project (a person or Claude):
   «المايك» lit while open (`now.mic`), a tap `mic_off` / `mic_on` (lit at once, held 4 s), and «افتحه» next to the `shut`
   problem in «المشاكل». «اسكتي» now has the mute icon. Lit buttons are blue (on), not amber (amber = above the usual).
   Test: `farida_ins_ui.js`.
+- ONE FARIDA ICON IN EVERY APP, FROM ic_farida (Dec 26, «غير صوره فريده اللي عالموبايل بنفس الايكون اللي عالتابلت. عايز اوحد ال icon ده فكل ال apps»):
+  the drawing is the tablet's `farida/app/src/main/res/drawable/ic_farida.xml` (dark screen, two cyan eyes); the phone's
+  launcher `android/.../drawable/ic_launcher.xml` is a copy of it (APK 45), the page icon `web/app/img/icon.svg` the same drawing,
+  and her picture inside the app (`FARIDA_ICON`: the nav tab, her hero card) the same shape in one colour (eyes cut out) so the state
+  colours still read. A new app or a new place for her picture takes it from ic_farida.
 - His voice from his phone's calls for Farida (Dec 25, «اتدرب على صوتي كتير لما بكلم فريدة … على التليفون انا الوحيد اللي بكلمك»):
   the phone keeps his own turns of a call (never while the voice talks), 1.5-5 s, 8 at most, in RAM only (`VoiceGift` in app.js);
   after the call, on the home Wi-Fi only, one signed `farida_voice_phone` {ulaw, talk, turn} after the other; the house makes them
@@ -769,6 +783,10 @@ Rules for whoever changes this project (a person or Claude):
     by name first, its volume root can't be listed by our user, the old Photos after); an empty scan never wipes the
     album (`/data/photos_list.json`). ✓ 01:18: 17615 photos from 160 folders, none left out, HEIC included.
     Tests `test_the_album_follows_him_to_memories`, `test_an_empty_scan_never_wipes_the_album`.
+  - The TV app is «Farida TV» (he said Dec 26 «سميه Farida TV و اديله نفس الايكون بتاع فريده»): its label, icon and
+    TV-home tile are Farida's own face (her two cyan eyes on the dark screen, `ic_farida` copied from the tablet's,
+    `banner_farida` the 16:9 tile); the package stays com.claudecall.tv so the NAS, the screensaver and the updates don't
+    change. Claude TV 19. «كليبات الكاميرات» keeps its own tile.
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:
@@ -2375,6 +2393,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
         touching it never keeps her eyes at full pace, least of all while she speaks; several touches during one look = one look, one answer): him → the cameras come from that one touch; not
         him → a short WRITTEN line («الكاميرات لصاحب البيت بس» / «لو إنت هو: بُصّ لي ثانية ودوس تاني»; one in four seconds at most), not a sound, nothing opens. The line is honest about why when she can't see
         at all: her eyes don't work, she has no face of his yet, the room is dark (then his phone is the way).
+      · BUILD 133 (he said Dec 26: «لما بدوس في فريدة تابلت على الزرار بتاع الكاميرات ما بتعرفش وشي، مع ان المفروض حتى لو مش عارفه وشي تبص على الكاميرا وتشوف دوت انا ولا لا، عشان لو بعد كده تعمل ديتكشن للكاميرا وتفتحها»):
+        a touch = she LOOKS, twelve seconds (`seek()`, it was 2.4), «بُصّ لي… بشوف ده إنت ولا لأ» on the screen, and the cameras open by themselves the moment she is sure of him (still .42: his daughters' best looks
+        come up to .46 now and then only with a middle that isn't his, so the line isn't lowered). Dark is no reason not to look: the screen's edges go white and light his face. Cause found: her picture was black
+        (light 0) after half an hour with the screen off, and a dark picture refused with no look at all: a picture older than 1.5 s says nothing now, a black one opens her camera again (`Senses.again`; by itself
+        too after 20 s of black in a lit room, once in ten minutes). Refused: the line says what she saw (nobody / somebody she isn't sure of / dark).
       · BY VOICE THE SAME («لازم وشي برضه»): «وريني الكاميرات» → her eyes take the same fresh look first (`talk.js` waits for `FaridaCamKey.fresh()`), then a plug guard: without the key the tool isn't done,
         and she is told to say so in one short kind sentence and never to say she opened them. At home and away.
       · THE DOOR ITSELF (`app.js` `fetchIn`): «cameras» on her screen comes only with the key or from his own phone (`his`), whoever asks; without `camkey.js` nothing opens (it fails closed). The stills'
@@ -2487,7 +2510,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       · WHAT IS ASKED is what she has learnt: the 28 Arabic letters, the 26 English capitals (never an English word), the numbers 1-20, the short words (his six among them: ملح، أب، أم، أخت، باب، نمل) and her own name, the first word she is shown. Longer words wait till every short one was read right, the small
         English letters till the capitals are known. A card shows the thing alone: no picture, nothing to count.
       · THE TEN. «يا فريدة نلعب حروف» (or «نلعب على النجمة», «حروف وكلمات») = the star's ten: five English letters and five Arabic ones (a letter, a word and a number at least), mixed, never three of a tongue running. Ten right one after another = the star: confetti on her face, and on the stars board when the
-        house takes it (`POST /farida/star`, five a day; refused, she says the star stays with her and why). ONE mistake = «النجمة طارت», she shows and says the right one once, and a new ten begins. A kind named alone («نلعب أرقام», «حروف إنجليزي بس») = ten of it for practice, no star. A ten is one child's (the one
+        house takes it (`POST /farida/star`, five a day; refused, she says the star stays with her and why). ONE mistake = «النجمة طارت», she shows and says the right one once, and a new ten begins (since build 133 she puts it right FIRST and twice: he said Dec 26 «لما [بنته] تلعب … و تغلط، غير ان هي هتعيد من الاول … المفروض فريدة تصلح لها الغلط وتقول لها ايه الصح»: «لأ مش دي! هقولك الصح! ده حرف الشين! كمان مرة عشان نفتكرها! ده حرف الشين!», then what became of the star; never «غلط»; `no()` in `game-read.js`, `read_test.js`). A kind named alone («نلعب أرقام», «حروف إنجليزي بس») = ten of it for practice, no star. A ten is one child's (the one
         her camera saw most while it was played).
       · THE LINES (one of each kind for each child, by the child's number, on the tablet only). Right: the card goes to the end of its line, and is not seen again before the others had their turn. Missed (a wrong answer or the time): she owes it three right answers running (`OWED`); it comes back among the first
         questions of the ten that begins, before anything new, its kind gets the free places of that ten, and it stays third in its line till they are paid.
@@ -3393,6 +3416,16 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   - Tests: `test_farida_car.py`, `car_ui.js`.
 - Her buttons on the car's screen (he asked in the car thread, Dec 26: «عايز يبقى في على الشاشه زرار … تيرن اوف للابلكيشن … زرار يعمل ميوت وزرار يقفل الميكروفون»; build 131, 25.10,
   `car-controls.js`, the car only): sound, mic, OFF on a second tap within 3 s; by voice `car_quiet`, `car_mic`, `car_off`. The sign-in QR is big and centred there («كبر لي مساحه الكيو ار كود»). Test: `car_ui.js`.
+- She hears her name in the car EVERY time (he said Dec 26: she answered once after the install and never again; he wants the answer almost at once; build 132, 25.11). Why: (1) `car.js` let only 8 bursts be
+  asked of the house, then 32 an hour, and the road's noise spent them in a minute: now 40 at once and 600 an hour, a voice right at her always (what it costs him in data is `ears.kb`); (2) half of «answer quickly» waits for a face seen lately, and the box
+  has no camera: in the car somebody is always there (`talk.js` DRIVER), so a line stays ready, at night too; (3) after an update, a fall or a start of the box nothing opened her when she had been behind
+  the map: now she opens and goes behind the map again at once (`Keep.carBack` / `behind`); (4) a dark screen put her to sleep: not in the car; (5) one cut of the hotspot left her without a voice for 1 to
+  10 min: she is back as soon as the net is. The radio can't open her for ever: 3 unanswered in 10 min and she rests. `house farida car` now shows her talk's numbers (`talk`) and what the house heard (`ears`).
+- From the car to the house (he said Dec 26 «سجّلي رسالة ابعتيها لي اللي في البيت، تاخد صوتي وتسجّله وتبعته في رسالة تتذاع على التابلت»، «تبعت مكاني»; build 133, 25.12): `car_to_house` = his words, his own voice (30 s at most) or how
+  far he is and how long (two numbers, never a place) → `/farida/carmsg` (the car's key only, memory only, an hour, 6 at most). The tablet says whose it is (`say`) and then plays his voice (`play`, `talk.js` HIS): once,
+  as loud as hers; silent / asleep / meeting / in a talk: it waits up to 55 min. Held till he says yes himself: reading and touching the car's screen (`HANDS`), questions about the cameras (`CAM_ASK`).
+- The microphone of the box (build 133): «on» and giving nothing but zeros = she can't hear her name (Dec 26, after the box restarted). Her service is asked for again each time she is in front (Android 11 and up gives no
+  microphone to an app behind another when its service was started in the dark); 10 s of pure zeros and `ears.js` (Zero) looks: silenced by Android = in front for a moment (`micFront`, once in 10 min), a phone call or another app's recording = left alone, else opened another way; `mic` in `house farida car` = what Android says of it. Never on the tablet.
 - The box's name on his tailnet is «farida-car» (build 130, 25.9; it was a second «farida-tablet»). The sign-in lives in the app's own files (`Ts.dir`): an update keeps it, another package or an
 - From the car she does what the phone's فريدة does in the house (he said Dec 26 «نفس البرميشن اللي على الموبايل»), and on the box what his hands would (`car_screen` / `car_tap` / `car_touch`, never a password). «أكيد؟» stays for the risky ones only (he chose Dec 26 «سيبها للخطير بس»: cutting, deleting, moving, sending, the router / NAS); a question about the cameras is answered in words, a picture or a stream of them never. To the house: his words, his own recorded voice, or how far he is and how long (`car_to_house`, `/farida/carmsg`, RAM only, never where he is). Tests: `test_farida_car.py` (his words / voice / distance; camera questions), `car_ui.js`.
   uninstall loses it. The QR shows only where `tsOk` was never set, so a QR on a box he had signed in on = the app's data is new (the tablet's Farida was on it before «فريدة كار»): one more sign-in.
@@ -3463,7 +3496,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - The app: home.json's `role: "car"` (now asked with her key) is kept by `Car.java`; from then the page gets only the parts in `Car.KEEP` (a new part is out of the
   car until its name is put there): eyes, ears, voice, 800x480, no buttons, the whole screen = one tap to call her, the box's own brightness (never forced to
   full: he drives at night), no camera asked for, no wallpaper, awake at night too. Her words: `carRules()` in `voice-tablet.js` (talk only, one short
-  sentence, never «بصّ» or «دوس», an order = «لسه ماقدرش من العربية»), tools `house_status` + `stay_quiet` only. Her name's checks over the SIM: 8 at once, 40 an hour.
+  sentence, never «بصّ» or «دوس», an order = «لسه ماقدرش من العربية»), tools `house_status` + `stay_quiet` only. Her name's checks over the SIM: 40 at once, 600 an hour (build 132; 8 and 40 before made her deaf in a minute).
   Tests: `farida/tests/car_ui.js`, `home-agent/tests/test_farida_car.py`. Not tried on the box itself yet (its mic, speakers and Android's call mode).
 - **Build 125 (25.4), her hands in the car** (his words of Dec 26: «لما اقولها انا مروح تفتح ال google maps»، سبوتيفاي، «كلّمي بابا ماما»; written by farida-car, reviewed and merged by farida-tablet): tools
   car_go / car_music / car_app / car_call beside my_face and house_status, in the car only. `CarHands` tells `Car.top`, so her name over the box's own home brings her face, over the map her voice alone.
@@ -3503,7 +3536,8 @@ He said (by voice): «عايزك تعملي لي board على التابلت ب�
   Her face seen (faces.js «seen», a known person whose name matches the board's name, ة/ه أ/ا alike): the board comes, she says the week's
   count and one small piece of advice (Talk with the reasons, else a fixed line with the tablet's voice), and her face is back after 22 s;
   at most once in 30 min, never at night, silent, in a meeting or a talk. Test: `farida/tests/board_ui.js`.
-- The week: it empties by itself Saturday 12 at night, Cairo (= Sunday 00:00, `week_start`); last week's counts stay (`last`).
+- The week: it empties by itself SATURDAY AT 8 IN THE EVENING, Cairo (Dec 26, he said «الساعه ٨ من كل يوم سبت النجوم و ال اكس يتمسحوا كلهم», 8 at night; before
+  it was Saturday 12 at night; `week_start`, `RESET_DAY` / `RESET_HOUR`); last week's counts stay (`last`).
 - His phone (tab «فريدة» → «لوحة النجوم», `web/app/app.js` `boardOpen`): the reason, then «نجمة» / «X»; his last reasons as chips; the
   week's list (newest first) with delete; the name on the board; «فضّي اللوحة دلوقتي». Test: `web/tests/board_ui.js`.
 - Privacy: the child's name and the reasons are only on the NAS, his phone and the tablet's memory (the tablet keeps ids only); never git,

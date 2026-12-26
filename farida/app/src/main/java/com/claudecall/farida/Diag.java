@@ -214,6 +214,7 @@ final class Diag {
             }
             d.put("on", MainActivity.interactive(a) ? 1 : 0);   // the screen: 0 = he turned it off (she sleeps for real)
             AudioManager am = (AudioManager) a.getSystemService(Context.AUDIO_SERVICE);   // how loud he keeps her: her voice goes out on the call's volume while her mic is open
+            if (Car.on(a)) d.put("mic", MainActivity.micNow(a));   // build 133: who holds the box's microphone, and whether Android gives her silence
             if (am != null) d.put("vol", "v" + am.getStreamVolume(AudioManager.STREAM_VOICE_CALL) + "/" + am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
                     + " m" + am.getStreamVolume(AudioManager.STREAM_MUSIC) + "/" + am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) + " mode" + am.getMode() + wifi(a));
             if (!Wifi.word.isEmpty()) d.put("wf", Wifi.word);

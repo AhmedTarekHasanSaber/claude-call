@@ -11,6 +11,7 @@ import base64, collections, glob, hashlib, json, os, random, re, shlex, shutil, 
 import ntfy, signing, mcp_server, router_scripts, tv_portal, tv_stream
 import cam_eyes   # Dec 22: the cameras' own person detector (cameras thread)
 import album_faces   # Dec 22: faces Farida learns from his album (cameras thread)
+import cam_strangers   # Dec 26: the faces nobody knows, named from his phone with a tap (cameras thread)
 import farida_name   # Dec 22: her own model for «فريدة», trained on his takes (farida-tablet)
 import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
 import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
@@ -998,7 +999,7 @@ def serve_clips(outside=False):
                 if p.startswith("/farida/"):   # «فريدة» on the tablet: her clock's weather, her cameras, her updates
                     return self._farida(p)
                 if p == "/board/v.json":   # Dec 25: the stars board for another phone's app (his wife's), its own key, never the house's secret (farida_board.py)
-                    return self._send(*_board_get(self.client_address[0], self.headers.get("X-Board-Key", "")))
+                    return self._send(*_board_get(self.client_address[0], self.headers.get("X-Board-Key", ""), self.headers.get("X-Board-V", "")))
                 if p in ("/f", "/f/", "/farida.apk"):   # her app for a browser on the tablet (the first install without a cable)
                     return self._farida("/farida/app.apk", name="Farida.apk")
                 if p == "/photos/list.json":   # the TV photo screensaver's album list (ids + folder captions)
@@ -1215,7 +1216,7 @@ def serve_clips(outside=False):
             if no: return self._send(*no)
             try: obj = json.loads(raw or b"{}")
             except ValueError: return self._send(400, {"error": "not json"})
-            car = farida_car.is_car(self.headers.get("X-Farida-Key", ""))
+            car = farida_car.is_car(self.headers.get("X-Farida-Key", "")); t_in = time.time()
             if car and p == "/farida/diag":
                 code, body, new = farida_car.diag_in(obj, _FDIAG_DEV, _fdiag_mask)
                 for m in new: diag("farida car: " + m)
@@ -1231,6 +1232,7 @@ def serve_clips(outside=False):
                                "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in,
                                "/farida/think": farida_think_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post, "/farida/heard": farida_heard_in, "/farida/selftest": self_test.took, "/farida/voice": farida_voice_in, "/farida/star": farida_star_in}[p](obj)
             except Exception as e: code, body = 500, {"error": str(e)[:200]}
+            if car and p == "/farida/hear": farida_car.heard(code, body, (time.time() - t_in) * 1000, int(self.headers.get("Content-Length") or 0))
             self._send(code, body)
         def do_PUT(self):   # her people's backup (PUT or POST /farida/people: whichever her page's bridge can send)
             if not outside and self.path.split("?")[0] == "/farida/people": return self._farida_post("/farida/people")
@@ -1269,7 +1271,7 @@ def serve_clips(outside=False):
                 try: obj = json.loads(self.rfile.read(n) or b"{}")
                 except ValueError: obj = None
                 if not isinstance(obj, dict): return self._send(400, {"error": "not json"})
-                return self._send(*_board_post(self.path.split("?")[0], self.client_address[0], self.headers.get("X-Board-Key", ""), obj))
+                return self._send(*_board_post(self.path.split("?")[0], self.client_address[0], self.headers.get("X-Board-Key", ""), obj, self.headers.get("X-Board-V", "")))
             if not self.path.startswith("/cc/in/"): return self._send(404, {"error": "no"})
             try:
                 n = int(self.headers.get("Content-Length") or 0)
@@ -3430,7 +3432,7 @@ def _live_colours():
     except Exception as e: cam_log("live colours: " + str(e)[:100])
 
 def _hi(u):   # alone on the screen = the camera's better stream (EZVIZ: …/ch1/main/… next to …/ch1/sub/…)
-    return u.replace("/ch1/sub/", "/ch1/main/") if "/ch1/sub/" in u else u
+    return re.sub(r"/(ch\d+)/sub/", r"/\1/main/", u)   # (any lens: the H7c's second is ch2)
 
 LIVE_TV_EXTRA = 1.8   # the TV shows a frame this long after the memory got it (Dec 15: 37 s on the TV vs 35.2 measured, 28 vs 26.0)
 
@@ -7118,7 +7120,12 @@ FACES_SEEN = {"t": 0.0, "v": {}}   # face clip -> (t0, t1, [ids], strangers), fr
 def clip_faces(n, fp, t0, t1, fr):
     ff = cam_eyes.look_faces(fr)
     if ff is None: return
-    ids, strangers = cam_eyes.who(ff, album_faces.with_album(_farida_people()))   # + the album's faces of the people he named there
+    # + the album's faces of the people he named there, and the camera faces he named on his phone (Dec 26)
+    ids, unk = cam_eyes.who_faces(ff, cam_strangers.with_named(album_faces.with_album(_farida_people())))
+    strangers = len(unk)
+    if unk:   # Dec 26: kept in RAM with a picture, so «شخص مش معروف» is named from his phone with a tap
+        try: cam_strangers.add(n, t0, t1, unk, lambda fi, b: _frame_crop(fr[fi], b) if 0 <= fi < len(fr) else "")
+        except Exception as e: cam_log(f"faces in {n}: the strangers' pictures: {type(e).__name__}")
     nf = sum(len(x or []) for x in ff)
     try:
         jp = fp[:-4] + ".json"; m = json.load(open(jp))
@@ -7129,6 +7136,32 @@ def clip_faces(n, fp, t0, t1, fr):
     except (OSError, ValueError): pass
     FACES_SEEN["v"][n] = (t0, t1, ids, strangers)
     cam_log(f"faces in {n}: {nf} seen, {len(ids)} known, {strangers} not known")   # never a name in a log
+
+def _frame_crop(raw, box):
+    """a 96 px picture of one face of an event's frame (its box in the frame, half again around it): base64 JPEG or "" """
+    try: x, y, w, h = [int(v) for v in box]
+    except (TypeError, ValueError): return ""
+    if w <= 0 or h <= 0 or not raw: return ""
+    side = int(max(w, h) * 1.5); cx, cy = x + w // 2, y + h // 2
+    vf = (f"crop='min({side},iw)':'min({side},ih)':'max(0,min(iw-{side},{cx - side // 2}))':'max(0,min(ih-{side},{cy - side // 2}))',scale=96:96")
+    r = subprocess.run(["nice", "-n", "15", "ffmpeg", "-v", "error", "-i", "pipe:0", "-vf", vf, "-frames:v", "1", "-q:v", "5",
+                        "-f", "image2pipe", "-c:v", "mjpeg", "-"], input=raw, capture_output=True, timeout=30)
+    b = base64.b64encode(r.stdout).decode() if r.returncode == 0 and r.stdout[:3] == b"\xff\xd8\xff" else ""
+    return b if 0 < len(b) <= cam_strangers.PIC_MAX else ""
+
+def stranger_op(op, req):
+    """his phone's «شخص مش معروف»: its picture, a name for it, or «مش مهم» → (what the phone shows, the result's words)"""
+    sid = str(req.get("sid") or "")
+    if op == "cam_stranger": return cam_strangers.get(sid), ""
+    if op == "cam_stranger_forget":
+        cam_strangers.forget(sid); FACES_SEEN["t"] = 0.0; _clipsl["key"] = None
+        return None, "✓ مش هسألك عنه تاني"
+    pid = str(req.get("id") or "")
+    if pid and not any(p.get("id") == pid for p in _farida_people()): raise ValueError("مش لاقياه في القايمة: حدّث القايمة وجرّب تاني")
+    if not pid and req.get("name"): pid = _album_person(req.get("name"))
+    cam_strangers.name(sid, pid); _clipsl["key"] = None
+    diag("camera faces: he named a face the cameras didn't know")   # never the name
+    return None, "✓ الكاميرات هتعرفه المرة الجاية"
 
 def _who_map():
     if time.time() - FACES_SEEN["t"] > 600:
@@ -8026,7 +8059,7 @@ def _clips_list(n=1000):   # every event kept (a week): 40 hid most of them (the
     within it are not listed again); a clip alone is an event of one camera."""
     try:
         fs = [f for f in os.listdir(CLIPS) if f.endswith(".mp4") and not f.startswith(("live", "tmp", ".", "rng-", "fix-"))]
-        key = (len(fs), max((os.path.getmtime(os.path.join(CLIPS, f)) for f in fs), default=0), _night["ver"], len(FACES_SEEN["v"]))
+        key = (len(fs), max((os.path.getmtime(os.path.join(CLIPS, f)) for f in fs), default=0), _night["ver"], len(FACES_SEEN["v"]), cam_strangers.count())
         if key == _clipsl["key"]: return _clipsl["v"]
         nm = _night_map()
         def meta(f):
@@ -8058,6 +8091,8 @@ def _clips_list(n=1000):   # every event kept (a week): 40 hid most of them (the
                 w, k = clip_who(x["t"], x["end"])
                 if w: o["who"] = w
                 if k: o["strangers"] = k
+                sids = cam_strangers.within(x["t"], x["end"]) if k else []
+                if sids: o["sids"] = sids[:3]   # Dec 26: «+» beside «شخص مش معروف» (the picture: the home Wi-Fi only)
             except Exception: pass
             out.append(o)
             if len(out) >= n: break
@@ -8573,6 +8608,81 @@ def surv_clean_once():
     try: open(SURV_CLEAN_DONE, "w", encoding="utf-8").write(time.strftime("%F %T\n") + out)
     except OSError: pass
     for l in [l for l in out.splitlines() if l.strip()][:8]: diag("surv-clean: " + l[:300])
+
+def cam4_probe_once():
+    """Dec 26: Surveillance Center says it can't reach the new EZVIZ H7c (Cam4, BW1885220) over RTSP: which ports answer
+    from the NAS and which stream path opens (the code from cam_codes.json, never logged). Once, its answer kept in RAM."""
+    time.sleep(150)
+    ip, code = "192.168.3.173", _cam_codes().get("BW1885220")
+    ports = []
+    for port in (80, 443, 554, 8000, 8554, 9010, 9020):
+        try:
+            with socket.create_connection((ip, port), timeout=3): ports.append(f"{port} open")
+        except OSError as e: ports.append(f"{port} {type(e).__name__}")
+    diag("cam4-probe: ports " + ", ".join(ports))
+    if not code: diag("cam4-probe: no code saved"); return
+    for path in ("h264/ch1/main/av_stream", "h264/ch1/sub/av_stream", "h264/ch2/main/av_stream", "ch1/main", "Streaming/Channels/101",
+                 "Streaming/Channels/201", "live/ch0", "onvif1"):
+        try:
+            r = subprocess.run(["ffprobe", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "6000000", "-show_entries",
+                                "stream=codec_name,width,height", "-of", "csv=p=0", f"rtsp://admin:{code}@{ip}:554/{path}"],
+                               capture_output=True, text=True, timeout=20)
+            out = (r.stdout.strip().replace("\n", " ") or r.stderr.strip().splitlines()[-1:] and r.stderr.strip().splitlines()[-1] or "?")
+        except Exception as e: out = type(e).__name__
+        diag(f"cam4-probe: /{path}: {out.replace(code, '***')[:160]}")
+
+def carcam_join_once():
+    """Dec 26: he added the EZVIZ H7c («Car Cam», 192.168.3.173) and asked to see it on Farida's tablet and the TV now: it
+    goes into cameras.json (no check command yet: no alarms) and the cameras' links (its small stream; alone on the screen
+    the big one, `_hi`), once. The hourly new-camera job still wires its events when it sees it in Surveillance Center."""
+    ip = "192.168.3.173"
+    code = _cam_codes().get("BW1885220")
+    if not code: diag("car cam: no code saved"); return
+    def opens(url):
+        try: return subprocess.run(["ffprobe", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "6000000", "-show_entries",
+                                    "stream=width", "-of", "csv=p=0", url], capture_output=True, text=True, timeout=15).stdout.strip() != ""
+        except Exception: return False
+    try:
+        d = json.load(open(CAM_FILE, encoding="utf-8"))
+        cams = d.setdefault("cameras", [])
+        u = json.load(open(RTSP_FILE, encoding="utf-8")) or {}
+        said = []
+        for name, ch in (("Car Cam", 1), ("Car Cam 2", 2)):   # Dec 26 he saw one tile: the H7c has two lenses (ch1, ch2)
+            if not any(c.get("name") == name for c in cams):
+                cams.append({"name": name, "label": name, "ip": ip, "serial": "BW1885220"} | ({"lens": ch} if ch > 1 else {}))
+            if name not in u:
+                sub = f"rtsp://admin:{code}@{ip}:554/h264/ch{ch}/sub/av_stream"
+                u[name] = sub if ch == 1 or opens(sub) else sub.replace("/sub/", "/main/")
+            said.append(f"{name} {'sub' if '/sub/' in u[name] else 'main'}")
+        with open(CAM_FILE + ".tmp", "w", encoding="utf-8") as f: json.dump(d, f, ensure_ascii=False, indent=1)
+        os.replace(CAM_FILE + ".tmp", CAM_FILE)
+        fd = os.open(RTSP_FILE + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f: json.dump(u, f)
+        os.replace(RTSP_FILE + ".tmp", RTSP_FILE)
+        diag(f"car cam: {', '.join(said)}; {len(cams)} cameras, {len(u)} links: the tablet and the TV show them")
+    except Exception as e: diag(f"car cam: {type(e).__name__}: {str(e)[:150]}")
+
+CARCAM_WIRE_DONE = "/data/carcam_wire.done"
+
+def carcam_wire_once():
+    """Dec 26: «Car Cam» / «Car Cam 2» (the H7c's two lenses, in Surveillance Center as «Car Cam», Channel1 / Channel2) are
+    in cameras.json and the links, but the range script answers «unknown camera Car Cam»: the NAS's Claude wires both names
+    into the range and face scripts, once (a failed run tries again at the next start)."""
+    time.sleep(420)
+    if os.path.exists(CARCAM_WIRE_DONE): return
+    result, sid = run_claude(
+        "صاحب البيت ضاف كاميرا EZVIZ CS-H7c بعدستين (192.168.3.173) في Surveillance Center باسم «Car Cam»، وفيها Channel1 (العدسة الواسعة WL) "
+        "وChannel2 (اللي بتلف PT)، والاتنين بيسجّلوا All-day في /volume1/Surveillance1 (فولدر dev_/cam_ جديد). "
+        f"عندنا اسمهم «Car Cam» (Channel1) و«Car Cam 2» (Channel2) وهما في {CAM_FILE} و{RTSP_FILE} خلاص، ماتغيرش أساميهم. "
+        f"المشكلة إن `sh {RANGE_SCRIPT} 'Car Cam' <start> <end> out.mp4` بيقول unknown camera Car Cam. "
+        f"اقرا {CAM_NOTES} و{RANGE_SCRIPT} و{FACE_SCRIPT}: 1) لاقي فولدرات تسجيل العدستين (ssh nas، قراية بس) وعرّف الاسمين في {RANGE_SCRIPT} "
+        f"زي Cam2 وCam3 بالظبط (لاحظ إن في الاسم مسافة: خلي السكربت يقبله). 2) خلي {FACE_SCRIPT} يطلّع أحداث الحركة/الوش بتاعتهم زي الباقيين لو بيطلّع بالاسم. "
+        "3) جرّب الـ range على آخر 2 دقيقة لكل اسم واتأكد إن الملف اتعمل. ماتغيرش إعدادات Surveillance Center ولا التسجيل، وماتلمسش Cam1/Cam2/Cam3. "
+        f"4) ضيف اللي عملته في {CAM_NOTES}. في الآخر سطر واحد: اشتغل للاسمين ولا ناقص إيه.", mode="command")
+    cam_log("car cam wiring: " + result[:300]); diag("car cam wiring: " + result[:300])
+    if re.search(r"اشتغل|نجح|works|ok", result or "", re.I):
+        try: open(CARCAM_WIRE_DONE, "w").write(time.strftime("%F %T"))
+        except OSError: pass
 
 def people_probe_once():
     """One read-only look for UGREEN Photos' people index (schema and counts only, see PEOPLE_PROBE)."""
@@ -9121,7 +9231,7 @@ def _farida_hb_view():
 # does it once and acks the seq on her next report.
 FARIDA_DIAG_MAX = 8 * 1024
 _FDIAG_DEV = ("v", "wv", "wvpkg", "sdk", "rel", "model", "net", "bat", "chg", "owner", "home", "lux", "ready", "up", "ts",
-              "scr", "bright", "page", "upd", "via", "mob", "all", "on", "vol", "mem", "wf", "apps", "dsk", "meet")   # meet: «on.12m.p24.u22» = in a meeting . minutes . pieces . written down here (.loud = the tablet isn't really mute), «off.3» = still to come home; apps: farida_apps.told; dsk: GB free / in all; wf: the Wi-Fi's switch, how often she opened it again (Wifi.java); on: the screen (0 = he turned it off: she sleeps for real); mem: MB free / in all (Dec 23: what closed her)
+              "scr", "bright", "page", "upd", "via", "mob", "all", "on", "vol", "mem", "wf", "apps", "dsk", "meet", "mic")   # mic: the car's microphone as Android tells it (build 133); meet: «on.12m.p24.u22» = in a meeting . minutes . pieces . written down here (.loud = the tablet isn't really mute), «off.3» = still to come home; apps: farida_apps.told; dsk: GB free / in all; wf: the Wi-Fi's switch, how often she opened it again (Wifi.java); on: the screen (0 = he turned it off: she sleeps for real); mem: MB free / in all (Dec 23: what closed her)
 _fdiag = {"t": 0.0, "lines": collections.deque(maxlen=30), "seen": {}, "said": collections.deque(maxlen=12), "dev": {},
           "ctl": {"seq": int(time.time()), "cmd": "", "t": 0.0, "ack": 0, "ack_t": 0.0}, "lock": threading.Lock()}
 # (the count starts from the clock, so a NAS restart never reuses a number she already did)
@@ -9206,7 +9316,7 @@ FARIDA_TUNE = {"idle_s": (8, 60, 15), "minutes": (30, 240, 90), "barge": ("soft"
                "sky": True, "spot": True, "greet": True, "listen": True,   # 24.28: Whisper on her tablet writes down what's said around her
                "nudge": True, "touch": True, "dance": True, "mirror": True, "sounds": ("off", "soft", "normal", "loud"),   # sounds (Dec 24): her sound effects with her moves and the drawings that live
                "namem": False}   # Dec 22: wake on her own name model (his switch, off until its shadow numbers are good)   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
-FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game", "selftest", "mic_on", "mic_off", "app", "meet_on", "meet_off")   # cycle 28: game = hide | count | rps on her screen
+FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game", "selftest", "mic_on", "mic_off", "app", "meet_on", "meet_off", "play")   # play = his voice from the car, by its id (build 133); cycle 28: game = hide | count | rps on her screen
 _fact = {"q": collections.deque(maxlen=20), "id": int(time.time()), "done": 0, "lock": threading.Lock()}   # (numbers go on from the clock: she keeps the last one she did, and from 0 the first orders after a NAS restart were skipped)
 
 def _tune_clean(t, base=None):
@@ -9279,6 +9389,9 @@ def farida_act(cmd, arg=None):
     elif cmd == "game":
         a = str(arg or "")
         if a not in FARIDA_GAMES: raise ValueError("game: one of " + ", ".join(FARIDA_GAMES))   # (the tablet takes «count» as its fingers game, as his phone's button means it)
+    elif cmd == "play":
+        a = str(arg or "")
+        if not farida_car.msg_audio(a): raise ValueError("play: a voice the house still has")
     if cmd in ("reload", "restart"):
         farida_ctl(cmd)
     if cmd == "moves_now":
@@ -9732,7 +9845,7 @@ def _farida_home_car(ip, who, qs):
     """home.json for the car (and for a Farida nobody let in: the weather, as ever, and no place in the tablet's state)"""
     v = int(qs["v"]) if str(qs.get("v", "")).isdigit() else 0
     if who == "car":
-        gone = farida_car.seen(_via_of(ip), v=v, ts=re.sub(r"[^A-Za-z]", "", str(qs.get("ts") or ""))[:16])
+        gone = farida_car.seen(_via_of(ip), v=v, ts=re.sub(r"[^A-Za-z]", "", str(qs.get("ts") or ""))[:16], **({"tk": _farida_pairs(qs["tk"], _FARIDA_TK)} if qs.get("tk") else {}))
         if gone: diag(f"farida car: a word from her after {gone} min of silence (over {_via_of(ip)}, build {v})")
         threading.Thread(target=_farida_apk_sync, daemon=True).start()
     if _wx["data"] is None: _wx_refresh()
@@ -9800,9 +9913,10 @@ def _via_of(ip):   # how a client reached the LAN server: "ts" for Tailscale (10
     return "ts" if x == 100 and 64 <= y <= 127 else "lan"
 
 _board_said = {}
-def _board_get(ip, key):
+def _board_get(ip, key, build=""):
     """GET /board/v.json: the board for a phone he let in (farida_board.key_ok), on the home Wi-Fi or over Tailscale"""
     if not farida_board.key_ok(key): return _board_no(ip, "read")
+    farida_board.phone_seen(key, build)
     return 200, farida_board.get()
 
 def _board_no(ip, what):
@@ -9810,7 +9924,7 @@ def _board_no(ip, what):
     if time.time() - _board_said.get(k, 0) > 600: _board_said[k] = time.time(); diag(f"board phone: refused {what} to .{str(ip).rsplit('.', 1)[-1]} (not let in)")
     return 403, {"error": "not paired"}
 
-def _board_post(p, ip, key, obj):
+def _board_post(p, ip, key, obj, build=""):
     """POST /board/pair {code, key} (the home Wi-Fi only: the code he shows on his phone) · /board/op {op, …} (the same ops as his, the board's own only).
     Diag lines carry counts only, never her name or a reason."""
     if p == "/board/pair":
@@ -9819,6 +9933,7 @@ def _board_post(p, ip, key, obj):
         except ValueError as e: _board_no(ip, "pairing"); return 403, {"error": str(e)}
         diag(f"board phone: a phone let in at .{str(ip).rsplit('.', 1)[-1]}"); return 200, {"ok": True, "farida_board": farida_board.get()}
     if not farida_board.key_ok(key): return _board_no(ip, "op")
+    farida_board.phone_seen(key, build)
     op = str(obj.get("op") or "farida_board")
     try: out = farida_board.other(dict(obj, op=op))
     except ValueError as e: return 400, {"error": str(e)}
@@ -14531,6 +14646,13 @@ def devices(msg, out=None):
                     st({"id": rid, "kind": "devices", "farida_facts": _mind_facts_of(req.get("id")), **({"result": res} if res else {})}); return
                 st({"id": rid, "kind": "devices", "farida_mind": _mind_phone_view(), **({"result": res} if res else {})}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+        if op in ("cam_stranger", "cam_stranger_name", "cam_stranger_forget"):   # Dec 26: a face the cameras didn't know (the Wi-Fi only)
+            if not msg.get("_lan") or msg.get("_farida"):
+                diag(f"{op} refused: not on the Wi-Fi")
+                st({"id": rid, "kind": "devices", "error": "الوشوش بتتفتح على واي فاي البيت بس"}); return
+            try: v, res = stranger_op(op, req)
+            except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+            st({"id": rid, "kind": "devices", **({"stranger": v} if v else {}), **({"result": res} if res else {})}); return
         if op in ("album_faces", "album_name", "album_hide", "album_on"):   # Dec 22: faces from his album (names: the Wi-Fi only)
             if not msg.get("_lan") or msg.get("_farida"):
                 diag(f"{op} refused: not on the Wi-Fi")
@@ -15107,6 +15229,8 @@ if __name__ == "__main__":
     threading.Thread(target=net_by_container_once, daemon=True).start()
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=lgtv_probe_once, daemon=True).start()   # Dec 18: look at the LG NetCast TV so `house diag lgtv` has it after a deploy
+    threading.Thread(target=carcam_wire_once, daemon=True).start()   # Dec 26: its names in the range / face scripts
+    carcam_join_once()   # Dec 26: the new H7c on the tablet and the TV (before the loops read the cameras)
     threading.Thread(target=surv_clean_once, daemon=True).start()   # Dec 26: he said «امسحه» for the old folder
     threading.Thread(target=surv_probe_once, daemon=True).start()   # Dec 25: the two recording folders, read-only, once
     # (people_probe_once: done Dec 22: Photos keeps its people in a Postgres only the NAS password opens; not run any more)

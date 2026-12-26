@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Farida's face: two glowing cyan eyes on a dark rounded screen -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#15181F" android:pathData="M22,18h64a14,14 0,0 1,14 14v44a14,14 0,0 1,-14 14h-64a14,14 0,0 1,-14 -14v-44a14,14 0,0 1,14 -14z" />
+    <path android:fillColor="#3CF2E6" android:pathData="M30,40h16a5,5 0,0 1,5 5v18a5,5 0,0 1,-5 5h-16a5,5 0,0 1,-5 -5v-18a5,5 0,0 1,5 -5z" />
+    <path android:fillColor="#3CF2E6" android:pathData="M62,40h16a5,5 0,0 1,5 5v18a5,5 0,0 1,-5 5h-16a5,5 0,0 1,-5 -5v-18a5,5 0,0 1,5 -5z" />
+</vector>

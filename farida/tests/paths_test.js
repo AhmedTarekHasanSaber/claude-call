@@ -23,5 +23,6 @@ for (const m of MINE) ok(nas.includes('"/' + m) || nas.includes("/" + m.replace(
 const took = (nas.match(/if p not in \(("\/farida\/cmd"[^)]*)\)/) || ["", ""])[1].match(/"[^"]+"/g) || []; ok(took.length > 8, "the house's own list of POSTs is read");
 const OWN = ["farida/diag", "farida/meet", "farida/meet/piece"];   // these go from Java itself: her report (Diag), a meeting's sound (Meet, build 85)
 for (const t of took.map((x) => x.slice(2, -1))) ok(OWN.includes(t) || POSTS.includes(t), "the house takes POST " + t + ", her app doesn't let it out");
+ok(POSTS.includes("farida/carmsg") && MINE.includes("farida/carmsg/") && nas.includes('p == "/farida/carmsg"'), "his words from the car go out, and his voice comes in");
 if (fails.length) { console.log("FAIL\n- " + fails.join("\n- ")); process.exit(1); }
 console.log("no errors (" + n + " checks)");

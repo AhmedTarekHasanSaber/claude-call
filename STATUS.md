@@ -310,6 +310,8 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   Build 129 (25.8): the car reads her memory (GET /farida/mind.json with a car key = `farida_car.mind`) and gives orders (POST /farida/cmd, /farida/devices through `farida_car.allow`: 403 cameras and all else, 409 = ask «أكيد؟», then the same with `sure`); hotspot switch in «فريدة كار» settings, off by default.
   Build 130 (25.9): `TsService` names the box «farida-car» on the tailnet (`Car.build`), the tablet stays «farida-tablet».
   Build 131 (25.10): `car-controls.js` (the car only): sound / mic / off buttons and the tools car_quiet, car_mic, car_off; the Tailscale QR big in the car.
+  Build 132 (25.11): the car hears her name every time: `car.js` MAX 40 / HOUR 600, `talk.js` DRIVER (somebody is always there), `farida_car.heard` + `tk` = numbers in `house farida car`.
+  Build 133 (25.12): his words / voice / distance from the car: `car-tools.js` car_to_house → `farida_car.msg_in` → acts `say` + `play` (`talk.js` HIS). Off till his word: `HANDS`, `CAM_ASK`.
   Build 127 (25.6): a new face is judged by each person's MIDDLE (`FacesCore.match` → mid, close; `onePerson`), not by the best of hundreds of looks; heartbeat `nwf`; `house farida faces` measures it.
   Build 125 (25.4): her hands in the car (farida-car: CarHands / CarCall / CarPlace / CarBridge.java, car-tools.js); `Car.top` filled by CarHands; the NAS takes the car's permissions back off the tablet after an adb install.
   Build 124 (25.3): birthdays: `home-agent/farida_bday.py` (/data/farida_bday.json), op `farida_bday`, mind.json `bd`, mind.js `ageLine / style / days / soon`, faces.js `bday() / nearDays()`.
@@ -528,3 +530,23 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   and logs person / no person with daily counts; watch-only until a day of data, then the gate (his OK).
 - Dec 22 cycle 2: the cameras name Farida's people: faces in each event via her own YuNet + SFace (from her APK) in
   `cam-eyes`, matched to `/data/farida_people.json`; ids in the clip json, names shown in «الكليبات» and the logbook.
+
+## Cameras thread hand-over (Dec 26, the thread «فريدة · الكاميرات» closed for a new one)
+Done (commits on main):
+- TV live-view close: an event's live view closes 150 s after the last start with no clip, 2 min after its clip at most, and after a NAS restart (a224c6d).
+- An event seen live never plays again when its clip comes after the live view closed (`EVSEEN`, 846691d; test `TvOnceAndBack.test_a_late_clip_of_an_event_seen_live_is_not_played`). Not yet seen on a real event WITH a live view (events since played once, but without one).
+- Person detection with fewer false alerts: the cameras' own YOLOv4-tiny container `cam_eyes.py` (port 8978) looks at 12 frames of each event (a9c0fb1, 68a2ee5, 6231bc5). Watch only: it counts person / no person; it does NOT gate the alerts yet. Gating needs his OK.
+- Farida's event still = the frame where the person shows best (`person_moment`, 76524b0).
+- Camera faces matched to Farida's people list (her YuNet + SFace; names never in git / logs) (ad683fa); names show in «الكليبات» and the logbook.
+- Faces from his album (`album_faces.py`, 74661d7, e47e5ae, a0e815c, af3e65f): at night 01-06 the album's photos are read in RAM. Their faces are grouped, and same-person groups are merged (`MERGE_TH` 0.55, `GROUP_V` 2). He names a group in «الكاميرات» → «وشوش من الألبوم», and named groups help `clip_faces`. State Dec 26 04:51: 17763 photos all looked at, 15538 faces, 395 groups, 0 named, 60 with a picture (`ICONS`). The album moved to /volume2/Memories; photo ids are sha1 of the relative path, so the faces were kept.
+- A per-camera on / off switch (3fcf7bb); a stuck camera's fix survives restarts (21a5ebd); the memory-lag retry backs off (baaf54a); a sudden lag jump needs a second agreeing measurement (f7deb47: Cam3 once read 119.8 s, a match two minutes away).
+- Recording folders (he asked Dec 25): `/volume1/Surveillance1` = where Surveillance Center records now (160 G, mounted as /rec in cam-live), KEPT. `/volume2/Surveillance` = old, from Nov 23-28, 200 MB, 339 files, nothing new since Nov 28. He said «امسحه» on the phone Dec 26 09:10, and it was emptied (b281479; `/data/surv_clean.txt`). Recording was checked right after: 74 new files in 10 min. The empty shared folder itself goes from UGREEN: Control Panel → Shared Folders → Surveillance → Delete (his admin login).
+Open:
+- UGREEN Photos «People» import: NOT possible without the NAS password. Photos keeps the people in its own Postgres (sockets 0700 postgres, no passwordless sudo). The probe was stopped (`people_probe_once` commented out). Replaced by album faces.
+- Album: 395 groups is many. Next: show the biggest first / hide groups under N faces in the phone page; maybe MERGE_TH 0.5. «album faces: looked at 0 photos» is logged every 10 min at night when there's nothing new: log only when n > 0.
+- The person gate (alert only with a person): proposal waiting for his OK.
+- The tablet using the album faces: ask the farida-tablet thread. A name in phone Farida's call context: farida-mobile thread.
+- Cameras 2/3: disable / enable in Surveillance Center after a power cut (his NAS login; never ask for the password). Camera 1: its local stream (RTSP) is turned on in the EZVIZ app → the camera → Settings → LAN Live View / local stream. Both wait on him.
+- Messages to the main chat from that thread were refused (`elevated_session_untrusted_device`).
+- Dec 26 (thread «فريدة · الكاميرات ٢»): «شخص مش معروف» named from the phone with a tap (`cam_strangers.py`, AGREEMENTS);
+  album faces: no save / log every 10 min when nothing is new; the album page shows 40 groups first.

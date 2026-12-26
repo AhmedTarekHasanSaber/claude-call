@@ -13,7 +13,7 @@
 //                    owed comes as early as the order allows), and stays near the
 //                    head (third in line) till they are paid
 //   the star round   twenty questions: ten Arabic (words, letters and numbers, three or four of each) and ten English letters, mixed. All twenty right = the star, on the stars board too (board.js .earn).
-//                    ONE mistake = the star flies off, she shows and says the right one once, and twenty others begin with the missed one second or third, and once more in their second half. Practice of one kind («أرقام بس»): no star
+//                    ONE mistake = the star flies off, she says it isn't that one, shows and says the right one, twice (build 133), then that the star flew, and twenty others begin with the missed one second or third, and once more in their second half. Practice of one kind («أرقام بس»): no star
 //   no hints         while a question waits nothing helps: no picture, nothing to count, no first sound, no «قولي ورايا», no second ask that gives more. The picture and the thing's own sound
 //                    come after the answer. Every English letter is asked with the same words. «فين حرف …؟» (three cards, the finger) is a question of its own, on a card she wasn't shown
 //                    just before, beside two that look like it: on the star only when her ears are no use (her pen is down, the room is loud, she wasn't heard twice running)
@@ -413,14 +413,16 @@
     const l = c.id === ME ? [sex() === 2 ? bravo() : fm("name")] : [bravo(), x.like ? [x.like, x.of] : it(c.id)]; if (q.star && q.got === HALF) l.push(say("half")); else if (q.star && q.got === TEN - 1) l.push(say("one")); step(l); paint();
   }
   /** that is not it, for sure: another card's name, a finger on another card, «مش عارفة» said twice, or the minute over (why = "time"). The star flies off, she shows and says the right one
-   *  once, and ten others begin with it second or third. In practice nothing is lost: it comes back three questions later. The minute over on silence twice running: nobody is there any
+   *  first and twice, and twenty others begin with it second or third. In practice nothing is lost: it comes back three questions later. The minute over on silence twice running: nobody is there any
    *  more: the game ends, and what the queue was told of the first of the two is taken back (she walked away: she didn't miss it; the reviewer's point 5) */
   function no(id, why) {
     const g = X.state, q = g.q, c = card(q), x = I[c.id], pid = pidOf(q), m = of(pid), k = kindOf(c.id), silent = why === "time";
     if (silent && q.mute) { const u = q.undo; if (u) { const o = of(u.pid); o.q[u.k] = u.line; if (u.was) o.k[u.id] = u.was; else delete o.k[u.id]; save(); } S.mute++; const l = K.say("quiet"); X.end("nobody answers"); if (l) T().tell && T().tell(l); return; }
     q.undo = silent ? { pid, k, id: c.id, line: (Array.isArray(m.q[k]) ? m.q[k] : []).slice(), was: m.k[c.id] ? m.k[c.id].slice() : null } : null; q.mute = silent ? 1 : 0; q.dull = 0; if (why === "said") q.deaf = 0; if (silent) S.late++; else g.good = now();
     q.st = "no"; q.bad = id || ""; q.hit = c.id; q.pic = 1; q.dots = x && x.k === "n" && x.n <= 10 ? 1 : 0; g.at = now(); S.wrong++; mark(q, c.id, "wrong"); q.last = (q.last || []).concat(c.id).slice(-2); K.wrong(); react("no");
-    const what = c.id === ME ? isHer(q) : [it(c.id)]; if (q.star) { q.lost++; S.lost++; q.got = 0; sfx("whoosh", { vol: .6 }); sfx("aww", { vol: .45, at: now() + 380 }); step([say(silent ? "late" : "lost"), ...what]); } else { if (!c.again) q.l.splice(Math.min(q.i + 3, q.l.length), 0, { id: c.id, again: 1 }); sfx("bloop", { vol: .5 }); step([say(silent ? "late-ok" : "ok"), ...what]); }
+    // build 133 (his words, Dec 26: «لما … تغلط … المفروض فريده تصلحلها الغلط و تقولها ايه الصح»): the right one comes FIRST, in so many words, and a second time to be kept; only then what became of the star. (It was said
+    // once, after «النجمة طارت»: a sad child heard no more.) The card with its picture stays up all the while
+    const is = c.id === ME ? isHer(q) : [it(c.id)], what = [say(id ? "fix" : "tell"), ...is, say("again"), ...is]; if (q.star) { q.lost++; S.lost++; q.got = 0; sfx("whoosh", { vol: .6 }); sfx("aww", { vol: .45, at: now() + 380 }); step([...(silent ? [say("late-ok")] : []), ...what, say("lost")]); } else { if (!c.again) q.l.splice(Math.min(q.i + 3, q.l.length), 0, { id: c.id, again: 1 }); sfx("bloop", { vol: .5 }); step([say(silent ? "late-ok" : "ok"), ...what]); }
     paint();
   }
   function restart() { const q = q0(), c = card(q); deal(q, c.id); q.hit = q.bad = ""; q.pic = q.dots = 0; q.st = "redo"; q.at = now(); step([say("restart")]); paint(); }
@@ -546,7 +548,7 @@
       if (q.st === "hello") { const a = T().overAt ? T().overAt(q.from) : t; if (a ? t - a > 200 : t - q.from > 15000) begin(); return true; }
       if (q.step || going) return true;
       if (q.st === "yes") { if (done1 && t >= (q.till || 0)) { if (c && !c.again) c.ok1 = 1; next(); } return true; }   // (her «برافو» and her move are over)
-      if (q.st === "no") { if (done1 && t >= (q.till || 0)) { if (q.star) restart(); else next(); } return true; }   // (she has said the right one, once)
+      if (q.st === "no") { if (done1 && t >= (q.till || 0)) { if (q.star) restart(); else next(); } return true; }   // (she has said the right one, twice)
       if (q.st === "swap") { if (done1) ask(q.i); return true; }
       if (q.st === "redo") { if (q.board) { if (t < q.board || (W.FaridaBoard && W.FaridaBoard.arriving && t < q.board + 30000)) return true; q.board = 0; try { const U = W.FaridaUI; if (U && U.mode && U.mode !== "face" && U.go) U.go("face"); } catch (e) { oops(e); } } if (done1) begin(); return true; }   // («كمان» said before her star's board came up: it has been seen, her face comes back)
       if (q.st === "won") { if (done1 && (q.star1 || t - q.at > WON)) tail(q); return true; }   // (the board tries three times, 7.5 s each: the reviewer's point 10)

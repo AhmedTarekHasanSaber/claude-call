@@ -13,7 +13,7 @@ GET = {"/farida/conf.json", "/farida/hb", "/farida/out", "/farida/again", "/fari
 POST = {"/farida/diag", "/farida/hear", "/farida/think", "/farida/cmd", "/farida/devices", "/farida/carmsg"}
 CONF = ("key", "voice", "lang", "call", "v", "models", "hear", "talk")
 _lock = threading.Lock()
-S = {"till": 0.0, "t": 0.0, "via": "", "v": 0, "ts": "", "dev": {}, "lines": collections.deque(maxlen=30), "asked": 0, "no": 0, "polled": 0.0, "rep": collections.deque(maxlen=8), "hour": collections.deque(maxlen=12)}
+S = {"till": 0.0, "t": 0.0, "via": "", "v": 0, "ts": "", "dev": {}, "lines": collections.deque(maxlen=30), "asked": 0, "no": 0, "polled": 0.0, "rep": collections.deque(maxlen=8), "tk": {}, "ears": {"n": 0, "kb": 0, "names": 0, "sure": 0, "why": {}, "ms": collections.deque(maxlen=21)}, "hour": collections.deque(maxlen=12)}
 
 def _hash(key): return hashlib.sha256(key.encode()).hexdigest() if re.fullmatch(r"[0-9a-f]{32,128}", str(key or "")) else ""
 
@@ -61,6 +61,11 @@ def seen(via, now=None, **k):
     now = now or time.time(); was = S["t"]; S.update(t=now, via=via, **k); S["asked"] += 1
     return round((now - was) / 60) if was and now - was > 600 else 0
 
+def heard(code, ans, ms, n=0):
+    """what her ears at home made of a burst from the car: numbers only"""
+    e = S["ears"]; e["n"] += 1; e["kb"] += n // 1024; e["ms"].append(int(ms)); w = str(ans.get("why") or "") if code == 200 else str(code); e["why"][w] = e["why"].get(w, 0) + 1
+    if code == 200 and ans.get("name"): e["names"] += 1; e["sure"] += int(bool(ans.get("sure")))
+
 def gate(path):
     """None = the car may ask for this, else (403, body)"""
     if path in GET or path in POST: return None
@@ -94,6 +99,7 @@ def risky(path, obj):
     t = _flat(str(obj.get("text") or "") + " " + str(obj.get("said") or ""))
     return bool(_HEAVY.search(t)) or not (_ASK.search(t) or (_FUN.search(t) and _DO.search(t)))
 
+CAM_ASK = False   # «مين دخل على الكاميرات» answered in words: held till he says yes himself (he had said «الذاكرة والأوامر» only)
 def allow(path, obj):
     """an order from the car → None: do it, or (code, body): 403 never from there, 409 ask him «أكيد؟» first (then the same with "sure": true)"""
     if not isinstance(obj, dict): return 400, {"error": "not json"}
@@ -101,7 +107,7 @@ def allow(path, obj):
     if path == "/farida/cmd":
         t = _flat(str(obj.get("text") or "") + " " + str(obj.get("said") or ""))
         # Dec 26 (he said «تعرف لي مين بيأكسس الكاميرات»): a QUESTION about the cameras is answered (who looked, what happened); a picture of them never
-        if (_CAMS.search(t) and not (_ASK.search(t) and not _OPEN.search(t) and not _SHOW.search(t))) or _LOOK.search(t): S["no"] += 1; return 403, {"error": "الكاميرات مابتتفتحش من العربية"}
+        if (_CAMS.search(t) and not (CAM_ASK and _ASK.search(t) and not _OPEN.search(t) and not _SHOW.search(t))) or _LOOK.search(t): S["no"] += 1; return 403, {"error": "الكاميرات مابتتفتحش من العربية"}
         if _KEEP.search(t): S["no"] += 1; return 403, {"error": "الحفظ في الذاكرة مش من العربية، يقولهالها في البيت"}
     return (409, {"error": "محتاجة تأكيد", "ask": True}) if risky(path, obj) and obj.get("sure") is not True else None
 
@@ -184,7 +190,7 @@ def diag_in(obj, keys, mask, now=None):
     """its own report (device, errors) → (code, body, the errors that are new)"""
     if not isinstance(obj, dict): return 400, {"error": "not json"}, []
     now = now or time.time(); d = obj.get("dev") if isinstance(obj.get("dev"), dict) else {}; new = []
-    if d: S["dev"] = {k: re.sub(r"[^A-Za-z0-9 ._/:%+()\-]", "", str(d[k]))[:40] for k in keys if d.get(k) is not None}
+    if d: S["dev"] = {k: re.sub(r"[^A-Za-z0-9 ._/:%+()\-]", "", str(d[k]))[:90 if k == "mic" else 40] for k in keys if d.get(k) is not None}
     for raw in (obj.get("errors") if isinstance(obj.get("errors"), list) else [])[:40]:
         m = mask(raw) if isinstance(raw, str) else ""
         if not m: continue
@@ -199,4 +205,4 @@ def view(now=None):
     """`house farida car`"""
     now = now or time.time(); d = _load()
     return json.dumps({"paired": bool(d.get("key")), "paired_at": d.get("at", ""), "open_for_s": max(0, int(S["till"] - now)), "seen_ago_s": int(now - S["t"]) if S["t"] else None,
-                       "via": S["via"], "app": S["v"], "tailscale": S["ts"], "asked": S["asked"], "refused": S["no"], "device": S["dev"], "errors": list(S["lines"])}, ensure_ascii=False)
+                       "via": S["via"], "app": S["v"], "tailscale": S["ts"], "asked": S["asked"], "refused": S["no"], "device": S["dev"], "talk": S["tk"], "ears": {**{k: v for k, v in S["ears"].items() if k != "ms"}, "ms": sorted(S["ears"]["ms"])[len(S["ears"]["ms"]) // 2] if S["ears"]["ms"] else None}, "errors": list(S["lines"])}, ensure_ascii=False)

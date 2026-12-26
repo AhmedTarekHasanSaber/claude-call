@@ -556,11 +556,20 @@ window.FaridaKeptBook = {
   "rd-nudge-m": [
     {"id": "rd-nudge-m-1", "t": "مستنيك يا بطل!", "file": "kept/read-rd-nudge-m-1.ogg", "dur": 1.57}
   ],
-  "rd-late": [
-    {"id": "rd-late-1", "t": "يا خسارة! الوقت خلص والنجمة طارت!", "file": "kept/read-rd-late-1.ogg", "dur": 3.77}
-  ],
   "rd-late-ok": [
     {"id": "rd-late-ok-1", "t": "الوقت خلص! مش مشكلة خالص!", "file": "kept/read-rd-late-ok-1.ogg", "dur": 2.83}
+  ],
+  "rd-fix": [
+    {"id": "rd-fix-1", "t": "لأ مش دي! هقولك الصح!", "file": "kept/read-rd-fix-1.ogg", "dur": 2.04},
+    {"id": "rd-fix-2", "t": "لأ يا قمر، هقولك الصح!", "file": "kept/read-rd-fix-2.ogg", "dur": 1.95}
+  ],
+  "rd-tell": [
+    {"id": "rd-tell-1", "t": "هقولك الصح!", "file": "kept/read-rd-tell-1.ogg", "dur": 0.94},
+    {"id": "rd-tell-2", "t": "تعالوا أقولكم الصح!", "file": "kept/read-rd-tell-2.ogg", "dur": 1.49}
+  ],
+  "rd-again": [
+    {"id": "rd-again-1", "t": "كمان مرة عشان نفتكرها!", "file": "kept/read-rd-again-1.ogg", "dur": 1.84},
+    {"id": "rd-again-2", "t": "تاني، عشان نحفظها!", "file": "kept/read-rd-again-2.ogg", "dur": 1.67}
   ],
   "rd-lost": [
     {"id": "rd-lost-1", "t": "يا خسارة! النجمة طارت!", "file": "kept/read-rd-lost-1.ogg", "dur": 2.35},

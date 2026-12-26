@@ -65,8 +65,10 @@ const lineNow = (page, re) => page.evaluate((src) => { const R = new RegExp(src)
     await page.screenshot({ path: path.join(SHOT, 'farida-camkey-dim.png') });
     // a touch with nobody: her eyes look once, nothing opens, a written line, not a word
     await tap(page, g.k); check(await until(page, () => document.getElementById('faceCams').classList.contains('ask'), 600), 'A: a touch on the dim icon: it shows she is looking');
-    check(await until(page, () => FaridaCamKey.S.noes === 1, 3500), 'A: nobody she takes for him: refused'); await page.waitForTimeout(500);
-    check(await cardNow(page) && await lineNow(page, /لو إنت هو: بُصّ لي ثانية ودوس تاني/), 'A: a written line says whose they are and what to do');
+    await page.waitForTimeout(1500); check(await page.evaluate(() => { const e = document.getElementById('camSeek'), r = e && e.querySelector('span').getBoundingClientRect(); return !!e && e.classList.contains('on') && !e.classList.contains('dim') && r.left > 200 && r.right < 1080 && r.bottom < 800; }), 'A: «بُصّ لي» is on the screen while she looks (build 133)');
+    await page.screenshot({ path: path.join(SHOT, 'cc-camkey-seek.png') }); await page.evaluate(() => { document.getElementById('camSeek').classList.add('dim'); }); await page.waitForTimeout(60); await page.evaluate(() => { Senses.lum = 0; });
+    check(await until(page, () => FaridaCamKey.S.noes === 1, 13000), 'A: nobody she takes for him: refused'); await page.waitForTimeout(500); check(await page.evaluate(() => { FaridaCamKey.S.seekMs = 2400; return !document.getElementById('camSeek').classList.contains('on'); }), 'A: and it goes');
+    check(await cardNow(page) && await lineNow(page, /مش شايفة وش حد قدامي|مش متأكدة إنه إنت|ضلمة/), 'A: a written line says whose they are and what to do');
     check((await nat(page)) === '' && await page.evaluate(() => FaridaUI.mode === 'face' && !window.__tts.length && Talk.S.state === 'idle'), 'A: nothing opened, her face stays, not a word: ' + await nat(page));
     await page.screenshot({ path: path.join(SHOT, 'farida-camkey-no.png') });
     // a child she knows, surely her: never the key
@@ -149,7 +151,7 @@ const lineNow = (page, re) => page.evaluate((src) => { const R = new RegExp(src)
       const r = await page.evaluate(async () => { const t0 = Date.now(), r = await Talk.tool({ name: 'show_screen', args: { name: 'cameras' } }); return { r: r && r.result, ms: Date.now() - t0 }; });
       check(/لسه ماتعرفيش وشّه/.test(r.r) && r.ms < 900 && (await nat(page)) === '', 'D: and by voice she says so, without waiting for a look: ' + JSON.stringify(r)); check(!errs.length, 'D: page errors: ' + errs.join(' ; ')); await ctx.close(); }
     { const { ctx, page, errs } = await open(b, { wait: 4600 }); await page.evaluate(() => { Faces.S.state = 'no (cam)'; }); const g = await box(page); await tap(page, g.k);
-      check(await until(page, () => FaridaCamKey.S.noes === 1, 1200) && await lineNow(page, /عينيا مش شغالة دلوقتي: افتحها من موبايلك/) && (await nat(page)) === '', 'D: her eyes don\'t work: the line says so and how he still opens them'); check(!errs.length, 'D: page errors: ' + errs.join(' ; ')); await ctx.close(); }
+      check(await until(page, () => FaridaCamKey.S.noes === 1, 14000) && await lineNow(page, /عينيا مش شغالة دلوقتي: افتحها من موبايلك/) && (await nat(page)) === '', 'D: her eyes don\'t work: the line says so and how he still opens them'); check(!errs.length, 'D: page errors: ' + errs.join(' ; ')); await ctx.close(); }
     { // the clock page without its old button
       const { ctx, page } = await open(b, { wait: 4600 }); await page.evaluate(() => FaridaUI.show('clock')); await page.waitForTimeout(1900); await page.screenshot({ path: path.join(SHOT, 'farida-camkey-clock.png') });
       const s = await page.evaluate(() => { const st = document.querySelector('#clock .strip').getBoundingClientRect(), hs = [...document.querySelectorAll('#hours .hour')].map((e) => e.getBoundingClientRect()); return { n: hs.length, l: Math.round(hs[0].left - st.left), r: Math.round(st.right - hs[hs.length - 1].right), over: hs.some((h, i) => i && h.left < hs[i - 1].right + 4), w: Math.round(hs[0].width) }; });

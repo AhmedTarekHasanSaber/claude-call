@@ -35,6 +35,8 @@ final class Nas {
         return s.toString();
     }
 
+    static int build(Context c) { try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; } catch (Exception e) { return 0; } }
+
     static Res call(Context c, String method, String path, String body) {
         String lan = prefs(c).getString("nas", ""), ts = prefs(c).getString("ts", "");
         String[] tries = {lan, ts};
@@ -59,7 +61,7 @@ final class Nas {
             h = (HttpURLConnection) new URL(url).openConnection();
             h.setConnectTimeout(ms); h.setReadTimeout(ms + 4000);
             h.setRequestMethod("POST".equals(method) ? "POST" : "GET");
-            if (url.contains("/board/")) h.setRequestProperty("X-Board-Key", key(c));   // its key to the board alone, never to the Wi-Fi's search
+            if (url.contains("/board/")) { h.setRequestProperty("X-Board-Key", key(c)); h.setRequestProperty("X-Board-V", String.valueOf(build(c))); }   // (its build: the house says which one her phone has)   // its key to the board alone, never to the Wi-Fi's search
             if ("POST".equals(method)) {
                 byte[] b = (body == null ? "{}" : body).getBytes("UTF-8");
                 h.setDoOutput(true); h.setRequestProperty("Content-Type", "application/json");

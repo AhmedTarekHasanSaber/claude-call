@@ -118,9 +118,10 @@ def run(photos, read, until, look=None, log=print, limit=None):
         with LOCK:
             S["busy"] = False; S["ran"] = int(time.time())
             S["last"] = f"{n} photos, {new} faces" + (f" ({why})" if why else "")
-        try: save()
-        except OSError: pass
-    log(f"album faces: looked at {n} photos, {new} good faces; {len(S['done'])} of {len(photos)} done, {len(S['faces'])} faces kept" + (f" ({why})" if why else ""))
+        if n or why:   # Dec 26: nothing new at night = no write to the NVMe and no line every 10 min
+            try: save()
+            except OSError: pass
+    if n or why: log(f"album faces: looked at {n} photos, {new} good faces; {len(S['done'])} of {len(photos)} done, {len(S['faces'])} faces kept" + (f" ({why})" if why else ""))
     return n
 
 

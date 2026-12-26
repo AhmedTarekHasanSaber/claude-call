@@ -79,6 +79,7 @@ public class MainActivity extends Activity {
         }
     };
     void offNow(boolean off) {
+        if (off && Car.on(this)) return;   // build 132: in the car a dark screen is no «sleep»: the map talks on, and she hears her name
         if (off == screenOff && (off || !mutedByOff(this))) return;
         screenOff = off;
         Diag.add(off ? "screen off: asleep" : "screen on: awake");
@@ -97,6 +98,7 @@ public class MainActivity extends Activity {
     static java.lang.ref.WeakReference<MainActivity> one;
     private boolean counted;
     static volatile boolean up = false;        // her screen is there (started, maybe under a question of Android's): false = something covers it whole (Away.look)
+    static volatile long micFrontAt;
     static volatile boolean inFront = false;   // her activity is resumed (AutoTap never reads the active window then: it would be hers)
     private static int goneN; private static long goneFrom;
     static final String ORIGIN = "https://farida.app/";
@@ -262,7 +264,7 @@ public class MainActivity extends Activity {
         if (old != null && old != this && !old.isFinishing() && !old.isDestroyed()) { Diag.add("two screens of hers: the older one goes"); old.finishAndRemoveTask(); }
         one = new java.lang.ref.WeakReference<>(this); counted = true; here++;
         if (BlackBox.shortLives >= 3 && !rested) { rest(); return; }
-        screenOff = !interactive(this);   // 22.5: started while he has the screen off (an update, a restart): it stays off
+        screenOff = !interactive(this) && !Car.on(this);   // 22.5: started while he has the screen off (an update, a restart): it stays off
         mute(this, screenOff);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
@@ -424,6 +426,19 @@ public class MainActivity extends Activity {
     static volatile boolean talking; static volatile long talkEnd;
     /** a talk of hers is open, or ended less than ms ago (the page opens and ends each one with audioMode) */
     static boolean talkedWithin(long ms) { return talking || System.currentTimeMillis() - talkEnd < ms; }
+    /** build 133: the microphone as Android sees it: each recording that runs now (source, the input's type, sN = Android gives it silence), the mode, muted, and the box's inputs. Numbers only */
+    static String micNow(Context c) {
+        try {
+            AudioManager am = (AudioManager) c.getSystemService(AUDIO_SERVICE); if (am == null || Build.VERSION.SDK_INT < 24) return "-";
+            StringBuilder b = new StringBuilder("m" + am.getMode() + (am.isMicrophoneMute() ? " muted" : "") + (inFront ? " front" : " behind"));
+            for (android.media.AudioRecordingConfiguration r : am.getActiveRecordingConfigurations()) {
+                AudioDeviceInfo d = r.getAudioDevice();
+                b.append(" rec").append(r.getClientAudioSource()).append("/").append(d == null ? -1 : d.getType()).append(Build.VERSION.SDK_INT >= 29 ? "/s" + (r.isClientSilenced() ? 1 : 0) : "");
+            }
+            b.append(" in"); for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_INPUTS)) b.append(".").append(d.getType());
+            return b.toString();
+        } catch (Throwable t) { return "err " + t.getClass().getSimpleName(); }
+    }
     void audioMode(boolean on) {
         if (on && Meet.on()) return;   // build 85: no talk opens in a meeting
         if (talking && !on) talkEnd = System.currentTimeMillis();
@@ -474,11 +489,12 @@ public class MainActivity extends Activity {
     static final String[] MINE = { "farida/home.json", "farida/conf.json", "farida/hb", "farida/out", "farida/people", "farida/mind.json", "farida/events", "farida/event/",
             "farida/moves.json", "farida/apps.json", "farida/stills.json", "farida/still/", "farida/name", "farida/again", "farida/selftest", "farida/meet",
             "farida/meet/",   // build 85: a meeting's summary, on her own screen (meet.js)
+            "farida/carmsg/",   // build 133: his own voice from the car (talk.js «play»)
             "farida/board/",   // build 100: her sentences of the stars, as sound
             "farida/board.json" };   // build 96: the stars board (board.js); 95 asked for it without her key, so the house refused it and her board stayed empty
     static final String[] POSTS = { "farida/cmd", "farida/devices", "farida/people", "farida/hear", "farida/talk", "farida/mind", "farida/pic",
             "farida/think", "farida/name", "farida/heard", "farida/selftest", "farida/voice",   // build 98: whose voice is it
-            "farida/star" };   // build 100: a star won in the reading game (the house decides)
+            "farida/star", "farida/carmsg" };   // build 100: a star won in the reading game (the house decides)
     static boolean mine(String path) { for (String m : MINE) if (path.startsWith(m)) return true; return false; }
     static boolean postable(String path) { for (String m : POSTS) if (m.equals(path)) return true; return false; }
 
@@ -577,7 +593,12 @@ public class MainActivity extends Activity {
         if (isFinishing() || isChangingConfigurations() || one == null || one.get() != this || screenOff || !interactive(this)) return;
         if (CamsActivity.live == null && !ClipActivity.busy()) { BlackBox.front(false); Away.gone(this); }
     }
-    @Override protected void onResume() { super.onResume(); inFront = true; BlackBox.front(true); fullBright(); Away.back(this); if (pageLater) { pageLater = false; recreate(); return; } if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
+    @Override protected void onResume() { super.onResume(); inFront = true;
+        final boolean back = Keep.behind > 0 && android.os.SystemClock.elapsedRealtime() - Keep.behind < 10_000; Keep.behind = 0;
+        if (back) { ui.postDelayed(() -> { if (!isFinishing()) moveTaskToBack(true); }, 700); } else BlackBox.front(true);
+        if (Car.on(this)) Keep.service(this);   // build 133: from Android 11 on a service that was started in the dark (a start of the box) gives no microphone behind another app; asked for again while she is in front, it does
+        // (his car: she came back by herself, the map comes back over her)
+        fullBright(); Away.back(this); if (pageLater) { pageLater = false; recreate(); return; } if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
     @Override protected void onPause() { inFront = false; if (web != null) web.evaluateJavascript("window.onNativePause&&onNativePause()", null); super.onPause(); }
     @Override public void onBackPressed() { if (!Car.tablet(this)) moveTaskToBack(true); /* her tablet: back does nothing */ }
 
@@ -771,6 +792,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void update(int v) { Updater.offer(MainActivity.this, v); }
         @JavascriptInterface public String updateNow(int v) { return Updater.now(MainActivity.this, v); }   // Dec 22: his tap on her build number
         /** 22.5: the screen is on (his power press turned it off = she sleeps) */
+        /** build 133, his car only: Android silences her microphone behind the map: in front for a moment (onResume asks for the service again and she goes behind). Once in 10 minutes at most */
+        @JavascriptInterface public boolean micFront() {
+            long t = android.os.SystemClock.elapsedRealtime(); if (!Car.on(MainActivity.this) || inFront || (micFrontAt > 0 && t - micFrontAt < 600_000)) return false;
+            micFrontAt = t; runOnUiThread(() -> { Keep.behind = android.os.SystemClock.elapsedRealtime(); Keep.open(MainActivity.this, true); }); return true;
+        }
+        @JavascriptInterface public String micNow() { return MainActivity.micNow(MainActivity.this); }
         @JavascriptInterface public boolean screenOn() { return !screenOff; }
         @JavascriptInterface public boolean owner() { return Owner.is(MainActivity.this); }
         @JavascriptInterface public String tsState() { return Ts.last; }   // the newest /state of her Tailscale (no call)

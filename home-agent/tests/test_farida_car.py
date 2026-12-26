@@ -73,6 +73,7 @@ class FaridaCar(unittest.TestCase):
         self.assertEqual(self.ask("/farida/carmsg", key="", obj={"kind": "text", "text": "x"})[0], 403)
         self.assertEqual(self.ask("/farida/carmsg", obj={"kind": "voice", "audio": "!!"})[0], 400)
 
+    @mock.patch.object(agent.farida_car, "CAM_ASK", True)   # (held till he says so; the code is ready)
     def test_a_question_about_the_cameras_is_answered_a_picture_never(self):   # Dec 26: «تعرف لي مين بيأكسس الكاميرات»
         for t in ("مين دخل على الكاميرات النهارده", "إيه اللي حصل في كاميرا الباب", "مين بيشوف الكاميرات دلوقتي"): self.assertIsNone(agent.farida_car.allow("/farida/cmd", {"text": t, "sure": True}), t)
         for t in ("وريني الكاميرات", "افتحي الكاميرا", "ابعتيلي صورة من الكاميرا", "شغلي اللايف"): self.assertEqual(agent.farida_car.allow("/farida/cmd", {"text": t, "sure": True})[0], 403, t)
@@ -136,6 +137,21 @@ class FaridaCar(unittest.TestCase):
         self.let_in(); got = []
         with mock.patch.object(agent, "farida_hear_in", side_effect=lambda o: (got.append(o), (200, {}))[1]): self.ask("/farida/hear", obj={"pcm": "AA==", "keep": 1, "who": "k1"}); self.ask("/farida/hear", TAB, {"pcm": "AA==", "keep": 1})
         self.assertEqual([(o["_lan"], "keep" in o, "who" in o, o["_car"]) for o in got], [(False, False, False, True), (True, True, False, False)])
+
+    def test_her_ears_and_talk_in_numbers(self):
+        self.let_in(); self.ask("/farida/home.json?v=132&tk=wake:3,gok:2,zz:1,why:a%20b")
+        with mock.patch.object(agent, "farida_hear_in", side_effect=[(200, {"name": True, "sure": True, "why": "ok", "text": "words"}), (503, {"error": "x"})]):
+            for _ in range(2): self.ask("/farida/hear", obj={"pcm": "AA=="})
+        v = json.loads(agent.farida_cmd("car")); self.assertEqual(v["talk"], {"wake": "3", "gok": "2", "why": "ab"}); self.assertEqual({k: v["ears"][k] for k in ("n", "names", "sure", "why")}, {"n": 2, "names": 1, "sure": 1, "why": {"ok": 1, "503": 1}}); self.assertNotIn("words", json.dumps(v))
+
+    def test_no_question_about_the_cameras_till_he_opens_it(self):
+        self.assertEqual(agent.farida_car.allow("/farida/cmd", {"text": "مين دخل على الكاميرات النهارده"})[0], 403)
+
+    def test_his_voice_is_played_only_while_the_house_has_it(self):
+        import base64
+        self.let_in(); q = agent._fact["q"]; q.clear()
+        self.ask("/farida/carmsg", obj={"kind": "voice", "audio": base64.b64encode(b"x" * 4000).decode()}); self.assertEqual([x["cmd"] for x in q], ["say", "play"]); self.assertRegex(q[-1]["arg"], "^[0-9a-f]{12}$")
+        for bad in ("", "../x", "0" * 12): self.assertRaises(ValueError, agent.farida_act, "play", bad)
 
     def test_silence_is_said_once_it_ends(self):
         self.let_in(); car.S["t"] = time.time() - 3600; self.diag.clear(); self.ask("/farida/home.json?v=121"); self.assertTrue(any("60 min" in x for x in self.diag)); self.assertFalse(agent._fprob["open"])

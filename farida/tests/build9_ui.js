@@ -46,6 +46,7 @@ async function open(ctx, nas, query) {
       if (req.method() === 'POST' && q === 'farida/cmd') nas.posts = (nas.posts || []).concat([{ path: q, body: JSON.parse(req.postData() || '{}') }]);
       if (req.method() === 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
       if (q === 'farida/conf.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(nas.conf) });
+      if (/^farida\/carmsg\//.test(q)) { nas.voiceAsked = (nas.voiceAsked || 0) + 1; return nas.voice ? route.fulfill({ status: 200, contentType: 'audio/webm', body: nas.voice }) : route.fulfill({ status: 404, body: '{}' }); }
       if (q === 'farida/hb') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ t: Date.now() / 1000 }) });
       if (q === 'farida/stills.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ cams: [{ n: 'Cam2', l: 'البوابة' }, { n: 'Cam3', l: 'الجنينة' }], every: 2 }) });
       if (/^farida\/still\/Cam\d\.jpg$/.test(q)) { nas.stills = (nas.stills || 0) + 1; return route.fulfill({ status: 200, contentType: 'image/jpeg', body: Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==', 'base64') }); }
@@ -463,6 +464,20 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
     Talk.close('test'); return r;
   });
   check(sy.opened === 1 && sy.why === 'phone' && sy.words && sy.idle === 15000 && sy.sky === true && sy.fx === 1, 'I9: «say» from his phone opens a talk with his words; an empty tune = the defaults: ' + JSON.stringify(sy));
+  // I9b. build 133: his own voice from the car: fetched and heard once; while she is silent it waits; one the house has no more is let go
+  nas.conf = Object.assign({}, conf, { tune: {}, acts: [] });
+  nas.voice = Buffer.from(await page.evaluate(async () => {
+    const c = new AudioContext(), o = c.createOscillator(), d = c.createMediaStreamDestination(); o.connect(d); o.start(); await c.resume();
+    const m = new MediaRecorder(d.stream, { mimeType: 'audio/webm;codecs=opus' }), l = []; m.ondataavailable = (e) => l.push(e.data); m.start(200); await new Promise((r) => setTimeout(r, 900)); await new Promise((r) => { m.onstop = r; m.stop(); });
+    const b = new Uint8Array(await new Blob(l).arrayBuffer()); let s = ''; b.forEach((x) => { s += String.fromCharCode(x); }); c.close(); return btoa(s);
+  }), 'base64');
+  const cv = await page.evaluate(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), till = async (f, ms) => { for (let i = 0; i < ms / 100 && !f(); i++) await w(100); return !!f(); }, r = {}, H = Talk.HIS; Shush.on('test');
+    r.bad = Talk.hisVoice('../x'); r.took = Talk.hisVoice('0123456789ab'); r.twice = Talk.hisVoice('0123456789ab'); await w(2500); r.silent = H.played; Shush.off('test');
+    r.heard = await till(() => H.played === 1, 9000); r.left = H.l.length; await till(() => Talk.S.state === 'idle' && !Talk.READY.alone, 4000); if (Talk.S.state !== 'idle') Talk.close('test'); return r;
+  });
+  const vAsked = nas.voiceAsked; nas.voice = null; const gone = await page.evaluate(async () => { const H = Talk.HIS; Talk.hisVoice('ffffffffffff'); for (let i = 0; i < 80 && H.l.length; i++) await new Promise((r) => setTimeout(r, 100)); return [H.played, H.lost, H.l.length]; });
+  check(cv.bad === false && cv.took === true && cv.twice === false && cv.silent === 0 && cv.heard && cv.left === 0 && vAsked === 1 && gone.join() === '1,1,0', 'I9b: his voice from the car: ' + JSON.stringify([cv, vAsked, gone]));
   // I10. 24.8 («بترد ببطئ شديد»): with someone around one session waits, connected (Dec 22: before any voice, and a tap takes
   //      it too); her name then opens a talk on it (no second connect); never a second one, never when nobody is around,
   //      silent or with the mic closed (an unused one is dropped then)
