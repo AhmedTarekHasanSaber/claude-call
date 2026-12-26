@@ -790,7 +790,13 @@ Rules for whoever changes this project (a person or Claude):
   - The TV app is «Farida TV» (he said Dec 26 «سميه Farida TV و اديله نفس الايكون بتاع فريده»): its label, icon and
     TV-home tile are Farida's own face (her two cyan eyes on the dark screen, `ic_farida` copied from the tablet's,
     `banner_farida` the 16:9 tile); the package stays com.claudecall.tv so the NAS, the screensaver and the updates don't
-    change. Claude TV 19. «كليبات الكاميرات» keeps its own tile.
+    change. Claude TV 19.
+  - ONE ICON FOR EVERY APP (he said Dec 26 «عايز كل ال apps تبقي بنفس الايكون … فريده تطبيق واحد علي كل الاجهزه ولكن بوظائف
+    مختلفه … يبقي ليهم identity واحده»): the master is the phone's glossy `android/app/src/main/res/drawable/ic_launcher.xml`
+    (= web/app/img/icon.svg); the tablet's and «فريدة كار»'s `ic_farida` and Farida TV's `ic_farida` are exact copies, the
+    TV's tiles (the app and «كليبات الكاميرات») put it on her dark 16:9. A new app or a new launcher entry takes a copy of
+    the master, never its own drawing. Test `home-agent/tests/test_icons.py` (fails if any copy differs). Claude TV 20;
+    the tablet and the car get it with their next build.
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:

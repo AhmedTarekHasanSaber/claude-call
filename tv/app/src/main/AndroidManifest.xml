@@ -16,7 +16,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".ClipsActivity" android:exported="true" android:launchMode="singleTask"
-            android:label="كليبات الكاميرات" android:banner="@drawable/banner_clips" android:icon="@drawable/banner_clips"
+            android:label="كليبات الكاميرات" android:banner="@drawable/banner_farida" android:icon="@drawable/ic_farida"
             android:taskAffinity="com.claudecall.tv.clips" android:screenOrientation="landscape"
             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation">
             <intent-filter android:label="كليبات الكاميرات">

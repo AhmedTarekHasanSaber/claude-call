@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- the TV home row tile (Dec 26 he said «سميه Farida TV و اديله نفس الايكون بتاع فريده»): Farida's own face, her two
-     cyan eyes on the dark screen, drawn wide for the TV's 16:9 tile -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
-    <path android:fillColor="#15181F" android:pathData="M12,0h296a12,12 0,0 1,12 12v156a12,12 0,0 1,-12 12h-296a12,12 0,0 1,-12 -12v-156a12,12 0,0 1,12 -12z" />
-    <path android:fillColor="#3CF2E6" android:pathData="M104,52h36a10,10 0,0 1,10 10v52a10,10 0,0 1,-10 10h-36a10,10 0,0 1,-10 -10v-52a10,10 0,0 1,10 -10z" />
-    <path android:fillColor="#3CF2E6" android:pathData="M180,52h36a10,10 0,0 1,10 10v52a10,10 0,0 1,-10 10h-36a10,10 0,0 1,-10 -10v-52a10,10 0,0 1,10 -10z" />
-</vector>
+<!-- the TV home row tile (Dec 26 «كل ال apps تبقي بنفس الايكون … ليهم identity واحده»): Farida's one icon (ic_farida, a copy
+     of the master android/app/.../ic_launcher.xml) in the middle of the TV's 16:9 tile, on her own dark -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape><size android:width="320dp" android:height="180dp" /><solid android:color="#0B0E14" /><corners android:radius="12dp" /></shape></item>
+    <item android:drawable="@drawable/ic_farida" android:gravity="center" android:width="170dp" android:height="170dp" />
+</layer-list>
