@@ -3446,6 +3446,50 @@ def _hi(u):   # alone on the screen = the camera's better stream (EZVIZ: …/ch1
 
 LIVE_TV_EXTRA = 1.8   # the TV shows a frame this long after the memory got it (Dec 15: 37 s on the TV vs 35.2 measured, 28 vs 26.0)
 
+CAM_LOUD = {}   # cam -> its microphone's last loudness readings (mean dB, RAM only), from the memory's pieces
+
+def _cam_loud_read(cam):
+    """The camera's mean loudness over its last ~minute in the RAM memory (no new link to the camera), None = no sound."""
+    segs = _ring_segs(cam, raw=True)[-7:-1]
+    if len(segs) < 3: return None
+    lst = f"/tmp/loud-{re.sub(r'[^A-Za-z0-9]', '', cam)}.txt"
+    try:
+        with open(lst, "w") as fh: fh.write("".join(f"file '{f}'\n" for _, f in segs))
+        r = subprocess.run(["nice", "-n", "15", "ffmpeg", "-hide_banner", "-nostats", "-f", "concat", "-safe", "0", "-i", lst,
+                            "-vn", "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True, timeout=90)
+        m = re.search(r"mean_volume:\s*(-?[\d.]+) dB", r.stderr or "")
+        return float(m.group(1)) if m else None
+    except (OSError, subprocess.SubprocessError): return None
+    finally:
+        try: os.remove(lst)
+        except OSError: pass
+
+def _vlc_out(db):
+    """What Claude TV makes of a loudness (its compressor: threshold -30, ratio 6, +18 makeup, x2.5)."""
+    return (db if db < -30 else -30 + (db + 30) / 6) + 26
+
+def cam_vol(cam):
+    """Claude TV's volume for a camera (100 = as is) so the cameras sound alike when he moves between them (he said
+    Dec 26 «صوت ميكروفون car cam و car cam2 عالي جدا… لما اتحرك بينهم الصوت ميعلاش و يوطي فجاه»): each one's usual
+    loudness (the median of its readings) brought to the second quietest's; only lowered a lot, raised a little."""
+    med = {n: sorted(v)[len(v) // 2] for n, v in CAM_LOUD.items() if v}
+    if cam not in med or len(med) < 2: return 100
+    outs = sorted(_vlc_out(v) for v in med.values()); ref = outs[(len(outs) - 1) // 2]
+    return int(max(15, min(130, round(100 * 10 ** ((ref - _vlc_out(med[cam])) / 20)))))
+
+def cam_loud_loop():
+    """Reads every camera's loudness 4 min after start and every 2 hours (RAM, a few lines in the log)."""
+    time.sleep(240)
+    while True:
+        try:
+            for cam in list(RING["p"]):
+                v = _cam_loud_read(cam)
+                if v is not None and v > -90: CAM_LOUD[cam] = (CAM_LOUD.get(cam, []) + [v])[-7:]
+            if CAM_LOUD:
+                cam_log("camera sound: " + ", ".join(f"{n} {sorted(v)[len(v) // 2]:.0f} dB = volume {cam_vol(n)}" for n, v in sorted(CAM_LOUD.items())))
+        except Exception as e: cam_log(f"camera sound: {type(e).__name__}: {str(e)[:100]}")
+        time.sleep(2 * 3600)
+
 def _live_app(urls, labels):
     """He asked Dec 13 «اشوف البث حي علي التلفزيون من الكاميرات باقل letency و فشاشات مقسومه … لو الموضوع مستدعي تبني
     apk عالتلفزيون اعمل كده»: Claude TV opens every camera itself (RTSP, no ffmpeg, no HLS) in a grid. None = it didn't
@@ -3458,7 +3502,7 @@ def _live_app(urls, labels):
     except OSError as e: cam_log(f"live view: couldn't pass the cameras' relay to the TV: {e}"); return None
     # lag: how far the relay runs behind what the camera films, so Claude TV's clock shows the cameras' time (Dec 15)
     nas = f"http://{lan}:{FACE_PORT}" if lan else ""   # Claude TV keeps it for its clips screen (v8)
-    cams = [{"n": n, "l": labels.get(n) or n, "lo": u, "hi": _hi(u), "lag": round(RING_LAG.get(n, 0) + LIVE_TV_EXTRA, 1), "nas": nas} for n, u in pick]
+    cams = [{"n": n, "l": labels.get(n) or n, "lo": u, "hi": _hi(u), "lag": round(RING_LAG.get(n, 0) + LIVE_TV_EXTRA, 1), "vol": cam_vol(n), "nas": nas} for n, u in pick]
     b64 = base64.b64encode(json.dumps(cams, ensure_ascii=False).encode()).decode()
     _tv_take("live view")
     if not tv("status").startswith("on"):
@@ -8656,6 +8700,24 @@ def carcam_cloud_off_once():
             diag("car cam cloud: its EZVIZ cloud upload is blocked already"); return
         diag("car cam cloud: " + block_name(mac, "Car Cam", "aliyuncs.com", said="امنع رفعها للسحابه"))
     except Exception as e: diag(f"car cam cloud: {type(e).__name__}: {str(e)[:120]}")
+
+def carcam_cloud_on_once():
+    """Dec 26 23:55 he said «افتح اتصال الكاميرا مع ezviz لاني مبقتش عارف اتحكم حتي فالكاميرات من البرنامج»: the block
+    of aliyuncs.com on Car Cam (carcam_cloud_off_once, 23:46) cut the EZVIZ app off the camera. It goes back, and the
+    one-shot block no longer runs at start. Once (/data/carcam_cloud_on.done)."""
+    done = "/data/carcam_cloud_on.done"
+    if os.path.exists(done): return
+    time.sleep(20)
+    try:
+        hits = [e for e in _blocks() if e.get("label") == "aliyuncs.com" and e.get("name") == "Car Cam" and e.get("state") in ("on", "doing")]
+        if not hits: diag("car cam cloud: nothing blocked on Car Cam: EZVIZ reaches it"); open(done, "w").write(time.ctime()); return
+        for e in hits:
+            diag(f"car cam cloud: back on (he asked): {e['id']}: " + unblock(e["id"]))
+        time.sleep(90)
+        left = [e["id"] for e in _blocks() if e.get("label") == "aliyuncs.com" and e.get("name") == "Car Cam" and e.get("state") in ("on", "doing", "undoing")]
+        diag("car cam cloud: " + (f"still blocked: {', '.join(left)}" if left else "EZVIZ reaches Car Cam again"))
+        if not left: open(done, "w").write(time.ctime())
+    except Exception as ex: diag(f"car cam cloud: {type(ex).__name__}: {str(ex)[:120]}")
 
 def carcam_join_once():
     """Dec 26: he added the EZVIZ H7c («Car Cam», 192.168.3.173) and asked to see it on Farida's tablet and the TV now: it
@@ -15311,6 +15373,7 @@ if __name__ == "__main__":
     threading.Thread(target=tdarr_loop, daemon=True).start()   # Tdarr finds new files once a day
     threading.Thread(target=ring_loop, daemon=True).start()   # every camera's last minutes in RAM, for the split screens
     threading.Thread(target=relays_keep, daemon=True).start()   # Claude TV opened from the TV's home reaches the cameras
+    threading.Thread(target=cam_loud_loop, daemon=True).start()   # Dec 26: each camera's loudness, so Claude TV evens them («vol»)
     threading.Thread(target=ring_lag_loop, daemon=True).start()   # how far behind the memory runs (the split screen's clock)
     threading.Thread(target=clip_prep_loop, daemon=True).start()   # every clip copied the way the TV shows (baseline H.264)
     threading.Thread(target=watch_tv_alive, daemon=True).start()   # every 5 min: TV on the network, drops logged, fixed
@@ -15332,7 +15395,7 @@ if __name__ == "__main__":
     threading.Thread(target=carcam_relay_once, daemon=True).start()   # Dec 26: the H7c through the relay (2 of 4 on the TV)
     threading.Thread(target=carcam_wire_once, daemon=True).start()   # Dec 26: its names in the range / face scripts
     carcam_join_once()   # Dec 26: the new H7c on the tablet and the TV (before the loops read the cameras)
-    threading.Thread(target=carcam_cloud_off_once, daemon=True).start()   # Dec 26: he said «امنع رفعها للسحابه»
+    threading.Thread(target=carcam_cloud_on_once, daemon=True).start()   # Dec 26 23:55: he wants EZVIZ's app back on it (the block of 23:46 undone; it no longer runs)
     threading.Thread(target=surv_clean_once, daemon=True).start()   # Dec 26: he said «امسحه» for the old folder
     threading.Thread(target=surv_probe_once, daemon=True).start()   # Dec 25: the two recording folders, read-only, once
     # (people_probe_once: done Dec 22: Photos keeps its people in a Postgres only the NAS password opens; not run any more)
