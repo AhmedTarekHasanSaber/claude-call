@@ -3376,6 +3376,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   - Tests: `farida/tests/teen_test.js` (in page_ui), test_farida2 `test_a_big_one_is_no_small_child`.
 
 ## فريدة in the car (he asked Dec 26, thread «Farida Car»)
+- The car is let in over HIS TAILNET too (Dec 26, he was out of the house): `house farida pair car` opens 10 min for the first new Farida asking from
+  the home Wi-Fi OR Tailscale (100.64/10); the box joins the tailnet only by his own sign-in on his phone (the QR on her screen), so it is still his act.
 - ONE IDENTITY (he said Dec 26: «ايدنتيتي واحده … كلهم بيتشاركوا نفس المعلومات ونفس المخ ونفس كل حاجه»): the tablet's فريدة and «فريدة كار» are one
   Farida on two devices: the same icon (`ic_farida`), the same face, voice and brain (the NAS); each device only does its own job. One app on the box
   (he said Dec 26: «application واحد اسمه فريدة كار»): `-Pcar` builds Farida as com.claudecall.faridacar over the app that was there, updating from

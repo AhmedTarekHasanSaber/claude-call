@@ -25,7 +25,7 @@ def _load():
 
 def arm(now=None):
     now = now or time.time(); S["till"] = now + WINDOW
-    return f"the car's place is open for {WINDOW // 60} min: the first new Farida that asks from the home Wi-Fi is the car's" + (" (the one let in before stays till then)" if _load().get("key") else "")
+    return f"the car's place is open for {WINDOW // 60} min: the first new Farida that asks from the home Wi-Fi or his tailnet is the car's" + (" (the one let in before stays till then)" if _load().get("key") else "")
 
 def forget():
     S["till"] = 0.0

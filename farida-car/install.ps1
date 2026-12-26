@@ -45,7 +45,7 @@ function A {
 }
 
 # 3. «فريدة كار» over the app already there (an update: what it was given stays)
-$r = "$(A install -r -g (Join-Path $dir 'farida-car.apk'))"; Say ($r -match "Success") "فريدة كار installed: $r"
+$r = "$(A install -r -g (Join-Path $dir 'farida-car.apk'))"; Say ($r -match "Success") "Farida Car installed: $r"
 if (-not ($r -match "Success")) { exit 1 }
 if ("$(A shell pm path $tablet)" -match "package:") { A uninstall $tablet | Out-Null; Say $true "the tablet's Farida taken off the box (one app only)" }
 A shell pm grant $car android.permission.WRITE_SECURE_SETTINGS; Say ($LASTEXITCODE -eq 0) "she may keep debugging on (her settings choose)"
@@ -54,6 +54,9 @@ foreach ($p in @("RECORD_AUDIO", "CALL_PHONE", "READ_CONTACTS", "ACCESS_FINE_LOC
 }
 Say $true "her permissions given (those her build asks for)"
 A shell cmd location set-location-enabled true | Out-Null
+A shell appops set $car WRITE_SETTINGS allow | Out-Null
+A shell settings put global hidden_api_policy 1 | Out-Null
+Say $true "she may turn the box's hotspot on at start (only if you switch it on in her settings)"
 Say $true "location on (home is learned on the house's Wi-Fi)"
 A shell dumpsys deviceidle whitelist +$car | Out-Null
 Say $true "battery saver leaves her alone"
@@ -72,7 +75,7 @@ Say ($now -match "AutoTap" -and $now -match "CarHands") "updates with no tap (Au
 A shell am start -n "$car/$cls.MainActivity" | Out-Null
 Start-Sleep 8
 $v = (A shell dumpsys package $car) | Select-String "versionCode=(\d+)" | Select-Object -First 1
-Say ([bool]$v) "فريدة كار runs: build $(if ($v) { $v.Matches[0].Groups[1].Value })"
+Say ([bool]$v) "Farida Car runs: build $(if ($v) { $v.Matches[0].Groups[1].Value })"
 $k = "$(A shell settings get global adb_wifi_enabled)".Trim()
 Say ($k -eq "1") "Wireless debugging on: $k"
 Say (-not ("$(A shell pm path $tablet)" -match "package:")) "one app on the box: $car"

@@ -9681,7 +9681,7 @@ def _farida_role(key, ip):
     if farida_car.is_car(key): return "car"
     if not key or not k: return ""
     if _farida_paired(key, ip, first=False): return "tablet"
-    if not farida_car.take(key, _via_of(ip) == "lan"): return "other"
+    if not farida_car.take(key, _via_of(ip) in ("lan", "ts")): return "other"   # Dec 26: over his own tailnet too (the box joins it only by HIS sign-in on his phone)
     diag("farida car: let in (its place is closed again)"); return "car"
 
 def _farida_home_car(ip, who, qs):
