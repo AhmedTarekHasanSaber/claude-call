@@ -8991,6 +8991,7 @@ _farida_sync = {"t": 0.0, "asked": 0.0}
 _FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv", "ic", "pic", "snp", "unk", "gra", "sad", "tch", "camg", "camn", "camw", "mrg",
               "sm", "gz", "thb",   # sm: her smiles back today (build 17); gz: her glances where he looked (night 1, gaze.js); thb: his thumbs-up she answered
               "lp",   # 24.10: look pictures sent . looks removed from his phone . pictures waiting (24.13: . filled)
+              "nwf",   # build 127: strangers who stayed and were not kept, by why
               "lrn",   # 24.15: faces learned from his phone's «اتعرفي على وشه»
               "cf")   # 24.14: the camera open (front / back / ?) . back cameras refused
 _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr", "gst", "gok", "gno", "gnil", "gms",

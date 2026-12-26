@@ -101,9 +101,30 @@
   /** the person this face is: {person, score} (person null when below SAME); best over each person's 3-5 faces */
   function match(emb, people, th) {
     th = th == null ? SAME : th;
-    let best = null, bs = -1;
-    for (const p of people || []) for (const e of p.emb || []) { const s = cosine(emb, e); if (s > bs) { bs = s; best = p; } }
-    return { person: bs >= th ? best : null, score: bs, near: best };
+    let best = null, bs = -1, close = false; const by = (p, top) => (p.emb.length < FEW ? top >= .3 : top >= NEAR_TOP || cosine(emb, middle(p)) >= NEAR_MID);
+    for (const p of people || []) {
+      let top = -1; for (const e of p.emb || []) { const s = cosine(emb, e); if (s > top) top = s; }
+      if (top > bs) { bs = top; best = p; }
+      if (!p.unk && !close && top > -1) close = by(p, top);
+    }
+    return { person: bs >= th ? best : null, score: bs, near: best, mid: best ? cosine(emb, middle(best)) : -1, close, mine: !!best && by(best, bs) };
+  }
+  // build 127 (Dec 26 «فريده تابلت مش بتعمل بروفايل للناس الجديده اللي بتشوفهم»): with hundreds of looks each, ANY face is like one of them by chance (measured on his
+  // house's own looks, each person taken out in turn: a stranger's best look .28-.45, so «new only under .30» kept 0 of 100). What tells them apart is the person's
+  // MIDDLE (the mean of all their looks): a guest .17-.36 to the nearest one, themselves from an angle never kept .42-.75. NEAR_*: guests kept 100 of 100, somebody of
+  // the house taken for new 0-4 of 100 a look. `close` = this look is near somebody she knows by name; SURE_MID / TWICE_MID = what a name needs beside its best look
+  const FEW = 8, NEAR_TOP = .46, NEAR_MID = .38, SURE_MID = .3, TWICE_MID = .38, JOIN_MID = .5;
+  const mids = new WeakMap();
+  function middle(p) {
+    const l = p.emb || []; let k = l.length; for (const e of l) k += e[0] * 7 + e[1]; const c = mids.get(p); if (c && c.k === k) return c.v;
+    const v = new Array(l.length ? l[0].length : 0).fill(0); for (const e of l) for (let i = 0; i < v.length; i++) v[i] += e[i];
+    mids.set(p, { k, v }); return v;   // (cosine takes its length away)
+  }
+  /** two people kept apart are one: their middles agree, and a look of each does too (one look alone agrees by chance once there are many) */
+  function onePerson(a, b, th) {
+    if (!(a.emb || []).length || !(b.emb || []).length || cosine(middle(a), middle(b)) < (th || JOIN_MID)) return false;
+    for (const x of a.emb) for (const y of b.emb) if (cosine(x, y) >= SAME) return true;
+    return false;
   }
   /** one more face of a person: kept when it adds something (not a near copy), at most 5, the oldest learned dropped
    *  (the first one, from when they met, stays) */
@@ -176,9 +197,9 @@
   }
   /** does any face she follows need comparing with the people she knows now? One without a name always; one with a name every `every` ms (5 s; a second and a half while a voice is being
    *  asked for or learnt, voices.js keen(): the second review, Dec 25: a sister who stepped into her place was «her, surely» for five seconds) */
-  function due(tracks, now, every) { return !tracks.length || tracks.some(function (t) { return !t.pid || now - t.embAt > every; }); }
+  function due(tracks, now, every) { return !tracks.length || tracks.some(function (t) { return !t.pid || t.offN > 0 || now - t.embAt > every; }); }
   const api = { SAME, TEMPLATE, MAX_EMB, MAX_NOTES, detectInput, decode, nms, iou, similarity, align, embedInput, unit, cosine, round4,
-    match, noted, due, addEmb, lookKey, clear, addFact, forgetFact, norm, sameName, realName, lmPoints };
+    match, middle, onePerson, FEW, NEAR_TOP, NEAR_MID, SURE_MID, TWICE_MID, noted, due, addEmb, lookKey, clear, addFact, forgetFact, norm, sameName, realName, lmPoints };
   if (typeof module === "object" && module.exports) module.exports = api;
   root.FacesCore = api;
 })(typeof self !== "undefined" ? self : this);

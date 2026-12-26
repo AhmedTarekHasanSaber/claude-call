@@ -494,6 +494,14 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
       return { j, gone: !Faces.people.some((p) => p.id === 'unk-him'), same: Faces.people.length === ppl, grew: o.emb.length >= n0 };
     });
     check(mg.j === 1 && mg.gone && mg.same && mg.grew, '24.1: an unnamed face of his is joined to him: ' + JSON.stringify(mg));
+    { // build 127: he has 300 looks: somebody new is still kept (none was), stays apart from him, and who stands where he stood isn't called by his name
+      await leave(p4); const r = await p4.evaluate(async () => { const o = Faces.people.find((p) => p.role === 'owner'), e0 = o.emb, ppl = Faces.S.people.slice(), G = (n) => { const a = []; for (let i = 0; i < n; i++) a.push(Math.sqrt(-2 * Math.log(Math.random() + 1e-12)) * Math.cos(6.283185 * Math.random())); return FacesCore.unit(a); };
+        const mix = (a, b, k) => FacesCore.unit(a.map((x, i) => k * x + Math.sqrt(1 - k * k) * b[i])), all = G(128), him = mix(all, G(128), .5), it = mix(all, G(128), .5), look = (c) => mix(c, G(128), .74); o.emb = Array.from({ length: 300 }, () => look(him)); Faces.S.ownerLostAt = 0;
+        const T0 = Date.now() + 100000, step = (c, t) => Faces.process([Object.assign(box(400), { emb: look(c) })], t), top = Math.max(...Array.from({ length: 20 }, () => Math.max(...o.emb.map((e) => FacesCore.cosine(e, look(it)))))); let t = T0;
+        for (let i = 0; i < 6; i++) step(him, t += 400); const a = (Faces.S.tracks[0] || {}).pid === o.id; for (let i = 0; i < 5; i++) step(it, t += 400); const b = (Faces.S.tracks[0] || {}).pid !== o.id && Faces.S.tracks[0].embs.every((e) => FacesCore.cosine(e, FacesCore.middle(o)) < .4); for (let i = 0; i < 6; i++) step(it, t += 400); Faces.process([], t += 9000);
+        const nu = Faces.people.filter((p) => !ppl.includes(p)), j = Faces.mergeUnknowns(), kept = nu.length === 1 && Faces.people.includes(nu[0]); step(it, t += 400); step(it, t += 400); const again = nu[0] && (Faces.S.tracks[0] || {}).pid === nu[0].id; Faces.process([], t += 9000); const nwf = Faces.status().nwf;
+        o.emb = e0; Faces.S.people = ppl; Faces.S.ownerLostAt = 0; return { top, a, b, n: nu.length, j, kept, again, nwf }; });
+      check(r.a && r.b && r.kept && r.again && r.top > .3, '127: a new face beside 300 looks of his: ' + JSON.stringify(r)); }
     // night 1: the greeting fits the time of day and the first time today
     const gw = await p4.evaluate(() => [Faces.greetWhen([{ _firstToday: true }]), Faces.greetWhen([{ _firstToday: false }])]);
     check(gw[0] === (new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير') && gw[1] === 'نورت', 'night 1: the greeting knows the time and the first time today, one right word (build 78: told «صباح الخير / مساء الخير» she said good morning at 15:55): ' + JSON.stringify(gw));

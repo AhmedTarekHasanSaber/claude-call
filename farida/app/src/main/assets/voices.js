@@ -122,7 +122,7 @@
     // compared look is no sure one for that name any more (`sc` under NOW). Not `sc` against FACE: the right face scores .40 to .50 at many of its looks, and a lesson would hardly ever begin.
     // `cmp`: when the picture of each one's last compare was taken (faces.js `cmpAt`): a lesson's turn needs one taken while he spoke (learn())
     const sc = (x) => (x.sc != null && +x.sc < NOW ? 0 : +(x.best != null ? x.best : x.top) || 0), tops = {}, cmp = {}; for (const x of l) if (x.pid && named(x.pid)) { if (!ids.includes(x.pid)) ids.push(x.pid); top = Math.max(top, sc(x)); tops[x.pid] = Math.max(tops[x.pid] || 0, sc(x)); const c = typeof x.cmpAt === "number" ? x.cmpAt : x.embAt; if (typeof c === "number") cmp[x.pid] = Math.max(cmp[x.pid] || 0, c); tr.push([x.tid, x.pid, 0]); }
-      else { const b = x.tid == null ? 0 : S.born[x.tid] || (S.born[x.tid] = t); const old = t - b >= 1200; if (old) strange++; tr.push([x.tid, "", (+x.top || -1) < .3 && (x.unknownN == null || x.unknownN >= 3) ? 1 : 0, old ? 1 : 0]); }   // (a face has no name in its first second, whoever it is: only one that stays so is a stranger, build 100)
+      else { const b = x.tid == null ? 0 : S.born[x.tid] || (S.born[x.tid] = t); const old = t - b >= 1200; if (old) strange++; tr.push([x.tid, "", (x.farN == null ? (+x.top || -1) < .3 : x.farN >= 3 && (x.nearN || 0) * 3 <= x.farN) && (x.unknownN == null || x.unknownN >= 3) ? 1 : 0, old ? 1 : 0]); }   // (a face has no name in its first second, whoever it is: only one that stays so is a stranger, build 100)
     for (const k in S.born) if (!l.some((x) => String(x.tid) === k)) delete S.born[k];
     S.eyes.push({ at: t, ids, strange, top, tops, tr, cmp }); while (S.eyes.length > 120) S.eyes.shift();
   }

@@ -101,11 +101,13 @@
   function ownerAngle(t, now) {
     const o = S.people.find((x) => x.role === "owner");
     if (!o) return false;
-    if (t.everOwner || (t.ownSc || -1) >= .26) return true;   // this very face was him, or came near him
+    if (t.everOwner) return true;   // this very face was him (build 127: «came near him» is the middle's work now, C.match `close`: against 300 looks everybody came near)
     // a new face right after his went (he turned away / looked down and the box jumped) that still looks a bit like him
-    return (t.ownSc || -1) >= .19 && t.first - (S.ownerLostAt || 0) < 6000;
+    return (t.ownMid || -1) >= ((o.emb || []).length < C.FEW ? .19 : .3) && Math.abs(t.first - (S.ownerLostAt || 0)) < 6000 && now - Math.max(t.first, S.ownerLostAt || 0) < 8000;   // (build 127: for 8 s, then whoever still stands there far from him is somebody else)
   }
-  function newOk(t, now) { return (t.top || -1) < .3 && t.unknownN >= 3 && now - t.first >= 2500 && !ownerAngle(t, now); }   // 24.8: 3 looks / 2.5 s (was 4 / 4 s)
+  /** build 127: this face is nobody she knows: enough looks far from everybody, and hardly one near (over a long stay the best of all its looks always came near somebody) */
+  const farOff = (t, n) => (t.farN || 0) >= n && (t.nearN || 0) * 3 <= t.farN;
+  function newOk(t, now) { return farOff(t, 3) && t.unknownN >= 3 && now - t.first >= 2500 && !ownerAngle(t, now); }   // 24.8: 3 looks / 2.5 s (was 4 / 4 s)
   function snapLook() {
     if (night() || (window.Shush && Shush.silent) || window.FaridaAsleep || (window.Face && Face.dozing)) return false;
     try { Face.holdShut(380); } catch (e) {}
@@ -120,7 +122,7 @@
   // Dec 22 (he said «خليها باستمرار تلقط صور للي بيعدي»): someone who only walked past (clear ≥ 1.2 s, three looks of
   // nobody she knows, not him at an angle) is kept too when they go, quietly (no flash: they are gone)
   function passerOk(t, now) {
-    return !t.pid && !t.snapped && t.embs.length >= 2 && (t.top || -1) < .3 && t.unknownN >= 3 && t.last - t.first >= 1200 && !ownerAngle(t, now);
+    return !t.pid && !t.snapped && t.embs.length >= 2 && farOff(t, 2) && t.unknownN >= 2 && t.last - t.first >= 900 && !ownerAngle(t, now);
   }
   function newFace(t, now, quiet) {
     if (t.pid || t.snapped || !t.embs.length) return null;
@@ -158,8 +160,7 @@
     changed(p);
   }
   function samePerson(a, b) {
-    for (const x of a.emb || []) for (const y of b.emb || []) if (C.cosine(x, y) >= C.SAME) return true;
-    return false;
+    return C.onePerson(a, b);   // build 127: their middles, not one look of hundreds (a new guest was joined to somebody of the house the moment they were kept, and their looks went in with that one's)
   }
   /** unnamed people that are really someone she knows: joined (→ how many) */
   function mergeUnknowns() {
@@ -186,7 +187,7 @@
     if (S.tracks.some((t) => t.pid === a.id) && S.tracks.some((t) => t.pid === b.id)) return false;
     const ia = new Set(), ib = new Set(); let top = -1;
     (a.emb || []).forEach((x, i) => (b.emb || []).forEach((y, j) => { const c = C.cosine(x, y); if (c >= C.SAME) { ia.add(i); ib.add(j); } if (c > top) top = c; }));
-    return (ia.size >= 2 && ib.size >= 2) || top >= .45;
+    return ((ia.size >= 2 && ib.size >= 2) || top >= .45) && C.cosine(C.middle(a), C.middle(b)) >= .4;
   }
   function clean(p) {
     const own = p.role === "owner", max = own ? OWNER_MAX : C.MAX_EMB, use = Array.isArray(p.use) ? p.use : [];
@@ -521,18 +522,21 @@
     t.embAt = now; t.cmpAt = S.shotAt || now; t.cmpM = monoNow() - Math.min(10000, Math.max(0, now - t.cmpAt)); S.embeds++; const was0 = t.pid;   // (cmpAt: when the picture it was compared from was taken: voices.js, a lesson's turn; cmpM, build 105: the same on a clock nobody can set, for the cameras' key. Never `t.shot`: that is the passer-by's kept picture, three lines down)
     if (t.clear) { t.embs.push(emb); if (t.embs.length > 6) t.embs.shift(); }
     // Dec 22: a face nobody she knows: its picture and icon taken now, while it is here (a passer-by is kept when gone)
-    if (t.clear && !t.pid && !t.snapped && !t.shot && t.embs.length >= 2 && (t.top || -1) < .3) { t.shot = { img: picOf(t), icon: iconOf(t) }; }
+    if (t.clear && !t.pid && !t.snapped && !t.shot && t.embs.length >= 2 && farOff(t, 1)) { t.shot = { img: picOf(t), icon: iconOf(t) }; }
     const m = C.match(emb, S.people);
     if (m.near && !m.near.unk && m.score > (t.top || -1)) t.top = m.score;
+    if (t.clear) { if (m.close) { t.nearN = (t.nearN || 0) + 1; t.offN = 0; } else { t.farN = (t.farN || 0) + 1; t.offN = (t.offN || 0) + 1; } }   // build 127
     { const o = S.people.find((x) => x.role === "owner");   // how like him this face is, on average over its looks
-      if (o && (o.emb || []).length) { let b = -1; for (const e of o.emb) b = Math.max(b, C.cosine(e, emb)); t.ownN = (t.ownN || 0) + 1; t.ownSc = t.ownN === 1 ? b : t.ownSc + (b - t.ownSc) / Math.min(t.ownN, 6); } }   // build 24.1: how near someone she knows it came
+      if (o && (o.emb || []).length) { let b = -1; for (const e of o.emb) b = Math.max(b, C.cosine(e, emb)); t.ownN = (t.ownN || 0) + 1; { const c = C.cosine(C.middle(o), emb); t.ownMid = t.ownN === 1 ? c : t.ownMid + (c - t.ownMid) / Math.min(t.ownN, 6); } t.ownSc = t.ownN === 1 ? b : t.ownSc + (b - t.ownSc) / Math.min(t.ownN, 6); } }   // build 24.1: how near someone she knows it came
     // the scores she sees (no names): cloud Claude tunes the thresholds from the tablet's real camera (heartbeat `sc`)
     if (t.clear && m.score > -1) { S.scores.push(Math.round(m.score * 100) / 100); if (S.scores.length > 40) S.scores.shift(); if (m.near && m.near.role === "owner") S.ownScore = Math.round(m.score * 100) / 100; }
     if (m.person) {
       // sure: a strong match, or the same person twice running (a family likeness sits near the line)
       const twice = t.cand === m.person.id;
-      if (m.score >= .42 || (twice && m.score >= TWICE_MIN)) {
-        const was = t.pid; t.pid = m.person.id; t.unknownN = 0;
+      const u0 = t.pid && byId(t.pid), keep = m.person.unk && u0 && !u0.unk && m.close && !(t.offN > 0);   // build 127: one she knows, still like themselves, is never handed to a face kept without a name
+      if (!keep && m.mine && ((m.score >= .42 && m.mid >= C.SURE_MID) || (twice && m.score >= TWICE_MIN && m.mid >= C.TWICE_MID))) {
+        if (u0 && u0.unk && !m.person.unk && m.score >= .5 && m.mid >= .42 && C.onePerson(u0, m.person, .42)) mergeInto(u0, m.person);   // the same face, a moment ago «غير معروف» at an angle
+        const was = t.pid; t.pid = m.person.id; t.unknownN = 0; t.offN = 0;
         if (!was && window.EyeMirror && EyeMirror.found) EyeMirror.found();   // 24.15: the lens flashes: found
         if (m.person.role === "owner") { S.ownerSeenAt = now; t.everOwner = true; }
         if (was !== t.pid) seen(t, m.person, now, true);
@@ -557,8 +561,13 @@
         if (t.clear && m.score >= bar && novel && now - (la[m.person.id] || 0) > (full ? 600000 : fewLooks ? 30000 : 120000) && (keepPics(m.person, own), ownerAdd(m.person, [emb], own ? OWNER_MAX : C.MAX_EMB))) { la[m.person.id] = now; changed(m.person, true); lookPics(m.person, 1, t); }
         else if (t.clear && m.score >= .5) picFill(m.person, emb, t);   // 24.13: an older look without its picture gets this one
       }
+      else if (t.clear && !m.close) t.unknownN++;   // build 127: like one look of hundreds, far from the person: still nobody she knows
       t.cand = m.person.id;
-    } else { t.cand = null; if (t.clear) t.unknownN++; if (t.pid && m.score < .25) t.pid = null; }
+    } else { t.cand = null; if (t.clear && !m.close) t.unknownN++; if (t.pid && m.score < .25) t.pid = null; }
+    if (t.pid && t.offN >= 3 && !(byId(t.pid) || {}).unk) {   // build 127: somebody else stands where they stood: a face of its own from here (none of the looks before are theirs)
+      if ((byId(t.pid) || {}).role === "owner") S.ownerLostAt = now;
+      Object.assign(t, { pid: null, cand: null, everOwner: false, first: now, embs: [emb], shot: null, unknownN: 1, nearN: 0, farN: 1, offN: 0, ownN: 0, ownMid: -1, ownSc: -1, top: -1, greeted: false, policed: false, asked: false, snapped: false, away: null });
+    }
     C.noted(t, m, emb, was0, t.pid && byId(t.pid));   // (its best since it bears this name, and this look's own score: faces-core.js)
   }
   function seen(t, p, now, fresh) {
@@ -570,6 +579,7 @@
     { const gp = t.pid && byId(t.pid); if (t.everOwner || (gp && gp.role === "owner")) S.ownerLostAt = now; }   // build 24.1
     S.tracks = S.tracks.filter((x) => x !== t); emit("gone", t.tid);
     if (passerOk(t, now)) { t.gone = true; newFace(t, now, true); }
+    if (!t.pid && !t.snapped && t.last - t.first >= 900) { const w = S.nw || (S.nw = [0, 0, 0]); w[t.embs.length < 2 ? 0 : !farOff(t, 2) ? 1 : 2]++; }   // build 127: who stayed and was not kept: no clear look . near somebody she knows . another reason
     if (window.FaridaPlug && t.last - t.first > 0) FaridaPlug.emit("passed", { pid: t.pid || "", ms: t.last - t.first, n: t.embs.length });   // counted (pals.js): are those who pass known in time?
     const p = t.pid && byId(t.pid);
     if (p) { p.seen_at = Math.floor(t.last / 1000); save(p); }
@@ -631,8 +641,8 @@
         if (p.role === "owner" && !(window.Face && Face.dozing)) { Face.set("joy", 1800); Face.bounce(); }   // it's him
         greet(p, t, now);
       }
-      if (!p && !t.policed && t.unknownN >= 2 && now - t.first >= HOLD_STRANGER && !knownStranger(t) && !ownerAngle(t, now)) {
-        t.policed = true;
+      if (!p && !t.policed && farOff(t, 2) && t.unknownN >= 2 && now - t.first >= HOLD_STRANGER && !knownStranger(t) && !ownerAngle(t, now)) {
+        t.policed = true; S.strangers.push({ emb: t.embs[t.embs.length - 1], at: now });   // (asked once: not again though a chance look gives them a name for a moment)
         askWho(t, now, owner);
       }
       // build 23: kept, with the flash (24.1: only a face clearly nobody she knows, held ≥ 4 s)
@@ -1258,7 +1268,7 @@
       const mdl = S.state === "on" ? "ok" : S.state === "loading" ? "loading" : /^no/.test(S.state) ? "err" : S.state;
       return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: (S.ort || "") + (LN.n && S.ort === "line" ? "." + LN.n : ""), page: S.inPage ? 1 : 0,
         checks: S.checks, det: S.lastDet ? Math.round((now - S.lastDet) / 1000) : -1, ppl: S.people.length, own: S.people.some((p) => p.role === "owner") ? 1 : 0,
-        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, gz: window.Gaze ? Gaze.n + "." + (Gaze.tilts || 0) + "." + (Gaze.follows || 0) : -1, thb: S.hand.thumbs || 0, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? [Face.counts.head, Face.counts.tickle, Face.counts.knock, Face.counts.eye || 0, Face.counts.peek || 0, Face.counts.pinch || 0, Face.counts.spin || 0, Face.counts.draw || 0].join("/") : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0, lrn: (S.learned || 0) + "." + (S.moved || 0), pas: S.passers || 0, lp: S.picsSent + "." + S.picsDropped + "." + S.picQ.length + "." + (S.picsFilled || 0),
+        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, nwf: (S.nw || [0, 0, 0]).join("."), sm: window.Smile ? Smile.n : -1, gz: window.Gaze ? Gaze.n + "." + (Gaze.tilts || 0) + "." + (Gaze.follows || 0) : -1, thb: S.hand.thumbs || 0, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? [Face.counts.head, Face.counts.tickle, Face.counts.knock, Face.counts.eye || 0, Face.counts.peek || 0, Face.counts.pinch || 0, Face.counts.spin || 0, Face.counts.draw || 0].join("/") : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0, lrn: (S.learned || 0) + "." + (S.moved || 0), pas: S.passers || 0, lp: S.picsSent + "." + S.picsDropped + "." + S.picQ.length + "." + (S.picsFilled || 0),
         sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.lineErr || S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-", cf: window.Senses ? Senses.facing + "." + (Senses.backRefused || 0) : "-", camg: S.hand.cams || 0, camn: (S.hand.camOk || 0) + "/" + (S.hand.camN || 0), camw: String(S.hand.camWhy || "-").replace(/[^a-z0-9 ]/gi, "").slice(0, 24) };
     },
     counts() { return { people: S.people.length, owner: S.people.some((p) => p.role === "owner"), here: S.tracks.length, known: S.tracks.filter((t) => t.pid).length }; },

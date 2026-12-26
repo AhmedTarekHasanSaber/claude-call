@@ -1063,6 +1063,11 @@ build it a portal «زي الـ native appz» that shows up first thing, and run
 
 ## «فريدة» on the tablet (he asked Dec 19)
 
+- **Every new face gets a profile** (he said Dec 26 «فريده تابلت مش بتعمل بروفايل للناس الجديده اللي بتشوفهم»; build 127, 25.6). Why it stopped: «new» meant no look of anybody she knows came near (< .30), and with
+  300 / 166 / 75 looks (the ceiling he set on Dec 22) one of them is always near by chance: measured on the house's own looks, each person taken out in turn, 0 of 100 were kept, and one that was kept was joined to
+  somebody of the house at once. Now each person's MIDDLE (the mean of their looks) decides, beside the best look: guests kept 100 of 100, the house's own people taken for new 0-4 of 100 looks. A name needs the middle too,
+  joining two people needs both middles, and who stands where somebody stood loses that one's name after three far looks. NEVER go back to «the best of all looks» alone while people keep hundreds. A relative
+  who looks much like a child of the house may still be taken for them. `house farida faces` = the measurement (numbers only); heartbeat `nwf` = who stayed and wasn't kept, by why. Tests `faces_test.js`, `faces_ui.js` 127.
 - **Birthdays and ages** (he said Dec 26: «سجل عيد ميلاد كل شخص عشان تعرف لما عيد ميلاده يقرب و تعرف سنه كام سنه فتكلمه باسلوب مناسب»; build 124, 25.3): each person's date is kept at home
   (`home-agent/farida_bday.py`, /data/farida_bday.json, mode 600; the year may be missing). Said to the tablet («افتكري عيد ميلاد … يوم … سنة …») or to his phone's Farida, or by op `farida_bday`
   {id, d} from his people page (the field itself belongs to the mobile thread, not made yet). He sets anybody's (his face there now, or his phone); somebody else only their own, once: a child never moves

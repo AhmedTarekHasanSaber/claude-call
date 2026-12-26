@@ -66,7 +66,7 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
     const fsrc = require('fs').readFileSync(require('path').join(__dirname, '../app/src/main/assets/faces.js'), 'utf8');
     check(fsrc.includes('const need = enrolling || asked || C.due(S.tracks, now, keen());') && fsrc.includes('(window.FaridaVoices && FaridaVoices.keen && FaridaVoices.keen()) || (window.FaridaCamKey && FaridaCamKey.keen && FaridaCamKey.keen()) ? 1500 : 5000') && fsrc.includes('t.cmpAt = S.shotAt || now;') && fsrc.includes('S.shotAt = Date.now();') && fsrc.includes('S.shotAt = 0;'), 'her eyes use it: every 1.5 s while a voice is asked for or learnt (voices.js keen), every 5 s else; and each compare keeps when its picture was taken');
     // the third review: that time was first written into `t.shot`, the passer-by's kept picture (Dec 22): no snapshot was ever taken again, and the picture of a stranger who had left was cut from the frame at his old place
-    check((fsrc.match(/\bt\.shot\s*=(?!=)/g) || []).length === 1 && fsrc.includes('!t.shot && t.embs.length >= 2 && (t.top || -1) < .3) { t.shot = { img: picOf(t), icon: iconOf(t) }; }'), 'the passer-by\'s picture taken while he is here is the only thing ever written to t.shot'); }
+    check((fsrc.match(/\bt\.shot\s*=(?!=)/g) || []).length === 1 && fsrc.includes('!t.shot && t.embs.length >= 2 && farOff(t, 1)) { t.shot = { img: picOf(t), icon: iconOf(t) }; }'), 'the passer-by\'s picture taken while he is here is the only thing ever written to t.shot'); }
   const far = C.match(vec(rnd(5)), people);
   check(far.person === null && far.score < C.SAME, 'a random face is nobody: ' + far.score.toFixed(3));
   check(near(C.cosine(C.round4(base), base), 1, 1e-5), 'four decimals keep the face');
@@ -202,6 +202,16 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
 }
 // ---- 6. the real models (vendored), on synthetic pictures; the time of one check
 (async () => {
+  { // build 127 (Dec 26 «مش بتعمل بروفايل للناس الجديده»): a house of many looks, made up like his own is (faces are a little alike, each look differs): a guest is far from everybody
+    //  though one look of hundreds is like theirs; the people of the house, from an angle never kept, are near
+    let sd = 5; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }, ga = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(6.283185 * rnd()), v = () => C.unit(Array.from({ length: 128 }, ga));
+    const mix = (a, b, k) => C.unit(a.map((x, i) => k * x + Math.sqrt(1 - k * k) * b[i])), all = v(), face = () => mix(all, v(), .5), look = (c) => mix(c, v(), .74);
+    const mk = (id, n, x) => { const c = face(); return Object.assign({ id, name: id, c, emb: Array.from({ length: n }, () => look(c)) }, x); }, P = [mk('him', 300, { role: 'owner' }), mk('a', 160), mk('b', 75), mk('d', 56), mk('e', 8), mk('f', 4)];
+    let old = 0, far = 0, own = 0, named = 0; for (let i = 0; i < 300; i++) { const m = C.match(look(face()), P); old += m.score < .3; far += !m.close; const w = P[i % 5], k = C.match(look(w.c), P); own += k.close; named += k.person === w && k.score >= .42 && k.mid >= C.SURE_MID; }
+    check(old < 60 && far > 270 && own > 290 && named > 285, 'a new face among many looks: under .30 ' + old + ', far ' + far + '; the house near ' + own + ', named ' + named + ' of 300');
+    check(C.due([{ pid: 'a', embAt: 1000, offN: 1 }], 1500, 5000) && !C.due([{ pid: 'a', embAt: 1000, offN: 0 }], 1500, 5000), 'one look far from the name it bears: looked at again at once');
+    const g = mk('g', 4, { unk: 1 }), h = { id: 'h', unk: 1, emb: Array.from({ length: 6 }, () => look(P[0].c)) }; check(!P.some((p) => C.onePerson(g, p)), 'a guest just kept is joined to nobody'); check(C.onePerson(h, P[0]) && !P.slice(1).some((p) => C.onePerson(h, p)), 'his own face kept without a name is joined to him alone');
+    check(C.match(look(g.c), P.concat(g)).person === g, 'and is known the next time'); const p = P[4], m0 = C.middle(p); p.emb.push(look(p.c)); check(C.middle(p) !== m0 && C.middle(p) === C.middle(p), 'the middle follows their looks'); }
   const ort = require(path.join(A, 'vendor', 'ort.wasm.min.js'));
   ort.env.wasm.numThreads = 1; ort.env.logLevel = 'error'; ort.env.wasm.wasmPaths = path.join(A, 'vendor') + path.sep;
   const det = await ort.InferenceSession.create(fs.readFileSync(path.join(A, 'vendor', 'yunet.onnx')));
