@@ -59,11 +59,14 @@ public class CarHands extends AccessibilityService {
         android.view.accessibility.AccessibilityNodeInfo root = h.getRootInActiveWindow(); if (root == null) return "";
         StringBuilder b = new StringBuilder(); walk(root, b, new java.util.HashSet<String>(), 0); return b.toString().trim();
     }
+    /** where she never taps (told to him with the question, Dec 26): the box's settings and permissions, a store, installing or removing an app. By the window in front now, not by what was there before */
+    static final java.util.regex.Pattern NEVER = java.util.regex.Pattern.compile("settings|installer|permission|\\.vending|appstore|appmarket|appgallery|market\\.|aptoide|apkpure|setupwizard|systemui", java.util.regex.Pattern.CASE_INSENSITIVE);
     /** taps what shows these words (exact first, then a part of it); null = done */
     static String tap(String words) {
         CarHands h = me; if (!bound || h == null) return "her hands on the box are off";
         String w = words == null ? "" : words.trim(); if (w.isEmpty()) return "nothing to tap";
         android.view.accessibility.AccessibilityNodeInfo root = h.getRootInActiveWindow(); if (root == null) return "nothing on the screen";
+        if (root.getPackageName() == null || NEVER.matcher(root.getPackageName()).find() || c0(h).equals(root.getPackageName().toString())) return "the settings, a store or an install: his own finger only";
         java.util.List<android.view.accessibility.AccessibilityNodeInfo> l = root.findAccessibilityNodeInfosByText(w);
         android.view.accessibility.AccessibilityNodeInfo best = null;
         for (android.view.accessibility.AccessibilityNodeInfo n : l) {
@@ -75,6 +78,7 @@ public class CarHands extends AccessibilityService {
             if (best.isClickable()) return best.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) ? null : "the tap didn't take";
         return "no «" + w + "» to tap on the screen";
     }
+    private static String c0(Context c) { return c.getPackageName(); }   // (her own settings too)
     /** back, home or a scroll, as his finger would */
     static String gesture(String what) {
         CarHands h = me; if (!bound || h == null) return "her hands on the box are off";
