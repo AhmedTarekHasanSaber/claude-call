@@ -214,7 +214,7 @@ public class MainActivity extends Activity {
     /** the screen at its full brightness, always (he said Dec 20: never dark while her app is open, even asleep; her
      *  sleep is drawn in the page, never by dimming): the window's own brightness = 1.0 overrides adaptive brightness */
     void fullBright() {
-        if (!Car.tablet(this)) return;   // build 121: at night in the car the box's own brightness holds (a white light in his eyes while he drives)
+        // in the car too (he said Dec 26: her screen is mostly black there). Her own window only: behind the map the box's own light holds (Owner sets the whole device's on the tablet alone)
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         if (lp.screenBrightness != 1f) { lp.screenBrightness = 1f; getWindow().setAttributes(lp); }
     }
@@ -741,7 +741,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean setRole(String r) {
             final MainActivity a = MainActivity.this; if (!Car.set(a, String.valueOf(r))) return false;
             runOnUiThread(() -> { try {
-                if (Car.on(a)) { Owner.notHome(a); Wifi.stop(); mute(a, false); WindowManager.LayoutParams lp = getWindow().getAttributes(); lp.screenBrightness = -1f; getWindow().setAttributes(lp); }
+                if (Car.on(a)) { Owner.notHome(a); Wifi.stop(); mute(a, false); }
                 else { Owner.apply(a); fullBright(); wallpaperOnce(getApplicationContext()); Wifi.start(a); }
             } catch (Throwable t) { Diag.add("role: " + t); } });
             return true;

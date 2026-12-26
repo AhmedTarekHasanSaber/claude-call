@@ -3369,6 +3369,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - Brightness in the car (he said Dec 26 «فريده شاشتها معظمها اسود فعليةال اضاءه عالاخر»): full brightness is fine there too,
   her screen is mostly black. What must never happen in the car is her taking the box's HOME (the Carlinkit launcher and
   Android Auto's screens stay the box's).
+  From build 123: full light on HER OWN screen only; behind the map the box's own brightness holds (the map is not black at night).
 - How it is built (my design, Dec 26): «Farida Car» is its own APK in `farida-car/` (com.claudecall.faridacar, the
   keeper grows into it), because the car needs native parts the tablet never will (an accessibility service to drive
   the box's apps, calls on its SIM, the place, media control). Her face and voice are NOT copied in git: `face.js`,
