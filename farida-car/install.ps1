@@ -46,6 +46,8 @@ foreach ($p in @("RECORD_AUDIO", "CALL_PHONE", "READ_CONTACTS", "ACCESS_FINE_LOC
     A shell pm grant $farida "android.permission.$p" 2>$null | Out-Null
 }
 Say $true "Farida's permissions given (those her build asks for)"
+A shell cmd location set-location-enabled true | Out-Null
+Say $true "location on (home is learned on the house's Wi-Fi)"
 A shell dumpsys deviceidle whitelist +$farida | Out-Null
 A shell dumpsys deviceidle whitelist +$keeper | Out-Null
 Say $true "battery saver leaves both alone"
@@ -53,11 +55,11 @@ Say $true "battery saver leaves both alone"
 # 5. her updates with no tap: AutoTap answers Android's «Install» for her own updates only (the tablet's way, proven since Dec 19),
 #    and CarHands knows which app is in front. No device owner on the car's box: it could take the box's HOME.
 $svc = "$farida/.AutoTap:$farida/.CarHands"
-$had = (A shell settings get secure enabled_accessibility_services).Trim()
+$had = "$(A shell settings get secure enabled_accessibility_services)".Trim()
 if ($had -and $had -ne "null") { foreach ($x in $had.Split(":")) { if ($x -and $svc -notmatch [regex]::Escape($x)) { $svc = "$svc`:$x" } } }
-A shell settings put secure enabled_accessibility_services $svc
+A shell "settings put secure enabled_accessibility_services '$svc'"
 A shell settings put secure accessibility_enabled 1
-$now = (A shell settings get secure enabled_accessibility_services)
+$now = "$(A shell settings get secure enabled_accessibility_services)"
 Say ($now -match "AutoTap" -and $now -match "CarHands") "updates with no tap (AutoTap) and her hands (CarHands) are on"
 
 # 6. start her as the car's
@@ -65,7 +67,7 @@ A shell am start -n "$farida/.MainActivity" --es role car | Out-Null
 Start-Sleep 8
 $v = (A shell dumpsys package $farida) | Select-String "versionCode=(\d+)" | Select-Object -First 1
 Say ([bool]$v) "Farida runs: $($v.Matches[0].Groups[1].Value)"
-$k = (A shell settings get global adb_wifi_enabled).Trim()
+$k = "$(A shell settings get global adb_wifi_enabled)".Trim()
 Say ($k -eq "1") "Wireless debugging on: $k"
 Write-Host ""
 Write-Host "Done. Copy everything above and send it to Claude."

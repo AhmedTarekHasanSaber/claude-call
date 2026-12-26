@@ -9,6 +9,8 @@ import org.json.JSONObject;
  */
 final class CarBridge {
     private final Context c;
+    /** apps made for watching: never opened on the car's screen while he drives */
+    private static final java.util.regex.Pattern VIDEO = java.util.regex.Pattern.compile("youtube(?!\\.music)|netflix|shahid|tiktok|primevideo|amazon\\.avod|disney|osn|watchit|plex|vlc|mxtech|instagram|facebook\\.katana");
     CarBridge(Context c) { this.c = c.getApplicationContext(); }
 
     @JavascriptInterface public String act(String json) {
@@ -17,7 +19,7 @@ final class CarBridge {
             if (!Car.on(c)) return r.put("ok", false).put("why", "not in the car").toString();
             JSONObject a = new JSONObject(json == null ? "{}" : json);
             String d = a.optString("do"), why;
-            CarPlace.learnHome(c);
+            CarPlace.tick(c);
             switch (d) {
                 case "home": { double[] h = CarPlace.home(c); why = h == null ? "home not learned yet" : CarHands.navigate(c, h[0], h[1], null); break; }
                 case "go": why = CarHands.navigate(c, Double.NaN, 0, a.optString("to")); break;
@@ -39,13 +41,19 @@ final class CarBridge {
     /** an app on the box by the name he said («يوتيوب»، «واتساب»): the first launchable app whose label holds it */
     private String openApp(String name) {
         String n = name == null ? "" : name.trim().toLowerCase();
-        if (n.isEmpty()) return "no name";
+        if (n.length() < 2) return "no name";
         android.content.pm.PackageManager pm = c.getPackageManager();
         android.content.Intent q = new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+        String exact = null, part = null;
         for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(q, 0)) {
-            String label = String.valueOf(ri.loadLabel(pm)).toLowerCase(), pkg = ri.activityInfo.packageName;
-            if (label.contains(n) || n.contains(label) || pkg.contains(n.replace(" ", ""))) return CarHands.open(c, pkg);
+            String label = String.valueOf(ri.loadLabel(pm)).toLowerCase().trim(), pkg = ri.activityInfo.packageName;
+            if (pkg.equals(c.getPackageName()) || label.length() < 3) continue;
+            if (label.equals(n)) { exact = pkg; break; }
+            if (part == null && (label.contains(n) || n.contains(label) || n.length() >= 4 && pkg.contains(n.replace(" ", "")))) part = pkg;
         }
-        return "no app called that on the box";
+        String pkg = exact != null ? exact : part;
+        if (pkg == null) return "no app called that on the box";
+        if (VIDEO.matcher(pkg).find()) return "a video app while he drives: never";   // safety first: nothing to watch on the car's screen
+        return CarHands.open(c, pkg);
     }
 }
