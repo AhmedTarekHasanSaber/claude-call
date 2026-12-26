@@ -1288,6 +1288,7 @@ I18N.add({
 "حدث": "event",
 "حدث {} في الدور": "Event {} is in the queue",
 "حدث في الأسبوع ده": "events this week",
+"حدوتة كل يوم": "A story every day",
 "حدّث الـ NAS": "Update the NAS",
 "حدّث القايمة": "Refresh the list",
 "حدّث حالتها": "Refresh her state",
