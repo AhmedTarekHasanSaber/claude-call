@@ -41,6 +41,10 @@
             </intent-filter>
         </service>
         <!-- fallback the NAS launches on idle if the TV won't run a third-party screensaver, and the one-shot config intent -->
+        <!-- «بابا وصل البيت» (Dec 26, the car thread for him): the map, his pin and Farida's card for 20 s, then back -->
+        <activity android:name=".ArriveActivity" android:exported="true" android:launchMode="singleTask"
+            android:taskAffinity="com.claudecall.tv.arrive" android:excludeFromRecents="true" android:noHistory="true"
+            android:screenOrientation="landscape" />
         <activity android:name=".PhotoActivity" android:exported="true" android:launchMode="singleTask"
             android:taskAffinity="com.claudecall.tv.photos" android:screenOrientation="landscape"
             android:theme="@android:style/Theme.NoTitleBar.Fullscreen"

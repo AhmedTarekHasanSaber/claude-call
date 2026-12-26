@@ -16,3 +16,15 @@ class LiveDecoders(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Arrive(unittest.TestCase):
+    """Dec 26 «لما اوصل لاي مكان يتفتح خريطه علي ال TV … Pin بصورتي و فريده تتكلم»: shown only while the TV is on."""
+    def test_shown_only_while_on_and_gone_after_20s(self):
+        sh = open(os.path.join(os.path.dirname(__file__), "..", "tv.sh"), encoding="utf-8").read()
+        case = sh.split("  arrive)")[1].split(";;")[0]
+        self.assertIn('awake || { echo "TV off: not shown"; exit 0; }', case)   # never wakes the TV
+        self.assertNotIn("KEYCODE_WAKEUP", case)
+        self.assertIn("--es say64", case)
+        act = open(os.path.join(os.path.dirname(SRC), "ArriveActivity.java"), encoding="utf-8").read()
+        self.assertIn('getIntExtra("secs", 20)', act); self.assertIn("this::finish", act)
