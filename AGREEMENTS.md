@@ -3359,6 +3359,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   when she opens Maps (or Spotify, or anything) that app has the screen and she stays awake behind it, hearing him; she
   comes to the screen only when he asks her to. When the car starts she is the first thing on the screen, a greeting
   (he sets the Carlinkit's own «open this app at start» to her).
+- Her name heard at any time (he said Dec 26): she wakes at once. Nothing else open → she comes to the screen. Maps (or
+  another app) open → she answers by VOICE only and Maps keeps the screen. «وريني وشك» → her face comes out, whole screen.
 - Messages to the house (he said Dec 26): he says a message for the people at home / the kids, she records it IN HIS OWN
   VOICE and it plays on the TV's and the tablet's screen, with a map and a pin where «بابا» is now, or the last place
   the car reached before the box turned off.
