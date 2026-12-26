@@ -13117,6 +13117,7 @@ def _mind_state():
 # He hears from the NAS only when it is stuck on him (a tap on the tablet, Huawei's Pure mode), 9-23, once per reason in
 # 6 h. A browser on the tablet can take her too: http://<NAS>:FACE_PORT/f (the home Wi-Fi only).
 FARIDA_PKG = "com.claudecall.farida"
+FARIDA_CAR_PERMS = ("CALL_PHONE", "READ_CONTACTS", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ANSWER_PHONE_CALLS")   # build 125: for his car's box alone, never on the tablet
 FARIDA_TAB = "/data/farida_tablet.json"   # what the NAS knows of the tablet (written only when it changes)
 FARIDA_ADB_PORT = 5038                    # our own adb server: the TV's watcher restarts the default one (5037)
 FARIDA_NAME_RE = re.compile(r"(?i)huawei|matepad|mediapad|harmony|honor|farida|فريدة")   # the router's name for it
@@ -13224,10 +13225,10 @@ else case "$M" in [Hh][Uu][Aa][Ww][Ee][Ii]*|[Hh][Oo][Nn][Oo][Rr]*) ;; *) other;;
   case "$(g ro.build.characteristics)" in *tablet*) ;; *) other;; esac; fi
 echo "usb: ip=$($A shell ip -4 -o addr show wlan0 | sed -n "s/.* inet \([0-9.]*\).*/\1/p" | head -1)"
 V=$($A shell dumpsys package %s | sed -n "s/.*versionCode=\([0-9]*\).*/\1/p" | head -1); echo "usb: on=${V:-0}"
-if [ %d -gt "${V:-0}" ] && [ -f /f.apk ]; then echo "usb: install $(timeout 240 $A install -r -g /f.apk 2>&1 | tail -1)"
+if [ %d -gt "${V:-0}" ] && [ -f /f.apk ]; then echo "usb: install $(timeout 240 $A install -r -g /f.apk 2>&1 | tail -1)"; for p in %s; do $A shell pm revoke %s android.permission.$p >/dev/null 2>&1; done
   V=$($A shell dumpsys package %s | sed -n "s/.*versionCode=\([0-9]*\).*/\1/p" | head -1); echo "usb: after=${V:-0}"; fi
 $A tcpip 5555 >/dev/null 2>&1 && echo "usb: tcpip ok"
-$A kill-server >/dev/null 2>&1' 2>&1""" % (FARIDA_HOST_DATA, serial, serial, FARIDA_PKG, int(want), FARIDA_PKG)
+$A kill-server >/dev/null 2>&1' 2>&1""" % (FARIDA_HOST_DATA, serial, serial, FARIDA_PKG, int(want), " ".join(FARIDA_CAR_PERMS), FARIDA_PKG, FARIDA_PKG)
 
 def _farida_usb(d, have, now):
     """The tablet on the NAS's USB: install her and open its 5555 (he only allows the NAS once on the tablet)."""
@@ -13487,6 +13488,7 @@ def _farida_tick(now, asked=False):
                     after = _farida_on(serial)
                     if after is not None and after < want: _farida_bad(d, want, after, "the Wi-Fi")
                     else:
+                        for p in FARIDA_CAR_PERMS: _fadb("-s", serial, "shell", "pm", "revoke", FARIDA_PKG, "android.permission." + p, t=20)   # («-g» gives all she asks for)
                         _farida_installed(d, want, "the Wi-Fi", on); on = want
                         _fadb("-s", serial, "shell", "am", "start", "-n", f"{FARIDA_PKG}/.MainActivity", t=20); _ftab["start_t"] = now
                 else:

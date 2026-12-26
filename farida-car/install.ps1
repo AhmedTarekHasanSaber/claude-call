@@ -3,16 +3,13 @@
 #   powershell -ExecutionPolicy Bypass -File install.ps1 10.34.233.134:42385
 # (the address = Wireless debugging's «IP address & Port»; the Dynabook is paired with the box already).
 # It downloads the newest builds from the repo's dist/, installs the debugging keeper and Farida, gives them what they
-# need, makes Farida the box's device owner when that is safe (her updates then install with no tap), starts her as
+# need, turns on AutoTap (her updates install with no tap) and her car hands, starts her as
 # the car's, and prints what it found. Each step says OK or FAIL; nothing secret is typed or printed.
 param([string]$Addr = "")
 
 $raw = "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist"
 $keeper = "com.claudecall.faridacar"
 $farida = "com.claudecall.farida"
-# The first Farida build whose device-owner setup leaves the car's launcher and brightness alone (asked of the tablet
-# thread, Dec 26). Below it she is installed as a normal app (updates then ask once on the car's screen).
-$safeOwner = 9999
 $dir = Join-Path $env:TEMP "farida-car"
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
@@ -49,26 +46,28 @@ foreach ($p in @("RECORD_AUDIO", "CALL_PHONE", "READ_CONTACTS", "ACCESS_FINE_LOC
     A shell pm grant $farida "android.permission.$p" 2>$null | Out-Null
 }
 Say $true "Farida's permissions given (those her build asks for)"
+A shell cmd location set-location-enabled true | Out-Null
+Say $true "location on (home is learned on the house's Wi-Fi)"
 A shell dumpsys deviceidle whitelist +$farida | Out-Null
 A shell dumpsys deviceidle whitelist +$keeper | Out-Null
 Say $true "battery saver leaves both alone"
 
-# 5. device owner: her updates with no tap, only from the build that is safe in the car
-$owner = (A shell dumpsys device_policy) -match "admin=ComponentInfo\{$farida"
-if ($owner) { Say $true "Farida is already the box's device owner" }
-elseif ([int]$want.versionCode -lt $safeOwner) { Write-Host "SKIP device owner: build $($want.versionCode) is not the car-safe one yet" -ForegroundColor Yellow }
-else {
-    $acc = (A shell dumpsys account) -match "Accounts: 0"
-    if (-not $acc) { Write-Host "SKIP device owner: the box has an account signed in (send me this line)" -ForegroundColor Yellow }
-    else { $r = A shell dpm set-device-owner "$farida/.Admin"; Say ($r -match "Success|Active admin set") "Farida is the box's device owner" }
-}
+# 5. her updates with no tap: AutoTap answers Android's «Install» for her own updates only (the tablet's way, proven since Dec 19),
+#    and CarHands knows which app is in front. No device owner on the car's box: it could take the box's HOME.
+$svc = "$farida/.AutoTap:$farida/.CarHands"
+$had = "$(A shell settings get secure enabled_accessibility_services)".Trim()
+if ($had -and $had -ne "null") { foreach ($x in $had.Split(":")) { if ($x -and $svc -notmatch [regex]::Escape($x)) { $svc = "$svc`:$x" } } }
+A shell "settings put secure enabled_accessibility_services '$svc'"
+A shell settings put secure accessibility_enabled 1
+$now = "$(A shell settings get secure enabled_accessibility_services)"
+Say ($now -match "AutoTap" -and $now -match "CarHands") "updates with no tap (AutoTap) and her hands (CarHands) are on"
 
 # 6. start her as the car's
 A shell am start -n "$farida/.MainActivity" --es role car | Out-Null
 Start-Sleep 8
 $v = (A shell dumpsys package $farida) | Select-String "versionCode=(\d+)" | Select-Object -First 1
 Say ([bool]$v) "Farida runs: $($v.Matches[0].Groups[1].Value)"
-$k = (A shell settings get global adb_wifi_enabled).Trim()
+$k = "$(A shell settings get global adb_wifi_enabled)".Trim()
 Say ($k -eq "1") "Wireless debugging on: $k"
 Write-Host ""
 Write-Host "Done. Copy everything above and send it to Claude."

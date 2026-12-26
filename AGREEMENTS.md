@@ -3416,6 +3416,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   full: he drives at night), no camera asked for, no wallpaper, awake at night too. Her words: `carRules()` in `voice-tablet.js` (talk only, one short
   sentence, never «بصّ» or «دوس», an order = «لسه ماقدرش من العربية»), tools `house_status` + `stay_quiet` only. Her name's checks over the SIM: 8 at once, 40 an hour.
   Tests: `farida/tests/car_ui.js`, `home-agent/tests/test_farida_car.py`. Not tried on the box itself yet (its mic, speakers and Android's call mode).
+- **Build 125 (25.4), her hands in the car** (his words of Dec 26: «لما اقولها انا مروح تفتح ال google maps»، سبوتيفاي، «كلّمي بابا ماما»; written by farida-car, reviewed and merged by farida-tablet): tools
+  car_go / car_music / car_app / car_call beside my_face and house_status, in the car only. `CarHands` tells `Car.top`, so her name over the box's own home brings her face, over the map her voice alone.
+  Calls, contacts and location are granted on the car's box only: after an adb install the house takes them back off the tablet (`FARIDA_CAR_PERMS`). Orders to the house stay closed till he says so.
 - **Build 122 (25.1), before she becomes the box's device owner** (asked by farida-car, Dec 26): home.json now says `role: "tablet"` too, to the tablet's own key. `Car.tablet()` =
   that word, or a tablet of before 122. Without it she takes nothing of the device: not its home screen (Carlinkit's launcher and Android Auto stay), not its brightness
   or screen time (glare at night), no wallpaper, no apps, not its Wi-Fi (Android Auto's own way), and she doesn't open herself over it at a start. So the first minute on

@@ -3090,6 +3090,7 @@ class FaridaInstallsItself(Base):
         self.assertEqual(len(self.did("install")), 1)
         self.assertEqual(self.did("install")[0][:2], ("-s", f"{self.TAB}:5555"))       # the tablet, on our own adb server
         self.assertIn("-g", self.did("install")[0])                                     # her camera / mic granted with it
+        for p in agent.FARIDA_CAR_PERMS: self.assertTrue(self.did("revoke com.claudecall.farida android.permission." + p), p)   # build 125: what is for his car's box alone goes off the tablet again
         self.assertTrue(self.did("am start"))                                           # and started
         t = self.tab(); self.assertEqual((t["v"], t["serial"], t["mac"], t["os"]), (1, "ABC123", "aa:00:00:00:00:02", "4.0.0"))
         self.assertIn("فريدة اتنزّلت على التابلت (نسخة 1)", [e["x"] for e in self.events()])
