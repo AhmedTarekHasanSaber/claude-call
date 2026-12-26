@@ -22,6 +22,7 @@ final class CarBridge {
             CarPlace.tick(c);
             switch (d) {
                 case "home_here": why = CarPlace.here(c); break;
+                case "work_here": why = CarPlace.workHere(c); break;
                 case "home": { double[] h = CarPlace.home(c); why = h == null ? CarHands.navigate(c, Double.NaN, 0, "Home") : CarHands.navigate(c, h[0], h[1], null); break; }
                 case "go": why = CarHands.navigate(c, Double.NaN, 0, a.optString("to")); break;
                 case "map": why = CarHands.open(c, CarHands.MAPS); break;

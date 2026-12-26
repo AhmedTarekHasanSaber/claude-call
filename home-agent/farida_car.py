@@ -5,7 +5,7 @@
   faces, no meeting. Since build 129 (he said on the phone, Dec 26: «الذاكرة والأوامر») her memory to READ (nothing said in the car is written into it) and orders for the house:
   no camera in the box tells who speaks, so `allow` is the lock, here and not in her page: never a camera, and what cuts, deletes or moves something only with «أكيد؟» answered.
 · Its state is its own: never the tablet's place on the Wi-Fi, never her problems, her numbers or her commands. RAM only but the key's hash (/data/farida_car.json, written once).
-No place, no plate, no name here or in a log."""
+No plate, no name here or in a log; a place only his last arrival, in RAM (he asked for it on the house's map, Dec 26)."""
 import collections, hashlib, hmac, json, os, re, threading, time, uuid
 
 FILE, WINDOW = "/data/farida_car.json", 600
@@ -142,6 +142,13 @@ def out(since, now=None):
 # the box sends how far he is from home and how long it takes (it alone knows where home is), never where he is.
 MSG_MAX, MSG_KEEP = 700 * 1024, 3600
 MSGS = collections.deque(maxlen=6)
+ARRIVE, ARRIVE_KEEP = {}, 6 * 3600   # his last arrival, for the tablet's and the TV's map (RAM only)
+
+def arrive(now=None):
+    """his last arrival for the map: {lat, lon, place, name, say, t} or {} (older than ARRIVE_KEEP: gone)"""
+    now = now or time.time()
+    if not ARRIVE or now - ARRIVE.get("t", 0) > ARRIVE_KEEP: return {}
+    return {k: ARRIVE[k] for k in ("lat", "lon", "place", "name", "say", "t", "id")}
 
 def _clean(t, n=180): return re.sub(r"[\u0000-\u001f«»]", " ", re.sub(r"\s+", " ", str(t or ""))).strip()[:n]
 
@@ -151,7 +158,7 @@ def msg_in(obj, now=None):
     now = now or time.time()
     if not isinstance(obj, dict): return 400, {"error": "not json"}, "", None
     kind = obj.get("kind")
-    if kind not in ("text", "voice", "place"): return 400, {"error": "kind: text, voice or place"}, "", None
+    if kind not in ("text", "voice", "place", "arrive"): return 400, {"error": "kind: text, voice, place or arrive"}, "", None
     text, it = _clean(obj.get("text")), {"id": uuid.uuid4().hex[:12], "t": now, "kind": kind}
     if kind == "voice":
         try: audio = base64.b64decode(str(obj.get("audio") or ""), validate=True)
@@ -166,6 +173,14 @@ def msg_in(obj, now=None):
         if not 0 <= km < 5000: return 400, {"error": "km"}, "", None
         it.update(km=km, min=mins)
         say = "طارق في العربية، " + ("قرّب خالص من البيت" if km < 0.5 else f"على بعد {km:g} كيلو من البيت") + (f"، وهيوصل كمان حوالي {mins} دقيقة" if 0 < mins < 600 else "") + (". " + text if text else "")
+    elif kind == "arrive":   # he said Dec 26: «لما اوصل لاي مكان يتفتح خريطه علي ال TV و ال Tablet فيها Pin بصورتي و فريده تتكلم تقولهم … بابا فالبيت»: here his place IS kept (RAM, ARRIVE_KEEP), for the map
+        try: lat, lon = float(obj.get("lat")), float(obj.get("lon"))
+        except (TypeError, ValueError): return 400, {"error": "lat, lon"}, "", None
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180): return 400, {"error": "lat, lon"}, "", None
+        place, name = obj.get("place") if obj.get("place") in ("home", "work", "other") else "other", _clean(obj.get("name"), 60)
+        say = "بابا وصل البيت" if place == "home" else "بابا وصل الشغل" if place == "work" else ("بابا في " + name) if name else "بابا وقف في مكان"
+        it.update(lat=round(lat, 5), lon=round(lon, 5), place=place, name=name)
+        ARRIVE.update(it, say=say)
     else:
         if not text: return 400, {"error": "text"}, "", None
         say = "رسالة من طارق من العربية: " + text

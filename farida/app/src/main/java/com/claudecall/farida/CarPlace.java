@@ -71,6 +71,19 @@ final class CarPlace {
         return null;
     }
 
+    /** «هنا الشغل»: the fix now becomes work */
+    static String workHere(Context c) {
+        Location l = now(c);
+        if (l == null || System.currentTimeMillis() - l.getTime() > 5 * 60_000) return "no fresh place yet";
+        if (l.getAccuracy() > 200) return "the place isn't sure enough yet";
+        prefs(c).edit().putString("work", l.getLatitude() + "," + l.getLongitude()).apply();
+        return null;
+    }
+    static double[] work(Context c) {
+        try { String[] p = prefs(c).getString("work", "").split(","); return new double[]{Double.parseDouble(p[0]), Double.parseDouble(p[1])}; }
+        catch (Exception e) { return null; }
+    }
+
     /** {lat, lon} of home, or null before the box has been home with a fix */
     static double[] home(Context c) {
         String s = prefs(c).getString("home", "");

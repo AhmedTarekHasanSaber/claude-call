@@ -1067,6 +1067,10 @@ def serve_clips(outside=False):
                 no = _farida_gate("/farida/board", ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
                 snd = farida_say.sound(bs.group(1)); return self._send(200, snd, "audio/ogg") if snd else self._send(404, {"error": "not ready"})
+            if p == "/farida/carplace.json":   # Dec 26: his last arrival for her map with his pin (the paired tablet; the car is refused by its own list)
+                no = _farida_gate("/farida/carplace.json", ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                return self._send(200, farida_car.arrive())
             cmm = re.fullmatch(r"/farida/carmsg/([0-9a-f]{12})", p)
             if cmm:   # Dec 26: his voice from the car, for the paired tablet to play (the car itself is refused by its own list)
                 no = _farida_gate("/farida/carmsg/", ip, self.headers.get("X-Farida-Key", ""))
@@ -9371,6 +9375,9 @@ def farida_car_msg_out(it):
     if callable(tv):
         try: tv(it["say"], it["id"] if it.get("audio") else "")
         except Exception as e: diag("farida car msg: the TV failed: " + str(e)[:80])
+    if it["kind"] == "arrive" and "map" in FARIDA_ACTS:   # (her map with his pin, once the tablet can: act «map»)
+        try: farida_act("map", it["id"])
+        except Exception as e: diag("farida car msg: map failed: " + str(e)[:80])
     diag(f"farida car: a {it['kind']} message to the house" + (f" ({len(it['audio']) // 1024} KB)" if it.get("audio") else ""))   # (never its words, never a place)
 
 def farida_act(cmd, arg=None):

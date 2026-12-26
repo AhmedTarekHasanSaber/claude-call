@@ -20,6 +20,9 @@
     [{ name: "car_home_here", description: "He tells you this place is home («هنا البيت»، «احفظي إن ده البيت»، «ده بيتي»): the box keeps where it is now as home, for «أنا مروّح» later.",
        parameters: { type: "OBJECT", properties: {} } },
      function () { return said(act({ "do": "home_here" }), "home is kept: «أنا مروّح» drives here from now on"); }],
+    [{ name: "car_work_here", description: "He tells you this place is his work («هنا الشغل»، «ده شغلي»): the box keeps it, and the house says «بابا وصل الشغل» when he arrives here.",
+       parameters: { type: "OBJECT", properties: {} } },
+     function () { return said(act({ "do": "work_here" }), "work is kept"); }],
     [{ name: "car_music", description: "His music on Spotify: play = what he asks for (a song, a singer, «أغانيّ» = his own songs; empty = his songs), pause, next, previous. The map comes back by itself.",
        parameters: { type: "OBJECT", properties: { do: S(["play", "pause", "next", "previous"]), what: S(null, "the song or singer, in his words") } } },
      function (a) { var d = String(a && a.do || "play"), w = String(a && a.what || "");
