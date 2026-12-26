@@ -1097,3 +1097,4 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 /* Dec 26: «شخص مش معروف» with a «+»: a tap names him */
 .clview .clstr{display:inline-flex;align-items:center;gap:3px;padding:1px 8px;border-radius:999px;background:rgba(160,107,255,.18);color:#c9b0ff;font-weight:600}
 .clview .clstr .ph{margin-inline-end:0;width:13px;height:13px}
+.fhero .fhface .fhimg{width:40px;height:40px;display:block}

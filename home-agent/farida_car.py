@@ -99,7 +99,7 @@ def risky(path, obj):
     t = _flat(str(obj.get("text") or "") + " " + str(obj.get("said") or ""))
     return bool(_HEAVY.search(t)) or not (_ASK.search(t) or (_FUN.search(t) and _DO.search(t)))
 
-CAM_ASK = True   # «مين دخل على الكاميرات» answered in words: he asked it himself in the car thread, Dec 26 («تعرف لي مين بيأكسس الكاميرات»)
+CAM_ASK = True   # «مين دخل على الكاميرات» answered in words: his own yes on the phone, Dec 26, 22:35 («اه اعملي الحاجتين»)
 def allow(path, obj):
     """an order from the car → None: do it, or (code, body): 403 never from there, 409 ask him «أكيد؟» first (then the same with "sure": true)"""
     if not isinstance(obj, dict): return 400, {"error": "not json"}

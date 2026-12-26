@@ -316,12 +316,27 @@
   const native = () => { try { return String(window.FaridaNative && FaridaNative.micNow ? FaridaNative.micNow() : "-").slice(0, 160); } catch (e) { return "err"; } };
   const how = (k) => { const on = k % 2 === 0, d = k > 1 ? Zero.devs[(k >> 1) - 1] : ""; const o = { echoCancellation: on, noiseSuppression: on, autoGainControl: on, channelCount: 1 }; if (d) o.deviceId = d; return o; };
   setInterval(() => { Zero.look(); }, 2000);
+  // build 134, his car (Dec 26, 22:09, seen on the box itself): opened again after an update and behind the map 0.7 s later, her request for the microphone was never answered at all: «starting» for ever,
+  //      no error. No answer in 12 s = she comes in front for a moment (it is answered then); none in 27 s = asked again another way, for as long as it takes. A late answer is closed, never a second mic
+  const Hang = { ms: 12000, more: 15000, n: 0, ask(audio) {
+    const p = navigator.mediaDevices.getUserMedia({ audio: audio }); if (!Zero.car()) return p;
+    return new Promise((ok, no) => {
+      let done = false, t = setTimeout(() => {
+        Hang.n++; if (Hang.n <= 3 || Hang.n % 20 === 0) say("the mic doesn't answer, time " + Hang.n + ": " + native());
+        if (!resting) try { FaridaNative.micFront(); } catch (e) {}
+        t = setTimeout(() => { done = true; Zero.k = (Zero.k + 1) % 2; const e = new Error("no answer"); e.name = "MicHang"; no(e); }, Hang.more);
+      }, Hang.ms);
+      p.then((s) => { if (done) { try { s.getTracks().forEach((x) => x.stop()); } catch (e) {} return; } clearTimeout(t); if (Hang.n) say("the mic answered, after " + Hang.n); Hang.n = 0; ok(s); },
+        (e) => { if (done) return; clearTimeout(t); no(e); });
+    });
+  } };
+  Ears.hang = Hang;
   async function start() {
     if (resting || Ears.state === "on" || Ears.state === "starting") return;
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { Ears.state = "no (not on this page)"; return; }
     Ears.state = "starting";
     try {
-      const stream = curStream = await navigator.mediaDevices.getUserMedia({ audio: how(Zero.k) });
+      const stream = curStream = await Hang.ask(how(Zero.k));
       if (resting) return shut();
       const AC = window.AudioContext || window.webkitAudioContext;
       // Dec 20 (she didn't answer on the real tablet; old WebViews): a 16 kHz context may be refused, or refuse the mic's
@@ -393,6 +408,7 @@
     } catch (e) {
       if (resting) return shut();
       Ears.state = "no (" + (e.name || e) + ")";   // no mic permission: she just doesn't hear; tried again later
+      if (e.name === "MicHang") { setTimeout(start, 3000); return; }
       try { window.FaridaDiag && FaridaDiag.add("ears", e); } catch (x) {}
       setTimeout(start, Date.now() - backAt < 20000 ? 2000 : Math.min(300000, 30000 * Math.pow(2, retry++)));   // (just back from an app that still holds it: soon again)
     }

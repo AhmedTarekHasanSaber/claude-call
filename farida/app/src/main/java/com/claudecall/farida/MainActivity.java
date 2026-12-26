@@ -430,7 +430,7 @@ public class MainActivity extends Activity {
     static String micNow(Context c) {
         try {
             AudioManager am = (AudioManager) c.getSystemService(AUDIO_SERVICE); if (am == null || Build.VERSION.SDK_INT < 24) return "-";
-            StringBuilder b = new StringBuilder("m" + am.getMode() + (am.isMicrophoneMute() ? " muted" : "") + (inFront ? " front" : " behind"));
+            StringBuilder b = new StringBuilder("m" + am.getMode() + (c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED ? "" : " noperm") + (am.isMicrophoneMute() ? " muted" : "") + (inFront ? " front" : " behind"));
             for (android.media.AudioRecordingConfiguration r : am.getActiveRecordingConfigurations()) {
                 AudioDeviceInfo d = r.getAudioDevice();
                 b.append(" rec").append(r.getClientAudioSource()).append("/").append(d == null ? -1 : d.getType()).append(Build.VERSION.SDK_INT >= 29 ? "/s" + (r.isClientSilenced() ? 1 : 0) : "");
@@ -595,10 +595,22 @@ public class MainActivity extends Activity {
     }
     @Override protected void onResume() { super.onResume(); inFront = true;
         final boolean back = Keep.behind > 0 && android.os.SystemClock.elapsedRealtime() - Keep.behind < 10_000; Keep.behind = 0;
-        if (back) { ui.postDelayed(() -> { if (!isFinishing()) moveTaskToBack(true); }, 700); } else BlackBox.front(true);
+        if (back) { touched = went = false; ui.postDelayed(() -> goBehind(0), 700); ui.postDelayed(() -> goBehind(99), 7000); } else BlackBox.front(true);
         if (Car.on(this)) Keep.service(this);   // build 133: from Android 11 on a service that was started in the dark (a start of the box) gives no microphone behind another app; asked for again while she is in front, it does
         // (his car: she came back by herself, the map comes back over her)
         fullBright(); Away.back(this); if (pageLater) { pageLater = false; recreate(); return; } if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
+    /** build 134, his car: she goes behind the map once her microphone is open (a request made in the dark is never answered), 6 s at most; never when he touched her meanwhile: he wants her */
+    private volatile boolean touched, went;
+    @Override public void onUserInteraction() { super.onUserInteraction(); touched = true; }
+    private void goBehind(int n) {
+        if (isFinishing() || !inFront || (n > 90 && went)) return;
+        if (touched) { BlackBox.front(true); return; }
+        if (n >= 11 || web == null) { went = true; moveTaskToBack(true); return; }   // (99: a page that answers nothing never keeps her over his map)
+        web.evaluateJavascript("window.Ears&&!Ears.muted?String(Ears.state):''", (s) -> {
+            if (s != null && (s.contains("on\"") && !s.contains("("))) { if (inFront && !touched && !isFinishing()) { went = true; moveTaskToBack(true); } }
+            else ui.postDelayed(() -> goBehind(n + 1), 500);
+        });
+    }
     @Override protected void onPause() { inFront = false; if (web != null) web.evaluateJavascript("window.onNativePause&&onNativePause()", null); super.onPause(); }
     @Override public void onBackPressed() { if (!Car.tablet(this)) moveTaskToBack(true); /* her tablet: back does nothing */ }
 
