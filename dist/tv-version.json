@@ -1,1 +1,1 @@
-{"versionCode": 21, "notes": "screensaver: a short NAS restart no longer shows the error line (only after 90 s of failing)"}
+{"versionCode": 22, "notes": "live view: 4 cameras together (at most 2 hardware decoders, the rest in software); screensaver quiet through a NAS restart"}

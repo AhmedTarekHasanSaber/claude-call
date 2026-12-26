@@ -803,6 +803,10 @@ Rules for whoever changes this project (a person or Claude):
     ready at start when it is on the disk; the TV (Claude TV 21) shows «مش قادر أوصل» only after 90 s of failing in a
     row (`QUIET_FAIL_MS`), keeping the photo / clock meanwhile. PREVENT: a NAS restart must never empty the album;
     test `test_a_nas_restart_doesnt_blank_the_album`.
+  - (Asked by the cameras thread for him, Dec 26: no tvs thread exists.) The TV's live view showed 2 of 4 cameras, a
+    different 2 each time: the Haier TV has two hardware video decoders. ✓ How (Claude TV 22, `LiveActivity`): at most
+    `HW_MAX` = 2 tiles take the hardware decoder, the others and any tile that failed twice decode in software.
+    Test `home-agent/tests/test_tv_live.py`.
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:
