@@ -18,8 +18,8 @@ except Exception:   # no tz data: Egypt's winter offset
 PATH = os.environ.get("FARIDA_BOARD", "/data/farida_board.json")
 MAX_ITEMS, MAX_WHY, MAX_NAME = 60, 120, 20
 KINDS = ("star", "x")
-GAMES = {"read": "جاوبت عشر أسئلة صح، خمسة عربي وخمسة إنجليزي"}   # what a star won in a game says
-EARN_DAY, EARN_GAP = 5, 45   # so many a day at most; a round of ten questions takes longer than that (s): the same star is never counted twice
+GAMES = {"read": "جاوبت عشرين سؤال صح، عشرة عربي وعشرة إنجليزي"}   # what a star won in a game says
+EARN_DAY, EARN_GAP = 5, 45   # so many a day at most; a round of twenty questions takes longer than that (s): the same star is never counted twice
 _lock = threading.Lock()
 _mem = {"s": None}
 

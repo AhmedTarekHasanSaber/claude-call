@@ -306,6 +306,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
     `CAP` 260), hooked in `farida_voice_in` (both branches), `farida_hear_in` (`_lan` set at the door → `_lab_name(fmt, snd, hit, at)` by a 3 s `Timer`), `farida_voices_sync`, `_farida_voices_cmd` («voices lab», «forget»);
     `LAB_FILE` /data/farida_lab.json: `_lab_start()` (first line of `ears_loop`: read + removed + atexit `_lab_save`), `_lab_drop()`.
   105 also: `free` in `camsResult` (a view with no idle clock counts as seen for `CFG.hisFreeMs` 10 min), `ck` in `_FARIDA_TK`, `Faces` compares up to 4 faces in a look asked for, the check lines (`showSenses`) go after 2 min.
+  Build 120 (24.99): the reading game: twenty questions, digits 1…20, words with no marks, right ones not again soon, missed ones twice a round.
   Build 119 (24.98): the review of 115 / 117 / 118 (STARQ, a story by its hero, `held`, `which`).
   Build 118 (24.97): `riddles-w.js`: 67 jokes, 75 facts.
   Build 117 (24.96): `moves-new.js` + owl, giraffe, kangaroo (87 moves).

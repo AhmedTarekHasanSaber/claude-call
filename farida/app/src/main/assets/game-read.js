@@ -3,15 +3,17 @@
 // الحروف الانجليزي كلها بس من غير كلمات / و اخدت الارقام لحد ٢٠ / عايزك تطوري لعبه تلعبيها معاها علي الشاشه و تساليها و تستني منها اجابه / ولما تجاوب صح ١٠ اسئله متنوعه تديها نجمه / و لو
 // جاوبت سؤال واحد غلط تعيد م الاول ال ١٠ اسئله / و الاسئله اللي تجاوبها صح تبقي فاخر ال Q و متتعادش قريب / و تعيدي ليها الحجات اللي بتغلط فيها باستمرار عشان تتعلم / و اهم حاجه متديهاش
 // hints عشان متخربش من الحفظ و تحاول تعرف الاجابه . و كل سؤال يبقي ليه وقت اقصي ٦٠ ث … / و تبقي مطلعالها دايره ساعه كده بتنقص فالوقت … / … مع التفاعل معاها بعنيكي و بحركات و اصوات لما
-// تحل صح او غلط».
+// تحل صح او غلط». And Dec 26 (build 120): «الارقام تبقي كده مثلا 16 مش ١٦ / الاسئله تبقي 20 سؤال مش 10 / الاسئله اللي بتجاوب عليها صح ماتجيش تاني قريب / الاسئله اللي بتغلط فيها تتعاد عشان
+// تحفظها / كلمات العربي اللي بتتسال فيها تبقي من غير تشكيل و متتكررش».
 //   the cards        from the first day: the 28 Arabic letters, the 26 English ones (capitals; never an English word), the numbers 1-20 and the words of two or three letters. Longer words wait
 //                    in the book till she has read every short one right; the small English letters till she knows the capitals. Her own name is one of the words: the first of her first round
-//   the queue        one of each kind for each child (by the child's number, never a name), kept on this tablet. A question is the head of its kind's queue. Right: it goes to the tail.
-//                    Wrong, or the time ran out: she owes it three right answers running: it is first in line, comes back among the first questions of the ten that begins (plan: what is
+//   the queue        one of each kind for each child (by the child's number, never a name), kept on this tablet. A question is the head of its kind's queue. Right: it goes to the tail,
+//                    and waits there on every queue, the one of a face she doesn't know too (lately): more than half of its kind comes before it. No word again before every word was asked.
+//                    Wrong, or the time ran out: she owes it three right answers running: it is first in line, comes back among the first questions of the round that begins (plan: what is
 //                    owed comes as early as the order allows), and stays near the
 //                    head (third in line) till they are paid
-//   the star round   ten questions: five Arabic (a letter, a word and a number at least) and five English letters, mixed. All ten right = the star, on the stars board too (board.js .earn).
-//                    ONE mistake = the star flies off, she shows and says the right one once, and ten others begin with the missed one second or third. Practice of one kind («أرقام بس»): no star
+//   the star round   twenty questions: ten Arabic (words, letters and numbers, three or four of each) and ten English letters, mixed. All twenty right = the star, on the stars board too (board.js .earn).
+//                    ONE mistake = the star flies off, she shows and says the right one once, and twenty others begin with the missed one second or third, and once more in their second half. Practice of one kind («أرقام بس»): no star
 //   no hints         while a question waits nothing helps: no picture, nothing to count, no first sound, no «قولي ورايا», no second ask that gives more. The picture and the thing's own sound
 //                    come after the answer. Every English letter is asked with the same words. «فين حرف …؟» (three cards, the finger) is a question of its own, on a card she wasn't shown
 //                    just before, beside two that look like it: on the star only when her ears are no use (her pen is down, the room is loud, she wasn't heard twice running)
@@ -31,16 +33,16 @@
 (function (W) {
   "use strict";
   const X = W.FaridaGames, B = W.FaridaReadBook; if (!X || !X.kit || !B) return;
-  const K = X.kit, flat = X.flat, KEY = "faridaRead", DAY = 86400000, TEN = 10, HALF = 5, LIVE = 15000;
+  const K = X.kit, flat = X.flat, KEY = "faridaRead", DAY = 86400000, TEN = 20, HALF = 10, LIVE = 15000;   // (TEN: how many questions a round has: ten till build 119; he said, Dec 26: «الاسئله تبقي 20 سؤال مش 10»)
   /** his numbers (Dec 25). LIMIT: a question waits a minute at the most. TRY: the end of it, in which words nobody heard well still save her. OWED: what was missed must be right three times running. BACK: where it waits meanwhile (third in line). WON: so long for the board's word */
-  const LIMIT = 60000, GRACE = 4000, TRY = 15000, OWED = 3, BACK = 2, WON = 23000, BOARD = 3600;   // (BOARD: board.js shows a new star's board 2.5 s after the house said yes: so long it may still come up)
-  const now = () => (X.now ? X.now() : Date.now()), AR = (n) => String(n).replace(/\d/g, (c) => "٠١٢٣٤٥٦٧٨٩"[+c]), oops = (e) => { try { W.FaridaDiag && W.FaridaDiag.add && W.FaridaDiag.add("reading", e); } catch (x) {} };
+  const LIMIT = 60000, GRACE = 4000, TRY = 15000, OWED = 3, BACK = 2, AWAY = 8, LATER = 9, WON = 23000, BOARD = 3600;   // (BOARD: board.js shows a new star's board 2.5 s after the house said yes: so long it may still come up)
+  const now = () => (X.now ? X.now() : Date.now()), oops = (e) => { try { W.FaridaDiag && W.FaridaDiag.add && W.FaridaDiag.add("reading", e); } catch (x) {} };
 
   // ---- the things: w = a word (lv 1 = two or three letters), l = an Arabic letter, n = a number, e = an English letter (capitals first, the small ones when she knows those)
   const I = {}, L = { w: [], l: [], n: [], e: [] }, put = (k, x) => { x.k = k; I[x.id] = x; L[k].push(x.id); };
-  B.words.forEach(([id, w, t, lv, said, pic]) => put("w", { id: "w-" + id, t, w: flat(w).trim(), lv, kept: "w-" + id, seek: "fw-" + id, say: "دي كلمة " + said + "!", find: "فين كلمة " + said + "؟", pic }));
+  B.words.forEach(([id, w, t, lv, said, pic]) => put("w", { id: "w-" + id, t: w, w: flat(w).trim(), lv, kept: "w-" + id, seek: "fw-" + id, say: "دي كلمة " + said + "!", find: "فين كلمة " + said + "؟", pic }));
   B.letters.forEach(([id, t, the, name, of, pic]) => put("l", { id: "l-" + id, t, w: flat(t).trim(), c: id, kept: "l-" + id, seek: "fl-" + id, like: "lz-" + id, say: "ده حرف " + the + "!", find: "فين حرف " + the + "؟", of: name + "، زي " + of + "!", pic }));
-  B.numbers.forEach((w, i) => put("n", { id: "n-" + (i + 1), t: AR(i + 1), n: i + 1, kept: "n-" + (i + 1), seek: "fn-" + (i + 1), say: "ده رقم " + w + "!", find: "فين رقم " + w + "؟" }));
+  B.numbers.forEach((w, i) => put("n", { id: "n-" + (i + 1), t: String(i + 1), n: i + 1, kept: "n-" + (i + 1), seek: "fn-" + (i + 1), say: "ده رقم " + w + "!", find: "فين رقم " + w + "؟" }));
   for (const small of [0, 1]) B.english.forEach((c) => put("e", { id: (small ? "s-" : "e-") + c.toLowerCase(), t: small ? c.toLowerCase() : c, c: c.toLowerCase(), small, kept: "e-" + c.toLowerCase(), seek: "fe-" + c.toLowerCase(), say: "ده حرف الـ " + c + "!", find: "فين حرف الـ " + c + "؟" }));
   const ME = "me", english = (id) => /^[es]-/.test(id), kindOf = (id) => (id === ME ? "w" : I[id].k);
 
@@ -62,7 +64,7 @@
   const pairs = (l) => { const o = {}; l.forEach((g) => { const a = g.split(" "); a.forEach((x) => a.forEach((y) => { if (x !== y) o[x + " " + y] = 1; })); }); return o; }, SAMEP = { l: pairs(SAME.l), e: pairs(SAME.e) }, MIXP = { l: pairs(MIXED.l), e: pairs(MIXED.e) };
   // LOOK: what looks alike on a card (one body with other dots, a mirror): these stand beside the one the finger is asked for. HEAR: names a small speaker doesn't keep apart: never beside each other
   const LOOK = { l: pairs(["beh teh theh nun", "beh yeh", "gim hah khah", "dal zal reh zein", "reh waw", "sin shin sad dad", "tah zah", "ain ghain", "feh qaf", "kaf lam alef", "mim heh"]), e: pairs(["b d p r", "c g o q", "e f", "i l t j", "m n w", "u v y", "k x", "s z", "a h"]), s: pairs(["b d p q", "c e o a", "i l j t f", "m n u h r", "v w y", "k x", "s z", "g q y"]) };
-  const HEAR = pairs(["teh theh tah", "theh sin sad", "zal zein zah", "dal dad", "hah heh", "qaf kaf"]), LOOKN = { 2: [3, 6], 3: [2, 4], 4: [3], 6: [2], 7: [8], 8: [7], 12: [13, 16], 13: [12, 14], 14: [13], 16: [12], 17: [18], 18: [17] };
+  const HEAR = pairs(["teh theh tah", "theh sin sad", "zal zein zah", "dal dad", "hah heh", "qaf kaf"]), LOOKN = { 1: [7], 7: [1], 6: [9, 8], 9: [6], 3: [8], 8: [3, 6], 2: [5], 5: [2], 10: [1], 11: [17], 17: [11], 12: [15], 15: [12], 13: [18], 18: [13], 16: [19], 19: [16], 20: [2] };
   const table = (o, weak) => { const m = {}; for (const id in o) for (const f of o[id].split("|")) { if (f[0] === "~" && !weak) continue; const k = flat(f.replace("~", "")).trim(); (m[k] = m[k] || []).push(id); } return m; }, NAMED = { l: table(NAMES), e: table(ENG) }, WEAK = { l: table(NAMES, 1), e: table(ENG, 1) };   // («~كام»: enough on its own card, no proof of it on another)
   // PROPER: the one way of saying a letter that surely is that letter and nothing else: its name at school, or the letter itself as the pen writes it. Only these, said alone, are another card's answer
   // (the reviewer's point 1: «قف», «طه», «في», «دي», «كف» are words of every day that the pen also wrote for a letter: on another card they are asked again, never a mistake; «واو» is also «wow!»)
@@ -230,43 +232,53 @@
   function line(m, k, kg, name) {
     const d = deck(m, k, kg, name), was = (Array.isArray(m.q[k]) ? m.q[k] : []).filter((id, i, a) => d.includes(id) && a.indexOf(id) === i), fresh = K.shuffle(d.filter((id) => !was.includes(id))).sort((a, b) => (b === ME) - (a === ME));
     if (!was.length) { const rank = (id) => (owes(m, id) ? 0 : id === ME ? 1 : had(m, id) ? 3 : 2); return (m.q[k] = fresh.map((id, i) => [id, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0])); }
-    let at = 0; was.forEach((id, i) => { if (owes(m, id)) at = i + 1; }); const out = was.slice(0, at), rest = was.slice(at); while (fresh.length || rest.length) { if (fresh.length) out.push(fresh.shift()); if (rest.length) out.push(rest.shift()); } return (m.q[k] = out);
+    let at = 0; was.forEach((id, i) => { if (owes(m, id)) at = i + 1; }); const out = was.slice(0, at), rest = was.slice(at); if (k === "w") return (m.q[k] = out.concat(fresh, rest));   // (Dec 26: «كلمات العربي … متتكررش»: no word again while there is one she was never asked)
+    while (fresh.length || rest.length) { if (fresh.length) out.push(fresh.shift()); if (rest.length) out.push(rest.shift()); } return (m.q[k] = out);
   }
   /** the queue after an answer. right: to the tail; what she owes: one less, and third in line till all three are paid. wrong (or the clock on her silence): she owes three, and it is first in
-   *  line. back (nobody heard her): third in line, and nothing else changes */
+   *  line. back (nobody heard her): it waits a round or two (Dec 26: «متتكررش»), what she owes third in line, and nothing else changes */
+  const lately = (k) => { if (!M.o || typeof M.o !== "object" || Array.isArray(M.o)) M.o = {}; return Array.isArray(M.o[k]) ? M.o[k] : []; };
   function settle(m, id, how) {
     const k = kindOf(id), l = Array.isArray(m.q[k]) ? m.q[k] : (m.q[k] = []), i = l.indexOf(id), a = Array.isArray(m.k[id]) ? m.k[id] : (m.k[id] = [0, 0]); if (i >= 0) l.splice(i, 1);
-    if (how === "wrong") { a[1] = OWED; l.unshift(id); } else if (how === "right") { a[0] = Math.min(9999, (+a[0] || 0) + 1); a[1] = Math.max(0, (+a[1] || 0) - 1); if (a[1] > 0) l.splice(Math.min(BACK, l.length), 0, id); else l.push(id); } else l.splice(Math.min(BACK, l.length), 0, id);
+    if (how === "wrong") { a[1] = OWED; l.unshift(id); } else if (how === "right") { a[0] = Math.min(9999, (+a[0] || 0) + 1); a[1] = Math.max(0, (+a[1] || 0) - 1); if (a[1] > 0) l.splice(Math.min(BACK, l.length), 0, id); else l.push(id); } else l.splice(Math.min(a[1] > 0 ? BACK : AWAY, l.length), 0, id);
+    if (how === "right") { const o = lately(k).filter((x) => x !== id); o.push(id); M.o[k] = o.slice(-40); }
   }
   /** the first in line of this kind that may come now: not one of these already (an English letter: neither big nor small), her name only when it can stand on a card */
   function first1(m, k, used, kg, name) {
+    // (Dec 26: «الاسئله اللي بتجاوب عليها صح ماتجيش تاني قريب». Each child has a queue of her own, and a face that isn't known has another: what was right in one of them came again in the other one
+    //  at once. What anybody has just had right waits, on every queue: more than half of its kind comes before it; what a child owes comes all the same)
+    const size = deck(m, k, kg, name).length, late = lately(k).slice(-Math.floor(size * .6)), rest = (id) => late.includes(id) && !owes(m, id);
     const same = (id) => used.some((o) => o === id || (o !== ME && id !== ME && I[o].k === "e" && I[id].k === "e" && I[o].c === I[id].c)), ok = (id) => !same(id) && (id !== ME || !!name);
-    return (Array.isArray(m.q[k]) ? m.q[k] : []).find((id) => (I[id] || id === ME) && ok(id)) || deck(m, k, kg, name).find(ok) || "";
+    return (Array.isArray(m.q[k]) ? m.q[k] : []).filter((id) => (I[id] || id === ME) && ok(id)).sort((a, b) => rest(a) - rest(b))[0] || deck(m, k, kg, name).find(ok) || "";
   }
-  const MIX = [{ w: 2, l: 2, n: 1 }, { w: 2, l: 1, n: 2 }, { w: 1, l: 2, n: 2 }];
-  /** the ten questions of a round. kind "" = the star round: five Arabic (a letter, a word and a number at least) and five English letters, mixed, never three of one tongue running; "w" | "l" |
+  const MIX = [{ w: 4, l: 3, n: 3 }, { w: 3, l: 4, n: 3 }, { w: 3, l: 3, n: 4 }];
+  /** the twenty questions of a round (ten till build 119). kind "" = the star round: ten Arabic (a letter, a word and a number at least) and ten English letters, mixed, never three of one tongue running; "w" | "l" |
    *  "n" | "e" = practice of one kind. Each one is the head of its kind's queue. first = the one she has just missed: second or third, never the very next. What she still owes from before comes
    *  as early as that order allows (he said: «تعيدي ليها الحجات اللي بتغلط فيها باستمرار»; the review of build 103: a card missed before another one waited up to thirty questions) */
   function plan(pid, kind, name, first, kg) {
     const m = of(pid), star = !kind, eng = (k) => k === "e"; KINDS.forEach((k) => line(m, k, kg, name)); if (first && !(first === ME ? !!name : !!I[first])) first = "";
     const kf = first ? kindOf(first) : "", mix0 = MIX[m.n % MIX.length], AR3 = ["l", "w", "n"], due = {}; AR3.forEach((k) => { due[k] = m.q[k].filter((id) => id !== first && owes(m, id) > 0).length + (kf === k ? 1 : 0); });
-    // (the five Arabic ones: a letter, a word and a number at least; the two others go to the kinds of what she owes, else as the rounds take their turns)
+    // (the ten Arabic ones: a letter, a word and a number at least; the others go to the kinds of what she owes, else as the rounds take their turns)
     let mix = mix0; if (star && AR3.some((k) => due[k] > mix0[k])) { mix = { l: 1, w: 1, n: 1 }; for (let i = 0; i < HALF - 3; i++) mix[AR3.slice().sort((a, b) => Math.max(0, due[b] - mix[b]) - Math.max(0, due[a] - mix[a]) || (mix0[b] - mix[b]) - (mix0[a] - mix[a]))[0]]++; }
-    const base = star ? KINDS.flatMap((k) => Array(eng(k) ? HALF : mix[k] || 0).fill(k)) : Array(TEN).fill(kind), run3 = (s, j, k) => j > 1 && eng(k) === eng(s[j - 1]) && eng(k) === eng(s[j - 2]);
-    const put = (s) => { const at = !kf || !s.includes(kf) ? -1 : !star ? 1 + K.int(2) : s[1] === kf ? 1 : s[2] === kf ? 2 : s.indexOf(kf), out = []; s.forEach((k, j) => { const used = out.concat(at >= 0 ? [first] : []); out.push(j === at ? first : first1(m, k, used, kg, name) || L[k].find((id) => !used.includes(id)) || L[k][0]); }); return out; };
+    const base = star ? KINDS.flatMap((k) => Array(eng(k) ? HALF : mix[k] || 0).fill(k)) : Array(Math.min(TEN, deck(m, kind, kg, name).length)).fill(kind), run3 = (s, j, k) => j > 1 && eng(k) === eng(s[j - 1]) && eng(k) === eng(s[j - 2]);
+    const put = (s) => { const at = !kf || !s.includes(kf) ? -1 : !star ? 1 + K.int(2) : s[1] === kf ? 1 : s[2] === kf ? 2 : s.indexOf(kf), out = []; s.forEach((k, j) => { const used = out.concat(at >= 0 ? [first] : []); out.push(j === at ? first : first1(m, k, used, kg, name) || L[k].find((id) => !used.includes(id)) || L[k][0]); }); if (star && first && at >= 0) { const late = out.map((id, i) => i).filter((i) => i >= at + LATER && eng(kindOf(out[i])) === eng(kf) && (kindOf(out[i]) === kf || out.filter((o) => kindOf(o) === kindOf(out[i])).length > 1)), rank = (i) => (owes(m, out[i]) ? 2 : 0) + (kindOf(out[i]) === kf ? 0 : 1); late.sort((a, b) => rank(a) - rank(b) || b - a); if (late.length) out[late[0]] = first; } return out; };   // (what she has just missed comes once more in the second half: «تتعاد عشان تحفظها»: in the place of a card of its tongue that isn't owed, if there is one)
     if (!star) return put(base);
-    // she owes something: of all the orders that may be (some thousands), one of those in which it comes earliest
+    // she owes something: of many orders that may be, one of those in which it comes earliest
     const ow = {}; KINDS.forEach((k) => { ow[k] = m.q[k].filter((id) => id !== first).map((id) => owes(m, id) > 0); });
     if (KINDS.some((k) => ow[k].slice(0, eng(k) ? HALF : mix[k] || 0).some(Boolean))) {
-      const left = {}, cur = []; base.forEach((k) => { left[k] = (left[k] || 0) + 1; }); let pick = null, least = 1e9, ties = 0;
       const cost = (s) => { const at = kf ? (s[1] === kf ? 1 : 2) : -1, nth = {}; let c = 0; s.forEach((k, j) => { if (j !== at && ow[k][(nth[k] = (nth[k] || 0) + 1) - 1]) c += j; }); return c; };
-      (function walk(j) {
-        if (j === TEN) { const c = cost(cur); if (c < least) { least = c; ties = 0; } if (c === least && K.int(++ties) === 0) pick = cur.slice(); return; }
-        for (const k of KINDS) { if (!left[k] || run3(cur, j, k) || (kf && ((!j && k === kf) || (j === 2 && cur[1] !== kf && k !== kf)))) continue; left[k]--; cur[j] = k; walk(j + 1); left[k]++; }
-      })(0);
+      // (of ten questions every order was looked at; of twenty there are far too many: some hundreds are dealt, each with a kind that still owes first, wherever it may stand)
+      const deal1 = () => {
+        const left = {}, nth = {}, out = []; base.forEach((k) => { left[k] = (left[k] || 0) + 1; }); const arab = () => AR3.reduce((n, k) => n + (left[k] || 0), 0);
+        for (let j = 0; j < TEN; j++) {
+          const may = K.shuffle(KINDS.filter((k) => { if (!left[k] || run3(out, j, k) || (kf && ((!j && k === kf) || (j === 2 && out[1] !== kf && k !== kf)))) return false; const e = left.e - eng(k), a = arab() - !eng(k), n = eng(k) ? e : a, o = eng(k) ? a : e, run = out.length && eng(out[j - 1]) === eng(k) ? 2 : 1; return n <= 2 * o + (2 - run) && o <= 2 * (n + 1); }));
+          if (!may.length) return null; const due1 = (k) => (ow[k].slice(nth[k] || 0, (nth[k] || 0) + left[k]).some(Boolean) ? ow[k].slice(nth[k] || 0).indexOf(true) : 99), k = may.sort((a, b) => due1(a) - due1(b))[0]; out.push(k); left[k]--; nth[k] = (nth[k] || 0) + 1;
+        } return out;
+      };
+      let pick = null, least = 1e9; for (let i = 0; i < 200; i++) { const o = deal1(); if (!o) continue; const c = cost(o); if (c < least) { least = c; pick = o; } }
       if (pick) return put(pick);
     }
-    let s = base; for (let i = 0; i < 600; i++) { s = K.shuffle(base); if (s.some((k, j) => run3(s, j, k))) continue; if (!kf || (s[0] !== kf && (s[1] === kf || s[2] === kf))) break; } return put(s);
+    let s = base; for (let i = 0; i < 4000; i++) { s = K.shuffle(base); if (s.some((k, j) => run3(s, j, k))) continue; if (!kf || (s[0] !== kf && (s[1] === kf || s[2] === kf))) break; } return put(s);
   }
   /** three cards for the finger: the one asked for and two of its kind, of those in play first. The two look like it when they can (the same body with other dots, a mirror, a word that begins
    *  alike): knowing a letter is knowing it from those. Never one whose name sounds like its own from her speaker (the review of build 103: by chance the easy ones stood there, or the hard) */
@@ -289,7 +301,7 @@
   const FETCH = "(?:هات(?:ي|لها|له|لهم|لنا|يلها|يله|يلهم|يلنا)?|طلعي?(?:لها|له|لهم|لنا)?|اعرضي?(?:لها|له|لهم|لنا)?|افتحي?(?:لها|له|لهم|لنا)|شغلي?(?:لها|له|لهم|لنا)|حطي?(?:لها|له|لهم|لنا)|قولي?(?:لها|له|لهم)|ابد[اي]\\S{0,2}|نبد[اي]|جربي?|نجرب)";
   const KID = / (?:و)?(?:هي|هو|هم|هما|هيا|البنت|البنات|الولد|الواد|العيال|الاولاد|الاطفال) (?:ه|ح)?[تي](?:قول|قرا|نطق|رد|جاوب|عرف|كرر|سمع)\S* | (?:معاها|معاه|معاهم) | (?:ال)?(?:كلمات|حروف|ارقام) (?:ال)?(?:سهل\S*|بسيط\S*|صغير\S*|اطفال|للاطفال|للعيال|عيال) /;
   const BARE = /^ (?:(?:يا|فريده|طب|طيب|يلا|بقي|كمان|لو|سمحتي|من|فضلك|عايزين|عايزه|عايز|سوا|دلوقتي|ممكن) )*(?:ال)?(?:حروف|ابجديه)(?: (?:و?(?:ال)?(?:حروف|كلمات|ارقام|صور|انجليزي|عربي|ابجديه)|بال(?:صور|انجليزي|عربي|كلمات|ارقام)|يا|فريده|بقي|كمان|لو|سمحتي|من|فضلك|سوا|دلوقتي|بس|سهله|السهله|يلا|طب))* $|^ (?:(?:يا|فريده|طب|يلا) )*(?:ال)?(?:كلمات|ارقام|صور) و(?:ال)?حروف(?: (?:و?(?:ال)?(?:كلمات|ارقام|صور)|يا|فريده|بقي|لو|سمحتي))* $/;
-  const THING = [["l", "(?:ال)?(?:حروف|ابجديه|هجاء|الف باء)|(?:ال)?حرف(?! الجر)"], ["w", "(?:ال)?(?:كلمات|كلمه)"], ["n", "(?:ال)?(?:ارقام|نمر)|(?:ال)?رقم(?! )"], ["r", "(?:ال)?(?:قرايه|قراءه)|(?:ا|ن|ت|ي)قرا\\S{0,2}|(?:ال)?تعليمي\\S*|kg ?2?|كي جي"], ["e", "(?:ال|بال)?(?:انجليزي|انجليش|انجلش)|abc|a b c|english"], ["s", "(?:ال)?عشر(?:ه)? (?:اسئله|اساله)|(?:علي )?(?:ال)?نجمه"]];
+  const THING = [["l", "(?:ال)?(?:حروف|ابجديه|هجاء|الف باء)|(?:ال)?حرف(?! الجر)"], ["w", "(?:ال)?(?:كلمات|كلمه)"], ["n", "(?:ال)?(?:ارقام|نمر)|(?:ال)?رقم(?! )"], ["r", "(?:ال)?(?:قرايه|قراءه)|(?:ا|ن|ت|ي)قرا\\S{0,2}|(?:ال)?تعليمي\\S*|kg ?2?|كي جي"], ["e", "(?:ال|بال)?(?:انجليزي|انجليش|انجلش)|abc|a b c|english"], ["s", "(?:ال)?عشر(?:ه)? (?:اسئله|اساله)|(?:ال)?(?:عشرين|20) (?:سؤال|سوال)|(?:علي )?(?:ال)?نجمه"]];
   const pre = (w) => new RegExp(" (?:و|ب|ف|في )?(?:" + w + ")(?= )"), THINGS_RE = THING.map(([k, r]) => [k, pre(r)]), PLAY_RE = pre(PLAY), HER_RE = pre(alt(T_HER)), ME_RE = pre(alt(T_ME)), SHOW_RE = pre(alt(T_SHOW));
   const FETCH_RE = new RegExp(" (?:و)?" + FETCH + "(?: \\S+){0,4}? (?:و|ب|ف|في )?(?:ال)?(?:حروف|كلمات|ارقام)(?= )"), NEAR_RE = new RegExp(" (?:" + PLAY + "|" + TEACH + ")(?: \\S+){0,5}? (?:و|ب|ف|في )?(?:" + THING.map((x) => x[1]).join("|") + ")(?= )");   // («العبي مع … حروف»، «علمي البنت تقرا»: the thing comes right after the asking, or a name between them)
   // (English WORDS are not this game: «نتعلم كلمات إنجليزي جديدة» is a talk with her)
@@ -338,7 +350,7 @@
     const id = who(); if (!id) return; q.saw[id] = (q.saw[id] || 0) + 1; if (q.mem !== "") return;
     const m = of(id), f = friend(); if (!q.kg) q.kg = (kid(id) || {}).kg || 0; if (!q.name && !(f && f.many)) q.name = onCard(nameOf(id)); KINDS.forEach((k) => line(m, k, q.kg, q.name)); (q.log || []).forEach((x) => settle(m, x[0], x[1])); m.n++; m.d = today(); q.mem = id; q.undo = null; save();
   }
-  const mark = (q, id, how) => { settle(of(pidOf(q)), id, how); (q.log || (q.log = [])).push([id, how]); q.log = q.log.slice(-40); save(); };
+  const mark = (q, id, how) => { settle(of(pidOf(q)), id, how); (q.log || (q.log = [])).push([id, how]); q.log = q.log.slice(-80); save(); };
   /** her pen is down (nothing is written of what they say), or her mic was closed by a tap in the middle of it (she respects it: she doesn't listen): the finger answers */
   const deaf = () => { try { if (W.Ears && W.Ears.muted) return true; const l = T().live && T().live(); return !!l && !l.words; } catch (e) { return false; } };
   const kept = (id) => !!(W.FaridaKept && (W.FaridaKept.has(id) || (W.FaridaKept.one && W.FaridaKept.one(id)))), warm = (ids) => { try { const F = W.FaridaKept; if (F && F.one) ids.forEach((id) => { const x = F.one(id); if (x) F.buf(x, 24000).catch(() => 0); else F.warm(id); }); } catch (e) { oops(e); } };
@@ -421,8 +433,10 @@
     const g = X.state, q = g.q, c = card(q), m = of(pidOf(q)), k = kindOf(c.id), ears = why === "voice" || why === "time"; S.unheard++; q.mute = 0; q.undo = null; if (ears) q.deaf = (q.deaf || 0) + 1; q.dull = (q.dull || 0) + (why === "time" ? 1 : 0);
     if (q.dull > 2) { const l = K.say("quiet"); X.end("nobody is heard"); if (l) T().tell && T().tell(l); return; }
     if (ears) { const a = Array.isArray(m.k[c.id]) ? m.k[c.id] : (m.k[c.id] = [0, 0]); a[2] = 1; }   // (her pen couldn't tell what she said of this card: the next time it comes, her finger says it)
-    mark(q, c.id, "back"); q.put = (q.put || []).concat(c.id).slice(-6); const id = first1(m, k, q.l.map((x) => x.id).concat(q.put), q.kg, q.name) || first1(m, k, q.l.map((x) => x.id), q.kg, q.name) || c.id,   // (never one that was shown a moment ago: a card for the finger is one she hasn't just looked at)
-       nw = { id, way: !ears || q.deaf > 1 ? "find" : "say" }; if (c.again) nw.again = 1; q.l[q.i] = nw;
+    mark(q, c.id, "back"); q.put = (q.put || []).concat(c.id).slice(-6); let id = first1(m, k, q.l.map((x) => x.id).concat(q.put), q.kg, q.name) || first1(m, k, q.l.map((x) => x.id), q.kg, q.name);   // (never one that was shown a moment ago: a card for the finger is one she hasn't just looked at)
+    // (practice of the numbers has all of them in it: there is no other one. It changes places with the last of the round; the last one itself, with one she has said: «ناخد سؤال تاني» and the same card was its answer told)
+    if (!id) { const j = q.l.length - 1; if (j > q.i) { id = q.l[j].id; q.l[j] = Object.assign({ id: c.id, way: "find" }, c.again ? { again: 1 } : {}); } else id = (K.shuffle(q.l.slice(0, q.i).filter((x) => x.id !== c.id))[0] || c).id; }
+    const nw = { id, way: !ears || q.deaf > 1 ? "find" : "say" }; if (c.again) nw.again = 1; q.l[q.i] = nw;
     q.st = "swap"; q.hit = q.bad = ""; q.t0 = q.used = 0; g.good = g.at = q.at = now(); step([say("other")]); paint();
   }
   async function won() {
@@ -436,7 +450,7 @@
     if (k === "mine" && r === "enough") return step([["", K.own("{كسبتي|كسبت|كسبتوا} نجمة معايا! لوحة النجوم خدت نجوم النهارده كلها، فالنجمة دي هتفضل معايا أنا!")], say("end")]);
     step([g === 2 ? ["", K.own(k === "added" ? "النجمة نزلت على لوحتكم!" : k === "mine" ? "كسبتوا نجمة معايا!" : "قولوا لبابا إنكم كسبتوا نجمة، عشان يحطها على اللوحة!")] : fm(k), say("end")]);
   }
-  function done() { const q = q0(), n = q.l.filter((c) => c.ok1).length; q.st = "asked"; X.S.done++; X.state.rounds++; X.state.ask = true; X.state.good = X.state.at = now(); sfx("tada", { vol: .8 }); step(n >= TEN ? [say("ten"), say("end")] : [["", K.own("{قريتي|قريت|قريتوا} " + (["", "واحدة", "اتنين", "تلاتة", "أربعة", "خمسة", "ستة", "سبعة", "تمانية", "تسعة"][n] || "شوية") + " من عشرة! {شاطرة|شاطر|شاطرين} أوي!")], say("end")]); paint(); }
+  function done() { const q = q0(), n = q.l.filter((c) => c.ok1).length, all = q.l.filter((c) => !c.again).length; q.st = "asked"; X.S.done++; X.state.rounds++; X.state.ask = true; X.state.good = X.state.at = now(); sfx("tada", { vol: .8 }); step(n >= TEN ? [say("ten"), say("end")] : n >= all ? [["", K.own("كلهم صح! {شاطرة|شاطر|شاطرين} أوي!")], say("end")] : [["", K.own("{قريتي|قريت|قريتوا} " + (["", "واحدة", "اتنين", "تلاتة", "أربعة", "خمسة", "ستة", "سبعة", "تمانية", "تسعة", "عشرة", "حداشر", "اتناشر", "تلتاشر", "أربعتاشر", "خمستاشر", "ستاشر", "سبعتاشر", "تمنتاشر", "تسعتاشر"][n] || "شوية") + " من " + (all === 10 ? "عشرة" : all === TEN ? "عشرين" : all) + "! {شاطرة|شاطر|شاطرين} أوي!")], say("end")]); paint(); }
 
   /** build 106: she can say her hello with nobody's help: a kept one (tools/read/make.py: hello, only-w …). Google's says a child's name too, so it stays the first choice while its line is well */
   const opens = (q) => [say(q.star ? "hello" : "only-" + q.kind, q.star ? 1 + K.int((B.say.hello || [""]).length) : 0)].concat(q.note ? [say("starnote")] : []), sayable = (l) => l.every((x) => x[1] && kept(x[0]));
@@ -451,7 +465,7 @@
     if (!/ (?:[نت]لعب\S*|العب\S*|يلا|ا?شغل\S*|نبدا\S*|نجرب\S*|نقرا\S*|نكمل\S*|تحب\S*|عايز\S*|تيجي\S*) /.test(flat(q))) return "";   // («عجبتك لعبة الحروف؟» offers nothing)
     const w = wish(q); return !w ? "" : { "": "نلعب حروف وأرقام", w: "نلعب كلمات", n: "نلعب أرقام", l: "نلعب حروف عربي", e: "نلعب حروف إنجليزي بس" }[w.k] || "";
   }
-  const HELLO = ["يلا# نلعب على النجمة! عشر أسئلة، عربي وإنجليزي، ولو {جاوبتي|جاوبت|جاوبتوا} عليهم كلهم صح النجمة {ليكي|ليك|ليكم}!", "عندي لعبة حلوة أوي#! عشر أسئلة، {جاوبيهم|جاوبهم|جاوبوهم} كلهم صح {تكسبي|تكسب|تكسبوا} نجمة! يلا!"], ONLY = { w: "يلا# نقرا كلمات سوا! عشر كلمات ورا بعض!", l: "يلا# نتعلم الحروف العربي! عشر حروف ورا بعض!", n: "يلا# نتعلم الأرقام! عشر أرقام ورا بعض!", e: "يلا# نتعلم الحروف الإنجليزي! عشر حروف ورا بعض!" }, NOTE = " والنجمة في لعبة العربي والإنجليزي مع بعض!";
+  const HELLO = ["يلا# نلعب على النجمة! عشرين سؤال، عربي وإنجليزي، ولو {جاوبتي|جاوبت|جاوبتوا} عليهم كلهم صح النجمة {ليكي|ليك|ليكم}!", "عندي لعبة حلوة أوي#! عشرين سؤال، {جاوبيهم|جاوبهم|جاوبوهم} كلهم صح {تكسبي|تكسب|تكسبوا} نجمة! يلا!"], ONLY = { w: "يلا# نقرا كلمات سوا! عشرين كلمة ورا بعض!", l: "يلا# نتعلم الحروف العربي! عشرين حرف ورا بعض!", n: "يلا# نتعلم الأرقام! رقم ورا رقم!", e: "يلا# نتعلم الحروف الإنجليزي! عشرين حرف ورا بعض!" }, NOTE = " والنجمة في لعبة العربي والإنجليزي مع بعض!";
   const G1 = X.GAMES.read = {
     title: "نقرا سوا", can: () => true, face: true,
     fresh() {
@@ -460,7 +474,7 @@
       if (pid) q.saw[pid] = 1; deal(q, ""); warm(["rd-yes", "rd-yes-f", "rd-q-w", "rd-q-l", "rd-q-n", "rd-q-e", "rd-hear", "rd-lost", "rd-other", "rd-late"]);
     },
     /** her first line is her voice's own (the child's name is in it): the first card comes when it is over */
-    ask(first) { const q = X.state.q, f = friend(), nick = f && !f.many && f.nick ? " يا " + f.nick : "", d = today(); q.st = "hello"; q.live = 1; q.from = now(); if (first === false) return K.own("يلا من الأول! عشر أسئلة جداد!"); const note = !q.star && M.note !== d ? NOTE : ""; q.note = note ? 1 : 0; if (note) { M.note = d; save(); } return K.own((q.star ? HELLO[K.int(HELLO.length)] : ONLY[q.kind]).replace("#", nick)) + note; },
+    ask(first) { const q = X.state.q, f = friend(), nick = f && !f.many && f.nick ? " يا " + f.nick : "", d = today(); q.st = "hello"; q.live = 1; q.from = now(); if (first === false) return K.own("يلا من الأول! عشرين سؤال جديد!"); const note = !q.star && M.note !== d ? NOTE : ""; q.note = note ? 1 : 0; if (note) { M.note = d; save(); } return K.own((q.star ? HELLO[K.int(HELLO.length)] : ONLY[q.kind]).replace("#", nick)) + note; },
     again() { return this.ask(false); },
     look() { const q = X.state.q, U = W.FaridaUI, v = V(); try { if (v) v.show(U && U.mode && U.mode !== "face" ? null : scene(q)); } catch (e) { oops(e); } return { eyes: null, dots: null }; },
     over() { cut(); try { if (V()) V().show(null); if (W.Face && W.Face.look) W.Face.look(0, 0, 200); } catch (e) { oops(e); } },
@@ -562,9 +576,9 @@
   function scene(q) {
     const c = card(q), open = q.st === "ask", show = c && !/^(?:hello|redo|swap|asked|won)$/.test(q.st), l = !show ? [] : c.way === "find" && (open || q.bad) ? c.three : [c.id];
     return { st: q.st === "swap" ? "redo" : q.st, key: [q.n, q.i, c && c.way, q.lost, q.qn].join("."), cards: l.map((id) => face(q, id)), hit: open ? "" : q.hit, bad: open ? "" : q.bad, pic: open ? 0 : q.pic, lit: 0, dots: open ? 0 : q.dots, clock: open && q.t0 && !q.back ? { t0: q.t0, ms: LIMIT } : null,
-      ten: q.star ? q.l.slice(0, TEN).map((x, i) => ({ e: english(x.id) ? 1 : 0, on: i < q.got ? 1 : 0 })) : Array.from({ length: TEN }, (_, i) => ({ e: q.kind === "e" ? 1 : 0, on: i < q.l.filter((x) => x.ok1).length ? 1 : 0 })), star: q.star ? { n: q.got, lost: q.lost, big: q.st === "won" || (q.st === "asked" && q.star) ? 1 : 0 } : null };
+      ten: q.star ? q.l.slice(0, TEN).map((x, i) => ({ e: english(x.id) ? 1 : 0, on: i < q.got ? 1 : 0 })) : Array.from({ length: q.l.filter((x) => !x.again).length || TEN }, (_, i) => ({ e: q.kind === "e" ? 1 : 0, on: i < q.l.filter((x) => x.ok1).length ? 1 : 0 })), star: q.star ? { n: q.got, lost: q.lost, big: q.st === "won" || (q.st === "asked" && q.star) ? 1 : 0 } : null };
   }
-  W.FaridaRead = { S, I, L, ME, SAME, MIXED, LOOK, NOT, THINGS, MOVES, LIMIT, TRY, OWED, BACK, judge, plan, three, wish, agreed, hello, saying, nicked, deck: (pid, k, kg, name) => deck(of(pid), k, kg, name), line: (pid, k, kg, name) => line(of(pid), k, kg, name).slice(), settle: (pid, id, how) => { settle(of(pid), id, how); save(); }, owes: (pid, id) => owes(of(pid), id), played,
+  W.FaridaRead = { S, I, L, unheard, ME, SAME, MIXED, LOOK, NOT, THINGS, MOVES, LIMIT, TRY, OWED, BACK, judge, plan, three, wish, agreed, hello, saying, nicked, deck: (pid, k, kg, name) => deck(of(pid), k, kg, name), line: (pid, k, kg, name) => line(of(pid), k, kg, name).slice(), settle: (pid, id, how) => { settle(of(pid), id, how); save(); }, owes: (pid, id) => owes(of(pid), id), played,
     scene: () => { const q = q0(); return q ? scene(q) : null; }, tap: (i) => (X.on === "read" ? G1.tapCard(i) : ""), numWord: (n) => NUM[n][0], nameOf: (id) => (I[id].k === "e" ? ENG : NAMES)[I[id].c].split("|")[I[id].k === "e" ? 1 : 0], formsOf, onCard, who, load, save, reset: () => { M = { v: 2, p: {} }; row = null; going = 0; moved = ""; }, get memory() { return M; }, get row() { return row; },
     /** heartbeat: rounds . stars . lost . right . wrong . not heard well (of them: a voice and not a word written) . by the finger . by her voice from Google . the minute over: on silence / on words nobody heard */
     hb: () => [S.rounds, S.stars, S.lost, S.right, S.wrong, S.unsure + "/" + S.dumb, S.touch, S.live, S.late + "/" + S.unheard].join(".") };

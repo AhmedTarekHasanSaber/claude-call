@@ -1,7 +1,7 @@
 // The reading game on her own screen (game-read.js; build 103, on her face as he said Dec 25: «كل ده علي شاشه فريده الاساسيه مع التفاعل معاها بعنيكي و بحركات»). Her face stays the screen: her eyes at 60 % of
 // themselves in the middle of the width, the top of their canvas at the top of the screen (so every move of hers is whole there: her moves' canvas #fx goes with her eyes; what rains over the whole
 // screen keeps the whole screen); under them, in the lower middle, the card: one letter, one word or one number, three of them side by side when the finger answers; beside the card a round clock
-// that empties through the question's time («دايره ساعه كده بتنقص فالوقت»); at the bottom ten small marks and the star. Nothing else to read is on the screen, no picture and nothing to count before
+// that empties through the question's time («دايره ساعه كده بتنقص فالوقت»); at the bottom twenty small marks and the star. Nothing else to read is on the screen, no picture and nothing to count before
 // the answer: what is seen is only what the game says now (show(v)); null = her face as it was.
 //   v = {st, key (another card), cards: [{id, k: w|l|n|e|me, t, pic, n}], hit, bad, pic, lit, dots, ten: [{e, on}], star: {n, lost, big} | null, clock: {t0, ms} | null}
 //   v.clock: while a question waits for its answer: t0 = Date.now() when its time began, ms = how long it has. The clock is two half discs that turn behind two masks, begun ONCE for the question
@@ -46,7 +46,7 @@ body:not(.face) #rd *,body.asleep #rd *{pointer-events:none!important}
 .rdone .rdc,.rdthree .rdc{pointer-events:auto}
 .rdt{position:absolute;left:0;top:0;width:100%;height:100%;transition:transform .42s ${E};transform-origin:50% 50%}
 .rdt span{position:absolute;left:50%;top:50%;white-space:nowrap;line-height:0;font-family:FaridaNaskh,"Noto Naskh Arabic",serif;font-weight:700;direction:rtl}
-.rdc.e .rdt span{font-family:FaridaAndika,Andika,sans-serif;direction:ltr}
+.rdc.e .rdt span,.rdc.n .rdt span{font-family:FaridaAndika,Andika,sans-serif;direction:ltr}
 .rdt b{font-weight:700;color:#e0702a}
 .rdp{position:absolute;top:50%;width:${PIC}vh;height:${PIC}vh;margin-top:-${PIC / 2 + .4}vh;transform:scale(.2);opacity:0;transition:transform .5s cubic-bezier(.22,1.5,.36,1),opacity .2s}
 .rdp svg{width:100%;height:100%;display:block}
@@ -66,8 +66,8 @@ body:not(.face) .rdk,body.asleep .rdk{display:none}
 .rdkd{left:50%;top:50%;width:2vh;height:2vh;margin:-1vh 0 0 -1vh;border-radius:50%;background:#10222b}
 .rdbar{position:absolute;left:50%;bottom:3.8vh;transform:translateX(-50%);display:flex;align-items:center;gap:2.6vh}
 .rdear{width:5.4vh;height:5.4vh;fill:#35504e;transition:opacity .2s;opacity:.55} .rdear.on{fill:#3cf2e6;opacity:1}
-.rdten{display:flex;gap:1.5vh}
-.rdten i{position:relative;display:block;width:3.4vh;height:3.4vh;border-radius:50%;box-shadow:inset 0 0 0 .45vh rgba(60,242,230,.5)}
+.rdten{display:flex;gap:1.1vh} .rdten i.off{display:none}
+.rdten i{position:relative;display:block;width:2.8vh;height:2.8vh;border-radius:50%;box-shadow:inset 0 0 0 .4vh rgba(60,242,230,.5)}
 .rdten i.e{box-shadow:inset 0 0 0 .45vh rgba(186,160,255,.6)}
 .rdten i::after{content:"";position:absolute;left:0;top:0;width:100%;height:100%;border-radius:50%;background:#3cf2e6;opacity:0;transform:scale(.4);transition:opacity .3s,transform .42s cubic-bezier(.22,1.6,.36,1)}
 .rdten i.e::after{background:#baa0ff} .rdten i.on::after{opacity:1;transform:scale(1.14)}
@@ -92,7 +92,7 @@ body:not(.face) .rdk,body.asleep .rdk{display:none}
   const once = (c, k) => { c.classList.remove("jump", "shake", "wob"); void c.offsetWidth; c.classList.add(k); }, oops = (e) => { try { W.FaridaDiag && W.FaridaDiag.add && W.FaridaDiag.add("reading card", e); } catch (x) {} };
   function make() {
     if (el) return; const st = D.createElement("style"); st.textContent = CSS; D.head.appendChild(st); el = D.createElement("div"); el.id = "rd"; el.setAttribute("aria-hidden", "true");
-    el.innerHTML = '<div class="rdrow"></div><div class="rdk"><div class="rdkf"></div><div class="rdkh r"><i></i></div><div class="rdkh l"><i><b></b></i></div><div class="rdkr"></div><div class="rdkr a"></div><div class="rdkd"></div></div><div class="rdbig">' + svg(STAR) + '</div><div class="rdbar">' + svg(EAR, "rdear") + '<div class="rdten">' + "<i></i>".repeat(10) + '</div><div class="rdstar">' + svg(STAR) + svg(STAR, "rdfly") + "</div></div>"; D.body.appendChild(el);
+    el.innerHTML = '<div class="rdrow"></div><div class="rdk"><div class="rdkf"></div><div class="rdkh r"><i></i></div><div class="rdkh l"><i><b></b></i></div><div class="rdkr"></div><div class="rdkr a"></div><div class="rdkd"></div></div><div class="rdbig">' + svg(STAR) + '</div><div class="rdbar">' + svg(EAR, "rdear") + '<div class="rdten">' + "<i></i>".repeat(20) + '</div><div class="rdstar">' + svg(STAR) + svg(STAR, "rdfly") + "</div></div>"; D.body.appendChild(el);
     const row = el.querySelector(".rdrow"), at = (e) => { const c = e.target && e.target.closest ? e.target.closest(".rdc") : null; return c ? [...row.children].indexOf(c) : -1; }, press = (i) => { [...row.children].forEach((c, k) => c.classList.toggle("press", k === i)); };
     // a finger on a card is the game's alone (neither her two taps nor a stroke of her glass); it counts when it goes up on the card it went down on, and two fingers at once are none
     row.addEventListener("pointerdown", (e) => { const i = at(e); if (i < 0) return; e.stopPropagation(); if (e.isPrimary === false) { down = -1; press(-1); return; } down = i; press(i); });
@@ -127,11 +127,11 @@ body:not(.face) .rdk,body.asleep .rdk{display:none}
     k.style.left = (Math.round(Math.max(EDGE * H, x) * dpr) / dpr) + "px";
   }
 
-  let cx = null; const FACE = { e: "FaridaAndika,Andika,sans-serif" };
+  let cx = null; const FACE = { e: "FaridaAndika,Andika,sans-serif", n: "FaridaAndika,Andika,sans-serif" };
   /** where the ink of these letters is, for letters of 100 px: its width, how far its middle is from the middle of the line, both ways (a letter hangs under the line or stands on it: on the card it is
    *  always in the middle) */
   function ink(t, k) {
-    if (!cx) cx = D.createElement("canvas").getContext("2d"); cx.font = "700 100px " + (FACE[k] || 'FaridaNaskh,"Noto Naskh Arabic",serif'); cx.textAlign = "center"; cx.textBaseline = "alphabetic"; try { cx.direction = k === "e" ? "ltr" : "rtl"; } catch (e) {}
+    if (!cx) cx = D.createElement("canvas").getContext("2d"); cx.font = "700 100px " + (FACE[k] || 'FaridaNaskh,"Noto Naskh Arabic",serif'); cx.textAlign = "center"; cx.textBaseline = "alphabetic"; try { cx.direction = k === "e" || k === "n" ? "ltr" : "rtl"; } catch (e) {}
     const m = cx.measureText(t), l = m.actualBoundingBoxLeft || 0, r = m.actualBoundingBoxRight || 0, a = m.actualBoundingBoxAscent || 0, d = m.actualBoundingBoxDescent || 0, A = m.fontBoundingBoxAscent || 107, B1 = m.fontBoundingBoxDescent || 63;
     return { w: l + r, h: a + d, x: (r - l) / 2, y: (A - B1) / 2 - (a - d) / 2 };   // y: how far under the middle of its line box the middle of the ink is
   }
@@ -163,10 +163,10 @@ body:not(.face) .rdk,body.asleep .rdk{display:none}
       if (!three) { const w = d.offsetWidth, a = PIC * H, gap = 3.4 * H, z = Math.min(1, (w - a - 3 * gap) / Math.max(1, d._ink)); if (on) { p.style.left = (gap * 1.1).toFixed(1) + "px"; t.style.transform = "translateX(" + ((a + gap) / 2).toFixed(1) + "px) scale(" + z.toFixed(3) + ")"; } else t.style.transform = v.dots && c.k === "n" ? "translateY(" + (-(c.n > 5 ? 8.4 : 5.4) * H).toFixed(1) + "px) scale(" + (c.n > 5 ? .6 : .74) + ")" : ""; }
       const ds = d.querySelector(".rdd"), many = v.dots && c.k === "n" && c.n && c.n <= 10 && !three; if (many && !ds.firstChild) ds.innerHTML = pic(countable(c.n)).repeat(c.n); d.classList.toggle("dots", !!many);
     });
-    el.querySelectorAll(".rdten i").forEach((x, i) => { const q = v.ten[i] || {}; x.className = (q.e ? "e" : "") + (q.on ? " on" : ""); });
+    el.querySelectorAll(".rdten i").forEach((x, i) => { const q = v.ten[i] || {}; x.className = (v.ten[i] ? "" : "off ") + (q.e ? "e" : "") + (q.on ? " on" : ""); });
     const star = el.querySelector(".rdstar"), s = star.firstChild; star.style.display = v.star ? "" : "none"; if (v.star) {
       if (v.star.lost !== starLost) { starLost = v.star.lost; const f = star.querySelector(".rdfly"); f.classList.remove("lost"); void f.getBoundingClientRect(); f.classList.add("lost"); starN = -1; }
-      if (starN !== v.star.n) { starN = v.star.n; s.style.opacity = (.2 + .08 * Math.min(10, starN)).toFixed(2); s.style.transform = "scale(" + (.8 + .035 * Math.min(10, starN)).toFixed(3) + ")"; } if (v.star.big) s.style.opacity = "0";
+      if (starN !== v.star.n) { starN = v.star.n; s.style.opacity = (.2 + .04 * Math.min(20, starN)).toFixed(2); s.style.transform = "scale(" + (.8 + .0175 * Math.min(20, starN)).toFixed(3) + ")"; } if (v.star.big) s.style.opacity = "0";
     }
     el.querySelector(".rdbig").classList.toggle("on", !!(v.star && v.star.big)); clock(v.clock || null); moves();
     // she looks down at the card while it is read (at the one of three that was it), and up at the child when the answer is there

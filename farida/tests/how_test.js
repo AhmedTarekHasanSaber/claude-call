@@ -13,7 +13,7 @@ is("open", ["إزاي أفتح لوحة النجوم", "أشوف النوتي ب
 is("week", ["اللوحة بتفضى إمتى", "النجوم بتبدأ من الأول إمتى", "إمتى النوتي بورد بيتمسح", "اللوحة بتتصفر إمتى"]);
 // build 101: a child who asks how to get one hears of the game too, once it is there (not away from home)
 { const kid = { g: 1 }, a = H.of("إزاي آخد نجمة", { kid }).say; globalThis.FaridaRead = {}; const b = H.of("إزاي آخد نجمة", { kid }).say, c = H.of("إزاي آخد نجمة", { kid, away: true }).say; delete globalThis.FaridaRead;
-  ok(!/لعبة الحروف/.test(a) && /لعبة الحروف: عشر أسئلة صح وتكسبي نجمة/.test(b) && !/لعبة الحروف/.test(c), "the game's star is told to a child: " + b); }
+  ok(!/لعبة الحروف/.test(a) && /لعبة الحروف: عشرين سؤال صح وتكسبي نجمة/.test(b) && !/لعبة الحروف/.test(c), "the game's star is told to a child: " + b); }
 const v = { star: 3, x: 1 };
 is("count", ["عندي كام نجمة", "أنا معايا كام نجمة يا فريدة", "كام نجمة معايا", "عندها كام إكس", "كام إكس على اللوحة", "بقى عندها كام نجمة", "في كام نجمة على لوحة النجوم", "أخدت كام نجمة النهارده", "كام نجمة الأسبوع ده"], { v });
 // everything else: not a line

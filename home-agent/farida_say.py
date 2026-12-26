@@ -42,7 +42,7 @@ def reason(why):
 def line(x, name=""):
     """what she says of one star / X"""
     why, n = reason(x.get("why")), " يا " + str(name).strip() if str(name or "").strip() else ""
-    if x.get("by") == "read": return f"النجمة دي كسبتيها بنفسك: جاوبتي عشر أسئلة صح، خمسة عربي وخمسة إنجليزي. شاطرة أوي{n}!"   # (won in the reading game)
+    if x.get("by") == "read": return f"النجمة دي كسبتيها بنفسك: {'جاوبتي عشرين سؤال صح، عشرة عربي وعشرة إنجليزي' if 'عشرين' in why else 'جاوبتي عشر أسئلة صح، خمسة عربي وخمسة إنجليزي'}. شاطرة أوي{n}!"   # (won in the reading game: twenty questions since build 120, ten before it)
     if x.get("k") == "star":
         return f"النجمة دي عشان {why}. كان موقف حلو أوي، برافو عليكي{n}!" if why else f"النجمة دي من بابا ليكي{n}. برافو عليكي!"
     return f"الإكس دي عشان {why}. كان موقف مش حلو، والمرة الجاية هتعملي أحسن{n}، صح؟" if why else f"الإكس دي بابا اللي حطها{n}. المرة الجاية هتعملي أحسن، صح؟"

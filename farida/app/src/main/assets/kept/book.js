@@ -574,17 +574,17 @@ window.FaridaKeptBook = {
     {"id": "rd-redo-1", "t": "يلا نبدأ من الأول!", "file": "kept/read-rd-redo-1.ogg", "dur": 1.62}
   ],
   "rd-half": [
-    {"id": "rd-half-1", "t": "خمسة صح! فاضل خمسة على النجمة!", "file": "kept/read-rd-half-1.ogg", "dur": 3.27}
+    {"id": "rd-half-1", "t": "عشرة صح! فاضل عشرة على النجمة!", "file": "kept/read-rd-half-1.ogg", "dur": 3.67}
   ],
   "rd-one": [
     {"id": "rd-one-1", "t": "فاضل واحد بس على النجمة!", "file": "kept/read-rd-one-1.ogg", "dur": 2.13}
   ],
   "rd-won": [
-    {"id": "rd-won-1", "t": "عشرة من عشرة! كسبنا النجمة!", "file": "kept/read-rd-won-1.ogg", "dur": 2.46},
-    {"id": "rd-won-2", "t": "هيييه! عشرة صح ورا بعض! النجمة بتاعتنا!", "file": "kept/read-rd-won-2.ogg", "dur": 4.32}
+    {"id": "rd-won-1", "t": "عشرين من عشرين! كسبنا النجمة!", "file": "kept/read-rd-won-1.ogg", "dur": 2.9},
+    {"id": "rd-won-2", "t": "هيييه! عشرين صح ورا بعض! النجمة بتاعتنا!", "file": "kept/read-rd-won-2.ogg", "dur": 4.51}
   ],
   "rd-ten": [
-    {"id": "rd-ten-1", "t": "عشرة من عشرة! إيه الشطارة دي!", "file": "kept/read-rd-ten-1.ogg", "dur": 2.46}
+    {"id": "rd-ten-1", "t": "عشرين من عشرين! إيه الشطارة دي!", "file": "kept/read-rd-ten-1.ogg", "dur": 2.83}
   ],
   "rd-q-a": [
     {"id": "rd-q-a-1", "t": "الحرف الإنجليزي ده بقى؟ يلا!", "file": "kept/read-rd-q-a-1.ogg", "dur": 2.67}
@@ -626,21 +626,21 @@ window.FaridaKeptBook = {
     {"id": "rd-tell-m-1", "t": "قول لبابا إنك كسبت نجمة، عشان يحطها على اللوحة!", "file": "kept/read-rd-tell-m-1.ogg", "dur": 3.87}
   ],
   "rd-hello": [
-    {"id": "rd-hello-1", "t": "يلا نلعب على النجمة! عشر أسئلة، عربي وإنجليزي!", "file": "kept/read-rd-hello-1.ogg", "dur": 4.32},
-    {"id": "rd-hello-2", "t": "عندي لعبة حلوة أوي! عشر أسئلة، وكلهم صح يبقى كسبنا نجمة!", "file": "kept/read-rd-hello-2.ogg", "dur": 5.49},
-    {"id": "rd-hello-3", "t": "هييه! لعبة الحروف! عشر أسئلة ورا بعض، والنجمة مستنية!", "file": "kept/read-rd-hello-3.ogg", "dur": 5.36}
+    {"id": "rd-hello-1", "t": "يلا نلعب على النجمة! عشرين سؤال، عربي وإنجليزي!", "file": "kept/read-rd-hello-1.ogg", "dur": 5.34},
+    {"id": "rd-hello-2", "t": "عندي لعبة حلوة أوي! عشرين سؤال، وكلهم صح يبقى كسبنا نجمة!", "file": "kept/read-rd-hello-2.ogg", "dur": 6.92},
+    {"id": "rd-hello-3", "t": "هييه! لعبة الحروف! عشرين سؤال ورا بعض، والنجمة مستنية!", "file": "kept/read-rd-hello-3.ogg", "dur": 6.29}
   ],
   "rd-only-w": [
-    {"id": "rd-only-w-1", "t": "يلا نقرا كلمات سوا! عشر كلمات ورا بعض!", "file": "kept/read-rd-only-w-1.ogg", "dur": 4.33}
+    {"id": "rd-only-w-1", "t": "يلا نقرا كلمات سوا! عشرين كلمة ورا بعض!", "file": "kept/read-rd-only-w-1.ogg", "dur": 4.0}
   ],
   "rd-only-l": [
-    {"id": "rd-only-l-1", "t": "يلا نتعلم الحروف العربي! عشر حروف ورا بعض!", "file": "kept/read-rd-only-l-1.ogg", "dur": 4.13}
+    {"id": "rd-only-l-1", "t": "يلا نتعلم الحروف العربي! عشرين حرف ورا بعض!", "file": "kept/read-rd-only-l-1.ogg", "dur": 4.04}
   ],
   "rd-only-n": [
-    {"id": "rd-only-n-1", "t": "يلا نتعلم الأرقام! عشر أرقام ورا بعض!", "file": "kept/read-rd-only-n-1.ogg", "dur": 3.9}
+    {"id": "rd-only-n-1", "t": "يلا نتعلم الأرقام! رقم ورا رقم!", "file": "kept/read-rd-only-n-1.ogg", "dur": 3.52}
   ],
   "rd-only-e": [
-    {"id": "rd-only-e-1", "t": "يلا نتعلم الحروف الإنجليزي! عشر حروف ورا بعض!", "file": "kept/read-rd-only-e-1.ogg", "dur": 4.18}
+    {"id": "rd-only-e-1", "t": "يلا نتعلم الحروف الإنجليزي! عشرين حرف ورا بعض!", "file": "kept/read-rd-only-e-1.ogg", "dur": 5.11}
   ],
   "rd-starnote": [
     {"id": "rd-starnote-1", "t": "والنجمة في اللعبة الكبيرة، العربي والإنجليزي مع بعض!", "file": "kept/read-rd-starnote-1.ogg", "dur": 4.17}

@@ -31,7 +31,7 @@ class Star(unittest.TestCase):
     def test_a_star_won_in_her_game(self):
         B.set_name("نونه"); self.assertIn("kidaaa", agent._mind_people_names())
         self.assertEqual(self.req("/farida/star", {"game": "read", "pid": "kidaaa"}), (200, {"earn": "added"})); v = self.req("/farida/board.json")[1]
-        self.assertEqual((v["star"], v["x"], v["items"][0]["by"]), (1, 0, "read")); self.assertIn("عشر أسئلة صح", v["items"][0]["why"]); self.assertIn("كسبتيها بنفسك", v["items"][0]["t"])
+        self.assertEqual((v["star"], v["x"], v["items"][0]["by"]), (1, 0, "read")); self.assertIn("عشرين سؤال صح", v["items"][0]["why"]); self.assertIn("عشرين سؤال", v["items"][0]["t"]); self.assertIn("كسبتيها بنفسك", v["items"][0]["t"])
         self.assertTrue(SAY._st["wake"].is_set())   # its sentence is made now
         self.assertEqual(self.req("/farida/star", {"game": "read", "pid": "kidbbb"})[1], {"earn": "other"}); self.assertEqual(self.req("/farida/star", {"game": "read", "pid": "nobody"})[1], {"earn": "other"})
         self.assertEqual(self.req("/farida/star", {"game": "read", "pid": "kidaaa", "why": "أي كلام", "k": "x"})[1], {"earn": "added"}); self.assertEqual(self.req("/farida/board.json")[1]["star"], 1)   # (the same round asked again; nothing of the tablet's words is taken)
