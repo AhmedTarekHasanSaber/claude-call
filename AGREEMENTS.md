@@ -1063,6 +1063,12 @@ build it a portal «زي الـ native appz» that shows up first thing, and run
 
 ## «فريدة» on the tablet (he asked Dec 19)
 
+- **She dresses for the moment, and a tie is for work only** (he said Dec 26 «فريده بتلبس جرافته بالغلط واحنا فالبيت او حتي بره البيت لكن مش فالشغل / المفروض تلبس اكسسوارات و تغير شكلها حسب الموقف و المكان و اللي بتكلمه و تبقي
+  متجدده علي طول مع الحفاظ علي شخصيتها الرئيسيه»; build 128, 25.7, `wardrobe.js`). Why it was wrong: «not surely home» (`Office.away()`, which keeps the house's things safe) was taken for «at work». Now `Office.kind()`:
+  WORK = a network he said it on («إحنا في الشغل») or one she was on for 90 minutes on three working days (Sunday-Thursday, 8-18; one long visit is not work, a phone's hotspot is never a place); on mobile data only when he says so, for 4 hours and till the connection changes; HOME also when the house answers from outside on his own
+  Wi-Fi; else OUT. A tie, a bow tie, a badge: never at home or outside (`wardrobe_test.js` counts them). The rest by who is in front (a girl, a boy, him, family, a guest), the weather (outside and in the morning), night, a birthday, new year's
+  night, the reading game; 40 minutes each, the one worn longest ago next, in its next colours. Her eyes, their colour and place are never touched; alone for 5 minutes = her own face; nothing on in a meeting, when ill, under a move or a game's face.
+  By voice: «غيري لبسك»، «البسي طاقية»، «اقلعي اللي لابساه» (off for 2 hours), «إحنا مش في الشغل» (never work there again). She changes nothing in the middle of a talk, nor on half a sentence. The network's mark is ten letters made on the tablet, and never leaves it. This replaces «a tie at work» of build 10.
 - **Every new face gets a profile** (he said Dec 26 «فريده تابلت مش بتعمل بروفايل للناس الجديده اللي بتشوفهم»; build 127, 25.6). Why it stopped: «new» meant no look of anybody she knows came near (< .30), and with
   300 / 166 / 75 looks (the ceiling he set on Dec 22) one of them is always near by chance: measured on the house's own looks, each person taken out in turn, 0 of 100 were kept, and one that was kept was joined to
   somebody of the house at once. Now each person's MIDDLE (the mean of their looks) decides, beside the best look: guests kept 100 of 100, the house's own people taken for new 0-4 of 100 looks. A name needs the middle too,
@@ -1452,7 +1458,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     (`plug_test.js`, `office_test.js`, `prayer_test.js`, `morning_test.js`, `body_test.js`, Cairo time; `ACORN=` /
     `PHOSPHOR=` add the syntax and icon checks); all run from `page_ui.js`.
 
-- **Build 10 (Dec 20): a tie at work** (he said «تعرف اللوكيشن بتاعها و لو انا فالشغل تعلق جرافته و لما نروح البيت تقلع
+- **Build 10 (Dec 20): a tie at work** (since build 128 `tie.js` is gone and «away» is not «work»: see «She dresses for the moment» below; he said «تعرف اللوكيشن بتاعها و لو انا فالشغل تعلق جرافته و لما نروح البيت تقلع
   الجرافته»): `tie.js`. office.js's "place" → "away" = a tie drops in under her eyes, she tightens the knot and bounces;
   "home" = she loosens it, it swings and falls, she looks relieved. Visual only, no sound; kept across a restart
   (`tieOn`); hidden while a screen covers her face. Home needs a FRESH LAN answer from the NAS (office.js), so the tie

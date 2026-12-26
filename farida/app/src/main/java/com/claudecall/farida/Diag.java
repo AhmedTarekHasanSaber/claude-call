@@ -163,6 +163,34 @@ final class Diag {
         } catch (Throwable t) { return false; }
     }
 
+    /** build 128: which Wi-Fi this is, as ten letters made of its router, its name servers and its domain (never its name or place: that needs the location permission, which she
+     *  doesn't have on the tablet). Stays on the tablet: her page tells home, his work and other places apart by it (office.js) */
+    static String netId(Context c) {
+        try {
+            if (!"wifi".equals(net(c))) return "";
+            ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            android.net.LinkProperties lp = null;
+            for (Network n : cm.getAllNetworks()) {   // the Wi-Fi itself, not a VPN over it
+                NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+                if (nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                    if (!nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) return "";   // a phone's hotspot goes where he goes: it is no place
+                    lp = cm.getLinkProperties(n); break; }
+            }
+            if (lp == null) return "";
+            StringBuilder s = new StringBuilder();
+            for (android.net.RouteInfo r : lp.getRoutes()) if (r.isDefaultRoute() && r.getGateway() instanceof java.net.Inet4Address) s.append(r.getGateway().getHostAddress()).append('|');
+            for (java.net.InetAddress d : lp.getDnsServers()) if (d instanceof java.net.Inet4Address) s.append(d.getHostAddress()).append(',');
+            s.append('|').append(lp.getDomains());
+            for (android.net.LinkAddress a : lp.getLinkAddresses()) if (a.getAddress() instanceof java.net.Inet4Address) s.append('/').append(a.getPrefixLength());
+            try { s.append('|').append(((android.net.wifi.WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE)).getDhcpInfo().leaseDuration); } catch (Throwable t) { /* without it */ }   // (many routers have the same address: the lease tells more of them apart)
+            if (s.length() < 8) return "";
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(s.toString().getBytes("UTF-8"));
+            StringBuilder o = new StringBuilder("n");
+            for (int i = 0; i < 5; i++) o.append(String.format("%02x", h[i]));
+            return o.toString();
+        } catch (Throwable t) { return ""; }
+    }
+
     /** how good the Wi-Fi is where she stands: " w-58/144M/5G", told with the loudness (Dec 23: is the way to Google what makes her late?) */
     static String wifi(Context c) {
         try {
@@ -259,7 +287,7 @@ final class Diag {
             }
             o.put("bat", bat);
             String n = net(c);
-            o.put("net", new JSONObject().put("type", "cellular".equals(n) ? "cell" : n).put("via", Nas.via).put("at", Nas.lanAt));
+            o.put("net", new JSONObject().put("type", "cellular".equals(n) ? "cell" : n).put("via", Nas.via).put("at", Nas.lanAt).put("id", netId(c)));
             o.put("mob", mobileToday(c));
             o.put("all", allToday(c));
             o.put("lux", lux < 0 ? -1 : Math.round(lux));

@@ -28,7 +28,10 @@
   var LIVE = !!(P && !P.stub);   // without plug.js (its stand-in) office mode is off: she behaves as at home
   var AR = "٠١٢٣٤٥٦٧٨٩";
   var KEY_PLACE = "officePlace", KEY_DATA = "officeData", KEY_NET = "officeNet", KEY_HI = "officeHi";
+  var KEY_WORK = "officeWork";   // build 128: which networks are his work
   var CFG = {
+    workMs: 90 * 60000,         // build 128: one network, out of the house, this long a day between 8 and 18, on `workDays` working days of three weeks = his work (one long visit is not)
+    workDays: 3, workSaid: 4 * 3600000,   // no network to know the place by (mobile data): his word counts this long, on that connection only
     houseMs: 60000,             // the house's tools: his face in front in the last 60 s
     checkFaceMs: 120000,        // a name check: a face in front in the last 2 min (or a voice right at her)
     checksPerHour: 40,          // ... on mobile data at most 40 in any hour (8 at once, then one more every 112 s)
@@ -165,8 +168,45 @@
     var h24 = x && typeof x.h24 === "boolean" ? x.h24 : null, at = x ? num(x.at) : null;
     var foreign = type === "cell" || h24 === false;   // mobile data, or a Wi-Fi without the house's numbers: never home
     var cls = type === "none" || via === "none" ? "offline" : foreign ? "away" : via === "lan" ? "home" : "away";
-    return { cls: cls, type: type, via: via, foreign: foreign, at: at && at > 0 ? at : 0 };
+    return { cls: cls, type: type, via: via, foreign: foreign, at: at && at > 0 ? at : 0, id: type === "wifi" && x && typeof x.id === "string" ? x.id.slice(0, 24) : "" };
   }
+  // ---------------------------------------------------------------- build 128: home, work, or just out (Dec 26 «بتلبس جرافته بالغلط واحنا فالبيت او حتي بره البيت لكن مش فالشغل»)
+  // «away» only means «not surely home» and keeps the house's things safe; it was taken for «at work» too. His work is a network she knows as that one: he said it there («إحنا في
+  // الشغل»), or she was on it for an hour and a half on three working days. The network = a few letters Java makes of its router and its numbers (no name, no place); kept on the tablet only
+  var work = (function () { var o = load(KEY_WORK) || {}; return { home: str(o.home), ids: o.ids && typeof o.ids === "object" ? o.ids : {}, day: str(o.day), ms: o.ms && typeof o.ms === "object" ? o.ms : {}, days: o.days && typeof o.days === "object" ? o.days : {}, till: num(o.till) || 0, where: str(o.where), id: "", at: 0, savedAt: 0 }; })();
+  function keepWork() { work.savedAt = now(); keep(KEY_WORK, { home: work.home, ids: work.ids, day: work.day, ms: work.ms, days: work.days, till: work.till, where: work.where }); }
+  function learn(r, t, sure) {
+    if (r.type === "none") return;   // no net for a moment: she didn't move
+    var dt = work.id && work.id === r.id && t > work.at ? t - work.at : 0; work.id = r.id; work.type = r.type; work.at = t;
+    if (work.till && (sure || work.where !== r.type + r.id)) { work.till = 0; keepWork(); }   // he went somewhere else: what he said was about there
+    if (sure) { if (r.id && work.home !== r.id) { work.home = r.id; delete work.ids[r.id]; delete work.ms[r.id]; delete work.days[r.id]; keepWork(); } return; }
+    if (!r.id || r.cls === "home" || r.id === work.home || work.ids[r.id] || !(dt > 0 && dt < 180000)) return;
+    var d = new Date(t), w = d.getDay(), h = d.getHours(), k = dayKey(t); if (w > 4 || h < 8 || h >= 18) return;   // (his week: Sunday to Thursday)
+    if (work.day !== k) { work.day = k; work.ms = {}; }
+    var had = work.ms[r.id] || 0, n = work.ms[r.id] = had + dt;
+    if (had < CFG.workMs && n >= CFG.workMs) {
+      var l = (Array.isArray(work.days[r.id]) ? work.days[r.id] : []).filter(function (x) { return x > t - 21 * 86400000 && x <= t; }); l.push(t); work.days[r.id] = l;
+      if (l.length >= CFG.workDays) { work.ids[r.id] = 1; delete work.days[r.id]; } keepWork();
+    } else if (t - work.savedAt > 300000 || t < work.savedAt) keepWork();
+  }
+  /** the house's own Wi-Fi though the answer came round by Tailscale: its address answered a moment ago */
+  function tsLan(r, t) { return r.cls === "away" && !r.foreign && r.at > 0 && t - r.at <= CFG.lanFreshMs && t >= r.at; }
+  /** "home" | "work" | "out" */
+  function kind() {
+    if (!LIVE || !away()) return "home";
+    if (now() < work.till) return "work";
+    if (work.id && work.id === work.home) return "home";
+    return work.id && work.ids[work.id] > 0 ? "work" : "out";
+  }
+  /** he said it: «إحنا في الشغل» / «إحنا مش في الشغل» → false when she is at home. A network she can know is remembered; mobile data, or a router just like the house's: only for now */
+  function setWork(yes) {
+    if (!LIVE || !away()) return false;
+    work.till = 0;
+    if (work.id && work.id !== work.home) work.ids[work.id] = yes ? 1 : -1;
+    else if (yes) { work.till = now() + CFG.workSaid; work.where = (work.type || "") + work.id; }
+    keepWork(); return true;
+  }
+
   function step(r, t) {
     if (!r) return false;
     var wasPlace = st.place, wasAway = away();
@@ -178,6 +218,7 @@
     st.lastAt = t; st.type = r.type; st.via = r.via;
     conn(r.via);
     if (r.foreign || r.type === "none") st.jolt = Math.max(st.jolt, t);   // mobile data or no network at all: she may be on the move
+    if (r.cls !== "home") learn(r, t, tsLan(r, t));
     var outBefore = st.outAt;
     if (r.cls !== "home") st.outAt = t;
     if (r.cls === "home") { if (!run.lanFrom) run.lanFrom = t; } else run.lanFrom = 0;
@@ -189,6 +230,7 @@
       var fresh = r.at ? t - r.at <= CFG.lanFreshMs && r.at > outBefore : !run.unsure || t - run.lanFrom >= CFG.lanConfirmMs;
       if (fresh) { st.lanSureAt = Math.max(st.lanSureAt, r.at || t); run.unsure = false; }
       eff = fresh || st.place === "home" ? "home" : "";
+      if (fresh) learn(r, t, true);
     } else if (tsOnly && r.at && t - r.at <= CFG.lanFreshMs) {
       // build 22.1 (Dec 20 at home: her requests went over Tailscale all evening, she took the house for the office and
       // greeted strangers with the office's waving hand): the house's Wi-Fi address answered lately (Java's net.at, the
@@ -220,7 +262,7 @@
     try { if (P && typeof P.emit === "function") P.emit("place", { place: st.place, from: from, away: a }); } catch (e) { report(e, "emit"); }
     showData();
     if (a !== wasAway && !silent() && !night()) {   // what changed, on her screen (never at night: a network blip is no news)
-      if (a) card({ icon: icon(ICON.briefcase), title: "وضع الشغل", lines: ["من غير سارينة، وحاجات البيت ليك إنت بس"], ms: 6000 });
+      var kd = kind(); if (a && kd !== "home") card({ icon: icon(kd === "work" ? ICON.briefcase : ICON.wave), title: kd === "work" ? "وضع الشغل" : "إحنا برّه البيت", lines: ["من غير سارينة، وحاجات البيت ليك إنت بس"], ms: 6000 });
       else if (st.place === "home") card({ icon: icon(ICON.house), title: "رجعنا البيت", lines: ["كل حاجة رجعت زي ما كانت"], ms: 5000 });
     }
   }
@@ -386,13 +428,16 @@
   // ---------------------------------------------------------------- her prompt: where she is (context "place", order 20)
   // build 23 (Dec 20 «يعرف انه بيقابل زملاء شغل او يبقي فالبيت مع العيال … و يهزر»): at work polite and SHORT; at home
   // playful with him and the kids, kid-safe
-  var AWAY_NOTE = "، وحواليكي زمايله: خليكي هادية ومؤدبة وردودك قصيرة ومحترمة (إنتي لابسة الكرافتة)، من غير هزار تقيل، وحاجات البيت ليه هو بس";
+  var AWAY_NOTE = "، وحواليكي زمايله: خليكي هادية ومؤدبة وردودك قصيرة ومحترمة، من غير هزار تقيل، وحاجات البيت ليه هو بس";
   var HOME_NOTE = "، مع صاحب البيت وأهله وممكن العيال: خليكي فرفوشة وهزّري وخفّي دمك، بكلام يناسب الأطفال دايمًا (من غير ألفاظ ولا حاجة تخوّف)";
+  var OUT_NOTE = "، ومش في الشغل: خليكي لطيفة وخفيفة وردودك قصيرة، ولو في ناس غريبة خليكي مؤدبة، وحاجات البيت ليه هو بس";
   function placeFact() {
     if (st.place === "home") return "إنتي في البيت" + HOME_NOTE;
+    var kd = kind(); if (kd === "home" && away()) return "إنتي في البيت" + HOME_NOTE;
     var mb = st.type === "cell" ? "، وصرفنا " + usedText(now()) + " نت النهارده" : "";
+    if (st.place === "away" && kd === "out") return "إنتي مع صاحبك برا البيت" + mb + OUT_NOTE;
     if (st.place === "away") return (st.type === "cell" ? "إنتي في الشغل على الموبايل داتا" : "إنتي في الشغل على واي فاي هناك") + mb + AWAY_NOTE;
-    if (away()) return "إنتي برا البيت ومش واصلة لجهاز البيت دلوقتي" + mb + AWAY_NOTE;
+    if (away()) return "إنتي برا البيت ومش واصلة لجهاز البيت دلوقتي" + mb + (kd === "work" ? AWAY_NOTE : OUT_NOTE);
     return "إنتي في البيت بس مش واصلة لجهاز البيت دلوقتي" + HOME_NOTE;
   }
 
@@ -586,6 +631,8 @@
     place: function () { return LIVE ? st.place : "home"; },
     /** away from home: "away", or "offline" with the last place (or mobile data) out of the house */
     away: away,
+    /** build 128: "home" | "work" | "out" (what she wears, how she talks; never what is allowed: that is away()); setWork(yes) = he said so */
+    kind: kind, setWork: setWork,
     /** ms since his face was last in front (Infinity: not since she started) */
     ownerSeenAgo: function () { return ownerAgo(now()); },
     /** extra: ms since any face was in front (0 = one is there now) */

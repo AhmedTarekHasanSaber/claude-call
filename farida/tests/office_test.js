@@ -154,7 +154,7 @@ async function main() {
     tick(30 * S); feed("cell/ts"); tick(30 * S); feed("cell/ts");
     eq(events.length, 1, "no event while it stays");
     eq(JSON.parse(ls.getItem("officePlace")).place, "away", "the place is kept (officePlace)");
-    ok(cards.length === 1 && cards[0].title === "وضع الشغل", "a card says she switched (by day): " + JSON.stringify(cards.map((c) => c.title)));
+    ok(cards.length === 1 && cards[0].title === "إحنا برّه البيت", "a card says she switched (by day): " + JSON.stringify(cards.map((c) => c.title)));
   }
   {   // flapping: readings that disagree never move her
     const { O, feed, tick, events } = load();
@@ -501,7 +501,7 @@ async function main() {
       q = load({ ls: l3, t: T0 + 10 * 60000 }); ok(Math.abs(q.O.netToday() / MB - 170.4 - ext) < .1 || q.O.netToday() / MB > 170, "a restart keeps it: " + (q.O.netToday() / MB).toFixed(0)); }
     ok(r.P.contextFacts()[1] === "إنتي في البيت، مع صاحب البيت وأهله وممكن العيال: خليكي فرفوشة وهزّري وخفّي دمك، بكلام يناسب الأطفال دايمًا (من غير ألفاظ ولا حاجة تخوّف)", "one reading: still home");
     r.tick(30 * S); r.feed("cell/ts", { mob: 89128960 + MB });
-    ok(/^إنتي في الشغل على الموبايل داتا، وصرفنا ٨٦ ميجا نت النهارده، وحواليكي زمايله/.test(r.P.contextFacts()[1]), "her prompt: «إنتي في الشغل على الموبايل داتا» + today's data: " + r.P.contextFacts()[1]);
+    ok(/^إنتي مع صاحبك برا البيت، وصرفنا ٨٦ ميجا نت النهارده، ومش في الشغل/.test(r.P.contextFacts()[1]) && r.O.setWork(true) && /^إنتي في الشغل على الموبايل داتا، وصرفنا ٨٦ ميجا نت النهارده، وحواليكي زمايله/.test(r.P.contextFacts()[1]), "her prompt: «إنتي في الشغل على الموبايل داتا» + today's data: " + r.P.contextFacts()[1]);
     // the day rolls over: a feed made before midnight (no feed time) is yesterday's; then the native count starts again
     r.at(cairo(2026, 12, 20, 23, 59, 30)); r.feed("cell/ts", { mob: 100 * MB });
     r.at(cairo(2026, 12, 21, 0, 0, 40)); r.feed("cell/ts", { mob: 100 * MB + 5 });
@@ -537,6 +537,22 @@ async function main() {
     ok(Object.keys(kept).sort().join() === "at,carry,day,days,last", "officeData keeps numbers only: " + Object.keys(kept).join());
   }
 
+  // ---- 7b. build 128 (Dec 26 «بتلبس جرافته بالغلط واحنا فالبيت او حتي بره البيت لكن مش فالشغل»): home, his work, or just out
+  {
+    const ls = makeLS(), at = (y, m, d, h) => cairo(y, m, d, h, 0);
+    let r = load({ ls, t: at(2026, 12, 25, 11) }); const go = (via, id, n, ms) => { for (let i = 0; i < n; i++) { r.tick(ms || 60 * S); r.O.feed({ net: { type: "wifi", via } }, { net: Object.assign({ id }, via === "lan" ? { at: r.P.now().getTime() } : {}) }); } };
+    go("lan", "home1", 3); eq(r.O.kind(), "home", "at home"); go("ts", "home1", 20); eq([r.O.away(), r.O.kind()], [true, "home"], "his own Wi-Fi while the house answers from outside: careful as away, but home for what she wears");
+    go("ts", "cafe", 200); eq([r.O.away(), r.O.kind()], [true, "out"], "a Friday in a café, three hours of it: out, never work");
+    for (const day of [27, 28]) { r = load({ ls, t: at(2026, 12, day, 9) }); go("ts", "office", 200); eq(r.O.kind(), "out", "a long visit on a working day, " + (day - 26) + " of them: not work yet (grandma's, a clinic, a club)"); }
+    r = load({ ls, t: at(2026, 12, 29, 9) }); go("ts", "office", 40); eq(r.O.kind(), "out", "the third day: not at once"); go("ts", "office", 60); eq(r.O.kind(), "work", "an hour and a half of the third day: his work");
+    r = load({ ls, t: at(2026, 12, 30, 9) }); go("ts", "office", 3); eq(r.O.kind(), "work", "known the next day at once"); go("ts", "cafe", 3); eq(r.O.kind(), "out", "and another place is not it");
+    ok(r.O.setWork(true) && r.O.kind() === "work", "he said so: work"); r.O.feed({ net: { type: "cell", via: "ts" } }, null); eq(r.O.kind(), "out", "on his way out, on mobile data: not work any more"); go("ts", "cafe3", 2); eq(r.O.kind(), "out", "nor in the next place"); go("ts", "cafe", 2); eq(r.O.kind(), "work", "back there: work");
+    ok(r.O.setWork(false) && r.O.kind() === "out", "he said it isn't: out"); go("ts", "cafe", 150); eq(r.O.kind(), "out", "and it isn't learned again");
+    go("lan", "home1", 3); eq([r.O.kind(), r.O.setWork(true)], ["home", false], "at home nothing said makes it work");
+    { const r2 = load({ ls, t: at(2026, 12, 31, 9) }); r = r2; go("ts", "home1", 5); eq([r.O.kind(), r.O.setWork(true), r.O.kind()], ["home", true, "work"], "a router just like the house's: his word counts"); go("ts", "cafe", 2); eq(r.O.kind(), "out", "for that stay only"); go("ts", "home1", 2); eq(r.O.kind(), "home", "and the house stays the house"); }
+    r = load({ t: at(2026, 12, 28, 9) }); for (let i = 0; i < 150; i++) { r.tick(60 * S); r.O.feed({ net: { type: "cell", via: "ts" } }, null); } eq(r.O.kind(), "out", "on mobile data nobody can know: no work till he says it"); ok(r.O.setWork(true) && r.O.kind() === "work", "… and then it is"); r.tick(5 * 3600 * S); eq(r.O.kind(), "out", "for four hours");
+  }
+
   // ---- 8. the prompt's fact in each place; the heartbeat word
   {
     const { P, O, feed, tick } = load();
@@ -544,9 +560,10 @@ async function main() {
     tick(30 * S); feed("wifi/none"); tick(30 * S); feed("wifi/none");
     eq([P.contextFacts()[1], O.hb()], ["إنتي في البيت بس مش واصلة لجهاز البيت دلوقتي، مع صاحب البيت وأهله وممكن العيال: خليكي فرفوشة وهزّري وخفّي دمك، بكلام يناسب الأطفال دايمًا (من غير ألفاظ ولا حاجة تخوّف)", "offline"], "home, the NAS doesn't answer");
     tick(30 * S); feed("cell/none"); tick(30 * S); feed("cell/none");
-    ok(/^إنتي برا البيت ومش واصلة لجهاز البيت دلوقتي، وصرفنا [٠-٩]+ ميجا نت النهارده، وحواليكي زمايله/.test(P.contextFacts()[1]) && O.hb() === "offline-out", "out, no NAS: " + P.contextFacts()[1]);
+    ok(/^إنتي برا البيت ومش واصلة لجهاز البيت دلوقتي، وصرفنا [٠-٩]+ ميجا نت النهارده، ومش في الشغل/.test(P.contextFacts()[1]) && O.hb() === "offline-out", "out, no NAS: " + P.contextFacts()[1]);
     tick(30 * S); feed("wifi/ts"); tick(30 * S); feed("wifi/ts");
-    ok(/^إنتي في الشغل على واي فاي هناك، وحواليكي زمايله: خليكي هادية ومؤدبة وردودك قصيرة ومحترمة \(إنتي لابسة الكرافتة\)، من غير هزار تقيل، وحاجات البيت ليه هو بس$/.test(P.contextFacts()[1]) && O.hb() === "away", "the office Wi-Fi: " + P.contextFacts()[1]);
+    O.setWork(true);
+    ok(/^إنتي في الشغل على واي فاي هناك، وحواليكي زمايله: خليكي هادية ومؤدبة وردودك قصيرة ومحترمة، من غير هزار تقيل، وحاجات البيت ليه هو بس$/.test(P.contextFacts()[1]) && O.hb() === "away", "the office Wi-Fi: " + P.contextFacts()[1]);
     ok(P.contextLine().indexOf("دي معلومة ليكي مش كلام تقوليه") > 0, "inside plug's context line");
   }
 

@@ -790,7 +790,7 @@
     const u = ask || S.cur; if (u) { if (!u.words) tl("w"); u.words += txt; if (u.nameOnly && moreThanName(u.words)) u.nameOnly = false; }
     if (S.gated) { S.gateText += " " + txt; if (nameIn(S.gateText)) wake("her name (live)"); return; }
     if (S.doubt) { if (u && callsHer(u.words)) sure("google"); return; }
-    photoAsked(txt); if (u && !inWords((S.live || {}).model)) { lookAsked(u, u.words); meetSoon(u); }   // (asked in writing, ask() did it already)
+    photoAsked(txt); if (u && !inWords((S.live || {}).model)) { lookAsked(u, u.words, true); meetSoon(u); }   // (asked in writing, ask() did it already)
     if (BYE.test(norm(txt)) || (window.FaridaSure && FaridaSure.bed && FaridaSure.bed(txt)) || /^\s*سلام[.!؟]?\s*$/.test(norm(txt))) S.heBye = Date.now();
   }
   /** her first sound of an answer: how long he waited since his last loud moment (heartbeat `lat`, third number) */
@@ -3115,7 +3115,8 @@
    *  same words (they are asked twice: early, and when they are whole) → the line for Google, or "" */
   /** build 100: «وريني النوتي بورد»: the board comes by itself, with her sentence */
   function howShow(u) { if (!u || !u.howShow || u.howDone || S.doubt || S.gated) return; u.howDone = true; try { const F = window.FaridaUI; if (F && F.mode !== "board") Promise.resolve(F.show("board")).catch(() => {}); } catch (e) { log("board: " + e.message); } }
-  function lookAsked(u, txt) {
+  function lookAsked(u, txt, part) {
+    if (u.wear) { u.sayIt = ""; return u.wear; } if (window.FaridaWardrobe && !S.doubt && !S.gated) { try { const w = FaridaWardrobe.ask(txt, part); if (w && part) return ""; if (w) { u.sayIt = ""; return (u.wear = w + "\n\n"); } } catch (e) { log("wardrobe: " + e.message); } }   // build 128 (only his whole sentence: «إحنا في الشغل ولا…»): what she wears, and «إحنا مش في الشغل»
     u.sayIt = ""; if (!("lookWas" in u)) u.lookWas = S.lookLast && Date.now() - S.lookLast.at < 60000 ? S.lookLast.style : "";   // (what he asked just before it: «كمان واحدة»)
     const l = window.FaridaLooks ? FaridaLooks.of(txt, u.lookWas, !!(window.FaridaPals && FaridaPals.friend()), Date.now() - (S.faceAt || 0) < 90000) : null;
     const t0 = window.FaridaLooks ? FaridaLooks.flat(txt) : ""; if ((l && l.ask) || / (?:بوشك|وشوش|(?:ال)?حركات|بعينيكي|بعنيكي) /.test(t0)) S.faceAt = Date.now();   // they speak of her face («نفس العينين» is about it then)

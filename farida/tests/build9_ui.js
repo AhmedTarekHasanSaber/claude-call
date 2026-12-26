@@ -112,7 +112,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   const conf = { key: KEY, voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 3 };
-  const PARTS = ['FaridaPlug', 'Office', 'Prayer', 'Moments', 'Body', 'FaridaMorning', 'FaridaWhatsNew', 'FaridaTie', 'FaridaAlive', 'FaridaSeen'];
+  const PARTS = ['FaridaPlug', 'Office', 'Prayer', 'Moments', 'Body', 'FaridaMorning', 'FaridaWhatsNew', 'FaridaWardrobe', 'FaridaAlive', 'FaridaSeen'];
 
   // ===== A. an old WebView: every part loads, no error, the update 8 → 9 seen
   {
@@ -199,14 +199,18 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   await page.waitForTimeout(500);
 
   // ===== E (build 10). at work she wears a tie under her eyes; back home she takes it off
-  await page.waitForTimeout(2300);
-  const tie1 = await page.evaluate(() => { const t = document.getElementById('tie'), r = t && t.getBoundingClientRect(); return { worn: FaridaTie.worn, cls: t && t.className, w: r && r.width, h: r && r.height, top: r && r.top, vis: t && t.style.visibility }; });
+  // build 128 (Dec 26 «بتلبس جرافته بالغلط واحنا فالبيت او حتي بره البيت لكن مش فالشغل»): out of the house is not work: no tie till he says it is
+  const pixels = () => page.evaluate(() => { const c = document.getElementById('face'), g = c.getContext('2d'), k = c.width / c.clientWidth, m = Face.metrics(), d = g.getImageData((m.cx - 60) * k, (m.cy + m.H * .26) * k, 120 * k, m.H * .2 * k).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; return n; });
+  const tie0 = await page.evaluate(async () => { FaridaWardrobe.CFG.settle = 0; FaridaWardrobe.tick(); FaridaWardrobe.tick(); return { kind: Office.kind(), worn: FaridaWardrobe.worn }; });
+  check(tie0.kind === 'out' && !/tie|badge/.test(tie0.worn), 'E: out of the house, not at work: no tie: ' + JSON.stringify(tie0));
+  const said = await page.evaluate(() => FaridaWardrobe.ask('إحنا في الشغل دلوقتي يا فريدة')); await page.evaluate(() => FaridaWardrobe.put('tie', 'work', '')); await page.waitForTimeout(2300);
+  const tie1 = await page.evaluate(() => ({ kind: Office.kind(), worn: FaridaWardrobe.worn })); tie1.px = await pixels();
   if (process.env.SHOT) { await page.waitForTimeout(400); await page.screenshot({ path: process.env.SHOT, clip: { x: 0, y: 680, width: 520, height: 120 } }); await page.screenshot({ path: process.env.SHOT.replace('.png', '-full.png') }); }
   const strip = await page.evaluate(() => { const s = document.getElementById('strip'), kids = s ? [...s.children].filter((c) => getComputedStyle(c).display !== 'none').map((c) => { const r = c.getBoundingClientRect(); return { id: c.id, t: c.textContent, top: Math.round(r.top), left: Math.round(r.left), h: Math.round(r.height) }; }) : []; const fc = document.getElementById('faceClock').getBoundingClientRect(); kids.clock = { r: Math.round(innerWidth - fc.right), b: Math.round(innerHeight - fc.bottom) }; return { kids, clock: kids.clock }; });
   { const k = strip.kids;
   check(k.length >= 3 && k.every((c, i) => c.left === k[0].left && c.h === k[0].h && (!i || c.top > k[i - 1].top)) && /^v\d+/.test(k[0].t) && /دقيقة كلام$/.test(k[1].t) && /ميجا نت$/.test(k[2].t), 'E: bottom left: build, minutes, data as same-size chips one over the other: ' + JSON.stringify(k));
   check(strip.clock.r >= 0 && strip.clock.r < 30 && strip.clock.b < 30, 'E: her clock sits in the bottom right corner: ' + JSON.stringify(strip.clock)); }
-  check(tie1.worn && /\bon\b/.test(tie1.cls) && tie1.w > 10 && tie1.h > 30 && tie1.vis !== 'hidden', 'E: away → she wears a tie: ' + JSON.stringify(tie1));
+  check(/الشغل/.test(said) && tie1.kind === 'work' && tie1.worn === 'tie' && tie1.px > 600, 'E: he said they are at work → she wears a tie, drawn under her eyes: ' + JSON.stringify([said, tie1]));
   await page.evaluate(() => { window.__feed = { bat: { level: 62, charging: true, plugged: 'ac', temp: 31 }, net: { type: 'wifi', via: 'lan', at: FaridaPlug.now().getTime(), h24: true }, mob: 0, lux: -1, t: Date.now() }; window.onNativeFeed(JSON.parse(FaridaNative.diag())); });
   await page.waitForTimeout(5600);
   await page.evaluate(() => { window.__feed.t = Date.now(); window.__feed.net.at = FaridaPlug.now().getTime(); window.__feed.bat.level = 64; window.onNativeFeed(JSON.parse(FaridaNative.diag())); });
@@ -215,8 +219,8 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   const used = await page.evaluate(async () => { window.__feed.all = 412 * 1048576; window.__feed.t = Date.now(); window.__feed.bat.level = 65; window.onNativeFeed(JSON.parse(FaridaNative.diag())); const day = ((d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'))(FaridaPlug.now()); const d = document.getElementById('officeData'); await new Promise((r) => setTimeout(r, 300)); const wifi = d.textContent; FaridaPlug.emit('home', { t: 1, net: { mb: 800, day, usual: 300 } }); await new Promise((r) => setTimeout(r, 100)); const big = [d.textContent, d.className, Math.round(d.getBoundingClientRect().width)]; FaridaPlug.emit('home', { t: 2, net: { mb: 412, day, usual: 300 } }); await new Promise((r) => setTimeout(r, 300)); const r = d.getBoundingClientRect(), m = document.getElementById('mins').getBoundingClientRect(), v = document.getElementById('ver').getBoundingClientRect(); return { wifi, big, cls: d.className, place: Office.place(), shown: getComputedStyle(d).display, t: d.textContent, k: d.getAttribute('data-k'), svg: d.querySelectorAll('svg').length, left: Math.round(r.left - m.left), under: r.top > m.top && m.top > v.top, inside: r.bottom <= innerHeight && r.left >= 0 }; });
   check(used.place === 'home' && used.shown === 'flex' && used.t === '٤٩٧ ميجا نت' && used.cls === 'on' && used.wifi === '٨٥ ميجا نت' && used.big[0] === '٨٨٥ ميجا نت · أكتر من العادي' && used.big[1] === 'on much' && used.big[2] < 260 && used.k === 'data' && used.svg === 1 && used.left === 0 && used.under && used.inside, 'E: at home the internet she used today shows too (the router\'s number, never the Wi-Fi traffic), amber above her usual day: ' + JSON.stringify(used));
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '-home.png'), clip: { x: 0, y: 680, width: 520, height: 120 } });
-  const tie2 = await page.evaluate(() => ({ place: Office.place(), worn: FaridaTie.worn, cls: document.getElementById('tie').className, offs: FaridaTie.offs, kept: localStorage.getItem('tieOn') }));
-  check(tie2.place === 'home' && !tie2.worn && tie2.cls === '' && tie2.offs === 1 && tie2.kept === '0', 'E: home again → the tie comes off: ' + JSON.stringify(tie2));
+  await page.waitForTimeout(1500); const tie2 = await page.evaluate(() => ({ place: Office.place(), kind: Office.kind(), worn: FaridaWardrobe.worn }));
+  check(tie2.place === 'home' && tie2.kind === 'home' && !/tie|badge/.test(tie2.worn), 'E: home again → the tie comes off: ' + JSON.stringify(tie2));
 
   // ===== F (build 13). a wave → «باي باي» back; left alone 10 min → bored acts; back at the desk → happy
   const al = await page.evaluate(() => {
@@ -406,7 +410,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   //      still waiting for an answer; a voice that drops twice within 2 min rests 5 min and the next one takes the talk (Dec 22
   //      night: Google said 1011 nine times in a row on one voice). A new talk starts with no command «already sent».
   const rc = await page.evaluate(async () => {
-    const S = Talk.S; Shush.off('test'); S.offUntil = 0; S.offWhy = ''; S.retryAt = 0; S.asleep = false; window.__live.heard = 'احكيلي حدوتة'; window.__live.wait = 400;   // her answer after his words are written, as Google does
+    const S = Talk.S; Shush.off('test'); S.offUntil = 0; S.offWhy = ''; S.retryAt = 0; S.asleep = false; window.__live.heard = 'كلميني عن القمر'; window.__live.wait = 400;   // her answer after his words are written, as Google does
     const wait = async (f) => { for (let i = 0; i < 60 && !f(); i++) await new Promise((r) => setTimeout(r, 100)); };
     const talks = () => window.__ws.voices().filter((w) => !w.waiting).length;
     const hear = async (kind, ms) => { const n = 320; for (let k = 0; k < ms / 100; k++) { const x = new Float32Array(n * 5); if (kind) for (let i = 0; i < x.length; i++) x[i] = .22 * Math.sin(i * 2 * Math.PI * 180 / 16000) + .08 * Math.sin(i * 2 * Math.PI * 540 / 16000); Ears.push(x, 16000); await new Promise((r) => setTimeout(r, 100)); } };
@@ -422,8 +426,8 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
     Talk.failed(1011, 'internal', false, true);
     await wait(() => talks() > n0 && S.state === 'open'); await wait(() => /وبعدين حصل ايه/.test(sentText(window.__ws.talk())));
     const w = window.__ws.talk(), sys = JSON.stringify(((w.sent.find((m) => m.setup) || {}).setup || {}).systemInstruction || '');
-    const back = { heard: /احكيلي حدوتة/.test(heard), opened: talks() - n0, st: S.state, why: S.openWhy, retries: (S.retries || 0) - r0, kept: S.sentCmds.length,
-      ctx: /في وسط كلام/.test(sys) && /احكيلي حدوتة/.test(sys), again: (sentText(w).match(/وبعدين حصل ايه/g) || []).length, off: S.offUntil };
+    const back = { heard: /كلميني عن القمر/.test(heard), opened: talks() - n0, st: S.state, why: S.openWhy, retries: (S.retries || 0) - r0, kept: S.sentCmds.length,
+      ctx: /في وسط كلام/.test(sys) && /كلميني عن القمر/.test(sys), again: (sentText(w).match(/وبعدين حصل ايه/g) || []).length, off: S.offUntil };
     window.__live.auto = true; window.__live.heard = 'يا فريدة'; window.__live.wait = 60;
     Talk.failed(1011, 'internal', false, true); await wait(() => S.state === 'open' && S.live.model !== w.model);
     back.second = [S.offWhy, S.live && S.live.model !== w.model, Object.keys(S.aside).length, Talk.voices().includes(w.model)]; for (const k in S.aside) delete S.aside[k]; S.bad = {}; S.offUntil = 0; S.offWhy = ''; S.retryAt = 0; Talk.close('test');

@@ -797,6 +797,7 @@
     if (hearing && hT > .3 && !st.lock) heardRings(eyes, g, hT);
     if (st.sickK > .05) sickProps(eyes, g, now, dozy);
     if (st.worn && !st.sleeping && !(hearing && hT < 1)) wornProps(eyes, g, now);
+    if (window.FaridaWardrobe && st.full) { try { FaridaWardrobe.paint(ctx, st.lastEyes, H, now, { dpr: dpr, off: !!(st.worn || st.meet || st.zip) || st.sickK > .3 || eyes[0].p.cap > .02, hear: hearing }); } catch (x) { window.FaridaWardrobe = null; console.error('wardrobe', x); } }   // build 128: what she wears moves with her
     if (tilt) ctx.restore();
     if (st.deafK > .02) deafSign(eyes[0], g, col);
 
