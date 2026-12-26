@@ -39,6 +39,7 @@ Rules for whoever changes this project (a person or Claude):
 - The old LG TV, made useful without new hardware
 - «فريدة» on the tablet
 - فريدة's stars board
+- فريدة in the car
 - Breakthroughs
 - Saving tokens
 - Projects and threads
@@ -3337,6 +3338,17 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - **Don't ask him what is already written here** (he said Dec 20 «انت بتضيع context مهم دايما»): at work she is on
   MOBILE DATA (Dec 19 «هيشتغل بره البيت عال data»), cloud Claude has full control of her (no tests on his side unless
   nothing else can tell), and every reply is مصري. Read this file before asking him anything about her.
+
+## فريدة in the car (he asked Dec 26, thread «Farida Car»)
+- He said: «عايز فريدة تشتغل في العربية وأنا سايق علي جهاز ال carlinkit اللي عندي». His Carlinkit is an Android box
+  (Tbox / AI Box: full Android, apps install on it), so she runs on the box itself, like on the tablet.
+- What he wants (Dec 26): talk and answers by voice; the house's things (its tools, and who is at the door / a problem
+  at home); her face and eyes on the car's screen, calm. «و حجات تانيه اضيفها بعدين». The box has its own SIM.
+- Safety first while driving: voice first, nothing that needs his eyes or hands (no games, no photo album, no cameras
+  moving on the screen while the car moves), big and calm on the screen.
+- Away from home she reaches the NAS through Tailscale inside her (as on the tablet). Her pairing today is ONE tablet
+  (TOFU in `/data/farida.json`): a second device needs its own key, asked for in the tablet thread.
+- No locations, home coordinates, names or plates in git or logs. No new sound without his OK.
 
 ## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)
 He said (by voice): «عايزك تعملي لي board على التابلت بتاع فريدة … لوحة كمان، تبقى بعد اللوحتين اللي موجودين بتوع الطقس والساعة … لما بتعمل حاجة صح

@@ -5,6 +5,7 @@
 | farida-tablet | `farida/`, `dist/farida.apk`, `dist/farida-version.json`; in agent.py the `farida_*` / `/farida/*` code and EARS_PY; `home-agent/farida_apps.py`, `farida_meet.py`, `farida_voice.py`, `voiceprint.py` | `farida/tests/page_ui.js` («no errors»), `test_farida2.py` |
 | farida-mobile (phone app) | `web/`, `android/`, `dist/claude-call.apk`, `dist/version.json`, `tools/i18n_*` | `sh web/tests/run.sh` |
 | farida-naughty-board | `home-agent/farida_board.py`, `farida/app/src/main/assets/board.js`, `sfx/yay-1.ogg`, `sfx/aww-1.ogg`; the phone's `boardOpen` / `FaridaTab.board` in `web/app/app.js` and its `.fboard` CSS; in agent.py the `farida_board` op / route lines; one `<script>` line in her index.html; `board-phone/` (the board app for another phone, dist/board*) and the `/board/*` routes | `test_farida_board.py`, `farida/tests/board_ui.js`, `web/tests/board_ui.js`, `board-phone/tests/page_ui.js` |
+| farida-car | `farida-car/` (notes, tests, the car build's own files), `dist/farida-car*`; nothing in `farida/` (asked for in the tablet thread) | `farida-car/tests/*` (to come) |
 | cameras | agent.py: cameras, clips, ring / memory, split screens, live view, events; `tv/` LiveActivity / ClipsActivity | `test_agent.py` camera / clip classes |
 | network | `home-agent/router_scripts.py`; agent.py: usage, names, blocks, pauses, lines, router health, Wi-Fi | `test_agent.py`, `test_ntfy_budget.py`, `test_router.sh` |
 | desk | `home-agent/desk.py`; agent.py desk act | desk tests in `test_agent.py` |
