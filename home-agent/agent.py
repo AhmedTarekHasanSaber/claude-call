@@ -3338,11 +3338,21 @@ def _tv_app_ready():
         except Exception: pass
     return ok or have > 0
 
+def _portal_cams_names():
+    try: return [n for n in (json.load(open(RTSP_FILE, encoding="utf-8")) or {})]
+    except (OSError, ValueError): return [c["name"] for c in _portal_cams()]
+
 def _tv_app_seen():
     """The cameras Claude TV showed a picture of since it last opened (its log: «picture Cam2»), and its last complaint."""
     lines = tv("tvlog", "60").splitlines()
     k = max([i for i, l in enumerate(lines) if "showing " in l] or [0])
-    seen = {m.group(1) for l in lines[k:] for m in [re.search(r"(?<!no )picture (\S+)", l)] if m}
+    names = sorted({n for n in _portal_cams_names()}, key=len, reverse=True)   # «Car Cam 2» before «Car Cam» (Dec 26: «Car» alone)
+    seen = set()
+    for l in lines[k:]:
+        m = re.search(r"(?<!no )picture (.+)$", l)
+        if not m: continue
+        got = m.group(1).strip()
+        seen.add(next((n for n in names if got == n or got.startswith(n + " ")), got.split()[0] if got else got))
     bad = [l.split("ClaudeTV", 1)[-1].lstrip("():0123456789 ") for l in lines[k:] if "no picture" in l]
     return seen, (bad[-1] if bad else "")
 
