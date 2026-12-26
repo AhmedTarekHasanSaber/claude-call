@@ -1063,6 +1063,9 @@ build it a portal «زي الـ native appz» that shows up first thing, and run
 
 ## «فريدة» on the tablet (he asked Dec 19)
 
+- **«فريدة كار» is built with every tablet build** (Dec 26; asked on the phone, he said «ادمج كله زي ما هو»): `-Pcar` = the same Farida as `com.claudecall.faridacar`, `farida/ship-car.sh` makes it (it checks the number and that the
+  signature is the box's), `Updater.java` takes it from `dist/farida-car*` only. In it `CarDebug.java` turns USB and wireless debugging on again at every start and whenever something turns them off; two switches in `CarSettings.java` stop
+  that («افتحي إعداداتك»). He was told that this leaves a door open on the box. It never runs on the tablet (`Car.on`).
 - **She dresses for the moment, and a tie is for work only** (he said Dec 26 «فريده بتلبس جرافته بالغلط واحنا فالبيت او حتي بره البيت لكن مش فالشغل / المفروض تلبس اكسسوارات و تغير شكلها حسب الموقف و المكان و اللي بتكلمه و تبقي
   متجدده علي طول مع الحفاظ علي شخصيتها الرئيسيه»; build 128, 25.7, `wardrobe.js`). Why it was wrong: «not surely home» (`Office.away()`, which keeps the house's things safe) was taken for «at work». Now `Office.kind()`:
   WORK = a network he said it on («إحنا في الشغل») or one she was on for 90 minutes on three working days (Sunday-Thursday, 8-18; one long visit is not work, a phone's hotspot is never a place); on mobile data only when he says so, for 4 hours and till the connection changes; HOME also when the house answers from outside on his own
