@@ -8662,6 +8662,28 @@ def carcam_join_once():
         diag(f"car cam: {', '.join(said)}; {len(cams)} cameras, {len(u)} links: the tablet and the TV show them")
     except Exception as e: diag(f"car cam: {type(e).__name__}: {str(e)[:150]}")
 
+CARCAM_WIRE_DONE = "/data/carcam_wire.done"
+
+def carcam_wire_once():
+    """Dec 26: «Car Cam» / «Car Cam 2» (the H7c's two lenses, in Surveillance Center as «Car Cam», Channel1 / Channel2) are
+    in cameras.json and the links, but the range script answers «unknown camera Car Cam»: the NAS's Claude wires both names
+    into the range and face scripts, once (a failed run tries again at the next start)."""
+    time.sleep(420)
+    if os.path.exists(CARCAM_WIRE_DONE): return
+    result, sid = run_claude(
+        "صاحب البيت ضاف كاميرا EZVIZ CS-H7c بعدستين (192.168.3.173) في Surveillance Center باسم «Car Cam»، وفيها Channel1 (العدسة الواسعة WL) "
+        "وChannel2 (اللي بتلف PT)، والاتنين بيسجّلوا All-day في /volume1/Surveillance1 (فولدر dev_/cam_ جديد). "
+        f"عندنا اسمهم «Car Cam» (Channel1) و«Car Cam 2» (Channel2) وهما في {CAM_FILE} و{RTSP_FILE} خلاص، ماتغيرش أساميهم. "
+        f"المشكلة إن `sh {RANGE_SCRIPT} 'Car Cam' <start> <end> out.mp4` بيقول unknown camera Car Cam. "
+        f"اقرا {CAM_NOTES} و{RANGE_SCRIPT} و{FACE_SCRIPT}: 1) لاقي فولدرات تسجيل العدستين (ssh nas، قراية بس) وعرّف الاسمين في {RANGE_SCRIPT} "
+        f"زي Cam2 وCam3 بالظبط (لاحظ إن في الاسم مسافة: خلي السكربت يقبله). 2) خلي {FACE_SCRIPT} يطلّع أحداث الحركة/الوش بتاعتهم زي الباقيين لو بيطلّع بالاسم. "
+        "3) جرّب الـ range على آخر 2 دقيقة لكل اسم واتأكد إن الملف اتعمل. ماتغيرش إعدادات Surveillance Center ولا التسجيل، وماتلمسش Cam1/Cam2/Cam3. "
+        f"4) ضيف اللي عملته في {CAM_NOTES}. في الآخر سطر واحد: اشتغل للاسمين ولا ناقص إيه.", mode="command")
+    cam_log("car cam wiring: " + result[:300]); diag("car cam wiring: " + result[:300])
+    if re.search(r"اشتغل|نجح|works|ok", result or "", re.I):
+        try: open(CARCAM_WIRE_DONE, "w").write(time.strftime("%F %T"))
+        except OSError: pass
+
 def people_probe_once():
     """One read-only look for UGREEN Photos' people index (schema and counts only, see PEOPLE_PROBE)."""
     time.sleep(150)
@@ -15207,6 +15229,7 @@ if __name__ == "__main__":
     threading.Thread(target=net_by_container_once, daemon=True).start()
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=lgtv_probe_once, daemon=True).start()   # Dec 18: look at the LG NetCast TV so `house diag lgtv` has it after a deploy
+    threading.Thread(target=carcam_wire_once, daemon=True).start()   # Dec 26: its names in the range / face scripts
     carcam_join_once()   # Dec 26: the new H7c on the tablet and the TV (before the loops read the cameras)
     threading.Thread(target=surv_clean_once, daemon=True).start()   # Dec 26: he said «امسحه» for the old folder
     threading.Thread(target=surv_probe_once, daemon=True).start()   # Dec 25: the two recording folders, read-only, once
