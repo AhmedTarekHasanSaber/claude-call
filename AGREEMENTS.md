@@ -3355,6 +3355,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   7. Where he is, to the house by itself on the TV and the tablet: a map with his last place and «بابا وصل هنا الساعة
      كذا»; when he leaves work, when he gets near home.
   8. She understands him even without words: she acts on what she sees happening (leaving, coming near), not only on orders.
+- She lives in the BACKGROUND (he said Dec 26, «تفضل صاحية وموجودة في الbackground … وما تطلعش على الشاشة غير لمّا أنا أطلب»):
+  when she opens Maps (or Spotify, or anything) that app has the screen and she stays awake behind it, hearing him; she
+  comes to the screen only when he asks her to. When the car starts she is the first thing on the screen, a greeting
+  (he sets the Carlinkit's own «open this app at start» to her).
+- Messages to the house (he said Dec 26): he says a message for the people at home / the kids, she records it IN HIS OWN
+  VOICE and it plays on the TV's and the tablet's screen, with a map and a pin where «بابا» is now, or the last place
+  the car reached before the box turned off.
 - His answers (Dec 26): calls go out from THE BOX'S OWN SIM (its number, its credit); his music is Spotify (installed on
   the box, he signs in once himself).
 - Brightness in the car (he said Dec 26 «فريده شاشتها معظمها اسود فعليةال اضاءه عالاخر»): full brightness is fine there too,
