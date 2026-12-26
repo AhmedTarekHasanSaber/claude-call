@@ -3347,6 +3347,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   at home); her face and eyes on the car's screen, calm. «و حجات تانيه اضيفها بعدين». The box has its own SIM.
 - Safety first while driving: voice first, nothing that needs his eyes or hands (no games, no photo album, no cameras
   moving on the screen while the car moves), big and calm on the screen.
+- adb on the box (Dec 26): the Dynabook is paired over Wireless debugging (scrcpy 5.1 there, `winget`); the box's own
+  screen is only on the car's display. Its firmware turns USB AND Wireless debugging OFF at every boot, and it rebooted
+  once while scrcpy tried to take its sound: use `scrcpy --no-audio`; adb is for the first install and checks only,
+  what keeps her going must not need it (her own reports to the NAS, updates through PackageInstaller).
 - Away from home she reaches the NAS through Tailscale inside her (as on the tablet). Her pairing today is ONE tablet
   (TOFU in `/data/farida.json`): a second device needs its own key, asked for in the tablet thread.
 - No locations, home coordinates, names or plates in git or logs. No new sound without his OK.
