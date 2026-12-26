@@ -40,7 +40,9 @@
     st.textContent = "#carctl{position:fixed;top:10px;left:10px;z-index:60;display:flex;gap:10px;align-items:center;direction:ltr}" +
       "#carctl button{width:52px;height:52px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,22,30,.72);color:#e8ecf2;display:flex;align-items:center;justify-content:center;padding:0;transition:background .42s cubic-bezier(.22,1,.36,1)}" +
       "#carctl button svg{width:26px;height:26px}#carctl button.off{background:rgba(214,140,40,.85);color:#fff}#carctl button.armed{background:rgba(200,50,50,.9);color:#fff}" +
-      "#carctl .tip{color:#f3c0c0;font:600 16px system-ui;white-space:nowrap}";
+      "#carctl .tip{color:#f3c0c0;font:600 16px system-ui;white-space:nowrap}" +
+      // his Tailscale login QR, big in the car (he said Dec 26 «كبر لي مساحه الكيو ار كود»): the box's screen is 800x480 and far from his phone
+      "#tsqr{right:50%;bottom:50%;transform:translate(50%,50%)!important;z-index:70;background:rgba(10,12,16,.92);padding:2vh 3vh;border-radius:2vh}#tsqr .qr{width:70vh;height:70vh}#tsqr p{font-size:3.2vh;max-width:90vh}";
     D.head.appendChild(st);
     var b = D.createElement("div"); b.id = "carctl";
     b.innerHTML = '<button class="pwr" aria-label="اقفلي فريدة كار">' + svg("power") + '</button><button class="mic"></button><button class="snd"></button><span class="tip"></span>';
