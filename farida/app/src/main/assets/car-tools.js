@@ -35,7 +35,7 @@
   // ---- her eyes and finger on the car's screen (he said Dec 26 «هي اللي بتاخد الfull control على شاشة العربية»): read what the app in front
   // shows, tap it, back / home / scroll. For what has no tool of its own; read first, then tap the words that are there.
   // Build 133: held till he says yes to this thread himself (what the screen shows goes to Google with it): HANDS = true opens it, with carhands.xml and voice-tablet.js
-  var HANDS = false;
+  var HANDS = true;   // his yes, Dec 26 in the car thread: «موافق» (that what the screen shows goes to Gemini with his words)
   if (HANDS) TOOLS.push(
     [{ name: "car_screen", description: "Read what the app in front on the car's screen shows now: its words, and [in brackets] what can be tapped. Use it before car_tap, when he asks for something on the screen that no other car tool does («دوسي على …»، «اختاري …»، «في الإشعار ده إيه»).",
        parameters: { type: "OBJECT", properties: {} } },
