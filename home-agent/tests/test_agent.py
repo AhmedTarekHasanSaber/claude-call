@@ -3421,3 +3421,23 @@ class CertificateNames(unittest.TestCase):
         self.assertEqual(set(got), {"1.2.3.4", "1.2.3.5"})
         self.assertEqual(u["days"]["2026-12-23"]["aa"], {"YouTube": 9e8})
         self.assertEqual(l["مش معروف (NET-151)"], "YouTube (من شهادته)")
+
+
+class RoutineLinesDontEatTheDay(unittest.TestCase):
+    """Dec 26: with the TV asleep one line every 5 min opened a -diag post of its own; the day's posts ran out and -diag went silent."""
+    def test_a_routine_line_rides_with_the_next_real_one(self):
+        src = open(agent.__file__, encoding="utf-8").read()
+        a = src.index("\ndef diag("); ns = {"threading": mock.Mock(), "time": mock.Mock(), "ntfy": mock.Mock(), "RUNNING": "abcdefg1", "DIAG_QUIET_S": agent.DIAG_QUIET_S,
+                                           "_diag": {"q": [], "lock": agent.threading.Lock(), "th": None, "at": 0.0}}
+        exec(src[a:src.index("\ndef cam_log(", a)], ns)      # the real one (other tests replace agent.diag)
+        ns["time"].strftime.return_value = ""; ns["time"].time.return_value = 1e6
+        Th = ns["threading"].Thread; Th.return_value.is_alive.return_value = False
+        ns["_diag"]["at"] = 1e6 - 60
+        for i in range(200): ns["diag"]("still asleep", quiet=True)
+        self.assertEqual(Th.call_count, 0); self.assertLessEqual(len(ns["_diag"]["q"]), 80)
+        ns["diag"]("a camera failed"); self.assertEqual(Th.call_count, 1)      # a real line goes out, the routine ones with it
+        Th.call_args.kwargs["target"]()
+        out = ns["ntfy"].publish.call_args.args[1]["lines"]
+        self.assertEqual(out[-1], "a camera failed"); self.assertIn("still asleep", out); self.assertEqual(ns["_diag"]["q"], [])
+        ns["time"].time.return_value = 1e6 + agent.DIAG_QUIET_S + 1            # hours of nothing: a sign of life goes out
+        ns["diag"]("still asleep", quiet=True); self.assertEqual(Th.call_count, 2)

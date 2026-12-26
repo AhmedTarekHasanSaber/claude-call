@@ -431,23 +431,28 @@ CAM_FILE, CAM_NOTES, CAM_LOG = "/data/cameras.json", "/data/cameras.md", "/data/
 NAS_LOGIN = "/data/nas_login"   # the owner's NAS login (user, then password), saved by him on the NAS only: lets a stuck camera be disabled/enabled
 CAM_EVERY = int(os.environ.get("CAMERA_CHECK_SECONDS", "300"))
 
-_diag = {"q": [], "lock": threading.Lock(), "th": None}
+_diag = {"q": [], "lock": threading.Lock(), "th": None, "at": 0.0}
+DIAG_QUIET_S = 3 * 3600
 
-def diag(line):
+def diag(line, quiet=False):
     """What the NAS did and whether it worked, to <channel>-diag (the owner's private channel; ntfy keeps it ~12 h):
-    the cloud Claude reads it to check every action really happened and to fix what didn't (the owner's standing rule)."""
+    the cloud Claude reads it to check every action really happened and to fix what didn't (the owner's standing rule).
+    quiet = a routine line («still the same»): it rides with the next real line, and opens a post of its own only when
+    nothing went out for DIAG_QUIET_S (Dec 26: the sleeping TV's line every 5 min ate the day's posts, and -diag went silent)."""
     with _diag["lock"]:
         _diag["q"].append(time.strftime("%H:%M:%S ") + str(line)[:400])
         if _diag["th"] and _diag["th"].is_alive(): return
+        if quiet and time.time() - _diag["at"] < DIAG_QUIET_S:
+            del _diag["q"][:-80]; return
         def flush():
             time.sleep(240)   # lines of 4 minutes together: ntfy.sh takes 250 posts a day from one address (ntfy.SPARE)
-            with _diag["lock"]: q = _diag["q"]; _diag["q"] = []
+            with _diag["lock"]: q = _diag["q"]; _diag["q"] = []; _diag["at"] = time.time()
             if q: ntfy.publish("diag", {"agent": RUNNING[:7], "lines": q[-80:]})
         _diag["th"] = threading.Thread(target=flush, daemon=True); _diag["th"].start()
 
-def cam_log(line):
+def cam_log(line, quiet=False):
     print("cameras:", line, flush=True)
-    diag(line)
+    diag(line, quiet=True) if quiet else diag(line)
     try:
         with open(CAM_LOG, "a", encoding="utf-8") as f: f.write(time.strftime("%Y-%m-%d %H:%M ") + line + "\n")
     except OSError: pass
@@ -4290,7 +4295,8 @@ def localai_probe_once():
     try:
         p = subprocess.run(["ssh", "nas", cmd], capture_output=True, text=True, timeout=200)
         ntfy.publish("diag", {"probe": "localai", "out": (p.stdout + p.stderr)[-3800:]})
-        if p.returncode == 0: open(flag, "w").write(time.ctime())
+        if p.returncode != 255:   # (255 = ssh itself failed; a folder du can't read made it run again at every start, Dec 26)
+            open(flag, "w").write(time.ctime())
     except Exception as e: diag(f"localai probe failed: {e}")
 
 def ollama_probe_once():
@@ -13689,7 +13695,7 @@ def photos_watch_tick(now=None):
         seen = _photos_tv.get("seen_at", 0.0) or _photos_tv.get("started", now)
         if now - seen > 600 and now - w.get("probed", 0.0) > 1800:
             w["probed"] = now
-            cam_log("photos watch: probe: " + st.strip()[:160] + " · TV says: " + tv("photodiag", t=60).replace("\n", " | ")[:900])
+            cam_log("photos watch: probe: " + st.strip()[:160] + " · TV says: " + tv("photodiag", t=60).replace("\n", " | ")[:900], quiet=True)
         return "not showing"
     if not w["since"]: w["since"] = now
     quiet = now - max(_photos_tv.get("seen_at", 0.0), w["since"])
@@ -13748,7 +13754,7 @@ def photos_tv_loop():
                 _photos_tv_assert()  # re-assert the daydream (a TV restart clears the secure settings)
         except Exception: pass
         ra = _photos_tv["read_at"]
-        diag("photos: the TV last read the album " + (f"{int((time.time() - ra) // 60)} min ago (build {_photos_tv['ver'] or '?'})" if ra else "not since the NAS started"))
+        diag("photos: the TV last read the album " + (f"{int((time.time() - ra) // 60)} min ago (build {_photos_tv['ver'] or '?'})" if ra else "not since the NAS started"), quiet=True)
         try: _photos_tv_check()
         except Exception as e: diag("photos check: " + str(e)[:100])
         # until the base is pushed (the TV was asleep), look again every 5 min, not 30
