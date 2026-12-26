@@ -37,9 +37,24 @@ final class CarDebug {
             android.content.ContentResolver r = c.getContentResolver();
             if (usb(c) && !isOn(c, Settings.Global.ADB_ENABLED)) Settings.Global.putInt(r, Settings.Global.ADB_ENABLED, 1);
             if (wifi(c) && !isOn(c, "adb_wifi_enabled")) Settings.Global.putInt(r, "adb_wifi_enabled", 1);
+            hands(c);
             return null;
         } catch (SecurityException e) { return "no permission"; }
         catch (Throwable t) { return "error"; }
+    }
+
+    /** her hands (CarHands) and her install tap (AutoTap) on again, by herself (Dec 26: in the car «car map no: her hands on the box are off»:
+     *  the box's firmware drops them as it drops debugging). WRITE_SECURE_SETTINGS is given once by install.ps1. */
+    static void hands(Context c) {
+        try {
+            android.content.ContentResolver r = c.getContentResolver();
+            String p = c.getPackageName(), want[] = { p + "/com.claudecall.farida.CarHands", p + "/com.claudecall.farida.AutoTap" };
+            String cur = Settings.Secure.getString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES); cur = cur == null ? "" : cur;
+            StringBuilder b = new StringBuilder(cur); boolean add = false;
+            for (String w : want) if (!(":" + cur + ":").contains(":" + w + ":")) { if (b.length() > 0) b.append(':'); b.append(w); add = true; }
+            if (add) { Settings.Secure.putString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, b.toString()); Diag.add("car hands: turned on again by herself"); }
+            if (Settings.Secure.getInt(r, Settings.Secure.ACCESSIBILITY_ENABLED, 0) != 1) Settings.Secure.putInt(r, Settings.Secure.ACCESSIBILITY_ENABLED, 1);
+        } catch (Throwable t) { Diag.add("car hands: can't turn them on (" + t.getClass().getSimpleName() + ")"); }
     }
 
     /** a long press on her icon on the box → «الإعدادات» (her settings, also by «افتحي إعداداتك») */
@@ -66,6 +81,7 @@ final class CarDebug {
         try {
             c.getContentResolver().registerContentObserver(Settings.Global.getUriFor(Settings.Global.ADB_ENABLED), false, o);
             c.getContentResolver().registerContentObserver(Settings.Global.getUriFor("adb_wifi_enabled"), false, o);
+            c.getContentResolver().registerContentObserver(Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, o);
         } catch (Throwable ignored) { }
         for (long s : new long[]{10, 30, 60, 120, 300}) H.postDelayed(() -> ensure(c), s * 1000);
     }

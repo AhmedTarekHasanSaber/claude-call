@@ -15,8 +15,11 @@
        parameters: { type: "OBJECT", properties: { home: { type: "BOOLEAN", description: "true = to his home" }, to: S(null, "any other place, in his words") } } },
      function (a) { var to = String(a && a.to || "").trim(), home = !!(a && a.home) || !to || /^(home|the house|my house|(ال)?بيت(ي|نا)?|(ال)?منزل(ي)?|عالبيت|على البيت)$/i.test(to);
        var r = act(home ? { "do": "home" } : { "do": "go", to: to });
-       if (!r.ok && home && /not learned/.test(r.why)) return { result: "you don't know where home is yet: the box learns it the next time it is at home; say so in one short sentence" };
+       if (!r.ok && home && /not learned/.test(r.why)) return { result: "you don't know where home is yet: say «قولّي هنا البيت لما توصل وأنا أحفظه» in one short sentence" };
        return said(r, "the map is driving him there now"); }],
+    [{ name: "car_home_here", description: "He tells you this place is home («هنا البيت»، «احفظي إن ده البيت»، «ده بيتي»): the box keeps where it is now as home, for «أنا مروّح» later.",
+       parameters: { type: "OBJECT", properties: {} } },
+     function () { return said(act({ "do": "home_here" }), "home is kept: «أنا مروّح» drives here from now on"); }],
     [{ name: "car_music", description: "His music on Spotify: play = what he asks for (a song, a singer, «أغانيّ» = his own songs; empty = his songs), pause, next, previous. The map comes back by itself.",
        parameters: { type: "OBJECT", properties: { do: S(["play", "pause", "next", "previous"]), what: S(null, "the song or singer, in his words") } } },
      function (a) { var d = String(a && a.do || "play"), w = String(a && a.what || "");

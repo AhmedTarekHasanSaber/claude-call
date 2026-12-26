@@ -62,6 +62,15 @@ final class CarPlace {
         } catch (Exception ignored) { }
     }
 
+    /** «هنا البيت» from him in the car (Dec 26: the box had never been on the house's Wi-Fi, so «أنا مروّح» didn't know home): the fix now becomes home */
+    static String here(Context c) {
+        Location l = now(c);
+        if (l == null || System.currentTimeMillis() - l.getTime() > 5 * 60_000) return "no fresh place yet";
+        if (l.getAccuracy() > 200) return "the place isn't sure enough yet";
+        prefs(c).edit().putString("home", l.getLatitude() + "," + l.getLongitude()).putLong("at", System.currentTimeMillis()).apply();
+        return null;
+    }
+
     /** {lat, lon} of home, or null before the box has been home with a fix */
     static double[] home(Context c) {
         String s = prefs(c).getString("home", "");

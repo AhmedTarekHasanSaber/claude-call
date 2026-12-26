@@ -144,7 +144,8 @@ class FaridaCar(unittest.TestCase):
             for _ in range(2): self.ask("/farida/hear", obj={"pcm": "AA=="})
         v = json.loads(agent.farida_cmd("car")); self.assertEqual(v["talk"], {"wake": "3", "gok": "2", "why": "ab"}); self.assertEqual({k: v["ears"][k] for k in ("n", "names", "sure", "why")}, {"n": 2, "names": 1, "sure": 1, "why": {"ok": 1, "503": 1}}); self.assertNotIn("words", json.dumps(v))
 
-    def test_no_question_about_the_cameras_till_he_opens_it(self):
+    @mock.patch.object(agent.farida_car, "CAM_ASK", False)
+    def test_no_question_about_the_cameras_till_he_opens_it(self):   # (the switch; he opened it Dec 26)
         self.assertEqual(agent.farida_car.allow("/farida/cmd", {"text": "مين دخل على الكاميرات النهارده"})[0], 403)
 
     def test_his_voice_is_played_only_while_the_house_has_it(self):
