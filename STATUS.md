@@ -547,3 +547,5 @@ Open:
 - The tablet using the album faces: ask the farida-tablet thread. A name in phone Farida's call context: farida-mobile thread.
 - Cameras 2/3: disable / enable in Surveillance Center after a power cut (his NAS login; never ask for the password). Camera 1: its local stream (RTSP) is turned on in the EZVIZ app → the camera → Settings → LAN Live View / local stream. Both wait on him.
 - Messages to the main chat from that thread were refused (`elevated_session_untrusted_device`).
+- Dec 26 (thread «فريدة · الكاميرات ٢»): «شخص مش معروف» named from the phone with a tap (`cam_strangers.py`, AGREEMENTS);
+  album faces: no save / log every 10 min when nothing is new; the album page shows 40 groups first.

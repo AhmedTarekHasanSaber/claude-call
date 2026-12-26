@@ -1094,3 +1094,6 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fboard .fbcode{display:block;margin-top:8px;font:800 34px/1.1 ui-monospace,monospace;letter-spacing:4px;direction:ltr;text-align:right;color:#ffc940}
 .fbundo{position:sticky;bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;padding:10px 14px;border-radius:16px;background:var(--card2,#2a2a2e)}.fbundo[hidden]{display:none}
 .cbopt svg{width:18px;height:18px;vertical-align:-3px;fill:currentColor;margin-inline-end:6px}
+/* Dec 26: «شخص مش معروف» with a «+»: a tap names him */
+.clview .clstr{display:inline-flex;align-items:center;gap:3px;padding:1px 8px;border-radius:999px;background:rgba(160,107,255,.18);color:#c9b0ff;font-weight:600}
+.clview .clstr .ph{margin-inline-end:0;width:13px;height:13px}

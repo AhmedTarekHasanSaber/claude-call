@@ -11,6 +11,7 @@ import base64, collections, glob, hashlib, json, os, random, re, shlex, shutil, 
 import ntfy, signing, mcp_server, router_scripts, tv_portal, tv_stream
 import cam_eyes   # Dec 22: the cameras' own person detector (cameras thread)
 import album_faces   # Dec 22: faces Farida learns from his album (cameras thread)
+import cam_strangers   # Dec 26: the faces nobody knows, named from his phone with a tap (cameras thread)
 import farida_name   # Dec 22: her own model for «فريدة», trained on his takes (farida-tablet)
 import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
 import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
@@ -7102,7 +7103,12 @@ FACES_SEEN = {"t": 0.0, "v": {}}   # face clip -> (t0, t1, [ids], strangers), fr
 def clip_faces(n, fp, t0, t1, fr):
     ff = cam_eyes.look_faces(fr)
     if ff is None: return
-    ids, strangers = cam_eyes.who(ff, album_faces.with_album(_farida_people()))   # + the album's faces of the people he named there
+    # + the album's faces of the people he named there, and the camera faces he named on his phone (Dec 26)
+    ids, unk = cam_eyes.who_faces(ff, cam_strangers.with_named(album_faces.with_album(_farida_people())))
+    strangers = len(unk)
+    if unk:   # Dec 26: kept in RAM with a picture, so «شخص مش معروف» is named from his phone with a tap
+        try: cam_strangers.add(n, t0, t1, unk, lambda fi, b: _frame_crop(fr[fi], b) if 0 <= fi < len(fr) else "")
+        except Exception as e: cam_log(f"faces in {n}: the strangers' pictures: {type(e).__name__}")
     nf = sum(len(x or []) for x in ff)
     try:
         jp = fp[:-4] + ".json"; m = json.load(open(jp))
@@ -7113,6 +7119,32 @@ def clip_faces(n, fp, t0, t1, fr):
     except (OSError, ValueError): pass
     FACES_SEEN["v"][n] = (t0, t1, ids, strangers)
     cam_log(f"faces in {n}: {nf} seen, {len(ids)} known, {strangers} not known")   # never a name in a log
+
+def _frame_crop(raw, box):
+    """a 96 px picture of one face of an event's frame (its box in the frame, half again around it): base64 JPEG or "" """
+    try: x, y, w, h = [int(v) for v in box]
+    except (TypeError, ValueError): return ""
+    if w <= 0 or h <= 0 or not raw: return ""
+    side = int(max(w, h) * 1.5); cx, cy = x + w // 2, y + h // 2
+    vf = (f"crop='min({side},iw)':'min({side},ih)':'max(0,min(iw-{side},{cx - side // 2}))':'max(0,min(ih-{side},{cy - side // 2}))',scale=96:96")
+    r = subprocess.run(["nice", "-n", "15", "ffmpeg", "-v", "error", "-i", "pipe:0", "-vf", vf, "-frames:v", "1", "-q:v", "5",
+                        "-f", "image2pipe", "-c:v", "mjpeg", "-"], input=raw, capture_output=True, timeout=30)
+    b = base64.b64encode(r.stdout).decode() if r.returncode == 0 and r.stdout[:3] == b"\xff\xd8\xff" else ""
+    return b if 0 < len(b) <= cam_strangers.PIC_MAX else ""
+
+def stranger_op(op, req):
+    """his phone's «شخص مش معروف»: its picture, a name for it, or «مش مهم» → (what the phone shows, the result's words)"""
+    sid = str(req.get("sid") or "")
+    if op == "cam_stranger": return cam_strangers.get(sid), ""
+    if op == "cam_stranger_forget":
+        cam_strangers.forget(sid); FACES_SEEN["t"] = 0.0; _clipsl["key"] = None
+        return None, "✓ مش هسألك عنه تاني"
+    pid = str(req.get("id") or "")
+    if pid and not any(p.get("id") == pid for p in _farida_people()): raise ValueError("مش لاقياه في القايمة: حدّث القايمة وجرّب تاني")
+    if not pid and req.get("name"): pid = _album_person(req.get("name"))
+    cam_strangers.name(sid, pid); _clipsl["key"] = None
+    diag("camera faces: he named a face the cameras didn't know")   # never the name
+    return None, "✓ الكاميرات هتعرفه المرة الجاية"
 
 def _who_map():
     if time.time() - FACES_SEEN["t"] > 600:
@@ -8010,7 +8042,7 @@ def _clips_list(n=1000):   # every event kept (a week): 40 hid most of them (the
     within it are not listed again); a clip alone is an event of one camera."""
     try:
         fs = [f for f in os.listdir(CLIPS) if f.endswith(".mp4") and not f.startswith(("live", "tmp", ".", "rng-", "fix-"))]
-        key = (len(fs), max((os.path.getmtime(os.path.join(CLIPS, f)) for f in fs), default=0), _night["ver"], len(FACES_SEEN["v"]))
+        key = (len(fs), max((os.path.getmtime(os.path.join(CLIPS, f)) for f in fs), default=0), _night["ver"], len(FACES_SEEN["v"]), cam_strangers.count())
         if key == _clipsl["key"]: return _clipsl["v"]
         nm = _night_map()
         def meta(f):
@@ -8042,6 +8074,8 @@ def _clips_list(n=1000):   # every event kept (a week): 40 hid most of them (the
                 w, k = clip_who(x["t"], x["end"])
                 if w: o["who"] = w
                 if k: o["strangers"] = k
+                sids = cam_strangers.within(x["t"], x["end"]) if k else []
+                if sids: o["sids"] = sids[:3]   # Dec 26: «+» beside «شخص مش معروف» (the picture: the home Wi-Fi only)
             except Exception: pass
             out.append(o)
             if len(out) >= n: break
@@ -14502,6 +14536,13 @@ def devices(msg, out=None):
                     st({"id": rid, "kind": "devices", "farida_facts": _mind_facts_of(req.get("id")), **({"result": res} if res else {})}); return
                 st({"id": rid, "kind": "devices", "farida_mind": _mind_phone_view(), **({"result": res} if res else {})}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+        if op in ("cam_stranger", "cam_stranger_name", "cam_stranger_forget"):   # Dec 26: a face the cameras didn't know (the Wi-Fi only)
+            if not msg.get("_lan") or msg.get("_farida"):
+                diag(f"{op} refused: not on the Wi-Fi")
+                st({"id": rid, "kind": "devices", "error": "الوشوش بتتفتح على واي فاي البيت بس"}); return
+            try: v, res = stranger_op(op, req)
+            except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+            st({"id": rid, "kind": "devices", **({"stranger": v} if v else {}), **({"result": res} if res else {})}); return
         if op in ("album_faces", "album_name", "album_hide", "album_on"):   # Dec 22: faces from his album (names: the Wi-Fi only)
             if not msg.get("_lan") or msg.get("_farida"):
                 diag(f"{op} refused: not on the Wi-Fi")

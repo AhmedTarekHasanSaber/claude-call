@@ -51,6 +51,15 @@ Rules for whoever changes this project (a person or Claude):
   portal or Farida; the face script and the event mark are filtered in the agent (`_off_cams`, `_drop_off_clips`). Older
   clips stay, and Surveillance Center keeps recording (the sheet says so). Any new reader of cameras.json honours `off`.
   Tests `CameraSwitch`, `camswitch_ui.js`.
+- **«شخص مش معروف» is named from his phone with a tap** (he asked Dec 26, through the cameras thread): an event's faces that
+  match nobody in Farida's one people list are kept in RAM only (128 bytes + a 96 px picture, 3 days, 40 at most;
+  `cam_strangers.py`, `cam_eyes.who_faces`, `_frame_crop`); «الكليبات» shows them as a purple «+ شخص مش معروف»
+  (`sids` in the clip list, `strangerView`); his tap shows the face (devices ops `cam_stranger`, `cam_stranger_name`
+  {sid, id | name}, `cam_stranger_forget`, the home Wi-Fi only) and never sends the event to the TV. A name he gives lends
+  that face to the person for the cameras (`/data/cam_named.json`, mode 600, written only on his tap; `with_named`); a new
+  name is made as a person with no face yet, like the album's; her list is never changed otherwise. Names and pictures never
+  in git, logs or ntfy. UGREEN Photos' «People» can't be read without the NAS password, so the album faces stand in for it
+  (the album page shows the named + the 40 biggest groups first, «اعرض الباقي»). Tests `AStrangerIsNamedWithATap`, `stranger_ui.js`.
 - **The event almost live, with its sound** (Dec 15 «الاحداث… بتتاخر… ٤ دقايق… خلي الحدث almost live… الصوت لسه
   واطي جدا»): the memory's ffmpeg studies the stream 6 s (`-analyzeduration 6000000`; at 1 s it missed the cameras'
   late audio, so every split screen made from memory was silent: «split screen sound» never showed), the round waits

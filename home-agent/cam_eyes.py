@@ -286,8 +286,14 @@ def who(frames_faces, people, th=SAME):
     """(ids of the people seen, how many faces matched no one): each face to the person with the best look over all
     their looks (the tablet's `match`), only at ≥ th; one person once, and one stranger once (the same face in many
     frames is one)."""
+    ids, strangers = who_faces(frames_faces, people, th)
+    return ids, len(strangers)
+
+
+def who_faces(frames_faces, people, th=SAME):
+    """(ids, the strangers: [{"e", "fi": its frame, "b": its box}], the widest look of each kept)"""
     ids, strangers = [], []
-    for fr in frames_faces or []:
+    for fi, fr in enumerate(frames_faces or []):
         for f in fr or []:
             e = f.get("e") if isinstance(f, dict) else None
             if not (isinstance(e, list) and len(e) == 128): continue
@@ -299,8 +305,11 @@ def who(frames_faces, people, th=SAME):
                         if c > bs: bs, best = c, p
             if best is not None and bs >= th:
                 if best.get("id") not in ids: ids.append(best.get("id"))
-            elif not any(_cos(e, x) >= th for x in strangers): strangers.append(e)
-    return ids, len(strangers)
+            else:
+                same = next((x for x in strangers if _cos(e, x["e"]) >= th), None)
+                if same is None: strangers.append({"e": e, "fi": fi, "b": f.get("b"), "w": int(f.get("w") or 0)})
+                elif int(f.get("w") or 0) > same["w"]: same.update(e=e, fi=fi, b=f.get("b"), w=int(f.get("w") or 0))
+    return ids, strangers
 
 
 def verdict(fr):

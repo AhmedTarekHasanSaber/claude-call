@@ -102,6 +102,7 @@
   };
   // small icons inside text and cards (instead of emoji, which look different on every phone)
   const P = {
+    plus: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.13,104.13,0,0,0,128,24Zm40,112H136v32a8,8,0,0,1-16,0V136H88a8,8,0,0,1,0-16h32V88a8,8,0,0,1,16,0v32h32a8,8,0,0,1,0,16Z"/></svg>',
     sun: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm8,24a64,64,0,1,0,64,64A64.07,64.07,0,0,0,128,64ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></svg>',
     moon: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M235.54,150.21a104.84,104.84,0,0,1-37,52.91A104,104,0,0,1,32,120,103.09,103.09,0,0,1,52.88,57.48a104.84,104.84,0,0,1,52.91-37,8,8,0,0,1,10,10,88.08,88.08,0,0,0,109.8,109.8,8,8,0,0,1,10,10Z"/></svg>',
     cam: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M192,72V184a16,16,0,0,1-16,16H32a16,16,0,0,1-16-16V72A16,16,0,0,1,32,56H176A16,16,0,0,1,192,72Zm58,.25a8.23,8.23,0,0,0-6.63,1.22L209.78,95.86A4,4,0,0,0,208,99.19v57.62a4,4,0,0,0,1.78,3.33l33.78,22.52a8,8,0,0,0,8.58.19,8.33,8.33,0,0,0,3.86-7.17V80A8,8,0,0,0,250,72.25Z"/></svg>',
@@ -1193,7 +1194,7 @@
   // (someone Farida knows, or a new name), says yes to the NAS's guess, or hides it. Names and faces: the home Wi-Fi only.
   function albumFacesView() {
     const m = document.createElement("div"); document.body.appendChild(m);
-    let v = null, err = "", open = "", ppl = [], busy = false;
+    let v = null, err = "", open = "", ppl = [], busy = false, more = false;
     const close = () => m.remove();
     const when = (t) => t ? new Date(t * 1000).toLocaleString(LOC(), { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "";
     const pic = (g) => g.icon ? `<img src="data:image/jpeg;base64,${g.icon}" alt="" style="width:46px;height:46px;border-radius:50%;object-fit:cover;flex:none">`
@@ -1211,7 +1212,9 @@
         <button class="chip" data-ahide="${g.hidden ? 0 : 1}">${g.hidden ? "رجّعه" : "اخفيه"}</button></div>`;
     };
     const render = () => {
-      const gs = v ? v.groups || [] : [], shown = gs.filter((g) => !g.hidden), hid = gs.filter((g) => g.hidden);
+      const gs = v ? v.groups || [] : [], all = gs.filter((g) => !g.hidden), hid = gs.filter((g) => g.hidden);
+      // Dec 26: 395 groups were too many: the named ones and the 40 biggest first (the NAS sends them biggest first), the rest behind a button
+      const named = all.filter((g) => g.name), rest = all.filter((g) => !g.name), shown = more ? all : named.concat(rest.slice(0, 40)), left = all.length - shown.length;
       const st = !v ? (err || "بجيب الوشوش من الـ NAS…")
         : !v.on ? "التعلم من الألبوم واقف"
         : v.done < v.total ? `بيدوّر في الصور بالليل (${v.night}): خلص ${v.done} من ${v.total} صورة، لقى ${v.faces} وش`
@@ -1220,13 +1223,14 @@
         <p class="hint-p">${esc(st)}</p>
         ${v ? `<div class="card"><div class="row"><div class="ri"><b>اتعلّم من صور الألبوم</b><small>بيقرا الصور بس، ومبيغيّرش فيها حاجة</small></div>
           <button class="dsw ${v.on ? "on" : ""}" id="albon" aria-pressed="${!!v.on}"></button></div></div>` : ""}
-        ${shown.length ? `<div class="sec">الناس اللي في صورك</div><div class="card">${shown.map(row).join("")}</div>`
+        ${shown.length ? `<div class="sec">الناس اللي في صورك</div><div class="card">${shown.map(row).join("")}</div>${left > 0 ? `<button class="opt small" id="albmore">اعرض الباقي (${left})</button>` : ""}`
           : v && v.on ? `<div class="empty">${v.faces ? "لسه بيجمّع الوشوش، ارجع بكرة الصبح" : "لسه مفيش وشوش، أول دفعة بتتعمل دلوقتي وباقيها بالليل"}</div>` : ""}
         ${hid.length ? `<div class="sec">مخفيين</div><div class="card">${hid.map(row).join("")}</div>` : ""}
         <datalist id="albppl">${ppl.filter((p) => !p.unk).map((p) => `<option value="${esc(p.name)}">`).join("")}</datalist>
         <button class="opt" id="albx" style="margin-top:10px">تمام</button></div></div>`;
       m.querySelector("#albbg").onclick = m.querySelector("#albx").onclick = close;
       const on = m.querySelector("#albon"); if (on) on.onclick = () => send({ op: "album_on", on: !v.on });
+      const mo = m.querySelector("#albmore"); if (mo) mo.onclick = () => { native.vibrate(10); more = true; render(); };
       m.querySelectorAll("[data-ag]").forEach((b) => b.onclick = () => { native.vibrate(10); open = open === b.dataset.ag ? "" : b.dataset.ag; render(); });
       const ed = m.querySelector(".albed"); if (!ed) return;
       const k = open, inp = ed.querySelector(".albname");
@@ -1243,6 +1247,33 @@
     render();
     FaridaTab.lan({ op: "album_faces" }).then((b) => { v = b.album || null; render(); }).catch((e) => { err = e.message; render(); });
     FaridaTab.people().then((p) => { ppl = p; if (open) render(); }).catch(() => {});
+  }
+  // Dec 26 (he asked): «شخص مش معروف» in an event, named with a tap: someone Farida knows or a new name; «مش مهم»
+  // forgets the face. Its picture and the names: the home Wi-Fi only (the NAS keeps the face in RAM 3 days).
+  function strangerView(sid, done) {
+    const m = document.createElement("div"); document.body.appendChild(m);
+    let v = null, err = "", ppl = [], busy = false;
+    const close = () => m.remove();
+    const render = () => {
+      m.innerHTML = `<div class="sheet-bg show" id="stbg"></div><div class="sheet show alwsheet stview"><div><h3>مين ده؟</h3>
+        ${!v ? `<p class="hint-p">${esc(err || "بجيب الوش من الـ NAS…")}</p>` : `<div class="card"><div class="row cs" style="gap:12px">
+          ${v.pic ? `<img src="data:image/jpeg;base64,${v.pic}" alt="" style="width:96px;height:96px;border-radius:50%;object-fit:cover;flex:none">` : ""}
+          <div class="ri"><b>الكاميرات شافته ومعرفتهوش</b><small>${v.n > 1 ? `ظهر في ${v.n} أحداث` : "ظهر في حدث واحد"}</small></div></div>
+          <div class="row cs" style="flex-wrap:wrap;gap:8px"><input class="stname" maxlength="40" dir="auto" list="stppl" placeholder="اكتب اسمه" style="flex:1;min-width:140px">
+          <button class="chip on" id="stsave">احفظ</button><button class="chip" id="stno">مش مهم</button></div></div>
+          <datalist id="stppl">${ppl.filter((p) => !p.unk).map((p) => `<option value="${esc(p.name)}">`).join("")}</datalist>`}
+        <button class="opt" id="stx" style="margin-top:10px">تمام</button></div></div>`;
+      m.querySelector("#stbg").onclick = m.querySelector("#stx").onclick = close;
+      if (!v) return;
+      const send = (cmd) => { if (busy) return; busy = true; native.vibrate(12);
+        FaridaTab.lan(cmd).then((b) => { toast(b.result || "✓"); close(); if (done) done(); }).catch((e) => toast(e.message)).finally(() => { busy = false; }); };
+      m.querySelector("#stsave").onclick = () => { const n = m.querySelector(".stname").value.trim(); if (!n) { toast("اكتب اسمه الأول"); return; }
+        const p = ppl.find((x) => !x.unk && x.name === n); send(p ? { op: "cam_stranger_name", sid, id: p.id } : { op: "cam_stranger_name", sid, name: n }); };
+      m.querySelector("#stno").onclick = () => send({ op: "cam_stranger_forget", sid });
+    };
+    render();
+    FaridaTab.lan({ op: "cam_stranger", sid }).then((b) => { v = b.stranger || null; if (!v) err = "الوش ده مبقاش موجود"; render(); }).catch((e) => { err = e.message; render(); });
+    FaridaTab.people().then((p) => { ppl = p; if (v) render(); }).catch(() => {});
   }
   function bindCams() {
     const on = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = f; };
@@ -2565,7 +2596,9 @@
           // a split screen says nothing about itself (he asked Dec 13: no «شاشة مقسومة», no «Indoor · Outdoor»): just its length
           const who = c.mix ? "" : (c.cams || []).length ? c.cams.map(camName).map(esc).join(" · ") : "";
           // Dec 22: who the cameras saw, by Farida's own people list (the NAS matches the faces; names never in git / logs)
-          const ppl = [...(c.who || []).map(esc), c.strangers ? "شخص مش معروف" : ""].filter(Boolean).join(" و");
+          // Dec 26 (he asked): a face nobody knows has a «+»: a tap shows it and he names it (`strangerView`)
+          const unk = !c.strangers ? "" : (c.sids || []).length ? `<span class="clstr" data-sid="${esc(c.sids[0])}">${P.plus}شخص مش معروف</span>` : "شخص مش معروف";
+          const ppl = [...(c.who || []).map(esc), unk].filter(Boolean).join(" و");
           const n = order.indexOf(c.name) + 1, st = !n ? "" : c.name === playing ? "بيشتغل على التلفزيون دلوقتي" : asked[c.name] && !(d.tvq && (d.tvq.queue || []).includes(c.name)) ? "بيتبعت للتلفزيون…" : "في الدور";
           return `<button class="row clrow${n ? " on" : ""}${c.name === playing ? " now" : ""}" data-clip="${esc(c.name)}">
             ${dn(c) ? `<div class="ic cldisc">${dn(c)}${n ? `<b class="clnum clbadge">${n}</b>` : ""}</div>`
@@ -2602,6 +2635,11 @@
             .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)).finally(() => { if (m.isConnected) Sheets.later(render); watch(); });
         };
         let held = false;
+        m.querySelectorAll("[data-sid]").forEach((s) => {
+          s.addEventListener("pointerdown", (e) => e.stopPropagation());
+          s.onclick = (e) => { e.stopPropagation(); native.vibrate(10); strangerView(s.dataset.sid, () => {
+            (d.clips || []).forEach((c) => { if (c.sids) c.sids = c.sids.filter((x) => x !== s.dataset.sid); }); if (m.isConnected) render(); }); };
+        });
         m.querySelectorAll("[data-clip]").forEach((b) => {
           let tm = 0;
           const end = () => clearTimeout(tm);

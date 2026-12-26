@@ -1641,6 +1641,51 @@ class CameraFacesAreFaridasPeople(Base):
         self.assertTrue(logs and all("سلمى" not in l for l in logs), logs)
 
 
+class AStrangerIsNamedWithATap(Base):
+    """Dec 26 (he asked): an event's «شخص مش معروف» is kept (RAM, with a picture) and named from his phone with a tap;
+    the next time the cameras know that person. Farida's own list isn't changed for a known name; nothing in a log."""
+    emb = CameraFacesAreFaridasPeople.emb
+    def test_named_then_known(self):
+        import cam_eyes, cam_strangers
+        d = tempfile.mkdtemp(); logs = []; named = os.path.join(d, "named.json")
+        fp = os.path.join(d, "face_x.mp4"); open(fp, "w").close()
+        T = int(time.time()) - 100
+        json.dump({"start": T, "end": T + 60, "camera": "Cam3"}, open(fp[:-4] + ".json", "w"))
+        people = [{"id": "a", "name": "سلمى", "emb": [self.emb(1)]}]
+        faces = [[{"e": self.emb(9), "w": 40, "b": [1, 2, 40, 40]}], [{"e": self.emb(9), "w": 60, "b": [5, 6, 60, 60]}]]
+        cam_strangers.S.clear(); cam_strangers._named["v"] = None
+        self.addCleanup(lambda: (cam_strangers.S.clear(), cam_strangers._named.update(v=None)))
+        with mock.patch.object(agent, "CLIPS", d), mock.patch.object(agent, "cam_log", logs.append), mock.patch.object(agent, "diag", logs.append), \
+             mock.patch.object(agent, "_farida_people", lambda: people), mock.patch.object(cam_strangers, "NAMED", named), \
+             mock.patch.object(agent, "_frame_crop", lambda raw, b: "PIC" + str(b[2])), \
+             mock.patch.object(cam_eyes, "look_faces", lambda fr: faces), \
+             mock.patch.dict(agent.FACES_SEEN, {"t": time.time(), "v": {}}):
+            agent.clip_faces("face_x.mp4", fp, T, T + 60, [b"x", b"y"])
+            self.assertEqual(agent.clip_who(T - 10, T + 100), ([], 1))
+            sids = cam_strangers.within(T - 10, T + 100); self.assertEqual(len(sids), 1)   # one face over two frames = one stranger
+            self.assertEqual(cam_strangers.get(sids[0])["pic"], "PIC60")   # the widest look's picture
+            self.assertEqual(cam_strangers.within(T + 1000, T + 1100), [])
+            v, res = agent.stranger_op("cam_stranger_name", {"sid": sids[0], "id": "a"})
+            self.assertIn("✓", res); self.assertEqual(cam_strangers.within(T - 10, T + 100), [])
+            self.assertEqual(oct(os.stat(named).st_mode & 0o777), "0o600")
+            self.assertEqual(len(people[0]["emb"]), 1)   # her own list untouched
+            agent.clip_faces("face_x.mp4", fp, T, T + 60, [b"x", b"y"])   # the same face again: now known
+            self.assertEqual(json.load(open(fp[:-4] + ".json"))["who"], ["a"])
+            with self.assertRaises(ValueError): agent.stranger_op("cam_stranger_name", {"sid": "gone", "id": "a"})
+            with self.assertRaises(ValueError): agent.stranger_op("cam_stranger_name", {"sid": "x", "id": "nobody"})
+        self.assertTrue(all("سلمى" not in str(l) and "PIC" not in str(l) for l in logs), logs)
+    def test_forget_and_old_ones_go(self):
+        import cam_strangers
+        cam_strangers.S.clear()
+        sid = cam_strangers.add("c", time.time() - 10, time.time(), [{"e": self.emb(4), "fi": 0, "b": [0, 0, 9, 9]}], lambda fi, b: "P")[0]
+        agent.stranger_op("cam_stranger_forget", {"sid": sid}); self.assertEqual(cam_strangers.count(), 0)
+        cam_strangers.add("c", 0, 10, [{"e": self.emb(5), "fi": 0, "b": [0, 0, 9, 9]}], lambda fi, b: "P")
+        self.assertEqual(cam_strangers.count(), 0)   # older than 3 days: not kept
+        for i in range(60): cam_strangers.S[f"s{i}"] = {"t0": time.time(), "t1": time.time(), "e": [], "pic": "P", "ev": []}
+        cam_strangers._prune(); self.assertEqual(cam_strangers.count(), cam_strangers.MAX)
+        cam_strangers.S.clear()
+
+
 class LagRetriesBackOff(unittest.TestCase):
     """Dec 22 Cam2's lag couldn't be measured and was tried every 10 min all night (a minute of its recording read off
     the HDDs each time): a failing camera is tried again in 10, 20, 40 ... min, up to the usual 3 h."""
