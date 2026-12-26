@@ -3351,6 +3351,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   screen is only on the car's display. Its firmware turns USB AND Wireless debugging OFF at every boot, and it rebooted
   once while scrcpy tried to take its sound: use `scrcpy --no-audio`; adb is for the first install and checks only,
   what keeps her going must not need it (her own reports to the NAS, updates through PackageInstaller).
+- The box tells nothing of itself: `ro.product.model` «Bengal for arm64», maker QUALCOMM, device `bengal_515`, screen
+  800x480 at 178 dpi, landscape; no camera of its own. So she knows she is the car's by the NAS (the key it paired as
+  «car»), never by guessing the model.
 - Away from home she reaches the NAS through Tailscale inside her (as on the tablet). Her pairing today is ONE tablet
   (TOFU in `/data/farida.json`): a second device needs its own key, asked for in the tablet thread.
 - No locations, home coordinates, names or plates in git or logs. No new sound without his OK.
