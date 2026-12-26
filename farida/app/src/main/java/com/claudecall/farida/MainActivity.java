@@ -284,6 +284,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.addJavascriptInterface(new Bridge(), "FaridaNative");
+        web.addJavascriptInterface(new CarBridge(this), "FaridaCarNative");   // farida-car: her hands on the car's box (does nothing out of the car)
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {   // the page's process died: a new page
                 Diag.add("webview renderer gone (" + (Build.VERSION.SDK_INT >= 26 && d != null && d.didCrash() ? "crash" : "killed") + ")");

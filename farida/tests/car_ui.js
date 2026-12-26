@@ -44,14 +44,14 @@ async function open(b, car, role, hour) {
       tools: FaridaTablet.tools('')[0].functionDeclarations.map((d) => d.name), sys: FaridaTablet.prompt('Kore', 'ar', 'يا باشا') + FaridaTablet.LAST, n: window.__n, shown: ['faceApps', 'faceBoard', 'faceCams'].filter((i) => getComputedStyle(document.getElementById(i)).display !== 'none') }));
     ok(s.on && s.car && s.full, 'the car\'s page, her face on it' + at); ok(s.off > 50, 'the other parts are out: ' + s.off + at); ok(!s.miss.length && !s.ring.length, 'nothing missing, nothing broken: ' + s.miss + ' ' + s.ring + at); ok(!s.gone.length, 'not in the car: ' + s.gone + at);
     ok(s.cam === 0 && s.sc === 'car', 'no camera is asked for: ' + s.cam + s.sc + at); ok(!s.sl, 'she isn\'t asleep in the car' + at); ok(!s.shown.length, 'no buttons: ' + s.shown + at);
-    ok(s.tools.join() === 'house_status,stay_quiet', 'her tools: ' + s.tools + at);
+    ok(s.tools.join() === 'house_status,car_go,car_music,car_app,car_call,stay_quiet', 'her tools: ' + s.tools + at);
     for (const w of ['send_command', 'open_app', 'on the tablet', 'جوه التابلت', 'device_internet', 'who is in front', 'its tool now', 'CALL ITS TOOL', 'pick a game']) ok(!s.sys.includes(w), 'her words still say: ' + w + at); ok(/YOU ARE IN HIS CAR/.test(s.sys) && /house_status/.test(s.sys) && /راكبة معاكم العربية/.test(s.sys) && /NEVER|Never/.test(s.sys), 'she knows where she is' + at);
     await p.evaluate(() => { document.activeElement && document.activeElement.blur(); });
     if (OUT) await p.screenshot({ path: path.join(OUT, 'car-' + hour + '.png') });
     // the corners where the tablet's chips are open her too
     await p.mouse.click(760, 455); await p.waitForTimeout(1500);
     const t = await p.evaluate(() => ({ st: Talk.state, ws: window.__ws.length, setup: window.__ws.map((w) => w.sent.map((x) => typeof x === 'string' ? x : new TextDecoder().decode(x)).join('')).join('').slice(0, 60000), nn: window.__ws.map((w) => w.sent.length), mode: FaridaUI.mode })); ok(t.ws >= 1 && t.st !== 'idle' && t.mode === 'face', 'a tap anywhere calls her: ' + JSON.stringify([t.st, t.ws, t.mode]) + at);
-    ok(/YOU ARE IN HIS CAR/.test(t.setup) && !/"play"|send_command/.test(t.setup), 'her line opens as the car\'s: ' + t.nn + t.setup.slice(0, 200) + at);
+    ok(/YOU ARE IN HIS CAR/.test(t.setup) && !/"name":"play"|send_command/.test(t.setup), 'her line opens as the car\'s: ' + t.nn + t.setup.slice(0, 200) + at);
     if (OUT) await p.screenshot({ path: path.join(OUT, 'car-talk-' + hour + '.png') });
     await p.waitForTimeout(3000); const bad = [...asked].filter((x) => !OPEN.has(x)), posts = await p.evaluate(() => window.__posts.filter((x) => true)), badP = posts.filter((x) => !OPEN.has('/' + x));
     ok(!bad.length, 'she asks the house for what isn\'t hers: ' + bad + at); ok(!badP.length, 'she sends the house what it refuses: ' + [...new Set(badP)] + at); ok(!errs.length, errs.slice(0, 4).join(' | ') + at);

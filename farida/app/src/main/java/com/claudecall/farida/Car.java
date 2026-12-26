@@ -14,7 +14,7 @@ import java.util.Set;
  */
 final class Car {
     static final Set<String> KEEP = new HashSet<>(Arrays.asList(
-            "car.js", "busy.js", "polyfills.js", "glass.js", "icons.js", "shapes.js", "face.js", "shush.js", "plug.js", "voice/live.js", "voice/voice-core.js", "voice-tablet.js", "tail.js",
+            "car.js", "car-tools.js", "busy.js", "polyfills.js", "glass.js", "icons.js", "shapes.js", "face.js", "shush.js", "plug.js", "voice/live.js", "voice/voice-core.js", "voice-tablet.js", "tail.js",
             "looks.js", "sure.js", "word.js", "scribe.js", "ears.js", "turn.js", "beat.js", "senses.js", "app.js", "faces-core.js", "spot-core.js", "spot.js", "namem-core.js", "namem.js",
             "ear.js", "kept/book.js", "kept.js", "talk.js", "vendor/qrcode.js", "tslogin.js", "ready.js"));
 
