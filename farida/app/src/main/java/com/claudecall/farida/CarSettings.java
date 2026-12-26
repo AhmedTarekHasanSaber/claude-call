@@ -16,6 +16,7 @@ import android.widget.TextView;
  */
 public class CarSettings extends Activity {
     private TextView state;
+    private String hot = "";
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -25,6 +26,7 @@ public class CarSettings extends Activity {
         l.addView(t);
         l.addView(sw("USB debugging مع كل تشغيل", CarDebug.usb(this), (v, on) -> CarDebug.choose(this, on, CarDebug.wifi(this))));
         l.addView(sw("Wireless debugging مع كل تشغيل", CarDebug.wifi(this), (v, on) -> CarDebug.choose(this, CarDebug.usb(this), on)));
+        l.addView(sw("الهوت سبوت يفتح مع كل تشغيل", CarDebug.hotspot(this), (v, on) -> { String w = CarDebug.chooseHotspot(this, on); if (w != null) hot = w; }));
         state = new TextView(this); state.setTextSize(18); state.setGravity(Gravity.END); state.setPadding(0, 24, 0, 24);
         l.addView(state);
         Button back = new Button(this); back.setText("رجوع"); back.setTextSize(20); back.setOnClickListener(v -> finish());
@@ -44,7 +46,8 @@ public class CarSettings extends Activity {
         String why = CarDebug.ensure(this);
         boolean u = CarDebug.isOn(this, android.provider.Settings.Global.ADB_ENABLED), w = CarDebug.isOn(this, "adb_wifi_enabled");
         int v = 0; try { v = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception ignored) { }
-        state.setText("دلوقتي: USB " + (u ? "شغال" : "مقفول") + " · Wireless " + (w ? "شغال" : "مقفول") + (why != null && !"not in the car".equals(why) ? "\n(" + why + ")" : "") + "\nالنسخة " + v);
+        boolean h = CarHotspot.on(this);
+        state.setText("دلوقتي: USB " + (u ? "شغال" : "مقفول") + " · Wireless " + (w ? "شغال" : "مقفول") + " · الهوت سبوت " + (h ? "شغال" : CarDebug.hotspot(this) && (!hot.isEmpty() || CarHotspot.last.startsWith("not") || CarHotspot.last.startsWith("refused")) ? "مش متاح على العلبة" : "مقفول") + (why != null && !"not in the car".equals(why) ? "\n(" + why + ")" : "") + "\nالنسخة " + v);
         state.setTextColor(why == null ? Color.rgb(120, 220, 140) : Color.rgb(240, 190, 90));
     }
 }
