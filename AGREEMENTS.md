@@ -2244,6 +2244,18 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       · إكس أو: her cell was a number in that tool, so the tablet plays her move now (it did whenever she was late), 1.6 s after his, and her voice only says a word. The game named again in the middle doesn't wipe the board.
       · A second safety: a line that breaks all the same opens again WITHOUT the games' tool for that one talk (`makeLive(…, lean)`).
       Tests: `engine_test.js` «build 107» (two), `faces_ui.js`. NOT KNOWN: measured with written words and made-up answers of the tools; not heard yet from the family on the tablet.
+    24.87 (versionCode 108, Dec 26, the night's third round): A NEW GAME, «خمّن وشي», AND THREE NEW MOVES (his rule of every day: something new, and new shapes and moves).
+      · The game (`games.js` `feel`): she makes a face and keeps it, the child says what she feels: glad, sad, angry, scared, surprised, sleepy, shy, dizzy, in love; nine different ones before one comes again. Beside her eyes
+        what a small child knows it by: tears, puffs of steam, z z z, a tremble, marks of surprise. Right = why she feels so, in a sentence («عشان الآيس كريم بتاعي ساح»). Wrong or stuck = when WE make such a face, then two to
+        choose from, then the answer. Close feelings both count (an angry face is «زعلانة» to a child).
+      · KEEP: her face stays what the game shows whatever else asks for another expression (`Face.wear`, taken off by the game's end or by sleep). «خايفة» alone is an answer; «أنا خايفة» is a child who is afraid: the game ends and
+        she talks with them. «بحبك» in the middle of it is never a wrong answer.
+      · A guess is a feeling's name alone or beside small words («إنتي زعلانة؟»). What a child says of herself («أنا زعلانة عشان …», «أنا تعبانة») ends the game like «أنا خايفة»; «بابا زعلان مني», «ارسمي وش فرحان»,
+        «هاتي الموبايل» are talk. (An independent reviewer read it: twelve findings, all handled; her sadness had been cheered as a right answer.)
+      · It starts by «نلعب خمّن وشي», «لعبة المشاعر», «لعبة الوشوش», in its turn among her games, and from his phone's order `feel` (the house lets it; the phone has no button for it yet).
+      · The moves (`moves-new.js`, where each night's new ones go): a turtle who hides in her shell from a noise, a penguin who slips and slides on the ice, a dragon who tries to breathe fire and blows bubbles. «اعملي سلحفاة / بطريق /
+        تنين». 84 moves now; the test holds 80. Their sounds are ones she had already.
+      Tests: `feel_test.js`, `feel_ui.js`, `engine_test.js` «build 108», `moves_test.js`, `sfx_test.js`.
     24.85 (versionCode 106, Dec 26, the night he left her to grow till six: «كل ماتخلص دوره تدخل فدوره تطوير جديده لحد الساعه ٦ الصبح»): THE LETTERS' GAME STARTS WITH NOBODY'S HELP, AND A POWER CUT IS SAID ALOUD.
       · FOUND by reading the evening of Dec 25: «شغلي لعبة الحروف يا فريدة» was no wish for the game («شغلي» belongs to songs and films), so Google was asked, and its live line broke (1011) on that very sentence
         each time it was said. MEASURED on the house's bench with her real setup: 6 of 6 broke, on both of her voices; the same with the tool's names changed, with free text in place of its lists and with a tool of

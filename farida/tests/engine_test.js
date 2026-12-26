@@ -1657,6 +1657,15 @@ it("build 107: her tools as Google holds them best: one free field for the games
   same(JSON.stringify([T.unfold({ name: "people", args: {} }).name, T.unfold({ name: "people", args: { do: "remember", text: "س" } }), T.unfold({ name: "remember", args: { fact: "س" } })]), JSON.stringify(["who_is_here", { name: "remember", args: { fact: "س" } }, { name: "remember", args: { fact: "س" } }]), "people");
 }, ["words"]);
 
+// ---- build 108: «خمّن وشي» (games.js feel; feel_test.js has the game, feel_ui.js her face) in a real talk: a feeling's name is an answer there, not a thing to comfort
+it("build 108 «نلعب خمن وشي»: her face is on before her first word, «زعلانة» and «خايفة» are answers, «أنا خايفة» is a child who is afraid", async () => {
+  const W = await play(); W.worn = []; let w = null; W.win.Face.wear = (m) => { if (m !== w) { w = m; W.worn.push(m); } }; const set = (i) => { W.F.state.q = { f: i }; W.F.state.cue = null; W.F.draw(); };
+  const s = call(W, "فريدة يلا نلعب خمن وشي", 1700); await W.run(7000); same(W.F.on, "feel", "it is on: " + W.S.tl.slice(-6).join(" ")); ok(W.worn[0], "a face: " + W.worn); ok(/بإيه/.test(W.asked()) && EXACT.test(W.asked()), W.asked()); void s;
+  for (const [i, x] of [[1, "زعلانة"], [3, "خايفة"], [5, "عايزة تنامي"]]) { if (W.F.state.ask) { W.say("كمان", 600, -28); await W.run(6000); } set(i); const n = W.F.S.right; W.say(x, 900, -28); await W.run(3200); const r = EXACT.exec(W.asked()); ok(r && /أيوه، أنا/.test(r[1]), x + ": " + W.asked()); same(W.F.S.right, n + 1, x + ": counted once"); await W.run(4500); }
+  if (W.F.state.ask) { W.say("كمان", 600, -28); await W.run(6000); } set(0); W.G.answer = () => ({ words: "ماتخافيش يا حبيبتي أنا معاكي", ms: 700, sec: 2 }); W.say("أنا خايفة من الضلمة", 1400, -28); await W.run(6000); ok(!W.F.busy && w === null && !EXACT.test(W.asked()), "her fear is talked about: " + W.F.on + " " + W.asked());
+  same(W.win.FaridaTablet.unfold({ name: "play", args: { game: "خمن وشي" } }).args.id, "feel", "Google's own play"); same(W.errors, [], "nothing failed");
+}, ["words"]);
+
 (async () => {
   const t0 = Date.now();
   for (const [t, f, w] of ALL) { way = w; name = "[" + w + "] " + t.split(":")[0]; const k = fails.length; try { await f(); } catch (e) { fails.push(name + ": " + (e && e.stack || e)); } if (process.argv[3] || only) console.log((fails.length === k ? "ok   " : "FAIL ") + "[" + w + "] " + t); }

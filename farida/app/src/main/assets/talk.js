@@ -732,7 +732,7 @@
     if (!x || !live || live.over || S.state !== "open" || S.gated || S.doubt || S.turn || S.waitAt || S.toolBusy || live.busy || (herVoice() && !under)) return false;
     if (!under && window.Ears && Ears.speaking && now - x.at < 4000) return false;   // someone is talking: a moment
     if (x.later && (now - (S.herDoneAt || 0) < 1500 || (S.cur && (S.cur.nameOnly || !S.cur.at1)))) return false;   // after «أيوه؟» it's his turn
-    S.tells.shift(); say(live, x.text, x.img, x.exact, x.again); tl(x.key === "game" ? "play" : "tell"); return true;
+    S.tells.shift(); say(live, x.text, x.img, x.exact, x.again); tl(x.key === "game" ? "play" : "tell" + ((/^[a-z]+(?:-[a-z]+)?/.exec(x.key) || [""])[0] ? "." + /^[a-z]+(?:-[a-z]+)?/.exec(x.key)[0] : "")); return true;   // (build 108: which part of her asked for it, by its name only: Dec 25 22:36, one every six seconds and nobody could say whose)
   }
   /** a line she is to say word for word (a game's, games.js): asked like this it came out exactly 8 times of 8 (Dec 23); again = when it came back empty */
   const SAY_ORDER = /^(?:يا فريده )?(?:قولي|قوليله|قوليلها|قوليلهم|قوليلنا|اسالي|اساليه|اساليها|اساليهم|هزري|نادي|رحبي|غني|غنيله|غنيلها|غنيلهم|احكي|احكيله|احكيلها|احكيلهم|صالحي|باركي|شجعي|دلعي)(?: |$)/;

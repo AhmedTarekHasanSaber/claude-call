@@ -58,6 +58,9 @@
   bee: 110-1700 bee .6; 1760 boing .35 1.5; 2200-3000 bee .85 1.15; 2400 gasp .45 1.2; 3300 slidedown .35 1.2; 3740 clink .75; 3950 giggle .55; 4350-5300 bee .3 1.25
   panda: 120 pop .4; 650 swish .35 .8; 1620 crunch .85 .9; 2070 crunch .8 1; 2520 crunch .85 .85; 2970 crunch .8 .95; 3650 snap .9 .6; 4360 giggle .55
   duck: 200-2500 stream .25; 850 duck .95; 1390 duck .85 1.1; 2100 chick .35 1.2; 3135 splash .35 1.6; 3400 duck .8; 3465 splash .35 1.8; 4070 duck .9 1.1
+  turtle: 300 bloop .5 .8; 1000 creak .25 .8; 2050 bonk .5; 2110 swipe .6; 2700 tick .3; 3300 tick .3; 3900 bloop .5 1.1; 4700 giggle .5; 5000 boingup .4
+  penguin: 250 snowstep .5; 560 snowstep .5 1.1; 870 snowstep .5; 1180 snowstep .5 1.1; 1490 snowstep .5; 1800 snowstep .5 1.1; 1500 penguin .7; 2480 slidedown .55; 2650-3900 skate .5; 3950 boing .5; 4300 penguin .8 1.1; 4700 flutter .5; 5100 tada .4
+  dragon: 350 roar .5 1.5; 1250 sniff .6 .8; 1850 poof .6; 2350 aww .4; 3000 sniff .7 .7; 3700-5900 bubbles .7; 3750 blow .5; 4500 pop .3 1.4; 5100 pop .3 1.6; 5250 giggle .5; 5700 pop .3 1.5
   sheep: 120 poof .35; 450 sheep .95; 1107 jingle .25 1.2; 1300-2650 chew .5; 2700 slurp .5 1.7; 3150 swish .35; 3640 pop .6; 3990 sheep .85 1.15; 3990 ding .25 1.6
   // food, bath, weather (moves-food.js)
   pizza: 130 swish .4; 1080 crunch 1 1.1; 1230 stretchy .35 1.4; 1810 crunch 1 1.2; 2540 crunch 1; 2680 stretchy .35 1.6; 3270 crunch 1.1 1.15; 3940-4650 slurp .45 1.2

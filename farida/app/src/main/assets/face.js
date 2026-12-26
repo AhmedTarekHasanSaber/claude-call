@@ -137,13 +137,16 @@
     get expression() { return st.expr; },
     get sleeping() { return st.sleeping; },
     set(name, ms) {   // show an expression (for ms, then back to the resting face)
-      if (!E[name]) return;
+      if (!E[name]) return; if (st.worn) { if (name === "asleep") st.worn = null; else if (name !== st.worn) return; else ms = 0; }
       if (name === "shy") Face.look(.55, .55, ms || 2500);   // she looks down and aside
       st.expr = name; st.goal = target(name);
       st.colorGoal = COLOR[name] || CYAN;
       st.exprUntil = ms ? performance.now() + ms : 0;
       if (name === "asleep") st.sleeping = true; else if (st.sleeping && name !== "sleepy") st.sleeping = false;
     },
+    /** build 108 (games.js «خمّن وشي»): a face she keeps whatever else asks for another one, till wear(null); falling asleep takes it off */
+    wear(name) { name = name && E[name] ? name : null; if (name === (st.worn || null)) return; st.worn = null; if (st.sleeping || st.doze) return; if (name) { Face.set(name); st.worn = name; } else Face.set(st.base || restFace()); },
+    get worn() { return st.worn || ""; },
     /** Dec 23 (moves.js): any look made of BASE's numbers (L / R for one eye), and its colour [r, g, b]; for ms, then the resting face */
     pose(p, ms, color) { E.pose = p || {}; if (color) COLOR.pose = color; else delete COLOR.pose; Face.set("pose", ms || 1500); },
     look(x, y, ms) {  // x, y in -1 .. 1 (right / down positive)
@@ -200,7 +203,7 @@
       if (!st.tint) st.colorGoal = COLOR[st.expr] || CYAN;
       st.glowGoal = m === "attentive" ? 1 : m === "speaking" ? .5 : m === "thinking" ? .4 : 0;
       if (m === "asleep" || (m === "offline" && st.doze)) {   // the lids come down slowly, then asleep (restFace)
-        if (m === "asleep") st.base = null;
+        st.worn = null; if (m === "asleep") st.base = null;
         if (!st.doze || m === "asleep") { st.doze = true; if (!st.sleeping) { Face.set("sleepy", 1100); chirp([[520, 300, .5]], .05); } }
         if (m === "offline") st.base = "tired";
         return;
@@ -244,7 +247,7 @@
     },
     get dozing() { return st.doze; },
     /** build 94: she looks asleep, or half asleep (nobody there for long): a touch is for waking her */
-    get drowsy() { return st.sleeping || st.doze || (st.expr === "sleepy" && !st.exprUntil); },
+    get drowsy() { return st.sleeping || st.doze || (st.expr === "sleepy" && !st.exprUntil && !st.worn); },
     /** build 94: for how long both her eyes have been shut now, whatever shut them (ms; 0 = open). What he sees, not what she thinks */
     shutFor() { return st.shutAt ? performance.now() - st.shutAt : 0; },
     /** build 94: open now, whatever holds them (a hand over her that never left, the lamp) */
@@ -594,6 +597,18 @@
     ctx.arc(x, y, rr, 0, Math.PI); ctx.quadraticCurveTo(x - rr * 1.05, y - rr * .4, x, y - rr * 2); ctx.fill();
     ctx.restore();
   }
+  /** build 108: beside a face she keeps for the guessing game, what a small child knows it by: tears, puffs of steam, z z z, a sweat drop, marks of surprise */
+  function wornProps(eyes, g, now) {
+    const w = st.worn, u = g.bh, eL = eyes[0], eR = eyes[1], drop = (x, y, rr, a) => { if (a <= 0) return; ctx.globalAlpha = a; ctx.fillStyle = "rgb(140,200,255)"; ctx.beginPath(); ctx.moveTo(x, y - rr * 2.1); ctx.quadraticCurveTo(x + rr * 1.05, y - rr * .4, x + rr, y); ctx.arc(x, y, rr, 0, Math.PI); ctx.quadraticCurveTo(x - rr * 1.05, y - rr * .4, x, y - rr * 2.1); ctx.fill(); };
+    const text = (s, x, y, px, a, col) => { ctx.globalAlpha = a; ctx.fillStyle = col; ctx.font = `700 ${Math.round(px)}px Manrope, sans-serif`; ctx.textAlign = "center"; ctx.fillText(s, x, y); };
+    ctx.save();
+    if (w === "sad") for (let i = 0; i < 4; i++) { const t = (now / 1900 + i * .27) % 1, e = i % 2 ? eR : eL; drop(e.x + e.side * e.a * .45, e.y + e.b * .9 + t * t * u * .75, u * .075, Math.min(1, t * 6) * (1 - t * t) * .95); }
+    else if (w === "scared") drop(eL.x - eL.a * 1.3, eL.y - eL.b * .5 + ((now / 1500) % 1) * u * .35, u * .06, Math.sin(((now / 1500) % 1) * Math.PI) * .9);
+    else if (w === "furious") for (let i = 0; i < 6; i++) { const t = (now / 1300 + (i >> 1) * .33) % 1, e = i % 2 ? eR : eL; ctx.globalAlpha = Math.sin(t * Math.PI) * .5; ctx.fillStyle = "rgb(225,228,235)"; ctx.beginPath(); ctx.arc(e.x + e.side * (e.a * 1.2 + t * u * .55), e.y - e.b * .5 - t * u * .32, u * (.05 + t * .1), 0, Math.PI * 2); ctx.fill(); }
+    else if (w === "sleepy") for (let i = 0; i < 3; i++) { const t = (now / 3200 + i / 3) % 1; text("z", eR.x + eR.a * (1.05 + t * .55), eR.y - u * (.35 + t * .75), u * (.16 + t * .2), Math.sin(t * Math.PI) * .85, "rgb(170,214,255)"); }
+    else if (w === "surprised") { const k = 1 + Math.sin(now / 180) * .06; text("!", eL.x - eL.a * 1.35, eL.y + u * .1, u * .55 * k, .9, "rgb(255,214,102)"); text("!", eR.x + eR.a * 1.35, eR.y + u * .1, u * .55 * k, .9, "rgb(255,214,102)"); }
+    ctx.restore();
+  }
   // deaf: a small crossed-out ear (Phosphor «ear-slash», bold, MIT) under her screen-left eye, soft
   const EAR_SLASH = "M216.88,207.93a12,12,0,1,1-17.76,16.14l-33.35-36.68A28.39,28.39,0,0,1,160,188a28,28,0,0,1-28-28,45.87,45.87,0,0,1,.85-8.82L97.08,111.83A12,12,0,0,1,76,104a52,52,0,0,1,1.75-13.43L65.52,77.11A67.7,67.7,0,0,0,60,104c0,25,7.58,32.3,16.35,40.76S96,163.71,96,188a32,32,0,0,0,32,32c9,0,16.19-3.7,22.75-11.64a12,12,0,0,1,18.5,15.28C158.09,237.15,144.21,244,128,244a56.06,56.06,0,0,1-56-56c0-14.09-4.63-18.56-12.31-26C49.13,151.86,36,139.19,36,104A91.3,91.3,0,0,1,48.25,58.12l-9.13-10A12,12,0,1,1,56.88,31.93ZM99.34,42.31A67.39,67.39,0,0,1,128,36a68.07,68.07,0,0,1,68,68,12,12,0,0,0,24,0A92,92,0,0,0,89.21,20.56,12,12,0,0,0,99.34,42.31Zm65.09,81a11.54,11.54,0,0,0,2.72.32,12,12,0,0,0,11.68-9.29A45.34,45.34,0,0,0,180,104a52.06,52.06,0,0,0-52-52c-1.7,0-3.42.08-5.11.25a12,12,0,0,0,2.33,23.89c.92-.09,1.86-.14,2.78-.14a28,28,0,0,1,28,28,21.66,21.66,0,0,1-.54,4.88A12,12,0,0,0,164.43,123.28Z";
   let earPath = null;
@@ -700,6 +715,7 @@
       const sh = (now - st.shiverAt) / 1000, shiver = sh < .6 ? Math.sin(now / 22) * .012 * (1 - sh / .6) : 0;
       sway = Math.sin(now / 1500) * W * .005 * st.sickK; tilt = (Math.sin(now / 1900) * .035 + shiver) * st.sickK;
     }
+    if (st.worn === "scared") sway += Math.sin(now / 26) * W * .0035;   // (she trembles)
     // night 1: she leans her head with his (gaze.js), eased; asleep she lies straight
     { const to = !st.sleeping && now < (st.leanUntil || 0) ? st.leanTo || 0 : 0; st.leanV = (st.leanV || 0) + (to - (st.leanV || 0)) * .08; if (Math.abs(st.leanV) < .002 && !to) st.leanV = 0; tilt += st.leanV; }
     const cx = W / 2 + gx * W * .085 + jig + drift.x + sx + sway, cy = g.cy + gy * H * .1 + hop + breathe * H + drift.y + sy;
@@ -779,6 +795,7 @@
     }
     if (hearing && hT > .3 && !st.lock) heardRings(eyes, g, hT);
     if (st.sickK > .05) sickProps(eyes, g, now, dozy);
+    if (st.worn && !st.sleeping && !(hearing && hT < 1)) wornProps(eyes, g, now);
     if (tilt) ctx.restore();
     if (st.deafK > .02) deafSign(eyes[0], g, col);
 

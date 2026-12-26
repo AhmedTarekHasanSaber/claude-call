@@ -37,7 +37,7 @@
     good: ["برافو {عليكي|عليك|عليكم}!", "{شاطرة|شاطر|شاطرين} أوي!", "أيوه بقى، صح كده!", "يا سلام {عليكي|عليك|عليكم}!", "هييه، صح!", "الله {عليكي|عليك|عليكم}، هي دي!"],
     again: ["كمان مرة ولا نلعب لعبة تانية؟", "نلعبها تاني ولا {عايزة|عايز|عايزين} لعبة غيرها؟"],
     bye: ["ماشي {يا قمر|يا بطل|يا حلوين}! لعبنا حلو أوي النهارده!", "طيب {يا حبيبتي|يا حبيبي|يا حبايبي}! اتبسطت أوي وأنا بلعب {معاكي|معاك|معاكم}!"],
-    which: ["عندي ألعاب كتير! اختلافات بين صورتين، واستغماية، وفوازير، وصوت مين، وحجرة ورقة مقص! {تحبي|تحب|تحبوا} نلعب إيه؟", "بعرف ألعب فوازير، واستغماية، واختلافات بين صورتين، ومين اللي اختفى! {تختاري|تختار|تختاروا} إيه؟"],
+    which: ["عندي ألعاب كتير! اختلافات بين صورتين، واستغماية، وفوازير، وصوت مين، وخمّن وشي، وحجرة ورقة مقص! {تحبي|تحب|تحبوا} نلعب إيه؟", "بعرف ألعب فوازير، واستغماية، واختلافات بين صورتين، ومين اللي اختفى! {تختاري|تختار|تختاروا} إيه؟"],
     bored: ["{زهقانة|زهقان|زهقانين}؟ طب يلا نلعب! اختلافات بين صورتين، ولا استغماية، ولا فوازير؟", "لأ مفيش زهق وأنا هنا! {تحبي|تحب|تحبوا} فزورة، ولا استغماية، ولا اختلافات بين صورتين؟"],
     quiet: ["شكل{ك|ك|كم} {مشغولة|مشغول|مشغولين}! لما {تحبي تلعبي|تحب تلعب|تحبوا تلعبوا} تاني {ناديني|ناديني|نادوني}!"],
     spot: ["{بصي|بص|بصوا} في عينيا! في كل عين صورة، والاتنين شبه بعض إلا تلات حاجات! {قوليلي|قولي|قولولي} إيه اللي مختلف؟",
@@ -71,6 +71,7 @@
     cry: ["{اسمعي|اسمع|اسمعوا} الصوت ده: # ده صوت مين فيهم؟"], cryNext: ["والصوت ده: # يبقى مين؟", "طب مين بيقول: # ؟"],
     rps: ["يلا حجرة ورقة مقص! {حضّري إيدك|حضّر إيدك|حضّروا إيديكم} قدام عينيا… حجرة، ورقة، مقص!"], rpsNext: ["يلا كمان دور! حجرة، ورقة، مقص!"],
     fingers: ["{ارفعي صوابعك|ارفع صوابعك|ارفعوا صوابعكم} قدام عينيا، وأنا أقول {رافعة|رافع|رافعين} كام صباع! يلا!"],
+    feel: ["{بصي|بص|بصوا} على وشي كويس! أنا حاسة بإيه دلوقتي؟", "هعمل وش، و{إنتي|إنت|إنتوا} {تخمني|تخمن|تخمنوا} أنا حاسة بإيه! يلا، {بصي|بص|بصوا} في عينيا!"], feelNext: ["طب ودلوقتي؟ أنا حاسة بإيه؟", "والوش ده بقى؟ حاسة بإيه؟", "{بصي|بص|بصوا} تاني! أنا كده إيه؟"],
     draw: ["يلا نرسم سوا! {ارسمي بصباعك|ارسم بصباعك|ارسموا بصوابعكم} على الشاشة، وأنا أقول دي إيه!"],
   };
   const say = (k, put) => { const l = LINES[k], i = (M.v[k] = ((M.v[k] == null ? int(l.length) - 1 : M.v[k]) + 1) % l.length); return gx(l[i], G ? G.g : sex()).replace("#", put == null ? "" : put); };
@@ -113,13 +114,13 @@
   // may call them, good enough in the middle of a game and right after she told which ones she has
   const PLAYED = "(?:نلعب|العب|العبي|لعبه|نلعبها)(?: (?:بقي|تاني|كمان|معاكي|سوا|لعبه|انا|وانتي))*", WISH = / (?:نلعب|العب|العبي|لعبه|عايز\S*|عاوز\S*|عيز\S*|يلا|هاتي|هاتيلي|هاتيلنا|قولي|قوليلي|قوليلنا|احكيلي|احكيلنا|عندك|تعالي|وريني|ورينا|طلعي|طلعيلي|اعملي|اعمليلي|كمان|تاني|تانيه|نعمل|تيجي|اساليني|اسالينا) /;
   const SURE = [["riddle", / (?:ال)?(?:فزوره|فزاير|فوازير|حزوره|حزازير|حزر فزر)(?= )| (?:قولي|قوليلي|قوليلنا|هاتي|هاتيلي|هاتيلنا|احكيلي|عندك) لغز(?= )/], ["hide", / (?:ال)?(?:استغمايه|غمايه|استخبايه)(?= )| خمني (?:انا |احنا )?(?:فين|مكاني|مكاننا)(?= )| (?:ا|ه|هن|ن)ستخب[ياه]\S* (?=.*(?:تدوري|دوري|تخمني|خمني|تعدي|عدي|تغمضي|غمضي|تلاقيني|لاقيني))/],
-    ["spot", / (?:ال)?(?:اختلاف|اختلافات|فروق|فرق) (?:اللي )?(?:بين |ما بين |في )?(?:ال)?(?:صورتين|صور)(?= )| (?:ال)?اختلافات بتاع\S* (?:ال)?صور\S*(?= )/], ["rps", / (?:حجره|حجر) و?ورقه(?: و?مقص)?(?= )/], ["fingers", / (?:رافع|رافعه|رافعين) كام (?:صباع|صوابع|صابع)(?= )| كام (?:صباع|صوابع|صابع) (?:انا |احنا )?(?:رافع|رافعه|رافعين)(?= )/], ["gone", / (?:مين|ايه) اللي اختفي(?= )/]];
+    ["spot", / (?:ال)?(?:اختلاف|اختلافات|فروق|فرق) (?:اللي )?(?:بين |ما بين |في )?(?:ال)?(?:صورتين|صور)(?= )| (?:ال)?اختلافات بتاع\S* (?:ال)?صور\S*(?= )/], ["rps", / (?:حجره|حجر) و?ورقه(?: و?مقص)?(?= )/], ["fingers", / (?:رافع|رافعه|رافعين) كام (?:صباع|صوابع|صابع)(?= )| كام (?:صباع|صوابع|صابع) (?:انا |احنا )?(?:رافع|رافعه|رافعين)(?= )/], ["gone", / (?:مين|ايه) اللي اختفي(?= )/], ["feel", / [اهن]?خمن(?:ي|لي|يلي)? وش(?:ي|ك)(?= )/]];
   const CALLED = [["spot", "(?:ال)?(?:اختلاف|اختلافات|اختلافين|فروق|فروقات)"], ["riddle", "(?:ال)?(?:الغاز|لغز)"], ["hide", "(?:ا|ن|ه|هن)ستخب[ياه]\\S*"], ["gone", "(?:ايه|مين) (?:اللي )?اختف\\S*|(?:ال)?(?:ذاكره|اختفاء|حفظ)"], ["shadow", "(?:ال)?(?:ضل|ظل|خيال)"],
-    ["odd", "مين (?:ال)?(?:غريب|غريبه|مختلف)|الغريب|الغريبه"], ["count", "(?:ال)?عد|نعد|كام واحده"], ["cry", "صوت مين|مين بيقول|(?:ال)?(?:اصوات|حيوانات)|اصوات (?:ال)?حيوانات"], ["fingers", "(?:كام )?(?:ال)?(?:صباع|صوابع|صابع)"], ["draw", "(?:ال)?رسم|نرسم"]].map((x) => [x[0], new RegExp(" " + PLAYED + " (?:" + x[1] + ")(?= )")]);
+    ["odd", "مين (?:ال)?(?:غريب|غريبه|مختلف)|الغريب|الغريبه"], ["count", "(?:ال)?عد|نعد|كام واحده"], ["cry", "صوت مين|مين بيقول|(?:ال)?(?:اصوات|حيوانات)|اصوات (?:ال)?حيوانات"], ["fingers", "(?:كام )?(?:ال)?(?:صباع|صوابع|صابع)"], ["draw", "(?:ال)?رسم|نرسم"], ["feel", "(?:ال)?(?:مشاعر|احاسيس|احساس)|الوشوش|ا?خمن\\S* (?:ال)?وش\\S*|(?:انتي )?حاسه ب(?:ايه|اي)"]].map((x) => [x[0], new RegExp(" " + PLAYED + " (?:" + x[1] + ")(?= )")]);
   const NAME = [["spot", /(?: |ال)(?:اختلاف|اختلافات|اختلافين|فروق|فروقات)(?= )| (?:الفرق|فرق) (?:بين|ما بين) (?:ال)?(?:صورتين|صور)(?= )| صورتين (?:في عين\S*|شبه)/], ["riddle", / (?:ال)?(?:فزوره|فزاير|فوازير|لغز|حزوره|حزازير|حزر فزر)(?= )/],
     ["hide", / (?:ال)?(?:استغمايه|غمايه|استخبي|استخبايه|تستخبي|هستخبي|نستخبي)(?= )| خمني (?:انا |احنا )?(?:فين|مكاني)/], ["gone", / (?:ايه|مين) (?:اللي )?اختف[ياه]| (?:ال)?(?:ذاكره|اختفاء)(?= )/], ["shadow", / (?:ال)?(?:ضل|ظل|خيال) (?:مين|ده|ايه)| لعبه (?:ال)?(?:ضل|ظل|خيال)(?= )/],
     ["odd", / (?:مين|ايه|لعبه) (?:ال)?(?:غريب|غريبه|مختلف)(?= )/], ["count", / (?:نعد|تعد|لعبه (?:ال)?عد|عدي معايا|كام واحده)(?= )/], ["cry", / (?:صوت مين|مين بيقول|اصوات (?:ال)?حيوانات|لعبه (?:ال)?(?:اصوات|حيوانات))(?= )/],
-    ["rps", / (?:حجره|حجر) و?ورقه|ورقه مقص/], ["fingers", / كام (?:صباع|صوابع|صابع)(?= )/]];
+    ["rps", / (?:حجره|حجر) و?ورقه|ورقه مقص/], ["fingers", / كام (?:صباع|صوابع|صابع)(?= )/], ["feel", / (?:(?:ال)?(?:مشاعر|احاسيس)|الوشوش|[ان]?خمن\S* وش\S*|(?:انتي |انا )حاسه ب(?:ايه|اي))(?= )/]];
   const NOTNOW = / (?:مش (?:عايز\S*|عاوز\S*)|بلاش|كفايه|كان|كانت|كانوا|كنت|كنا|امبارح|زمان|بكره|بعدين|بعد|قبل|لما|حل|الحل|هقولك|اقولك|عندي|(?:ب[تين]?|ي)لعب(?!ي )\S*|لعبت\S*|لعبنا|لعبوا|اتفرج\S*|فيلم|كرتون|مسلسل|اغنيه|برنامج|رمضان|نيللي|شيريهان|فطوطه|(?:ال|عال)?تلفزيون|يوتيوب|(?:ال|عال)?موبايل|شغلي\S*|اسم|الشغل|الشغلانه|سعر|بكام|تحميل|نزلي|تنزلي) /;
   const PLAIN = /^(?:و|طب|طيب|يا|فريده|فريد|بقي|ممكن|لو|سمحتي|سمحت|شويه|معايا|معاكي|معانا|سوا|انا|احنا|انتي|كده|دي|ده|دلوقتي|حلوه|جديده|اي|في|بين|من|لي|لنا|اوي|قوي|حبيبتي|يلا|نلعبها|عشان|بحب|بحبها|بنحبها|اه|ايوه|واحده|واحد|بينا|علي|طول|الصورتين|صورتين|الصور|ها|بس|فين|مكاني|دوري|عليا|ايه|اللي|و?انتي|و?احنا|و?انا|و?(?:تلاقيني|لاقيني|تخمني|خمني|تدوري|تعدي|عدي|تغمضي|غمضي)\S*|عينيكي|عنيكي|حبه|نفسي|صعبه|سهله|حلوين|تانيين)$/;
   // «افتحيلي لعبة»، «شغلي لعبة الاختلافات»، «عايزة ألعب على التابلت»: the same asking, with the apps' verb or the place said too (build 84; the learning games' app is
@@ -152,9 +153,22 @@
   const two = (l) => { const h = Math.ceil(l.length / 2); return [l.slice(0, h), l.slice(h)]; };
   const over = (line) => { G.q.done = true; G.rounds++; S.done++; if (G.rounds % ROUNDS === 0) { G.ask = true; return join(line, say("again")); } return null; };
   /** a picture of a round is over: the next one of the same game in the same breath (its pictures come a moment later: her eyes blink) */
-  const then = (line, k) => { const end = over(line); if (end) return end; const was = G.q; GAMES[G.id].fresh(); const nq = G.q; G.q = was; cue("on", 2100, "next", nq); return join(line, GAMES[G.id].again(k, nq)); };
+  const then = (line, k, ms) => { const end = over(line); if (end) return end; const was = G.q; GAMES[G.id].fresh(); const nq = G.q; G.q = was; cue("on", ms || 2100, "next", nq); return join(line, GAMES[G.id].again(k, nq)); };
   const right = (words, n) => { S.right++; G.was = { w: words || "", n: n || 0, at: now() }; G.fx = [(G.fx ? G.fx[0] : 0) + 1, "right"]; }, wrong = () => { S.wrong++; G.q.miss = (G.q.miss || 0) + 1; G.fx = [(G.fx ? G.fx[0] : 0) + 1, "wrong"]; };
   const the = (id) => pic(id).the, picks = (n, f) => fresh("p:", pics().filter(f || (() => true)).map((p) => p.id), n);
+  /** [her face, the child's words for it, what she is, why, when we make such a face] */
+  const FEELS = [
+    ["joy", "فرحان\\S*|مبسوط\\S*|سعيد\\S*|فرح|فرحه|بتضحك\\S*|ضاحك\\S*|ضحك\\S*|مبتسم\\S*|هابي", "أنا فرحانة", "عشان بلعب مع{اكي|اك|اكم}", "لما حد يجيبلنا هدية"],
+    ["sad", "زعلان\\S*|زعل|حزين\\S*|بتعيط\\S*|هتعيط\\S*|عياط|متضايق\\S*|مضايق\\S*|ساد", "أنا زعلانة", "عشان الآيس كريم بتاعي ساح", "لما لعبتنا تضيع"],
+    ["furious", "متعصب\\S*|عصبي\\S*|غضبان\\S*|غاضب\\S*|متنرفز\\S*|متغاظ\\S*|متضايق\\S*|مضايق\\S*|زعلان\\S*|شرير\\S*|انجري", "أنا متعصبة", "عشان حد أكل الشوكولاتة بتاعتي", "لما حد ياخد لعبتنا من غير ما يستأذن"],
+    ["scared", "خايف\\S*|خوف|خافت|مرعوب\\S*|مخضوض\\S*|اتخض\\S*|خواف\\S*", "أنا خايفة", "عشان سمعت صوت الرعد", "لما نسمع صوت عالي أوي في الضلمة"],
+    ["surprised", "متفاج\\S*|مفاجاه|اتفاج\\S*|مندهش\\S*|مستغرب\\S*|مستعجب\\S*|متعجب\\S*|مصدوم\\S*|مذهول\\S*|مبهور\\S*|مخضوض\\S*|اتخض\\S*", "أنا متفاجئة", "عشان شفت فيل لابس نضارة", "لما حد يعملنا مفاجأة"],
+    ["sleepy", "نعسان\\S*|نايم\\S*|نوم|النوم|تنام\\S*|هتنام\\S*|تعبان\\S*|سهران\\S*|مرهق\\S*", "أنا نعسانة", "عشان صحيت بدري أوي", "لما معاد النوم ييجي"],
+    ["shy", "مكسوف\\S*|متكسف\\S*|كسوف|خجلان\\S*|خجول\\S*|محرج\\S*|بتتكسف\\S*", "أنا مكسوفة", "عشان {قلتيلي|قلتلي|قلتولي} إني حلوة", "لما حد يقولنا كلام حلو أوي قدام الناس"],
+    ["dizzy", "دايخ\\S*|داخت|دوخه|دوخان|دايخه|بتلف|لافه|متلخبط\\S*", "أنا دايخة", "عشان قعدت ألف ألف ألف", "لما نلف حوالين نفسنا كتير"],
+    ["love", "بتحبي|بتحب|بتحبنا|حب|الحب|قلب|قلوب|القلب|القلوب|قلبين|عاشق\\S*", "أنا بحب{ك|ك|كم} أوي", "عشان {إنتي قمر|إنت بطل|إنتوا قمرات}", "لما نشوف حد وحشنا أوي وناخده في حضننا"],
+  ];
+  const BESIDE = /^(?:يا|و|فريده|انتي|انت|شكلك|وشك|باين|اوي|قوي|خالص|جدا|يعني|عايزه?|ده|دي|كده|كدا|ممكن|يمكن|اه|ايوه|طب|طيب|هي|هو|بقي|حد|واحده?|ان|انك|حاسه|حسه|الوش|وش|اهي|اهو|بس|دلوقتي|بص|بصي)$/;
   const GAMES = {
     spot: {
       title: "الاختلافات", can: () => sc().length > 0,
@@ -368,6 +382,34 @@
       },
       answer: () => null, miss: () => null, hint: () => "", give: () => "", look: () => ({ eyes: null }),
     },
+    // build 108 (GROWTH.md's bank: «خمّن وشي»): she makes a face and keeps it (face.js wear), the child says what she feels. Close feelings both count (a sad one is «متضايقة» to a child);
+    // «خايفة» alone is an answer here, «أنا خايفة» is a child who is afraid: that ends the game as ever (first)
+    feel: {
+      title: "خمّن وشي", can: () => !!(W.Face && W.Face.wear), face: true,
+      fresh() { G.q = { f: +fresh("f:", FEELS.map((_, i) => i), 1)[0] }; },
+      ask: (first) => say(first ? "feel" : "feelNext"), again: () => say("feelNext"),
+      wear: () => (G.ask || !G.q.f && G.q.f !== 0 ? null : G.q.got === 1 ? "joy" : FEELS[G.q.f][0]),
+      /** a guess = a feeling's name (her own list, no near miss: «هاتي» isn't «هابي») and nothing beside it but her name and small words; «بابا زعلان مني», «ارسمي وش فرحان», «ماما تعبانة» are talk (the review: each had been judged) */
+      guess(t) { const l = FEELS.filter((f) => has(f[1], t)); return l.length && t.trim().split(" ").every((w) => BESIDE.test(w) || FEELS.some((f) => has(f[1], " " + w + " "))) ? l : []; },
+      first(t) { return this.guess(t).length > 0; },
+      /** a child who says it of herself: her trouble comes before the game, and her joy is no guess */
+      trouble: (t) => / (?:انا|احنا|عشان|علشان|مني|عليا|بطني|راسي|حاسس\S*) /.test(t) && !/ (?:انتي|انت) /.test(t) && [1, 2, 3, 5, 7].some((i) => has(FEELS[i][1], t)),
+      /** «إنتي خايفة من إيه؟», «مش خايفة»: talk of her face, nobody is hurt */
+      calm: (t) => GAMES.feel.guess(t).length > 0 || / (?:انتي|انت|مش|ولا) /.test(t) && !/ (?:انا|احنا) /.test(t) && !HURT.test(t.replace(/ خايف\S*/g, " ")),
+      fits: (t) => GAMES.feel.guess(t).length > 0 || common(t),
+      answer(t) {
+        const f = FEELS[G.q.f], l = this.guess(t); if (!l.length || (!l.includes(f) && G.was && now() - G.was.at < 9000 && has(G.was.w, t))) return null;   // (the one she has just told, said after her)
+        if (l.includes(f)) { G.q.got = 1; right(f[1]); return then(join(say("good"), "أيوه، " + own(f[2]) + "،", own(f[3]) + "!"), 0, 4600); }
+        wrong(); return join(say("no"), this.hint());
+      },
+      miss: () => "",   // (a word that names no feeling is talk)
+      hint() {
+        const q = G.q, f = FEELS[q.f], n = (q.h = (q.h || 0) + 1); S.hints++; if (n === 1) return own("ده الوش اللي بنعمله " + f[4] + "! يبقى أنا إيه؟");
+        if (n === 2) { const o = shuffle(FEELS.filter((x) => x !== f && !/^أنا بحب/.test(x[2])))[0], two = shuffle([f, o]).map((x) => own(x[2])); return "يا ترى " + two[0] + "، ولا " + two[1] + "؟"; } return this.give();
+      },
+      give() { const f = FEELS[G.q.f]; G.q.got = 2; G.was = { w: f[1], n: 0, at: now() }; return then(join(own("{بصي|بص|بصوا}، ") + own(f[2]) + "،", own(f[3]) + "!"), 0, 4600); },   // (2 = she keeps that face while she says why)
+      look: () => ({ eyes: null }),
+    },
     fingers: {
       title: "كام صباع؟", can: () => !!(W.Rps && W.Rps.count && W.Faces && W.Faces.handsOnce), face: true,
       fresh() { G.q = {}; }, ask() { cue("over", 900, "round"); return say("fingers"); }, again: () => say("fingers"),
@@ -381,7 +423,7 @@
       answer: () => null, miss: () => null, hint: () => "", give: () => "", look: () => ({ eyes: null }),
     },
   };
-  const ORDER = ["spot", "hide", "riddle", "gone", "cry", "shadow", "rps", "odd", "count", "draw", "fingers"];
+  const ORDER = ["spot", "hide", "riddle", "gone", "cry", "shadow", "rps", "odd", "count", "feel", "draw", "fingers"];
 
   // ---- hide and seek's own (build 97)
   let row = null, going = 0, goes = 0, said = "";   // her kept sentences that are heard now · since when a step of hers is on its way (its number) · the words that are being read now
@@ -430,6 +472,7 @@
   /** what her two eyes show now (game-view.js) */
   function draw() {
     if (!W.FaridaGameView) return; if (G && X.talk && X.talk.doubt && X.talk.doubt()) return void (G.hid = true);   // (maybe nobody called her at all: nothing of it shows till that is sure)
+    if (W.Face && W.Face.wear) W.Face.wear(G && GAMES[G.id].wear ? GAMES[G.id].wear() : null);
     if (W.FaridaSeekView) W.FaridaSeekView.show(G && G.id === "hide" ? GAMES.hide.scene() : null);
     if (!G) return W.FaridaGameView.show(null); G.hid = false; if (G.first) { G.first = false; clear(); }
     const g = GAMES[G.id], l = g.look(); W.FaridaGameView.show({ id: G.id, title: g.title, eyes: l.eyes, dots: l.dots || (G.ask ? null : [G.rounds % ROUNDS, g.last || g.can && /^(?:rps|fingers|hide)$/.test(G.id) ? 0 : ROUNDS]), shut: l.shut || 0, fx: G.fx || null });
@@ -472,9 +515,10 @@
     const g = GAMES[G.id], w = bare(t), by = W.FaridaRead && W.FaridaRead.wish(t) ? ["read"] : NAME.find((x) => x[1].test(t)), good = G.good, idle = G.idle, n = G.notes || 0; G.idle = 0; G.notes = 0; G.at = now(); G.g = sex();
     /** talk of something else: a friend's answer and back to the game; the fourth in a row: nobody plays any more */
     const note = (asked) => { G.idle = idle; G.notes = n + 1; if (G.notes > 3) { end("talk of other things"); return null; } return back(asked); };
-    if (BYE.test(t) || HURT.test(t)) { end("something else"); return null; }
+    if (g.first && !G.ask && !(G.cue && G.cue.q) && g.first(t)) { const a = g.answer(t); if (a) { G.good = now(); return a; } }   // (a feeling's name is an answer here, before it is a trouble)
+    if (BYE.test(t) || (HURT.test(t) && !(g.calm && g.calm(t))) || (g.trouble && g.trouble(t))) { end("something else"); return null; }
     if (STOP.test(t) && !/ يا (?!(?:فريده|حبيبتي|قمر|روحي|عسل) )\S/.test(t) && !(G.id === "hide" && /^(?:hide|count|call)$/.test(G.q.st) && !G.q.quit)) return quit();
-    if (by && by[0] !== G.id && (by[0] === "read" || WISH.test(t)) && GAMES[by[0]].can()) return start(by[0]); G.good = now();
+    if (by && by[0] !== G.id && !(by[0] === "feel" && / حاسه ب/.test(t)) && (by[0] === "read" || WISH.test(t)) && GAMES[by[0]].can()) return start(by[0]); G.good = now();
     if (OTHER.test(t) || (G.ask && w.length <= 4 && / (?:تانيه|غيرها|جديده) /.test(t) && !/ (?:صوره|فزوره|مره|واحده) /.test(t))) return start(next()) || quit();
     if (G.ask) {
       if (yesTo(t) || (by && by[0] === G.id)) return again();
@@ -488,7 +532,7 @@
     const a = g.answer(t); if (a) return a;
     if (WHAT.test(t)) return repeat();
     if (LOST.test(t)) return g.hint() || note();
-    if (w.length <= 3 && w.length > 0 && !W0.test(t) && thing(w, t)) { const m = g.miss(); if (m) return m; }
+    if (w.length <= 3 && w.length > 0 && !W0.test(t) && thing(w, t)) { const m = g.miss(t); if (m) return m; }
     G.good = good; return note();
   }
   const W0 = / (?:ليه|ازاي|انتي|انت|بحبك|حلو|حلوه|جميل\S*|هههه?|شكرا|استني|بابا|ماما|شوفي|بصي) /;
@@ -517,8 +561,9 @@
   }
   /** the word that was right a moment ago, said once more (the same child, her sister): nothing new, and her «برافو» goes on */
   function echo(txt) { const x = G && G.was; if (!x || now() - x.at > 7000 || G.ask) return false; const t = flat(txt), w = bare(t); if (!w.length || w.length > 3) return false; return x.n ? w.length <= 2 && GAMES.count.num(t) === x.n : !!x.w && named([{ words: x.w }], t).length > 0; }
+  const common = (t) => LOST.test(t) || WHAT.test(t) || STOP.test(t) || OTHER.test(t);
   /** do these words answer what is asked now? (as soft or as loud as they are: everybody else's talk isn't the game's) */
-  function fits(txt) { if (!G) return false; const t = flat(txt); if (GAMES[G.id].fits && !G.ask) return GAMES[G.id].fits(t); if (LOST.test(t) || WHAT.test(t) || STOP.test(t) || OTHER.test(t) || (G.ask && (YES.test(t) || NO.test(t) || MORE.test(t)))) return true; if (G.id === "hide") return FOUND.test(t) || NO.test(t) || !!GAMES.hide.spoken(t); if (G.id === "count") return GAMES.count.num(t) > 0; const l = G.id === "spot" ? GAMES.spot.parts().map((p) => p.words) : G.id === "riddle" ? [GAMES.riddle.words()] : G.q.l ? G.q.l.map((id) => pic(id).words) : []; return l.some((x) => has(x, t)); }
+  function fits(txt) { if (!G) return false; const t = flat(txt); if (GAMES[G.id].fits && !G.ask) return GAMES[G.id].fits(t); if (common(t) || (G.ask && (YES.test(t) || NO.test(t) || MORE.test(t)))) return true; if (G.id === "hide") return FOUND.test(t) || NO.test(t) || !!GAMES.hide.spoken(t); if (G.id === "count") return GAMES.count.num(t) > 0; const l = G.id === "spot" ? GAMES.spot.parts().map((p) => p.words) : G.id === "riddle" ? [GAMES.riddle.words()] : G.q.l ? G.q.l.map((id) => pic(id).words) : []; return l.some((x) => has(x, t)); }
   /** a finger on a picture: as good as the word */
   function tap(eye, x, y) {
     if (!G || G.ask || G.run) return false; const g = GAMES[G.id]; G.idle = 0; G.notes = 0; G.good = now(); let l = "";
@@ -537,7 +582,8 @@
       const star = on && !G.starMax && !(g.away && g.away());
       if (star || (G.star0 && !G.starMax && U && U.mode === "board" && t - (G.starAt || 0) < 4000)) { if (!G.star0) { G.star0 = t; if (g.held) try { g.held(true); } catch (e) { oops("held", e); } } if (star) G.starAt = t; return; }
       if (G.star0) { const d = t - G.star0; G.star0 = G.starAt = 0; G.at += d; if (G.good) G.good = t; if (G.cue) G.cue.from += d; if (G.runAt) G.runAt += d; if (g.held) try { g.held(false); } catch (e) { oops("held", e); } draw(); } }
-    const V = W.FaridaGameView; if (G.hid) draw(); if (W.FaridaUI && W.FaridaUI.mode && W.FaridaUI.mode !== "face" && !(GAMES[G.id].away && GAMES[G.id].away())) return end("another screen");   // (a star won: its board stands over the game for a moment)
+    const V = W.FaridaGameView; if (G.hid) draw(); if (GAMES[G.id].wear && W.Face && W.Face.wear) { const f = GAMES[G.id].wear(); if (f && W.Face.worn !== f) W.Face.wear(f); }   // (it began from his phone while she dozed: she had put none on)
+    if (W.FaridaUI && W.FaridaUI.mode && W.FaridaUI.mode !== "face" && !(GAMES[G.id].away && GAMES[G.id].away())) return end("another screen");   // (a star won: its board stands over the game for a moment)
     const q0 = X.talk.quiet ? X.talk.quiet() : 0; if (V && V.ear) V.ear(q0 > 0 && !G.run && !G.cue);
     const t = now(), c = G.cue, on = X.talk.onAt ? X.talk.onAt(c ? c.from : G.at) : 0, off0 = X.talk.overAt ? X.talk.overAt(c ? c.from : G.at) : 0;
     if (G.id === "hide") {   // (she promised: they stay shut till she has counted)
@@ -557,7 +603,7 @@
   const named1 = (s) => { const t = flat(s), n = (x) => { const w = x.trim().split(" ").length; return w > 12 ? "" : asksFor(x, x.trim().split(" "), true); }; const m = NAME.find((x) => x[1].test(t)); if (m) return m[0]; if (W.FaridaRead && (W.FaridaRead.wish(s, true) || W.FaridaRead.wish("نلعب " + s, true))) return "read"; return n(t) || n(" نلعب" + t) || (/ (?:نرسم|رسم|الرسم) /.test(t) ? "draw" : ""); };
   const X = W.FaridaGames = { S, LINES, named1, GAMES, ORDER, RIDDLES, PLACES, asksFor: (t) => asksFor(flat(t), flat(t).trim().split(" ")), echo, fits, own: (t, whole, toHer, near) => (G && GAMES[G.id].own ? GAMES[G.id].own(t, whole, toHer, near) : own1(t, whole, toHer)), upto: (t) => upto(flat(t)), hear, start, next, end, tap, tick, draw, flat, named, talk: null, now: null,
     /** what a game in a file of its own needs of this one (game-read.js). out: these words end the game or leave it; yes: «كمان» */
-    kit: { own, join, say, tell, yesTo, right, wrong, shuffle, int, rnd, sex, said: () => said, fire: () => { fired++; }, out: (t) => BYE.test(t) || HURT.test(t) || OTHER.test(t) || (STOP.test(t) && !/ يا (?!(?:فريده|حبيبتي|قمر|روحي|عسل) )\S/.test(t)), yes: (t) => { const a = asksFor(t, t.trim().split(" "), true); return (MORE.test(t) || YES.test(t)) && !NO.test(t) && !OTHER.test(t) && (!a || a === "read"); } },
+    kit: { common, own, join, say, tell, yesTo, right, wrong, shuffle, int, rnd, sex, said: () => said, fire: () => { fired++; }, out: (t) => BYE.test(t) || HURT.test(t) || OTHER.test(t) || (STOP.test(t) && !/ يا (?!(?:فريده|حبيبتي|قمر|روحي|عسل) )\S/.test(t)), yes: (t) => { const a = asksFor(t, t.trim().split(" "), true); return (MORE.test(t) || YES.test(t)) && !NO.test(t) && !OTHER.test(t) && (!a || a === "read"); } },
     /** ms since it began (her tool asks for the game the child's words have just begun: talk.js) */
     age: () => (G ? now() - G.born : 1e9),
     /** ms a talk may stand still now for the game's sake: a question of the reading game waits a minute for its answer (game-read.js, Dec 25); 0 = as ever */

@@ -3,7 +3,7 @@
 // So: at least 50 different moves, each reached by what people really say; nothing starts on words that are not for her.
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm"), A = path.join(__dirname, "..", "app", "src", "main", "assets");
-const PARTS = ["moves.js", "moves-heart.js", "moves-dress.js", "moves-animals.js", "moves-food.js", "moves-play.js"], src = (f) => fs.readFileSync(path.join(A, f), "utf8");
+const PARTS = ["moves.js", "moves-heart.js", "moves-dress.js", "moves-animals.js", "moves-food.js", "moves-play.js", "moves-new.js"], src = (f) => fs.readFileSync(path.join(A, f), "utf8");
 const store = {}; let clock = Date.parse("2026-12-24T15:00:00Z");
 const c = vm.createContext({ console, localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } } }); c.window = c;
 vm.runInContext("Date.now = () => __now()", Object.assign(c, { __now: () => clock }));
@@ -13,11 +13,12 @@ c.FaridaMoves = { names, list: Object.fromEntries(names.map((n) => [n, {}])) };
 const L = c.FaridaLooks, S = c.FaridaMovesSay, bad = []; let n = 0; const ok = (x, t) => { n++; if (!x) bad.push(t); };
 const show = (r) => (r ? r.style + (r.ask ? "" : r.topic ? "~~" : "~") + " [" + (r.names || []).join(" ") + "]" : "-");
 
-ok(names.length >= 50 && new Set(names).size === names.length, "50 moves at least, no name twice: " + names.length);
+ok(names.length >= 80 && new Set(names).size === names.length, "50 moves at least, no name twice: " + names.length);
 ok(names.every((x) => S.SAID[x]) && Object.keys(S.SAID).every((x) => names.includes(x)), "each move has her words: " + names.filter((x) => !S.SAID[x]) + " / " + Object.keys(S.SAID).filter((x) => !names.includes(x)));
 for (const [m, l] of Object.entries(S.SAID)) { const x = l.split("|"); ok(x.length === 2 && x[0] !== x[1] && x.every((y) => y.split(/\s+/).length >= 3 && y.length <= 48 && !/[«»()]/.test(y) && !/بتعاكس|بتحبني|جوازك|مراتك/.test(y)), "two short ones, never one bare word (Google drops it): " + m + " " + l); }
 { const used = new Set(S.T.flatMap((x) => x[0].split(" ")).filter((x) => x[0] !== "@")); ok(names.every((x) => used.has(x)) && [...used].every((x) => names.includes(x)), "each move is started by some words: " + names.filter((x) => !used.has(x)) + " / " + [...used].filter((x) => !names.includes(x))); }
 
+for (const t of ["وريني بطريقة تانية", "اعملي كده بطريقة سهلة", "اعمليها بطريقة حلوة", "حصل بطريق الخطأ", "هاتي تنين", "واحد تنين تلاتة", "معايا تنين جنيه", "هاتي سلاحف النينجا"]) for (const r of [S.ask && S.ask(L.flat ? L.flat(t) : t), S.topic && S.topic(L.flat ? L.flat(t) : t, true)]) ok(!r || !/turtle|penguin|dragon/.test(r.style), "no animal in it: " + t + " " + (r && r.style));
 // ---- what people say → the move it starts (at least three ways each)
 const SAY = {
   kiss: ["هاتي بوسة", "بوسيني يا فريدة", "عايزة بوسة", "اديني بوسة بقى", "ممكن بوسة؟"], blowkiss: ["ابعتيلي بوسة", "بوسة في الهوا", "ارمي بوسة يا فريدة"], kissrain: ["هاتي بوسات كتير", "بوسيني كتير", "عايزة بوسة كبيرة"],
@@ -32,6 +33,7 @@ const SAY = {
   doctor: ["اكشفي عليا", "العبي دكتورة", "خليكي دكتورة", "اسمعي قلبي"], detective: ["خليكي محققة", "اعملي زي كونان", "العبي محقق"], makeup: ["حطي روج", "اتزوقي", "حطي ميكاب"],
   cowboy: ["اعملي كاوبوي", "خليكي كاوبوي", "قلدي الكاوبوي"], astronaut: ["خليكي رائدة فضاء", "اعملي رائد فضاء", "العبي رائد فضا"], pharaoh: ["خليكي فرعونة", "اعملي زي كليوباترا", "البسي زي الفراعنة"],
   sleepcap: ["عدي الخرفان", "البسي طاقية نوم", "عدي خرفان معايا"], cat: ["اعملي قطة", "قلدي القطة", "خليكي قطقوطة", "اعملي وش قطة"], bunny: ["اعملي أرنب", "خليكي أرنوب", "قلدي الأرنب"], lion: ["اعملي أسد", "قلدي الأسد", "اعملي زي الأسد"],
+  turtle: ["اعملي سلحفاة", "خليكي سلحفة", "قلدي السلحفاة"], penguin: ["اعملي بطريق", "قلدي البطريق", "خليكي بطريق"], dragon: ["اعملي تنين", "خليكي تنين", "قلدي التنين"],
   dog: ["اعملي كلب", "اعملي صوت الكلب", "خليكي كلبوب"], elephant: ["اعملي فيل", "قلدي الفيل", "خليكي فيل"], monkey: ["اعملي قرد", "قلدي القرد", "اعملي زي القرد"], frog: ["اعملي ضفدعة", "قلدي الضفدع", "خليكي ضفدعة"],
   chick: ["اعملي كتكوت", "خليكي كتكوتة", "قلدي الكتكوت"], fish: ["اعملي سمكة", "قلدي السمكة", "خليكي سمكة"], dino: ["اعملي ديناصور", "قلدي الديناصور", "خليكي ديناصور"], unicorn: ["اعملي يونيكورن", "خليكي يونيكورن", "قلدي اليونيكورن"],
   butterfly: ["اعملي فراشة", "خليكي فراشة", "قلدي الفراشة"], bee: ["اعملي نحلة", "خليكي نحلة", "قلدي النحلة"], panda: ["اعملي باندا", "خليكي باندا", "قلدي الباندا"], duck: ["اعملي بطة", "قلدي البطة", "خليكي بطوطة"], sheep: ["اعملي خروف", "قلدي الخروف", "خليكي خروف"],
@@ -45,7 +47,7 @@ const SAY = {
 };
 const asked = new Set();
 for (const [m, l] of Object.entries(SAY)) for (const t of l) { const r = L.of(t); ok(r && r.ask && r.names && r.names.includes(m), "«" + t + "» starts " + show(r) + ", not " + m); if (r && r.ask) for (const x of r.names || []) if (x[0] !== "@") asked.add(x); }
-ok(asked.size >= 75, "moves reached by asking: " + asked.size);
+ok(asked.size >= 78, "moves reached by asking: " + asked.size);
 
 // ---- what they only speak of: its picture, no line to Google, her answer stays the answer
 const TELL = { pizza: ["أنا كلت بيتزا النهارده", "ازاي أعمل بيتزا"], lion: ["شفت أسد في الجنينة", "الأسد بيعمل إيه"], goal: ["كنت بلعب كورة مع صحابي", "محمد صلاح جاب جول"], cake: ["النهارده عيد ميلادي", "بكرة عيد ميلاد ماما"], pharaoh: ["رحنا الأهرامات", "عندي بحث عن الفراعنة"], butterfly: ["في فراشة على الشباك"],
