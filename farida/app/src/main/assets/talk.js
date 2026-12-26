@@ -1589,7 +1589,7 @@
   /** his words came while she was about to say something herself: do they go with it? (a TV's don't) */
   const hisToo = (u, his) => u.own === "tap" || clearly(u, his) || !othersTalk();
   /** a talk she opened by calling a child who isn't in front any more: what is said now is said to her only when it surely is (a TV can't be her friend) */
-  const kidGone = () => !!(S.openO && S.openO.pal && window.FaridaPals && FaridaPals.near && !FaridaPals.near(20000));
+  const kidGone = () => !!(S.openO && S.openO.pal && window.FaridaPals && FaridaPals.near && !FaridaPals.near(20000) && !(window.FaridaVoices && FaridaVoices.near && FaridaVoices.near(S.openO.pal.ids, 60000)));   // (build 113, a real talk of Dec 24: she sat at the table, out of the camera, her voice surely known, and «البطاطس والبطاطا قرايب؟» was taken for the room's talk)
   function forHer(u, txt) {
     if (u.mine) return true; if (gameOn() && !u.first && (loudAs(u) < 0 || farOff(u)) && !callsHer(txt) && !FaridaGames.fits(txt)) return false;   // (a television, the grown-ups at the table in the middle of a game: only what answers the question)
     if (kidGone() && !clearly(u, txt)) return false; const w = words(txt), as = loudAs(u), face = faceNow(), others = othersTalk();

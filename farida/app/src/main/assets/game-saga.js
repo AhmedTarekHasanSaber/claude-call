@@ -63,8 +63,9 @@
   const later = (t) => LATER.test(t) || (t.trim().split(" ").length <= 6 && !/ (?:مش بكره|عندي|عندنا|مدرسه|رايح\S*|هنروح) /.test(t) && / (?:بكره|بكرا|بعدين(?! (?:حصل|ايه))|انام|ننام|مش (?:دلوقتي|عايز\S*|عاوز\S*|لازم)) /.test(t));
   /** which of the two ways he says: the bare words of one, not a talk they happen to be in; «مش البالونة» is the other one */
   const TALK = / (?:فين|جت|جه|نادي\S*|اطفي|افتحي|ولعي|انزل\S*|احك\S*|حدوته|ايه|ليه|مين|بابا|ماما|تيته|بتاع|بتاعه|بتاعت|جاهز|عندي|عندنا|كان|كانت) | يا (?!(?:فريده|حبيبتي|روحي|عسل) )\S/;
-  function ways(q, t) {
-    const l = part(q).c.map((c, i) => ({ words: pic(c[0]).words + "|" + c[1], i })), all = l.map((x) => x.words).join("|").split("|"), f = t.replace(/ يا قمر(?= )/g, " ").replace(/ ب(\S+)/g, (m, x) => (all.includes(x) || all.includes(x.replace(/^ال/, "")) ? " " + x : m)); if (f.trim().split(" ").length > 6 || TALK.test(f)) return [];
+  const ways = (q, t) => pick(part(q).c.map((c, i) => ({ words: pic(c[0]).words + "|" + c[1], i })), t);
+  function pick(l, t) {
+    const all = l.map((x) => x.words).join("|").split("|"), f = t.replace(/ يا قمر(?= )/g, " ").replace(/ ب(\S+)/g, (m, x) => (all.includes(x) || all.includes(x.replace(/^ال/, "")) ? " " + x : m)); if (f.trim().split(" ").length > 6 || TALK.test(f)) return [];
     let no = " "; const yes = f.replace(/ (?:مش|بلاش)(?: (?:عايز\S*|عاوز\S*))?( \S+)(?= )/g, (m, x) => { no += x.trim() + " "; return " "; }), a = X.named(l, yes), b = no.trim() ? X.named(l, no) : []; return !a.length && b.length === 1 ? l.filter((x) => x.i !== b[0].i) : a.length > 1 && b.length === 1 ? a.filter((x) => x.i !== b[0].i) : a;
   }
   const q0 = () => (X.state && X.state.id === "saga" && X.state.q) || null, part = (q) => byId[q.id].parts[q.part], pic = (id) => W.FaridaPics.by[id];
@@ -106,5 +107,5 @@
     beat(t) { const g = X.state, q = q0(), k = X.talk; if (!q || q.st !== "tell") return false; const on = k.onAt ? k.onAt(g.at) : 0, off = k.overAt ? k.overAt(g.at) : 0; if (off || (on && t - on > q.ms)) { q.st = "pick"; X.draw(); } return false; },
     look() { const q = q0(), p = part(q), n = byId[q.id].parts.length, two = q.st === "tell" ? p.see.map((id) => ({ p: id })) : p.c.map((c, i) => ({ p: c[0], hot: q.got === i + 1 ? 1 : 0, dim: q.got && q.got !== i + 1 ? 1 : 0 })); return { eyes: two.map((x) => ({ cells: [x] })), dots: [q.part + (q.got ? 1 : 0), n] }; },
   };
-  W.FaridaSaga = { wish, T, ways: (t) => ways(q0(), t).map((x) => x.i), get memory() { return load(); }, forget: () => { mem = { id: "", part: 0, was: -1, done: [] }; save(); }, reload: () => { mem = null; }, G1 };
+  W.FaridaSaga = { wish, pick, T, ways: (t) => ways(q0(), t).map((x) => x.i), get memory() { return load(); }, forget: () => { mem = { id: "", part: 0, was: -1, done: [] }; save(); }, reload: () => { mem = null; }, G1 };
 })(typeof window === "undefined" ? globalThis : window);

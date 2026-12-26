@@ -918,6 +918,13 @@ it("Fable's review: a TV that talks after her call to a child who is gone is no 
     const got = W.G.turns.slice(n0).length; ok(want ? got >= 1 : got === 0, (here ? "the child is there" : "nobody there") + ": asked " + got + " times: " + W.G.turns.slice(n0).map((x) => x.text).join(" | ")); if (!here) same(W.S.state, "idle", "and the talk closes by itself: " + W.S.tl.slice(-8).join(" "));
   }
 }, ["words"]);
+it("build 113: the child she called is out of the camera and her voice is surely known: she is answered; by a voice that isn't hers, not", async () => {
+  for (const [known, want] of [["ma", 1], ["", 0], ["so", 0]]) {
+    const W = await home(); W.win.FaridaPals = { friend: () => null, line: () => "", unfinished: () => "", near: () => false }; W.G.kick = () => ({ words: "يا هنا! تيجي نلعب؟", ms: 900, sec: 1 }); const V = W.win.FaridaVoices; if (V) V.near = (ids) => ids.includes(known); else W.win.FaridaVoices = { near: (ids) => ids.includes(known), turn() {}, begin() {}, off: () => true };
+    W.T.hello({ text: HI, again: [HI2], call: true }, { wait: 15000, pal: { ids: ["ma"], th: "rps" } }); await W.run(6000); const n0 = W.G.turns.length; W.say("هي هي البطاطس والبطاطا قرايب", 1900, -30); await W.run(6000);
+    same(Math.min(1, W.G.turns.length - n0), want, known + ": " + W.S.tl.slice(-8).join(" "));
+  }
+}, ["words"]);
 it("Fable's review: a move that can't play now (a drawing is open) is neither shown nor told of: his words go alone", async () => {
   const W = moves(await home()); call(W, "فريدة الساعة كام", 1400); await W.run(6000); W.win.Draw = { busy: true }; W.say("اعملي أرنب", 900, -28); await W.run(4500); const l = W.G.turns.slice(-1)[0].all || W.G.turns.slice(-1)[0].text;
   same(W.plays.length, 0, "nothing shown over the drawing"); ok(/اعملي أرنب$/.test(l) && !/وشك بيعملها/.test(l) && !/زي ما هي/.test(l), "his words alone: " + l);

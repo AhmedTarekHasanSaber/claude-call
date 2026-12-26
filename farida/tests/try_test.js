@@ -1,0 +1,47 @@
+// build 113: «التجربة» (game-try.js): which of the two? a guess, how it is and why, what to try at home. node farida/tests/try_test.js
+"use strict";
+const fs = require("fs"), vm = require("vm"), path = require("path"), A = path.join(__dirname, "../app/src/main/assets/");
+let bad = 0, n = 0; const ok = (c, m) => { n++; if (!c) { bad++; console.log("BAD: " + m); } };
+const store = () => ({ m: {}, getItem(k) { return this.m[k] || null; }, setItem(k, v) { this.m[k] = String(v); } });
+function house(o) {
+  o = o || {}; const W = { localStorage: o.store || { m: {}, getItem(k) { return this.m[k] || null; }, setItem(k, v) { this.m[k] = String(v); } }, console, Math, Date, JSON, Intl, setTimeout, clearTimeout, setInterval: () => 1, clearInterval() {}, FaridaMoves: { k: {} } }; W.window = W.self = W.globalThis = W; vm.createContext(W);
+  W.FaridaPals = { friend: () => ({ name: "سلمى", g: o.g == null ? 1 : o.g, many: false }), agreed: () => "" }; W.Face = { wear() {} };
+  for (const f of ["looks", "riddles-w", "riddles", "sure", "game-scenes", "game-pics", "games", "read/book", "game-read", "game-hunt", "game-saga", "game-try"]) vm.runInContext(fs.readFileSync(A + f + ".js", "utf8"), W, { filename: f });
+  W.views = []; W.FaridaGameView = { show: (v) => W.views.push(v) }; const X = W.FaridaGames, H = W.FaridaHunt, Z = W.FaridaTry; let t = 1e12; const V = { on: 0, over: 0, told: [], q: 0, see: o.see || [], lum: 120 }; X.now = () => t; X.reset(); X.seed(o.seed || 7);
+  if (!o.blind) H.eye = () => ({ px: new Uint8ClampedArray(64 * 48 * 4), at: Math.floor(t / 500), lum: V.lum });
+  X.talk = { tell: (l) => { V.told.push(l); V.on = t + 900; V.over = t + 900 + l.length * 95; return true; }, live: () => null, open: () => true, doubt: () => false, onAt: (f) => (V.on > f && V.on <= t ? V.on : 0), overAt: (f) => (V.over > f && V.over <= t ? V.over : 0), quiet: () => (t > V.over && t > V.q ? t - Math.max(V.over, V.q) : 0) };
+  V.say = (x) => { const r = X.hear(x, {}); t += 300; if (r) { V.on = t + 900; V.over = t + 900 + (r.say || "").length * 95; } return r; }; V.now = () => t; V.run = async (ms) => { for (let i = 0; i < ms; i += 250) { t += 250; X.tick(); await null; await null; } };
+  return { W, X, H, V, Z, q: () => X.state && X.state.q };
+}
+const clean = (l) => ok(l && !/[{}|#@«»]|undefined|null|\\S/.test(l) && !/\s{2}/.test(l), "a whole line: " + l), view = (h) => h.W.views.slice(-1)[0];
+(async () => {
+  for (const s of ["نلعب التجربة", "نلعب تجارب", "يلا نعمل تجربة", "عايزة تجربة جديدة", "نلعب لعبة العلما"]) { const h = house(), r = h.V.say(s); ok(h.X.busy && h.X.state.id === "try" && r, s + " → " + JSON.stringify(r) + (h.X.state && h.X.state.id)); }
+  for (const s of ["كانت تجربة صعبة", "عايز تجربة قيادة", "التجربة دي ماعجبتنيش", "بابا عمل تجربة"]) { const h = house(); h.V.say(s); ok(!h.X.busy, "not this: " + s); }
+  // every question, both answers, by word and by finger, a girl, a boy, more
+  for (const g of [0, 1, 2]) for (const right of [0, 1]) { const h = house({ g, seed: 3 + g }), seen = new Set(); h.V.say("نلعب التجربة");
+    for (let k = 0; k < 40 && seen.size < h.Z.L.length; k++) {
+      if (!h.X.busy) { h.V.say("نلعب التجربة"); } if (h.X.state.ask) { h.V.say("أيوه"); } await h.V.run(3000);
+      const x = h.Z.by[h.q().id], i = right ? x[4] : 1 - x[4], was = h.V.told.length; if (seen.has(x[0]) && seen.size < h.Z.L.length) ok(false, "again before the others: " + x[0]); seen.add(x[0]); ok(view(h).eyes.map((e) => e.cells[0].p).join() === x[1] + "," + x[2], "both in her eyes");
+      let r; if (k % 2) { ok(h.X.tap(i, 0, 0), "touched"); r = { say: h.V.told[was] }; } else r = h.V.say(h.W.FaridaPics.by[x[1 + i]].name);
+      if (!r || !r.say) { ok(false, "no answer: " + x[0] + " " + i + " " + h.W.FaridaPics.by[x[1 + i]].name + JSON.stringify([r, h.X.state && h.X.state.cue])); continue; }
+      ok(r && r.say.includes(x[5]) && (!x[6] || r.say.includes(x[6])) && /ماما أو بابا/.test(r.say) === !!x[6], "why, and what to try: " + JSON.stringify(r)); clean(r && r.say); ok(/برافو|أيوه/.test(r.say.slice(0, 12)) === !!right && !/غلط|لأ/.test(r.say.slice(0, 25)), "kind: " + r.say.slice(0, 40)); ok(view(h).eyes[x[4]].cells[0].hot === 1 && view(h).eyes[1 - x[4]].cells[0].dim === 1, "the right one lit"); await h.V.run(Math.ceil((h.V.over - h.V.now()) / 250) * 250 + 500);
+    } ok(seen.size === h.Z.L.length, "all of them: " + seen.size); ok(right ? h.X.S.right > 10 : !h.X.S.right, "counted"); }
+  // the first sentence names them in the order they stand in her eyes; the kinds of answer
+  { const h = house(); for (const x of h.Z.L) { const f = h.X.flat(x[3]), at = [1, 2].map((k) => h.W.FaridaPics.by[x[k]].words.split("|").concat(h.X.flat(h.W.FaridaPics.by[x[k]].name).trim()).map((w) => f.indexOf(w)).filter((n) => n >= 0).sort((a, b) => a - b)[0]); if (/قطعناهم/.test(x[3]) || at.every((n) => n >= 0)) ok(at[0] < at[1], "their order: " + x[0] + at); else ok(false, "named: " + x[0] + at); } }
+  { const h = house(); h.V.say("نلعب التجربة"); await h.V.run(3000); const x = h.Z.by[h.q().id]; let r = h.V.say("مش عارفة"); ok(r && /تخمين/.test(r.say), "a help: " + JSON.stringify(r)); r = h.V.say("مش عارفة"); ok(r && r.say.includes(x[5]), "then she tells"); clean(r.say); }
+  { const h = house(); h.V.say("نلعب التجربة"); await h.V.run(3000); const r = h.V.say("الأهلي كسب امبارح"); ok(r && r.line && h.X.busy, "a talk: a friend's answer"); h.V.say("باي"); ok(!h.X.busy, "bye"); }
+  { const h = house(); h.V.say("نلعب التجربة"); await h.V.run(3000); const x = h.Z.by[h.q().id], N = [1, 2].map((k) => h.W.FaridaPics.by[x[k]].name), r = h.V.say("مش " + N[0]); ok(r && /برافو|أيوه|حلو|زي/.test(r.say) && h.X.busy, "«not the …» is the other: " + JSON.stringify(r)); }
+  // the review (Dec 26): a whole sentence is judged by what it says of each
+  for (const [id, l] of [["float", [["المفتاح مش بيعوم", 1], ["المفتاح هيغرق", 1], ["المفتاح هيغرق والبالونة هتعوم", 1], ["مش البالونة", 0], ["البالونة هتعوم فوق عشان المفتاح تقيل", 1], ["البالونة هتغرق", 0], ["ماما قالت البالونة", 1], ["المفتاح", 0], ["المفتاح والبالونة", 2], ["الاتنين", 2], ["ولا واحد", 2], ["التانية", 1], ["البالونة مش المفتاح", 1], ["المفتاح ينزل تحت", 1], ["بالونة", 1], ["هات المفتاح من جنب الباب وتعالى بسرعة يا كريم", -1], ["فين المفتاح", -1], ["المفتاح كان مع كريم", -1]]],
+    ["big", [["الشمس أكبر من القمر", 0], ["القمر أصغر من الشمس", 0], ["القمر أصغر", 0], ["الشمس عشان هي كبيرة أوي", 0], ["القمر مش أكبر من الشمس", 0], ["الشمس يا ماما", 0], ["الشمس ولا القمر", 2]]], ["light", [["القمر مش بينور", 1], ["الشمس بتنور والقمر لأ", 1], ["القمر بينور", 0]]], ["melt", [["الموزة مش هتسيح", 0], ["الآيس كريم هيسيح", 0], ["آيس كريم", 0]]], ["egg", [["البطة بتبيض والقطة لأ", 1], ["البطة يا ماما", 1], ["القطة بتولد", 1], ["البطة بتبيض والقطة بتولد", 1]]],
+    ["worm", [["الفراشة كانت دودة", 0], ["كانت الفراشة", 0], ["الضفدعة", 1]]], ["roll", [["الكورة هي اللي هتجري أسرع عشان هي مدورة", 0], ["الكتاب هيقف", 0], ["الكتاب أبطأ من الكورة", 0]]], ["fast", [["الطيارة أسرع من القطر", 1], ["القطر أبطأ", 1], ["القطر أسرع من الطيارة", 0]]], ["soak", [["الشراب", 1], ["الكوباية مش هتشرب", 1]]], ["stand", [["الحصان بينام واقف", 1]]], ["dark", [["القطة بتشوف بالليل", 0]]], ["water", [["السمكة بتتنفس تحت المية", 1], ["البطة هتغرق", 1]]], ["brown", [["التفاحة لونها هيتغير", 1], ["التفاحة هتبقى بني", 1]]], ["seed", [["البطيخة بذرها أكبر من الموزة", 1], ["الموزة بذرها صغير", 1]]]])
+    for (const [s, want] of l) { const h = house(), r = h.Z.which({ id }, h.X.flat(s)); ok(want < 0 ? !r.length : want === 2 ? r.length === 2 : r.length === 1 && r[0].i === want, id + ": " + s + " → " + JSON.stringify(r.map((x) => x.i))); }
+  { const h = house(); h.V.say("نلعب التجربة"); await h.V.run(3000); const x = h.Z.by[h.q().id]; let r = h.V.say("الاتنين"); ok(/واحد بس/.test(r.say), "one of them"); r = h.V.say("الاتنين"); r = h.V.say("الاتنين"); ok(r.say.includes(x[5]), "the third time she tells"); }
+  // a word while she still tells the one before: about that one, and the next question is asked, unjudged
+  for (const s of ["ليه؟", "الشمس", "البطة", "مش عارفة", "هييه"]) { const h = house(); h.V.say("نلعب التجربة"); await h.V.run(3000); const a = h.Z.by[h.q().id]; h.V.say(h.W.FaridaPics.by[a[1]].name); await h.V.run(3000); const right = h.X.S.right, r = h.V.say(s), b = h.Z.by[h.q().id]; ok(b[0] !== a[0] && r && r.line && r.line.includes(a[5]) && r.line.includes(b[3]) && !h.q().got && h.X.S.right === right && view(h).eyes[0].cells[0].p === b[1], "early " + s + JSON.stringify(r)); ok(!a.slice(1, 3).some((p) => b.slice(1, 3).includes(p)), "no picture twice running: " + a[0] + " " + b[0]); }
+  for (const s of ["ماما عايزة تجربة جديدة", "بابا عايز تجربة", "الدكتور عايز تجارب", "عملنا تجربة في المدرسة", "كانت تجربة حلوة"]) { const h = house(); h.V.say(s); ok(!h.X.busy, "not this: " + s); }
+  for (const s of ["عايز تجربة قيادة", "تعالي شوفي تجربة عملتها", "عندك تجربة"]) { const h = house(); h.V.say("نلعب فزورة"); h.V.say(s); ok(!h.X.state || h.X.state.id === "riddle", "in a riddle: " + s); }
+  for (const s of ["عاوزة تجربة", "عاوز تجربة", "عايزة أعمل تجربة", "اعمليلي تجربة", "هاتي تجربة", "يلا نعمل تجربة علمية", "نعمل تجربة مع بعض", "نلعب علماء", "نلعب لعبة العلماء", "ممكن نعمل تجربة يا فريدة"]) { const h = house(); h.V.say(s); ok(h.X.busy && h.X.state.id === "try", "this: " + s); }
+  ok(house().X.named1("التجربة") === "try", "by its name from his phone");
+  console.log(bad ? bad + " of " + n + " failed" : "no errors (" + n + " checks)"); process.exit(bad ? 1 : 0);
+})();
