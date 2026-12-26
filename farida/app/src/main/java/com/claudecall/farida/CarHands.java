@@ -105,7 +105,7 @@ public class CarHands extends AccessibilityService {
 
     /** Google Maps driving to a place: lat,lon when known (home), else the words as he said them («مول العرب»). → null, or why not */
     static String navigate(Context c, double lat, double lon, String words) {
-        if (!bound) return "her hands on the box are off";
+        if (!bound) CarDebug.hands(c);
         if (!installed(c, MAPS)) return "Google Maps isn't on the box";
         String q = !Double.isNaN(lat) ? lat + "," + lon : Uri.encode(words == null ? "" : words.trim());
         if (q.isEmpty()) return "no place";
@@ -118,7 +118,7 @@ public class CarHands extends AccessibilityService {
 
     /** an app by its package; remembers what was in front to come back to */
     static String open(Context c, String pkg) {
-        if (!bound) return "her hands on the box are off";
+        if (!bound) CarDebug.hands(c);   // (tried anyway: with her face in front Android lets her)
         Intent i = launch(c, pkg);
         if (i == null) return "not on the box";
         String t = top; if (!t.isEmpty() && !t.equals(pkg) && !t.equals(c.getPackageName())) before = t;
@@ -146,7 +146,7 @@ public class CarHands extends AccessibilityService {
 
     /** Spotify plays what he asked for (a song, a singer, «أغانيّ»); the map comes back by itself after a few seconds */
     static String spotify(Context c, String what) {
-        if (!bound) return "her hands on the box are off";
+        if (!bound) CarDebug.hands(c);
         if (!installed(c, SPOTIFY)) return "Spotify isn't on the box";
         String q = what == null ? "" : what.trim();
         String t = top; if (!t.isEmpty() && !t.equals(SPOTIFY) && !t.equals(c.getPackageName())) before = t;
