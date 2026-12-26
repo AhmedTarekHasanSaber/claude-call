@@ -3355,6 +3355,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   7. Where he is, to the house by itself on the TV and the tablet: a map with his last place and «بابا وصل هنا الساعة
      كذا»; when he leaves work, when he gets near home.
   8. She understands him even without words: she acts on what she sees happening (leaving, coming near), not only on orders.
+- His answers (Dec 26): calls go out from THE BOX'S OWN SIM (its number, its credit); his music is Spotify (installed on
+  the box, he signs in once himself).
+- How it is built (my design, Dec 26): «Farida Car» is its own APK in `farida-car/` (com.claudecall.faridacar, the
+  keeper grows into it), because the car needs native parts the tablet never will (an accessibility service to drive
+  the box's apps, calls on its SIM, the place, media control). Her face and voice are NOT copied in git: `face.js`,
+  `live.js`, `voice-core.js`, `config.json` are copied into its assets at build time, as the tablet does. The NAS side
+  is a `farida_car_*` section of agent.py with `/car/*` routes and the car's own key; the tablet's code is not touched.
 - Safety first while driving: voice first, nothing that needs his eyes or hands (no games, no photo album, no cameras
   moving on the screen while the car moves), big and calm on the screen.
 - adb on the box (Dec 26): the Dynabook is paired over Wireless debugging (scrcpy 5.1 there, `winget`); the box's own
