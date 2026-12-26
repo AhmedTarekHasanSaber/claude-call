@@ -51,7 +51,7 @@ ok(/am\.cancel\(p\)/.test(fn(keep, "static void stop")) && /stopService\(/.test(
 const all = [keep, svc, boot, ts, box, app, J("KeepReceiver")].join("\n");
 ok(!/TURN_SCREEN_ON|ACQUIRE_CAUSES_WAKEUP|SCREEN_BRIGHT|FULL_WAKE/.test(all) && /PARTIAL_WAKE_LOCK/.test(svc), "nothing that brings her back lights the screen he turned off (AGREEMENTS 22.5)");
 ok(/!MainActivity\.interactive\(this\) && Keep\.plugged\(this\)/.test(fn(svc, "private void hold")), "the processor stays awake only with the screen off on the charger");
-ok(/BlackBox\.front \|\| !MainActivity\.interactive\(c\)/.test(fn(keep, "static boolean mayShow")) && /mayShow\(c\)/.test(fn(keep, "private static final Runnable go")) && /mayShow\(c\)/.test(boot) && /"front", 1\) == 0/.test(ts), "she never jumps over another app he is using, after an update either");
+ok(/BlackBox\.front \|\| \(Car\.tablet\(c\) && !MainActivity\.interactive\(c\)\)/.test(fn(keep, "static boolean mayShow")) && /mayShow\(c\)/.test(fn(keep, "private static final Runnable go")) && /mayShow\(c\)/.test(boot) && /"front", 1\) == 0/.test(ts), "she never jumps over another app he is using, after an update either");
 ok(/BlackBox\.front\(false\)/.test(fn(main, "protected void onStop")) && /BlackBox\.front\(true\)/.test(fn(main, "protected void onResume")), "…and that is known the moment he goes to it");
 ok(/"muted_off", true\)\.commit\(\)/.test(fn(main, "static void mute(Context c, boolean off)")) && /mute\(this, screenOff\);/.test(fn(main, "protected void onCreate")) && !/boolean mutedByOff =/.test(main), "started again in the dark she still knows the mute is hers: her sound comes back with the screen");
 // ---- the tablet's other apps (Dec 23, build 84; the checks Fable's reading of it asked for)

@@ -197,7 +197,7 @@ final class Apps {
     /** the NAS's list says v now (her page reads it with her settings); null = just look. A list that changed is read within a minute, else every 20 min */
     static synchronized void look(Context c0, String v) {
         final Context c = c0.getApplicationContext();
-        if (busy || Meet.on()) return;
+        if (busy || Meet.on() || !Car.tablet(c)) return;   // (the tablet's apps are the tablet's: none on the car's box)
         if (!Owner.is(c)) { if (why.isEmpty()) { why = "she isn't the tablet's owner"; Diag.add("apps: " + why + ": each one would ask on the screen"); } return; }
         boolean other = v != null && !v.isEmpty() && !v.equals(Nas.prefs(c).getString("apps_v", ""));
         long now = SystemClock.elapsedRealtime();

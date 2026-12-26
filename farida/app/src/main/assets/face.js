@@ -249,7 +249,7 @@
     /** build 94: she looks asleep, or half asleep (nobody there for long): a touch is for waking her */
     get drowsy() { return st.sleeping || st.doze || (st.expr === "sleepy" && !st.exprUntil && !st.worn); },
     /** build 94: for how long both her eyes have been shut now, whatever shut them (ms; 0 = open). What he sees, not what she thinks */
-    shutFor() { return st.shutAt ? performance.now() - st.shutAt : 0; },
+    shutFor() { return st.shutAt && performance.now() - st.drawnAt < 1000 ? performance.now() - st.shutAt : 0; },
     /** build 94: open now, whatever holds them (a hand over her that never left, the lamp) */
     unshut() { st.shutUntil = 0; ptrs.clear(); multiEnd(); },
     /** build 85 (meet.js): a meeting. Her eyes stay where they are, half closed, looking down at her notebook, a slow blink now and then and nothing else
@@ -737,6 +737,7 @@
     }
     st.lastEyes = eyes.map((e) => ({ x: e.x, y: e.y, a: e.a, b: e.b, side: e.side }));
     const opening = (p) => Math.max(0, 1 - Math.min(1, p.lid) - Math.min(1, p.bot) * .5) * p.h * bk[0] * sq;
+    if (now - st.drawnAt > 1000) st.shutAt = 0; st.drawnAt = now;   // build 122: under the cameras she isn't drawn at all: nobody sees her eyes, and it isn't «shut» (Dec 26: four false alarms in one event)
     if (Math.min(eyes[0].p.lid, eyes[1].p.lid) > .85) { if (!st.shutAt) st.shutAt = now; } else st.shutAt = 0;
     st.dbg = { lid: [eyes[0].p.lid, eyes[1].p.lid], open: [opening(eyes[0].p), opening(eyes[1].p)],
       shape: { w: eyes[0].p.w, h: eyes[0].p.h, sq: eyes[0].p.sq }, cue: { perk: perk, heard: hT, deaf: st.deafK, sick: st.sickK },

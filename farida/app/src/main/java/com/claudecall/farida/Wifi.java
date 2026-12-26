@@ -43,7 +43,7 @@ final class Wifi {
 
     /** she runs (KeepService.onCreate) */
     static void start(Context c) {
-        if (ear != null) return;
+        if (ear != null || !Car.tablet(c)) return;   // (the car's box: its Wi-Fi is Android Auto's way to the car)
         app = c.getApplicationContext(); offAt = 0; ap = test = false;
         try { if (Owner.is(app) && Build.VERSION.SDK_INT >= 28) dpm().clearUserRestriction(me(), UserManager.DISALLOW_AIRPLANE_MODE); }   // (she ended inside those few seconds: his airplane switch is his)
         catch (Throwable t) { Log.w(TAG, "wifi: " + t); }

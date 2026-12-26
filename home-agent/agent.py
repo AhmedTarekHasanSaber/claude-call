@@ -1024,7 +1024,8 @@ def serve_clips(outside=False):
                 try:
                     who = _farida_role(self.headers.get("X-Farida-Key", ""), ip)
                     if who in ("car", "other"): return self._send(200, _farida_home_car(ip, who, qs))   # (never «where the tablet is»)
-                    return self._send(200, _farida_home(ip, qs.get("v", 0) if str(qs.get("v", "")).isdigit() else 0, qs.get("ts", ""), qs.get("fc", ""), qs.get("tk", ""), qs.get("upd") == "1"))
+                    known = {"role": "tablet"} if who == "tablet" else {}   # build 122: only this word lets her take a whole device (its home screen, its light)
+                    return self._send(200, {**_farida_home(ip, qs.get("v", 0) if str(qs.get("v", "")).isdigit() else 0, qs.get("ts", ""), qs.get("fc", ""), qs.get("tk", ""), qs.get("upd") == "1"), **known})
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
             if p in ("/farida/name", "/farida/name/model.json"):   # Dec 22: her name's own model (Wi-Fi + Tailscale)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))

@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
         Diag.add(off ? "screen off: asleep" : "screen on: awake");
         ui.removeCallbacks(diag); ui.postDelayed(diag, 400);   // Dec 23: her NAS knows at once (the tablet freezes her soon after): «he turned the screen off» and «she fell» looked the same
         if (off) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
-        mute(this, off);
+        if (!off || Car.tablet(this)) mute(this, off);   // (in the car the screen may go dark with the map talking and his music on)
         if (off) { CamsActivity cm = CamsActivity.live; if (cm != null) cm.off(); ClipActivity v = ClipActivity.live; if (v != null) v.finish(); }
         if (web != null) web.evaluateJavascript("window.onScreen&&onScreen(" + (off ? 0 : 1) + ")", null);
         BlackBox.pulse();
@@ -214,7 +214,7 @@ public class MainActivity extends Activity {
     /** the screen at its full brightness, always (he said Dec 20: never dark while her app is open, even asleep; her
      *  sleep is drawn in the page, never by dimming): the window's own brightness = 1.0 overrides adaptive brightness */
     void fullBright() {
-        if (Car.on(this)) return;   // build 121: at night in the car the box's own brightness holds (a white light in his eyes while he drives)
+        if (!Car.tablet(this)) return;   // build 121: at night in the car the box's own brightness holds (a white light in his eyes while he drives)
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         if (lp.screenBrightness != 1f) { lp.screenBrightness = 1f; getWindow().setAttributes(lp); }
     }
@@ -237,7 +237,7 @@ public class MainActivity extends Activity {
      *  on black as the tablet's home AND lock wallpaper, set once by the app itself (a mark in her prefs; v1 = this picture) */
     static void wallpaperOnce(final Context c) {
         final android.content.SharedPreferences p = Nas.prefs(c);
-        if (p.getInt("wallpaperV", 0) >= 1 || Car.blind(c)) return;   // (the car's box keeps its own)
+        if (p.getInt("wallpaperV", 0) >= 1 || !Car.tablet(c)) return;   // (the car's box keeps its own)
         new Thread(() -> {
             try {
                 android.app.WallpaperManager wm = android.app.WallpaperManager.getInstance(c);
@@ -576,7 +576,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onResume() { super.onResume(); inFront = true; BlackBox.front(true); fullBright(); Away.back(this); if (pageLater) { pageLater = false; recreate(); return; } if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
     @Override protected void onPause() { inFront = false; if (web != null) web.evaluateJavascript("window.onNativePause&&onNativePause()", null); super.onPause(); }
-    @Override public void onBackPressed() { /* her tablet: back does nothing */ }
+    @Override public void onBackPressed() { if (!Car.tablet(this)) moveTaskToBack(true); /* her tablet: back does nothing */ }
 
     class Bridge {
         /** A POST to the NAS (the WebView can't hand a request body to shouldInterceptRequest): the answer comes back
@@ -737,8 +737,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void appsLook(String v) { Apps.look(MainActivity.this, v); }
         @JavascriptInterface public String appOpen(String id, String find) { return Apps.open(MainActivity.this, String.valueOf(id), find); }
         /** build 121: "car" on his car's box, as the house said; else "" */
-        @JavascriptInterface public String role() { return Car.on(MainActivity.this) ? "car" : ""; }
-        @JavascriptInterface public boolean setRole(String r) { return Car.set(MainActivity.this, String.valueOf(r)); }
+        @JavascriptInterface public String role() { return Car.role(MainActivity.this); }
+        @JavascriptInterface public boolean setRole(String r) {
+            final MainActivity a = MainActivity.this; if (!Car.set(a, String.valueOf(r))) return false;
+            runOnUiThread(() -> { try {
+                if (Car.on(a)) { Owner.notHome(a); Wifi.stop(); mute(a, false); WindowManager.LayoutParams lp = getWindow().getAttributes(); lp.screenBrightness = -1f; getWindow().setAttributes(lp); }
+                else { Owner.apply(a); fullBright(); wallpaperOnce(getApplicationContext()); Wifi.start(a); }
+            } catch (Throwable t) { Diag.add("role: " + t); } });
+            return true;
+        }
         @JavascriptInterface public String away() { return Away.id; }
         @JavascriptInterface public void comeBack(String why) { Away.home(MainActivity.this, String.valueOf(why)); }
         /** build 85: meeting mode (Meet.java): «ok» / «on» / «no mic» / «no room» / «busy» / «err: …»; «ok» / «off»; where it is now, the same words

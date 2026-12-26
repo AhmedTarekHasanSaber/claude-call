@@ -61,7 +61,7 @@ final class Keep {
 
     /** he was in another app when she fell (YouTube for the children…), or she took a new build then: she never jumps over it;
      *  the home button opens her */
-    static boolean mayShow(Context c) { return BlackBox.front || !MainActivity.interactive(c); }
+    static boolean mayShow(Context c) { return BlackBox.front || (Car.tablet(c) && !MainActivity.interactive(c)); }
 
     /** her face as the tablet's home (no name in the intent: Android then holds her as a home, not as an app over the
      *  launcher), or by name */

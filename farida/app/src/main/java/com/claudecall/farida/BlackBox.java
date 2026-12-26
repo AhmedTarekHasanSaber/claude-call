@@ -51,7 +51,8 @@ final class BlackBox {
         boolean noWord = false;
         if (was != null) {
             int b = was.optInt("boot", -1), now = Quit.bootN(app);
-            front = was.optInt("front", 1) == 1 || (b >= 0 && now >= 0 && b != now);   // (after a start of the tablet she is what it shows)
+            boolean other = b >= 0 && now >= 0 && b != now;
+            front = Car.tablet(app) ? was.optInt("front", 1) == 1 || other : was.optInt("front", 0) == 1 && !other;   // (after a start of the tablet she is what it shows)
             String end = ended(was);
             noWord = end.startsWith("no word") || end.startsWith("crash");
             long lived = was.optLong("at") - was.optLong("from");
@@ -118,7 +119,7 @@ final class BlackBox {
             boolean on = MainActivity.interactive(app);
             JSONObject o = new JSONObject();
             o.put("v", Updater.mine(app)); o.put("from", from); o.put("at", now); o.put("boot", Quit.bootN(app));
-            o.put("on", on ? 1 : 0); o.put("face", MainActivity.here > 0 ? 1 : 0); o.put("front", front ? 1 : 0);
+            o.put("on", on ? 1 : 0); o.put("face", MainActivity.here > 0 ? 1 : 0); o.put("front", front ? 1 : 0); o.put("tab", Car.tablet(app) ? 1 : 0);
             o.put("chg", Keep.plugged(app) ? 1 : 0); o.put("short", shortLives); o.put("why", why); o.put("trim", trimLevel);
             o.put("ui", asked > answered ? (SystemClock.uptimeMillis() - asked) / 1000 : 0);
             int[] m = memory(app); o.put("free", m[0]); o.put("ram", m[1]);

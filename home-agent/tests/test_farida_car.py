@@ -33,7 +33,7 @@ class FaridaCar(unittest.TestCase):
         self.assertEqual(self.ask("/farida/conf.json")[0], 403); self.assertFalse(os.path.exists(car.FILE))
         self.let_in(); self.assertEqual(self.ask("/farida/home.json", THIRD)[1].get("role"), None); self.assertEqual(self.ask("/farida/conf.json", THIRD)[0], 403)
         self.assertNotIn(CAR, f2.jbytes(car.FILE).decode()); self.assertEqual(os.stat(car.FILE).st_mode & 0o777, 0o600)
-        self.assertIsNone(self.ask("/farida/home.json", TAB)[1].get("role")); self.assertIsNone(agent._farida_gate("/farida/conf.json", "10.0.0.40", TAB))
+        self.assertEqual(self.ask("/farida/home.json", TAB)[1].get("role"), "tablet"); self.assertNotIn("role", self.ask("/farida/home.json", "")[1]); self.assertIsNone(agent._farida_gate("/farida/conf.json", "10.0.0.40", TAB))
         agent.farida_cmd("car forget"); self.assertEqual(self.ask("/farida/conf.json")[0], 403)
 
     def test_the_place_closes_and_never_opens_from_outside(self):

@@ -50,6 +50,7 @@ final class Away {
 
     /** her screen went under another app (MainActivity.onStop) */
     static void gone(Context c) {
+        if (!Car.tablet(c)) return;   // build 122: over the map or his music she neither comes back by herself nor stops what plays when he opens her
         String w = !next.isEmpty() && SystemClock.elapsedRealtime() - nextAt < 45_000 ? next : "other"; next = "";
         start(c, w);
         Diag.add("under " + ("other".equals(w) ? "another app" : w) + ": she rests");
@@ -65,7 +66,7 @@ final class Away {
     }
     /** her process came again under an app (it fell, or a new build was taken): she stays under it, and looks after it as before */
     static void again(Context c) {
-        if (on() || MainActivity.here > 0 || BlackBox.front || !MainActivity.interactive(c)) return;
+        if (on() || !Car.tablet(c) || MainActivity.here > 0 || BlackBox.front || !MainActivity.interactive(c)) return;
         start(c, Nas.prefs(c).getString("away_id", "other"));
     }
     private static void start(Context c, String w) {

@@ -11,8 +11,9 @@
     /** Java hands this in place of a part that stays out of the car */
     skip: function (file) { off.push(file); },
     role: function (h) {
-      if (!h || h.role !== "car" || on || !NAT || !NAT.setRole) return false;
-      try { if (!NAT.setRole("car")) return false; } catch (e) { return false; }
+      if (!h || (h.role !== "car" && h.role !== "tablet") || !NAT || !NAT.setRole) return false;
+      try { if (!NAT.setRole(h.role)) return false; } catch (e) { return false; }   // (false: she knew)
+      if (!on && h.role === "tablet") return false;
       setTimeout(function () { location.reload(); }, 300); return true;   // the page again, as the car's
     } };
   // her name is asked of the house over the car's own SIM: 8 bursts of speech at once, 40 in any hour (as at his work on mobile data); a tap always opens her

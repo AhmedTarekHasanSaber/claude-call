@@ -18,13 +18,18 @@ final class Car {
             "looks.js", "sure.js", "word.js", "scribe.js", "ears.js", "turn.js", "beat.js", "senses.js", "app.js", "faces-core.js", "spot-core.js", "spot.js", "namem-core.js", "namem.js",
             "ear.js", "kept/book.js", "kept.js", "talk.js", "vendor/qrcode.js", "tslogin.js", "ready.js"));
 
-    static boolean on(Context c) { return "car".equals(Nas.prefs(c).getString("role", "")); }
+    static String role(Context c) { return Nas.prefs(c).getString("role", ""); }
+    static boolean on(Context c) { return "car".equals(role(c)); }
 
-    /** the house's word; → true when it is another than before. Only "car" is a word here: a tablet the house knows says none. */
-    static boolean set(Context c, String role) {
-        String r = "car".equals(role) ? "car" : "";
-        if (r.equals(Nas.prefs(c).getString("role", ""))) return false;
-        Nas.prefs(c).edit().putString("role", r).commit(); Diag.add("role: " + (r.isEmpty() ? "the tablet" : r)); return true;
+    /** she may take the whole device (its home screen, its brightness and screen time, its Wi-Fi, other apps on it): only where the house said «tablet», or on
+     *  a tablet of before build 122 (its wallpaper is hers since build 23). A new box is nobody's until the house has spoken: his car's launcher, its night
+     *  light and its Wi-Fi (Android Auto's own way) are never touched, not even in the first minute. */
+    static boolean tablet(Context c) { String r = role(c); return "tablet".equals(r) || (r.isEmpty() && Nas.prefs(c).getInt("wallpaperV", 0) >= 1); }
+
+    /** the house's word (home.json, by her own key): "car" | "tablet"; anything else changes nothing. → true when it is another than before */
+    static boolean set(Context c, String r) {
+        if (!("car".equals(r) || "tablet".equals(r)) || r.equals(role(c))) return false;
+        Nas.prefs(c).edit().putString("role", r).commit(); Diag.add("role: " + r); return true;
     }
 
     /** a script of the page that the car does without? (what is under vendor/ and the workers' own files are never asked for by the page's parts that are out) */

@@ -60,7 +60,7 @@ public class TsService extends Service {
                     long now = android.os.SystemClock.elapsedRealtime();
                     if (++gone < 2 || now < next) return;
                     org.json.JSONObject last = BlackBox.read(new File(getFilesDir(), "run.txt"));
-                    if (last != null && last.optInt("front", 1) == 0 && MainActivity.interactive(TsService.this)) return;   // he is in another app
+                    if (last != null && last.optInt("front", 1) == 0 && (last.optInt("tab", 1) == 0 || MainActivity.interactive(TsService.this))) return;   // he is in another app
                     next = now + Math.min(20, 1 << Math.min(5, opened)) * 60_000L; opened++;
                     android.util.Log.w("Farida", "watch: her process is gone: opened (" + opened + ")");
                     Keep.open(getApplicationContext(), opened % 3 == 0);

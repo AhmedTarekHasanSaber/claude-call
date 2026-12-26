@@ -24,7 +24,7 @@ public class BootReceiver extends BroadcastReceiver {
         Owner.home(c);   // her HOME for good again (a factory-fresh update path can't drop it)
         // build 72 (Dec 23, «شوف بتقفل لوحدها ليه»): opened by name she was an app over the tablet's launcher, so when she fell
         // the launcher was what stayed; as its HOME she is what Android comes back to. Keep looks again (and tries by name).
-        if (MainActivity.here == 0 && Keep.mayShow(c)) Keep.open(c, false);
+        if (MainActivity.here == 0 && (Car.tablet(c) || act.contains("REPLACED")) && Keep.mayShow(c)) Keep.open(c, false);
         Keep.woke(c, "after " + (act.contains("REPLACED") ? "an update" : "a start of the tablet"));
         Ts.start(c);   // her Tailscale (its own process): reaches the house from outside too
     }
