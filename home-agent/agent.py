@@ -8694,6 +8694,45 @@ def carcam_wire_once():
         try: open(CARCAM_WIRE_DONE, "w").write(time.strftime("%F %T"))
         except OSError: pass
 
+CARCAM_RELAY_DONE = "/data/carcam_relay.done"
+
+def carcam_relay_once():
+    """Dec 26 23:10 he saw only two of the four cameras live on the TV, a different two each time («الكاميرا مش بترد»):
+    the H7c was opened by everyone straight (the memory, Surveillance Center, the TV, the tablet: too many sessions for it).
+    Like Cam2/Cam3 (Dec 15), the relay (mediamtx in cam-live) takes each lens once and everyone takes it from the relay."""
+    time.sleep(300)
+    if os.path.exists(CARCAM_RELAY_DONE): return
+    result, sid = run_claude(
+        "صاحب البيت شاف على التلفزيون كاميرتين بس من أربعة في البث المباشر، وكل مرة اتنين غير التانيين، والكاميرا الجديدة بتقول «مش بترد». "
+        "السبب الأقرب: كاميرا EZVIZ CS-H7c (192.168.3.173، عدستين) بيفتحها كذا حد على طول: ذاكرة الـ NAS، وSurveillance Center، والتلفزيون، والتابلت، "
+        "وهي مش مستحملة الاتصالات دي كلها. "
+        "المطلوب زي ما Cam2 وCam3 متعمولين (اقرا /volume1/docker/cam-live كله و" + CAM_NOTES + "): ضيف في mediamtx بتاع cam-live مسارين "
+        "rtsp://127.0.0.1:8554/carcam1 من h264/ch1/sub/av_stream و/carcam2 من h264/ch2/sub/av_stream على 192.168.3.173:554 (rtsp over tcp، الصورة والصوت)، "
+        f"اسم المستخدم admin والباسورد كود التحقق اللي تحت المفتاح BW1885220 في {CAM_CODES}. "
+        "قواعد صارمة: الكود ميتكتبش أبدا في أي مخرج أو لوج أو ملاحظات أو git، بس في إعدادات cam-live. اعمل نسخة احتياطية قبل أي تغيير، "
+        "وماتكسرش cam2/cam3 (اتأكد إنهم لسه شغالين بعد ما تخلص)، وماتغيرش Surveillance Center ولا التسجيل. "
+        "اتأكد بـ ffprobe إن rtsp://127.0.0.1:8554/carcam1 و/carcam2 بيطلعوا صورة. "
+        "في الآخر سطر واحد بس: «RELAY OK» لو الاتنين شغالين وcam2/cam3 سليمين، وإلا «RELAY FAIL: السبب».", mode="command")
+    cam_log("car cam relay: " + result[:300]); diag("car cam relay: " + result[:300])
+    if "RELAY OK" not in (result or ""): return
+    def opens(url):
+        try: return subprocess.run(["ffprobe", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "8000000", "-show_entries",
+                                    "stream=width", "-of", "csv=p=0", url], capture_output=True, text=True, timeout=20).stdout.strip() != ""
+        except Exception: return False
+    try:
+        u = json.load(open(RTSP_FILE, encoding="utf-8")) or {}
+        moved = []
+        for name, path in (("Car Cam", "carcam1"), ("Car Cam 2", "carcam2")):
+            r = f"rtsp://127.0.0.1:8554/{path}"
+            if opens(r): u[name] = r; moved.append(name)
+        if moved:
+            fd = os.open(RTSP_FILE + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as f: json.dump(u, f)
+            os.replace(RTSP_FILE + ".tmp", RTSP_FILE)
+            open(CARCAM_RELAY_DONE, "w").write(time.strftime("%F %T"))
+        diag(f"car cam relay: through the relay now: {', '.join(moved) or 'none'}")
+    except Exception as e: diag(f"car cam relay: {type(e).__name__}: {str(e)[:150]}")
+
 def people_probe_once():
     """One read-only look for UGREEN Photos' people index (schema and counts only, see PEOPLE_PROBE)."""
     time.sleep(150)
@@ -15240,6 +15279,7 @@ if __name__ == "__main__":
     threading.Thread(target=net_by_container_once, daemon=True).start()
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=lgtv_probe_once, daemon=True).start()   # Dec 18: look at the LG NetCast TV so `house diag lgtv` has it after a deploy
+    threading.Thread(target=carcam_relay_once, daemon=True).start()   # Dec 26: the H7c through the relay (2 of 4 on the TV)
     threading.Thread(target=carcam_wire_once, daemon=True).start()   # Dec 26: its names in the range / face scripts
     carcam_join_once()   # Dec 26: the new H7c on the tablet and the TV (before the loops read the cameras)
     threading.Thread(target=surv_clean_once, daemon=True).start()   # Dec 26: he said «امسحه» for the old folder
