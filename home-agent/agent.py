@@ -8474,7 +8474,7 @@ def surv_probe_once():
     if os.path.exists(SURV_PROBE_DONE):   # done: its answer again at each start (a restart loses the lines)
         try: lines = [l for l in open(SURV_PROBE_DONE, encoding="utf-8").read().splitlines() if l.strip()]
         except OSError: return
-        for i in range(0, min(len(lines), 81), 6): diag("surv-probe (kept): " + " | ".join(lines[i:i + 6])[:390])
+        for l in lines[:40]: diag("surv-probe (kept): " + l[:300])   # one line each (six together lost the middle)
         return
     diag("surv-probe: looking now (read-only)")
     try:
