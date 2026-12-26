@@ -47,6 +47,49 @@ public class JsBridge {
     @JavascriptInterface public void stopScreen() { post(() -> ScreenShare.stop(a.getApplicationContext())); }
 
     // ----- info & settings -----
+    // Dec 26 (he said «تستخدمها مع كل ال apps و تبقي معلومات مشتركه فالعقل الرئيسي»): his place goes to the NAS, which answers only the word
+    // (البيت / الشغل / المحل / بره); the phone keeps nothing of it but the last fix in memory
+    private static volatile android.location.Location fix;
+    private boolean placeOk() {
+        return a.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            || a.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+    @JavascriptInterface public void askPlace() {
+        post(() -> a.requestPermissions(new String[] { android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION }, 11));
+    }
+    /** a fresh fix in the background (the next lastPlace() sees it) */
+    @JavascriptInterface public void placeNow() {
+        if (!placeOk()) return;
+        post(() -> {
+            try {
+                android.location.LocationManager lm = a.getSystemService(android.location.LocationManager.class);
+                for (String pr : new String[] { "network", "gps" }) {
+                    if (!lm.isProviderEnabled(pr)) continue;
+                    if (Build.VERSION.SDK_INT >= 30) lm.getCurrentLocation(pr, null, a.getMainExecutor(), l -> { if (l != null && (fix == null || l.getTime() >= fix.getTime())) fix = l; });
+                    else lm.requestSingleUpdate(pr, new android.location.LocationListener() {
+                        @Override public void onLocationChanged(android.location.Location l) { fix = l; }
+                        // (before API 30 these have no default body: a call without them would crash)
+                        @Override public void onStatusChanged(String p, int st, Bundle b) { }
+                        @Override public void onProviderEnabled(String p) { }
+                        @Override public void onProviderDisabled(String p) { } }, Looper.getMainLooper());
+                }
+            } catch (SecurityException | IllegalArgumentException ignored) { }
+        });
+    }
+    /** {la, lo, acc (m), age (s)} of the freshest fix, or "" (no permission, none yet) */
+    @JavascriptInterface public String lastPlace() {
+        if (!placeOk()) return "";
+        android.location.Location best = fix;
+        try {
+            android.location.LocationManager lm = a.getSystemService(android.location.LocationManager.class);
+            for (String pr : lm.getProviders(true)) { android.location.Location l = lm.getLastKnownLocation(pr); if (l != null && (best == null || l.getTime() > best.getTime())) best = l; }
+        } catch (SecurityException | IllegalArgumentException ignored) { }
+        if (best == null) return "";
+        try {
+            return new JSONObject().put("la", best.getLatitude()).put("lo", best.getLongitude()).put("acc", Math.round(best.getAccuracy()))
+                .put("age", Math.max(0, (System.currentTimeMillis() - best.getTime()) / 1000)).toString();
+        } catch (Exception e) { return ""; }
+    }
     @JavascriptInterface public String getState() {
         JSONObject j = new JSONObject();
         try {
@@ -58,6 +101,7 @@ public class JsBridge {
             j.put("versionCode", Updater.currentVersion(a));
             j.put("uiVersion", WebSync.localVersion(a));
             j.put("batteryOk", a.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(a.getPackageName()));
+            j.put("placeOk", placeOk());
             boolean fs = true;
             if (Build.VERSION.SDK_INT >= 34) fs = a.getSystemService(android.app.NotificationManager.class).canUseFullScreenIntent();
             j.put("fullScreenOk", fs);

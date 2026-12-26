@@ -3482,6 +3482,25 @@ class RentedServersSaidPlainly(unittest.TestCase):
         self.assertEqual(got["مش معروف (NET-151)"], "Legend Next (سيرفر مأجر)"); self.assertEqual(got["x"], "YouTube")
 
 
+class PhoneWhereIsAWord(unittest.TestCase):
+    """Dec 26: the phone sends where it is, the house answers only the word (home / work / shop / out) from the one shared copy"""
+    P = {"home": {"p": "30.000000,31.000000"}, "work": {"p": "30.050000,31.050000"}, "shop": {"p": "30.001500,31.000000"}}
+    def w(self, la, lo, acc=20):
+        with mock.patch.object(agent.farida_car, "places", return_value=self.P): return agent.phone_where({"la": la, "lo": lo, "acc": acc})
+    def test_words(self):
+        self.assertEqual(self.w(30.0003, 31.0002)["where"], "home")
+        self.assertEqual(self.w(30.0501, 31.0499)["where"], "work")
+        self.assertEqual(self.w(30.0015, 31.0)["where"], "shop")          # nearer the shop than home: the shop
+        self.assertEqual(self.w(30.2, 31.2)["where"], "out")
+    def test_nothing_of_the_place_comes_back(self):
+        r = self.w(30.0003, 31.0002)
+        self.assertNotIn("30.", json.dumps(r)); self.assertEqual(set(r), {"where", "known"})
+    def test_vague_or_bad(self):
+        self.assertEqual(self.w(30.0, 31.0, acc=2000)["where"], "")
+        self.assertEqual(agent.phone_where({"la": "x"})["where"], "")
+        with mock.patch.object(agent.farida_car, "places", return_value={}): self.assertEqual(agent.phone_where({"la": 30, "lo": 31, "acc": 5})["where"], "out")
+
+
 class CertificateNames(unittest.TestCase):
     """Dec 24 «مهم جدا توصل لاسم كل حاجه بتروح فين»: an address with no site name is named by its certificate."""
     def test_moves_bytes_and_names_the_owner(self):

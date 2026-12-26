@@ -1881,6 +1881,9 @@
   setTimeout(() => UsageCache.refresh(), 20000);
   setInterval(() => UsageCache.refresh(), 600000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - UsageCache.at() > 120000) UsageCache.refresh(); });
+  // his place as a word (Where): at start, and when the app comes back after ten minutes
+  setTimeout(() => Where.refresh(), 8000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - Where.at > 10 * 60e3) Where.refresh(); });
   // «الأجهزة»: a device with an on/off state is one glass icon that shows it; a tap flips it (Phosphor fill glyphs)
   const DEV_ICONS = {
     tv: "<path d=\"M216,64H147.31l34.35-34.34a8,8,0,1,0-11.32-11.32L128,60.69,85.66,18.34A8,8,0,0,0,74.34,29.66L108.69,64H40A16,16,0,0,0,24,80V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V80A16,16,0,0,0,216,64Zm0,136H40V80H216V200ZM200,100v80a4,4,0,0,1-4,4H60a4,4,0,0,1-4-4V100a4,4,0,0,1,4-4H196A4,4,0,0,1,200,100Z\"/>", live: "<path d=\"M168,128a40,40,0,1,1-40-40A40,40,0,0,1,168,128Zm40,0a79.74,79.74,0,0,0-20.37-53.33,8,8,0,1,0-11.92,10.67,64,64,0,0,1,0,85.33,8,8,0,0,0,11.92,10.67A79.79,79.79,0,0,0,208,128ZM80.29,85.34A8,8,0,1,0,68.37,74.67a79.94,79.94,0,0,0,0,106.67,8,8,0,0,0,11.92-10.67,63.95,63.95,0,0,1,0-85.33Zm158.28-4A119.48,119.48,0,0,0,213.71,44a8,8,0,1,0-11.42,11.2,103.9,103.9,0,0,1,0,145.56A8,8,0,1,0,213.71,212,120.12,120.12,0,0,0,238.57,81.29ZM32.17,168.48A103.9,103.9,0,0,1,53.71,55.22,8,8,0,1,0,42.29,44a119.87,119.87,0,0,0,0,168,8,8,0,1,0,11.42-11.2A103.61,103.61,0,0,1,32.17,168.48Z\"/>", spkOn: "<path d=\"M160,32.25V223.69a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.57-51A4,4,0,0,1,80,176.16V79.84a4,4,0,0,1,1.55-3.15l65.57-51a8,8,0,0,1,10,.16A8.27,8.27,0,0,1,160,32.25ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Zm126.77,20.84a8,8,0,0,0-.72,11.3,24,24,0,0,1,0,31.72,8,8,0,1,0,12,10.58,40,40,0,0,0,0-52.88A8,8,0,0,0,186.74,100.84Zm40.89-26.17a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66Z\"/>", spkOff: "<path d=\"M213.92,210.62a8,8,0,1,1-11.84,10.76L160,175.09v48.6a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.55-51A4,4,0,0,1,80,176.18V87.09L42.08,45.38A8,8,0,1,1,53.92,34.62Zm-27.21-55.46a8,8,0,0,0,11.29-.7,40,40,0,0,0,0-52.88,8,8,0,1,0-12,10.57,24,24,0,0,1,0,31.72A8,8,0,0,0,186.71,155.16Zm40.92-80.49a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66ZM153,119.87a4,4,0,0,0,7-2.7V32.25a8.27,8.27,0,0,0-2.88-6.4,8,8,0,0,0-10-.16L103.83,59.33a4,4,0,0,0-.5,5.85ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Z\"/>", camOn: "<path d=\"M192,72V184a16,16,0,0,1-16,16H32a16,16,0,0,1-16-16V72A16,16,0,0,1,32,56H176A16,16,0,0,1,192,72Zm58,.25a8.23,8.23,0,0,0-6.63,1.22L209.78,95.86A4,4,0,0,0,208,99.19v57.62a4,4,0,0,0,1.78,3.33l33.78,22.52a8,8,0,0,0,8.58.19,8.33,8.33,0,0,0,3.86-7.17V80A8,8,0,0,0,250,72.25Z\"/>", camOff: "<path d=\"M256,80.23v95.45a8.33,8.33,0,0,1-3.86,7.17,8,8,0,0,1-8.58-.19l-33.78-22.52a4,4,0,0,1-1.78-3.33V99.19a4,4,0,0,1,1.78-3.32l33.78-22.53a8,8,0,0,1,9.73.66A8.23,8.23,0,0,1,256,80.23ZM53.92,34.62A8,8,0,1,0,42.08,45.38L51.73,56H32A16,16,0,0,0,16,72V184a16,16,0,0,0,16,16H182.64l19.44,21.38a8,8,0,1,0,11.84-10.76ZM185,155.07a4,4,0,0,0,7-2.7V72a16,16,0,0,0-16-16H104a4,4,0,0,0-3,6.69Z\"/>",
@@ -3231,7 +3234,7 @@
   }
 
   // the phone permissions, one row outside (orange while any needs him), the details in a sheet
-  const permIssues = (s) => [s.batteryOk, s.fullScreenOk, s.installOk, s.popUpOk].filter((x) => x === false).length;
+  const permIssues = (s) => [s.batteryOk, s.fullScreenOk, s.installOk, s.popUpOk, s.placeOk].filter((x) => x === false).length;
   function permsSheet() {
     let s = {}; try { s = JSON.parse(native.getState()); } catch (e) {}
     const m = document.createElement("div");
@@ -3242,6 +3245,8 @@
           <div class="ri"><b>الرن على الشاشة المقفولة</b><small class="${s.fullScreenOk ? "ok" : "warn"}">${s.fullScreenOk ? "تمام" : "دوس عشان تظبطها"}</small></div></button>
         ${s.installOk === undefined ? "" : `<button class="row" id="inst"><div class="ic pro" style="--c1:#8e5cf7;--c2:color-mix(in srgb,#8e5cf7 62%,#000)">${I.battery}</div>
           <div class="ri"><b>التحديث لوحده</b><small class="wrap ${s.installOk ? "ok" : "warn"}">${s.installOk ? "تمام: النسخ الجديدة بتتسطب لوحدها" : "دوس وفعّل «السماح من المصدر ده» عشان يتحدّث لوحده"}</small></div></button>`}
+        ${s.placeOk === undefined ? "" : `<button class="row" id="plc"><div class="ic pro" style="--c1:#13b5a6;--c2:color-mix(in srgb,#13b5a6 62%,#000)">${I.home}</div>
+          <div class="ri"><b>فريدة تعرف إنت فين</b><small class="wrap ${s.placeOk ? "ok" : "warn"}">${s.placeOk ? "تمام: البيت بيقولها كلمة بس (البيت، الشغل، المحل، بره)" : "دوس واسمح بالمكان: مكانك بيروح للبيت بس، وهو اللي بيرد بالكلمة"}</small></div></button>`}
         ${s.popUpOk === undefined ? "" : `<button class="row" id="pop"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.screen}</div>
           <div class="ri"><b>المكالمة تفتح على الشاشة كلها</b><small class="wrap ${s.popUpOk ? "ok" : "warn"}">${s.popUpOk ? "تمام: بتفتح زي المكالمة الحقيقية" : "دوس وفعّل «الظهور فوق التطبيقات»، وإلا هتجيلك شريط فوق بس"}</small></div></button>`}
 </div><button class="opt" id="pmx" style="margin-top:10px">تمام</button></div></div>`;
@@ -3250,6 +3255,7 @@
     on("pmbg", () => m.remove()); on("pmx", () => m.remove());
     on("bat", () => native.openBattery()); on("pop", () => native.openPopUp());
     on("inst", () => native.openInstall()); on("fs", () => native.openFullScreen());
+    on("plc", () => { if (window.Native && window.Native.askPlace) window.Native.askPlace(); setTimeout(() => { m.remove(); permsSheet(); Where.refresh(); }, 4000); });
   }
   // «فريدة على التابلت» (Farida 2, Dec 19): her settings live on this phone only and reach the tablet through the NAS: the
   // Gemini key, the voice, the language and the name he likes to be called, as a signed devices command over the home
@@ -3287,6 +3293,28 @@
       localStorage.setItem("voiceGiftN", String((+localStorage.getItem("voiceGiftN") || 0) + got));   // a count only
     }
   };
+  // Dec 26 (he said «تستخدمها مع كل ال apps و تبقي معلومات مشتركه فالعقل الرئيسي»): where he is, as a WORD only (home / work / shop /
+  // out). On the home Wi-Fi it is home; else the phone's own fix goes to the NAS (home door or Tailscale, never ntfy), which keeps his
+  // three places once (farida_car.places) and answers only the word. Nothing of the place is kept on the phone: the word and its time.
+  const Where = {
+    word: "", at: 0, busy: false,
+    get() { return Date.now() - this.at < 20 * 60e3 ? this.word : (Conn.mode() === "home" ? "home" : ""); },
+    async refresh() {
+      if (this.busy) return this.get(); this.busy = true;
+      try {
+        if (Conn.mode() === "home") { this.word = "home"; this.at = Date.now(); return this.word; }
+        const N = window.Native; if (!N || !N.lastPlace) return this.get();
+        try { N.placeNow(); } catch (e) {}
+        await new Promise((r) => setTimeout(r, 2500));
+        let f = null; try { f = JSON.parse(N.lastPlace() || "null"); } catch (e) {}
+        if (!f || f.age > 30 * 60) return this.get();
+        const r = await FaridaTab.lan({ op: "farida_where", la: f.la, lo: f.lo, acc: f.acc });
+        if (r && r.where) { this.word = r.where; this.at = Date.now(); }
+      } catch (e) { /* the house not reached: the word we had */ } finally { this.busy = false; }
+      return this.get();
+    }
+  };
+  window.__Where = Where;
   window.__VoiceGift = VoiceGift;   // (for the tests)
   const FaridaTab = {
     OFF: "مش لاقي الـ NAS دلوقتي. هبعت إعدادات فريدة لوحدي أول ما ألاقيه",
@@ -4857,6 +4885,7 @@
     const raw = dialQ ? null : location.hash === "#call-back" ? sessionStorage.getItem("cbQ") : native.getQuestion();
     if (!dialQ && !raw) { if (location.hash === "#call-back") location.hash = "home"; else endCallNow(false); return; }
     const q = dialQ || JSON.parse(raw);
+    if (Date.now() - Where.at > 5 * 60e3) Where.refresh();   // (the word for this call's voice, if it comes in time)
     const q0 = q.fromLog ? null : JSON.parse(JSON.stringify(q));   // as it came, before the phone adds «ومتسألنيش تاني» (kept for a call back)
     const isDial = !!dialQ;
     const ownCall = isDial || !!q.fromLog;   // he placed it (to the house, or back from «السجل»): not in the phone's queue, nothing rings over it
@@ -5471,6 +5500,7 @@
       const v = curVoice();
       let sys = isDial ? FV.dialPrompt(v) : isReport ? FV.reportPrompt(q, v) : FV.systemPrompt(q, v);
       sys = FV.withLang(sys, v, I18.en());
+      if (!resume) sys += FV.placeNote(Where.get());
       if (q && q.fromLog && !resume) sys += FV.callbackLogNote(q.cbTs ? Math.round((Date.now() - q.cbTs) / 60000) : null);
       else if (q && q.callback && !resume) sys += FV.CALLBACK_NOTE;
       if (resume) sys += FV.resumeNote(transcriptSoFar(), sentCmds, isDial);

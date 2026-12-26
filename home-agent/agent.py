@@ -1334,7 +1334,7 @@ def lan_post(kind, obj, outside=False, via=""):
     if kind == "cmd":
         if isinstance(obj, dict): obj["_lan"] = True; obj["_door"] = "out" if outside else "in"; obj["_via"] = via   # came over the home Wi-Fi / Tailscale, not ntfy (a camera code only this way); _door: the outside one is plain HTTP over the internet
         if on_cmd(obj) is False: return 403, {"error": "not signed"}
-        if "farida_voice_phone" not in str(obj.get("command"))[:99]: diag(f"lan cmd {obj.get('kind') or 'text'} {obj.get('id')}")   # (up to eight of those after each call: ntfy's day is 250 posts)
+        if not re.search(r"farida_voice_phone|farida_where", str(obj.get("command"))[:99]): diag(f"lan cmd {obj.get('kind') or 'text'} {obj.get('id')}")   # (up to eight of those after each call: ntfy's day is 250 posts)
         return 200, {"ok": True}
     if kind == "a":
         if not signing.sign(str(obj.get("id")), int(obj.get("ts") or 0), str(obj.get("answer", ""))) == obj.get("sig"):
@@ -11857,6 +11857,27 @@ def farida_voice_in(obj):
     except Exception as e: _vox["err"] = "the lab: " + type(e).__name__
     return 200, {**res, "sec": sec, "hz": hz, "ms": ms}
 
+# Dec 26 (he said «تستخدمها مع كل ال apps و تبقي معلومات مشتركه فالعقل الرئيسي»): his places live once, in farida_car.places(); the phone
+# sends where it is and gets back only the word. Nothing of the place is kept, logged or sent on (counts only).
+WHERE_R = {"home": 200, "work": 300, "shop": 120}   # metres from the kept point that still count as there
+_where_n = collections.Counter()
+def phone_where(req):
+    import math
+    try: la, lo, acc = float(req.get("la")), float(req.get("lo")), float(req.get("acc") or 0)
+    except (TypeError, ValueError): return {"where": "", "why": "no place"}
+    if not (-90 <= la <= 90 and -180 <= lo <= 180): return {"where": "", "why": "no place"}
+    if acc > 800: _where_n["vague"] += 1; return {"where": "", "why": "too vague"}
+    best, bd = "out", 1e12
+    for k, v in farida_car.places().items():
+        try: pla, plo = (float(x) for x in str(v.get("p") or "").split(","))
+        except (TypeError, ValueError): continue
+        f1, f2 = math.radians(la), math.radians(pla)
+        h = math.sin((f2 - f1) / 2) ** 2 + math.cos(f1) * math.cos(f2) * math.sin(math.radians(plo - lo) / 2) ** 2
+        d = 2 * 6371000 * math.asin(min(1.0, math.sqrt(h)))
+        if d <= WHERE_R.get(k, 150) + min(acc, 150) and d < bd: best, bd = k, d
+    _where_n[best] += 1
+    return {"where": best, "known": len(farida_car.places())}
+
 def farida_voice_phone(req):
     """The phone's calls teach her HIS voice (Dec 25, he said to the phone's thread «اتدرب على صوتي كتير لما بكلم فريدة وخد منه عينات عشان فريدة تتعرف عليا على التابلت … المفروض على التليفون انا
     الوحيد اللي بكلمك»): one turn of his → numbers → thrown away. {ulaw: G.711, 16 kHz mono, talk: the call's id, turn} → {ok, got, k}. They make a print of their own beside the tablet's
@@ -14653,6 +14674,10 @@ def devices(msg, out=None):
                     st({"id": rid, "kind": "devices", "farida_pics": _farida_pic_move(req.get("id"), req.get("k"), req.get("to")), "result": "✓ الصورة اتنقلت، وفريدة هتعرفه صح"}); return
                 st({"id": rid, "kind": "devices", "farida_pics": _farida_pic_del(req.get("id"), req.get("k")), "result": "✓ فريدة شالت الصورة دي"}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+        if op == "farida_where":   # Dec 26: where the phone is, as a word only (home Wi-Fi / Tailscale; never ntfy: a place)
+            if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out":   # (the outside door is plain HTTP: no place over it)
+                ntfy.keep("st", {"id": rid, "kind": "devices", "where": "", "why": "home door only"}); return
+            ntfy.keep("st", {"id": rid, "kind": "devices", **phone_where(req)}); return
         if op == "farida_voice_phone":   # Dec 26: his voice from his phone's calls: the home Wi-Fi itself only (no Tailscale, no ntfy, not the tablet)
             if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") != "in" or msg.get("_via") != "lan":
                 diag("farida_voice_phone refused: not on the home Wi-Fi"); ntfy.keep("st", {"id": rid, "kind": "devices", "ok": False, "got": "home only"}); return   # (keep: read at home only, never sent out)

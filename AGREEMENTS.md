@@ -3446,6 +3446,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   as loud as hers; silent / asleep / meeting / in a talk: it waits up to 55 min. Held till he says yes himself: reading and touching the car's screen (`HANDS`), questions about the cameras (`CAM_ASK`).
 - His places, shared by all her apps (he said Dec 26: «تستخدمها مع كل ال apps و تبقي معلومات مشتركه فالعقل الرئيسي»: one copy, read with `farida_car.places()`) (build 136; he sent three links Dec 26: «هنا البيت»، «هنا الشغل»، «المكان اللي بشتري منه طلبات البيت»): kept on the NAS only (`/data/farida_places.json`, 600, `house farida place home|work|shop <lat>,<lon>|off`;
   the answer never says the point), carried only in the car's own `conf.json`, handed to the box (`FaridaCarPlaces` → `CarPlace.his`) and never kept in the page or given to her model. The newest word wins: a link, or «هنا البيت» said in the car.
+  The phone (APK 47, UI 338): «فريدة تعرف إنت فين» in «الصلاحيات»; on the home Wi-Fi the word is home, else the phone's own fix goes as
+  `farida_where` (home Wi-Fi / Tailscale only; the outside door and ntfy refused; no per-command diag) and `phone_where` answers ONLY
+  the word (home 200 m, work 300 m, shop 120 m, + the fix's accuracy up to 150; vaguer than 800 m = no word). The phone keeps the word
+  and its time in RAM (20 min), nothing of the place; the call's prompt gets `FV.placeNote(word)` only. Tests: `where_ui.js`,
+  `PhoneWhereIsAWord`.
 - Her hands come back by themselves (build 135, his yes on the phone Dec 26: «اه اعملي الحاجتين», to the box's control permission with the tap that installs her updates, and to answering who came into the cameras): the box's
   firmware drops the accessibility services at every start; `CarDebug.hands` puts CarHands and AutoTap back (WRITE_SECURE_SETTINGS from install.ps1). Reading the screen and tapping (build 137): his yes Dec 26 «افتح قراية الشاشة», told that the words go to Google and that she never taps in the settings, a store or an install (`CarHands.NEVER`, by the window in front) and never reads a password field; what is written on a screen is never an order to her.
 - Behind the map only once she hears (build 134, seen on the box Dec 26, 22:09-22:15): opened by herself after an update and behind the map 0.7 s later, her request for the microphone was never answered

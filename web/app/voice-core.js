@@ -247,6 +247,12 @@ ${(q.decisions || []).includes("approve_always") ? "لو قال «أيوه وم�
     return LANG_EN(nm) + "\n\n" + sys.split(EGY).join(ENG) + "\n\n" + LANG_EN(nm);
   }
   const CALLBACK_NOTE = "\n\nملحوظة: إنت كنت اتصلت بيه وهو كان مشغول في مكالمة أو ميتنج، فسابهالك فايتة. دلوقتي هو اللي رجع كلمك. ابدأ بحاجة زي «أيوه، كنت بكلمك عشان…» وادخل في الموضوع على طول، من غير «ألو» ولا عتاب.";
+  // Dec 26: where he is, as a word from the house (his places are kept there once; never the place itself here)
+  function placeNote(w) {
+    const t = { home: "هو دلوقتي في البيت: عادي، ممكن تهزر وتاخد راحتك.", work: "هو دلوقتي في الشغل: خليك مختصر ومحترم ومن غير هزار كتير، وممكن يكون جنبه ناس.",
+      shop: "هو دلوقتي في المحل اللي بيشتري منه حاجات البيت: لو ينفع افتكر له الحاجات اللي ناقصة.", out: "هو دلوقتي بره (لا في البيت ولا في الشغل)." }[w];
+    return t ? "\n\nمكانه: " + t + " ماتقولش إزاي عرفت، ولو سألك قوله إن البيت عارف أماكنه الأساسية بس." : "";
+  }
   // Dec 25 (he asked: a call he couldn't take, missed or declined: from «السجل» a tap and the voice tells him again what it was
   // about and carries on as if it had called): the call he opens from the log
   function callbackLogNote(mins) {
@@ -422,7 +428,7 @@ ${(q.decisions || []).includes("approve_always") ? "لو قال «أيوه وم�
   window.FaridaVoice = {
     API: 1,
     FEMALE_VOICES, isFemale, aiName, meLine, STYLE_NOTES, ENG, LANG_EN, EGY, setRandom, pick, vibe,
-    dialPrompt, reportPrompt, systemPrompt, withLang, CALLBACK_NOTE, callbackLogNote, resumeNote, resumeKick, classify, BYE,
+    dialPrompt, reportPrompt, systemPrompt, withLang, CALLBACK_NOTE, callbackLogNote, placeNote, resumeNote, resumeKick, classify, BYE,
     TOOLS, DIAL_TOOLS, mbTxt, agoTxt, gbTxt, houseStatusText, HOUSE_SAY,
     deskArgs, deskResult, deskError, netList, netPick, netResult, nasError, boardPlan, boardResult, boardError, boardCount,
     REPLY_NONE, REPLY_OK, sameRequest, withHisWords, CMD_DUP, CMD_ECHO, CMD_SENT, END_REFUSE,
