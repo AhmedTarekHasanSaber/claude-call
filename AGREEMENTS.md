@@ -348,6 +348,10 @@ Rules for whoever changes this project (a person or Claude):
   launcher `android/.../drawable/ic_launcher.xml` is a copy of it (APK 45), the page icon `web/app/img/icon.svg` the same drawing,
   and her picture inside the app (`FARIDA_ICON`: the nav tab, her hero card) the same shape in one colour (eyes cut out) so the state
   colours still read. A new app or a new place for her picture takes it from ic_farida.
+  GLOSSY (Dec 26, «عايز ايكون فريده يبقي glocy زي ايكون الاتصال و الرسايل»; he saw it beside them and said «نزّلها»): the master is now
+  `web/app/img/icon.svg` and its vector twin `android/.../drawable/ic_launcher.xml` (APK 46): the same drawing lit like the `.pro`
+  buttons (a light top deepening down, a white shine on the top, a thin light rim, lit eyes with a gleam, a cyan glow); her hero
+  card shows it; the tablet, Claude TV and Heba's stars app copy ic_launcher.xml as their ic_farida.
 - His voice from his phone's calls for Farida (Dec 25, «اتدرب على صوتي كتير لما بكلم فريدة … على التليفون انا الوحيد اللي بكلمك»):
   the phone keeps his own turns of a call (never while the voice talks), 1.5-5 s, 8 at most, in RAM only (`VoiceGift` in app.js);
   after the call, on the home Wi-Fi only, one signed `farida_voice_phone` {ulaw, talk, turn} after the other; the house makes them

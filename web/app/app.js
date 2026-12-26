@@ -3399,7 +3399,7 @@
   // one-time setup at the bottom.
   function faridaTab() {
     return `<div class="oneui-head" style="height:22vh;min-height:150px"><h1>فريدة</h1></div>
-      <div class="card fhero" id="fins"><div class="fhtop"><div class="fhface" id="fhface"><svg viewBox="0 0 256 256">${FARIDA_ICON}</svg></div>
+      <div class="card fhero" id="fins"><div class="fhtop"><div class="fhface" id="fhface"><img class="fhimg" alt="" src="img/icon.svg"></div>
           <div class="ri"><b id="fherost">بشوفها…</b><small class="wrap" id="fherosub"></small></div>
           <button class="fhref" id="finsget" aria-label="حدّث حالتها">${I.repeat}</button></div>
         <div class="fstats" id="fstats"></div><small class="wrap fhst" id="finsst"></small></div>

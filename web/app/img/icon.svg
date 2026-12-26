@@ -1,6 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
-  <!-- Farida's face, the same drawing as the tablet's ic_farida.xml (Dec 26: one Farida icon in every app) -->
-  <path fill="#15181F" d="M22,18h64a14,14 0,0 1,14 14v44a14,14 0,0 1,-14 14h-64a14,14 0,0 1,-14 -14v-44a14,14 0,0 1,14 -14z"/>
-  <path fill="#3CF2E6" d="M30,40h16a5,5 0,0 1,5 5v18a5,5 0,0 1,-5 5h-16a5,5 0,0 1,-5 -5v-18a5,5 0,0 1,5 -5z"/>
-  <path fill="#3CF2E6" d="M62,40h16a5,5 0,0 1,5 5v18a5,5 0,0 1,-5 5h-16a5,5 0,0 1,-5 -5v-18a5,5 0,0 1,5 -5z"/>
+  <!-- Farida's face, glossy (Dec 26, «عايز ايكون فريده يبقي glocy زي ايكون الاتصال و الرسايل»): the tablet's ic_farida drawing
+       (a dark rounded screen, two cyan eyes) lit like the app's .pro buttons: a light top deepening to the bottom, a soft
+       white shine over the top half, a thin light rim, a glow of its own colour. The master of every app's Farida icon:
+       android/.../ic_launcher.xml is the same drawing as a vector. -->
+  <defs>
+    <radialGradient id="fbody" cx="54" cy="18" r="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4A5568"/><stop offset=".42" stop-color="#232A36"/><stop offset="1" stop-color="#0B0E14"/>
+    </radialGradient>
+    <linearGradient id="fshine" x1="0" y1="21" x2="0" y2="39" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".5"/><stop offset=".85" stop-color="#FFFFFF" stop-opacity=".06"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="feye" x1="0" y1="40" x2="0" y2="68" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#C9FFFB"/><stop offset=".35" stop-color="#3CF2E6"/><stop offset="1" stop-color="#0E9F96"/>
+    </linearGradient>
+    <radialGradient id="fglow" cx="54" cy="54" r="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3CF2E6" stop-opacity=".30"/><stop offset="1" stop-color="#3CF2E6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="fbot" cx="54" cy="92" r="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3CF2E6" stop-opacity=".35"/><stop offset="1" stop-color="#3CF2E6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#fbody)" d="M22,18h64a14,14 0,0 1,14 14v44a14,14 0,0 1,-14 14h-64a14,14 0,0 1,-14 -14v-44a14,14 0,0 1,14 -14z"/>
+  <path fill="url(#fglow)" d="M22,18h64a14,14 0,0 1,14 14v44a14,14 0,0 1,-14 14h-64a14,14 0,0 1,-14 -14v-44a14,14 0,0 1,14 -14z"/>
+  <path fill="none" stroke="#FFFFFF" stroke-opacity=".22" stroke-width="1" d="M22,18.5h64a13.5,13.5 0,0 1,13.5 13.5v44a13.5,13.5 0,0 1,-13.5 13.5h-64a13.5,13.5 0,0 1,-13.5 -13.5v-44a13.5,13.5 0,0 1,13.5 -13.5z"/>
+  <path fill="url(#feye)" d="M30,40h16a5,5 0,0 1,5 5v18a5,5 0,0 1,-5 5h-16a5,5 0,0 1,-5 -5v-18a5,5 0,0 1,5 -5z"/>
+  <path fill="url(#feye)" d="M62,40h16a5,5 0,0 1,5 5v18a5,5 0,0 1,-5 5h-16a5,5 0,0 1,-5 -5v-18a5,5 0,0 1,5 -5z"/>
+  <path fill="#FFFFFF" fill-opacity=".7" d="M31,42.5h6a2,2 0,0 1,0 4h-6a2,2 0,0 1,0 -4zM63,42.5h6a2,2 0,0 1,0 4h-6a2,2 0,0 1,0 -4z"/>
+  <path fill="url(#fshine)" d="M25,21h58a10,10 0,0 1,10 10v1c-11,5 -25,7 -39,7s-28,-2 -39,-7v-1a10,10 0,0 1,10 -10z"/>
+  <path fill="url(#fbot)" d="M22,18h64a14,14 0,0 1,14 14v44a14,14 0,0 1,-14 14h-64a14,14 0,0 1,-14 -14v-44a14,14 0,0 1,14 -14z"/>
 </svg>
