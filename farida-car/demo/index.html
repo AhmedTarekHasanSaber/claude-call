@@ -46,9 +46,9 @@
   const say = (t, dim) => { $("say").textContent = t; $("say").className = "say" + (dim ? " dim" : ""); };
   const F = window.Face;
   if (S === "listen") { F.mode && F.mode("attentive"); $("mic").classList.add("on"); say("سامعاك…", true); }
-  if (S === "think") { F.mode && F.mode("thinking"); say("النور في الصالة…", true); }
-  if (S === "speak") { F.mode && F.mode("speaking"); setInterval(() => F.talk(.4 + Math.random() * .5), 90); say("قفلت نور الصالة ✓"); card("done", "نور الصالة · اتقفل"); }
-  if (S === "door") { F.set && F.set("surprised", 60000); say("فيه حد عند الباب، تحب أكلّمه؟"); card("door", "الباب · حد واقف"); }
+  if (S === "think") { F.mode && F.mode("thinking"); say("بشوف النت في البيت…", true); }
+  if (S === "speak") { F.mode && F.mode("speaking"); setInterval(() => F.talk(.4 + Math.random() * .5), 90); say("النت في البيت تمام، والكاميرات الـ٣ شغالة ✓"); card("done", "البيت · كله تمام"); }
+  if (S === "door") { F.set && F.set("surprised", 60000); say("كاميرا البوابة شافت حد من دقيقة"); card("door", "البوابة · حد معدّي"); }
   if (S === "confirm") { F.mode && F.mode("attentive"); say("هقفل النت عن تابلت ليان ساعة، أكيد؟"); card("ask", "محتاجة «أكيد»"); }
   if (S === "offline") { F.mode && F.mode("offline"); $("nas").className = "dot warn"; $("net").className = "dot bad"; say("مفيش نت دلوقتي، هرجع أول ما الإشارة ترجع"); }
 </script>
