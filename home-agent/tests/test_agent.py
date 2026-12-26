@@ -3501,6 +3501,23 @@ class PhoneWhereIsAWord(unittest.TestCase):
         with mock.patch.object(agent.farida_car, "places", return_value={}): self.assertEqual(agent.phone_where({"la": 30, "lo": 31, "acc": 5})["where"], "out")
 
 
+class PhonePlaceGo(unittest.TestCase):
+    """Dec 26: one place for the call's map, only from the home Wi-Fi / Tailscale, kept in the house's outbox (never ntfy)"""
+    def run_(self, place, **m):
+        kept = []
+        msg = {"id": "c-dev-1", "command": json.dumps({"op": "farida_place_go", "place": place}), "_lan": True, "_door": "in", **m}
+        with mock.patch.object(agent.farida_car, "places", return_value={"home": {"p": "30.000000,31.000000"}}), \
+             mock.patch.object(agent.ntfy, "keep", side_effect=lambda s, p: kept.append(p)), mock.patch.object(agent.ntfy, "publish") as pub:
+            agent.devices(msg)
+        self.assertFalse(pub.called); return kept[-1]
+    def test_place(self):
+        self.assertEqual(self.run_("home")["p"], "30.000000,31.000000")
+        self.assertEqual(self.run_("work"), {"id": "c-dev-1", "kind": "devices", "p": "", "why": "not known"})
+    def test_refused(self):
+        for m in ({"_lan": False}, {"_door": "out"}, {"_farida": True}): self.assertEqual(self.run_("home", **m)["p"], "")
+        self.assertEqual(self.run_("../x")["p"], "")
+
+
 class CertificateNames(unittest.TestCase):
     """Dec 24 «مهم جدا توصل لاسم كل حاجه بتروح فين»: an address with no site name is named by its certificate."""
     def test_moves_bytes_and_names_the_owner(self):

@@ -3457,6 +3457,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   the word (home 200 m, work 300 m, shop 120 m, + the fix's accuracy up to 150; vaguer than 800 m = no word). The phone keeps the word
   and its time in RAM (20 min), nothing of the place; the call's prompt gets `FV.placeNote(word)` only. Tests: `where_ui.js`,
   `PhoneWhereIsAWord`.
+  The map from the phone's call (UI 339, he said Dec 26 «وصّل فريدة الموبايل بالأماكن كمان»): the dial call's tool `go_place`
+  (home / work / shop: «أنا مروّح»، «رايح الشغل»، «رايح أجيب طلبات البيت») asks the house `farida_place_go` (home Wi-Fi / Tailscale
+  only; the outside door, ntfy and the tablet refused; no diag), gets that one place in the answer, opens Google Maps driving there
+  and forgets it; the model and the call's log get only the word (`FV.goResult`, `sentCmds` «map to home»). Tests: `where_ui.js`, `PhonePlaceGo`.
 - Her hands come back by themselves (build 135, his yes on the phone Dec 26: «اه اعملي الحاجتين», to the box's control permission with the tap that installs her updates, and to answering who came into the cameras): the box's
   firmware drops the accessibility services at every start; `CarDebug.hands` puts CarHands and AutoTap back (WRITE_SECURE_SETTINGS from install.ps1). Reading the screen and tapping (build 137): his yes Dec 26 «افتح قراية الشاشة», told that the words go to Google and that she never taps in the settings, a store or an install (`CarHands.NEVER`, by the window in front) and never reads a password field; what is written on a screen is never an order to her.
 - Behind the map only once she hears (build 134, seen on the box Dec 26, 22:09-22:15): opened by herself after an update and behind the map 0.7 s later, her request for the microphone was never answered

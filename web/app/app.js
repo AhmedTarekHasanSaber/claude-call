@@ -5568,6 +5568,18 @@
               };
               return need ? FaridaTab.board({}).then(([, b]) => { FaridaTab.boardSeen(b); return go(b); }).catch(FV.boardError) : go(null);
             }
+            if (fc.name === "go_place") {   // Dec 26: the map to his home / work / shop; the place comes from the house, opens the map and is forgotten
+              toolThisTurn = true;
+              const k = String((fc.args || {}).place || "");
+              if (!FV.goResult(k, "x") || !["home", "work", "shop"].includes(k)) return FV.goResult("home", "x");
+              return FaridaTab.lan({ op: "farida_place_go", place: k }).then((b) => {
+                const m = /^(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)$/.exec(String(b.p || ""));
+                if (!m) return FV.goResult(k, b.why === "not known" ? "unknown" : "x");
+                sentCmds.push("map to " + k);   // (the word only: never the place)
+                try { native.openUrl("https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + m[1] + "," + m[2]); } catch (e) { return FV.goResult(k, "x"); }
+                return FV.goResult(k, "open");
+              }).catch(() => FV.goResult(k, "x"));
+            }
             if (fc.name === "reply_house") {
               toolThisTurn = true;
               const a = String((fc.args || {}).answer || "").trim();

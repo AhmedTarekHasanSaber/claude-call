@@ -80,6 +80,8 @@
         action: { type: "STRING", enum: ["add", "remove", "count"], description: "add = ضيف نجمة أو X، remove = امسح واحدة بعينها، count = كام نجمة وكام X وأسبابهم" },
         kind: { type: "STRING", enum: ["star", "x"], description: "star = نجمة، x = إكس. مع add لازم، ومع remove لو قال أنهي نوع" },
         why: { type: "STRING", description: "مع add: السبب بكلامه هو بالمصري (لو ماقالوش سيبها فاضية). مع remove: كلام من سبب اللي عايز يمسحها لو قاله (فاضية = آخر واحدة)" } }, required: ["action"] } },
+    { name: "go_place", description: "افتح له الخريطة (Google Maps) سايقة على مكان من أماكنه اللي البيت عارفها: «أنا مروّح» «ودّيني البيت» = home، «رايح الشغل» = work، «رايح أجيب طلبات البيت» «رايح المحل» = shop. ناديها على طول من غير ما تسأل. ماتقولش عنوان ولا مكان، التطبيق هو اللي بيحطه.",
+      parameters: { type: "OBJECT", properties: { place: { type: "STRING", enum: ["home", "work", "shop"], description: "home = البيت، work = الشغل، shop = المحل اللي بيشتري منه حاجات البيت" } }, required: ["place"] } },
     { name: "reply_house", description: "رده على سؤال البيت (الـ NAS) اللي قلتهوله في المكالمة دي. استخدمها بدل send_command لما يكون بيرد على سؤال البيت.",
       parameters: { type: "OBJECT", properties: { answer: { type: "STRING", description: "رده بكلامه هو بالظبط، بالمصري" } }, required: ["answer"] } },
     { name: "end_call", description: "اقفل المكالمة لو المستخدم مش عايز حاجة.", parameters: { type: "OBJECT", properties: {} } }
@@ -247,6 +249,13 @@ ${(q.decisions || []).includes("approve_always") ? "لو قال «أيوه وم�
     return LANG_EN(nm) + "\n\n" + sys.split(EGY).join(ENG) + "\n\n" + LANG_EN(nm);
   }
   const CALLBACK_NOTE = "\n\nملحوظة: إنت كنت اتصلت بيه وهو كان مشغول في مكالمة أو ميتنج، فسابهالك فايتة. دلوقتي هو اللي رجع كلمك. ابدأ بحاجة زي «أيوه، كنت بكلمك عشان…» وادخل في الموضوع على طول، من غير «ألو» ولا عتاب.";
+  // Dec 26 (he said «وصّل فريدة الموبايل بالأماكن كمان»): go_place's answers; the place itself never reaches the model
+  const GO_SAID = { home: "البيت", work: "الشغل", shop: "المحل" };
+  function goResult(k, r) {
+    if (r === "open") return "الخريطة اتفتحت وبتسوق على " + GO_SAID[k] + ". قوله كده في جملة قصيرة.";
+    if (r === "unknown") return "البيت لسه مايعرفش مكان " + GO_SAID[k] + ". قوله يبعت لينك المكان من الخريطة في الشات مع Claude وهو يحفظه، في جملة قصيرة.";
+    return "ماقدرتش أوصل للبيت عشان أجيب المكان (الخريطة بتتفتح من واي فاي البيت أو Tailscale بس). قوله كده في جملة قصيرة.";
+  }
   // Dec 26: where he is, as a word from the house (his places are kept there once; never the place itself here)
   function placeNote(w) {
     const t = { home: "هو دلوقتي في البيت: عادي، ممكن تهزر وتاخد راحتك.", work: "هو دلوقتي في الشغل: خليك مختصر ومحترم ومن غير هزار كتير، وممكن يكون جنبه ناس.",
@@ -428,7 +437,7 @@ ${(q.decisions || []).includes("approve_always") ? "لو قال «أيوه وم�
   window.FaridaVoice = {
     API: 1,
     FEMALE_VOICES, isFemale, aiName, meLine, STYLE_NOTES, ENG, LANG_EN, EGY, setRandom, pick, vibe,
-    dialPrompt, reportPrompt, systemPrompt, withLang, CALLBACK_NOTE, callbackLogNote, placeNote, resumeNote, resumeKick, classify, BYE,
+    dialPrompt, reportPrompt, systemPrompt, withLang, CALLBACK_NOTE, callbackLogNote, placeNote, goResult, resumeNote, resumeKick, classify, BYE,
     TOOLS, DIAL_TOOLS, mbTxt, agoTxt, gbTxt, houseStatusText, HOUSE_SAY,
     deskArgs, deskResult, deskError, netList, netPick, netResult, nasError, boardPlan, boardResult, boardError, boardCount,
     REPLY_NONE, REPLY_OK, sameRequest, withHisWords, CMD_DUP, CMD_ECHO, CMD_SENT, END_REFUSE,

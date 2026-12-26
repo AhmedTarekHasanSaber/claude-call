@@ -1334,7 +1334,7 @@ def lan_post(kind, obj, outside=False, via=""):
     if kind == "cmd":
         if isinstance(obj, dict): obj["_lan"] = True; obj["_door"] = "out" if outside else "in"; obj["_via"] = via   # came over the home Wi-Fi / Tailscale, not ntfy (a camera code only this way); _door: the outside one is plain HTTP over the internet
         if on_cmd(obj) is False: return 403, {"error": "not signed"}
-        if not re.search(r"farida_voice_phone|farida_where", str(obj.get("command"))[:99]): diag(f"lan cmd {obj.get('kind') or 'text'} {obj.get('id')}")   # (up to eight of those after each call: ntfy's day is 250 posts)
+        if not re.search(r"farida_voice_phone|farida_where|farida_place_go", str(obj.get("command"))[:99]): diag(f"lan cmd {obj.get('kind') or 'text'} {obj.get('id')}")   # (up to eight of those after each call: ntfy's day is 250 posts)
         return 200, {"ok": True}
     if kind == "a":
         if not signing.sign(str(obj.get("id")), int(obj.get("ts") or 0), str(obj.get("answer", ""))) == obj.get("sig"):
@@ -14674,6 +14674,12 @@ def devices(msg, out=None):
                     st({"id": rid, "kind": "devices", "farida_pics": _farida_pic_move(req.get("id"), req.get("k"), req.get("to")), "result": "✓ الصورة اتنقلت، وفريدة هتعرفه صح"}); return
                 st({"id": rid, "kind": "devices", "farida_pics": _farida_pic_del(req.get("id"), req.get("k")), "result": "✓ فريدة شالت الصورة دي"}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+        if op == "farida_place_go":   # Dec 26 («وصّل فريدة الموبايل بالأماكن كمان»): one place for the map, to the phone's call only (home Wi-Fi / Tailscale; never ntfy, the outside door or a log)
+            k = str(req.get("place") or "")
+            if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out" or k not in ("home", "work", "shop"):
+                ntfy.keep("st", {"id": rid, "kind": "devices", "p": "", "why": "home door only"}); return
+            p = str((farida_car.places().get(k) or {}).get("p") or "")
+            ntfy.keep("st", {"id": rid, "kind": "devices", "p": p, "why": "" if p else "not known"}); return
         if op == "farida_where":   # Dec 26: where the phone is, as a word only (home Wi-Fi / Tailscale; never ntfy: a place)
             if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out":   # (the outside door is plain HTTP: no place over it)
                 ntfy.keep("st", {"id": rid, "kind": "devices", "where": "", "why": "home door only"}); return

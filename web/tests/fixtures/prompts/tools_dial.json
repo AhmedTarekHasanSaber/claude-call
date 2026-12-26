@@ -127,6 +127,27 @@
     }
    },
    {
+    "name": "go_place",
+    "description": "افتح له الخريطة (Google Maps) سايقة على مكان من أماكنه اللي البيت عارفها: «أنا مروّح» «ودّيني البيت» = home، «رايح الشغل» = work، «رايح أجيب طلبات البيت» «رايح المحل» = shop. ناديها على طول من غير ما تسأل. ماتقولش عنوان ولا مكان، التطبيق هو اللي بيحطه.",
+    "parameters": {
+     "type": "OBJECT",
+     "properties": {
+      "place": {
+       "type": "STRING",
+       "enum": [
+        "home",
+        "work",
+        "shop"
+       ],
+       "description": "home = البيت، work = الشغل، shop = المحل اللي بيشتري منه حاجات البيت"
+      }
+     },
+     "required": [
+      "place"
+     ]
+    }
+   },
+   {
     "name": "reply_house",
     "description": "رده على سؤال البيت (الـ NAS) اللي قلتهوله في المكالمة دي. استخدمها بدل send_command لما يكون بيرد على سؤال البيت.",
     "parameters": {
