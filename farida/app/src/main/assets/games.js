@@ -502,6 +502,7 @@
     if (by && GAMES[by].can()) { offered = 0; return start(by); }
     if (NOTNOW.test(t)) return null; if (w.length <= 8 && (WHICH.test(t) || ((run || / (?:وريني|ورينا|فين) /.test(t)) && ALLOF.test(t)))) { offered = now(); return say("which"); }
     if ((run || here || / (?:عايز|عايزه|عايزين|عاوز|عاوزه|عاوزين) /.test(t)) && ONE.test(t)) return start(next());
+    if (/^ (?:(?:يا|فريده|طب|طيب|يلا|ممكن|بقي) )*هاتي?(?: (?:لي|لنا|لينا))? لعبه (?:تانيه|جديده|غيرها|كمان)(?: (?:يا|فريده|بقي))* $/.test(t)) return start(next());   // build 115 («هاتي لعبة» alone may be a toy)
     if (near && w.length <= 5 && (ANYOF.test(t) || YES.test(t)) && !NO.test(t)) { offered = 0; return start(next()); }
     if (W.FaridaSure && W.FaridaSure.play && W.FaridaSure.play(t, w)) return start(next());
     const P = W.FaridaPals, id = P && P.agreed ? P.agreed(t) : ""; if (id && id !== "song") return start(id === "next" ? next() : id);   // a child says yes to what she called with (pals.js)

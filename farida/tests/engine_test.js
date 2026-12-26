@@ -1646,9 +1646,13 @@ it("build 106, the review: one connection that failed is no power cut: Google is
 }, ["words"]);
 it("build 107: her line breaks on words that want a game: the one that opens for the same words has no games' tool, and says so to her; the next talk has it again", async () => {
   const has = (ws) => JSON.stringify(ws.setup.tools || []).includes('"play"'), W = await reading(); let k = 0; W.G.answer = (q, ws) => { if (has(ws)) { k++; W.later(() => ws.drop(1011, "Internal error occurred."), 200); return { silent: 1, wrote: "" }; } return { words: "تحبي فزورة ولا استغماية؟", ms: 700, sec: 1.5 }; };
-  const s = call(W, "فريدة هاتي مسابقة أكسب فيها", 1900); ok(await W.until(() => W.aloud(s.to).n > 0, 12000), "answered: " + tl(W, 20)); same(k, 1, "it broke once"); ok(!(W.S.wrote > 0), "aloud, not in writing");
+  const s = call(W, "فريدة شوفيلنا حاجة نتسلى بيها كده", 1900); ok(await W.until(() => W.aloud(s.to).n > 0, 12000), "answered: " + tl(W, 20)); same(k, 1, "it broke once"); ok(!(W.S.wrote > 0), "aloud, not in writing");
   const last = W.G.voices.filter((x) => x.setup).slice(-1)[0]; ok(!has(last) && /أداة الألعاب والأغاني مش معاكي/.test(JSON.stringify(last.setup.systemInstruction)) && JSON.stringify(last.setup.tools).includes("send_command"), "no games' tool, the others are there");
   await W.run(90000); W.T.close("test"); await W.run(3000); W.G.answer = () => ({ words: "أيوه", ms: 500, sec: 1 }); call(W, "فريدة إزيك", 1000); await W.run(6000); const z = W.G.voices.filter((x) => x.setup).slice(-1)[0]; ok(has(z), "the next talk: as ever");
+}, ["words"]);
+
+it("build 115: «هاتي مسابقة أكسب فيها» begins the star game on the tablet, not one word to Google", async () => {
+  const W = await reading(), g0 = W.G.turns.length, s = call(W, "فريدة هاتي مسابقة أكسب فيها", 1900); ok(await W.until(() => W.F.on === "read" && W.aloud(s.to).n > 0, 9000), "it begins: " + tl(W)); same(W.G.turns.length, g0 + 0, "Google wasn't asked");
 }, ["words"]);
 
 it("build 107: her tools as Google holds them best: one free field for the games, a tool for each thing about people, no field called required; her second voice keeps its one tool for people; and the words are found their game", async () => {

@@ -34,7 +34,7 @@ const clean = (l) => ok(l && !/[{}|#@«»]|undefined|null|\\S/.test(l) && !/\s{2
       }
       ok(h.V.say("حلوة أوي") === null && !h.X.busy, "«حلوة ولا ملتوتة؟»: her answer to that is a talk");
     }
-    ok(seen.length === 4, "all of them"); h.V.say("احكيلي حدوتة"); ok(h.q().id !== seen[3], "then from the beginning, not the last one again");
+    ok(seen.length === h.Z.T.length, "all of them"); h.V.say("احكيلي حدوتة"); ok(h.q().id !== seen[seen.length - 1], "then from the beginning, not the last one again");
   }
   // tomorrow: from the very same place, also after her page began anew, with what was chosen
   { const st = store(), h = house({ store: st }); h.V.say("احكيلي حدوتة"); const T = h.Z.T.find((x) => x.id === h.q().id); await h.V.run(9000); h.V.say(h.W.FaridaPics.by[T.parts[0].c[1][0]].name); await h.V.run(4500); const b = h.V.say("لا بكرة"); ok(b && /بكرة/.test(b.say) && !h.X.busy, "till tomorrow: " + (b && b.say)); clean(b.say);
