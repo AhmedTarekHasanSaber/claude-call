@@ -1,0 +1,50 @@
+package com.claudecall.farida;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.widget.Button;
+import android.widget.CompoundButton;
+import android.widget.LinearLayout;
+import android.widget.Switch;
+import android.widget.TextView;
+
+/**
+ * «فريدة كار»'s own settings on the box (he asked Dec 26): USB / wireless debugging at every start, on or off. Opened by «افتحي إعداداتك»
+ * (car_app settings) or `am start -n com.claudecall.faridacar/com.claudecall.farida.CarSettings`. Big, plain, for a parked car only.
+ */
+public class CarSettings extends Activity {
+    private TextView state;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL); l.setPadding(48, 32, 48, 32); l.setBackgroundColor(Color.rgb(16, 18, 24));
+        TextView t = new TextView(this); t.setText("إعدادات فريدة كار"); t.setTextSize(26); t.setTextColor(Color.WHITE); t.setGravity(Gravity.END);
+        l.addView(t);
+        l.addView(sw("USB debugging مع كل تشغيل", CarDebug.usb(this), (v, on) -> CarDebug.choose(this, on, CarDebug.wifi(this))));
+        l.addView(sw("Wireless debugging مع كل تشغيل", CarDebug.wifi(this), (v, on) -> CarDebug.choose(this, CarDebug.usb(this), on)));
+        state = new TextView(this); state.setTextSize(18); state.setGravity(Gravity.END); state.setPadding(0, 24, 0, 24);
+        l.addView(state);
+        Button back = new Button(this); back.setText("رجوع"); back.setTextSize(20); back.setOnClickListener(v -> finish());
+        l.addView(back);
+        setContentView(l);
+    }
+
+    private Switch sw(String label, boolean on, CompoundButton.OnCheckedChangeListener f) {
+        Switch s = new Switch(this); s.setText(label); s.setTextSize(22); s.setTextColor(Color.WHITE); s.setPadding(0, 28, 0, 28);
+        s.setChecked(on); s.setOnCheckedChangeListener((v, x) -> { f.onCheckedChanged(v, x); show(); });
+        return s;
+    }
+
+    @Override protected void onResume() { super.onResume(); show(); }
+
+    private void show() {
+        String why = CarDebug.ensure(this);
+        boolean u = CarDebug.isOn(this, android.provider.Settings.Global.ADB_ENABLED), w = CarDebug.isOn(this, "adb_wifi_enabled");
+        int v = 0; try { v = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception ignored) { }
+        state.setText("دلوقتي: USB " + (u ? "شغال" : "مقفول") + " · Wireless " + (w ? "شغال" : "مقفول") + (why != null && !"not in the car".equals(why) ? "\n(" + why + ")" : "") + "\nالنسخة " + v);
+        state.setTextColor(why == null ? Color.rgb(120, 220, 140) : Color.rgb(240, 190, 90));
+    }
+}

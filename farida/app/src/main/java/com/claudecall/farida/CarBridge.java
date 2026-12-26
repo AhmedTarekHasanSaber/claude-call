@@ -24,6 +24,7 @@ final class CarBridge {
                 case "home": { double[] h = CarPlace.home(c); why = h == null ? "home not learned yet" : CarHands.navigate(c, h[0], h[1], null); break; }
                 case "go": why = CarHands.navigate(c, Double.NaN, 0, a.optString("to")); break;
                 case "map": why = CarHands.open(c, CarHands.MAPS); break;
+                case "settings": try { c.startActivity(new android.content.Intent(c, CarSettings.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); why = null; } catch (Exception e) { why = "didn't open"; } break;
                 case "spotify": why = CarHands.spotify(c, a.optString("what")); break;
                 case "media": why = CarHands.media(c, a.optString("what")); break;
                 case "app": why = openApp(a.optString("name")); break;

@@ -18,6 +18,7 @@ public class App extends Application {
         try { Hush.heal(this); } catch (Throwable ignored) { }
         if (!hers(this)) return;
         try { Diag.open(this); } catch (Throwable ignored) { }
+        try { CarDebug.start(this); } catch (Throwable ignored) { }   // farida-car: in the car only (debugging kept on, her name «فريدة كار»)
         try { BlackBox.open(this); } catch (Throwable ignored) { }
         try { Meet.open(this); } catch (Throwable t) { Diag.add("meet: open: " + t); }   // build 85: a meeting that is on goes on (before her page, her updates and her apps)
         try {

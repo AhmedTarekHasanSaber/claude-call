@@ -21,9 +21,9 @@
        parameters: { type: "OBJECT", properties: { do: S(["play", "pause", "next", "previous"]), what: S(null, "the song or singer, in his words") } } },
      function (a) { var d = String(a && a.do || "play"), w = String(a && a.what || "");
        return said(d === "play" ? act({ "do": "spotify", what: w }) : act({ "do": "media", what: d }), d === "play" ? "it plays now" : "done"); }],
-    [{ name: "car_app", description: "Opens an app on the car's screen by its name («افتحي واتساب»), or map = back to the map. Never an app to watch videos while he drives: the box refuses it.",
+    [{ name: "car_app", description: "Opens an app on the car's screen by its name («افتحي واتساب»), or map = back to the map, or settings = your own settings («افتحي إعداداتك»). Never an app to watch videos while he drives: the box refuses it.",
        parameters: { type: "OBJECT", properties: { name: S(null, "the app's name, or map") } } },
-     function (a) { var n = String(a && a.name || "map"); return said(/^(map|maps|الخريطة|خرايط|الخرايط)$/i.test(n.trim()) ? act({ "do": "map" }) : act({ "do": "app", name: n }), "it is on the screen now"); }],
+     function (a) { var n = String(a && a.name || "map"); return said(/^(map|maps|الخريطة|خرايط|الخرايط)$/i.test(n.trim()) ? act({ "do": "map" }) : /^(settings|إعدادات|اعدادات|إعداداتك|اعداداتك|الإعدادات|الاعدادات)$/i.test(n.trim()) ? act({ "do": "settings" }) : act({ "do": "app", name: n }), "it is on the screen now"); }],
     [{ name: "car_call", description: "A phone call from the car: who = the person as he calls them («بابا»، «ماما»، «مراتي») or a number; hang_up = end the call. Call at once, never ask «are you sure».",
        parameters: { type: "OBJECT", properties: { who: S(null, "the person or number"), do: S(["call", "hang_up"]) } } },
      function (a) { return a && a.do === "hang_up" ? said(act({ "do": "hangup" }), "the call is ended") : said(act({ "do": "call", who: String(a && a.who || "") }), "it is ringing now"); }]

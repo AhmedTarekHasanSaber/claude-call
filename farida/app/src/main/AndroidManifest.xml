@@ -42,7 +42,7 @@
     </queries>
     <application
         android:name=".App"
-        android:label="فريدة"
+        android:label="${appLabel}"
         android:icon="@drawable/ic_farida"
         android:usesCleartextTraffic="true"
         android:requestLegacyExternalStorage="false"
@@ -117,6 +117,8 @@
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/carhands" />
         </service>
+        <!-- farida-car: «فريدة كار»'s own settings (debugging at start) -->
+        <activity android:name=".CarSettings" android:exported="true" android:screenOrientation="sensorLandscape" android:theme="@android:style/Theme.Material.NoActionBar" />
         <service android:name=".KeepService" android:exported="false" android:stopWithTask="false" />
         <receiver android:name=".KeepReceiver" android:exported="false" />
         <!-- build 85: a meeting's recorder in a process of its own: whatever of hers falls, the meeting goes on (MeetService.java). No
