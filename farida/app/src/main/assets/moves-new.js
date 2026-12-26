@@ -72,4 +72,70 @@
         if (z > .9) { for (let j = 0; j < 6; j++) { const b = j * TAU / 6, d = r * (1 + (z - .9) * 8); ctx.beginPath(); ctx.moveTo(x + cos(b) * d, y + sin(b) * d); ctx.lineTo(x + cos(b) * d * 1.25, y + sin(b) * d * 1.25); k.line(k.rgb(c, 1 - (z - .9) * 10), u * .5); } continue; }
         k.oval(x, y, r); k.fill(k.rgb(c, .2)); k.line(k.rgb(c, .95), u * .5); k.arc(x, y, r * .68, PI * 1.05, PI * 1.5); k.line(k.rgb(C.white, .9), u * .5); }
     } });
+
+  // ---- build 117
+  // owl: at night on a branch, eyes wide; a rustle behind her: her head goes all the way round, slowly, and back with a whirl; a wink, and she fluffs up
+  const OW = "150,106,72", OW2 = "98,66,46", OWL = "232,204,164";
+  M.add("owl", "بومة", { dur: 6200,
+    start(o, k) { k.mood("curious", 1500); o.on(1650, () => k.mood("surprised", 500)); o.on(2100, () => k.pose({ h: 1.04, w: 1 }, 2050)); o.on(4200, () => { k.mood("dizzy", 520); }); o.on(4800, () => k.mood("wink", 700)); o.on(5400, () => k.mood("happy", 700)); },
+    draw(o, t, ms, k) {
+      const u = k.u, W0 = k.W, H = k.H, q = pop(t, .02, .1), night = span(t, 0, .08, .92, .985), turn = k.inOut(k.seg(t, .34, .56)) - k.back(k.seg(t, .6, .675)), hoot = k.bump(k.seg(t, .1, .19)) + k.bump(k.seg(t, .195, .285)), fl = span(t, .86, .88, .91, .93);
+      stay(t, .5, { y: -.06 - .012 * hoot, rot: turn * TAU, s: 1 + .03 * hoot }); const X = k.f.x, Y = H * .75;
+      if (night > 0) { ctx.save(); ctx.globalAlpha *= night; k.oval(W0 * .84, H * .2, u * 13); k.fill(k.ball(W0 * .83, H * .18, u * 14, "255,240,190")); k.oval(W0 * .865, H * .175, u * 11); k.fill(k.rgb("0,0,0", .28)); for (const [a, b, i] of [[.1, .16, 0], [.2, .42, 1], [.31, .1, 2], [.72, .1, 3], [.93, .48, 4]]) { k.oval(a * W0, b * H, u * (.8 + .4 * sin(ms / 300 + i * 2))); k.fill(k.rgb(C.white, .9)); }
+        ctx.beginPath(); ctx.moveTo(0, H * .93); ctx.quadraticCurveTo(W0 * .4, H * .87, W0 * .8, H * .91); ctx.quadraticCurveTo(W0 * .9, H * .92, W0, H * .88); ctx.lineCap = "round"; k.line(k.rgb("112,78,54"), u * 7); for (const [a, b, r] of [[.12, .885, -.5], [.24, .945, .7], [.88, .87, -.4]]) { k.oval(a * W0, b * H, u * 6, u * 2.8, r); k.fill(k.rgb("92,170,100")); } ctx.restore(); }
+      // her body doesn't turn with her head
+      k.at(X, Y, 0, [u * .56 * q, u * .56 * q * (1 + .02 * sin(ms / 380))], () => { for (const s of [-1, 1]) k.at(s * 44, -26, s * (-.12 - .7 * fl * Math.abs(sin(ms / 70))), [s, 1], () => { k.shape([[-6, -26], [14, -16], [20, 20], [6, 46], [-8, 26]]); k.fill(k.rgb(OW2)); });
+        k.shape([[-44, -36], [0, -52], [44, -36], [50, 8], [30, 42], [0, 50], [-30, 42], [-50, 8]]); k.fill(k.ball(-8, -12, 66, OW)); k.oval(0, 8, 30, 34); k.fill(k.rgb(OWL)); for (const [y, n] of [[-10, 3], [4, 4], [18, 3]]) for (let i = 0; i < n; i++) { k.arc((i - (n - 1) / 2) * 13, y, 5, .2, PI - .2); k.line(k.rgb(OW, .8), 2.4); }
+        for (const s of [-1, 1]) for (const i of [-1, 0, 1]) { k.oval(s * 17 + i * 6, 50, 3.4, 5.6); k.fill(k.rgb("255,176,70")); } });
+      me(() => k.at(0, 0, 0, q, () => {
+        for (const s of [-1, 1]) { k.shape([[s * 18, -36], [s * 46, -66], [s * 52, -18]]); k.fill(k.rgb(OW2)); }
+        k.oval(0, 2, 58, 48); k.fill(k.ball(-10, -8, 66, OW)); for (const s of [-1, 1]) { k.oval(s * 24, 0, 28, 31); k.fill(k.rgb(OWL)); cut(() => k.box(s * 24 - 19.5, -24, 39, 48, 15)); }
+        for (const s of [-1, 1]) { k.shape([[s * 3, -20], [s * 20, -36], [s * 46, -40], [s * 24, -27]]); k.fill(k.rgb(OW2)); }
+        k.shape([[-8, 20], [0, 15], [8, 20], [0, 36 + 5 * hoot]]); k.fill(k.down(15, 40, "255,206,110", "238,150,50"));
+      }));
+      if (hoot > .02) for (const s of [-1, 1]) for (const i of [0, 1, 2]) { k.arc(X + s * u * 34, k.f.y + u * 6, u * (6 + i * 5), s < 0 ? PI - .55 : -.55, s < 0 ? PI + .55 : .55); ctx.lineCap = "round"; k.line(k.rgb(C.gold, hoot * (1 - i * .25)), u * 1.3); }
+    } });
+
+  // giraffe: she comes up from below, up and up; a leaf hangs high: she stretches, one bite … chews with her mouth round and round; and comes all the way down to say hello
+  const GI = "255,206,110", GI2 = "190,112,54";
+  M.add("giraffe", "زرافة", { dur: 6400,
+    start(o, k) { k.mood("happy", 1100); o.on(1150, () => { k.mood("curious", 900); k.look(.2, -.9, 1100); }); o.on(2250, () => k.mood("excited", 500)); o.on(2800, () => k.pose({ happy: .55, h: .8 }, 1500)); o.on(4500, () => k.mood("surprised", 420)); o.on(4950, () => { k.mood("joy", 1000); k.bounce(); }); },
+    draw(o, t, ms, k) {
+      const u = k.u, W0 = k.W, H = k.H, q = k.seg(t, .02, .05), rise = k.inOut(k.seg(t, .06, .3)), reach = span(t, .3, .35, .39, .44), down = k.inOut(k.seg(t, .67, .76)), chew = span(t, .43, .46, .66, .69), bite = k.seg(t, .355, .365);
+      const y = k.lerp(k.lerp(.26, -.16, rise) - .012 * reach, .1, down); stay(t, .4, { x: .06 * reach * (1 - down), y, rot: .07 * sin(ms / 420) * (1 - reach) + .16 * reach - .1 * span(t, .77, .81, .87, .91), s: 1 + .32 * down }); const f = k.f, S0 = u * f.s, bx = W0 * .5, by = H * 1.04;
+      // the branch, high at the right
+      const b = pop(t, .08, .17, .8, .88); if (b > 0) k.at(W0, 0, 0, u, () => { const L = -64 * b; ctx.beginPath(); ctx.moveTo(4, 4); ctx.quadraticCurveTo(L * .5, 2, L, 13); ctx.lineCap = "round"; k.line(k.rgb("122,84,54"), 4); for (const [x, r] of [[.3, -.5], [.52, .6], [.72, -.3], [.88, .7]]) { k.oval(L * x, 7 + 4 * x + 3 * sin(ms / 500 + x * 9), 7, 3.4, r); k.fill(k.rgb("92,184,104")); } });
+      if (vis > 0) { const nx = f.x, ny = f.y + 34 * S0, mx = k.lerp(bx, nx, .35), w = u * 13 * k.lerp(1, 1.15, down); ctx.save(); ctx.globalAlpha *= vis; ctx.beginPath(); ctx.moveTo(bx - w * 1.5, by); ctx.quadraticCurveTo(mx - w * 1.1, (by + ny) / 2, nx - w * .75, ny); ctx.lineTo(nx + w * .75, ny); ctx.quadraticCurveTo(mx + w * 1.1, (by + ny) / 2, bx + w * 1.5, by); ctx.closePath(); k.fill(k.rgb(GI)); ctx.clip();
+        for (let i = 0; i < 9; i++) { const z = i / 8.5, yy = by - u * 4 - i * u * 9.5, xx = k.lerp(bx, nx, z) + (i % 2 ? 1 : -1) * w * .5; if (yy < ny) break; k.poly([0, 1, 2, 3, 4].map((j) => [xx + cos(j * TAU / 5 + i) * w * .55, yy + sin(j * TAU / 5 + i) * w * .42])); k.fill(k.rgb(GI2)); } ctx.restore(); }
+      me(() => k.at(0, 0, 0, q, () => {
+        for (const s of [-1, 1]) { k.at(s * 50, -18, s * (.3 + .1 * sin(ms / 300)), 1, () => { k.oval(s * 12, 0, 18, 9); k.fill(k.rgb(GI)); k.oval(s * 12, 1, 11, 5); k.fill(k.rgb("255,176,150")); }); ctx.beginPath(); ctx.moveTo(s * 17, -36); ctx.lineTo(s * 20, -60); k.line(k.rgb(GI), 6); k.oval(s * 20, -63, 6.4); k.fill(k.rgb(GI2)); }
+        k.shape([[-50, -6], [-38, -42], [0, -50], [38, -42], [50, -6], [42, 30], [30, 58], [0, 66], [-30, 58], [-42, 30]]); k.fill(k.ball(-8, -10, 72, GI)); for (const [x, y0, r] of [[-30, -34, 7], [2, -41, 7], [31, -33, 6]]) { k.oval(x, y0, r, r * .7); k.fill(k.rgb(GI2)); } visor(44, 25);
+        const cx = 5 * sin(ms / 130) * chew, cy = 2.5 * cos(ms / 130) * chew; k.oval(cx * .5, 45 + cy * .5, 33, 20); k.fill(k.rgb("255,232,186")); for (const s of [-1, 1]) { k.oval(s * 11, 37, 3, 2.3, s * .4); k.fill(k.rgb(GI2)); }
+        if (reach > .5 && !bite) { k.oval(0, 52, 8, 6); k.fill(k.rgb("150,60,50")); } else { k.curve(-14 + cx, 50 + cy, cx, 50 + cy + 8 * (1 - chew) + 2, 14 + cx, 50 + cy); k.line(k.rgb(GI2), 3); }
+        if (bite && t < .62) { const z = k.seg(t, .44, .62); k.at(16 + cx, 52 + cy, .5 + .3 * sin(ms / 130), 1 - z, () => { k.oval(9, 0, 12, 5.4); k.fill(k.rgb("92,184,104")); k.curve(0, 0, 9, 0, 18, 0); k.line(k.rgb("56,136,74"), 1.4); }); }
+        cheeks(43, 28, 6.5, .6);
+      }));
+    } });
+
+  // kangaroo: hop, hop, hop; she stops: something moves in her pocket. A little one looks out, waves, she is so happy, and in it goes as she hops once more
+  const KA = "214,146,98", KA2 = "158,96,62", KB = "250,218,182";
+  M.add("kangaroo", "كنغر", { dur: 6400,
+    start(o, k) { k.mood("excited", 2300); o.on(2500, () => { k.mood("curious", 700); k.look(0, 1, 800); }); o.on(3250, () => { k.mood("surprised", 500); k.look(0, 1, 500); }); o.on(3850, () => k.mood("love", 1300)); o.on(5250, () => { k.mood("joy", 800); }); },
+    draw(o, t, ms, k) {
+      const u = k.u, W0 = k.W, H = k.H, q = pop(t, .02, .08), n = k.seg(t, .06, .375) * 3, hop = n > 0 && n < 3 ? Math.abs(sin(n * PI)) : k.bump(k.seg(t, .835, .905)), go = k.lerp(-.3, 0, k.inOut(k.seg(t, .06, .375))), sq = n > 0 && n < 3 ? .1 * (1 - hop) : 0, peek = span(t, .47, .53, .8, .835), stir = span(t, .39, .41, .45, .47);
+      stay(t, .4, { x: go, y: -.12 - .1 * hop, rot: .1 * hop * (t < .4 ? 1 : 0) + .02 * sin(ms / 300) }); const f = k.f, S0 = u * f.s, x = f.x, gy = H * .97;
+      if (vis > 0) { ctx.save(); ctx.globalAlpha *= vis; k.oval(x, gy, u * (30 - 9 * hop), u * 2.4); k.fill(k.rgb("120,190,110", .5)); ctx.restore(); }
+      if (vis > 0) k.at(x, f.y + 40 * S0, 0, [S0 * q, S0 * q * (1 - sq)], () => {
+        k.curve(34, 62, 92, 92, 112, 46 + 10 * sin(ms / 260)); ctx.lineCap = "round"; k.line(k.rgb(KA2), 13); for (const s of [-1, 1]) { k.oval(s * 34, 92 - 6 * hop, 27, 9, s * .1); k.fill(k.rgb(KA2)); }
+        k.shape([[-26, -4], [26, -4], [44, 40], [40, 84], [0, 94], [-40, 84], [-44, 40]]); k.fill(k.ball(-8, 34, 66, KA)); k.oval(0, 50, 29, 37); k.fill(k.rgb(KB));
+        if (peek > 0) k.at(2 * sin(ms / 190), 60 - 27 * peek, .08 * sin(ms / 240), 1.2, () => { for (const s of [-1, 1]) { k.oval(s * 9, -19, 4.6, 11, s * .25); k.fill(k.rgb(KA)); k.oval(s * 9, -18, 2.2, 7, s * .25); k.fill(k.rgb("255,176,160")); } k.oval(0, 0, 15, 13); k.fill(k.ball(-3, -3, 18, KA)); const bl = Math.abs(sin(ms / 700)) > .06 ? 1 : .15; for (const s of [-1, 1]) { k.oval(s * 5.5, -1, 2.3, 3 * bl); k.fill(k.rgb("40,26,22")); } k.oval(0, 5, 2.4, 1.7); k.fill(k.rgb("70,40,34")); k.at(15, 8, -.5 + .5 * sin(ms / 95) * span(t, .55, .57, .72, .75), 1, () => { k.oval(4, -5, 3.4, 8, .3); k.fill(k.rgb(KA)); }); });
+        const j = 2.5 * sin(ms / 38) * stir; ctx.beginPath(); ctx.moveTo(-25 + j, 50); ctx.quadraticCurveTo(j, 57, 25 + j, 50); ctx.quadraticCurveTo(28, 84, 0, 85); ctx.quadraticCurveTo(-28, 84, -25 + j, 50); ctx.closePath(); k.fill(k.rgb(k.shade(KB, -.1))); k.curve(-25 + j, 50, j, 57, 25 + j, 50); k.line(k.rgb(KA2), 2.6);
+        for (const s of [-1, 1]) k.at(s * (28 + 8 * peek), 14 + 6 * peek, s * (.5 + .3 * hop - .9 * peek), 1, () => { k.oval(0, 13, 6.4, 16, s * .3); k.fill(k.rgb(KA2)); });
+      });
+      me(() => k.at(0, -9 * peek, 0, q, () => {
+        for (const s of [-1, 1]) k.at(s * 26, -36, s * (.16 + .2 * hop + .06 * sin(ms / 210)), 1, () => { k.oval(0, -26, 12, 30); k.fill(k.rgb(KA)); k.oval(0, -24, 6, 21); k.fill(k.rgb("255,176,160")); });
+        k.shape([[-51, -4], [-38, -40], [0, -48], [38, -40], [51, -4], [42, 32], [24, 55], [0, 61], [-24, 55], [-42, 32]]); k.fill(k.ball(-8, -8, 70, KA)); visor(44, 25);
+        k.oval(0, 42, 23, 16); k.fill(k.rgb(KB)); k.oval(0, 34, 7, 4.6); k.fill(k.rgb("70,40,34")); k.curve(-11, 45, 0, 45 + 8 + 3 * hop, 11, 45); k.line(k.rgb(KA2), 2.8); cheeks(42, 28, 6.5, .6);
+      }));
+    } });
 })(typeof window === "undefined" ? globalThis : window);

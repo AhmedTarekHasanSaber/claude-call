@@ -60,6 +60,9 @@
   duck: 200-2500 stream .25; 850 duck .95; 1390 duck .85 1.1; 2100 chick .35 1.2; 3135 splash .35 1.6; 3400 duck .8; 3465 splash .35 1.8; 4070 duck .9 1.1
   turtle: 300 bloop .5 .8; 1000 creak .25 .8; 2050 bonk .5; 2110 swipe .6; 2700 tick .3; 3300 tick .3; 3900 bloop .5 1.1; 4700 giggle .5; 5000 boingup .4
   penguin: 250 snowstep .5; 560 snowstep .5 1.1; 870 snowstep .5; 1180 snowstep .5 1.1; 1490 snowstep .5; 1800 snowstep .5 1.1; 1500 penguin .7; 2480 slidedown .55; 2650-3900 skate .5; 3950 boing .5; 4300 penguin .8 1.1; 4700 flutter .5; 5100 tada .4
+  owl: 200-5700 crickets .3; 640 owl .9; 1600-2100 leaves .5; 2120-3400 creak .4 .8; 3730 whoosh .7; 4200 wobble .5; 4830 ding .4 1.3; 5350 flutter .6
+  giraffe: 380-1850 slideup .5 .7; 1100-1700 leaves .4; 2150-2600 leaves .6; 2310 snap .5; 2800-4200 chew .7; 4320 slidedown .5; 4560 boing .5; 4980 giggle .5
+  kangaroo: 640 boing .7; 1310 boing .7 1.1; 1980 boing .7 1.2; 2510 rustle .5; 3040 pop .7; 3300 squeak .5 1.4; 3900 aww .6; 5050 zip .4; 5350 boing .8 1.1; 5790 thud .4
   dragon: 350 roar .5 1.5; 1250 sniff .6 .8; 1850 poof .6; 2350 aww .4; 3000 sniff .7 .7; 3700-5900 bubbles .7; 3750 blow .5; 4500 pop .3 1.4; 5100 pop .3 1.6; 5250 giggle .5; 5700 pop .3 1.5
   sheep: 120 poof .35; 450 sheep .95; 1107 jingle .25 1.2; 1300-2650 chew .5; 2700 slurp .5 1.7; 3150 swish .35; 3640 pop .6; 3990 sheep .85 1.15; 3990 ding .25 1.6
   // food, bath, weather (moves-food.js)

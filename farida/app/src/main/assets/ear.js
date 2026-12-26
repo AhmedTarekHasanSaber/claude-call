@@ -127,8 +127,8 @@
     btn.classList.toggle("on", !!on); if (stood && small !== btn.classList.contains("min")) left = { r: stood, at: Date.now() }; if (!on) left = null;
   }
   /** a touch on her face while her mic is closed: the crossed ear shakes its «no» */
-  let left = null, finger = null; D.addEventListener("pointerdown", (e) => { finger = { x: e.clientX, y: e.clientY, at: Date.now(), up: 0 }; }, { capture: true, passive: true });
-  D.addEventListener("pointerup", (e) => { if (finger && Math.hypot(e.clientX - finger.x, e.clientY - finger.y) < 25) finger.up = Date.now(); }, { capture: true, passive: true });
+  let left = null, finger = null; if (D && D.addEventListener) D.addEventListener("pointerdown", (e) => { finger = { x: e.clientX, y: e.clientY, at: Date.now(), up: 0 }; }, { capture: true, passive: true });
+  if (D && D.addEventListener) D.addEventListener("pointerup", (e) => { if (finger && Math.hypot(e.clientX - finger.x, e.clientY - finger.y) < 25) finger.up = Date.now(); }, { capture: true, passive: true });
   /** build 114: the button went from under his finger (a line of hers came or went, and it is small or big by that): the touch was meant for it. A short, still one only: a stroke or a hand on her glass never opens it */
   const meant = () => { const r = left && finger && finger.up && finger.up - finger.at < 500 && finger.at - left.at < 1500 && finger.at >= left.at - 100 && Date.now() - finger.at < 2000 && left.r; return !!r && finger.x >= r.left && finger.x <= r.right && finger.y >= r.top && finger.y <= r.bottom; };
   function nudge() { look(); if (shut() && meant() && W.Talk && W.Talk.micMute) { left = null; W.Talk.micMute(false, false, "her ear"); return; } if (!box || S.last !== "shut") return; box.classList.remove("jump"); void box.offsetWidth; box.classList.add("jump"); }
