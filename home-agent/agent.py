@@ -16,6 +16,7 @@ import farida_name   # Dec 22: her own model for «فريدة», trained on his 
 import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
 import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
 import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
+import farida_map   # Dec 26: the house's own map of Egypt and his pin, for «بابا وصل البيت» (farida-tablet)
 import farida_car   # Dec 26: her app in his car, a second device with a key and a role of its own (asked for by farida-car)
 import farida_bday   # Dec 26: the birthdays of the people she knows: who is how old, whose day is near (farida-tablet)
 import farida_faces_lab   # Dec 26: how near a stranger comes to the people she knows, in numbers (farida-tablet)
@@ -1067,6 +1068,15 @@ def serve_clips(outside=False):
                 no = _farida_gate("/farida/board", ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
                 snd = farida_say.sound(bs.group(1)); return self._send(200, snd, "audio/ogg") if snd else self._send(404, {"error": "not ready"})
+            if p == "/farida/carplace.json":   # Dec 26: his last arrival for her map with his pin (the paired tablet; the car is refused by its own list)
+                no = _farida_gate("/farida/carplace.json", ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                a = farida_car.arrive(); return self._send(200, dict(a, pin=os.path.exists(farida_map.PIN)) if a else {})
+            if p in ("/farida/carmap.json", "/farida/carpin.jpg"):   # the lines of the map round it, and his picture
+                no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                if p.endswith("jpg"): b = farida_map.pin_jpg(); return self._send(200, b, "image/jpeg") if b else self._send(404, {"error": "no picture"})
+                a = farida_car.arrive(); return self._send(200, (a and farida_map.view(a["lat"], a["lon"])) or {})
             cmm = re.fullmatch(r"/farida/carmsg/([0-9a-f]{12})", p)
             if cmm:   # Dec 26: his voice from the car, for the paired tablet to play (the car itself is refused by its own list)
                 no = _farida_gate("/farida/carmsg/", ip, self.headers.get("X-Farida-Key", ""))
@@ -9466,7 +9476,7 @@ FARIDA_TUNE = {"idle_s": (8, 60, 15), "minutes": (30, 240, 90), "barge": ("soft"
                "sky": True, "spot": True, "greet": True, "listen": True,   # 24.28: Whisper on her tablet writes down what's said around her
                "nudge": True, "touch": True, "dance": True, "mirror": True, "sounds": ("off", "soft", "normal", "loud"),   # sounds (Dec 24): her sound effects with her moves and the drawings that live
                "namem": False}   # Dec 22: wake on her own name model (his switch, off until its shadow numbers are good)   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
-FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game", "selftest", "mic_on", "mic_off", "app", "meet_on", "meet_off", "play")   # play = his voice from the car, by its id (build 133); cycle 28: game = hide | count | rps on her screen
+FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game", "selftest", "mic_on", "mic_off", "app", "meet_on", "meet_off", "play", "map")   # play = his voice from the car, by its id (build 133); cycle 28: game = hide | count | rps on her screen
 _fact = {"q": collections.deque(maxlen=20), "id": int(time.time()), "done": 0, "lock": threading.Lock()}   # (numbers go on from the clock: she keeps the last one she did, and from 0 the first orders after a NAS restart were skipped)
 
 def _tune_clean(t, base=None):
@@ -9512,7 +9522,8 @@ FARIDA_GAMES = ("spot", "riddle", "hide", "gone", "shadow", "odd", "count", "cry
 
 def farida_car_msg_out(it):
     """a message from his car → the house: her tablet says it (and plays his voice once it can: act «play»); the TV is the tvs thread's (tv_note)"""
-    try: farida_act("say", it["say"])
+    # (he arrived: the tablet's «map» says the line itself with its picture, and only where it is at home)
+    try: farida_act("map", it["id"]) if it["kind"] == "arrive" else farida_act("say", it["say"])
     except Exception as e: diag("farida car msg: the tablet's line failed: " + str(e)[:80])
     if it.get("audio") and "play" in FARIDA_ACTS:
         try: farida_act("play", it["id"])
@@ -9539,6 +9550,9 @@ def farida_act(cmd, arg=None):
     elif cmd == "game":
         a = str(arg or "")
         if a not in FARIDA_GAMES: raise ValueError("game: one of " + ", ".join(FARIDA_GAMES))   # (the tablet takes «count» as its fingers game, as his phone's button means it)
+    elif cmd == "map":
+        a = str(arg or "")
+        if not a or farida_car.arrive().get("id") != a: raise ValueError("map: his last arrival")
     elif cmd == "play":
         a = str(arg or "")
         if not farida_car.msg_audio(a): raise ValueError("play: a voice the house still has")
@@ -11354,6 +11368,8 @@ def farida_cmd(what):
         except (OSError, ValueError, AttributeError): ok = False
         return farida_car.arm() if ok else "no tablet is paired yet: the first new Farida would be taken for the tablet; let the tablet ask first"
     if what == "place" or what.startswith("place "): return farida_car.place(what[6:])
+    if what in ("map", "map get"): return farida_map.get() if what == "map get" else farida_map.state()
+    if what == "pin" or what.startswith("pin "): return farida_map.pin(what[4:])
     if what in ("car", "car forget"): return farida_car.forget() if what == "car forget" else farida_car.view()
     if what == "faces": return farida_faces_lab.report(_farida_people())   # Dec 26: numbers only
     if what == "birthdays": return farida_bday.counts()   # Dec 26: counts only

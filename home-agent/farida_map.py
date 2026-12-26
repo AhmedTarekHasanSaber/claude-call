@@ -1,0 +1,225 @@
+"""The house's own map of Egypt, for «بابا وصل البيت» on her tablet and the TV (he said Dec 26: «لما اوصل لاي مكان يتفتح خريطه علي ال TV و ال Tablet فيها Pin بصورتي»; «شغّل خريطة الوصول»).
+· One zoom (14: every street and its name) of the whole country is taken ONCE from Protomaps' free daily build of OpenStreetMap (ODbL: «© OpenStreetMap» stays on the picture) into
+  /data/farida_map.bin (≈ 90 MB, one write, `house farida map get`). After that nobody outside is asked for a map, so nobody outside learns where he is.
+· Nothing of it is kept in memory: the index is a file of sorted 16-byte rows, looked up in place. A view = a few tiles read, drawn by the page itself from the lines this gives.
+· His picture for the pin: /data/farida_owner_pin.jpg (600), made once from the file he chose. No place, no path and no picture in a log or in git."""
+import gzip, json, math, os, re, shlex, struct, subprocess, threading, time, urllib.request
+import http.client
+
+BIN, IDX, PIN = "/data/farida_map.bin", "/data/farida_map.idx", "/data/farida_owner_pin.jpg"
+Z, BOX = 14, (21.9, 24.6, 31.8, 37.0)   # south, west, north, east: all of Egypt
+BUILDS, HOST = "https://build-metadata.protomaps.dev/builds.json", "build.protomaps.com"
+GAP, CHUNK = 64 * 1024, 4 << 20
+_lock, _get = threading.Lock(), {"on": False, "why": "", "mb": 0.0}
+_one = {"k": None, "v": None}
+
+def _varints(b):
+    out, r, s = [], 0, 0
+    for c in b:
+        r |= (c & 127) << s; s += 7
+        if c < 128: out.append(r); r = s = 0
+    return out
+
+def tile_id(z, x, y):
+    acc, d, s = ((1 << (2 * z)) - 1) // 3, 0, (1 << z) >> 1
+    while s > 0:
+        rx, ry = int(bool(x & s)), int(bool(y & s)); d += s * s * ((3 * rx) ^ ry)
+        if ry == 0:
+            if rx: x, y = (1 << z) - 1 - x, (1 << z) - 1 - y
+            x, y = y, x
+        s >>= 1
+    return acc + d
+
+def at(lat, lon, z=Z):
+    """the place on the grid of tiles, with its fraction"""
+    n = 1 << z; return (lon + 180) / 360 * n, (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n
+
+def _dir(raw):
+    v = _varints(gzip.decompress(raw)); n = v[0]; ids, t = [], 0
+    for d in v[1:n + 1]: t += d; ids.append(t)
+    run, ln, off = v[n + 1:2 * n + 1], v[2 * n + 1:3 * n + 1], []
+    for i, o in enumerate(v[3 * n + 1:4 * n + 1]): off.append(off[-1] + ln[i - 1] if o == 0 and i else o - 1)
+    return [(ids[i], run[i], ln[i], off[i], ids[i + 1] if i + 1 < n else 1 << 62) for i in range(n)]
+
+def fetch(rng, box=BOX, z=Z, out=(BIN, IDX), say=lambda mb: None):
+    """rng(a, n) → bytes of the world's file; the tiles of `box` → out. → (tiles kept, MB)"""
+    h = rng(0, 127)
+    if h[:7] != b"PMTiles" or h[97] != 2 or h[98] != 2: raise ValueError("not the kind of map file expected")   # (its directories and its tiles are gzip)
+    f = struct.unpack("<8Q", h[8:72]); x0, y0 = (int(q) for q in at(box[2], box[1], z)); x1, y1 = (int(q) for q in at(box[0], box[3], z))
+    want = sorted(tile_id(z, x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)); import bisect
+    rows, todo = [], [(f[0], f[1])]
+    for _ in range(3):
+        more = []
+        for a, n in todo:
+            for i, run, ln, off, nx in _dir(rng(a, n)):
+                e = i + run if run else nx; j = bisect.bisect_left(want, i)
+                if j >= len(want) or want[j] >= e: continue
+                if run: rows.append((i, run, ln, off))
+                else: more.append((f[4] + off, ln))
+        todo = more
+        if not todo: break
+    if not rows: raise ValueError("no tiles of the box in it")
+    src = sorted({(o, l) for _, _, l, o in rows}); new, pos, parts = {}, 0, []
+    for o, l in src:
+        if parts and o - parts[-1][1] <= GAP and o + l - parts[-1][0] <= CHUNK: parts[-1][1] = max(parts[-1][1], o + l); parts[-1][2].append((o, l))
+        else: parts.append([o, o + l, [(o, l)]])
+    tmp = out[0] + ".tmp"
+    with open(tmp, "wb") as fh:
+        for a, b, l in parts:
+            d = rng(f[6] + a, b - a)
+            for o, n in l: new[o] = pos; fh.write(d[o - a:o - a + n]); pos += n
+            say(pos / 1e6)
+    rows.sort()
+    with open(out[1] + ".tmp", "wb") as fh:
+        for i, run, ln, o in rows: fh.write(struct.pack("<4I", i, run, ln, new[o]))
+    os.replace(tmp, out[0]); os.replace(out[1] + ".tmp", out[1])
+    return len(rows), pos / 1e6
+
+def _http():
+    with urllib.request.urlopen(urllib.request.Request(BUILDS, headers={"User-Agent": "home-map"}), timeout=30) as r: key = max(b["key"] for b in json.loads(r.read()) if re.fullmatch(r"\d{8}\.pmtiles", str(b.get("key"))))
+    def rng(a, n):
+        for k in range(5):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(f"https://{HOST}/{key}", headers={"User-Agent": "home-map", "Range": f"bytes={a}-{a + n - 1}"}), timeout=60) as r:
+                    if r.status != 206: raise ValueError("no ranges")
+                    d = r.read()
+                if len(d) == n: return d
+            except (OSError, http.client.HTTPException):
+                if k == 4: raise
+            time.sleep(2 * (k + 1))
+        raise ValueError("cut short")
+    return rng
+
+def have(): return os.path.exists(IDX) and os.path.exists(BIN)
+
+def get():
+    """`house farida map get`: once, in the background"""
+    with _lock:
+        if _get["on"]: return state()
+        _get.update(on=True, why="", mb=0.0)
+    def run():
+        try: n, mb = fetch(_http(), say=lambda mb: _get.update(mb=mb)); _get["why"] = f"ok: {n} tiles, {mb:.0f} MB"
+        except Exception as e: _get["why"] = "failed: " + type(e).__name__ + " " + str(e)[:80]
+        finally:
+            _get["on"] = False
+            for t in (BIN + ".tmp", IDX + ".tmp"):
+                try: os.remove(t)
+                except OSError: pass
+    threading.Thread(target=run, daemon=True, name="farida-map").start(); return "started: about 90 MB, once"
+
+def state():
+    return json.dumps({"map": have(), "mb": round(os.path.getsize(BIN) / 1e6) if have() else 0, "getting": _get["on"], "got_mb": round(_get["mb"]), "last": _get["why"], "pin": os.path.exists(PIN)})
+
+def _tile(x, y):
+    t = tile_id(Z, x, y)
+    try:
+        with open(IDX, "rb") as fh:
+            lo, hi = 0, os.path.getsize(IDX) // 16
+            while lo < hi:
+                m = (lo + hi) // 2; fh.seek(m * 16); i = struct.unpack("<I", fh.read(4))[0]
+                if i <= t: lo = m + 1
+                else: hi = m
+            if not lo: return b""
+            fh.seek((lo - 1) * 16); i, run, ln, off = struct.unpack("<4I", fh.read(16))
+        if not i <= t < i + run: return b""
+        with open(BIN, "rb") as fh: fh.seek(off); return gzip.decompress(fh.read(ln))
+    except (OSError, EOFError, struct.error): return b""
+
+def _fields(b):
+    p, n = 0, len(b)
+    def var():
+        nonlocal p
+        r = s = 0
+        while True:
+            c = b[p]; p += 1; r |= (c & 127) << s; s += 7
+            if c < 128: return r
+    while p < n:
+        k = var(); w = k & 7
+        if w == 0: yield k >> 3, var()
+        elif w == 2: q = var(); yield k >> 3, b[p:p + q]; p += q
+        else: q = 4 if w == 5 else 8; yield k >> 3, b[p:p + q]; p += q
+
+def _lines(g):
+    out, cur, x, y, i = [], [], 0, 0, 0
+    while i < len(g):
+        c, n = g[i] & 7, g[i] >> 3; i += 1
+        if c == 7: continue
+        for _ in range(n):
+            a, b = g[i], g[i + 1]; i += 2; x += (a >> 1) ^ -(a & 1); y += (b >> 1) ^ -(b & 1)
+            if c == 1: cur = [(x, y)]; out.append(cur)
+            else: cur.append((x, y))
+    return out
+
+GREEN = {"park", "garden", "grass", "grassland", "forest", "wood", "golf_course", "pitch", "farmland", "orchard", "meadow", "nature_reserve", "cemetery", "scrub", "playground", "village_green"}
+GREY = {"hospital", "university", "school", "college", "industrial", "commercial", "retail", "military", "aerodrome", "airfield", "railway", "kindergarten", "stadium", "zoo"}
+ROAD = {"highway": 4, "major_road": 3, "minor_road": 1}
+
+def view(lat, lon, w=1280, h=800, size=1100):
+    """what is drawn round a place, in the picture's own dots with the place in the middle: {areas: [[kind, ring, …]], roads: [[class, name, line]], names: [[text, x, y, kind]]}; None = no map (here)"""
+    k = (round(lat, 5), round(lon, 5), w, h, size)
+    if _one["k"] == k: return _one["v"]
+    if not have(): return None
+    cx, cy = at(lat, lon); areas, roads, names, got = [], [], [], 0; pad = 40
+    for ty in range(int(cy - h / 2 / size), int(cy + h / 2 / size) + 1):
+        for tx in range(int(cx - w / 2 / size), int(cx + w / 2 / size) + 1):
+            raw = _tile(tx, ty)
+            if not raw: continue
+            got += 1; ox, oy = w / 2 + (tx - cx) * size, h / 2 + (ty - cy) * size
+            for f, lay in _fields(raw):
+                if f != 3: continue
+                lname, keys, vals, feats, ext = "", [], [], [], 4096
+                for g, v in _fields(lay):
+                    if g == 1: lname = v.decode()
+                    elif g == 2: feats.append(v)
+                    elif g == 3: keys.append(v.decode())
+                    elif g == 4: vals.append(next(((x.decode() if a == 1 else x) for a, x in _fields(v)), None))
+                    elif g == 5: ext = v
+                if lname not in ("water", "landuse", "roads", "places", "pois", "earth"): continue
+                q = size / ext
+                for ft in feats:
+                    d = dict(_fields(ft)); tg = _varints(d.get(2, b"")); p = {keys[tg[i]]: vals[tg[i + 1]] for i in range(0, len(tg) - 1, 2)}; kind = p.get("kind")
+                    cls = "water" if lname == "water" else "land" if lname == "earth" else ("green" if kind in GREEN else "grey" if kind in GREY else None) if lname == "landuse" else None
+                    if lname == "landuse" and not cls or lname == "roads" and kind not in ROAD or d.get(3) == 1 and lname not in ("places", "pois"): continue
+                    ls = [[(round(ox + a * q, 1), round(oy + b * q, 1)) for a, b in l] for l in _lines(_varints(d.get(4, b"")))]
+                    ls = [l for l in ls if l and max(a for a, _ in l) > -pad and min(a for a, _ in l) < w + pad and max(b for _, b in l) > -pad and min(b for _, b in l) < h + pad]
+                    if not ls: continue
+                    nm = re.sub(r"\s+", " ", str(p.get("name:ar") or p.get("name") or "")).strip()[:40]
+                    flat = [[c for pt in l for c in pt] for l in ls]
+                    if d.get(3) == 3: areas.append([cls] + flat) if cls else None
+                    elif lname == "roads":
+                        c = ROAD[kind]; c = 2 if kind == "major_road" and p.get("kind_detail") in ("tertiary", "tertiary_link") else c
+                        roads += [[c, nm, l] for l in flat if len(l) > 3]
+                    elif d.get(3) == 1 and nm and (lname == "places" or kind in ("park", "hospital", "university", "school", "mall", "place_of_worship", "supermarket", "station", "stadium", "museum")):
+                        x, y = ls[0][0]
+                        if 0 < x < w and 0 < y < h: names.append([nm, x, y, "place" if lname == "places" else "poi"])
+    v = {"w": w, "h": h, "areas": areas, "roads": roads, "names": names[:60]} if got else None
+    _one.update(k=k, v=v); return v
+
+def pin(path="", box=360):
+    """`house farida pin <his file on the NAS>`: his picture for the pin, once; «off» takes it away. The answer never says the path"""
+    p = str(path or "").strip()
+    if p == "off":
+        try: os.remove(PIN)
+        except OSError: pass
+        return "the pin's picture is gone"
+    if not p: return "pin: " + ("kept" if os.path.exists(PIN) else "none")
+    if not re.fullmatch(r"/(?:volume\d/@?home|home)/[\w .@/\-]{1,180}\.(?:jpe?g|png)", p, re.I) or ".." in p: return "pin: only a picture in his own folder"
+    try: raw = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", "cat -- " + shlex.quote(p)], capture_output=True, timeout=60).stdout
+    except (OSError, subprocess.SubprocessError): return "pin: the NAS didn't answer"
+    if not 64 < len(raw) < 64 << 20: return "pin: no such picture there"
+    tmp = PIN + ".tmp"
+    try:
+        os.close(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
+        r = subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-vf", f"scale={box}:{box}:force_original_aspect_ratio=increase,crop={box}:{box}:(iw-{box})/2:(ih-{box})/4",
+                            "-map_metadata", "-1", "-frames:v", "1", "-q:v", "3", "-f", "image2", tmp], input=raw, capture_output=True, timeout=60)
+        if r.returncode or not os.path.getsize(tmp): return "pin: it can't be read as a picture"
+        os.chmod(tmp, 0o600); os.replace(tmp, PIN); return "pin: kept"
+    except (OSError, subprocess.SubprocessError): return "pin: not written"
+    finally:
+        try: os.remove(tmp)
+        except OSError: pass
+
+def pin_jpg():
+    try:
+        with open(PIN, "rb") as fh: return fh.read()
+    except OSError: return b""

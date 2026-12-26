@@ -1,0 +1,68 @@
+// Build 139 (he said Dec 26 «لما اوصل لاي مكان يتفتح خريطه علي ال TV و ال Tablet فيها Pin بصورتي و فريده تتكلم تقولهم … بابا فالبيت»; «شغّل خريطة الوصول»): the house's «map» brings the map
+// with his picture in the pin and the white card with her eyes on it, she says the line, and after its time her face is back and nothing of the place is left in the page. Not while
+// she sleeps, in a meeting, away from home, or for an old arrival; silent = the picture only; no map at the house yet = the pin and the card all the same.
+// Made-up places. Run: node farida/tests/arrive_ui.js («no errors»); SHOT=<dir> keeps the picture, MAP=<a view of farida_map.py> draws a real one
+const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
+const ASSETS = path.join(__dirname, '..', 'app', 'src', 'main', 'assets'), WEBAPP = path.join(__dirname, '..', '..', 'web', 'app'), SHOT = process.env.SHOT || require('os').tmpdir();
+const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', ogg: 'audio/ogg', wasm: 'application/wasm' };
+const BOARD = { name: 'Kid', ver: 1, week: 0, star: 1, x: 0, last: null, items: [{ id: 'a1', k: 'star', why: 'رتبت لعبها', at: 1 }] };
+const WEATHER = { weather: { now: { t: 17, kind: 'cloud', feels: 16 }, hours: Array.from({ length: 24 }, (_, i) => ({ h: String((i + 9) % 24).padStart(2, '0') + ':00', t: 15 + (i % 7), kind: ['clear', 'partly', 'cloudy', 'rain'][i % 4], pop: i % 5 ? 0 : 45 })), days: [] } };
+let fails = 0, n = 0; const check = (ok, w) => { n++; if (!ok) { fails++; console.log('FAIL ' + w); } };
+async function open(b, o) {
+  const x = Object.assign({ board: true, wx: true, apps: true, owner: true }, o), ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true }), page = await ctx.newPage(), errs = [], net = { stills: 0, board: BOARD };
+  page.on('pageerror', (e) => errs.push(e.message));
+  await page.route('https://farida.app/**', (route) => {
+    const p = decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\//, '') || 'index.html', json = (v) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(v) });
+    if (p === 'nas/farida/board.json') return x.board ? json(net.board) : route.fulfill({ status: 502, body: '' });
+    if (p === 'nas/farida/home.json' && x.wx) return json(WEATHER);
+    if (p === 'nas/farida/stills.json') return json({ cams: [{ n: 'Cam1', l: 'البوابة' }, { n: 'Cam2', l: 'الجنينة' }], every: 2 });
+    if (p.startsWith('nas/farida/still/')) { net.stills++; return route.fulfill({ status: 200, contentType: 'image/gif', body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64') }); }
+    if (p === 'nas/farida/carplace.json') { net.asks = (net.asks || 0) + 1; return json(net.a || {}); }
+    if (p === 'nas/farida/carmap.json') return json(net.m || {});
+    if (p === 'nas/farida/carpin.jpg') return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360"><rect width="360" height="360" fill="#9bb7d4"/><circle cx="180" cy="150" r="70" fill="#c79f7a"/></svg>' });
+    if (p.startsWith('nas/')) return route.fulfill({ status: 404, body: '' });
+    const base = p.startsWith('voice/') ? WEBAPP : ASSETS, f = path.join(base, p.replace(/^voice\//, ''));
+    if (!f.startsWith(base) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: '' });
+    route.fulfill({ status: 200, contentType: TYPES[p.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) });
+  });
+  await page.addInitScript((apps) => {
+    window.__tts = []; window.__nat = []; window.__up = ''; const list = apps ? [{ id: 'plex', name: 'Plex', state: 'on' }] : [];
+    window.FaridaNative = { version: () => 105, owner: () => true, brightness: () => {}, tts: (t) => { window.__tts.push(t); return true; }, tsState: () => '{"state":"Running"}', apps: () => JSON.stringify({ v: '7.0', apps: list, why: '' }), appsLook: () => {}, screenOn: () => true, log: () => {}, away: () => '', silent: () => {},
+      cams: () => { window.__nat.push('cams'); }, camsOn: () => { window.__nat.push('camsOn'); }, camsStay: () => { window.__nat.push('camsStay'); window.__up = 'stay'; }, camsClose: () => { window.__nat.push('close'); window.__up = ''; }, camsUp: () => window.__up, camsResult: () => '' };
+    // today's morning moment already ran (morning.js takes the stage at his first face of the day, whatever the hour; its day begins at 5)
+    try { const d = new Date(), x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getHours() < 5 ? 1 : 0), 12), k = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+      localStorage.setItem('morning', JSON.stringify({ said: k, card: k, talk: k })); } catch (e) {}
+    // made-up faces: a person = a seeded direction (faces_ui.js's way); at(u, c) = a look that scores c for the person whose face is u
+    window.faceOf = (seed) => { let s = seed * 7919 + 1; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647) - .5; const v = Array.from({ length: 128 }, r), k = Math.hypot(...v); return v.map((a) => a / k); };
+    window.unitV = (v) => { const k = Math.hypot(...v); return v.map((a) => a / k); };
+    window.at = (u, c) => { const w = window.faceOf(Math.floor(Math.random() * 1e6) + 5000), d = w.reduce((s, a, i) => s + a * u[i], 0), o = window.unitV(w.map((a, i) => a - d * u[i])); return window.unitV(u.map((a, i) => c * a + Math.sqrt(1 - c * c) * o[i])); };
+    window.HIM = window.faceOf(77); window.KID = window.faceOf(91);
+    window.sees = (u, c, bx) => Faces.inject(u ? [{ x: bx || 400, y: 120, w: 160, h: 190, score: .95, clear: true, emb: window.at(u, c) }] : []);
+  }, x.apps);
+  await page.goto('https://farida.app/index.html?noears&nofaces&day&nofx'); await page.waitForTimeout(x.wait || 5200);
+  await page.evaluate((owner) => { FaridaPlug.night = () => false;
+    if (owner) Faces.S.people.push({ id: 'own-1', name: 'يا كابتن', role: 'owner', emb: [HIM], seen_at: 1, met_at: 1, notes: [] });
+    Faces.S.people.push({ id: 'kid-1', name: 'مريم', role: 'family', emb: [KID], seen_at: 1, met_at: 1, notes: [] }); }, x.owner);
+  return { ctx, page, errs, net };
+}
+const until = async (page, f, ms, a) => { for (let i = 0; i < ms / 50; i++) { if (await page.evaluate(f, a)) return true; await page.waitForTimeout(50); } return false; };
+const MAP = process.env.MAP ? JSON.parse(fs.readFileSync(process.env.MAP, 'utf8')) : { w: 1280, h: 800, areas: [['green', [100, 100, 400, 100, 400, 260, 100, 260]], ['water', [1000, 0, 1280, 0, 1280, 300, 1100, 200]]],
+  roads: [[4, 'الطريق الدائري', [0, 420, 500, 400, 1280, 380]], [1, 'شارع الورد', [300, 0, 300, 560]], [2, 'شارع النخيل', [0, 300, 1280, 300]]], names: [['الحي', 800, 120, 'place'], ['حديقة', 250, 180, 'poi']] };
+(async () => {
+  const b = await chromium.launch(), { page, errs, net } = await open(b, { wait: 4500 });
+  const A = (x) => Object.assign({ lat: 30.5, lon: 31.5, place: 'home', name: '', say: 'بابا وصل البيت', t: Date.now() / 1000 - 65, id: 'abcdef012345', pin: true }, x);
+  const go = async (id) => { await page.evaluate((i) => { window.__said = []; window.__r = null; FaridaArrive.show(i, (t) => window.__said.push(t)).then((v) => { window.__r = [v, FaridaArrive.why]; }); }, id || 'abcdef012345'); await until(page, () => window.__r, 9000); await page.waitForTimeout(1200); return st(); };
+  const st = () => page.evaluate(() => { const e = document.getElementById('screen-arrive'), c = e.querySelector('canvas'), r = (q) => { const x = e.querySelector(q).getBoundingClientRect(); return [x.left, x.top, x.right, x.bottom]; }; return { r: window.__r, mode: FaridaUI.mode, said: window.__said, b: e.querySelector('b').textContent, s: e.querySelector('small').textContent, osm: e.querySelector('.osm').textContent, pic: e.querySelector('.pin i').style.backgroundImage, w: c.width, words: FaridaArrive.words, pin: r('.pin'), dot: r('.dot'), card: r('.acard'), eyes: r('.eyespot'), box: r('.box') }; });
+  net.a = A(); net.m = MAP; let z = await go();
+  check(z.r[0] && z.mode === 'arrive' && z.b === 'بابا وصل البيت' && z.s === 'من دقيقة' && z.said.join() === 'بابا وصل البيت', 'the map, the card and the line: ' + JSON.stringify(z));
+  check(/carpin/.test(z.pic) && Math.abs(z.pin[3] - (z.dot[1] + z.dot[3]) / 2) < 3 && Math.abs((z.pin[0] + z.pin[2]) / 2 - 640) < 2, 'his picture, its point on the place: ' + [z.pin, z.dot]);
+  check(z.osm === '© OpenStreetMap' && z.words >= 2, 'whose map it is, and the names on it: ' + z.osm + z.words); check(z.eyes[0] >= z.box[0] && z.eyes[2] <= z.box[2] && z.eyes[1] >= z.box[1] && z.eyes[3] <= z.box[3] && z.pin[3] < z.card[1] && z.card[2] - z.card[0] > 1100, 'her eyes in their box on the card: ' + [z.eyes, z.box]);
+  if (SHOT) { await page.waitForTimeout(600); await page.screenshot({ path: path.join(SHOT, 'arrive.png') }); }
+  await page.evaluate(() => FaridaUI.show('face')); await page.waitForTimeout(2600); z = await st(); check(z.mode === 'face' && !z.b && !z.pic && z.w === 1 && !(await page.evaluate(() => JSON.stringify(localStorage).includes('30.5'))), 'gone: nothing of the place is left: ' + JSON.stringify([z.mode, z.b, z.pic, z.w]));
+  net.a = A({ place: 'shop', say: 'بابا بيشتري الطلبات', pin: false }); net.m = {}; z = await go(); check(z.r[0] && z.mode === 'arrive' && z.b === 'بابا بيشتري الطلبات' && !z.pic && !z.osm, 'no map and no picture yet: ' + JSON.stringify(z.r)); await page.evaluate(() => FaridaUI.show('face')); await page.waitForTimeout(1200);
+  net.a = A({ t: Date.now() / 1000 - 3000 }); z = await go(); check(!z.r[0] && z.mode === 'face', 'an old arrival: ' + z.r); net.a = A(); z = await go('ffffffffffff'); check(!z.r[0], 'another one: ' + z.r);
+  await page.evaluate(() => { window.__o = Office.place; Office.place = () => 'away'; }); z = await go(); check(!z.r[0] && z.r[1] === 'away' && z.mode === 'face', 'the tablet is with him: ' + z.r); await page.evaluate(() => { Office.place = window.__o; });
+  await page.evaluate(() => { Talk.S.asleep = true; }); z = await go(); check(!z.r[0] && z.r[1] === 'asleep' && !z.said.length, 'asleep she stays asleep: ' + z.r); await page.evaluate(() => { Talk.S.asleep = false; });
+  await page.evaluate(() => Shush.on('test')); z = await go(); check(z.r[0] && z.mode === 'arrive' && !z.said.length, 'silent: the picture only: ' + JSON.stringify([z.r, z.said])); await page.evaluate(() => { Shush.off('test'); FaridaUI.show('face'); }); await page.waitForTimeout(1000);
+  check(!errs.length, errs.slice(0, 3).join(' | ')); await b.close(); console.log(fails ? fails + ' of ' + n + ' failed' : 'no errors (' + n + ' checks)'); process.exit(fails ? 1 : 0);
+})();

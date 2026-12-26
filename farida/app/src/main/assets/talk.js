@@ -353,7 +353,7 @@
     if (cmd === "meet_off") return !!M && (!M.on || M.stop("phone"));
     if (Sc && Sc.meet && !/^(?:silent_on|mic_on|mic_off)$/.test(cmd)) return false;   // … and nothing else of his phone's that lights, shows or sounds is done in one
     // build 84: another app is in front: what needs her face brings her back first (her silence and her sleep don't)
-    if (Sc && Sc.away && Ap && /^(?:app|show|wake|say|game|photo)$/.test(cmd)) { if (Sc.off) return false; return cmd === "app" && arg === Sc.away ? true : Ap.back(() => { if (!(cmd === "show" && arg === "face")) doAct(cmd, arg); }); }
+    if (Sc && Sc.away && Ap && /^(?:app|show|wake|say|game|photo|map)$/.test(cmd)) { if (Sc.off) return false; return cmd === "app" && arg === Sc.away ? true : Ap.back(() => { if (!(cmd === "show" && arg === "face")) doAct(cmd, arg); }); }
     if (cmd === "app") { if (!Ap || window.FaridaAsleep) return false; if (S.asleep) { try { if (window.Lamp && Lamp.enabled && Lamp.dark) Lamp.wake(); } catch (e) {} wakeUp("phone"); } return Ap.open(arg, "phone") === "ok"; }
     if (cmd === "selftest") return !!(window.SelfTest && SelfTest.run());
     if (cmd === "silent_on") return !!(Sh && (Sh.silent || (Sh.on("phone"), true)));
@@ -370,6 +370,7 @@
       const ok = wakeUp("phone"); try { Face.set("happy", 1500); } catch (e) {} return ok || !S.asleep;
     }
     if (cmd === "play") return hisVoice(arg);
+    if (cmd === "map") { const Ar = window.FaridaArrive; if (!Ar || Ar.not()) return false; Ar.show(arg, (t) => doAct("say", t)).then((ok) => { if (!ok) log("the arrival map: " + Ar.why); }).catch((e) => log("the arrival map: " + e.message)); return true; }   // build 139
     if (cmd === "say") {
       const t = arg.replace(/[\u0000-\u001f«»]/g, " ").trim().slice(0, 200);
       if (!t) return false;

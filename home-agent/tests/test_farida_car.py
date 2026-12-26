@@ -74,6 +74,23 @@ class FaridaCar(unittest.TestCase):
         self.assertEqual(self.ask("/farida/carmsg", obj={"kind": "voice", "audio": "!!"})[0], 400)
 
     @mock.patch.object(agent.farida_car, "CAM_ASK", True)   # (held till he says so; the code is ready)
+    def test_he_arrives_and_the_house_says_it_with_his_place_for_the_map(self):   # Dec 26: «بابا فالبيت … بابا فالشغل»
+        self.let_in(); acts = []
+        with mock.patch.object(agent, "farida_act", side_effect=lambda c, a=None: acts.append((c, a))):
+            for o in ({"kind": "arrive", "place": "home", "lat": 30.1, "lon": 31.2}, {"kind": "arrive", "place": "work", "lat": 30.2, "lon": 31.3},
+                      {"kind": "arrive", "place": "other", "name": "كارفور", "lat": 30.3, "lon": 31.4}):
+                self.assertEqual(self.ask("/farida/carmsg", obj=o)[0], 200)
+            self.assertEqual(self.ask("/farida/carmsg", obj={"kind": "arrive", "lat": "x"})[0], 400)
+        self.assertEqual([c for c, _ in acts], ["map"] * 3); self.assertEqual(acts[-1][1], agent.farida_car.arrive()["id"])   # (build 139: her map says the line itself)
+        says = [m["say"] for m in list(agent.farida_car.MSGS)[-3:]]
+        self.assertEqual(says, ["بابا وصل البيت", "بابا وصل الشغل", "بابا في كارفور"])
+        a = agent.farida_car.arrive(); self.assertEqual((a["lat"], a["place"], a["name"]), (30.3, "other", "كارفور"))
+        self.assertEqual(self.ask("/farida/carplace.json")[0], 403)   # (the tablet's: the car itself is refused)
+        for p in ("carmap.json", "carpin.jpg"): self.assertEqual(self.ask("/farida/" + p)[0], 403)
+        with mock.patch.object(agent, "farida_act"): self.ask("/farida/carmsg", obj={"kind": "arrive", "place": "shop", "lat": 30.4, "lon": 31.4})
+        self.assertEqual(agent.farida_car.arrive()["say"], "بابا بيشتري الطلبات"); self.assertRaises(ValueError, agent.farida_act, "map", "0" * 12)
+        self.assertEqual(agent.farida_car.arrive(now=time.time() + 7 * 3600), {})
+
     def test_a_question_about_the_cameras_is_answered_a_picture_never(self):   # Dec 26: «تعرف لي مين بيأكسس الكاميرات»
         for t in ("مين دخل على الكاميرات النهارده", "إيه اللي حصل في كاميرا الباب", "مين بيشوف الكاميرات دلوقتي"): self.assertIsNone(agent.farida_car.allow("/farida/cmd", {"text": t, "sure": True}), t)
         for t in ("وريني الكاميرات", "افتحي الكاميرا", "ابعتيلي صورة من الكاميرا", "شغلي اللايف"): self.assertEqual(agent.farida_car.allow("/farida/cmd", {"text": t, "sure": True})[0], 403, t)
