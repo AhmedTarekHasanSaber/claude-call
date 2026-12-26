@@ -3345,6 +3345,16 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   reaches the car only over Android Auto / CarPlay, no HDMI), so she runs on the box itself, like on the tablet.
 - What he wants (Dec 26): talk and answers by voice; the house's things (its tools, and who is at the door / a problem
   at home); her face and eyes on the car's screen, calm. «و حجات تانيه اضيفها بعدين». The box has its own SIM.
+- His full ask (Dec 26, «عايزها تبقي ال car companion بتاعي اللي بيفهمني حتي من غير ماتكلم»):
+  1. Full control of the box, to carry out his orders.
+  2. Longer spoken orders, carried out: «أنا مروّح» = Google Maps navigating home.
+  3. A channel to the house: talk with the people at home through the TV or the tablet.
+  4. His apps by voice (Spotify or others), his songs, then back to the map by itself, so he never fiddles while driving.
+  5. Calls by voice: «كلّمي <someone>» for his family (the names and numbers live on the box / NAS only, never git).
+  6. Later: the dash cam, his picture to the house on the tablet / TV.
+  7. Where he is, to the house by itself on the TV and the tablet: a map with his last place and «بابا وصل هنا الساعة
+     كذا»; when he leaves work, when he gets near home.
+  8. She understands him even without words: she acts on what she sees happening (leaving, coming near), not only on orders.
 - Safety first while driving: voice first, nothing that needs his eyes or hands (no games, no photo album, no cameras
   moving on the screen while the car moves), big and calm on the screen.
 - adb on the box (Dec 26): the Dynabook is paired over Wireless debugging (scrcpy 5.1 there, `winget`); the box's own
