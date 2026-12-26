@@ -206,7 +206,7 @@
       if (i && (s >= 0) !== (prev >= 0)) zc++; prev = s;
     }
     const n = Ears.n; if (tst) rawPw[n % RING] = sq / FRAME;
-    ring[n % RING] = pcm; Ears.n = n + 1;
+    ring[n % RING] = pcm; Ears.n = n + 1; if (!tst) Zero.frame(sq);
     const rms = Math.sqrt(sq / FRAME), db = 20 * Math.log10(Math.max(rms, 1e-5)), zcr = zc / FRAME;
     const boost = +Ears.boost || 0, zok = zcr >= .02 && zcr <= .35;
     Ears.level = rms; Ears.db = db; postLv[n % RING] = db;
@@ -290,12 +290,38 @@
     ctx = null; curStream = null; Ears.port = null; Ears.speaking = false; Ears.state = "rest";
   }
   setInterval(() => { if (ctx && ctx.state === "suspended") { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } }, 5000);
+  // ---- build 133, his car (Dec 26: after a restart of the box the microphone was «on» and gave nothing but zeros for minutes: her name was never even there to hear). A real microphone is never
+  //      exactly zero for 10 s. Android itself silences her (an app behind another whose service began in the dark): she comes in front for a moment, which gives it back (micFront), and the mic isn't
+  //      touched. A phone call, or another app that records: theirs, left alone. Else it is opened again another way each time (without the echo's filter: another source of Android's; then each
+  //      input of the box), six times, then once in ten minutes. What Android says goes home (`mic`). The tablet: never
+  const Zero = { k: 0, n: 0, ok: 0, tries: 0, at: 0, devs: [], told: false, why: "",
+    car: () => !!(window.FaridaCar && FaridaCar.on),
+    frame(sq) {
+      if (sq > 1e-9) { if (Zero.told && ++Zero.ok > 25) { Zero.told = false; Zero.tries = 0; say("the mic gives sound again, way " + Zero.k); } Zero.n = 0; return; }
+      Zero.n++;
+    },
+    free: () => Zero.car() && Ears.state === "on" && !resting && !Ears.muted && !window.FaridaAsleep && !(window.Talk && Talk.S && Talk.S.state !== "idle"),
+    async look() {
+      if (Zero.n < 500 || !Zero.free()) return; const t = Date.now(); if (t - Zero.at < (Zero.tries < 6 ? 10000 : 600000)) return;
+      Zero.at = t; const m = native(); if (/^m2\b/.test(m) || ((m.match(/ rec/g) || []).length > 1 && !/\/s1/.test(m))) { Zero.why = "theirs"; return; }
+      Zero.tries++; Zero.told = true; Zero.ok = 0; if (Zero.tries <= 6 || Zero.tries % 6 === 0) say("the mic gives only zeros, way " + Zero.k + ", try " + Zero.tries + ": " + m);
+      if (Zero.tries === 3) { try { FaridaCarControls.tip("المايك مش بيوصّلي أي صوت، بحاول أفتحه تاني"); } catch (e) {} }
+      if (/ behind/.test(m) && /\/s1/.test(m)) { Zero.why = "silenced"; try { FaridaNative.micFront(); } catch (e) {} Zero.n = 0; return; }
+      let l = []; try { l = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput" && d.deviceId && !/^(?:default|communications)$/.test(d.deviceId)).map((d) => d.deviceId).slice(0, 6); } catch (e) {}
+      if (Zero.n < 500 || !Zero.free()) return;   // (a talk, a rest or his tap came meanwhile)
+      Zero.devs = l; Zero.why = "again"; Zero.n = 0; Zero.k = (Zero.k + 1) % (2 + l.length * 2); shut(); Ears.state = "off"; setTimeout(start, 400);
+    } };
+  Ears.zero = Zero;
+  const say = (m) => { try { window.FaridaDiag && FaridaDiag.add("ears", m); } catch (e) {} };
+  const native = () => { try { return String(window.FaridaNative && FaridaNative.micNow ? FaridaNative.micNow() : "-").slice(0, 160); } catch (e) { return "err"; } };
+  const how = (k) => { const on = k % 2 === 0, d = k > 1 ? Zero.devs[(k >> 1) - 1] : ""; const o = { echoCancellation: on, noiseSuppression: on, autoGainControl: on, channelCount: 1 }; if (d) o.deviceId = d; return o; };
+  setInterval(() => { Zero.look(); }, 2000);
   async function start() {
     if (resting || Ears.state === "on" || Ears.state === "starting") return;
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { Ears.state = "no (not on this page)"; return; }
     Ears.state = "starting";
     try {
-      const stream = curStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+      const stream = curStream = await navigator.mediaDevices.getUserMedia({ audio: how(Zero.k) });
       if (resting) return shut();
       const AC = window.AudioContext || window.webkitAudioContext;
       // Dec 20 (she didn't answer on the real tablet; old WebViews): a 16 kHz context may be refused, or refuse the mic's

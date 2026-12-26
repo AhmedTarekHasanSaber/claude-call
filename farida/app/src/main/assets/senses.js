@@ -76,6 +76,7 @@
       if (resting) { stop(s); return; }
       sense.facing = facing(s);
       video.srcObject = s; await video.play(); sense.cam = "on";
+      const tr = s.getVideoTracks()[0]; if (tr) tr.addEventListener("ended", () => { if (video.srcObject === s && sense.cam === "on") { sense.cam = "no (ended)"; startCamera(); } });   // build 133: Android took it away: opened again
       if (!looking) looking = setInterval(look, 120);
     } catch (e) { if (!resting) { sense.cam = "no (" + (e.name || e) + ")"; againT = setTimeout(startCamera, Date.now() - sense.backAt < 20000 ? 2000 : 30000); } }
     finally { opening = false; if (resting) sense.cam = "rest"; else if (sense.cam === "rest") startCamera(); }
@@ -88,6 +89,17 @@
     else { sense.backAt = Date.now(); calmSince = performance.now(); if (!opening) { sense.cam = "off"; startCamera(); } }
   };
 
+  /** build 133 (Dec 26, 21:35: the screen came on after half an hour and her picture was black, so his face was nobody's): the camera is closed and opened again, once in 20 s at most */
+  sense.again = () => {
+    const t = Date.now(); if (sense.cam === "car" || resting || opening || t - (sense.againAt || 0) < 20000 || window.FaridaAsleep) return false; sense.againAt = t; sense.reopens = (sense.reopens || 0) + 1;
+    clearTimeout(againT); const s = video.srcObject; video.srcObject = null; if (s) stop(s); prev = null; sense.cam = "off"; startCamera(); return true;
+  };
+  // the same by itself: a picture quite black for 20 s in a room with light (the tablet's own sensor says so), once in ten minutes
+  let blackAt = 0, blackTry = 0;
+  setInterval(() => {
+    const t = Date.now(), R = window.Room; if (sense.cam !== "on" || document.hidden || window.FaridaAsleep || !(sense.lum >= 0 && sense.lum < 3) || t - (sense.rgbAt || 0) > 3000 || !(R && R.lux >= 5)) { blackAt = 0; return; }
+    if (!blackAt) blackAt = t; else if (t - blackAt > 20000 && t - blackTry > 600000) { blackTry = t; blackAt = 0; if (window.FaridaDiag && FaridaDiag.add) FaridaDiag.add("camera", "black in a lit room: opened again"); sense.again(); }
+  }, 5000);
   function look() {
     if (video.readyState < 2 || window.FaridaAsleep) return;   // 22.5: asleep: no eyes
     wctx.drawImage(video, 0, 0, FW, FH); sense.frames++;

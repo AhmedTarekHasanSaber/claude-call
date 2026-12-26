@@ -29,6 +29,73 @@
      function (a) { return a && a.do === "hang_up" ? said(act({ "do": "hangup" }), "the call is ended") : said(act({ "do": "call", who: String(a && a.who || "") }), "it is ringing now"); }]
   ];
   var CC = function () { return W.FaridaCarControls; };
+  // ---- her eyes and finger on the car's screen (he said Dec 26 «هي اللي بتاخد الfull control على شاشة العربية»): read what the app in front
+  // shows, tap it, back / home / scroll. For what has no tool of its own; read first, then tap the words that are there.
+  // Build 133: held till he says yes to this thread himself (what the screen shows goes to Google with it): HANDS = true opens it, with carhands.xml and voice-tablet.js
+  var HANDS = false;
+  if (HANDS) TOOLS.push(
+    [{ name: "car_screen", description: "Read what the app in front on the car's screen shows now: its words, and [in brackets] what can be tapped. Use it before car_tap, when he asks for something on the screen that no other car tool does («دوسي على …»، «اختاري …»، «في الإشعار ده إيه»).",
+       parameters: { type: "OBJECT", properties: {} } },
+     function () { var r = act({ "do": "screen" }); return r.ok ? { result: "app in front: " + (r.top || "?") + "\nscreen: " + (r.screen || "(nothing readable)") } : said(r, ""); }],
+    [{ name: "car_tap", description: "Tap on the car's screen what shows these words (one of the [bracketed] ones car_screen read), as his finger would. Then say what happened in a few words.",
+       parameters: { type: "OBJECT", properties: { text: S(null, "the words on the button or item, as car_screen read them") } } },
+     function (a) { return said(act({ "do": "tap", text: String(a && a.text || "") }), "tapped"); }],
+    [{ name: "car_touch", description: "His finger's other moves on the car's screen: back (رجوع), home (الشاشة الرئيسية), down / up (scroll).",
+       parameters: { type: "OBJECT", properties: { do: S(["back", "home", "down", "up"]) } } },
+     function (a) { return said(act({ "do": "gesture", what: String(a && a.do || "back") }), "done"); }]
+  );
+  // ---- to the house from the car (he said Dec 26 «تبعت مكاني … على الشاشة وعلى التابلت»، «سجّلي رسالة … تتذاع على التابلت وعلى التلفزيون»):
+  // the house gets his words, his own voice, or how far he is from home and how long (never where he is).
+  function post(o) {
+    var P = W.FaridaNasPost; if (!P) return Promise.reject(new Error("no house"));
+    return P("farida/carmsg", o, 20000);
+  }
+  var tip = function (t) { var c = CC(); if (c && c.tip) c.tip(t); };
+  var REC = W.FaridaCarRec = { on: false };
+  REC.record = function (words) {   // his voice: from her line's end till he is quiet 2 s (30 s at most); her own listening is closed meanwhile
+    if (REC.on || !(navigator.mediaDevices && W.MediaRecorder)) return false;
+    REC.on = true;
+    setTimeout(function () {
+      try { if (W.Talk && Talk.close) Talk.close("his voice message"); } catch (e) {}
+      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (st) {
+        var mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
+        var mr = new MediaRecorder(st, { mimeType: mime, audioBitsPerSecond: 32000 }), parts = [], t0 = Date.now(), heard = 0, quiet = 0;
+        var ac = new (W.AudioContext || W.webkitAudioContext)(), an = ac.createAnalyser(), buf = new Uint8Array(512); ac.createMediaStreamSource(st).connect(an);
+        mr.ondataavailable = function (e) { if (e.data && e.data.size) parts.push(e.data); };
+        mr.onstop = function () {
+          clearInterval(iv); try { st.getTracks().forEach(function (k) { k.stop(); }); ac.close(); } catch (e) {}
+          var blob = new Blob(parts, { type: "audio/webm" }), secs = Math.round((Date.now() - t0) / 1000), fr = new FileReader();
+          if (!heard || blob.size < 2000) { REC.on = false; tip("ماسمعتش صوت، مااتبعتش"); return; }
+          tip("ببعت الرسالة…");
+          fr.onload = function () {
+            post({ kind: "voice", audio: String(fr.result).split(",")[1], mime: "audio/webm", secs: secs, text: words || "" })
+              .then(function () { REC.on = false; tip("الرسالة اتبعتت للبيت ✓"); }, function () { REC.on = false; tip("الرسالة مااتبعتتش"); });
+          };
+          fr.readAsDataURL(blob);
+        };
+        var iv = setInterval(function () {
+          an.getByteTimeDomainData(buf); var m = 0; for (var i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128));
+          if (m > 18) { heard = Date.now(); quiet = 0; } else quiet += 100;
+          var s = Math.round((Date.now() - t0) / 1000); tip("بسجّل… " + s + " ث");
+          if (Date.now() - t0 > 30000 || (heard && quiet > 2000) || (!heard && Date.now() - t0 > 8000)) { if (mr.state !== "inactive") mr.stop(); }
+        }, 100);
+        mr.start(500);
+      }, function () { REC.on = false; tip("المايك مش متاح للتسجيل"); });
+    }, 2600);   // (after her short line «اتكلم، بسجّل»)
+    return true;
+  };
+  TOOLS.push(
+    [{ name: "car_to_house", description: "Send to the people at home (her tablet says it aloud, and the TV): text = his words written for them («قوليلهم إني جاي»); voice = record HIS OWN VOICE now and send it («سجّلي رسالة»، «ابعتي رسالة صوتية»: after your line he speaks, you are closed till it is sent); place = how far he is from home and how long till he arrives («ابعتي مكاني للبيت»، «قوليلهم أنا فين»).",
+       parameters: { type: "OBJECT", properties: { kind: S(["text", "voice", "place"]), text: S(null, "text: his words for them, as he said them") } } },
+     function (a) {
+       var k = String(a && a.kind || "text"), t = String(a && a.text || "").trim();
+       if (k === "voice") return REC.record(t) ? { result: "say ONLY «اتكلم، بسجّل» (nothing more): his voice is recorded right after, then sent; the screen shows when it is sent" } : { result: "it did NOT happen (no recording on this box): say so" };
+       if (k === "place") { var w = act({ "do": "where" }); if (!w.ok) return said(w, "");
+         return post({ kind: "place", km: w.km, min: w.min, text: t }).then(function () { return { result: "sent: the house hears he is " + w.km + " km away, about " + w.min + " min. Say it is sent in a few words." }; }, function () { return { result: "it did NOT reach the house: say so" }; }); }
+       if (!t) return { result: "ask him in a few words what to tell them" };
+       return post({ kind: "text", text: t }).then(function () { return { result: "sent: her tablet at home says it now" }; }, function () { return { result: "it did NOT reach the house: say so" }; });
+     }]
+  );
   TOOLS.push(
     [{ name: "car_quiet", description: "Your OWN sound in the car: on = «اسكتي»، «ميوت» (no sound from you at all; you still hear him and write), off = «اتكلمي»، «رجّعي صوتك». Never for the map's or the music's sound.",
        parameters: { type: "OBJECT", properties: { do: S(["on", "off"]) } } },

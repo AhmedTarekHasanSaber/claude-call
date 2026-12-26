@@ -956,13 +956,13 @@
     const sn = window.Senses, v = sn && sn.video, now = Date.now();
     if (!v || v.readyState < 2 || !v.videoWidth) return;
     const enrolling = !!S.enroll;
-    const asked = now - (S.againAt || 0) < 2500;   // build 105 (camkey.js): a touch on the cameras' icon, or «وريني الكاميرات»: her eyes look now, whatever their pace
+    const asked = now - (S.againAt || 0) < (S.againMs || 2500);   // build 105 (camkey.js): a touch on the cameras' icon, or «وريني الكاميرات»: her eyes look now, whatever their pace
     if (!enrolling && !asked && window.Talk && Talk.S.live && Talk.S.live.speaking && now - S.lastCheck < 2500) return;   // she speaks: fewer looks
     if (!enrolling && !asked && now - S.lastCheck < 1500 && answering()) return;
     if (!enrolling) {
       const motion = performance.now() - (sn.seenAt || -1e9) < 4000, someone = S.tracks.length > 0;
       if (!motion && !someone && !asked) return;                                           // nobody there: no checks
-      if (sn.lum >= 0 && sn.lum < 10) { if (S.tracks.length) process([], now); return; }  // dark room
+      if (sn.lum >= 0 && sn.lum < 10 && !asked) { if (S.tracks.length) process([], now); return; }  // dark room
       const gap = asked ? 333 : held() ? talking() ? 8000 : 1500 : night() ? 2000 : !motion ? 1000 : 333;
       if (now - S.lastCheck < gap) return;
     } else if (now - S.lastCheck < 333) return;
@@ -1250,10 +1250,10 @@
     /** tests: a fake feed of faces [{x, y, w, h, score, clear, emb}] as one check */
     inject(list) { process(list || [], Date.now()); },
     /** build 105 (camkey.js): one fresh look now: every face she follows is compared again at her eyes' next check, whatever their pace */
-    again() {   // six a minute at most: a child who touches the dim icon again and again never keeps her eyes at full pace (past that her eyes keep their own pace)
+    again(ms) {   // (ms, build 133: how long her eyes go on looking, twelve seconds at most) six a minute at most: a child who touches the dim icon again and again never keeps her eyes at full pace (past that her eyes keep their own pace)
       const now = Date.now(); S.againLog = (S.againLog || []).filter((x) => x <= now && now - x < 60000);
       if (S.againLog.length >= 6) { S.againNo = (S.againNo || 0) + 1; return false; }
-      S.againLog.push(now); for (const t of S.tracks) t.embAt = 0; S.lastEmbed = 0; S.lastCheck = 0; S.againAt = now; S.agains = (S.agains || 0) + 1; return true;
+      S.againLog.push(now); for (const t of S.tracks) t.embAt = 0; S.lastEmbed = 0; S.lastCheck = 0; S.againAt = now; S.againMs = Math.min(12000, ms || 2500); S.agains = (S.agains || 0) + 1; return true;
     },
     mergeUnknowns, greetWhen,
     /** tests: one hand check as the tick would do it (a fake worker answer) */

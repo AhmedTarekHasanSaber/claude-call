@@ -1067,6 +1067,11 @@ def serve_clips(outside=False):
                 no = _farida_gate("/farida/board", ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
                 snd = farida_say.sound(bs.group(1)); return self._send(200, snd, "audio/ogg") if snd else self._send(404, {"error": "not ready"})
+            cmm = re.fullmatch(r"/farida/carmsg/([0-9a-f]{12})", p)
+            if cmm:   # Dec 26: his voice from the car, for the paired tablet to play (the car itself is refused by its own list)
+                no = _farida_gate("/farida/carmsg/", ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                a = farida_car.msg_audio(cmm.group(1)); return self._send(200, a[0], a[1]) if a else self._send(404, {"error": "gone"})
             if p == "/farida/moves.json":   # build 23: the moves she learned (Wi-Fi + Tailscale)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
@@ -1191,6 +1196,18 @@ def serve_clips(outside=False):
                 if n < 0 or n > farida_meet.MAX_PIECE: return self._send(413, {"error": "too big"})
                 raw = self.rfile.read(n) if n else b""
                 return self._send(*(_farida_gate("/farida/meet", ip, self.headers.get("X-Farida-Key", "")) or farida_meet.post(p, dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query)), raw)))
+            if p == "/farida/carmsg":   # Dec 26: his words, his voice or how far he is, from the car to the house (farida_car.msg_in; RAM only)
+                if n < 0 or n > farida_car.MSG_MAX * 4 // 3 + 4096: return self._send(413, {"error": "too big"})
+                raw = self.rfile.read(n) if n else b""
+                key = self.headers.get("X-Farida-Key", "")
+                if not farida_car.is_car(key): return self._send(403, {"error": "the car's only"})
+                no = _farida_gate(p, ip, key)
+                if no: return self._send(*no)
+                try: obj = json.loads(raw or b"{}")
+                except ValueError: return self._send(400, {"error": "not json"})
+                code, body, say, it = farida_car.msg_in(obj)
+                if it: farida_car_msg_out(it)
+                return self._send(code, body)
             if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/pic", "/farida/name", "/farida/heard", "/farida/selftest", "/farida/voice", "/farida/star"): return self._send(404, {"error": "no"})
             if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 64 * 1024 if p == "/farida/pic" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p in ("/farida/hear", "/farida/name", "/farida/voice")
                              else 160 * 1024 if p == "/farida/talk" else 64 * 1024 if p in ("/farida/heard", "/farida/selftest") else 16 * 1024): return self._send(413, {"error": "too big"})
@@ -9184,7 +9201,7 @@ def _farida_hb_view():
 # does it once and acks the seq on her next report.
 FARIDA_DIAG_MAX = 8 * 1024
 _FDIAG_DEV = ("v", "wv", "wvpkg", "sdk", "rel", "model", "net", "bat", "chg", "owner", "home", "lux", "ready", "up", "ts",
-              "scr", "bright", "page", "upd", "via", "mob", "all", "on", "vol", "mem", "wf", "apps", "dsk", "meet")   # meet: «on.12m.p24.u22» = in a meeting . minutes . pieces . written down here (.loud = the tablet isn't really mute), «off.3» = still to come home; apps: farida_apps.told; dsk: GB free / in all; wf: the Wi-Fi's switch, how often she opened it again (Wifi.java); on: the screen (0 = he turned it off: she sleeps for real); mem: MB free / in all (Dec 23: what closed her)
+              "scr", "bright", "page", "upd", "via", "mob", "all", "on", "vol", "mem", "wf", "apps", "dsk", "meet", "mic")   # mic: the car's microphone as Android tells it (build 133); meet: «on.12m.p24.u22» = in a meeting . minutes . pieces . written down here (.loud = the tablet isn't really mute), «off.3» = still to come home; apps: farida_apps.told; dsk: GB free / in all; wf: the Wi-Fi's switch, how often she opened it again (Wifi.java); on: the screen (0 = he turned it off: she sleeps for real); mem: MB free / in all (Dec 23: what closed her)
 _fdiag = {"t": 0.0, "lines": collections.deque(maxlen=30), "seen": {}, "said": collections.deque(maxlen=12), "dev": {},
           "ctl": {"seq": int(time.time()), "cmd": "", "t": 0.0, "ack": 0, "ack_t": 0.0}, "lock": threading.Lock()}
 # (the count starts from the clock, so a NAS restart never reuses a number she already did)
@@ -9269,7 +9286,7 @@ FARIDA_TUNE = {"idle_s": (8, 60, 15), "minutes": (30, 240, 90), "barge": ("soft"
                "sky": True, "spot": True, "greet": True, "listen": True,   # 24.28: Whisper on her tablet writes down what's said around her
                "nudge": True, "touch": True, "dance": True, "mirror": True, "sounds": ("off", "soft", "normal", "loud"),   # sounds (Dec 24): her sound effects with her moves and the drawings that live
                "namem": False}   # Dec 22: wake on her own name model (his switch, off until its shadow numbers are good)   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
-FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game", "selftest", "mic_on", "mic_off", "app", "meet_on", "meet_off")   # cycle 28: game = hide | count | rps on her screen
+FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game", "selftest", "mic_on", "mic_off", "app", "meet_on", "meet_off", "play")   # play = his voice from the car, by its id (build 133); cycle 28: game = hide | count | rps on her screen
 _fact = {"q": collections.deque(maxlen=20), "id": int(time.time()), "done": 0, "lock": threading.Lock()}   # (numbers go on from the clock: she keeps the last one she did, and from 0 the first orders after a NAS restart were skipped)
 
 def _tune_clean(t, base=None):
@@ -9313,6 +9330,19 @@ def _farida_tune_set(t):
 # («count» is the phone's old button for her fingers game and the tablet takes it so; «many» is the phone's name for her counting-the-pictures game, `count` in games.js: tablet build 104 on)
 FARIDA_GAMES = ("spot", "riddle", "hide", "gone", "shadow", "odd", "count", "cry", "rps", "fingers", "feel", "hunt", "saga", "try", "draw", "read", "next", "many")
 
+def farida_car_msg_out(it):
+    """a message from his car → the house: her tablet says it (and plays his voice once it can: act «play»); the TV is the tvs thread's (tv_note)"""
+    try: farida_act("say", it["say"])
+    except Exception as e: diag("farida car msg: the tablet's line failed: " + str(e)[:80])
+    if it.get("audio") and "play" in FARIDA_ACTS:
+        try: farida_act("play", it["id"])
+        except Exception as e: diag("farida car msg: play failed: " + str(e)[:80])
+    tv = globals().get("tv_note")
+    if callable(tv):
+        try: tv(it["say"], it["id"] if it.get("audio") else "")
+        except Exception as e: diag("farida car msg: the TV failed: " + str(e)[:80])
+    diag(f"farida car: a {it['kind']} message to the house" + (f" ({len(it['audio']) // 1024} KB)" if it.get("audio") else ""))   # (never its words, never a place)
+
 def farida_act(cmd, arg=None):
     """one command from his phone → {id, cmd, done}. reload / restart go through her ctl; moves_now runs here"""
     if cmd not in FARIDA_ACTS: raise ValueError("cmd: one of " + ", ".join(FARIDA_ACTS))
@@ -9329,6 +9359,9 @@ def farida_act(cmd, arg=None):
     elif cmd == "game":
         a = str(arg or "")
         if a not in FARIDA_GAMES: raise ValueError("game: one of " + ", ".join(FARIDA_GAMES))   # (the tablet takes «count» as its fingers game, as his phone's button means it)
+    elif cmd == "play":
+        a = str(arg or "")
+        if not farida_car.msg_audio(a): raise ValueError("play: a voice the house still has")
     if cmd in ("reload", "restart"):
         farida_ctl(cmd)
     if cmd == "moves_now":

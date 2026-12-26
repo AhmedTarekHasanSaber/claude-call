@@ -23,6 +23,8 @@
     try { N.quit(); return true; } catch (e) { return false; }
   };
 
+  var tipT = 0;
+  C.tip = function (t) { var b = C.box; if (!b) return; b.querySelector(".tip").textContent = t; tipT = Date.now(); };
   C.draw = function () {
     var b = C.box; if (!b) return;
     var s = C.silent(), m = C.micOff(), armed = Date.now() - C.armedAt < 3000;
@@ -31,7 +33,7 @@
     b.querySelector(".mic").innerHTML = svg(m ? "microphone-slash" : "mic"); b.querySelector(".mic").classList.toggle("off", m);
     b.querySelector(".mic").setAttribute("aria-label", m ? "افتحي المايك" : "اقفلي المايك");
     b.querySelector(".pwr").classList.toggle("armed", armed);
-    b.querySelector(".tip").textContent = armed ? "دوس تاني للقفل" : "";
+    if (armed) b.querySelector(".tip").textContent = "دوس تاني للقفل"; else if (Date.now() - tipT > 4000) b.querySelector(".tip").textContent = "";
   };
 
   function build() {

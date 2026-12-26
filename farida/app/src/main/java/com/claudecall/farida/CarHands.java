@@ -36,9 +36,64 @@ public class CarHands extends AccessibilityService {
         if (Car.on(this)) { top = Car.top = p; CarPlace.tick(this); }
     }
     @Override public void onInterrupt() { }
-    @Override protected void onServiceConnected() { bound = true; Diag.add("car hands on"); }
+    static volatile CarHands me;
+    @Override protected void onServiceConnected() { bound = true; me = this; Diag.add("car hands on"); }
+
+    // Her eyes and finger on the app in front (he said Dec 26 «هي اللي بتاخد الfull control على شاشة العربية»: he drives, she does what his
+    // hands would). Only on his order, read fresh each time, nothing kept or logged; a password field is never read nor its text sent.
+    private static void walk(android.view.accessibility.AccessibilityNodeInfo n, StringBuilder out, java.util.HashSet<String> seen, int depth) {
+        if (n == null || depth > 30 || out.length() > 1800) return;
+        if (n.isVisibleToUser() && !n.isPassword()) {
+            CharSequence t = n.getText() != null && n.getText().length() > 0 ? n.getText() : n.getContentDescription();
+            if (t != null) { String s = t.toString().replaceAll("\\s+", " ").trim(); if (s.length() > 0 && s.length() < 80 && seen.add(s)) out.append(n.isClickable() || clickableUp(n) ? "[" + s + "] " : s + " · "); }
+        }
+        for (int i = 0; i < n.getChildCount(); i++) walk(n.getChild(i), out, seen, depth + 1);
+    }
+    private static boolean clickableUp(android.view.accessibility.AccessibilityNodeInfo n) {
+        for (int i = 0; n != null && i < 4; i++, n = n.getParent()) if (n.isClickable()) return true;
+        return false;
+    }
+    /** what the app in front shows: its words, [in brackets] what can be tapped */
+    static String screen() {
+        CarHands h = me; if (!bound || h == null) return null;
+        android.view.accessibility.AccessibilityNodeInfo root = h.getRootInActiveWindow(); if (root == null) return "";
+        StringBuilder b = new StringBuilder(); walk(root, b, new java.util.HashSet<String>(), 0); return b.toString().trim();
+    }
+    /** taps what shows these words (exact first, then a part of it); null = done */
+    static String tap(String words) {
+        CarHands h = me; if (!bound || h == null) return "her hands on the box are off";
+        String w = words == null ? "" : words.trim(); if (w.isEmpty()) return "nothing to tap";
+        android.view.accessibility.AccessibilityNodeInfo root = h.getRootInActiveWindow(); if (root == null) return "nothing on the screen";
+        java.util.List<android.view.accessibility.AccessibilityNodeInfo> l = root.findAccessibilityNodeInfosByText(w);
+        android.view.accessibility.AccessibilityNodeInfo best = null;
+        for (android.view.accessibility.AccessibilityNodeInfo n : l) {
+            if (!n.isVisibleToUser() || n.isPassword()) continue;
+            CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
+            if (best == null || (t != null && t.toString().trim().equalsIgnoreCase(w))) best = n;
+        }
+        for (int i = 0; best != null && i < 6; i++, best = best.getParent())
+            if (best.isClickable()) return best.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) ? null : "the tap didn't take";
+        return "no «" + w + "» to tap on the screen";
+    }
+    /** back, home or a scroll, as his finger would */
+    static String gesture(String what) {
+        CarHands h = me; if (!bound || h == null) return "her hands on the box are off";
+        switch (what == null ? "" : what) {
+            case "back": return h.performGlobalAction(GLOBAL_ACTION_BACK) ? null : "no";
+            case "home": return h.performGlobalAction(GLOBAL_ACTION_HOME) ? null : "no";
+            case "down": case "up": {
+                android.view.accessibility.AccessibilityNodeInfo r = h.getRootInActiveWindow(); if (r == null) return "nothing on the screen";
+                java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo> q = new java.util.ArrayDeque<>(); q.add(r);
+                while (!q.isEmpty()) { android.view.accessibility.AccessibilityNodeInfo n = q.poll(); if (n == null) continue;
+                    if (n.isScrollable()) return n.performAction("down".equals(what) ? android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) ? null : "it didn't scroll";
+                    for (int i = 0; i < n.getChildCount(); i++) q.add(n.getChild(i)); }
+                return "nothing scrolls here";
+            }
+            default: return "unknown";
+        }
+    }
     @Override public boolean onUnbind(Intent i) { bound = false; top = Car.top = ""; return super.onUnbind(i); }
-    @Override public void onDestroy() { bound = false; top = Car.top = ""; super.onDestroy(); }
+    @Override public void onDestroy() { bound = false; me = null; top = Car.top = ""; super.onDestroy(); }
 
     private static Intent launch(Context c, String pkg) {
         Intent i = c.getPackageManager().getLaunchIntentForPackage(pkg);

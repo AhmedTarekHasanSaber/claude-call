@@ -368,6 +368,7 @@
       try { if (Face.sleeping) Face.seen("touch"); } catch (e) {}   // (build 94: asleep by herself too, the button on his phone says so)
       const ok = wakeUp("phone"); try { Face.set("happy", 1500); } catch (e) {} return ok || !S.asleep;
     }
+    if (cmd === "play") return hisVoice(arg);
     if (cmd === "say") {
       const t = arg.replace(/[\u0000-\u001f«»]/g, " ").trim().slice(0, 200);
       if (!t) return false;
@@ -1484,6 +1485,32 @@
     live.ans = Object.assign({}, NOTAIL); live.ansOver = false; live.recs = []; live.outMs = 0; S.aiTurn = x.t; if (window.MindCore) MindCore.addLine(S.tr, "she", x.t, Date.now());
     for (let i = 0; i < x.pcm.length; i += 4800) S.held.push(x.pcm.slice(i, i + 4800)); letOut(live); live.ansOver = true; live.done = { at: Date.now(), tool: false, skip: false, spoke: true }; S.steady = Date.now() + READY_STEADY; S.lastAct = Date.now(); x.said = true; READY.talk++; readyMs(x);
     const cur = S.cur; if (x.note) know(x.note, "star"); setTimeout(() => { if (S.live === live && S.cur === cur && S.aiTurn === x.t) { live.done = { at: Date.now(), tool: false, skip: false, spoke: true }; herTurnDone(live); } }, live.remainingMs + 200); return true;
+  }
+  // ---- build 133 (Dec 26, he said «سجّلي رسالة ابعتيها لي اللي في البيت، تاخد صوتي وتسجّله وتبعته في رسالة تتذاع على التابلت»): his own voice from the car (car-tools.js), heard once here after she said
+  //      whose it is. The house keeps it an hour, in memory only; while she is silent, asleep, in a meeting or in a talk it waits. Never kept on the tablet
+  const HIS = { l: [], timer: 0, okAt: 0, busy: false, played: 0, lost: 0 }, HIS_KEEP = 55 * 60000, HIS_CALM = 900;
+  function hisVoice(id) {
+    if (DRIVER || !/^[0-9a-f]{12}$/.test(id) || HIS.l.some((x) => x.id === id)) return false;
+    HIS.l.push({ id, at: Date.now(), n: 0 }); if (!HIS.timer) HIS.timer = setInterval(hisTick, 300); return true;
+  }
+  const hisCalm = () => !readyNo() && !singing() && !S.hunch && !HIS.busy && (S.state === "idle" || (S.state === "open" && S.live && S.live.begun && !S.live.busy && !S.live.asked && !S.waitAt && !herVoice() && !hisWait() && !Ears.speaking));
+  async function hisTick() {
+    HIS.l = HIS.l.filter((x) => { const keep = Date.now() - x.at < HIS_KEEP && x.n < 4; if (!keep) { HIS.lost++; log("a voice from the car wasn't heard (" + x.n + " tries)"); } return keep; });
+    if (!HIS.l.length) { clearInterval(HIS.timer); HIS.timer = 0; return; }
+    if (!hisCalm()) { if (!HIS.busy) HIS.okAt = 0; return; }
+    if (!HIS.okAt) { HIS.okAt = Date.now(); return; } if (Date.now() - HIS.okAt < HIS_CALM) return;
+    const x = HIS.l[0]; HIS.busy = true; HIS.okAt = 0; x.n++;
+    try {
+      if (!x.pcm) {
+        const r = await fetch("nas/farida/carmsg/" + x.id, { cache: "no-store" }); if (r.status === 404) x.n = 9; if (!r.ok) throw new Error("the house: " + r.status);
+        const O = window.OfflineAudioContext || window.webkitOfflineAudioContext, f = (await new O(1, 1, 24000).decodeAudioData(await r.arrayBuffer())).getChannelData(0), o = new Int16Array(f.length);
+        let top = 0; for (let i = 0; i < f.length; i++) top = Math.max(top, Math.abs(f[i])); const g = top > 0 ? Math.min(6, .9 / top) : 1;   // (a car's far microphone: as loud as hers)
+        for (let i = 0; i < f.length; i++) o[i] = Math.round(f[i] * g * 32767); x.pcm = o;
+      }
+      const how = await sayReady({ t: "(رسالة صوتية من طارق وهو في العربية، اتسمعت بصوته هو)", pcm: x.pcm, note: "(اتذاعت دلوقتي رسالة طارق الصوتية من العربية بصوته هو. إنتي ماسمعتيش كلامها، فماتقوليش قال إيه.)" });
+      if (how === "talk" || how === "alone") { HIS.l.shift(); HIS.played++; log("his voice from the car: heard (" + how + ")"); }
+    } catch (e) { log("his voice from the car: " + String((e && e.message) || e).slice(0, 60)); await new Promise((r) => setTimeout(r, 3000)); }
+    HIS.busy = false;
   }
   const readyMs = (x) => { READY.ms.push(Math.max(0, Math.round(Date.now() - x.at))); if (READY.ms.length > 12) READY.ms.shift(); };   // (from the touch to her voice on its way to the speaker)
   /** … with no talk */
@@ -3644,7 +3671,7 @@
     if (S.state !== "open" || !S.awake || S.gated || !S.live) return false;
     tell(text, key ? "plug-" + key : ""); S.lastAct = Date.now(); return true;
   };
-  window.Talk = { toThem, touchOpens, noNetSaid, seenWithin, air, sayReady, soloOff, near, READY, drawAsked, gameLine, phoneGame, newShapes, moveShow, facesSaid, micMute, micShut, micFor, S, WR, EARS, speakerChain, lineOpts, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, localAnswer, makeFaces, anyMove, cartoon, warmUp, warmTick, warmNo, dropWarm, WARM, voices, tell, know, sure, doubtNow, hunchNow, beginTurn, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, nasGet, night,
+  window.Talk = { hisVoice, HIS, toThem, touchOpens, noNetSaid, seenWithin, air, sayReady, soloOff, near, READY, drawAsked, gameLine, phoneGame, newShapes, moveShow, facesSaid, micMute, micShut, micFor, S, WR, EARS, speakerChain, lineOpts, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, localAnswer, makeFaces, anyMove, cartoon, warmUp, warmTick, warmNo, dropWarm, WARM, voices, tell, know, sure, doubtNow, hunchNow, beginTurn, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, nasGet, night,
     social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, gqGet, get CAP() { return CAP; }, sleep, wakeUp, check, checkWait,
     // build 23: the wake pipeline, for tests and her report
     Q, EARS, nearMiss, nearOf, callsHer, nameRight, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,

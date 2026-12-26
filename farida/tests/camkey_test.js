@@ -30,10 +30,10 @@ function world(o) {
 
 (async () => {
   // ---- the refusal's note goes the moment the key turns (he did what it said); a card of another part is never closed by it
-  { const x = world(); await x.run(300); x.W.tap(); await x.run(2700); same([x.cards.length, x.closes, x.lit()], [1, 0, false], "a refused touch: its note is up");
+  { const x = world(); await x.run(300); x.W.tap(); await x.run(12300); same([x.cards.length, x.closes, x.lit()], [1, 0, false], "a refused touch: its note is up");
     x.saw("o", .7); await x.run(300); same([x.lit(), x.closes], [true, 1], "her eyes see him while the note is up: the note goes as the icon lights");
     x.tracks = []; await x.run(11000); x.saw("o", .7); await x.run(300); same([x.lit(), x.closes], [true, 1], "(lit again later, no note up: nothing is closed)"); }
-  { const x = world(); await x.run(300); x.W.tap(); await x.run(2700); x.note.on = false; x.saw("o", .7); await x.run(300); same([x.lit(), x.closes], [true, 0], "another card took the note's place: the key closes nothing of another's"); }
+  { const x = world(); await x.run(300); x.W.tap(); await x.run(12300); x.note.on = false; x.saw("o", .7); await x.run(300); same([x.lit(), x.closes], [true, 0], "another card took the note's place: the key closes nothing of another's"); }
   // ---- the key itself
   { const x = world(), K = x.K; await x.run(600);
     same([K.ok(), x.lit(), K.S.lit], [false, false, 0], "nobody there: no key, the icon dim");
@@ -79,11 +79,10 @@ function world(o) {
     await x.run(1000); x.saw("o", .7); x.W.tap(); await x.run(50); same(x.shows.length, 2, "two seconds later it is a new touch");
   }
   { const x = world(), K = x.K; await x.run(300); x.W.tap(); await x.run(100);
-    same([x.agains, x.shows.length, x.cards.length, x.cls.has("ask")], [1, 0, 0, true], "the icon dim, a touch: her eyes look once, now; nothing opens yet, the icon shows she is looking");
-    await x.run(2200); same([x.shows.length, x.cards.length], [0, 0], "2.3 s: she is still looking"); await x.run(300);
-    same([x.shows.length, x.cards, K.S.noes, x.cls.has("ask")], [0, ["لو إنت هو: بُصّ لي ثانية ودوس تاني"], 1, false], "nobody she takes for him: a written line, and nothing opens");
-    x.W.tap(); await x.run(2600); same([x.cards.length, K.S.noes, x.agains], [1, 2, 2], "touched again at once: looked again, refused again, not a second card in four seconds");
-    await x.run(2000); x.W.tap(); await x.run(2600); same([x.cards.length, x.shows.length], [2, 0], "later: the line again; never the cameras");
+    same([x.agains, x.shows.length, x.cards.length, x.cls.has("ask")], [1, 0, 0, true], "the icon dim, a touch: her eyes look now; nothing opens yet, the icon shows she is looking");
+    await x.run(11600); same([x.shows.length, x.cards.length, x.cls.has("ask")], [0, 0, true], "11.7 s: she is still looking (build 133: it was 2.4)"); await x.run(500);
+    same([x.shows.length, x.cards, K.S.noes, x.cls.has("ask")], [0, ["مش شايفة وش حد قدامي: قرّب وبُصّ لي ودوس تاني"], 1, false], "nobody she takes for him: a written line, and nothing opens");
+    x.W.tap(); await x.run(12300); same([x.cards.length, K.S.noes, x.agains, x.shows.length], [2, 2, 2, 0], "touched again: looked again, refused again; never the cameras");
   }
   { const x = world(), K = x.K; await x.run(300); x.W.tap(); await x.run(400); x.W.tap(); await x.run(300); x.W.tap(); await x.run(300);   // three touches while her eyes are still looking for him
     same([x.agains, K.S.asks], [1, 1], "touched again while she is still looking: one look, not three"); x.saw("o", .7); await x.run(600);
@@ -92,13 +91,16 @@ function world(o) {
   { const x = world(), K = x.K; await x.run(300); x.onAgain = () => { setTimeout(() => {}, 0); x.at = x.now; }; x.W.tap(); await x.run(600); x.saw("o", .55); await x.run(200);
     same([x.shows, x.cards.length, K.S.asks, x.lit()], [[["cameras", { by: "touch" }]], 0, 1, true], "the icon dim, he touches it and her fresh look says him: the cameras from that one touch, no card");
   }
-  { const x = world(), K = x.K; await x.run(300); x.W.tap(); await x.run(600); x.saw("k", .9); await x.run(2200);
-    same([x.shows.length, x.cards.length], [0, 1], "his daughter touches it and her fresh look says her: the line, nothing opens");
+  { const x = world(), K = x.K; await x.run(300); x.W.tap(); await x.run(600); x.saw("k", .9); await x.run(11600);
+    same([x.shows.length, x.cards], [0, ["بصّيت ومش متأكدة إنه إنت: قرّب شوية وبُصّ لي من قدام ودوس تاني"]], "his daughter touches it and her look says her: the line says she looked and it wasn't him, nothing opens");
+    x.W.tap(); await x.run(7000); x.saw("o", .5); await x.run(300); same([x.shows.length, x.cards.length], [1, 1], "he comes in front seven seconds into her look: the cameras open by themselves, no second touch");
   }
-  { const x = world({ state: "loading" }); await x.run(300); x.W.tap(); await x.run(100); same([x.cards, x.agains], [["عينيا مش شغالة دلوقتي: افتحها من موبايلك"], 0], "her eyes don't work: the line says so at once, and how he still opens them"); }
+  { const x = world({ state: "loading" }); await x.run(300); x.W.tap(); await x.run(12300); same(x.cards, ["عينيا مش شغالة دلوقتي: افتحها من موبايلك"], "her eyes don't work and don't come back in twelve seconds: the line says so, and how he still opens them"); }
+  { const x = world({ state: "loading" }); await x.run(300); x.W.tap(); await x.run(3000); x.W.Faces.state = "on"; x.saw("o", .6); await x.run(300); same([x.shows.length, x.cards.length], [1, 0], "her eyes were still loading: waited for"); }
   { const x = world({ people: [{ id: "k", role: "family" }] }); await x.run(300); x.W.tap(); await x.run(100); same(x.cards, ["لسه معرفش وشّه: سجّله من الموبايل"], "she has no face of his yet: the line says so"); }
-  { const x = world({ lum: 4 }); await x.run(300); x.W.tap(); await x.run(100); same([x.cards, x.agains], [["الدنيا ضلمة ومش شايفة: نوّر النور أو افتحها من موبايلك"], 0], "a dark room: the line says so, without a look that can't see"); }
-  { const x = world({ lum: -1 }); await x.run(300); x.W.tap(); await x.run(2600); same(x.cards, ["لو إنت هو: بُصّ لي ثانية ودوس تاني"], "(the light not measured yet is no dark room)"); }
+  { const x = world({ lum: 4 }); await x.run(300); let re = 0; x.W.Senses.again = () => { re++; }; x.W.tap(); await x.run(12300); same([x.cards, x.agains, re], [["الدنيا ضلمة ومش شايفة: نوّر النور أو افتحها من موبايلك"], 1, 1], "a dark picture: she looks all the same, her camera opened again once; dark to the end: the line says so"); x.W.tap(); await x.run(3000); x.saw("o", .5); await x.run(300); same(x.shows.length, 1, "his face lit by the screen, seen in the dark: they open"); }
+  { const x = world({ lum: 0 }); x.W.Senses.rgbAt = x.now - 1800000; await x.run(300); same(x.K.blind(), "", "Dec 26, 21:35: a black picture from before a sleep is no dark room now"); }
+  { const x = world({ lum: -1 }); await x.run(300); x.W.tap(); await x.run(12300); same(x.cards, ["مش شايفة وش حد قدامي: قرّب وبُصّ لي ودوس تاني"], "(the light not measured yet is no dark room)"); }
   { const x = world(); x.saw("o", .8); await x.run(300); x.W.FaridaAsleep = true; x.W.tap(); await x.run(400); same([x.shows.length, x.cards.length], [0, 0], "her screen is off, an app is over her or a meeting is on: the icon does nothing at all"); x.W.FaridaAsleep = false; x.W.tap(); await x.run(100); same(x.shows.length, 1, "(and works again after it)"); }
   { const x = world(), K = x.K; await x.run(300); let r = null; K.fresh().then((v) => { r = v; }); await x.run(900); same(r, null, "fresh(): it waits for her look"); x.saw("o", .6); await x.run(200); same([r, x.agains], [true, 1], "and says yes the moment she sees him");
     r = null; K.fresh().then((v) => { r = v; }); await x.run(20); same([r, x.agains], [true, 1], "the key holds: yes at once, no look asked"); await x.run(10100); r = null; K.fresh().then((v) => { r = v; }); await x.run(2300); same(r, null, "(2.3 s: still waiting)"); await x.run(200); same(r, false, "nobody she takes for him in 2.4 s: no"); }
@@ -127,7 +129,7 @@ function world(o) {
   { const x = world(), K = x.K; x.saw("o", .7); await x.run(300); x.W.FaridaUI.show = async () => false; x.W.tap(); await x.run(50); same(K.S.opens, 0, "the door shut on the way: not counted as opened"); x.W.FaridaUI.show = async (n) => { x.shows.push(n); return true; }; x.W.tap(); await x.run(50); same([K.S.opens, x.shows.length], [1, 1], "and the next touch isn't held back by it"); }
   { const x = world({ people: [{ id: "o", role: "owner" }, { id: "p", role: "owner" }] }); x.saw("p", .7); await x.run(300); same(x.lit(), true, "a second record of his turns it too"); x.people = [{ id: "o", role: "owner" }]; await x.run(300); same(x.lit(), false, "that record deleted: the key drops, the other doesn't inherit it"); }
   for (const d of [-3600000, 3600000]) { const x = world(), K = x.K; await x.run(300); x.W.tap(); await x.run(500); x.now = x.now + d; await x.run(3000); same([K.S.busy, x.shows.length], [false, 0], "the clock moved during a look (" + d + "): it ends, nothing opens"); const n0 = x.cards.length;
-    same([K.keen(), n0 > 0], [false, true], "no look is asked for ever"); await x.run(4100); x.W.tap(); await x.run(3000); ok(x.cards.length > n0, "the next refusal is written");
+    same([K.keen(), n0 > 0], [false, true], "no look is asked for ever"); await x.run(4100); x.W.tap(); await x.run(12300); ok(x.cards.length > n0, "the next refusal is written");
     x.saw("o", .7); await x.run(300); x.W.tap(); await x.run(50); same(x.shows.length, 1, "he opens them"); x.now = x.now + d; x.saw("o", .7); await x.run(1700); x.W.tap(); await x.run(50); same(x.shows.length, 2, "the clock moved after an opening: the icon isn't dead (" + d + ")"); }
   { const x = world(); x.saw("o", .7); await x.run(300); x.tracks = []; await x.run(10000); ok(!x.lit() && x.cls.has("out"), "it goes out by the shorter move"); await x.run(700); ok(!x.cls.has("out"), "and only for that move"); }
   // ---- the lines of the page and of the app that keep it
@@ -151,7 +153,7 @@ function world(o) {
     { const a = talk.indexOf("if (K && K.wants && K.wants(fc)) await K.fresh();"), b = talk.indexOf("const blocked = plug ? plug.check(fc) : null;"); ok(a > 0 && b > a && b - a < 600, "talk.js: her eyes take their fresh look before the guards answer"); }
     ok(faces.includes("(window.FaridaCamKey && FaridaCamKey.keen && FaridaCamKey.keen()) ? 1500 : 5000") && faces.includes("S.againLog.push(now); for (const t of S.tracks) t.embAt = 0; S.lastEmbed = 0; S.lastCheck = 0; S.againAt = now;"), "faces.js: the key's pace and the fresh look");
     ok(faces.includes("t.cmpAt = S.shotAt || now; t.cmpM = monoNow() - Math.min(10000, Math.max(0, now - t.cmpAt));") && faces.includes("const monoNow = () => { try { return performance.now(); } catch (e) { return NaN; } };"), "faces.js: each compare keeps when its picture was taken on the clock nobody can set, too");
-    ok(faces.includes("const asked = now - (S.againAt || 0) < 2500;") && faces.includes("if (!motion && !someone && !asked) return;") && faces.includes("const gap = asked ? 333 : held()") && faces.includes("const need = enrolling || asked || C.due(S.tracks, now, keen());"), "faces.js: a look asked for comes whatever her eyes' pace (she speaks, nobody moved, a talk is open)");
+    ok(faces.includes("const asked = now - (S.againAt || 0) < (S.againMs || 2500);") && faces.includes("if (!motion && !someone && !asked) return;") && faces.includes("const gap = asked ? 333 : held()") && faces.includes("const need = enrolling || asked || C.due(S.tracks, now, keen());"), "faces.js: a look asked for comes whatever her eyes' pace (she speaks, nobody moved, a talk is open)");
     const board = read(A, "board.js");
     ok(board.includes("if (NAT && NAT.camsUp) return String(NAT.camsUp() || \"\");") && board.includes("if (camsUp()) return true;") && board.includes("{ const up = !o.over && o.name === \"face\" && NAT && NAT.cams ? camsUp() : \"\"; if (up && up !== \"ev\") o.cams = up; }"), "board.js: only cameras that are really up come back after a star");
     ok(board.includes("if (was.cams === \"stay\" && NAT.camsStay) NAT.camsStay(); else if (was.cams === \"on\" && NAT.camsOn) NAT.camsOn(); else NAT.cams();"), "board.js: and as what they were");
