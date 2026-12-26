@@ -276,7 +276,9 @@ public class MainActivity extends Activity {
         try { Speak.init(getApplicationContext()); } catch (Throwable t) {}
         try { Hear.init(getApplicationContext()); } catch (Throwable t) { Diag.add("hear init: " + t); }   // 24.28: her Whisper   // build 24 p3: her offline voice, ready early
         if (!crashHooked) { crashHooked = true; Thread.setDefaultUncaughtExceptionHandler(crashTo(getApplicationContext(), Thread.getDefaultUncaughtExceptionHandler())); }
-        web = new WebView(this);
+        // build 123, in his car («تفضل صاحية وموجودة في الbackground»): behind the map her page never learns that it's hidden, so her ears, her voice and
+        // her line go on as if she were in front (KeepService, started while she was in front, keeps the mic hers). On the tablet nothing changes
+        web = new WebView(this) { @Override protected void onWindowVisibilityChanged(int v) { super.onWindowVisibilityChanged(Car.on(getContext()) ? VISIBLE : v); } };
         web.setBackgroundColor(0xFF000000);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -737,6 +739,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void appsLook(String v) { Apps.look(MainActivity.this, v); }
         @JavascriptInterface public String appOpen(String id, String find) { return Apps.open(MainActivity.this, String.valueOf(id), find); }
         /** build 121: "car" on his car's box, as the house said; else "" */
+        /** in his car: "show" = her face over whatever is there, "hide" = behind it again, "called" = her name was heard (in front only when just the box's own
+         *  home is there: over the map she is a voice), "" = only ask. → is her face in front now */
+        @JavascriptInterface public boolean carFace(String how) {
+            final MainActivity a = MainActivity.this; if (!Car.on(a)) return inFront;
+            if ("show".equals(how) || ("called".equals(how) && Car.homeInFront(a))) { if (!inFront) runOnUiThread(() -> Keep.open(getApplicationContext(), true)); }
+            else if ("hide".equals(how)) runOnUiThread(() -> moveTaskToBack(true));
+            return inFront;
+        }
         @JavascriptInterface public String role() { return Car.role(MainActivity.this); }
         @JavascriptInterface public boolean setRole(String r) {
             final MainActivity a = MainActivity.this; if (!Car.set(a, String.valueOf(r))) return false;

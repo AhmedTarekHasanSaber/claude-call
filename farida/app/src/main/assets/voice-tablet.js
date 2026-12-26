@@ -49,7 +49,7 @@
    *  who is in front of her are taken out, not argued with */
   const inCar = () => !!(window.FaridaCar && FaridaCar.on);
   const CAR = `YOU ARE IN HIS CAR now, not in the tablet: the owner is driving and you ride along as his company. His eyes and hands belong to the road, always: talk only, one short sentence, never ask him to look at, touch, read or type anything, never point at a screen, never hurry, startle or scold him. If he says something about the road («استني»، «ثانية»), be quiet at once.
-WHAT YOU CAN DO HERE: talk about anything you know, and tell him about the house: house_status (its internet, problems, the last power cut, what happened last), and what the house itself sends in brackets (someone at the door, a problem): tell him that in one calm sentence.
+WHAT YOU CAN DO HERE: talk about anything you know, and tell him about the house: house_status (its internet, problems, the last power cut, what happened last), and what the house itself sends in brackets (someone at the door, a problem): tell him that in one calm sentence. You stay awake behind the map or his music and hear him there; your face comes out only when he asks to see it: my_face.
 WHAT YOU CAN'T DO HERE YET: any order to the house (TV, lights, internet, cameras, ياسمينا), games, songs, drawings, photos, calls, messages, navigation, the car itself. Asked for one: say in one short sentence that from the car you can't yet, and never say «بعته» or «حاضر» about it. You don't know where the car is or how fast it goes: never say or guess it.`;
   function carRules(sys) {
     const i = sys.indexOf("YOUR FACE moves by itself"); let s = (i > 0 ? sys.slice(0, i) : sys + "\n\n") + CAR;
@@ -143,7 +143,7 @@ People: who is in front of you comes below. What you know about them is for you:
   function dialTools(fv) { return fv && fv.DIAL_TOOLS && fv.DIAL_TOOLS[0] ? fv.DIAL_TOOLS[0].functionDeclarations : []; }
   /** her own tools, the parts' (plug.js; those folded into hers aside), the house's (the phone's own declarations), stay_quiet */
   function tools(model) {
-    if (inCar()) return [{ functionDeclarations: dialTools(FV()).filter((d) => d.name === "house_status").map(sayHouse).concat([QUIET]) }];
+    if (inCar()) return [{ functionDeclarations: dialTools(FV()).filter((d) => d.name === "house_status").map(sayHouse).concat(window.FaridaPlug ? FaridaPlug.decls().filter((d) => d.name === "my_face") : [], [QUIET]) }];
     const fv = FV(), plug = window.FaridaPlug, mine = second(model) ? TABLET_TOOLS.filter((d) => !OF_PEOPLE.includes(d.name)).map((d) => d.name === "people" ? PEOPLE1 : d) : TABLET_TOOLS;
     const own = plug ? mine.map((d) => d.name === "show_screen" ? plug.screenDecl(d) : d).concat(plug.decls().filter((d) => !FOLDED.includes(d.name))) : mine;
     const house = dialTools(fv).filter((d) => HOUSE.includes(d.name)).map(sayHouse);

@@ -32,8 +32,19 @@
     W.Office = { place: function () { return "away"; }, hb: function () { return "car." + B.no; }, away: function () { return true; },
       refund: function (id) { id = String(id); if (!B.held[id]) return false; delete B.held[id]; B.n = Math.min(8, B.n + 1); return true; } };
   }
+  // build 123: she lives behind the map. «وريني وشك» = her face over it, «ارجعي ورا» = behind it again; her name alone brings her out only over the box's own home
+  function face(how) { try { return !!(NAT && NAT.carFace && NAT.carFace(how)); } catch (e) { return false; } }
+  function myFace(a) {
+    var show = !/hide|back/.test(String(a && a.do || "show")), t = Date.now(); face(show ? "show" : "hide");
+    return new Promise(function (done) { (function look() {   // (what she says she did, she did)
+      if (face("") === show) return done({ result: show ? "your face is in front now" : "you are behind now and still hear him" });
+      if (Date.now() - t > 4000) return done({ result: "it did NOT happen: say so in three words" }); setTimeout(look, 250); })(); });
+  }
   X.start = function () {
     var P = W.FaridaPlug; if (!P || P.stub) return;
-    P.on("home", X.role); if (on) { P.policy("namecheck", check); P.policy("greet", function () { return false; }); P.policy("police", function () { return false; }); }
+    P.on("home", X.role); if (on) { P.policy("namecheck", check); P.policy("greet", function () { return false; }); P.policy("police", function () { return false; });
+      P.on("open", function () { face("called"); });
+      P.tool({ name: "my_face", description: "Your face on the car's screen. show = he asks to SEE you («وريني وشك»، «اطلعي»، «تعالي على الشاشة»); hide = he sends you behind («ارجعي ورا»، «رجّعي الخريطة»). Never by yourself, never because he called your name.",
+        parameters: { type: "OBJECT", properties: { do: { type: "STRING", enum: ["show", "hide"] } } } }, myFace); }
   };
 })();

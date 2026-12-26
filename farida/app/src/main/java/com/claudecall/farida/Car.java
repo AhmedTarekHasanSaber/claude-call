@@ -32,6 +32,16 @@ final class Car {
         Nas.prefs(c).edit().putString("role", r).commit(); Diag.add("role: " + r); return true;
     }
 
+    /** the app in front of her on the box, as whoever watches it says (the car's own hands: CarHands); "" = nobody knows, and then she never comes over it by herself */
+    static volatile String top = "";
+    /** nothing but the box's own home is there */
+    static boolean homeInFront(Context c) {
+        if (top.isEmpty()) return false;
+        try { android.content.pm.ResolveInfo r = c.getPackageManager().resolveActivity(new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
+            return r != null && r.activityInfo != null && top.equals(r.activityInfo.packageName);
+        } catch (Throwable t) { return false; }
+    }
+
     /** a script of the page that the car does without? (what is under vendor/ and the workers' own files are never asked for by the page's parts that are out) */
     static boolean out(Context c, String path) { return path.endsWith(".js") && !path.startsWith("vendor/") && !KEEP.contains(path) && on(c); }
 
