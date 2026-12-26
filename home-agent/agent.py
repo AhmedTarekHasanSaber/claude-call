@@ -8487,6 +8487,37 @@ def surv_probe_once():
     lines = [l for l in out.splitlines() if l.strip()]
     for i in range(0, min(len(lines), 80), 6): diag("surv-probe: " + " | ".join(lines[i:i + 6])[:390])
 
+SURV_CLEAN = r"""
+d=/volume2/Surveillance
+[ -d "$d" ] || { echo "gone already"; exit 0; }
+n=$(find "$d" -type f -mtime -10 2>/dev/null | wc -l)
+[ "$n" = 0 ] || { echo "stopped: $n files newer than 10 days"; exit 0; }
+echo "before: $(du -sh "$d" 2>/dev/null | cut -f1), $(find "$d" -type f | wc -l) files"
+for x in dev_363265346338 dev_653536343566; do [ -d "$d/$x" ] && rm -rf "$d/$x" 2>&1 | tail -2; done
+echo "after: $(du -sh "$d" 2>/dev/null | cut -f1), $(find "$d" -type f 2>/dev/null | wc -l) files left: $(ls -A "$d" 2>&1 | head -5 | tr '\n' ' ')"
+echo "Surveillance1 last 10 min: $(find /volume1/Surveillance1 -type f -mmin -10 2>/dev/null | wc -l) new files"
+"""
+SURV_CLEAN_DONE = "/data/surv_clean.txt"
+
+def surv_clean_once():
+    """Dec 26 09:10 he said «امسحه» on the phone: the old /volume2/Surveillance (Nov 23-28, 200 MB, nothing writes there
+    since Nov 28, its two camera folders in no other place) emptied; stops if anything there is newer than 10 days.
+    Surveillance1 (recorded into now) never touched."""
+    time.sleep(240)
+    if os.path.exists(SURV_CLEAN_DONE):
+        try:
+            for l in open(SURV_CLEAN_DONE, encoding="utf-8").read().splitlines()[:8]: diag("surv-clean (kept): " + l[:300])
+        except OSError: pass
+        return
+    try:
+        r = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", SURV_CLEAN],
+                           capture_output=True, text=True, errors="replace", timeout=600)
+        out = (r.stdout or "") + (r.stderr or "")[-300:]
+    except Exception as e: out = f"failed: {e}"
+    try: open(SURV_CLEAN_DONE, "w", encoding="utf-8").write(time.strftime("%F %T\n") + out)
+    except OSError: pass
+    for l in [l for l in out.splitlines() if l.strip()][:8]: diag("surv-clean: " + l[:300])
+
 def people_probe_once():
     """One read-only look for UGREEN Photos' people index (schema and counts only, see PEOPLE_PROBE)."""
     time.sleep(150)
@@ -14888,6 +14919,7 @@ if __name__ == "__main__":
     threading.Thread(target=net_by_container_once, daemon=True).start()
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=lgtv_probe_once, daemon=True).start()   # Dec 18: look at the LG NetCast TV so `house diag lgtv` has it after a deploy
+    threading.Thread(target=surv_clean_once, daemon=True).start()   # Dec 26: he said «امسحه» for the old folder
     threading.Thread(target=surv_probe_once, daemon=True).start()   # Dec 25: the two recording folders, read-only, once
     # (people_probe_once: done Dec 22: Photos keeps its people in a Postgres only the NAS password opens; not run any more)
     threading.Thread(target=photos_probe_once, daemon=True).start()   # Dec 18: find the UGREEN Photos album path for the local screensaver (`house diag photos`)
