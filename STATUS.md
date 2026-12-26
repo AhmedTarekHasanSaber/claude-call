@@ -551,3 +551,6 @@ Open:
 - Messages to the main chat from that thread were refused (`elevated_session_untrusted_device`).
 - Dec 26 (thread «فريدة · الكاميرات ٢»): «شخص مش معروف» named from the phone with a tap (`cam_strangers.py`, AGREEMENTS);
   album faces: no save / log every 10 min when nothing is new; the album page shows 40 groups first.
+- Dec 26 22:10: he said «امنع رفعها للسحابه» for the H7c (Car Cam): `carcam_cloud_off_once` blocks aliyuncs.com (EZVIZ's
+  cloud storage) on that camera only through `block_name` / cc-block.sh; the NAS still reads it at home over RTSP.
+  The EZVIZ app away from home may stop showing it; outside viewing is our app over Tailscale.

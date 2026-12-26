@@ -8641,6 +8641,22 @@ def cam4_probe_once():
         except Exception as e: out = type(e).__name__
         diag(f"cam4-probe: /{path}: {out.replace(code, '***')[:160]}")
 
+def carcam_cloud_off_once():
+    """Dec 26 he said «امنع رفعها للسحابه»: the H7c sends its video to EZVIZ's cloud (Alibaba OSS, aliyuncs.com, ~115 MB a
+    quarter hour). That one item is blocked on that camera only (cc-block.sh, by name, never its MAC); the NAS still reads
+    it at home over RTSP. Once: skipped when the block is there already. Its MAC is found by its name / host, never in git."""
+    time.sleep(200)
+    try:
+        nm = dev_names()
+        devs = (json.load(open(NETDEV, encoding="utf-8")).get("devs") or {})
+        mac = next((m for m, v in nm.items() if v == "Car Cam"), None) or \
+              next((m for m, v in devs.items() if str((v or {}).get("host") or "").startswith("H7c_")), None)
+        if not mac: diag("car cam cloud: the camera isn't on the network list yet"); return
+        if any(e.get("mac") == mac and e.get("label") == "aliyuncs.com" and e.get("state") in ("on", "doing") for e in _blocks()):
+            diag("car cam cloud: its EZVIZ cloud upload is blocked already"); return
+        diag("car cam cloud: " + block_name(mac, "Car Cam", "aliyuncs.com", said="امنع رفعها للسحابه"))
+    except Exception as e: diag(f"car cam cloud: {type(e).__name__}: {str(e)[:120]}")
+
 def carcam_join_once():
     """Dec 26: he added the EZVIZ H7c («Car Cam», 192.168.3.173) and asked to see it on Farida's tablet and the TV now: it
     goes into cameras.json (no check command yet: no alarms) and the cameras' links (its small stream; alone on the screen
@@ -15285,6 +15301,7 @@ if __name__ == "__main__":
     threading.Thread(target=carcam_relay_once, daemon=True).start()   # Dec 26: the H7c through the relay (2 of 4 on the TV)
     threading.Thread(target=carcam_wire_once, daemon=True).start()   # Dec 26: its names in the range / face scripts
     carcam_join_once()   # Dec 26: the new H7c on the tablet and the TV (before the loops read the cameras)
+    threading.Thread(target=carcam_cloud_off_once, daemon=True).start()   # Dec 26: he said «امنع رفعها للسحابه»
     threading.Thread(target=surv_clean_once, daemon=True).start()   # Dec 26: he said «امسحه» for the old folder
     threading.Thread(target=surv_probe_once, daemon=True).start()   # Dec 25: the two recording folders, read-only, once
     # (people_probe_once: done Dec 22: Photos keeps its people in a Postgres only the NAS password opens; not run any more)

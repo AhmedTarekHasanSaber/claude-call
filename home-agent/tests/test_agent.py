@@ -1686,6 +1686,26 @@ class AStrangerIsNamedWithATap(Base):
         cam_strangers.S.clear()
 
 
+class CarCamCloudOff(unittest.TestCase):
+    """Dec 26 «امنع رفعها للسحابه»: the H7c's EZVIZ cloud (aliyuncs.com) is blocked on that camera only, by name, once."""
+    def test_once_by_name(self):
+        d = tempfile.mkdtemp(); nd = os.path.join(d, "nd.json"); calls = []
+        json.dump({"devs": {"aa:bb:cc:00:00:01": {"host": "H7c_X_EZVIZ"}, "aa:bb:cc:00:00:02": {"host": "Cam2"}}}, open(nd, "w"))
+        with mock.patch.object(agent, "NETDEV", nd), mock.patch.object(agent, "dev_names", lambda: {}), mock.patch.object(agent, "diag", lambda *a: None), \
+             mock.patch.object(agent.time, "sleep", lambda s: None), mock.patch.object(agent, "_blocks", lambda: []), \
+             mock.patch.object(agent, "block_name", lambda *a, **k: calls.append((a, k)) or "ok"):
+            agent.carcam_cloud_off_once()
+        self.assertEqual(calls[0][0][0], "aa:bb:cc:00:00:01"); self.assertEqual(calls[0][0][2], "aliyuncs.com")
+        self.assertNotIn("scope", calls[0][1])   # that camera only, never the house
+        calls.clear()
+        with mock.patch.object(agent, "NETDEV", nd), mock.patch.object(agent, "dev_names", lambda: {"aa:bb:cc:00:00:01": "Car Cam"}), \
+             mock.patch.object(agent, "diag", lambda *a: None), mock.patch.object(agent.time, "sleep", lambda s: None), \
+             mock.patch.object(agent, "_blocks", lambda: [{"mac": "aa:bb:cc:00:00:01", "label": "aliyuncs.com", "state": "on"}]), \
+             mock.patch.object(agent, "block_name", lambda *a, **k: calls.append(a) or "ok"):
+            agent.carcam_cloud_off_once()
+        self.assertEqual(calls, [])   # there already: not again
+
+
 class LagRetriesBackOff(unittest.TestCase):
     """Dec 22 Cam2's lag couldn't be measured and was tried every 10 min all night (a minute of its recording read off
     the HDDs each time): a failing camera is tried again in 10, 20, 40 ... min, up to the usual 3 h."""
