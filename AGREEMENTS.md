@@ -797,6 +797,12 @@ Rules for whoever changes this project (a person or Claude):
     TV's tiles (the app and «كليبات الكاميرات») put it on her dark 16:9. A new app or a new launcher entry takes a copy of
     the master, never its own drawing. Test `home-agent/tests/test_icons.py` (fails if any copy differs). Claude TV 20;
     the tablet and the car get it with their next build.
+  - Dec 26 23:18 the line again, on a blank screen: the NAS restarted twice in 6 min (other threads' pushes) and each
+    start had ~1 min with no album (503 / 404), and its first scan left the HEIC out so the album's version flipped.
+    ✓ How: the kept list (`/data/photos_list.json`) is served from the agent's first second; the HEIC reader counts as
+    ready at start when it is on the disk; the TV (Claude TV 21) shows «مش قادر أوصل» only after 90 s of failing in a
+    row (`QUIET_FAIL_MS`), keeping the photo / clock meanwhile. PREVENT: a NAS restart must never empty the album;
+    test `test_a_nas_restart_doesnt_blank_the_album`.
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:

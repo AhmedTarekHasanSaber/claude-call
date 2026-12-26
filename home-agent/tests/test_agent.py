@@ -2902,6 +2902,17 @@ class PhotosScreensaver(Base):
             self._scan("")
         self.assertEqual(len(agent._photos_list_json()["photos"]), 2)
 
+    def test_a_nas_restart_doesnt_blank_the_album(self):
+        # Dec 26 23:18: two NAS restarts in 6 min, each a minute with no album, and the TV said «مش قادر أوصل»
+        src = open(agent.__file__, encoding="utf-8").read()
+        self.assertIn("\n_photos_manifest_load()   #", src)                 # the kept list is served from the start
+        self.assertIn('_heif = {"ok": os.path.exists("/data/heif/py/.ok")', src)   # HEIC not dropped by the first scan
+        d = os.path.join(os.path.dirname(__file__), "..", "..", "tv", "app", "src", "main", "java", "com", "claudecall", "tv")
+        show = open(os.path.join(d, "PhotoShow.java"), encoding="utf-8").read()
+        self.assertIn("QUIET_FAIL_MS = 90000", show)                           # the line only after 90 s of failing
+        self.assertIn("if (now - failSince < QUIET_FAIL_MS) return;", show)
+        self.assertIn("failSince = 0; msgT.setVisibility(View.GONE)", show)
+
     def test_heic_photos_come_once_the_reader_is_there(self):
         # Dec 25: 24 folders were only iPhone HEIC; ffmpeg here can't read them, pillow-heif (in a child python) does
         agent._heif.update(ok=False)

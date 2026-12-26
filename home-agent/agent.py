@@ -8953,7 +8953,9 @@ PHOTOS_HEIF = {".heic", ".heif"}   # iPhone photos: this ffmpeg (bookworm 5.1) c
 # once in /data/heif by a throw-away python container (the cam-eyes way), and each HEIC is turned into a JPEG by a
 # child python (a crash there never takes the agent down). Tried again every 6 h while it isn't there.
 HEIF_DIR, HEIF_HOST_DIR = "/data/heif", "/volume1/docker/claude-home/data/heif"
-_heif = {"ok": False, "tried": 0.0, "err": ""}
+# ok from the first second when it is already there (Dec 26: each restart's first scan left the HEIC out, the album's
+# version flipped twice and the TV asked for HEIC ids the NAS didn't have for a minute: «مش قادر أوصل»)
+_heif = {"ok": os.path.exists("/data/heif/py/.ok"), "tried": 0.0, "err": ""}
 HEIF_INSTALL = r"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
 docker run --rm --network host --memory 400m --memory-swap 400m --cpus 1 --cpu-shares 128 -e PIP_NO_CACHE_DIR=1 -v __DIR__:/h python:3.11-slim \
   sh -c 'rm -rf /h/py.new && pip install -q --target /h/py.new pillow-heif==0.18.0 pillow==10.4.0 && touch /h/py.new/.ok && rm -rf /h/py && mv /h/py.new /h/py && echo installed' 2>&1 | tail -3"""
@@ -9037,6 +9039,7 @@ def _photos_coverage():
     return r
 
 _photos_shown_load()
+_photos_manifest_load()   # Dec 26: the album is served from the first second after a NAS restart (it was ~1 min of 503 / 404)
 
 _photos_tv = {"read_at": 0.0, "ip": "", "ver": 0, "need_base": True, "started": time.time(), "checked": 0.0}   # need_base: push the album base again after each NAS start
 
