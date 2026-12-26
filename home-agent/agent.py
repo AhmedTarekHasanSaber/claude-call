@@ -17,6 +17,7 @@ import farida_apps   # Dec 23: Plex and the other apps her tablet installs by it
 import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
 import farida_car   # Dec 26: her app in his car, a second device with a key and a role of its own (asked for by farida-car)
 import farida_bday   # Dec 26: the birthdays of the people she knows: who is how old, whose day is near (farida-tablet)
+import farida_faces_lab   # Dec 26: how near a stranger comes to the people she knows, in numbers (farida-tablet)
 import farida_board   # Dec 24: a child's stars board on her tablet; only his phone changes it (farida-naughty-board)
 import farida_say   # Dec 24: the board's sentences in her own voice, ready before a star is touched (farida-tablet, build 100)
 import farida_lab   # Dec 25: the turns she heard, in numbers: what the voices' limits rest on in HIS house (farida-tablet)
@@ -11041,6 +11042,7 @@ def farida_cmd(what):
         except (OSError, ValueError, AttributeError): ok = False
         return farida_car.arm() if ok else "no tablet is paired yet: the first new Farida would be taken for the tablet; let the tablet ask first"
     if what in ("car", "car forget"): return farida_car.forget() if what == "car forget" else farida_car.view()
+    if what == "faces": return farida_faces_lab.report(_farida_people())   # Dec 26: numbers only
     if what == "birthdays": return farida_bday.counts()   # Dec 26: counts only
     if what == "board": return farida_board.counts() + "\n" + farida_say.counts()   # Dec 24: the stars board, counts only
     if what == "meet" or what.startswith("meet "): return farida_meet.cmd(what[4:])   # Dec 23: the meetings, counts only (never a title or a word); try = does the scribe start, and how fast
