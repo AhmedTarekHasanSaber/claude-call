@@ -1700,6 +1700,15 @@ it("build 110: somebody she doesn't know: she says so and promises nothing; he s
   W = await family(); load(W); W.stand("m", "k"); await W.run(1500); call(W, "فريدة قولي لكريم لما ييجي إني مستنياه", 2300); await W.run(9000); ok(!/زي ما هي/.test(W.asked()), "he is there: " + W.asked());
 }, ["words"]);
 
+// ---- build 112: «فكريني …» (carry.js; remind_test.js has the sentences): promised as it is, said to that one when seen after it, once
+it("build 112 «فكريني بعد عشر دقايق أكلم المدرسة»: promised; nothing before; then said to her, once; and never kept from «ماتفكرينيش»", async () => {
+  const W = await family(); require("vm").runInContext(require("fs").readFileSync(require("path").join(__dirname, "../app/src/main/assets/carry.js"), "utf8"), W.win, { filename: "carry.js" }); const C = W.win.FaridaCarry; W.win.FaridaPlug = new Proxy({ emit: (k, x) => { if (k === "close") C.closed(x); }, policy: () => true, decls: () => [], screenDecl: (d) => d, contextLine: () => "" }, { get: (t, k) => (k in t ? t[k] : () => undefined) });
+  W.stand("m"); W.voice("m"); await W.run(1500); call(W, "فريدة فكريني بعد عشر دقايق أكلم المدرسة", 2600); await W.run(9000); ok(/«حاضر! أول ما أشوفك بعد عشر دقايق هفكّرك\.»/.test(W.asked()), W.asked()); same(W.G.turns.length, 1, "once"); ok(await W.until(() => W.S.state === "idle", 60000), "over"); same(C.list().map((x) => [x.to, x.t, x.self]), [["m", "أكلم المدرسة", 1]], "kept"); ok(!/المدرسة/.test(W.S.tl.join(" ") + W.logs.join(" ")), "its words are in no log");
+  const said = () => W.G.turns.map((t) => String(t.text)).filter((t) => /asked you to remind her/.test(t)); await W.run(120000); W.stand("m"); await C.look(); await W.run(3000); same(said().length, 0, "too early"); for (let i = 0; i < 9; i++) { W.stand("m"); await W.run(60000); }
+  ok(await W.until(() => said().length, 9000), "the ten minutes"); ok(/«فريدة فكريني بعد عشر دقايق أكلم المدرسة»/.test(said()[0]), said()[0]); ok(await W.until(() => W.S.state === "idle", 60000), "over"); same(C.list().map((x) => [x.t, !!x.done]), [["-", true]], "said, and its words are gone");
+  await W.run(20000); W.stand("m"); await C.look(); await W.run(3000); same(said().length, 1, "never twice"); same(W.errors, [], "nothing failed");
+}, ["words"]);
+
 (async () => {
   const t0 = Date.now();
   for (const [t, f, w] of ALL) { way = w; name = "[" + w + "] " + t.split(":")[0]; const k = fails.length; try { await f(); } catch (e) { fails.push(name + ": " + (e && e.stack || e)); } if (process.argv[3] || only) console.log((fails.length === k ? "ok   " : "FAIL ") + "[" + w + "] " + t); }

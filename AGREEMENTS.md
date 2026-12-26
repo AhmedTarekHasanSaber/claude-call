@@ -2282,6 +2282,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       · Measured on Google: 24 of 24 lines read to their end by their length (97 ms a letter; Google's own writing of them stops after a few words, the sound doesn't).
       · His «صوتك ده غريب كده ليه؟», «بتنطقي الحروف غلط» (Dec 25, 22:26; she had made up reasons): a true answer, and the voice, its gaps and the tablet's longest standstill of that moment beside the mark (`gripe-odd.v09.0.403.350`).
       Tests: `saga_test.js`, `saga_ui.js`, `sure_test.js`, `engine_test.js` «build 111».
+    24.91 (versionCode 112, Dec 26, the night's seventh round): «فكريني …» (`carry.js` mindLine / remind / time): kept for him who asks, said when SHE SEES HIM after it: «لما أرجع» = after ten minutes away, or after the day / the hour / «بعد نص ساعة» he named.
+      · KEEP: she is no alarm and says so by her words («أول ما أشوفك … هفكّرك»); a medicine, an oven = «حط منبه على موبايلك كمان»; a time late at night = in the morning (she is silent at night); a time she can't keep = she says it, never a promise.
+      · Only for one she sees alone, or whose voice she knows; its words are in no log and are wiped once said; «انسي التذكير» takes one of his own only. Kept on the tablet, at most two days after its time.
+      · Measured on Google: 10 of 10 reminders said to the right one with the whole thing (once she guessed which match: now told not to).
+      Tests: `remind_test.js`, `engine_test.js` «build 112».
     24.85 (versionCode 106, Dec 26, the night he left her to grow till six: «كل ماتخلص دوره تدخل فدوره تطوير جديده لحد الساعه ٦ الصبح»): THE LETTERS' GAME STARTS WITH NOBODY'S HELP, AND A POWER CUT IS SAID ALOUD.
       · FOUND by reading the evening of Dec 25: «شغلي لعبة الحروف يا فريدة» was no wish for the game («شغلي» belongs to songs and films), so Google was asked, and its live line broke (1011) on that very sentence
         each time it was said. MEASURED on the house's bench with her real setup: 6 of 6 broke, on both of her voices; the same with the tool's names changed, with free text in place of its lists and with a tool of
