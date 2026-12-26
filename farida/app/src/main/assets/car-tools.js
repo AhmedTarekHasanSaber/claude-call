@@ -28,6 +28,18 @@
        parameters: { type: "OBJECT", properties: { who: S(null, "the person or number"), do: S(["call", "hang_up"]) } } },
      function (a) { return a && a.do === "hang_up" ? said(act({ "do": "hangup" }), "the call is ended") : said(act({ "do": "call", who: String(a && a.who || "") }), "it is ringing now"); }]
   ];
+  var CC = function () { return W.FaridaCarControls; };
+  TOOLS.push(
+    [{ name: "car_quiet", description: "Your OWN sound in the car: on = «اسكتي»، «ميوت» (no sound from you at all; you still hear him and write), off = «اتكلمي»، «رجّعي صوتك». Never for the map's or the music's sound.",
+       parameters: { type: "OBJECT", properties: { do: S(["on", "off"]) } } },
+     function (a) { var on = !(a && a.do === "off"), c = CC(); return c && c.setSilent(on, "his voice") ? { result: on ? "you are silent now: say nothing more" : "your sound is back" } : { result: "it did NOT happen: say so in a few words" }; }],
+    [{ name: "car_mic", description: "Your microphone in the car: off = «اقفلي المايك» (you hear nothing at all till it is opened again, by his button), on = «افتحي المايك».",
+       parameters: { type: "OBJECT", properties: { do: S(["off", "on"]) } } },
+     function (a) { var off = !(a && a.do === "on"), c = CC(); return c && c.setMic(off, "his voice") ? { result: off ? "your mic is closed now: his button opens it again" : "your mic is open" } : { result: "it did NOT happen: say so in a few words" }; }],
+    [{ name: "car_off", description: "Close your own app «فريدة كار» on the box: «اقفلي»، «اقفلي نفسك»، «اطفي». Only when he means YOU (not the map, not the music, not a call). Say one short goodbye; you close a moment later.",
+       parameters: { type: "OBJECT", properties: {} } },
+     function () { var c = CC(); if (!(c && W.FaridaNative && FaridaNative.quit)) return { result: "it did NOT happen: say so in a few words" }; setTimeout(function () { c.off(); }, 2500); return { result: "you close in two seconds: say only «حاضر، مع السلامة»" }; }]
+  );
   W.FaridaCarTools = { names: TOOLS.map(function (t) { return t[0].name; }) };
   function start() {
     var P = W.FaridaPlug; if (!P || P.stub || !(W.FaridaCar && FaridaCar.on)) return;
