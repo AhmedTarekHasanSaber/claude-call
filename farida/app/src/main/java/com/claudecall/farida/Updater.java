@@ -84,6 +84,7 @@ final class Updater {
 
     static void offer(Context c, int v) { offer(c, v, false); }
     static void offer(Context c, int v, final boolean dark) {
+        if (Car.build(c)) { lastGit = 0; check(c); return; }   // farida-car: the NAS's build is the tablet's; the car's comes from dist/farida-car*
         if (v <= mine(c) || busy || handedLately(c, v) || refusedLately(c, v) || System.currentTimeMillis() - lastTry < 20 * 60 * 1000) return;
         if (!dark && (MainActivity.screenOff || !MainActivity.interactive(c))) { state = "waits: the screen is off"; return; }   // 22.5: installing restarts her: later
         if (Meet.on()) { state = "waits: a meeting is on"; return; }
@@ -104,7 +105,7 @@ final class Updater {
      *  owner: otherwise Android would light the screen with its question. */
     static void night(Context c) {
         final Context app = c.getApplicationContext();
-        if (busy) return;
+        if (busy || Car.build(app)) return;
         boolean dark = !MainActivity.interactive(app);
         if (dark && (!Owner.is(app) || !Keep.plugged(app))) return;
         try {
@@ -128,13 +129,14 @@ final class Updater {
         lastGit = System.currentTimeMillis();
         new Thread(() -> {
             try {
-                Nas.Res r = Nas.fetch(app, "farida/home.json", 15000, true);
+                final boolean car = Car.build(app);
+                Nas.Res r = car ? new Nas.Res() : Nas.fetch(app, "farida/home.json", 15000, true);
                 if (r.code == 200) {   // the NAS is there: its home.json carries her new build (the page asks too; build 72: a broken page can't keep it away)
                     int nv = new org.json.JSONObject(r.text()).optInt("app", 0);
                     if (nv > mine(app)) offer(app, nv);
                     return;
                 }
-                HttpURLConnection h = (HttpURLConnection) new URL(RAW + "farida-version.json?t=" + System.currentTimeMillis() / 60000).openConnection();
+                HttpURLConnection h = (HttpURLConnection) new URL(RAW + (car ? "farida-car-version.json?t=" : "farida-version.json?t=") + System.currentTimeMillis() / 60000).openConnection();
                 h.setConnectTimeout(10000); h.setReadTimeout(20000); h.setUseCaches(false);
                 if (h.getResponseCode() != 200) { h.disconnect(); return; }
                 java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
@@ -145,7 +147,7 @@ final class Updater {
                 String sha = j.optString("sha256", "").toLowerCase();
                 if (v <= mine(app) || v == badGit || busy || handedLately(app, v) || refusedLately(app, v)) return;
                 busy = true;
-                try { fetchAndInstall(app, v, RAW + "farida.apk", sha, false); }
+                try { fetchAndInstall(app, v, RAW + (car ? "farida-car.apk" : "farida.apk"), sha, false); }
                 catch (Exception e) {
                     state = "git: " + e.getMessage();
                     Log.w(TAG, "update " + v + " from GitHub: " + e); Diag.add("update " + v + " from GitHub: " + e.getMessage());
