@@ -663,6 +663,7 @@
   function greet(p, t, now) {
     if (window.FaridaPals && FaridaPals.mine(p.id)) return;   // build 78: a child of the house is called by pals.js, each time they pass
     if (now - (S.greet[p.id] || 0) < GREET_MS || (t.away != null && t.away < GREET_MS)) return;
+    if (window.FaridaCarry && FaridaCarry.due(p.id) && !FaridaCarry.held()) { S.greet[p.id] = now; saveGreet(); return; }   // build 110: somebody left a message for him: her hello is in it
     const prev = S.greet[p.id] || 0;
     (S.firstToday || (S.firstToday = {}))[p.id] = !prev || new Date(prev).toDateString() !== new Date(now).toDateString();   // night 1: the first time today
     S.greet[p.id] = now; saveGreet();

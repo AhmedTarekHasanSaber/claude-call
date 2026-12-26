@@ -807,7 +807,7 @@
   function herTurnDone(live) {
     const d = live.done || {}, u = S.cur; if (d.spoke) S.lastAct = S.herDoneAt = Date.now();
     if (S.gated) return gateTurnDone(live);
-    const said = S.aiTurn; S.aiTurn = ""; if (said.trim()) { S.herLast = said.trim(); S.herSeq = (S.herSeq || 0) + 1; S.hers = (S.hers || []).concat({ n: S.herSeq, t: S.herLast }).slice(-4); } if (d.spoke) tl("done");   // (hers: her last answers, counted: did she say the line that asks for his voice? voxHeard())
+    const said = S.aiTurn; S.aiTurn = ""; if (said.trim()) { S.herLast = said.trim(); S.herSeq = (S.herSeq || 0) + 1; S.hers = (S.hers || []).concat({ n: S.herSeq, t: S.herLast }).slice(-4); } if (d.spoke) { tl("done"); if (said.trim() && window.FaridaCarry) FaridaCarry.told(u); }   // (hers: her last answers, counted: did she say the line that asks for his voice? voxHeard())
     if (S.held.length || hisNow(live)) {   // not heard yet: he is still in his turn
       if (d.spoke) live.doneSoon = true; else if (u && u.askN && !d.tool && !d.skip) u.mute = u.askN;
       return;
@@ -3218,8 +3218,9 @@
     const mine = c && tabletAsk(c); return mine && mine !== "cartoon" ? "" : c;
   }
   /** sent when her answer begins to be heard (he had the time to go on: «شغلي التلفزيون… على قناة سي بي سي»، «لا خلاص»), a second and a half after his words at the latest */
-  function houseSoon(u) { albumDo(u); if (u.toHouse || u.toLoud || u.toApp || u.toSum || u.toAlbum) S.orderAt = Date.now(); if (!(u.toHouse && !u.house) && !(u.toLoud && !u.loud) && !(u.toApp && !u.app) && !(u.toSum && !u.sum) && !(u.toAlbum && !u.album)) return; clearTimeout(u.houseT); u.houseT = setTimeout(() => { if (S.live && S.state === "open") houseDo(u); }, 1500); }
+  function houseSoon(u) { albumDo(u); if (u.toHouse || u.toLoud || u.toApp || u.toSum || u.toAlbum) S.orderAt = Date.now(); if (!u.toCarry && !(u.toHouse && !u.house) && !(u.toLoud && !u.loud) && !(u.toApp && !u.app) && !(u.toSum && !u.sum) && !(u.toAlbum && !u.album)) return; clearTimeout(u.houseT); u.houseT = setTimeout(() => { if (S.live && S.state === "open") houseDo(u); }, 1500); }
   function houseDo(u) {
+    if (u.toCarry && u.toHouseOk && S.cur === u && !S.doubt && !S.gated && window.FaridaCarry) { const c = u.toCarry; u.carryKey = u.carryKey || "k" + Date.now(); if (c !== u.carryDid) { u.carryDid = c; try { const h = heardHere(); if (c.drop) FaridaCarry.drop(c.drop); else FaridaCarry.put(u.carryKey, c.put || [], h.length ? h : window.Faces ? Faces.presentIds() : []); } catch (e) { log("carry: " + e.message); } } }   // build 110
     if (u.toLoud && !u.loud && u.toHouseOk && S.cur === u && !S.turn) { u.loud = loudNow(u.toLoud) || "-"; S.louder = u.loud; try { if (u.nap) localStorage.setItem(NAP_KEY, String(Date.now())); else localStorage.removeItem(NAP_KEY); } catch (e) {} tl("loud"); log("her loudness: " + u.loud); }
     if (u.toApp && !u.app && u.toHouseOk && S.cur === u && !S.turn) { u.app = u.toApp.id; tl("app"); log("an app of the tablet: " + u.app); FaridaApps.go(u.toApp, "voice"); }
     if (u.toSum && !u.sum && u.toHouseOk && S.cur === u && !S.turn) { u.sum = true; tl("sum"); FaridaMeet.show("voice"); }   // build 85
@@ -3259,8 +3260,14 @@
     if ((u.toApp = appAsk(u, txt))) return A.line(u.toApp);
     if ((u.toHouse = (A && A.other(nameRight(txt))) || plainAsk(u, txt)) && !(S.loudWas = null)) return "(الطلب ده التابلت بعته للبيت دلوقتي لوحده، والبيت هينفّذه ويرد بعدين: ماتناديش أداة. قوليله في جملة كاملة إنك بعتيه، ومعاها طلبه.)\n\n";
     const g = gameLine(u, txt); if (g) return g; const dr = drawAsked(u, txt); if (dr) return dr;   // build 94
+    const cy = carryAsk(u, txt); if (cy) return cy;   // build 110: «قولي لماما لما تيجي …»
     const hw = window.FaridaHow && !S.gated ? FaridaHow.line(nameRight(txt)) : null; if (hw) { if (u.how !== hw.k) { u.how = hw.k; tl("how-" + hw.k); } u.howShow = !!hw.show; howShow(u); u.exact = hw.say; return exactly(u.exact) + "\n\n"; }   // build 99: how her stars board is used, and how many are on it
     const l = lookAsked(u, txt), asked = l && !/^\(وشك حاسس/.test(l), P = window.FaridaPals; return asked ? l : newsLine(u, txt) || sureLine(txt) || (P && P.line(txt)) || l || voxLine(u, txt);   // (a child she is chatting with: pals.js; last of all: she asks for his voice)
+  }
+  /** build 110: a message for somebody who isn't here, left with her (carry.js) */
+  function carryAsk(u, txt) {
+    const C = window.FaridaCarry; if (!C || S.gated || S.test || S.trPlace === "office") return ""; let c = null; try { c = C.line(nameRight(txt), { front: window.Faces ? Faces.presentIds() : [], last: S.herLast, me: (heardHere().length === 1 && heardHere()[0]) || "" }); } catch (e) { log("carry: " + (e && e.stack || e)); }
+    if (c || u.toCarry) u.toCarry = c || {}; if (!c) return ""; if (u.how !== c.k) { u.how = c.k; tl(c.k); } if (c.tell) { C.sent = { ids: c.ids, at: Date.now(), u }; return c.tell + "\n\n"; } u.exact = c.say; return exactly(u.exact) + "\n\n";
   }
   /** build 104 (Dec 25, the review): the line that asks for his voice, when nothing else of hers goes before his words: an order, an app, a song, a game, a drawing, her stars always win.
    *  beside() runs for every put of a turn: `u.offer` says whether the LAST one carried it. It is said only once she answers that put with his final words (voxTold) */

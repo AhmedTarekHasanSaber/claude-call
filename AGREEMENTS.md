@@ -2267,6 +2267,15 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       · Read by an independent reviewer before it shipped: ten things, all handled. The ones to keep: a child who is hurt, needs the toilet or wants to stop is NEVER told «قربيها»; «مالقيتش», «زهقت», another game's name are heard on
         the way too; «أهي!» as she sees it by herself is about that thing, not the next colour; her minute of waiting begins again when they come back; news («ماما جابت لعبة ألوان», «حاجة مهمة») is no wish for it.
       Tests: `hunt_test.js`, `hunt_ui.js`, `engine_test.js` «build 109».
+    24.89 (versionCode 110, Dec 26, the night's fifth round): A MESSAGE FOR SOMEBODY WHO ISN'T HERE (`carry.js`): «قولي لماما لما تيجي إني جعانة».
+      · She promises it word for word («حاضر! أول ما أشوف ماما هقولها.»), keeps it when the talk is over, and says it, with who sent it, the moment that face is in front. Before it she said «حاضر» and nothing was kept.
+      · KEEP: a face she doesn't know is never promised («أنا لسه ماعرفش وش أحمد»). Kept only when she promised. Not heard = again later (2, 5, 15 minutes, an hour), said = its words are wiped at once, two days at most.
+        Never at work, at night, silent, in a meeting, a game, a song. Its words are on the tablet only, in no log; they go to Google when they are said, as her talks do. The board of stars isn't hers to change this way.
+      · «قلتي لماما؟» gets the truth, «في رسالة ليا؟», «انسي الرسالة».
+      · Measured on Google (24 calls, made-up names): asked in English 11 of 12 were passed on whole and one wasn't said (she asks again); in Arabic two came out cut and five had a made-up name for «ماما» / «بابا».
+      · Read by an independent reviewer before it shipped: ten things, all handled. The ones to keep: «أوعي تقولي لماما …» is never told and never promised; it is kept at the promise itself, from his whole words, never guessed after the talk;
+        «said» = that very answer was heard to its end; an unsaid one stays; a closed mic: her usual hello comes and the message waits.
+      Tests: `carry_test.js`, `engine_test.js` «build 110».
     24.85 (versionCode 106, Dec 26, the night he left her to grow till six: «كل ماتخلص دوره تدخل فدوره تطوير جديده لحد الساعه ٦ الصبح»): THE LETTERS' GAME STARTS WITH NOBODY'S HELP, AND A POWER CUT IS SAID ALOUD.
       · FOUND by reading the evening of Dec 25: «شغلي لعبة الحروف يا فريدة» was no wish for the game («شغلي» belongs to songs and films), so Google was asked, and its live line broke (1011) on that very sentence
         each time it was said. MEASURED on the house's bench with her real setup: 6 of 6 broke, on both of her voices; the same with the tool's names changed, with free text in place of its lists and with a tool of

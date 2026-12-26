@@ -443,7 +443,7 @@
 
   /** heartbeat `vox`: turns heard . sure . maybe . tricks caught . «أنا مين؟» . told by her eyes . voices she knows . ms there and back (middle), or why not */
   function hb() { const n = counts(), l = S.ms.slice().sort((a, b) => a - b); return [n.heard, n.sure, n.maybe, n.trick, n.who, n.eyes, S.known, rests() ? S.why || "no" : l.length ? l[l.length >> 1] : "-"].join(".").slice(0, 24); }
-  const V = W.FaridaVoices = { S, LINES, ASKS, TELL, post: null, mark: null, call: null, begin, turn, wait, then, words, asked, line, lesson, teach, may, offer, asking, offered, unsaid, unheard, owed, keen, awaits, reply, spare, REPEAT, speaker, kindOf, endLesson: quit, note, said, heard, look, of, alone, hb, off: () => rests() };
+  const V = W.FaridaVoices = { S, LINES, ASKS, TELL, post: null, mark: null, call: null, begin, turn, wait, then, words, asked, line, lesson, teach, may, offer, asking, offered, unsaid, unheard, owed, keen, awaits, reply, spare, REPEAT, speaker, kindOf, endLesson: quit, note, said, heard, look, of, alone, hb, resolve: (w, i) => at(w, i, names()), off: () => rests() };
   /** what is true of the voices, for her whole talk (build 100: whatever he says of voices that asked() doesn't take, she must not promise or claim) */
   V.fact = () => {
     if (rests() || !S.v) return "مش قادرة تميزي الأصوات دلوقتي: ماتقوليش لحد إنك عارفاه من صوته، ولا إنك حفظتي صوته أو بتتعلميه"; const l = Object.keys(S.v).filter((i) => S.v[i] && named(i));   // (Dec 24, 23:37: «بقيت أميز الأصوات أكتر من الأول»، «أنا بتعلم طول الوقت»: Google's own words, with one voice known. Now it always has what is true)

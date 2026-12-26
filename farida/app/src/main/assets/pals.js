@@ -96,6 +96,7 @@
     if (S.under || (ui && ui.mode && !/^(?:face|clock|weather)$/.test(ui.mode))) return "screen";
     if ((W.Rps && (W.Rps.busy || W.Rps.hiding)) || (W.Draw && W.Draw.busy) || (W.Photo && W.Photo.busy) || (W.Kids && W.Kids.open)) return "busy";
     if (T().health && T().health()) return "voice";
+    if (W.FaridaCarry && W.FaridaCarry.due()) return "a message";   // build 110: first what was left with her for who stands there
     if (t - S.last < CFG.between) return "a minute";
     if (t < (k.next || 0)) return "later";
     if (k.called && t - (k.at || 0) < CFG.stays) return "stays";

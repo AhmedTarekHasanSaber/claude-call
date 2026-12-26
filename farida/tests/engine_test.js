@@ -1678,6 +1678,20 @@ it("build 109 «نلعب لعبة الألوان»: she waits while the child lo
   same(W.win.FaridaTablet.unfold({ name: "play", args: { game: "colour hunt" } }).args.id, "hunt", "Google's own play"); same(W.win.FaridaTablet.unfold({ name: "play", args: { game: "draw with colors" } }).args.id, "draw", "drawing stays drawing"); same(W.errors, [], "nothing failed");
 }, ["words"]);
 
+// ---- build 110: «قولي لماما لما تيجي …» (carry.js; carry_test.js has the sentences) in real talks: promised word for word, kept when the talk is over, said when that face comes, once
+it("build 110 «قولي لكريم لما ييجي إني مستنياه»: she promises, the talk ends, he comes: said to him with who sent it; then never again, and «قلتي لكريم؟» gets the truth", async () => {
+  const W = await family(); require("vm").runInContext(require("fs").readFileSync(require("path").join(__dirname, "../app/src/main/assets/carry.js"), "utf8"), W.win, { filename: "carry.js" }); const C = W.win.FaridaCarry; W.win.FaridaPlug = new Proxy({ emit: (k, x) => { if (k === "close") C.closed(x); void x; }, policy: () => true, decls: () => [], screenDecl: (d) => d, contextLine: () => "" }, { get: (t, k) => (k in t ? t[k] : () => undefined) });
+  W.stand("m"); W.voice("m"); await W.run(1500); call(W, "فريدة قولي لكريم لما ييجي إني مستنياه نلعب", 2600); await W.run(9000); ok(/«حاضر! أول ما أشوف كريم هوصّل الرسالة\.»/.test(W.asked()), W.asked()); same(W.G.turns.length, 1, "asked once: " + W.G.turns.map((t) => t.text).join(" | ")); same(C.list().length, 1, "kept as she promises it");
+  ok(await W.until(() => W.S.state === "idle", 60000), "over"); same(C.list().map((x) => [x.to, x.from, x.t]), [["k", "m", "إني مستنياه نلعب"]], "kept"); ok(!/كريم|مستنياه/.test(W.S.tl.join(" ") + W.logs.join(" ")), "not in the marks nor in the log");
+  W.stand("m"); await W.run(20000); const kicks = []; W.G.kick = (t) => { kicks.push(String((t && t.text) || t)); return { words: "يا كريم، مريم بتقولك إنها مستنياك تلعبوا", ms: 700, sec: 3 }; }; await C.look(); await W.run(3000); same(kicks.length, 0, "she is no Karim"); W.stand("k"); ok(await W.until(() => kicks.length, 9000), "he comes: " + C.why); await W.run(5000);
+  ok(/مريم asked you before: «قولي لكريم إني مستنياه نلعب»/.test(kicks[0]), kicks[0]); ok(await W.until(() => W.S.state === "idle", 60000), "and that talk is over"); await W.run(20000); await C.look(); await W.run(3000); same(kicks.length, 1, "once"); same(C.due("k"), false, "said");
+  W.stand("m"); W.G.answer = (q) => ({ words: (/«([^]*)»$/.exec(q) || [0, "طيب"])[1], ms: 600, sec: 2 }); call(W, "فريدة قلتي لكريم الرسالة", 1500); await W.run(8000); ok(/أيوه، قلتها لكريم من/.test(W.asked()), W.asked()); same(W.errors, [], "nothing failed");
+}, ["words"]);
+it("build 110: somebody she doesn't know: she says so and promises nothing; he stands there: said now, as ever", async () => {
+  const load = (W) => require("vm").runInContext(require("fs").readFileSync(require("path").join(__dirname, "../app/src/main/assets/carry.js"), "utf8"), W.win, { filename: "carry.js" }); let W = await family(); load(W); W.stand("m"); await W.run(1500); call(W, "فريدة قولي لأحمد لما ييجي إني مستنياه", 2300); await W.run(9000); ok(/لسه ماعرفش وش أحمد/.test(W.asked()), W.asked()); await W.until(() => W.S.state === "idle", 60000); same(W.win.FaridaCarry.list().length, 0, "nothing kept");
+  W = await family(); load(W); W.stand("m", "k"); await W.run(1500); call(W, "فريدة قولي لكريم لما ييجي إني مستنياه", 2300); await W.run(9000); ok(!/زي ما هي/.test(W.asked()), "he is there: " + W.asked());
+}, ["words"]);
+
 (async () => {
   const t0 = Date.now();
   for (const [t, f, w] of ALL) { way = w; name = "[" + w + "] " + t.split(":")[0]; const k = fails.length; try { await f(); } catch (e) { fails.push(name + ": " + (e && e.stack || e)); } if (process.argv[3] || only) console.log((fails.length === k ? "ok   " : "FAIL ") + "[" + w + "] " + t); }
