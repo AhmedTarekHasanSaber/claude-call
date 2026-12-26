@@ -3194,7 +3194,7 @@
   }
   /** what the tablet knows for certain about his question, or the one line of what to do for it (sure.js), before his words */
   const sureLine = (txt) => { const F = window.FaridaSure, l = F ? F.of(txt) : ""; if (l) S.sures = (S.sures || 0) + 1; const g = l && F.gripe ? F.gripe(txt) : "", now = Date.now();
-    if (g && now - (S.gripeAt || 0) > 8000) { S.gripeAt = now; tl("gripe-" + g); log("he says something of her is wrong: " + g); } return l ? l + "\n\n" : ""; };   // (a mark in the talk's line: `house farida talks`, read and repaired)
+    if (g && now - (S.gripeAt || 0) > 8000) { S.gripeAt = now; tl("gripe-" + g + (/^(?:cut|odd|say|late)$/.test(g) ? "." + modelCode((S.live && S.live.model) || "") + "." + ((S.live && S.live.gaps) || 0) + "." + (S.stallMax || 0) + "." + Math.round(((S.live && S.live.cushion) || 0) * 1000) : "")); log("he says something of her is wrong: " + g); } return l ? l + "\n\n" : ""; };   // (a mark in the talk's line: `house farida talks`, read and repaired)
   /** her own loudness, asked for by voice: the tablet turns it just before she is heard, and she says so in the new one */
   const loudNow = (n) => { try { const N = window.FaridaNative; return N && N.loud ? String(N.loud(n | 0)) : ""; } catch (e) { return ""; } };
   const NAP_KEY = "faridaNap", napAt = () => { try { return +localStorage.getItem(NAP_KEY) || 0; } catch (e) { return 0; } };

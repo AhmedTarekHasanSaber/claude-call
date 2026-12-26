@@ -1678,6 +1678,14 @@ it("build 109 «نلعب لعبة الألوان»: she waits while the child lo
   same(W.win.FaridaTablet.unfold({ name: "play", args: { game: "colour hunt" } }).args.id, "hunt", "Google's own play"); same(W.win.FaridaTablet.unfold({ name: "play", args: { game: "draw with colors" } }).args.id, "draw", "drawing stays drawing"); same(W.errors, [], "nothing failed");
 }, ["words"]);
 
+// ---- build 111: «حدوتة كل يوم» (game-saga.js; saga_test.js plays every story) in a real talk: a long part is read to its end, the child's word leads it, tomorrow is a bye
+it("build 111 «احكيلي حدوتة»: a part of the story as it is written, a word of the child's, what came of it, and «بكرة»", async () => {
+  const W = await play(); for (const f of ["game-pics.js", "game-saga.js"]) require("vm").runInContext(require("fs").readFileSync(require("path").join(__dirname, "../app/src/main/assets", f), "utf8"), W.win, { filename: f });
+  const Z = W.win.FaridaSaga; W.G.answer = () => ({ words: "حدوتة جديدة،", ms: 900, sec: 18 }); call(W, "فريدة احكيلي حدوتة", 1500); await W.run(12000); same(W.F.on, "saga", "it is on: " + W.S.tl.slice(-6).join(" ")); const T = Z.T.find((x) => x.id === W.F.state.q.id), P = T.parts[0]; ok(EXACT.test(W.asked()) && W.asked().includes(P.t), W.asked()); ok(W.S.live && W.F.state.q.st === "tell", "still told");
+  await W.run(12000); same(W.F.state.q.st, "pick", "the two ways are up"); const n = W.G.turns.length; W.G.answer = () => ({ words: "", ms: 700, sec: 6 }); W.say(W.win.FaridaPics.by[P.c[1][0]].name, 700, -26); await W.run(4500); ok(W.asked().includes(P.c[1][2]) && W.G.turns.length === n + 1, "what came of it, once: " + W.asked()); await W.run(6000);
+  W.say("لا بكرة", 700, -26); await W.run(6000); ok(!W.F.busy && /بكرة، عشان/.test(W.asked()), "till tomorrow: " + W.asked()); same([Z.memory.id, Z.memory.part, Z.memory.was], [T.id, 1, 1], "kept"); same(W.win.FaridaTablet.unfold({ name: "play", args: { game: "saga" } }).args.id, "saga", "Google's own play"); same(W.errors, [], "nothing failed");
+}, ["words"]);
+
 // ---- build 110: «قولي لماما لما تيجي …» (carry.js; carry_test.js has the sentences) in real talks: promised word for word, kept when the talk is over, said when that face comes, once
 it("build 110 «قولي لكريم لما ييجي إني مستنياه»: she promises, the talk ends, he comes: said to him with who sent it; then never again, and «قلتي لكريم؟» gets the truth", async () => {
   const W = await family(); require("vm").runInContext(require("fs").readFileSync(require("path").join(__dirname, "../app/src/main/assets/carry.js"), "utf8"), W.win, { filename: "carry.js" }); const C = W.win.FaridaCarry; W.win.FaridaPlug = new Proxy({ emit: (k, x) => { if (k === "close") C.closed(x); void x; }, policy: () => true, decls: () => [], screenDecl: (d) => d, contextLine: () => "" }, { get: (t, k) => (k in t ? t[k] : () => undefined) });

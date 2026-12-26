@@ -512,6 +512,7 @@
     /** a finger on the card at this place: one of three, or the only one (it wobbles) */
     tapCard(i) {
       const g = X.state, q = q0(); if (!q || g.ask || q.st !== "ask" || now() - q.at < 500) return ""; const c = card(q); g.idle = g.notes = 0; if (c.way !== "find") { g.good = g.at = now(); return "one"; }
+      if (!q.t0 && !q.back && over(q, now())) q.t0 = now() - (q.used || 0);   // (a quick child: she has said it, the next beat is up to a quarter of a second away)
       if (!q.t0 || q.back) return "";   // (she hasn't said yet which one she asks for: a finger now is a guess, and counts for nothing)
       const id = c.three[i]; if (!id) return ""; g.good = g.at = now();
       if (id === c.id) { yes("finger"); return "yes"; } S.touch++; no(id, "finger"); return "no";

@@ -132,6 +132,7 @@
   function asksFor(t, w, near) { const id = asksFor0(t, w, near); return id === "hunt" && BOUGHT.test(t) ? "" : id; }
   function asksFor0(t, w, near) {
     if (W.FaridaRead && W.FaridaRead.wish(t, near)) return "read";   // (build 103, game-read.js: letters, words, numbers)
+    if (W.FaridaSaga && W.FaridaSaga.wish(t)) return "saga";   // (build 111, game-saga.js: «احكيلي حدوتة», «كملي الحدوتة»)
     if (NOTNOW.test(t)) return ""; const c = CALLED.find((x) => x[1].test(t)); if (c && w.length <= 10) return c[0]; if (near && w.length <= 6) { const n = NAME.find((x) => x[1].test(t)); if (n) return n[0]; }
     const s = SURE.find((x) => x[1].test(t)); if (!s) return ""; const far = s[0] === "hide" && upto(t) > 0, rest = t.replace(s[1], " ").replace(new RegExp(WISH.source, "g"), " ").replace(new RegExp(WISH.source, "g"), " ").trim().split(" ").filter((x) => x && !PLAIN.test(x) && !(far && (/^(?:و?ت?عدي?|لحد|لغايه|لغايت|لحديت|حد)$/.test(x) || numb(x) > 0))); return rest.length <= (WISH.test(t) && s[0] !== "gone" ? 1 : 0) ? s[0] : "";
   }
@@ -514,13 +515,13 @@
   const quit = () => { const l = say("bye"); end("enough"); return l; };
   function again() { const g = GAMES[G.id]; G.ask = false; g.fresh(); G.cue = null; const l = g.ask(false); draw(); return l; }
   function inGame(t) {
-    const g = GAMES[G.id], w = bare(t), by = W.FaridaRead && W.FaridaRead.wish(t) ? ["read"] : NAME.find((x) => x[1].test(t)), good = G.good, idle = G.idle, n = G.notes || 0; G.idle = 0; G.notes = 0; G.at = now(); G.g = sex();
+    const g = GAMES[G.id], w = bare(t), by = W.FaridaRead && W.FaridaRead.wish(t) ? ["read"] : W.FaridaSaga && W.FaridaSaga.wish(t) ? ["saga"] : NAME.find((x) => x[1].test(t)), good = G.good, idle = G.idle, n = G.notes || 0; G.idle = 0; G.notes = 0; G.at = now(); G.g = sex();
     /** talk of something else: a friend's answer and back to the game; the fourth in a row: nobody plays any more */
     const note = (asked) => { G.idle = idle; G.notes = n + 1; if (G.notes > 3) { end("talk of other things"); return null; } return back(asked); };
     if (g.first && !G.ask && !(G.cue && G.cue.q) && g.first(t)) { const a = g.answer(t); if (a) { G.good = now(); return a; } }   // (a feeling's name is an answer here, before it is a trouble)
     if (BYE.test(t) || (HURT.test(t) && !(g.calm && g.calm(t))) || (g.trouble && g.trouble(t))) { end("something else"); return null; }
     if (STOP.test(t) && !/ يا (?!(?:فريده|حبيبتي|قمر|روحي|عسل) )\S/.test(t) && !(G.id === "hide" && /^(?:hide|count|call)$/.test(G.q.st) && !G.q.quit)) return quit();
-    if (by && by[0] !== G.id && !(by[0] === "feel" && / حاسه ب/.test(t)) && (by[0] === "read" || WISH.test(t)) && GAMES[by[0]].can()) return start(by[0]); G.good = now();
+    if (by && by[0] !== G.id && !(by[0] === "feel" && / حاسه ب/.test(t)) && (/^(?:read|saga)$/.test(by[0]) || WISH.test(t)) && GAMES[by[0]].can()) return start(by[0]); G.good = now();
     if (OTHER.test(t) || (G.ask && w.length <= 4 && / (?:تانيه|غيرها|جديده) /.test(t) && !/ (?:صوره|فزوره|مره|واحده) /.test(t))) return start(next()) || quit();
     if (G.ask) {
       if (yesTo(t) || (by && by[0] === G.id)) return again();
@@ -531,7 +532,7 @@
     }
     if (g.can && G.cue && G.cue.what === "next" && G.cue.q) { G.q = G.cue.q; G.cue = null; if (G.id === "gone") G.q.st = "gone"; }   // (the next picture was on its way: it is the one that is talked about)
     if (G.id === "gone" && G.q.st === "see") { G.cue = null; G.q.st = "gone"; draw(); return own("هوب! غمّضت وفتّحت! مين اللي اختفى؟"); }
-    const a = g.answer(t); if (a) return a;
+    const a = g.answer(t); if (a) return a; if (!G) return null;
     if (WHAT.test(t)) return repeat();
     if (LOST.test(t)) return g.hint() || note();
     if (w.length <= 3 && w.length > 0 && !W0.test(t) && thing(w, t)) { const m = g.miss(t); if (m) return m; }
@@ -553,7 +554,7 @@
   const TIME = /^(?:at|idle|run|runAt|good|notes|hid)$/, snap = () => JSON.stringify([G, M, seed, R && R.mark()], (k, v) => (TIME.test(k) ? undefined : v));   // (what isn't put back: the clock, and a round of the camera that is on)
   function putBack(was) {
     const o = JSON.parse(was); M = o[1]; seed = o[2]; if (R) R.back(o[3]); if (G && GAMES[G.id].over && !(o[0] && o[0].id === G.id)) GAMES[G.id].over(); if (!o[0]) { G = null; clearInterval(timer); timer = 0; return; }
-    if (!G || G.id !== o[0].id) G = Object.assign(o[0], { at: now(), good: now(), idle: 0 }); else { for (const k of Object.keys(G)) if (!TIME.test(k)) delete G[k]; Object.assign(G, o[0]); } live();
+    if (!G || G.id !== o[0].id) G = Object.assign(o[0], { at: now(), good: now(), idle: 0 }); else { for (const k of Object.keys(G)) if (!TIME.test(k)) delete G[k]; Object.assign(G, o[0]); } if (GAMES[G.id].back) GAMES[G.id].back(); live();
   }
   function hear(txt, u) {
     const had = !!G; if (u) { if (!u.gameWas) { u.gameWas = snap(); u.gameN = fired; } else if (u.gameDid !== u.gameWas) { if (fired !== u.gameN) return u.gameSaid || null; putBack(u.gameWas); } }

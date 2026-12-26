@@ -1,0 +1,21 @@
+// build 111: «حدوتة كل يوم» on the real page: who the part is about in her eyes, then the two ways, a finger on one of them. SHOT=<dir> keeps pictures. Run: node farida/tests/saga_ui.js («no errors»)
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+const A = path.join(__dirname, '..', 'app', 'src', 'main', 'assets'), WEB = path.join(__dirname, '..', '..', 'web', 'app'), SHOT = process.env.SHOT || '';
+const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', woff2: 'font/woff2', json: 'application/json', wasm: 'application/wasm', png: 'image/png' };
+const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
+(async () => {
+  const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }), ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, timezoneId: 'Africa/Cairo', permissions: ['camera', 'microphone'] }), page = await ctx.newPage();
+  page.on('pageerror', (e) => fails.push('pageerror: ' + e.message));
+  await page.route('https://farida.app/**', (r) => { const p = decodeURIComponent(new URL(r.request().url()).pathname).slice(1) || 'index.html', base = p.startsWith('voice/') ? WEB : A, f = path.join(base, p.replace(/^voice\//, '')); if (p === 'nas/farida/home.json') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ t: Date.now() / 1000, app: 108 }) }); if (p === 'nas/farida/conf.json') return r.fulfill({ status: 200, contentType: 'application/json', body: '{"key":"k","voice":"Kore","lang":"ar","v":1,"acts":[]}' }); if (p.startsWith('nas/') || !f.startsWith(base) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: '{}' }); r.fulfill({ status: 200, contentType: TYPES[p.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) }); });
+  await page.goto('https://farida.app/index.html?day&nomic'); await page.waitForTimeout(4000);
+  await page.evaluate(() => { let on = 0, over = 0; window.told = []; const later = window.later = () => { on = Date.now() + 300; over = Date.now() + 1200; }; FaridaGames.talk = { tell: (l) => { told.push(l); later(); return true; }, live: () => null, open: () => true, doubt: () => false, onAt: (f) => (on > f && on <= Date.now() ? on : 0), overAt: (f) => (over > f && over <= Date.now() ? over : 0), quiet: () => 0 }; FaridaPals.friend = () => ({ name: 'هنا', g: 1, many: false }); window.later = later; });
+  const eyes = () => page.evaluate(() => FaridaGames.GAMES.saga.look().eyes.map((e) => e.cells[0].p).join()), shot = (n) => SHOT && page.screenshot({ path: path.join(SHOT, 'saga-' + n + '.png') });
+  const line = await page.evaluate(() => { Face.mode('attentive'); const r = FaridaGames.hear('احكيلي حدوتة', {}); later(); return r && r.say; }); ok(/كان ياما كان/.test(line || ''), 'it begins: ' + line);
+  await page.waitForTimeout(900); const a = await eyes(); await shot(0); await page.waitForTimeout(1500); const c = await eyes(); ok(a !== c, 'who it is about, then the two ways: ' + a + ' ' + c); await shot(1);
+  const box = await page.evaluate(() => { const r = document.querySelectorAll('.gamewin')[1].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); await page.mouse.click(box[0], box[1]); await page.waitForTimeout(700); await shot(2);
+  ok(await page.evaluate(() => FaridaGames.state && FaridaGames.state.q.st === 'more' && FaridaGames.state.q.got === 2 && told.length === 1), 'a finger on the right one chooses it: ' + await page.evaluate(() => JSON.stringify([FaridaGames.state && FaridaGames.state.q, told])));
+  ok(await page.evaluate(() => { const m = JSON.parse(localStorage.getItem('farida.saga')); return m.part === 1 && m.was === 1; }), 'kept'); await page.waitForTimeout(1500);
+  ok(await page.evaluate(() => { const r = FaridaGames.hear('لا بكرة', {}); return r && /بكرة/.test(r.say) && !FaridaGames.busy; }), 'till tomorrow');
+  await page.evaluate(() => FaridaGames.end('t')); await page.waitForTimeout(900); ok(await page.evaluate(() => !document.body.classList.contains('gaming')), 'her own eyes after it');
+  await b.close(); console.log(fails.length ? fails.join('\n') + '\n' + fails.length + ' errors' : 'no errors'); process.exit(fails.length ? 1 : 0);
+})();

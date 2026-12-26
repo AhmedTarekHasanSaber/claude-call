@@ -2276,6 +2276,12 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       · Read by an independent reviewer before it shipped: ten things, all handled. The ones to keep: «أوعي تقولي لماما …» is never told and never promised; it is kept at the promise itself, from his whole words, never guessed after the talk;
         «said» = that very answer was heard to its end; an unsaid one stays; a closed mic: her usual hello comes and the message waits.
       Tests: `carry_test.js`, `engine_test.js` «build 110».
+    24.90 (versionCode 111, Dec 26, the night's sixth round): A STORY THE CHILD LEADS (`game-saga.js`, id `saga`): «احكيلي حدوتة», «كملي الحدوتة», «حصل إيه لفلفل؟».
+      · Four stories of four parts, written here and read by her as they are; her eyes show who the part is about, then the two ways it can go; a word or a finger chooses, and after what came of it «دلوقتي ولا بكرة؟».
+      · KEEP: it goes on from the very same place (`farida.saga` on the tablet), whoever asks; a story told isn't told again before the others. «حدوتة عن الفيل», «ليلى والديب», «قبل النوم» stay hers to tell as before.
+      · Measured on Google: 24 of 24 lines read to their end by their length (97 ms a letter; Google's own writing of them stops after a few words, the sound doesn't).
+      · His «صوتك ده غريب كده ليه؟», «بتنطقي الحروف غلط» (Dec 25, 22:26; she had made up reasons): a true answer, and the voice, its gaps and the tablet's longest standstill of that moment beside the mark (`gripe-odd.v09.0.403.350`).
+      Tests: `saga_test.js`, `saga_ui.js`, `sure_test.js`, `engine_test.js` «build 111».
     24.85 (versionCode 106, Dec 26, the night he left her to grow till six: «كل ماتخلص دوره تدخل فدوره تطوير جديده لحد الساعه ٦ الصبح»): THE LETTERS' GAME STARTS WITH NOBODY'S HELP, AND A POWER CUT IS SAID ALOUD.
       · FOUND by reading the evening of Dec 25: «شغلي لعبة الحروف يا فريدة» was no wish for the game («شغلي» belongs to songs and films), so Google was asked, and its live line broke (1011) on that very sentence
         each time it was said. MEASURED on the house's bench with her real setup: 6 of 6 broke, on both of her voices; the same with the tool's names changed, with free text in place of its lists and with a tool of
