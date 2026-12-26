@@ -3341,7 +3341,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 
 ## فريدة in the car (he asked Dec 26, thread «Farida Car»)
 - He said: «عايز فريدة تشتغل في العربية وأنا سايق علي جهاز ال carlinkit اللي عندي». His Carlinkit is an Android box
-  (Carlinkit TBox Ambient, model CPC200-TBOX, 5 V 1 A over USB-C; full Android, apps install on it; its picture
+  (Carlinkit TBox Ambient, model CPC200-TBOX, 5 V 1 A over USB-C; Android 13, Snapdragon SM6225, 8 GB RAM, 128 GB; full Android, apps install on it; its picture
   reaches the car only over Android Auto / CarPlay, no HDMI), so she runs on the box itself, like on the tablet.
 - What he wants (Dec 26): talk and answers by voice; the house's things (its tools, and who is at the door / a problem
   at home); her face and eyes on the car's screen, calm. «و حجات تانيه اضيفها بعدين». The box has its own SIM.
