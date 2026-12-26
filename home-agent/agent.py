@@ -8614,6 +8614,29 @@ def cam4_probe_once():
         except Exception as e: out = type(e).__name__
         diag(f"cam4-probe: /{path}: {out.replace(code, '***')[:160]}")
 
+def carcam_join_once():
+    """Dec 26: he added the EZVIZ H7c («Car Cam», 192.168.3.173) and asked to see it on Farida's tablet and the TV now: it
+    goes into cameras.json (no check command yet: no alarms) and the cameras' links (its small stream; alone on the screen
+    the big one, `_hi`), once. The hourly new-camera job still wires its events when it sees it in Surveillance Center."""
+    name, ip = "Car Cam", "192.168.3.173"
+    code = _cam_codes().get("BW1885220")
+    if not code: diag("car cam: no code saved"); return
+    try:
+        d = json.load(open(CAM_FILE, encoding="utf-8"))
+        cams = d.setdefault("cameras", [])
+        if not any(c.get("ip") == ip or c.get("name") == name for c in cams):
+            cams.append({"name": name, "label": name, "ip": ip, "serial": "BW1885220"})
+            with open(CAM_FILE + ".tmp", "w", encoding="utf-8") as f: json.dump(d, f, ensure_ascii=False, indent=1)
+            os.replace(CAM_FILE + ".tmp", CAM_FILE)
+        u = json.load(open(RTSP_FILE, encoding="utf-8")) or {}
+        if name not in u:
+            u[name] = f"rtsp://admin:{code}@{ip}:554/h264/ch1/sub/av_stream"
+            fd = os.open(RTSP_FILE + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as f: json.dump(u, f)
+            os.replace(RTSP_FILE + ".tmp", RTSP_FILE)
+        diag(f"car cam: in the cameras ({len(cams)}) and the links ({len(u)}): the tablet and the TV show it")
+    except Exception as e: diag(f"car cam: {type(e).__name__}: {str(e)[:150]}")
+
 def people_probe_once():
     """One read-only look for UGREEN Photos' people index (schema and counts only, see PEOPLE_PROBE)."""
     time.sleep(150)
@@ -15141,7 +15164,7 @@ if __name__ == "__main__":
     threading.Thread(target=net_by_container_once, daemon=True).start()
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=lgtv_probe_once, daemon=True).start()   # Dec 18: look at the LG NetCast TV so `house diag lgtv` has it after a deploy
-    threading.Thread(target=cam4_probe_once, daemon=True).start()   # Dec 26: the new H7c over RTSP
+    carcam_join_once()   # Dec 26: the new H7c on the tablet and the TV (before the loops read the cameras)
     threading.Thread(target=surv_clean_once, daemon=True).start()   # Dec 26: he said «امسحه» for the old folder
     threading.Thread(target=surv_probe_once, daemon=True).start()   # Dec 25: the two recording folders, read-only, once
     # (people_probe_once: done Dec 22: Photos keeps its people in a Postgres only the NAS password opens; not run any more)
