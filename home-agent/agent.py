@@ -2557,6 +2557,12 @@ def ring_lag_loop():
                     last[cam] -= 3 * 3600 - min(600 * 2 ** (n - 1), 3 * 3600); continue
                 fails[cam] = 0
                 h = (hist.get(cam, []) + [lag])[-3:]; hist[cam] = h
+                cur = RING_LAG.get(cam)
+                if cur is not None and abs(lag - cur) >= 6 and not (len(h) >= 2 and abs(h[-2] - lag) < 6):
+                    # Dec 26: Cam3 read 119.8 s once after weeks at 0.2 (the printed seconds matched two minutes away):
+                    # a jump is used only once a second measurement agrees, 10 min later
+                    cam_log(f"camera memory: {cam} read {lag} s, far from the {cur} s in use: kept, measured again in 10 min")
+                    last[cam] -= 3 * 3600 - 600; continue
                 new = sorted(h)[len(h) // 2] if max(h) - min(h) < 6 else lag
                 old = RING_LAG.get(cam); RING_LAG[cam] = new if new >= 1 else 0
                 cam_log(f"camera memory: {cam} runs {lag} s behind what it filmed (using {RING_LAG[cam]} s)")
