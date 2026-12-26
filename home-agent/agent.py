@@ -1066,6 +1066,11 @@ def serve_clips(outside=False):
                 no = _farida_gate("/farida/board", ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
                 snd = farida_say.sound(bs.group(1)); return self._send(200, snd, "audio/ogg") if snd else self._send(404, {"error": "not ready"})
+            cmm = re.fullmatch(r"/farida/carmsg/([0-9a-f]{12})", p)
+            if cmm:   # Dec 26: his voice from the car, for the paired tablet to play (the car itself is refused by its own list)
+                no = _farida_gate("/farida/carmsg/", ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                a = farida_car.msg_audio(cmm.group(1)); return self._send(200, a[0], a[1]) if a else self._send(404, {"error": "gone"})
             if p == "/farida/moves.json":   # build 23: the moves she learned (Wi-Fi + Tailscale)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
@@ -1190,6 +1195,18 @@ def serve_clips(outside=False):
                 if n < 0 or n > farida_meet.MAX_PIECE: return self._send(413, {"error": "too big"})
                 raw = self.rfile.read(n) if n else b""
                 return self._send(*(_farida_gate("/farida/meet", ip, self.headers.get("X-Farida-Key", "")) or farida_meet.post(p, dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query)), raw)))
+            if p == "/farida/carmsg":   # Dec 26: his words, his voice or how far he is, from the car to the house (farida_car.msg_in; RAM only)
+                if n < 0 or n > farida_car.MSG_MAX * 4 // 3 + 4096: return self._send(413, {"error": "too big"})
+                raw = self.rfile.read(n) if n else b""
+                key = self.headers.get("X-Farida-Key", "")
+                if not farida_car.is_car(key): return self._send(403, {"error": "the car's only"})
+                no = _farida_gate(p, ip, key)
+                if no: return self._send(*no)
+                try: obj = json.loads(raw or b"{}")
+                except ValueError: return self._send(400, {"error": "not json"})
+                code, body, say, it = farida_car.msg_in(obj)
+                if it: farida_car_msg_out(it)
+                return self._send(code, body)
             if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/pic", "/farida/name", "/farida/heard", "/farida/selftest", "/farida/voice", "/farida/star"): return self._send(404, {"error": "no"})
             if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 64 * 1024 if p == "/farida/pic" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p in ("/farida/hear", "/farida/name", "/farida/voice")
                              else 160 * 1024 if p == "/farida/talk" else 64 * 1024 if p in ("/farida/heard", "/farida/selftest") else 16 * 1024): return self._send(413, {"error": "too big"})
@@ -9232,6 +9249,19 @@ def _farida_tune_set(t):
 # game buttons answered with an error while the tablet would have played them. One list, and test_farida2 reads the tablet's own files: a game added there and not here fails the suite
 # («count» is the phone's old button for her fingers game and the tablet takes it so; «many» is the phone's name for her counting-the-pictures game, `count` in games.js: tablet build 104 on)
 FARIDA_GAMES = ("spot", "riddle", "hide", "gone", "shadow", "odd", "count", "cry", "rps", "fingers", "feel", "hunt", "saga", "try", "draw", "read", "next", "many")
+
+def farida_car_msg_out(it):
+    """a message from his car → the house: her tablet says it (and plays his voice once it can: act «play»); the TV is the tvs thread's (tv_note)"""
+    try: farida_act("say", it["say"])
+    except Exception as e: diag("farida car msg: the tablet's line failed: " + str(e)[:80])
+    if it.get("audio") and "play" in FARIDA_ACTS:
+        try: farida_act("play", it["id"])
+        except Exception as e: diag("farida car msg: play failed: " + str(e)[:80])
+    tv = globals().get("tv_note")
+    if callable(tv):
+        try: tv(it["say"], it["id"] if it.get("audio") else "")
+        except Exception as e: diag("farida car msg: the TV failed: " + str(e)[:80])
+    diag(f"farida car: a {it['kind']} message to the house" + (f" ({len(it['audio']) // 1024} KB)" if it.get("audio") else ""))   # (never its words, never a place)
 
 def farida_act(cmd, arg=None):
     """one command from his phone → {id, cmd, done}. reload / restart go through her ctl; moves_now runs here"""

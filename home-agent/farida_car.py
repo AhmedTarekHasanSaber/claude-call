@@ -10,7 +10,7 @@ import collections, hashlib, hmac, json, os, re, threading, time, uuid
 
 FILE, WINDOW = "/data/farida_car.json", 600
 GET = {"/farida/conf.json", "/farida/hb", "/farida/out", "/farida/again", "/farida/name/model.json", "/farida/mind.json"}
-POST = {"/farida/diag", "/farida/hear", "/farida/think", "/farida/cmd", "/farida/devices"}
+POST = {"/farida/diag", "/farida/hear", "/farida/think", "/farida/cmd", "/farida/devices", "/farida/carmsg"}
 CONF = ("key", "voice", "lang", "call", "v", "models", "hear", "talk")
 _lock = threading.Lock()
 S = {"till": 0.0, "t": 0.0, "via": "", "v": 0, "ts": "", "dev": {}, "lines": collections.deque(maxlen=30), "asked": 0, "no": 0, "polled": 0.0, "rep": collections.deque(maxlen=8), "hour": collections.deque(maxlen=12)}
@@ -76,6 +76,8 @@ def conf(c):
 def _flat(t): return " " + re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", re.sub(r"[\u064B-\u0652\u0640]", "", str(t or "")).translate(str.maketrans("أإآةى", "اااهي")).lower())).strip() + " "
 _CAMS = re.compile(r"كام[يا]*ر|كمير|camera|cctv| (?:ال)?بث | (?:ال)?(?:لايف|live) | cams? ")
 _LOOK = re.compile(r" \S*(?:وري|شوف|فرج|اعرض|عرض|هات|show)\S* .*(?:باب|بوابه|شارع|جراج|مدخل|سلم|مراقبه)")   # «وريني الباب على التلفزيون» = a camera without its name
+_SHOW = re.compile(r" \S{0,3}(?:وري|فرج|اعرض|عرض|هات|ابعت|بعت|صور|لقط|show|send)\S* | (?:ال)?(?:بث|لايف|live|stream|فيديو|صوره|صور) ")
+_OPEN = re.compile(r" \S{0,3}(?:شغل|افتح|ولع|play|open|turn)\S* ")
 _KEEP = re.compile(r" \S{0,2}(?:سجل|احفظ|افتكر|اكتب)\S* .*(?:ميلاد|معلومه|ذاكر|ان )")   # nothing said in the car goes into her memory
 # What needs no «أكيد؟» is what is listed here, and all the rest asks (the other way round, a list of dangerous words, let «واقفلي النت» and «ابعتيله رسالة» through)
 _ASK = re.compile(r" (?:ايه|امتي|فين|مين|كام|ليه|ازاي|هل|اخبار|حاله|what|who|when|how|is) ")
@@ -98,13 +100,14 @@ def allow(path, obj):
     if path == "/farida/devices" and ("set" in obj or not (obj.get("op") == "net" or (obj.get("op") == "act" and obj.get("what") in ("desk", "pause", "resume", "sched")))): S["no"] += 1; return 403, {"error": "ده مابيتعملش من العربية"}
     if path == "/farida/cmd":
         t = _flat(str(obj.get("text") or "") + " " + str(obj.get("said") or ""))
-        if _CAMS.search(t) or _LOOK.search(t): S["no"] += 1; return 403, {"error": "الكاميرات مابتتفتحش من العربية"}
+        # Dec 26 (he said «تعرف لي مين بيأكسس الكاميرات»): a QUESTION about the cameras is answered (who looked, what happened); a picture of them never
+        if (_CAMS.search(t) and not (_ASK.search(t) and not _OPEN.search(t) and not _SHOW.search(t))) or _LOOK.search(t): S["no"] += 1; return 403, {"error": "الكاميرات مابتتفتحش من العربية"}
         if _KEEP.search(t): S["no"] += 1; return 403, {"error": "الحفظ في الذاكرة مش من العربية، يقولهالها في البيت"}
     return (409, {"error": "محتاجة تأكيد", "ask": True}) if risky(path, obj) and obj.get("sure") is not True else None
 
 def order(text, sure=False):
     """the order as the house's own Claude gets it: where it comes from, whether he confirmed it, and what it may never do for it"""
-    return (str(text) + "\n(الطلب ده جاي بالصوت من فريدة في العربية، ومحدش متأكد مين اللي بيتكلم: ماتفتحش كاميرات ولا بث على أي شاشة، ولا تبعت صور ولا كلمات سر ولا معلومات خاصة عن حد، وماتقربش من الـ VPN، وماتسجلش حاجة في ذاكرة فريدة. "
+    return (str(text) + "\n(الطلب ده جاي بالصوت من فريدة في العربية، ومحدش متأكد مين اللي بيتكلم: ماتفتحش كاميرات ولا بث على أي شاشة (سؤال عنها زي مين دخل عليها وإيه اللي حصل تجاوبه بالكلام بس)، ولا تبعت صور ولا كلمات سر ولا معلومات خاصة عن حد، وماتقربش من الـ VPN، وماتسجلش حاجة في ذاكرة فريدة. "
             + ("هو اتسأل «أكيد؟» وقال أيوه على الطلب ده بالظبط: اعمله هو بس ومتزودش عليه. " if sure else "هو مااتسألش «أكيد؟»: لو تنفيذه فيه مسح أو قطع أو قفل خدمة أو تغيير إعدادات ماتعملهوش، وقول إنه محتاج يتأكد. ")
             + "رد في جملة أو اتنين يتسمعوا وهو سايق.)")
 
@@ -127,6 +130,55 @@ def out(since, now=None):
     try: since = float(since or 0)
     except ValueError: since = 0.0
     return [x for x in list(S["rep"]) if x["t"] > since and now - x["t"] <= 900]
+
+# ---- his words to the house from the car (he said Dec 26: «تبعت مكاني … للناس اللي في البيت على الشاشة وعلى التابلت»، «سجّلي رسالة ابعتيها
+# لي اللي في البيت، تاخد صوتي وتسجّله وتبعته في رسالة تتذاع على التابلت وعلى التلفزيون»). RAM only (an hour, 6 at most), never a place:
+# the box sends how far he is from home and how long it takes (it alone knows where home is), never where he is.
+MSG_MAX, MSG_KEEP = 700 * 1024, 3600
+MSGS = collections.deque(maxlen=6)
+
+def _clean(t, n=180): return re.sub(r"[\u0000-\u001f«»]", " ", re.sub(r"\s+", " ", str(t or ""))).strip()[:n]
+
+def msg_in(obj, now=None):
+    """{kind: text|voice|place, text, audio (base64, webm/ogg/m4a), mime, km, min} → (code, body, say, item): `say` = the line for her tablet's voice"""
+    import base64
+    now = now or time.time()
+    if not isinstance(obj, dict): return 400, {"error": "not json"}, "", None
+    kind = obj.get("kind")
+    if kind not in ("text", "voice", "place"): return 400, {"error": "kind: text, voice or place"}, "", None
+    text, it = _clean(obj.get("text")), {"id": uuid.uuid4().hex[:12], "t": now, "kind": kind}
+    if kind == "voice":
+        try: audio = base64.b64decode(str(obj.get("audio") or ""), validate=True)
+        except Exception: return 400, {"error": "audio: base64"}, "", None
+        if not 2000 <= len(audio) <= MSG_MAX: return 413 if len(audio) > MSG_MAX else 400, {"error": "audio size"}, "", None
+        mime = obj.get("mime") if obj.get("mime") in ("audio/webm", "audio/ogg", "audio/mp4") else "audio/webm"
+        it.update(audio=audio, mime=mime, secs=min(60, max(0, int(obj.get("secs") or 0))))
+        say = "طارق باعت رسالة صوتية من العربية" + (": " + text if text else "")
+    elif kind == "place":
+        try: km, mins = round(float(obj.get("km")), 1), int(float(obj.get("min") or 0))
+        except (TypeError, ValueError): return 400, {"error": "km"}, "", None
+        if not 0 <= km < 5000: return 400, {"error": "km"}, "", None
+        it.update(km=km, min=mins)
+        say = "طارق في العربية، " + ("قرّب خالص من البيت" if km < 0.5 else f"على بعد {km:g} كيلو من البيت") + (f"، وهيوصل كمان حوالي {mins} دقيقة" if 0 < mins < 600 else "") + (". " + text if text else "")
+    else:
+        if not text: return 400, {"error": "text"}, "", None
+        say = "رسالة من طارق من العربية: " + text
+    it["say"] = _clean(say, 200)
+    with _lock:
+        while MSGS and now - MSGS[0]["t"] > MSG_KEEP: MSGS.popleft()
+        MSGS.append(it)
+    return 200, {"ok": True, "id": it["id"]}, it["say"], it
+
+def msg_audio(mid, now=None):
+    """(bytes, mime) of a voice message the house still keeps, else None"""
+    now = now or time.time()
+    for m in list(MSGS):
+        if m["id"] == mid and m.get("audio") and now - m["t"] <= MSG_KEEP: return m["audio"], m["mime"]
+    return None
+
+def last_msgs(now=None):
+    now = now or time.time()
+    return [{k: v for k, v in m.items() if k != "audio"} for m in MSGS if now - m["t"] <= MSG_KEEP]
 
 def diag_in(obj, keys, mask, now=None):
     """its own report (device, errors) → (code, body, the errors that are new)"""

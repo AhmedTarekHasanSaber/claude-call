@@ -59,6 +59,24 @@ class FaridaCar(unittest.TestCase):
         self.assertEqual((c, m["people"], m["names"], m["house"]), (200, {"p1": {"facts": ["بتحب الرسم"]}}, {"p1": ["سلمى", "family"]}, ["h"])); self.assertNotIn("bond", json.dumps(m))
         self.assertEqual(self.ask("/farida/mind", obj={"x": 1})[0], 403); self.assertEqual(self.ask("/farida/mind.json", THIRD)[0], 403)
 
+    def test_his_words_voice_and_distance_go_to_the_house(self):   # Dec 26: «سجّلي رسالة ابعتيها لي اللي في البيت»، «تبعت مكاني»
+        import base64
+        self.let_in(); acts = []
+        with mock.patch.object(agent, "farida_act", side_effect=lambda c, a=None: acts.append((c, a))):
+            self.assertEqual(self.ask("/farida/carmsg", obj={"kind": "text", "text": "جاي بعد ربع ساعة"})[0], 200)
+            self.assertEqual(self.ask("/farida/carmsg", obj={"kind": "place", "km": 4.2, "min": 9})[0], 200)
+            c, b = self.ask("/farida/carmsg", obj={"kind": "voice", "audio": base64.b64encode(b"x" * 4000).decode(), "mime": "audio/webm", "secs": 5})
+            self.assertEqual(c, 200)
+        says = [a for c, a in acts if c == "say"]
+        self.assertEqual(len(says), 3); self.assertIn("جاي بعد ربع ساعة", says[0]); self.assertIn("4.2", says[1]); self.assertIn("صوتية", says[2])
+        self.assertEqual(self.ask(f"/farida/carmsg/{b['id']}")[0], 403)   # (the car plays nothing back: the tablet does)
+        self.assertEqual(self.ask("/farida/carmsg", key="", obj={"kind": "text", "text": "x"})[0], 403)
+        self.assertEqual(self.ask("/farida/carmsg", obj={"kind": "voice", "audio": "!!"})[0], 400)
+
+    def test_a_question_about_the_cameras_is_answered_a_picture_never(self):   # Dec 26: «تعرف لي مين بيأكسس الكاميرات»
+        for t in ("مين دخل على الكاميرات النهارده", "إيه اللي حصل في كاميرا الباب", "مين بيشوف الكاميرات دلوقتي"): self.assertIsNone(agent.farida_car.allow("/farida/cmd", {"text": t, "sure": True}), t)
+        for t in ("وريني الكاميرات", "افتحي الكاميرا", "ابعتيلي صورة من الكاميرا", "شغلي اللايف"): self.assertEqual(agent.farida_car.allow("/farida/cmd", {"text": t, "sure": True})[0], 403, t)
+
     def test_orders_of_the_house_and_the_ones_that_ask_first(self):
         self.let_in(); ran = []; dev = []; go = threading.Event()
         def did(p, resume=None, origin=None, cid=""): ran.append((p, origin, cid)); go.set()
