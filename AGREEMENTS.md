@@ -3391,6 +3391,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     short words, for that same order, within 90 s). THE CAMERAS STAY CLOSED from the car, on the TV too.
   - The answer of an order from the car goes to the car (`origin="car"`), never to the tablet; if she stopped listening there it rings his phone.
   - Tests: `test_farida_car.py`, `car_ui.js`.
+- The box's name on his tailnet is «farida-car» (build 130, 25.9; it was a second «farida-tablet»). The sign-in lives in the app's own files (`Ts.dir`): an update keeps it, another package or an
+  uninstall loses it. The QR shows only where `tsOk` was never set, so a QR on a box he had signed in on = the app's data is new (the tablet's Farida was on it before «فريدة كار»): one more sign-in.
 - He said: «عايز فريدة تشتغل في العربية وأنا سايق علي جهاز ال carlinkit اللي عندي». His Carlinkit is an Android box
   (Carlinkit TBox Ambient, model CPC200-TBOX, 5 V 1 A over USB-C; Android 13, Snapdragon SM6225, 8 GB RAM, 128 GB; full Android, apps install on it; its picture
   reaches the car only over Android Auto / CarPlay, no HDMI), so she runs on the box itself, like on the tablet.
