@@ -121,12 +121,17 @@
   /** the button: big under her eyes; small in the corner when a line of hers, a badge, a drawing, a game or a picture is there; none over her cameras (the ear and the chip say it) */
   function button(on) {
     if (!btn) return; const m = (W.FaridaUI && W.FaridaUI.mode) || "face"; on = on && /^(?:face|clock|weather|apps)$/.test(m);
+    const small = btn.classList.contains("min"), stood = on && btn.classList.contains("on") ? btn.getBoundingClientRect() : null;
     if (on && m === "face") btn.classList.toggle("min", !!((W.Ink && W.Ink.busy && W.Ink.busy()) || (W.FaridaLiving && W.FaridaLiving.busy)) || ["note", "moSlot", "drawing", "pad", "ttt", "countdown", "peekbig"].some((id) => { const e = D.getElementById(id); return e && (e.classList.contains("on") || (id !== "note" && id !== "moSlot" && W.getComputedStyle(e).display !== "none" && +W.getComputedStyle(e).opacity > .05)); }));
     if (on) { const s = D.getElementById("strip"), h = s ? s.offsetHeight : 0; if (h) btn.style.setProperty("--mo", 10 + h + 4 + "px"); }
-    btn.classList.toggle("on", !!on);
+    btn.classList.toggle("on", !!on); if (stood && small !== btn.classList.contains("min")) left = { r: stood, at: Date.now() }; if (!on) left = null;
   }
   /** a touch on her face while her mic is closed: the crossed ear shakes its «no» */
-  function nudge() { look(); if (!box || S.last !== "shut") return; box.classList.remove("jump"); void box.offsetWidth; box.classList.add("jump"); }
+  let left = null, finger = null; D.addEventListener("pointerdown", (e) => { finger = { x: e.clientX, y: e.clientY, at: Date.now(), up: 0 }; }, { capture: true, passive: true });
+  D.addEventListener("pointerup", (e) => { if (finger && Math.hypot(e.clientX - finger.x, e.clientY - finger.y) < 25) finger.up = Date.now(); }, { capture: true, passive: true });
+  /** build 114: the button went from under his finger (a line of hers came or went, and it is small or big by that): the touch was meant for it. A short, still one only: a stroke or a hand on her glass never opens it */
+  const meant = () => { const r = left && finger && finger.up && finger.up - finger.at < 500 && finger.at - left.at < 1500 && finger.at >= left.at - 100 && Date.now() - finger.at < 2000 && left.r; return !!r && finger.x >= r.left && finger.x <= r.right && finger.y >= r.top && finger.y <= r.bottom; };
+  function nudge() { look(); if (shut() && meant() && W.Talk && W.Talk.micMute) { left = null; W.Talk.micMute(false, false, "her ear"); return; } if (!box || S.last !== "shut") return; box.classList.remove("jump"); void box.offsetWidth; box.classList.add("jump"); }
   /** her eyes look about: the ear keeps beside the right one, as far as the hand has room */
   function beside() {
     let e = null; try { e = W.Face.eyes && W.Face.eyes(); } catch (x) {} const r = e && e[1]; if (!r || !isFinite(r.x) || !isFinite(r.a)) return;

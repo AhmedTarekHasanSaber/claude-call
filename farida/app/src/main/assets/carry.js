@@ -133,39 +133,64 @@
   /** what she answers. o.front: who is in front now; o.last: her last words; o.me: whose voice it surely is. `put` = what she promises with it, `drop` = whose is forgotten */
   function line(txt, o) {
     o = o || {}; const m0 = mindLine(txt, o); if (m0) return m0; const l0 = parse(txt), t = S1(txt), front = o.front || [];
+    const b0 = l0.length ? null : backLine(txt, o); if (b0) return b0;
     if (l0.length) {
       if (l0.some((p) => p.to.ids.length > 1 || (p.to.ids[0] && front.includes(p.to.ids[0])))) return null;   // (she stands there: said to her now, by Google)
       const odd = l0.find((p) => !p.to.ids[0]); if (odd) return { k: "carry-who", say: "أنا لسه ماعرفش وش " + odd.to.said + "، فمش هعرف أوصّل الرسالة. لو وقف قدامي وقال لي اسمه، بعدها هقدر." };
       const p = l0[l0.length - 1], id = p.to.ids[0]; C.wait = p.msg ? null : { to: id, said: p.to.said, at: now() }; if (!p.msg) { const g = girl(id, p.to.said), h = them(g); return { k: "carry-what", say: g == null ? "والرسالة إيه؟" : "أقول" + h + " إيه لما أشوف" + h + "؟", put: l0.filter((x) => x.msg).map(rec) }; }
       return { k: "carry", say: "حاضر! " + l0.map((x) => will(x.to.ids[0], x.to.said)).join("، و") + ".", put: l0.map(rec) };
     }
-    if (C.wait && now() - C.wait.at < 40000 && ASKED.test(o.last || "")) { if (REFUSE.test(t)) return { k: "carry-no", say: "ماشي، مش هقول حاجة." }; return { k: "carry", say: "حاضر! " + will(C.wait.to, C.wait.said) + ".", put: [{ to: C.wait.to, said: C.wait.said, t: String(txt).trim().slice(0, 300) }] }; }
+    if (C.wait && now() - C.wait.at < 40000 && ASKED.test(o.last || "")) { if (REFUSE.test(t)) return { k: "carry-no", say: "ماشي، مش هقول حاجة." }; const g = String(txt).trim().split(/\s+/).map(flat).filter(Boolean); if (ASIDES.test(g[0] || "") || g.some((x) => ASKS.test(x)) || (/؟\s*$/.test(txt) && g.length > 1)) return null; return { k: "carry", say: "حاضر! " + will(C.wait.to, C.wait.said) + ".", put: [{ to: C.wait.to, said: C.wait.said, t: String(txt).trim().split(/\s+/).slice(TELLHIM.test(g[0]) && g.length > 1 ? 1 : 0).join(" ").slice(0, 300), q: C.wait.q, by: C.wait.by }] }; }
     const l = read().filter((x) => !x.self), open = l.filter((x) => !x.done);
     if (DROP.test(t) && open.length) {
       const f = String(txt).split(/\s+/).filter((x) => flat(x)).map(flat), i = f.findIndex((x) => /^م?ا?تقولي?ش$/.test(x)); let id = ""; if (i >= 0) { const x = who(f, f, i + 1, true); id = x && x.ids[0]; if (!id || !open.some((y) => y.to === id)) return null; }
       return { k: "carry-drop", say: "حاضر، نسيت الرسالة ومش هقولها.", drop: id || open[open.length - 1].to };
     }
     if (MINE.test(t) && !ELSE.test(t)) { const me = front.length === 1 ? front[0] : o.me && front.includes(o.me) ? o.me : ""; if (!me) return null; const m = open.filter((x) => x.to === me).slice(0, 3); return m.length ? { k: "carry-mine", tell: text(me, m).text, ids: m.map((x) => x.at) } : { k: "carry-mine", say: "لأ، محدش سايبلك رسالة معايا." }; }
+    if (/ (?:قلتي|قولتي|بلغتي)(?:يله|يلها|يلهم|له|لها|لهم|ه|ها| له| لها| لهم) /.test(t) && l.length && t.trim().split(" ").length <= 4) { const h = / \S*(?:لها|يلها|تيها) /.test(t) ? 1 : 0, x = l.slice().reverse().find((y) => { const g = girl(y.to, y.said); return g == null || g === h; }); if (x) return { k: "carry-did", say: x.done ? "أيوه، قلتها ل" + x.said + " " + ago(now() - x.done) + "." : "لسه ماشفتش " + x.said + ". " + will(x.to, x.said) + "." }; }
     if (DID.test(t) && l.length) { const x = l.slice().reverse().find((y) => t.includes(" ل" + flat(y.said) + " ")) || (/ (?:ال)?رساله | ها /.test(t) ? l[l.length - 1] : null); if (!x) return null; return { k: "carry-did", say: x.done ? "أيوه، قلتها ل" + x.said + " " + ago(now() - x.done) + "." : "لسه ماشفتش " + x.said + ". " + will(x.to, x.said) + "." }; }
     return null;
+  }
+  // build 114: who was just given a message answers it: «قوليله حاضر»، «ردي عليها إني جاية». «him» is whoever left it: kept for him the same way, with what it answers
+  const ANS = /^و?ت?(?:قولي?ل|قولل|بلغي|ردي?)(?:ها|ه|هم|يها|يه|يهم|و|وه|لها|له|لهم)$/, SAYTO = /^و?ت?(?:قولي?|بلغي|ردي)$/, TOHIM = /^(?:له|لها|لهم|ليها|ليهم|عليه|عليها|عليهم)$/, LED = /^(?:طب|طيب|ماشي|اوكي|اه|ايوه|تمام|حاضر|خلاص|يا|فريده|ممكن|لو|سمحتي|فضلك|بس|لا|لاء|ابقي)$/;
+  const ASKS = /^(?:ازاي|ايه|ليه|امتي|فين|مين|كام|هل|انهي|منين)$/, FUN = /^(?:نكته|حدوته|حكايه|اغنيه|فزوره|لغز)$/, UNSAY = / م?ا?تقولي\S*ش /, POLITE = / (?:يا فريده|من فضلك|لو سمحتي|بقي) $/;
+  // what can't be a message when she asked «أقوله إيه؟»: a question, another wish of his
+  const ASIDES = /^(?:احكي\S*|شغلي\S*|العبي\S*|نلعب|غني\S*|افتحي|اقفلي|وريني\S*|اطفي|طفي|نادي|اسكتي|نامي|عامله|ازيك|هاتي)$/;
+  function backLine(txt, o) {
+    const t = S1(txt), front = o.front || [], me = o.me || (front.length === 1 ? front[0] : ""); if (!me) return null;
+    if (UNSAY.test(t) || / انسي (?:ال)?رساله /.test(t)) {   // taken back, all of it (three were answered at once)
+      if (C.undone && now() - C.undone.at < 15000) return C.undone.r; const l = read().filter((x) => !x.done && x.q && x.from === me && now() - x.at < 120000); if (!l.length) return null; const k = l[l.length - 1].key;
+      C.undone = { at: now(), r: { k: "carry-drop", say: "حاضر، نسيت الرسالة ومش هقولها.", drop: l[l.length - 1].to, at: l.filter((x) => x.key === k).map((x) => x.at) } }; return C.undone.r;
+    }
+    const b = C.back; if (!b || now() - Math.max(b.at, b.ok || 0) > 60000 || me !== b.to) return null; const raw = String(txt || "").replace(/\s+/g, " ").trim().split(" ").filter((x) => flat(x)), f = raw.map(flat); if (f.length > 40) return null;
+    let i = 0, p = "", to = null, j; while (i < f.length && LED.test(f[i])) i++; if (i >= f.length) return null;
+    const pron = (w) => (/ها$/.test(w) ? "ها" : /هم$/.test(w) ? "هم" : "ه"); if (ANS.test(f[i])) { p = pron(f[i]); j = i + 1; if (TOHIM.test(f[j] || "") && f[j] !== "ليه") j++; } else if (SAYTO.test(f[i]) && TOHIM.test(f[i + 1] || "")) { p = pron(f[i + 1]); j = i + 2; }
+    else if (SAYTO.test(f[i])) { j = i + 1; const on = f[j] === "علي"; if (on) j++; const x = who(f, raw, j, !on); if (!x || !x.ids[0]) return null; to = b.of.filter((y) => y.id === x.ids[0]); if (!to.length) return null; j += x.len; } else return null;
+    if (ANS.test(f[j] || "")) j++; else if (/^و?قولي?$/.test(f[j] || "") && TOHIM.test(f[j + 1] || "")) j += 2;   // («ردي عليه وقوليله …»)
+    const fits = (id) => { const g = girl(id, nameOf(id)); return p === "هم" || g == null || (g === 1) === (p === "ها"); }; let l = to || b.of.filter((x) => fits(x.id)); if (p === "هم" ? l.length < 2 : l.length !== 1) return null;
+    if (l.some((x) => front.includes(x.id)) || (!to && front.some((id) => id !== me && fits(id)))) return null;   // (he stands there, or another one it may be: told now, by Google)
+    const w = when(f, raw, j, true); if (w && !w.who) j += w.n; while (/^(?:من فضلك|لو سمحتي|يا فريده) /.test(f.slice(j, j + 2).join(" ") + " ")) j += 2; while (j < f.length && LINK.test(f[j]) && f[j + 1] !== "شاء") j++; let end = f.length; while (end > j && POLITE.test(" " + f.slice(j, end).join(" ") + " ")) end -= f[end - 1] === "بقي" ? 1 : 2;
+    if (ASKS.test(f[j] || "") || FUN.test(f[j] || "")) return null;
+    const msg = raw.slice(j, Math.max(j, end)).join(" ").replace(/^[\s:،,«"]+|[\s،,.»"]+$/g, "").slice(0, 300), names = l.map((x) => will(x.id, nameOf(x.id))); b.ok = now(); if (!msg) { if (l.length > 1) return null; C.wait = { to: l[0].id, said: nameOf(l[0].id), at: now(), q: l[0].t, by: me }; const h = them(girl(l[0].id, nameOf(l[0].id))); return { k: "carry-what", say: h ? "أقول" + h + " إيه لما أشوف" + h + "؟" : "والرسالة إيه؟" }; }
+    return { k: "carry-back", say: "حاضر! " + names.join("، و") + ".", put: l.map((x) => ({ to: x.id, said: nameOf(x.id), t: msg, q: x.t, by: me })) };
   }
   const rec = (p) => ({ to: p.to.ids[0], said: p.to.said, t: p.msg });
   /** she promises it, in the turn `key`: kept now. His words grow while he speaks: the same turn's are put again in the place of the ones before ([] = none of it after all) */
   function put(key, tos, from) {
     let l = read().filter((x) => x.key !== key), t = Math.max(now(), ...l.map((x) => x.at + 1)); const f = (from || []).length === 1 ? from[0] : "";
-    for (const x of tos || []) { l = l.filter((y) => y.done || !(y.to === x.to && flat(y.t) === flat(x.t))); l.push(Object.assign({ at: t++, key, to: x.to, said: x.said, from: f && f !== x.to ? f : "", t: x.t }, x.self ? { self: 1, o: x.o, away: x.away, after: x.after } : {})); } write(l); return (tos || []).length;
+    for (const x of tos || []) { const by = x.by || (f && f !== x.to ? f : ""); l = l.filter((y) => y.done || !(y.to === x.to && (y.from || "") === by && flat(y.t) === flat(x.t))); l.push(Object.assign({ at: t++, key, to: x.to, said: x.said, from: x.by || (f && f !== x.to ? f : ""), t: x.t }, x.q ? { q: x.q } : {}, x.self ? { self: 1, o: x.o, away: x.away, after: x.after } : {})); } write(l); return (tos || []).length;
   }
   /** «انسي الرسالة»: the newest one for him that isn't said yet */
-  function drop(id, self, at) { const l = read(), k = l.map((x) => !x.done && x.to === id && !x.self === !self && (!at || x.at === at)).lastIndexOf(true); if (k >= 0) { l.splice(k, 1); write(l); } return k >= 0; }
+  function drop(id, self, at) { const l = read(), k = l.map((x) => !x.done && x.to === id && !x.self === !self && (!at || x.at === at)).lastIndexOf(true); if (Array.isArray(at)) { const r = l.filter((x) => !at.includes(x.at)); if (r.length < l.length) write(r); return r.length < l.length; } if (k >= 0) { l.splice(k, 1); write(l); } return k >= 0; }
   /** what her voice is asked to say. Measured Dec 26 on Google (24 calls, made-up names): put this way 11 of 12 were passed on whole, one was not said at all (then `again`); in Arabic she left out
    *  half of two and called «ماما» by a name she made up */
   function text(id, l) {
     if (l[0].self) { const n = nameOf(id), g = girl(id, n), x = g === 1 ? "her" : g === 0 ? "him" : "them", many = l.length > 1; return { call: true, text: "(" + n + " is standing in front of you now. Earlier " + n + " asked you: " + l.slice(0, 3).map((m) => "«" + m.o + "»").join(" and ") + ". This is the moment. Remind " + x + " now in Egyptian, in " + (many ? "two" : "one") + " whole sentence" + (many ? "s" : "") + ": call " + x + " «" + n + "», say that " + (g === 1 ? "she" : "he") + " asked you to remind " + x + ", then of what (" + l.slice(0, 3).map((m) => m.t).join("، و") + "), nothing left out and nothing added, no guess of your own. No tool, just say it.)",
       again: ["(قولي بصوتك دلوقتي ل" + n + " إن" + them(g) + " كان" + (g === 1 ? "ت" : "") + " طالب" + (g === 1 ? "ة" : "") + " منك تفكّري" + them(g) + ": " + l.slice(0, 3).map((m) => m.t).join("، و") + ". في جملة كاملة.)"] }; }
-    const said = l[l.length - 1].said, n = said || nameOf(id), g = girl(id, said), x = g === 1 ? "her" : g === 0 ? "him" : "them", a = l.slice(0, 3).map((m) => ({ f: (m.from && nameOf(m.from)) || "", t: m.t }));
-    const one = (m) => (m.f || "somebody of the house") + " asked you before: «قولي ل" + n + " " + m.t + "»";
+    const said = l[l.length - 1].said, n = said || nameOf(id), g = girl(id, said), x = g === 1 ? "her" : g === 0 ? "him" : "them", a = l.slice(0, 3).map((m) => ({ f: (m.from && nameOf(m.from)) || "", t: m.t, q: m.q || "", g: m.from ? girl(m.from, nameOf(m.from)) : null }));
+    const one = (m) => m.q ? n + " had asked you to tell " + m.f + ": «" + m.q + "», and you did. " + m.f + " answers: «" + m.t + "»" : (m.f || "somebody of the house") + " asked you before: «قولي ل" + n + " " + m.t + "»";
     return { call: true, text: "(" + n + " has just come and is standing in front of you. " + a.map(one).join(". And ") + ". Pass " + (a.length > 1 ? "them" : "it") + " on to " + x + " now in Egyptian, in " + (a.length > 1 ? "a few" : "one or two") + " whole sentences: call " + x + " exactly «" + n + "» and by no other name, say who " + (a.length > 1 ? "each" : "it") + " is from, then the whole message, nothing left out and nothing added. No tool, just say it.)",
-      again: ["(" + n + " قدامك دلوقتي ومستني" + (g === 1 ? "ة" : "") + " رسالت" + them(g) + ". " + a.map((m) => (m.f || "حد من البيت") + " قالك: «قولي ل" + n + " " + m.t + "»").join("، و") + ". قولي" + (g === 1 ? "لها" : "له") + " دلوقتي بصوتك الرسالة كلها ومن مين، في جملة كاملة.)"] };
+      again: ["(" + n + " قدامك دلوقتي ومستني" + (g === 1 ? "ة" : "") + " رسالت" + them(g) + ". " + a.map((m) => m.q ? m.f + " رد" + (m.g === 1 ? "ت" : "") + " على رسالت" + them(g) + ": «" + m.t + "»" : (m.f || "حد من البيت") + " قالك: «قولي ل" + n + " " + m.t + "»").join("، و") + ". قولي" + (g === 1 ? "لها" : "له") + " دلوقتي بصوتك الرسالة كلها ومن مين، في جملة كاملة.)"] };
   }
   const due = (id) => read().some((x) => !x.done && x.to === id && now() - x.at > 15000 && now() >= (x.next || 0) && now() >= (x.after || 0) && (!x.away || x.gone));
   const front = () => { try { return W.Faces ? W.Faces.presentIds() : []; } catch (e) { return []; } };
@@ -184,11 +209,11 @@
     if (!ok) { C.sent = null; later(l.map((x) => x.at)); } return ok;
   }
   const later = (ids) => write(read().map((x) => { if (ids.includes(x.at)) { x.tries = (x.tries || 0) + 1; x.next = now() + RETRY[Math.min(x.tries, RETRY.length) - 1] * 60000; } return x; }));
-  const done = (ids) => { C.n += ids.length; write(read().map((x) => { if (ids.includes(x.at)) { x.done = now(); x.t = "-"; x.from = ""; delete x.o; } return x; })); };   // (that it was said is remembered for «قلتي لماما؟», its words aren't)
+  const done = (ids) => { C.n += ids.length; const l = read().filter((x) => ids.includes(x.at) && !x.self && x.from && nameOf(x.from)); C.back = l.length ? { to: l[0].to, at: now(), of: l.reduce((a, x) => { const y = a.find((z) => z.id === x.from); if (y) y.t += "، و" + x.t; else a.push({ id: x.from, t: x.t }); return a; }, []) } : null; write(read().map((x) => { if (ids.includes(x.at)) { x.done = now(); x.t = "-"; x.from = ""; delete x.o; delete x.q; } return x; })); };   // (that it was said is remembered for «قلتي لماما؟», its words aren't)
   /** her answer that carried it was heard to its end (talk.js herTurnDone): u = the turn it was asked in, none = the talk she opened with it */
   function told(u) { const s = C.sent; if (!s || (s.u && s.u !== u)) return; C.sent = null; done(s.ids); }
   /** the talk is over and it wasn't: again later */
   function closed() { const s = C.sent; C.sent = null; if (s) later(s.ids); }
-  const C = W.FaridaCarry = { line, put, drop, told, parse, remind, mind: null, dropped: null, due: (id) => (id ? due(id) : front().some(due)), look, held, text, list: read, closed, done, KEY, n: 0, why: "", wait: null, sent: null, busy: false, clear: () => write([]) };
+  const C = W.FaridaCarry = { line, put, drop, told, parse, remind, mind: null, dropped: null, back: null, undone: null, due: (id) => (id ? due(id) : front().some(due)), look, held, text, list: read, closed, done, KEY, n: 0, why: "", wait: null, sent: null, busy: false, clear: () => write([]) };
   if (W.FaridaPlug && W.FaridaPlug.on) W.FaridaPlug.on("close", closed); if (W.setInterval) W.setInterval(() => { if (C.sent && !C.busy && now() - C.sent.at > 60000 && W.Talk && W.Talk.state === "idle" && now() - ((W.Talk.S || {}).endAt || 0) > 8000) closed(); look().catch(() => {}); }, 1500);
 })(typeof window === "undefined" ? globalThis : window);

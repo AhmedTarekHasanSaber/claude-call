@@ -306,6 +306,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
     `CAP` 260), hooked in `farida_voice_in` (both branches), `farida_hear_in` (`_lan` set at the door → `_lab_name(fmt, snd, hit, at)` by a 3 s `Timer`), `farida_voices_sync`, `_farida_voices_cmd` («voices lab», «forget»);
     `LAB_FILE` /data/farida_lab.json: `_lab_start()` (first line of `ears_loop`: read + removed + atexit `_lab_save`), `_lab_drop()`.
   105 also: `free` in `camsResult` (a view with no idle clock counts as seen for `CFG.hisFreeMs` 10 min), `ck` in `_FARIDA_TK`, `Faces` compares up to 4 faces in a look asked for, the check lines (`showSenses`) go after 2 min.
+  Build 114 (24.93): `carry.js` `C.back` = who may answer now; an answer is an entry with `q` (what it answers).
   Build 113 (24.92): `game-try.js` (`FaridaTry.L`: the questions), matching by `FaridaSaga.pick`.
   Build 112 (24.91): `carry.js` entries with `self: 1` (`o` his words, `away`, `after`, `seen`, `gone`) are reminders for himself.
   Build 111 (24.90): `game-saga.js` (`FaridaSaga.wish / T / memory`, `localStorage farida.saga`), a game in games.js like the others; `sure.js` GRIPES `odd`, `say`.

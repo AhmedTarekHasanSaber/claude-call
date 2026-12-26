@@ -2291,6 +2291,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       · KEEP: a guess is never called wrong («تخمين حلو! بس اللي بيحصل بجد …»); what is to be tried is always «مع ماما أو بابا»; none comes again before the others.
       · A child she called who sits out of the camera, her voice surely known in the last minute, is «here»: her question is hers, not the room's talk (a real talk of Dec 24: a child's question about food got no answer).
       Tests: `try_test.js`, `try_ui.js`, `engine_test.js` «build 113».
+    24.93 (versionCode 114, Dec 26, the night's ninth round): who was just given a message answers it within a minute, «قوليله حاضر» / «ردي عليها إني جاية» (`carry.js` backLine): kept for the one who left it, said with what it answers. She never asks for an answer by herself.
+      · KEEP: only the one who was told can answer, and only the sender gets it; the words are wiped once said, as every message's. Measured on Google: 8 of 8 brought back to the right one.
+      · A touch where the «المايك مقفول» button stood a moment before (a written line moved it) opens the mic (`ear.js` meant()).
+      Tests: `back_test.js`, `mic_ui.js`, `engine_test.js` «build 114».
     24.85 (versionCode 106, Dec 26, the night he left her to grow till six: «كل ماتخلص دوره تدخل فدوره تطوير جديده لحد الساعه ٦ الصبح»): THE LETTERS' GAME STARTS WITH NOBODY'S HELP, AND A POWER CUT IS SAID ALOUD.
       · FOUND by reading the evening of Dec 25: «شغلي لعبة الحروف يا فريدة» was no wish for the game («شغلي» belongs to songs and films), so Google was asked, and its live line broke (1011) on that very sentence
         each time it was said. MEASURED on the house's bench with her real setup: 6 of 6 broke, on both of her voices; the same with the tool's names changed, with free text in place of its lists and with a tool of
