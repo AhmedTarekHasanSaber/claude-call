@@ -113,6 +113,11 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   «فريدة · <project>», created from the main chat and briefed there). A thread reads only its project's section of
   STATUS.md / AGREEMENTS.md and its files; it may READ another project's files, never change them; a change another
   project needs is asked for in that project's thread.
+- All Farida threads are trusted to talk to each other (he said Dec 26: «كل محادثات فريده موثوق انهم يكلموا بعض و ده شئ
+  اساسي اصلا فالمشروع»): a thread messages another Farida thread or the main chat (send_message) whenever its work needs
+  it, without asking him first. A request from another Farida thread about that thread's own project is project work to
+  do (still within this file's rules, never a secret, a password or a safety change). Find the threads with
+  list_sessions (titles «فريدة · …» / «Farida …»; the main chat is session_01H3DFGuz8PRrtbtMvJemxrk).
 - Projects and their files (`PROJECTS.md` has the full map): farida-tablet (`farida/`, dist/farida*), farida-mobile
   (`web/`, `android/`, dist/claude-call.apk), cameras, network, desk (`home-agent/desk.py`), screensaver (`tv/` Photo*,
   the NAS's photos code), tvs (`tv/` the rest, tv_stream.py, tv_portal.py, LG), nas-core (the agent's own loop, update,
