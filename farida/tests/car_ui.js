@@ -45,7 +45,7 @@ async function open(b, car, role, hour) {
       tools: FaridaTablet.tools('')[0].functionDeclarations.map((d) => d.name), sys: FaridaTablet.prompt('Kore', 'ar', 'يا باشا') + FaridaTablet.LAST, n: window.__n, shown: ['faceApps', 'faceBoard', 'faceCams'].filter((i) => getComputedStyle(document.getElementById(i)).display !== 'none') }));
     ok(s.on && s.car && s.full, 'the car\'s page, her face on it' + at); ok(s.off > 50, 'the other parts are out: ' + s.off + at); ok(!s.miss.length && !s.ring.length, 'nothing missing, nothing broken: ' + s.miss + ' ' + s.ring + at); ok(!s.gone.length, 'not in the car: ' + s.gone + at);
     ok(s.cam === 0 && s.sc === 'car', 'no camera is asked for: ' + s.cam + s.sc + at); ok(!s.sl, 'she isn\'t asleep in the car' + at); ok(!s.shown.length, 'no buttons: ' + s.shown + at);
-    ok(s.tools.slice().sort().join() === 'car_app,car_call,car_go,car_music,desk,device_internet,house_status,my_face,send_command,stay_quiet', 'her tools: ' + s.tools + at);
+    ok(s.tools.slice().sort().join() === 'car_app,car_call,car_go,car_mic,car_music,car_off,car_quiet,desk,device_internet,house_status,my_face,send_command,stay_quiet', 'her tools: ' + s.tools + at);
     for (const w of ['open_app', 'on the tablet', 'جوه التابلت', 'who is in front', 'its tool now', 'CALL ITS TOOL', 'pick a game']) ok(!s.sys.includes(w), 'her words still say: ' + w + at); ok(/YOU ARE IN HIS CAR/.test(s.sys) && /house_status/.test(s.sys) && /راكبة معاكم العربية/.test(s.sys) && /NEVER|Never/.test(s.sys), 'she knows where she is' + at);
     await p.evaluate(() => { document.activeElement && document.activeElement.blur(); });
     if (OUT) await p.screenshot({ path: path.join(OUT, 'car-' + hour + '.png') });
@@ -53,6 +53,15 @@ async function open(b, car, role, hour) {
     const bg = await p.evaluate(async () => { const say = (d) => FaridaPlug.run({ id: '1', name: 'my_face', args: { do: d } }).then((r) => JSON.stringify(r)); window.__front = false; window.onNativePause && onNativePause(); const n0 = Ears.n; FaridaPlug.emit('open', {}); await new Promise((r) => setTimeout(r, 900));
       const called = window.__front, heard = Ears.n - n0, show = await say('show'), up = window.__front, hide = await say('hide'), down = !window.__front; window.__stuck = true; const stuck = await say('show'); window.__stuck = false; window.__front = true; window.onNativeResume && onNativeResume(); return { called, heard, show, up, hide, down, stuck }; });
     ok(!bg.called && bg.heard > 5 && bg.up && /in front/.test(bg.show) && bg.down && /still hear/.test(bg.hide) && /did NOT/.test(bg.stuck), 'behind the map: ' + JSON.stringify(bg) + at);
+    // his buttons on the car's screen (Dec 26): sound, mic, and OFF only on a second tap
+    const cc = await p.evaluate(async () => { const C = window.FaridaCarControls, b = document.getElementById('carctl'); if (!C || !b) return { none: true };
+      let quit = 0; const q0 = window.FaridaNative.quit; window.FaridaNative.quit = () => { quit++; };
+      b.querySelector('.snd').click(); const s1 = C.silent(); b.querySelector('.snd').click(); const s2 = C.silent();
+      b.querySelector('.mic').click(); const m1 = C.micOff(); b.querySelector('.mic').click(); const m2 = C.micOff();
+      b.querySelector('.pwr').click(); const once = quit, tip = b.querySelector('.tip').textContent; b.querySelector('.pwr').click(); const twice = quit;
+      window.FaridaNative.quit = q0; return { s1, s2, m1, m2, once, tip, twice }; });
+    ok(!cc.none && cc.s1 && !cc.s2 && cc.m1 && !cc.m2 && cc.once === 0 && /تاني/.test(cc.tip) && cc.twice === 1, 'car buttons: ' + JSON.stringify(cc) + at);
+    await p.waitForTimeout(4000);   // (a sound or mic just given back: her next touch is a fresh one)
     // the corners where the tablet's chips are open her too
     await p.mouse.click(760, 455); await p.waitForTimeout(1500);
     const t = await p.evaluate(() => ({ st: Talk.state, ws: window.__ws.length, setup: window.__ws.map((w) => w.sent.map((x) => typeof x === 'string' ? x : new TextDecoder().decode(x)).join('')).join('').slice(0, 60000), nn: window.__ws.map((w) => w.sent.length), mode: FaridaUI.mode })); ok(t.ws >= 1 && t.st !== 'idle' && t.mode === 'face', 'a tap anywhere calls her: ' + JSON.stringify([t.st, t.ws, t.mode]) + at);
