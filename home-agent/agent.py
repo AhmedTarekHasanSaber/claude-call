@@ -3331,6 +3331,10 @@ def _tv_app_ready():
     except Exception: want = 1   # no internet: whatever is installed will do
     have = tv("appver", TV_APP)
     have = int(have) if have.isdigit() else 0
+    if (have, want) != TV_APP_TRY.get("seen"):   # Dec 27 «اتأكد ان النسخه الجديده نزلت»: what it found, once per change
+        TV_APP_TRY["seen"] = (have, want)
+        try: diag(f"Farida TV: {have or 'none'} on the TV, {want} on GitHub" + ("" if have >= want else " · installing"))
+        except Exception: pass
     if have >= want: return True
     if TV_APP_TRY["want"] == want and time.time() - TV_APP_TRY["t"] < 6 * 3600: return have > 0
     TV_APP_TRY.update(t=time.time(), want=want)
@@ -14110,7 +14114,8 @@ def photos_tv_loop():
         try: _weather_refresh()
         except Exception: pass
         try:
-            if _tv_ping():
+            if not _tv_ping(): diag("Farida TV: the TV doesn't answer (off the network): its update waits", quiet=True)
+            else:
                 _tv_app_ready()      # make sure the screensaver build (≥10) is installed, even if he never opens cameras-on-TV
                 _photos_tv_assert()  # re-assert the daydream (a TV restart clears the secure settings)
         except Exception: pass
