@@ -8644,6 +8644,26 @@ echo "Surveillance1 last 10 min: $(find /volume1/Surveillance1 -type f -mmin -10
 """
 SURV_CLEAN_DONE = "/data/surv_clean.txt"
 
+# Dec 26 he said «امسح الشير الفاضي بتاع Surveillance بنفسك»: first a read-only look, as root (the throwaway container,
+# like SWAP_OFF), at how UGOS keeps its shared folders: config files, databases and tools that name the share, so it
+# can be removed the way UGOS does (no dead entry left). Prints names / paths / table names only, never a secret.
+SHARE_PROBE = r"""IMG=$(docker inspect -f '{{.Config.Image}}' claude-home 2>/dev/null); [ -n "$IMG" ] || { echo "FAIL no image"; exit 0; }
+docker run --rm --privileged --pid=host --net=none --entrypoint= $IMG nsenter -t 1 -m -u -i -n sh -c '
+echo "== smb"; grep -n "^\[\|path *=" /etc/samba/smb.conf 2>/dev/null | grep -i -B1 -A0 "surveil" | head -8; ls /etc/samba 2>/dev/null | head
+echo "== files naming it"; grep -rIl --exclude-dir=proc "volume2/Surveillance" /etc /var/lib /ugreen /usr/local/etc 2>/dev/null | grep -v "\.log" | head -15
+echo "== dbs naming it"; for f in $(find /etc /var/lib /ugreen /usr/local -maxdepth 5 \( -name "*.db" -o -name "*.sqlite*" \) -size -200M 2>/dev/null | head -80); do grep -q "Surveillance" "$f" 2>/dev/null && echo "$f"; done | head -10
+echo "== tools"; ls /usr/bin /usr/sbin /usr/local/bin /ugreen/bin 2>/dev/null | grep -i -E "share|folder|ugcli|ugos|smbctl|nas_" | head -20
+echo "== services"; ls /etc/systemd/system /lib/systemd/system 2>/dev/null | grep -i -E "share|storage|smb|ugreen" | head -15
+echo "== sqlite3: $(command -v sqlite3)"' 2>&1 | head -80"""
+
+def share_probe_once():
+    time.sleep(260)
+    try: out = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", SHARE_PROBE], capture_output=True,
+                              text=True, errors="replace", timeout=240).stdout
+    except Exception as e: out = f"FAIL {e}"
+    lines = [l for l in out.splitlines() if l.strip()]
+    for i in range(0, min(len(lines), 80), 6): diag("share-probe: " + " | ".join(lines[i:i + 6])[:390])
+
 def surv_clean_once():
     """Dec 26 09:10 he said «امسحه» on the phone: the old /volume2/Surveillance (Nov 23-28, 200 MB, nothing writes there
     since Nov 28, its two camera folders in no other place) emptied; stops if anything there is newer than 10 days.
@@ -15397,6 +15417,7 @@ if __name__ == "__main__":
     carcam_join_once()   # Dec 26: the new H7c on the tablet and the TV (before the loops read the cameras)
     threading.Thread(target=carcam_cloud_on_once, daemon=True).start()   # Dec 26 23:55: he wants EZVIZ's app back on it (the block of 23:46 undone; it no longer runs)
     threading.Thread(target=surv_clean_once, daemon=True).start()   # Dec 26: he said «امسحه» for the old folder
+    threading.Thread(target=share_probe_once, daemon=True).start()   # Dec 26: how UGOS keeps the empty share (read-only)
     threading.Thread(target=surv_probe_once, daemon=True).start()   # Dec 25: the two recording folders, read-only, once
     # (people_probe_once: done Dec 22: Photos keeps its people in a Postgres only the NAS password opens; not run any more)
     threading.Thread(target=photos_probe_once, daemon=True).start()   # Dec 18: find the UGREEN Photos album path for the local screensaver (`house diag photos`)
