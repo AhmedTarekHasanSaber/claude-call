@@ -553,7 +553,9 @@
     const l = G.idle === 3 ? g.give() : g.hint(); draw(); if (l) tell(l);
   }
 
-  const X = W.FaridaGames = { S, LINES, GAMES, ORDER, RIDDLES, PLACES, asksFor: (t) => asksFor(flat(t), flat(t).trim().split(" ")), echo, fits, own: (t, whole, toHer, near) => (G && GAMES[G.id].own ? GAMES[G.id].own(t, whole, toHer, near) : own1(t, whole, toHer)), upto: (t) => upto(flat(t)), hear, start, next, end, tap, tick, draw, flat, named, talk: null, now: null,
+  /** which game a few words name, whoever wrote them (Google's own `play`: voice-tablet.js gameOf): «لعبة الحروف», «الاختلافات» */
+  const named1 = (s) => { const t = flat(s), n = (x) => { const w = x.trim().split(" ").length; return w > 12 ? "" : asksFor(x, x.trim().split(" "), true); }; const m = NAME.find((x) => x[1].test(t)); if (m) return m[0]; if (W.FaridaRead && (W.FaridaRead.wish(s, true) || W.FaridaRead.wish("نلعب " + s, true))) return "read"; return n(t) || n(" نلعب" + t) || (/ (?:نرسم|رسم|الرسم) /.test(t) ? "draw" : ""); };
+  const X = W.FaridaGames = { S, LINES, named1, GAMES, ORDER, RIDDLES, PLACES, asksFor: (t) => asksFor(flat(t), flat(t).trim().split(" ")), echo, fits, own: (t, whole, toHer, near) => (G && GAMES[G.id].own ? GAMES[G.id].own(t, whole, toHer, near) : own1(t, whole, toHer)), upto: (t) => upto(flat(t)), hear, start, next, end, tap, tick, draw, flat, named, talk: null, now: null,
     /** what a game in a file of its own needs of this one (game-read.js). out: these words end the game or leave it; yes: «كمان» */
     kit: { own, join, say, tell, yesTo, right, wrong, shuffle, int, rnd, sex, said: () => said, fire: () => { fired++; }, out: (t) => BYE.test(t) || HURT.test(t) || OTHER.test(t) || (STOP.test(t) && !/ يا (?!(?:فريده|حبيبتي|قمر|روحي|عسل) )\S/.test(t)), yes: (t) => { const a = asksFor(t, t.trim().split(" "), true); return (MORE.test(t) || YES.test(t)) && !NO.test(t) && !OTHER.test(t) && (!a || a === "read"); } },
     /** ms since it began (her tool asks for the game the child's words have just begun: talk.js) */

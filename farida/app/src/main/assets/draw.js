@@ -14,7 +14,7 @@
   "use strict";
   const NAT = window.FaridaNative || null;
   const SVGNS = "http://www.w3.org/2000/svg";
-  const D = window.Draw = { count: 0, last: null, log: [], get busy() { return !!(cur || pad || game || peek); }, get taken() { return !!(pad || game || peek); } };
+  const D = window.Draw = { count: 0, last: null, log: [], get busy() { return !!(cur || pad || game || peek); }, get taken() { return !!(pad || game || peek); }, get playing() { return !!(game && !game.over); } };
   const note = (line) => { const s = new Date().toISOString().slice(11, 19) + " " + line; D.log.push(s); if (D.log.length > 60) D.log.shift(); try { NAT && NAT.log && NAT.log("draw: " + line); } catch (e) {} };
   const F = () => window.Face || null;
   const fx = (n) => { try { window.Fx && Fx.play(n, { why: "draw" }); } catch (e) {} };
@@ -303,7 +303,7 @@
   }
   function put(i, who) {
     if (!game || game.over || game.c[i] || i < 0 || i > 8) return false;
-    game.c[i] = who; game.moves++; game.turn = who === "X" ? "O" : "X";
+    game.c[i] = who; game.moves++; game.at = Date.now(); game.turn = who === "X" ? "O" : "X";
     paint();
     const w = winner(game.c);
     if (w) finish(w);
@@ -315,14 +315,14 @@
     keepTalking();
     if (!game.over) herTurn("he played " + (i + 1));
   }
-  /** her move: Gemini plays it (the tool) while a talk is open, else (or after 6 s) she plays by herself */
+  /** her move: the tablet plays it; in a talk she says a little word with it */
   function herTurn() {
     if (!game || game.over) return;
     const f = F(); f && f.set("thinking", 1500);
     clearTimeout(game.waitT);
     const live = liveNow();
-    const asked = live && say(live, `(إكس أو: هو لعب. اللوحة دلوقتي (الأرقام = خانات فاضية): ${boardText(game.c)}. دورك إنتي (O): نادي play بـ game tictactoe وaction move وcell رقم خانة فاضية، وقولي كلمة صغيرة بس.)`, "ttt");
-    game.waitT = setTimeout(() => { if (game && !game.over && game.turn === "O") put(aiMove(game.c), "O"); }, asked ? 6000 : 700);
+    const asked = live && say(live, `(إكس أو: هو لعب. اللوحة دلوقتي (الأرقام = خانات فاضية): ${boardText(game.c)}. دورك إنتي (O)، والتابلت بيحطها مكانك دلوقتي: قولي كلمة صغيرة بس، من غير أدوات.)`, "ttt");
+    game.waitT = setTimeout(() => { if (game && !game.over && game.turn === "O") put(aiMove(game.c), "O"); }, asked ? 1600 : 700);   // (build 107: her cell was a number in Google's tool, and that number broke its line. The tablet plays it, as it did whenever she was late)
   }
   function finish(w) {
     game.over = w; clearTimeout(game.waitT);
@@ -376,6 +376,7 @@
     if (name === "tictactoe") {
       const act = String(a.action || "start").toLowerCase();
       if (act === "end") { endGame(); return { result: "خلصت اللعبة", scheduling: "SILENT" }; }
+      if (act === "start" && a.keep && game && !game.over && game.c.some((x) => x) && Date.now() - (game.at || 0) < 180000 && !(window.FaridaUI && FaridaUI.mode !== "face")) return { result: "إكس أو شغالة قدامه خلاص، والتابلت بيلعب دورك. اللوحة: " + boardText(game.c), scheduling: "SILENT" };   // build 107: Google named the game again in the middle of it: the board isn't wiped
       if (act === "start" || !game) {
         const first = /^(me|farida|her|she|o)$/i.test(String(a.first || a.who_starts || "")) ? "me" : "him";
         startGame(first);

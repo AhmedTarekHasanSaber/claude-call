@@ -150,7 +150,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   check(/face to face/.test(sys) && /never a phone call/.test(sys) && /everyday Cairo Egyptian Arabic/.test(sys) && /يا باشا/.test(sys) && !/صاحب التليفون اتصل بيك/.test(sys), 'the tablet prompt (face to face, his name, English for the model and Egyptian from her: 24.40)');
   check(voice.setup.generationConfig && voice.setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName === 'Kore', 'the voice from his phone');
   const names = ((voice.setup.tools || [{}])[0].functionDeclarations || []).map((d) => d.name).sort().join(',');
-  check(names === 'desk,device_internet,draw,house_status,open_app,people,play,send_command,show_screen,stay_quiet,take_photo,tv', 'exactly the 12 declared tools, none for her face (looks.js does it): ' + names);
+  check(names === 'desk,device_internet,draw,forget,house_status,meet,open_app,people,play,remember,send_command,show_screen,stay_quiet,take_photo,tv', 'exactly the 15 declared tools, none for her face (looks.js does it): ' + names);
   // his sound goes to her ears only: the quiet just before his first word (the pre-roll), his whole second, between our marks
   const heard1 = Buffer.concat(sounds(pen)), rms = (from, to) => { let s = 0; for (let i = from; i < to && i < heard1.length / 2; i++) s += (heard1.readInt16LE(i * 2) / 32768) ** 2; return Math.sqrt(s / (to - from)); };
   check(samples(pen) >= 16000 * 1.3 && rms(0, 1600) < .05 && rms(8000, 12800) > .1, `pre-roll first, then his words: ${samples(pen)} samples, rms of the first 100 ms ${rms(0, 1600).toFixed(3)}, then ${rms(8000, 12800).toFixed(3)}`);

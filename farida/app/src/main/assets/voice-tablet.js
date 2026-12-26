@@ -85,8 +85,10 @@ People: who is in front of you comes below. What you know about them is for you:
   const Str = (e, d) => Object.assign({ type: "STRING" }, e ? { enum: e } : {}, d ? { description: d } : {});
   const Int = (d) => Object.assign({ type: "INTEGER" }, d ? { description: d } : {});
   const TABLET_TOOLS = [
-    { name: "play", description: "Games on your screen; the tablet runs them and gives you the line to say. next = another game each time (when they name none), spot = الاختلافات بين صورتين في عينيكي, riddle = فزورة, hide_seek = استغماية, gone = إيه اللي اختفى, shadow = ضل مين, odd = مين الغريب, count = كام واحدة, cry = صوت مين, rps = حجرة ورقة مقص, count_fingers = «أنا رافع كام صباع؟», draw_with_me = «نرسم سوا», read = «نقرا سوا», «علميني الحروف», «لعبة العشر أسئلة» (reading with a small child: a letter, an easy word or a number on a big card, ten right ones win a star). song = «غنيلي», «نغني سوا»: a whole children's song of yours with music and its words on the screen. tictactoe = إكس أو (he is X, you are O; move = your cell 1-9): only when they ask for it by its name, never offer it yourself.",
-      parameters: O({ game: Str(["next", "spot", "riddle", "hide_seek", "gone", "shadow", "odd", "count", "cry", "rps", "count_fingers", "draw_with_me", "read", "song", "tictactoe"]), action: Str(["start", "move", "end"]), cell: Int(), first: Str(["him", "me"]) }, ["game"]) },
+    // build 107: ONE free field and few words. With its list of fifteen games, its actions and its cell, Google's line broke («Internal error») on more than half of the sentences that wanted a game or a
+    // song, on both of her voices; like this on none of 22 (Dec 26, the house's bench, her real setup; one number more in it and 2 of 10 broke again). Which game the words mean, the tablet finds: gameOf()
+    { name: "play", description: "Starts a game or a children's song of yours with them on your screen, as soon as they want one; the tablet runs it and gives you the line to say. What you have: فزورة، استغماية، لعبة الحروف، الاختلافات، إيه اللي اختفى، ضل مين، مين الغريب، كام واحدة، صوت مين، حجرة ورقة مقص، كام صباع، نرسم سوا، أغاني أطفال.",
+      parameters: O({ game: Str(null, "what they asked for, in their own words; empty = you choose; «خلاص» = stop it") }) },
     { name: "draw", description: "«ارسميلي …»: draw on your screen a simple SVG, viewBox=\"0 0 100 100\" (path, line, circle, ellipse, rect, polyline, polygon, text, g), light colours on black, under 40 shapes, no images or links. ON OR BESIDE A DRAWING HE MADE WITH HIS FINGER («زوّديلها شمس»، «ارسميلها عينين»، «كمّليها إنتي») never write an svg: call it with add = what to add in simple English names (\"sun\", \"hat, eyes\"; empty = you choose) and where = over (on his drawing) or beside (next to it); the tablet draws it with his own pen, line by line.",
       parameters: O({ add: Str(null, "sun / hat, eyes / door, window"), where: Str(["screen", "over", "beside"]), svg: Str(null, "<svg viewBox=\"0 0 100 100\">…</svg>"), seconds: Int() }) },
     { name: "take_photo", description: "«صوّريني» / «خدي صورة»: counts down and keeps a photo in the gallery. Say «بصّلي» and call it at once.", parameters: O({ seconds: Int() }) },
@@ -94,9 +96,15 @@ People: who is in front of you comes below. What you know about them is for you:
       parameters: O({ name: Str(["clock", "weather", "cameras", "me", "face"]) }, ["name"]) },
     { name: "tv", description: "On the TV: cameras_on / cameras_off = the house's cameras live; cartoon_list = «عايزين كرتون»، «شغّلي كرتون على التلفزيون»: call it at once, never ask which or where; a children's film by its name too («فيلم موانا»: query Moana, never ask which one); they come on your screen to choose from (query = the name in English, or nothing); cartoon_play = play the chosen one (number on the screen); cartoon_pictures = pictures of the film.",
       parameters: O({ do: Str(["cameras_on", "cameras_off", "cartoon_list", "cartoon_play", "cartoon_pictures"]), query: Str(), number: Int(), key: Str() }, ["do"]) },
-    { name: "people", description: "who = who is in front of you now; meet = somebody new said their name (text = the name); remember = something important about them (text = a short sentence); forget = «انسي …».",
-      parameters: O({ do: Str(["who", "meet", "remember", "forget"]), text: Str() }, ["do"]) },
+    // build 107: a tool for each (they were one, with a «do»): «افتكري إني بحب المانجا» broke Google's line, or was promised and not kept
+    { name: "people", description: "Who is in front of you now." },
+    { name: "meet", description: "Somebody new said their name.", parameters: O({ name: Str(null, "the name") }) },
+    { name: "remember", description: "«افتكري إن …», or something important they tell you about themselves: keep it.", parameters: O({ fact: Str(null, "a short sentence") }) },
+    { name: "forget", description: "«انسي …».", parameters: O({ fact: Str(null, "what to forget") }) },
   ];
+  // her second voice (the one that takes over when the first breaks) is the other way round: with the four it broke on 3 sentences of 5, with the old one on none
+  const PEOPLE1 = { name: "people", description: "who = who is in front of you now; meet = somebody new said their name (text = the name); remember = something important about them (text = a short sentence); forget = «انسي …».",
+    parameters: O({ do: Str(["who", "meet", "remember", "forget"]), text: Str() }) }, OF_PEOPLE = ["meet", "remember", "forget"], second = (model) => /native-audio-preview-12/.test(model || "");
   const QUIET = { name: "stay_quiet", description: "What you heard isn't for you (people among themselves, TV, a song): call this instead of answering, and say nothing." };
   // the house's tools are the phone's (names, fields, choices); what each is for, said to a girl in the room. f = their fields
   const SAY = {
@@ -118,23 +126,57 @@ People: who is in front of you comes below. What you know about them is for you:
   function dialTools(fv) { return fv && fv.DIAL_TOOLS && fv.DIAL_TOOLS[0] ? fv.DIAL_TOOLS[0].functionDeclarations : []; }
   /** her own tools, the parts' (plug.js; those folded into hers aside), the house's (the phone's own declarations), stay_quiet */
   function tools(model) {
-    void model;
-    const fv = FV(), plug = window.FaridaPlug;
-    const own = plug ? TABLET_TOOLS.map((d) => d.name === "show_screen" ? plug.screenDecl(d) : d).concat(plug.decls().filter((d) => !FOLDED.includes(d.name))) : TABLET_TOOLS;
+    const fv = FV(), plug = window.FaridaPlug, mine = second(model) ? TABLET_TOOLS.filter((d) => !OF_PEOPLE.includes(d.name)).map((d) => d.name === "people" ? PEOPLE1 : d) : TABLET_TOOLS;
+    const own = plug ? mine.map((d) => d.name === "show_screen" ? plug.screenDecl(d) : d).concat(plug.decls().filter((d) => !FOLDED.includes(d.name))) : mine;
     const house = dialTools(fv).filter((d) => HOUSE.includes(d.name)).map(sayHouse);
-    return [{ functionDeclarations: own.concat(house, [QUIET]) }];
+    // build 107: no field is called required (each handler asks for what it misses). With the word «required» in them the same sentences broke Google's line 6 times of 10, without it once
+    return [{ functionDeclarations: own.concat(house, [QUIET]).map((d) => d.parameters && d.parameters.required ? Object.assign({}, d, { parameters: Object.assign({}, d.parameters, { required: undefined }) }) : d) }];
+  }
+  const GAME_IDS = ["next", "spot", "riddle", "hide_seek", "gone", "shadow", "odd", "count", "cry", "rps", "count_fingers", "draw_with_me", "read", "song", "tictactoe"], FULL = { hide: "hide_seek", fingers: "count_fingers", draw: "draw_with_me" };
+  const IN_EN = [["read", / (?:letters?|alphabet|abc|reading|read|numbers?|words?) /], ["riddle", / riddles? /], ["hide_seek", / (?:hide|seek) /], ["spot", / differen\S* /], ["rps", / (?:rock|scissors?) /], ["count_fingers", / fingers? /], ["draw_with_me", / (?:draw|drawing) /], ["shadow", / shadows? /],
+    ["gone", / (?:missing|disappeared|memory) /], ["odd", / odd /], ["cry", / (?:sounds?|animals?) /], ["count", / (?:count|counting|how many) /]];
+  const flatly = (x) => " " + String(x || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim() + " ";
+  const ENOUGH = /^(?:خلاص|خلصنا|كفايه|كفايا|وقف\S*|اوقف\S*|بطل\S*|انهي\S*|انهاء|نهايه|اقفل\S*|قفلي\S*|زهقت|زهقنا|end|stop|quit|finish|finished|cancel|close|exit|enough)$/, NOT = /^(?:بلاش|مش|كفايه|زهقت|زهقنا|no|not)$/, SOFTLY = /^(?:يا|فريده|عايز\S*|عاوز\S*|من|بقي|طب|طيب|دي|ده|اللعبه|لعبه|اللعب|game|the|this|it|playing|play)$/, PLAYING = /^(?:ا|ن|ت)?لعب\S*$/;
+  /** «خلاص»، «مش عايز ألعب»، «وقفي اللعبة»: nothing left = they stop. «خلاص، نلعب استغماية»: what is left is what they want. → [the words left, did they say stop] */
+  function afterStop(t) {
+    const w = t.trim().split(" "), i = w.findIndex((x, k) => ENOUGH.test(x) || (NOT.test(x) && (x !== "مش" || /^(?:عايز|عاوز)/.test(w[k + 1] || "")))); if (i < 0) return [t, false]; if (i === w.length - 1) return ["", true];   // (its last word: «إكس أو خلاص»)
+    let r = w.slice(i + 1); const no = NOT.test(w[i]); while (r[0] && (SOFTLY.test(r[0]) && !(r[0] === "لعبه" && r[1]) || (no && PLAYING.test(r[0])))) r.shift(); if (no) r.shift();   // «بلاش فوازير»: that one not
+    return [r.length ? " " + r.join(" ") + " " : "", true];
+  }
+  /** the song whose name is in these words ("" = none): the whole title, or two words of it and more side by side; sung = they said it's a song, so one word of its own is enough */
+  function songOf(t, sung) {
+    let l = []; try { l = (window.FaridaSongs && FaridaSongs.list ? FaridaSongs.list() : []).map((s) => ({ id: s.id, t: flatly(s.title) })); } catch (e) { return ""; }
+    const w = t.trim().split(" "), one = l.find((s) => t.includes(s.t)) || (w.length > 1 && l.find((s) => s.t.includes(t))) || l.find((s) => w.some((x, i) => x.length > 2 && (w[i + 1] || "").length > 2 && s.t.includes(" " + x + " " + w[i + 1] + " "))); if (one) return one.id;
+    const o = sung && l.find((s) => w.some((x) => x.length > 3 && s.t.includes(" " + x.replace(/^ال/, "") + " ") || (x.length > 3 && s.t.includes(" " + x + " ")))); return o ? o.id : "";
+  }
+  const ANY_GAME = /^(?:و|يا|يلا|لو|بقي|طب|طيب|ممكن|فريده|اي|حاجه|لعبه|اللعبه|لعب|اللعب|العاب|الالعاب|العب\S*|[نت]لعب\S*|هنلعب|تاني|تانيه|غير\S*|جديد|جديده|كمان|حلو|حلوه|سهله|صعبه|عايز\S*|عاوز\S*|مع|معايا|معانا|سوا|من|الاول|اول|اطفال|للاطفال|الاطفال|العيال|للعيال|مختلفه|واحده|انتي|اختاري\S*|عشوائي\S*|a|an|the|any|some|other|another|new|game|games|play|start|restart|again|next|random|kids|children|child|fun|please|me|us|with|for|let|s)$/;
+  /** build 107: what she wrote in `play` («لعبة الحروف», «أغنية القطة», «riddle», an old name of ours) → {game: one of GAME_IDS, song?, end?, draw?}. What says none of them = another game («next») */
+  function gameOf(x) {
+    const id = String(x == null ? "" : x).trim().toLowerCase().replace(/^game[ _:=]+/, "").replace(/[ -]+/g, "_"), G = window.FaridaGames; if (GAME_IDS.includes(id)) return { game: id }; if (FULL[id]) return { game: FULL[id] };
+    const all = flatly(x), whole = songOf(all, false); if (!all.trim()) return { game: "next" }; if (whole && !/ (?:مش|بلاش) /.test(all)) return { game: "song", song: whole };
+    const [t, stop] = afterStop(all); if (stop && !t) return { game: "next", end: true };
+    if (/ اكس ?(?:و ?)?او | x ?o | tic /.test(t)) return { game: "tictactoe" };
+    if (/ (?:ال)?(?:اغنيه|اغاني|اغنيات|غنا|غناء) | [يتن]?ا?غني\S* | (?:songs?|sing|singing) /.test(t)) { let q = null; try { q = window.FaridaSongs && FaridaSongs.asked && FaridaSongs.asked("غنيلي" + t.replace(/ (?:[يتن]?ا?غني\S*) /, " ")); } catch (e) { /* any song */ } return { game: "song", song: q && q.id || songOf(t, true) }; }
+    if (/ (?:ارسم\S*|ترسمي\S*) /.test(t)) return / (?:معايا|معاكي|معانا|سوا) /.test(t) ? { game: "draw_with_me" } : { draw: true };   // that is her drawing tool's
+    let g = ""; try { g = G && G.named1 ? G.named1(t) : ""; } catch (e) { /* another one */ } if (g) return { game: FULL[g] || g };
+    const e = IN_EN.find((r) => r[1].test(t)); if (e) return { game: e[0] };
+    if (/ (?:ال)?(?:مسابق\S*|نجمه|نجوم) | [اتني]?كسب\S* | (?:contest|stars?|quiz) /.test(t)) return { game: "read" };   // the one with a star to win
+    return t.trim().split(" ").some((w) => !ANY_GAME.test(w)) ? { none: true } : { game: "next" };   // («حدوتة» in it started a game over her own story, on the bench)
   }
   /** a call of one of the short tools → the handler it stands for: {name, args} ({id} and the rest kept); others as they are */
   function unfold(fc) {
-    const a = fc.args || {}, to = (n, args) => Object.assign({}, fc, { name: n, args: args || {} });
+    const a = Object.assign({}, fc.args), to = (n, args) => Object.assign({}, fc, { name: n, args: args || {} });
     if (fc.name === "play") {
+      const g = gameOf(a.game), said = flatly(a.game); if (g.draw) return to("draw", { svg: "" });   // (it answers: send the drawing)
+      if (g.none) return to("no_game");   // talk.js says so to her
+      a.game = g.game; if (g.song) a.song = g.song; if (g.end) { a.action = "end"; if (window.Draw && Draw.playing) a.game = "tictactoe"; }
       if (a.game === "song") return to("sing", { id: a.song || "" });   // build 91 (songs.js)
       const act = a.action || "start", id = { hide_seek: "hide", count_fingers: "fingers", draw_with_me: "draw" }[a.game] || a.game;
       if (window.FaridaGames && window.FaridaGames.GAMES && (id === "next" || window.FaridaGames.GAMES[id])) return to("game", { id: act === "end" ? "end" : id });   // build 83 (games.js)
       if (a.game === "rps") return to("rps", { action: act === "end" ? "end" : "play" });
       if (a.game === "hide_seek" || a.game === "count_fingers") return to(a.game);
       if (a.game === "draw_with_me") return to("draw_with_me", { on: act !== "end" });
-      return to("tictactoe", Object.assign({ action: act }, a.cell != null ? { cell: +a.cell } : {}, a.first ? { first: a.first } : {}));
+      return to("tictactoe", Object.assign({ action: act, keep: !/ (?:جديد\S*|تاني\S*|من (?:ال)?اول|نعيد\S*|ا?عيدي\S*|again|new|restart) /.test(said) }, / و?(?:انتي?|فريده) (?:هت|ت|ا)?(?:بد|ول)|(?:ا?بد[اي]\S*|تبد\S*) (?:انتي|انت) | you (?:start|first) /.test(said) ? { first: "me" } : {}, a.cell != null ? { cell: +a.cell } : {}, a.first ? { first: a.first } : {}));
     }
     if (fc.name === "draw" && (a.where === "over" || a.where === "beside" || (a.add && !a.svg))) return to("ink_answer", { mode: a.where === "over" ? "extend" : "reply", add: a.add, svg: a.svg });   // (build 94: his own pen, living-pen.js)
     if (fc.name === "tv") {

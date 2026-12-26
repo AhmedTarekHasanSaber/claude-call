@@ -564,11 +564,16 @@
     return { key: c.key, models: voices(), voice: c.voice || S.voice || "Kore", system: sysOf(t, c, c.voice || S.voice, window.FaridaPlug), tools: t.tools(""), external: true, kick: null, resume: "",
       setupExtra: (m) => t.setupExtra(m, c.lang), scribe: () => t.scribeSetup(c.lang, penNames()) };
   }
-  function makeLive(t, c, voice, system, resume) {
+  /** build 107 (Dec 26, measured on the house's bench with her real setup: words that ask for a game or a song broke Google's line on 7 of 12 with the games' tool in it, «Internal error», on both of
+   *  her voices, and never without it): the line that opens again after such a break has no such tool, so the second try doesn't fall on the same words. What they want to play the tablet starts by itself
+   *  when they name it */
+  const LEAN = "\n\n(أداة الألعاب والأغاني مش معاكي دلوقتي: ماتناديهاش وماتقوليش إنك بدأتي لعبة. لو عايزين يلعبوا اسأليهم بجملة قصيرة: فزورة، ولا استغماية، ولا لعبة الحروف؟ ولو عايزين أغنية قوليلهم يقولوا «غني» واسم الأغنية. اللي يختاروه التابلت بيبدأه لوحده.)";
+  const noPlay = (l) => (l || []).map((x) => x && x.functionDeclarations ? Object.assign({}, x, { functionDeclarations: x.functionDeclarations.filter((d) => d.name !== "play") }) : x);
+  function makeLive(t, c, voice, system, resume, lean) {
     const live = new GeminiLive({
-      key: c.key, models: voices(), voice: voice, system: system, tools: t.tools(""),
+      key: c.key, models: voices(), voice: voice, system: system + (lean ? LEAN : ""), tools: lean ? noPlay(t.tools("")) : t.tools(""),
       external: true, kick: null, resume: resume || "",
-      setupExtra: (m) => t.setupExtra(m, c.lang),
+      setupExtra: (m) => { const x = t.setupExtra(m, c.lang); return lean && x && x.tools ? Object.assign({}, x, { tools: noPlay(x.tools) }) : x; },
       onResumeHandle: (h) => { if (S.live === live) { S.handle = h; S.handleAt = Date.now(); } },
       onText: (role, txt) => { if (S.live === live && !(role === "ai" && reads(live, txt))) onWords(role, txt); },
       onLevel: (who, v) => { if (S.live === live && who === "ai" && v > .01 && !S.gated && !S.doubt) { S.aiAt = Date.now(); Face.talk(Math.min(1, v * 6)); } },
@@ -1718,7 +1723,7 @@
     S.ready = take;
     try { NAT && NAT.audioMode && NAT.audioMode(true); } catch (e) {}
     const t0 = Date.now(), redo = re && o.redo || null, resume = re && S.handle && Date.now() - S.handleAt < HANDLE_MS && !inWords(voices()[0]) ? S.handle : "";
-    let live = S.live = take ? wm.live : makeLive(t, c, voice, sysOf(t, c, voice, plug) + (S.gated ? gateNote(aiName(voice)) : "") + (re && !resume ? soFar(redo) : ""), resume);
+    let live = S.live = take ? wm.live : makeLive(t, c, voice, sysOf(t, c, voice, plug) + (S.gated ? gateNote(aiName(voice)) : "") + (re && !resume ? soFar(redo) : ""), resume, re && !resume && !!S.brokeOn); if (re && !resume && S.brokeOn) S.leans = (S.leans || 0) + 1;
     log("open (" + (why0 || "speech") + ")" + (S.gated ? " gated" : "") + (take ? " ready" : "") + (S.doubt ? " in doubt" : ""));
     if (S.doubt && o.hit) askAgain(o.hit, live);
     let ok = take ? (wm.ok != null ? wm.ok : await wm.p) : await connectLive(live);
@@ -3423,6 +3428,7 @@
       const r = window.Fx ? Fx.play(a.name, { tool: true }) : false;
       return { result: r ? "ok" : "مش موجودة. الموجود: " + (window.Fx ? Fx.names.join(", ") : "-"), scheduling: "SILENT" };
     }
+    if (fc.name === "no_game") return { result: "دي مش من ألعابك ومابدأتش حاجة. لو طلبوا حدوتة أو نكتة احكيها إنتي بصوتك دلوقتي؛ ولو طلبوا حاجة تانية ليها أداة، ناديها؛ ولو عايزين لعبة قوليلهم اسمين من اللي عندك." };   // build 107 (voice-tablet.js gameOf)
     if (fc.name === "game") {   // build 83: Google asked for one of the games (his words were none the tablet knows): the tablet plays it, she says its line
       const F = window.FaridaGames, off = { result: "اللعبة دي مش شغالة دلوقتي. قوليله كده في جملة." }; if (!F || (window.Shush && Shush.silent)) return off;
       if (a.id === "end") { F.end("tool"); return { result: "خلصت اللعبة", scheduling: "SILENT" }; }
@@ -3476,6 +3482,8 @@
       finally { delete S.pending.desk; }
     }
     if (fc.name === "device_internet") {
+      // build 107: no field is «required» any more, and with no action netPick CUTS: «رجّعي النت» without it would have cut it for good
+      if (!/^(?:pause|resume|status|schedule|unschedule)$/.test(String(a.action || "").trim().toLowerCase())) return "ماعملتش حاجة: نادي device_internet تاني ومعاها action (pause = اقطعي، resume = رجّعي، status = شوفي، schedule، unschedule) والجهاز.";
       // the device list from the NAS's «على الشبكة» (the tablet keeps no usage cache of its own)
       if (!S.devs || Date.now() - S.devsAt > 3 * 60000) {
         try { const b = await nasDevices({ op: "net" }); if (Array.isArray(b.net)) { S.devs = b.net; S.devsAt = Date.now(); cacheSave(); } } catch (e) {}

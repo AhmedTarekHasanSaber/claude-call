@@ -525,7 +525,8 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
     r.lang = FaridaTablet.setupExtra('gemini-4-live', 'ar').generationConfig.speechConfig.languageCode;
     const d = x.tools[0].functionDeclarations, dial = FV.DIAL_TOOLS[0].functionDeclarations;
     r.names = d.map((y) => y.name).join(',');
-    r.house = ['desk', 'house_status', 'device_internet', 'send_command'].every((n) => { const t = dial.find((y) => y.name === n), m = d.find((y) => y.name === n); const bare = (o) => JSON.stringify(o, (k, v) => k === 'description' && typeof v === 'string' ? undefined : v); return !!(t && m && bare(m.parameters) === bare(t.parameters) && (m.description || '').length > 60); });   // their names, fields and choices; the words are the tablet's (Dec 23)
+    r.house = ['desk', 'house_status', 'device_internet', 'send_command'].every((n) => { const t = dial.find((y) => y.name === n), m = d.find((y) => y.name === n); const bare = (o) => JSON.stringify(o, (k, v) => (k === 'description' && typeof v === 'string') || k === 'required' ? undefined : v);   // (build 107: nothing is «required» in hers)
+    return !!(t && m && bare(m.parameters) === bare(t.parameters) && (m.description || '').length > 60); });   // their names, fields and choices; the words are the tablet's (Dec 23)
     r.noFlags = d.every((y) => !y.behavior);
     const p = FaridaTablet.prompt('Aoede', 'ar', 'يا باشا');
     r.prompt = { egy: /everyday Cairo Egyptian Arabic/.test(p) && /ق is a hamza/.test(p) && /Never end with a question or an offer/.test(p) && /CALL ITS TOOL/.test(p),   // Dec 23: written in English, said in Egyptian (AGREEMENTS 24.40)

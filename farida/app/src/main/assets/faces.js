@@ -651,7 +651,7 @@
     if (night()) { Face.set("suspicious", 2500); log("stranger at night: a look only"); }
     else if (owner) {
       t.asked = true; Face.set("curious", 3000);
-      speak("(صاحب البيت قدامك ومعاه حد جديد إنتي مش عارفاه. اسأليه بهزار وخفة دم مين ضيفه ده، ولما تعرفي اسم الضيف نادي people بـ meet والاسم ده.)", "guest");
+      speak("(صاحب البيت قدامك ومعاه حد جديد إنتي مش عارفاه. اسأليه بهزار وخفة دم مين ضيفه ده، ولما تعرفي اسم الضيف احفظي الاسم ده (meet).)", "guest");
       log("a new face with the owner: asked who");
     } else if (!window.FaridaPlug || FaridaPlug.policy("police", { tid: t.tid })) startPolice(t, now);
     else { Face.set("curious", 2500); log("a new face: no police act (a plug policy)"); }
@@ -761,7 +761,7 @@
     S.police = { tid: t.tid, at: now };
     Face.set("police", 4000); Face.siren && Face.siren(3.5);
     log("police act");
-    if (!speak("(فيه حد غريب قدامك إنتي مش عارفاه. اعملي نفسك بوليس بهزار وخفة دم (من غير تخويف، ولو طفل خليكي لطيفة خالص): اسأليه «انت مين؟». أول ما يقول اسمه نادي people بـ meet والاسم ده.)", "police")) note("انت مين؟ نادي «فريدة» وقولّي اسمك", 8000);
+    if (!speak("(فيه حد غريب قدامك إنتي مش عارفاه. اعملي نفسك بوليس بهزار وخفة دم (من غير تخويف، ولو طفل خليكي لطيفة خالص): اسأليه «انت مين؟». أول ما يقول اسمه احفظي الاسم ده (meet).)", "police")) note("انت مين؟ نادي «فريدة» وقولّي اسمك", 8000);
   }
   function endPolice(why) {
     if (!S.police) return;
@@ -790,7 +790,7 @@
       if (!C.realName(nm)) return { result: `«${nm}» مش اسم حد: ماتسجّليش حاجة، واسأليه اسمه إيه في جملة قصيرة.` };
       const pol = S.police && S.tracks.find((x) => x.tid === S.police.tid);
       const t = pol || S.tracks.filter((x) => (!x.pid || (byId(x.pid) || {}).unk) && x.embs.length).sort((a2, b) => b.box.w - a2.box.w)[0];
-      if (!t || !t.embs.length) return { result: "مش شايفة وش حد جديد قدامي دلوقتي. خليه يبص للتابلت ثانية وبعدين نادي people بـ meet تاني." };
+      if (!t || !t.embs.length) return { result: "مش شايفة وش حد جديد قدامي دلوقتي. خليه يبص للتابلت ثانية وبعدين احفظيه (meet) تاني." };
       const now = Date.now(), o = S.people.find((p) => p.role === "owner");
       let p = S.people.find((x) => x.role !== "owner" && !x.unk && C.sameName(x.name, nm));
       const ownerName = o && (C.sameName(nm, o.name) || C.sameName(nm, conf().call));
@@ -809,6 +809,7 @@
         " قوليله أهلاً باسمه بفرحة في جملة قصيرة وسيبك من دور البوليس." };
     }
     if (name === "remember" || name === "forget") {
+      if (!String(a.fact || "").trim()) return { result: "ماتسجلش حاجة: ابعتي fact، جملة قصيرة باللي قالوه." };   // build 107
       const p = front();
       if (!p) return { result: "مش عارفة مين قدامي دلوقتي، فمسجّلتش حاجة. لو عايز أفتكرها: بصّ لي ثانية وقولها تاني، ولو حد جديد قولّي اسمه الأول.", scheduling: "WHEN_IDLE" };
       if (name === "remember") {
@@ -841,7 +842,7 @@
     for (const t of S.tracks) { const p = t.pid && byId(t.pid); if (p && !seenP.includes(p)) seenP.push(p); }
     const unknown = S.tracks.filter((t) => !t.pid).length;
     for (const p of seenP) {
-      if (p.unk) { lines.push("قدامك حد شفتيه قبل كده بس لسه ماتعرفيش اسمه: لو كلّمك اسأليه اسمه، ولما يقوله نادي people بـ meet والاسم ده."); continue; }
+      if (p.unk) { lines.push("قدامك حد شفتيه قبل كده بس لسه ماتعرفيش اسمه: لو كلّمك اسأليه اسمه، ولما يقوله احفظي الاسم ده (meet)."); continue; }
       const nick = window.Mind && Mind.nick ? Mind.nick(p.id) : "";   // build 82: she had called one of the girls by the other's
       lines.push(`اللي قدامك دلوقتي: ${display(p)} (${ROLE[p.role] || p.role})${nick ? "، واسم الدلع بتاع " + display(p) + ": " + nick : ""}`);
       const ab = infoLine(p); if (ab) lines.push(ab);

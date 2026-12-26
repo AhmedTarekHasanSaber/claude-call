@@ -306,6 +306,8 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
     `CAP` 260), hooked in `farida_voice_in` (both branches), `farida_hear_in` (`_lan` set at the door → `_lab_name(fmt, snd, hit, at)` by a 3 s `Timer`), `farida_voices_sync`, `_farida_voices_cmd` («voices lab», «forget»);
     `LAB_FILE` /data/farida_lab.json: `_lab_start()` (first line of `ears_loop`: read + removed + atexit `_lab_save`), `_lab_drop()`.
   105 also: `free` in `camsResult` (a view with no idle clock counts as seen for `CFG.hisFreeMs` 10 min), `ck` in `_FARIDA_TK`, `Faces` compares up to 4 faces in a look asked for, the check lines (`showSenses`) go after 2 min.
+  Build 107 (24.86), her tools at Google: `voice-tablet.js` `TABLET_TOOLS` (`play` = one free field `game`; `people` / `meet` / `remember` / `forget`), `PEOPLE1` + `second(model)` for the v12 voice, `tools(model)` takes
+    `required` off every declaration; `gameOf()` → `unfold()`; `talk.js` `makeLive(…, lean)`, `S.leans`; `draw.js` plays O itself (`herTurn`), `keep`.
   Build 106 (24.85): the reading game's own start: `game-read.js` `STARTS`, `hello()`, `agreed()`, `nicked()`; `talk.js` `lettersSaid` / `lettersNow` (`unwell()` = `S.brokeOn` or `S.brokeAt` in the last 10 min), `cutOff()` / `noNetSaid()` (kept `net-out`, 15 s apart). Recorded by the bench jobs r106s, r106n.
   Build 105 (24.83), the cameras' key: `camkey.js` (`FaridaCamKey`: `ok()` = an owner-named track with `sc >= SURE` .42 and `cmpAt` within `KEY_MS` 10 s, remembered in `S.at` (the tablet's clock) and `S.atM`
     (`t.cmpM`, `performance.now()`: both must agree; a stamp ahead of now is void); `keen()` past `KEEN_MS` 5.5 s;

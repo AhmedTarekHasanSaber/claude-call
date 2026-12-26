@@ -230,11 +230,11 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   check(/خلاص عرفتك يا يا كابتن/.test(await knows(page)) && (await pend(page)).length === 0, 'what waited is in her next talk');
   const decl = await page.evaluate(() => window.__ws.talk().sent[0].setup.tools[0].functionDeclarations);
   const names = decl.map((d) => d.name).join(','), ppl = decl.find((d) => d.name === 'people');
-  check(/,people(,|$)/.test(names) && /,take_photo,/.test(names) && ppl && ppl.parameters.properties.do.enum.join() === 'who,meet,remember,forget', 'her tools for people: ' + names);
+  check(/,people(,|$)/.test(names) && /,take_photo,/.test(names) && /,meet,remember,forget,/.test(names) && ppl && !ppl.parameters, 'her tools for people: ' + names);
   // remember / forget about the owner (in front)
   await page.evaluate(() => { Talk.S.cur.spoke = true; });   // (she has said something: a silent tool after it owes no word)
-  await toolCall(page, 'people', { do: 'remember', text: 'عنده ماتش كورة يوم الخميس' }); await page.waitForTimeout(200);
-  check(((await lastResp(page, 'people')) || {}).scheduling === 'SILENT', 'remember answers SILENT: ' + JSON.stringify(await lastResp(page, 'people')));
+  await toolCall(page, 'remember', { fact: 'عنده ماتش كورة يوم الخميس' }); await page.waitForTimeout(200);
+  check(((await lastResp(page, 'remember')) || {}).scheduling === 'SILENT', 'remember answers SILENT: ' + JSON.stringify(await lastResp(page, 'remember')));
   await toolCall(page, 'people', { do: 'who' }); await page.waitForTimeout(200);
   check(/يا كابتن/.test(((await lastResp(page, 'people')) || {}).result || '') && /ماتش كورة/.test(((await lastResp(page, 'people')) || {}).result), 'people who: him and what she knows');
   await page.evaluate(() => Talk.close('test'));

@@ -2227,6 +2227,23 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       a finger that comes beside one that has been resting there = nothing.
       `meet.js`; tests `meet_test.js`, `meet_ui.js` A, C, D.
       HIS FIRST SENTENCE AFTER A START (12:28: he opened her and spoke at once, and his first sentence waited 1.6 s): the rules about his words are made ready while she says hello too, in steps of a few hundredths of a second; before, they waited for the end of the talk (`ready.js`).
+    24.86 (versionCode 107, Dec 26, the same night, its next round): HER LINE STOPPED BREAKING ON GAMES, SONGS, FILMS AND «افتكري»: IT WAS THE SHAPE OF HER TOOLS.
+      · It corrects 24.85, which said that the sentence breaks the line whatever the setup is. Not so: the same sentences with no `play` tool never broke («Internal error», 1011), so the tools were looked at one by one on the
+        house's bench (jobs r107a … r107i on the branch `farida-bench`, her real setup, her real voices, the words written as the tablet writes them).
+      · FOUND: (1) `play` with its list of fifteen games, its actions and its cell: 7 of 12 broke. With ONE free text field and nothing else: 0 of 22. One number more in it: 2 of 10 again. (2) The word «required» on any
+        tool's field: the same five sentences («افتكري إني …», «انسي …», «شغلي فيلم …») broke 6 times of 10 with it and twice without. (3) `people` with its «do»: a tool for each (`people`, `meet`, `remember`, `forget`)
+        ended it on her main voice, and she really calls it, where before she promised and called nothing.
+      · NOW, with the whole list exactly as the tablet sends it (taken out of her page, the apps' tool and all her screens in it): 23 of 24 different sentences answered on her main voice, 9 of 9 on the second. WHAT IS LEFT: a
+        film or a cartoon by its name («هاتي سبونج بوب», «عايزة أتفرج على توم وجيري») still breaks the main voice now and then, in each of four shapes of the `tv` tool tried; the second voice, which takes over at once, answers them.
+        On her SECOND voice (it takes over only when the first breaks) the four tools broke 3 of 5 and the one tool none of 5, so it keeps the one (`second(model)`); there
+        «افتكري …» may still be promised with no call (`taught.js` keeps such a sentence by itself anyway).
+      · KEEP: a tool of hers has as few fields as can be, free text before lists, never `required`, and a new one is measured on the bench on both voices before it ships.
+      · Which game his words mean the tablet finds (`gameOf()` in `voice-tablet.js`, `FaridaGames.named1`): the names in Arabic or English, the old ids, a contest = the one with a star, none of them = another game, «خلاص» = stop.
+      · An independent reviewer read it (the advisor's own model at its limit): twelve findings, all handled. The gravest: with nothing `required`, «رجّعي النت» sent without its action would have CUT the internet (`netPick`): the
+        tablet refuses such a call now and asks for the action. Also «خلاص نلعب استغماية» only stopped, «start» was a star, a song's title or «حدوتة» began a random game (`none` → she tells it herself), an abandoned X-O board.
+      · إكس أو: her cell was a number in that tool, so the tablet plays her move now (it did whenever she was late), 1.6 s after his, and her voice only says a word. The game named again in the middle doesn't wipe the board.
+      · A second safety: a line that breaks all the same opens again WITHOUT the games' tool for that one talk (`makeLive(…, lean)`).
+      Tests: `engine_test.js` «build 107» (two), `faces_ui.js`. NOT KNOWN: measured with written words and made-up answers of the tools; not heard yet from the family on the tablet.
     24.85 (versionCode 106, Dec 26, the night he left her to grow till six: «كل ماتخلص دوره تدخل فدوره تطوير جديده لحد الساعه ٦ الصبح»): THE LETTERS' GAME STARTS WITH NOBODY'S HELP, AND A POWER CUT IS SAID ALOUD.
       · FOUND by reading the evening of Dec 25: «شغلي لعبة الحروف يا فريدة» was no wish for the game («شغلي» belongs to songs and films), so Google was asked, and its live line broke (1011) on that very sentence
         each time it was said. MEASURED on the house's bench with her real setup: 6 of 6 broke, on both of her voices; the same with the tool's names changed, with free text in place of its lists and with a tool of
