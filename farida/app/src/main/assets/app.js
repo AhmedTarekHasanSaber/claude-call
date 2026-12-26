@@ -568,10 +568,10 @@
   // her eyes close quickly (only the drawing: no sleep, no lamp, no chirp) and the app goes. If the native side can't
   // (an old build, an error), her eyes open again and he can try once more.
   let shutT = 0;
-  function quitNow() {
+  function quitNow(by) {
     if (kill.quit) return;
     kill.quit = Date.now();
-    try { NAT && NAT.log && NAT.log("kill switch: held her build number"); } catch (e) { /* fine */ }
+    try { NAT && NAT.log && NAT.log("kill switch: " + (by || "held her build number")); } catch (e) { /* fine */ }
     try { if (window.Talk && Talk.hush) Talk.hush(); } catch (e) { /* fine */ }
     Face.holdShut(4000);
     shutT = setInterval(() => Face.holdShut(4000), 3000);
@@ -583,6 +583,7 @@
       setTimeout(() => { if (kill.quit) { reopen(); try { window.FaridaDiag && FaridaDiag.add("kill switch: still open 10 s after quit()"); } catch (e) { /* fine */ } } }, 10000);
     }, 350);
   }
+  UI.quitNow = quitNow;   // (build 138: the OFF button in the corner, car-controls.js)
   function reopen() { clearInterval(shutT); shutT = 0; Face.holdShut(0); kill.quit = 0; }
 
   // back to her face by itself (her face is home): a screen she brought stays while he wants it, then she takes it back

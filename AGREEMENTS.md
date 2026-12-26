@@ -3442,6 +3442,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   - Tests: `test_farida_car.py`, `car_ui.js`.
 - Her buttons on the car's screen (he asked in the car thread, Dec 26: «عايز يبقى في على الشاشه زرار … تيرن اوف للابلكيشن … زرار يعمل ميوت وزرار يقفل الميكروفون»; build 131, 25.10,
   `car-controls.js`, the car only): sound, mic, OFF on a second tap within 3 s; by voice `car_quiet`, `car_mic`, `car_off`. The sign-in QR is big and centred there («كبر لي مساحه الكيو ار كود»). Test: `car_ui.js`.
+  On the tablet too since build 138 (he said Dec 26: «ونفس الزراير اللي انت معاملها لي على فريدة كار فوق على الشمال اعملها لي برضو على التابلت»): the same three, same corner,
+  on her face's screen only (away in a game, a song, a meeting); OFF closes her app as his hold on the build number does, and there a second tap under .7 s is a child's double tap: nothing. Test: `ctl_ui.js`.
 - She hears her name in the car EVERY time (he said Dec 26: she answered once after the install and never again; he wants the answer almost at once; build 132, 25.11). Why: (1) `car.js` let only 8 bursts be
   asked of the house, then 32 an hour, and the road's noise spent them in a minute: now 40 at once and 600 an hour, a voice right at her always (what it costs him in data is `ears.kb`); (2) half of «answer quickly» waits for a face seen lately, and the box
   has no camera: in the car somebody is always there (`talk.js` DRIVER), so a line stays ready, at night too; (3) after an update, a fall or a start of the box nothing opened her when she had been behind
