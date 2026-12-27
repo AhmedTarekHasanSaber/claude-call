@@ -1547,7 +1547,7 @@
   function recRow(h, i) {
     const ok = /^approve/.test(h.decision || ""), no = h.decision === "deny" || h.answer === "__declined__" || h.missed;
     const color = h.blocked ? "#8e8e93" : h.missed ? "#f2443a" : ok ? "var(--green)" : no ? "#f2443a" : "#3e91ff";
-    const ans = h.blocked === "airplane" ? "اتمنعت: وضع الطيارة ✈️" : h.blocked ? "اتمنعت: إنت قافل المتصل ده أو النوع ده" : h.missed ? "فائتة" : h.answer === "__declined__" ? "رفضت المكالمة" : h.answer === "__elsewhere__" ? "اتقرر من الكمبيوتر" : esc(h.answer);
+    const ans = h.blocked === "airplane" ? "اتمنعت: وضع الطيارة ✈️" : h.blocked === "ask" ? "مارنّتش: المحادثة دي مش من فريدة، افتحها من «مين يكلمني» لو عايزها" : h.blocked ? "اتمنعت: إنت قافل المتصل ده أو النوع ده" : h.missed ? "فائتة" : h.answer === "__declined__" ? "رفضت المكالمة" : h.answer === "__elsewhere__" ? "اتقرر من الكمبيوتر" : esc(h.answer);
     const who = h.topic === "dial" ? (h.via === "text" ? "إنت بعت رسالة للبيت" : "إنت اتصلت بالبيت") : (h.caller || (h.project ? "Claude Code · " + h.project : h.title || "Claude"));
     const isClaude = h.app === "claude" || /^Claude|^claude:/.test(who + recSource(h));
     const av = h.topic === "dial" ? `<div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.home}</div>`
@@ -3114,6 +3114,14 @@
     }
     let real = {}; try { real = JSON.parse(native.getCallers() || "{}"); } catch (e) {}
     for (const [id, c] of Object.entries(real)) all[id] = Object.assign(all[id] || {}, c);
+    // Dec 27: before, every call of a Claude chat was its own caller (its topic as the name); those old rows are one now
+    const OLD = "claude-chat:old";
+    for (const id of Object.keys(all)) {
+      if (!/^claude-chat:/.test(id) || /^claude-chat:[cs]:/.test(id) || id === OLD) continue;
+      const c = all[id], o = all[OLD] || (all[OLD] = { name: "مكالمات قديمة من محادثات Claude", app: "claude", last: 0, count: 0, blocked: 0 });
+      o.count += c.count || 0; o.last = Math.max(o.last, c.last || 0); o.blocked += c.blocked || 0; delete all[id];
+    }
+    if (all[OLD] && !all[OLD].blocked) delete all[OLD].blocked;
     return all;
   }
 
@@ -3223,10 +3231,11 @@
     const ids = Object.keys(callers).sort((x, y) => (callers[y].last || 0) - (callers[x].last || 0));
     if (!ids.length) return `<div class="card"><div class="row"><div class="ri"><b>لسه محدش كلمك</b><small>أي برنامج يتصل بيك هيظهر هنا وتقدر تمنعه أو تختار يكلمك في إيه</small></div></div></div>`;
     return `<div class="card" id="callers">` + ids.map((id) => {
-      const c = callers[id], r = rules[id] || {}, on = r.on !== false, tp = r.topics || Object.keys(TOPICS);
-      return `<div class="caller" data-id="${esc(id)}">
+      const c = callers[id], r = rules[id] || {}, on = c.ask ? r.on === true : r.on !== false, tp = r.topics || Object.keys(TOPICS);
+      const chat = /^claude-chat:/.test(id), sub = chat ? (c.ask && !rules[id] ? "مقفولة لحد ما تفتحها · " : "") : "";
+      return `<div class="caller${c.ask ? " ask" : ""}" data-id="${esc(id)}">
         <div class="row">${avatarHTML(id, c.icon, "ic av-s", c.app === "claude" || /^Claude/.test(c.name || ""), (c.name || "").replace(/^Claude Code ·?\s*/, "") + " " + id.replace(/^claude:/, ""))}
-          <div class="ri"><b>${esc(c.name)}</b><small>${c.last ? timeAgo(c.last) + " · " + (c.count || 0) + " مكالمة" : "لسه ماتصلش"}${c.blocked ? ` · اتمنع ${c.blocked}` : ""}</small></div>
+          <div class="ri"><b>${chat ? "فريدة · " + esc(String(c.name || "").replace(/^فريدة ·\s*/, "")) : esc(c.name)}</b><small>${sub}${c.last ? timeAgo(c.last) + " · " + (c.count || 0) + " مكالمة" : "لسه ماتصلش"}${c.blocked ? ` · اتمنع ${c.blocked}` : ""}</small></div>
           <button class="sw ${on ? "on" : ""}" data-act="on"></button></div>
         <div class="topics ${on ? "" : "off"}">${Object.entries(TOPICS).map(([k, v]) => `<button class="chip ${tp.includes(k) ? "on" : ""}" data-act="t" data-t="${k}">${v}</button>`).join("")}</div>
       </div>`;
@@ -4752,9 +4761,9 @@
     on("callers", "onclick", (e) => {
       const b = e.target.closest("[data-act]"); if (!b) return;
       const box = b.closest(".caller"), id = box.dataset.id;
-      const rules = JSON.parse(native.getRules() || "{}"), r = rules[id] || { on: true, topics: Object.keys(TOPICS) };
+      const rules = JSON.parse(native.getRules() || "{}"), r = rules[id] || { on: !box.classList.contains("ask"), topics: Object.keys(TOPICS) };
       if (b.dataset.act === "on") {
-        r.on = r.on === false; b.classList.toggle("on", r.on); box.querySelector(".topics").classList.toggle("off", !r.on);
+        r.on = !b.classList.contains("on");   // (a chat that waits for his yes has no rule yet: its switch shows off) b.classList.toggle("on", r.on); box.querySelector(".topics").classList.toggle("off", !r.on);
         toast(r.on ? "هيكلمك تاني" : "مش هيكلمك خالص");
       } else {
         const t = b.dataset.t, set = new Set(r.topics || Object.keys(TOPICS));

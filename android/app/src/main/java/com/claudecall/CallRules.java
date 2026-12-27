@@ -59,6 +59,9 @@ public class CallRules {
             if (al != null) for (int i = 0; i < al.length(); i++) if (q.topic.equals(al.optString(i))) ok = true;
         }
         JSONObject r = read(c, "rules").optJSONObject(q.source);
+        // Dec 27 («المفروض اللي يكلمني فريده فقط»): a chat that isn't one of his Farida threads is OFF until he switches it on
+        boolean ask = q.raw.optBoolean("ask_first");
+        if (ok && r == null && ask) ok = false;
         if (ok && r != null) {
             if (!r.optBoolean("on", true)) ok = false;
             JSONArray t = r.optJSONArray("topics");
@@ -75,6 +78,8 @@ public class CallRules {
             me.put("name", !caller.isEmpty() ? caller : q.title.replaceAll("^\\s*Claude\\s*\\((.+)\\)\\s*$", "Claude · $1"));
             if (!q.raw.optString("app", "").isEmpty()) me.put("app", q.raw.optString("app"));
             if (!q.icon.isEmpty()) me.put("icon", q.icon);
+            if (ask) me.put("ask", true);
+            if (!q.raw.optString("chat", "").isEmpty()) me.put("chat", q.raw.optString("chat"));
             me.put("last", System.currentTimeMillis());
             me.put("count", me.optInt("count") + 1);
             if (!ok) me.put("blocked", me.optInt("blocked") + 1);
@@ -87,7 +92,7 @@ public class CallRules {
                 e.put("ts", System.currentTimeMillis()); e.put("id", q.id); e.put("question", q.text);
                 e.put("title", q.title); e.put("caller", me.optString("name")); e.put("source", q.source);
                 e.put("icon", q.icon); e.put("topic", q.topic); e.put("app", q.raw.optString("app", ""));
-                e.put("kind", q.raw.optString("kind", "")); e.put("blocked", air ? "airplane" : "rule");
+                e.put("kind", q.raw.optString("kind", "")); e.put("blocked", air ? "airplane" : ask && r == null ? "ask" : "rule");
                 log.put(e);
                 while (log.length() > 50) log.remove(0);
                 sp(c).edit().putString("blockedLog", log.toString()).apply();

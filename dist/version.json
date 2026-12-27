@@ -1,5 +1,5 @@
 {
- "versionCode": 47,
+ "versionCode": 48,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "فريدة بقت تعرف إنت في البيت ولا الشغل ولا المحل (اسمح بالمكان من الصلاحيات)"
+ "notes": "كل محادثة متصل واحد، واللي مش من فريدة مابترنّش غير لما تفتحها"
 }

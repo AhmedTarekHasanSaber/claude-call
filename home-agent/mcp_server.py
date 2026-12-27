@@ -5,7 +5,7 @@ Streamable HTTP, JSON responses only, stdlib only. Listens on 127.0.0.1 (MCP_POR
 Expose it like the Yasmina connector (e.g. tailscale funnel) and add the URL in claude.ai → Connectors.
 The full URL is written to /data/mcp_url.txt (the NAS only).
 """
-import hashlib, hmac, json, os, subprocess, threading, time, uuid
+import hashlib, hmac, json, os, re, subprocess, threading, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ntfy
 
@@ -26,7 +26,9 @@ TOOLS = [
          "message": {"type": "string", "description": "What to tell or ask him, short, Egyptian Arabic."},
          "options": {"type": "array", "items": {"type": "string"}, "description": "Optional answer choices (2-4), Egyptian Arabic."},
          "kind": {"type": "string", "enum": ["decision", "report"], "description": "decision = needs his answer, report = just tell him."},
-         "title": {"type": "string", "description": "Who is calling, shown on his screen, e.g. the chat's topic («الـ CV»)."}},
+         "chat": {"type": "string", "description": "THIS conversation's fixed name, the SAME on every call from this chat (its title, e.g. «فريدة · الموبايل»). "
+                  "All calls from one chat are one caller on his phone, which he can switch off as a whole; never put the call's topic here."},
+         "title": {"type": "string", "description": "This call's topic in 2-4 words (e.g. «الـ CV»), shown under «فريدة» on his screen."}},
          "required": ["message"]}},
     {"name": "desk",
      "description": "Move or check the owner's office desk (sit/stand desk at work) right away, through the NAS. "
@@ -71,16 +73,33 @@ def _answer_text(a):
     if ans == "__blocked__": return "التليفون مانع المكالمات من البرنامج ده دلوقتي (وضع الطيران أو قاعدة). ماتتصلش تاني دلوقتي."
     return f"رده: «{ans}»" + (f" (decision: {a.get('decision')})" if a.get("decision") else "")
 
-def call(args):
+# Dec 27 (he said «بيجيلي مكالمات كتيره اوي من نفس ال chat conversation. المفروض اللي يكلمني فريده فقط … كل محادثه ليها متصل واحد فقط مش
+# كل قرار بحد منفصل. بحيث اعملها بلوك لو عايز»): the caller is the CONVERSATION, never the call's topic: its fixed `chat` name, else the MCP
+# session the client keeps (Mcp-Session-Id, given at initialize), else one row for them all. A chat that isn't a Farida thread rings only after
+# he switches it on (`ask_first`: the phone treats it as off until it has a rule).
+FARIDA_CHAT = re.compile(r"فريد|farida", re.I)
+_SID_CHAT = {}   # MCP session → the chat name it gave (RAM only)
+
+def chat_of(args, sid=""):
+    chat = re.sub(r"\s+", " ", str(args.get("chat") or "")).strip()[:60]
+    if chat and sid: _SID_CHAT[sid] = chat
+    if not chat and sid: chat = _SID_CHAT.get(sid, "")
+    key = ("c:" + chat.lower()) if chat else ("s:" + sid[:16]) if sid else "c:claude"
+    return chat, "claude-chat:" + key
+
+def call(args, sid=""):
     msg = str(args.get("message", "")).strip()
     if not msg: return _text("message is empty", True)
     kind = args.get("kind") or ("decision" if args.get("options") else "report")
-    title = str(args.get("title") or "Claude").strip()[:60]
+    title = str(args.get("title") or "").strip()[:60]
+    chat, source = chat_of(args, sid)
+    farida = bool(FARIDA_CHAT.search(chat or title))
     qid = "mcp-" + uuid.uuid4().hex[:16]
-    q = {"id": qid, "title": title, "caller": title, "source": "claude-chat:" + title.lower(), "app": "claude",
+    q = {"id": qid, "title": title or "Claude", "caller": chat or ("محادثة Claude" if not farida else "فريدة"), "chat": chat, "source": source, "app": "claude",
          "question": msg[:1500], "options": [str(o) for o in (args.get("options") or [])][:4],
          "topic": "decision" if kind == "decision" else "report", "kind": "ask" if kind == "decision" and not args.get("options") else ""}
     if kind != "decision": q["kind"] = "report"
+    if not farida: q["ask_first"] = True
     if not ntfy.publish("q", q): return _text("مقدرتش أوصل لسيرفر المكالمات. جرّب تاني بعد شوية.", True)
     if kind != "decision": return _text(f"اتصلت بيه وبلّغته. (call_id {qid})")
     a = ntfy.wait_answer(qid, WAIT)
@@ -122,7 +141,7 @@ def house(args):
     if a == "diag": return _text(f(a, "" if str(args.get("mac") or "") == "diag" else str(args.get("mac") or ""), args.get("minutes") or 0))   # mac = a probe's name: its whole answer
     return _text(f(a))
 
-def rpc(req):
+def rpc(req, sid=""):
     m, rid = req.get("method"), req.get("id")
     if rid is None: return None   # notification
     if m == "initialize":
@@ -135,7 +154,7 @@ def rpc(req):
         p = req.get("params") or {}
         f = {"call_phone": call, "get_answer": get_answer, "desk": desk, "house": house}.get(p.get("name"))
         if not f: return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32602, "message": "unknown tool"}}
-        try: res = f(p.get("arguments") or {})
+        try: res = call(p.get("arguments") or {}, sid) if f is call else f(p.get("arguments") or {})
         except Exception as e: res = _text(f"error: {e}", True)
     else:
         return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "method not found"}}
@@ -143,9 +162,10 @@ def rpc(req):
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
-    def _send(self, code, body=None):
+    def _send(self, code, body=None, sid=""):
         data = json.dumps(body, ensure_ascii=False).encode() if body is not None else b""
         self.send_response(code)
+        if sid: self.send_header("Mcp-Session-Id", sid)
         if body is not None: self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
     def _ok(self):   # behind «tailscale funnel --set-path /claude-call» the prefix may or may not be stripped
@@ -157,11 +177,13 @@ class H(BaseHTTPRequestHandler):
         if not self._ok(): return self._send(404)
         try: req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
         except ValueError: return self._send(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}})
-        if isinstance(req, list):
-            out = [r for r in (rpc(x) for x in req) if r]
-            return self._send(200, out) if out else self._send(202)
-        r = rpc(req)
-        return self._send(200, r) if r else self._send(202)
+        sid = re.sub(r"[^\w-]", "", str(self.headers.get("Mcp-Session-Id") or ""))[:64]
+        reqs = req if isinstance(req, list) else [req]
+        new = "" if sid or not any(isinstance(x, dict) and x.get("method") == "initialize" for x in reqs) else uuid.uuid4().hex   # one per conversation's connection
+        out = [r for r in (rpc(x, sid) for x in reqs if isinstance(x, dict)) if r]
+        if not isinstance(req, list): out = out[:1]
+        if not out: return self._send(202, None, new)
+        return self._send(200, out if isinstance(req, list) else out[0], new)
 
 def serve():
     if not os.environ.get("CLAUDE_CALL_HOME_SECRET"): return

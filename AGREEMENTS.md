@@ -485,6 +485,14 @@ Rules for whoever changes this project (a person or Claude):
   on the NAS (`Sleep.push` → `/data/sleep.json`). Tests: `night_ui.js`, `NightIsHisSleep`.
 
 ## Calls
+- ONE CALLER PER CONVERSATION, ONLY FARIDA RINGS (he said Dec 27 «بيجيلي مكالمات كتيره اوي من نفس ال chat conversation. المفروض اللي
+  يكلمني فريده فقط مش اي محادثه تانيه علي كلود. و حتي لو هتكلمني يبقي كل محادثه ليها متصل واحد فقط مش كل قرار بحد منفصل. بحيث اعملها
+  بلوك لو عايز»): `call_phone` takes `chat` = the conversation's fixed name (the same on every call; every Farida thread passes its own
+  title, the main chat «Farida - فريده») and `title` = this call's topic. `mcp_server.call`: source `claude-chat:c:<chat>`, else the MCP
+  session (`Mcp-Session-Id` given at initialize, `s:<sid>`), never the topic; caller = the chat. A chat whose name isn't «فريدة…/Farida…»
+  carries `ask_first`: the phone (APK 48, `CallRules.allow`) keeps it OFF until he switches it on in «مين يكلمني» (it answers «blocked»,
+  the request stays on the computer, the log says «مارنّتش»). The rows read «فريدة · <chat>», one switch blocks the whole chat; the old
+  per-topic rows are one row «مكالمات قديمة من محادثات Claude». Tests: `test_mcp_callers.py`, `chat_callers_ui.js`.
 - **The call's top says «فريدة»** (Dec 15 «لما حد يتصل بيا يبقي اسم فريد او فريده ظاهر و تحته ايكون اللي بيتصل و اسمه
 - One call once (Dec 16 «المكالمات بتيجي متكررة»: the power call rang with «+1» of itself): `power_flow` keeps one id
   for all its tries (right after a cut the internet is down and each try was kept for the phone on the Wi-Fi with a
