@@ -3232,12 +3232,12 @@
     if (!ids.length) return `<div class="card"><div class="row"><div class="ri"><b>لسه محدش كلمك</b><small>أي برنامج يتصل بيك هيظهر هنا وتقدر تمنعه أو تختار يكلمك في إيه</small></div></div></div>`;
     return `<div class="card" id="callers">` + ids.map((id) => {
       const c = callers[id], r = rules[id] || {}, on = c.ask ? r.on === true : r.on !== false, tp = r.topics || Object.keys(TOPICS);
-      const chat = /^claude-chat:/.test(id), sub = chat ? (c.ask && !rules[id] ? "مقفولة لحد ما تفتحها · " : "") : "";
+      const chat = /^claude-chat:/.test(id), sub = id === "claude-chat:old" ? "قبل ما كل محادثة تبقى متصل واحد · " : chat ? (c.ask && !rules[id] ? "مقفولة لحد ما تفتحها · " : "") : "";
       return `<div class="caller${c.ask ? " ask" : ""}" data-id="${esc(id)}">
         <div class="row">${avatarHTML(id, c.icon, "ic av-s", c.app === "claude" || /^Claude/.test(c.name || ""), (c.name || "").replace(/^Claude Code ·?\s*/, "") + " " + id.replace(/^claude:/, ""))}
-          <div class="ri"><b>${chat ? "فريدة · " + esc(String(c.name || "").replace(/^فريدة ·\s*/, "")) : esc(c.name)}</b><small>${sub}${c.last ? timeAgo(c.last) + " · " + (c.count || 0) + " مكالمة" : "لسه ماتصلش"}${c.blocked ? ` · اتمنع ${c.blocked}` : ""}</small></div>
-          <button class="sw ${on ? "on" : ""}" data-act="on"></button></div>
-        <div class="topics ${on ? "" : "off"}">${Object.entries(TOPICS).map(([k, v]) => `<button class="chip ${tp.includes(k) ? "on" : ""}" data-act="t" data-t="${k}">${v}</button>`).join("")}</div>
+          <div class="ri"><b>${chat && id !== "claude-chat:old" ? "فريدة · " + esc(String(c.name || "").replace(/^فريدة ·\s*/, "")) : esc(c.name)}</b><small>${sub}${c.last ? timeAgo(c.last) + " · " + (c.count || 0) + " مكالمة" : "لسه ماتصلش"}${c.blocked ? ` · اتمنع ${c.blocked}` : ""}</small></div>
+          ${id === "claude-chat:old" ? "" : `<button class="sw ${on ? "on" : ""}" data-act="on"></button>`}</div>
+        ${id === "claude-chat:old" ? "" : `<div class="topics ${on ? "" : "off"}">${Object.entries(TOPICS).map(([k, v]) => `<button class="chip ${tp.includes(k) ? "on" : ""}" data-act="t" data-t="${k}">${v}</button>`).join("")}</div>`}
       </div>`;
     }).join("") + `</div>`;
   }
@@ -4763,7 +4763,8 @@
       const box = b.closest(".caller"), id = box.dataset.id;
       const rules = JSON.parse(native.getRules() || "{}"), r = rules[id] || { on: !box.classList.contains("ask"), topics: Object.keys(TOPICS) };
       if (b.dataset.act === "on") {
-        r.on = !b.classList.contains("on");   // (a chat that waits for his yes has no rule yet: its switch shows off) b.classList.toggle("on", r.on); box.querySelector(".topics").classList.toggle("off", !r.on);
+        r.on = !b.classList.contains("on");   // (a chat that waits for his yes has no rule yet: its switch shows off)
+        b.classList.toggle("on", r.on); box.querySelector(".topics").classList.toggle("off", !r.on);
         toast(r.on ? "هيكلمك تاني" : "مش هيكلمك خالص");
       } else {
         const t = b.dataset.t, set = new Set(r.topics || Object.keys(TOPICS));

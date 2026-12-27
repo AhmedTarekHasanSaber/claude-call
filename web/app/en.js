@@ -1787,6 +1787,7 @@ I18N.add({
 "قايمة الناس اللي فريدة تعرفهم بتتفتح على واي فاي البيت بس. افتح البرنامج وانت في البيت": "The list of people Farida knows opens on the home Wi-Fi only. Open the app while you're at home",
 "قبل التجديد بـ {} يوم": "{} days before the renewal",
 "قبل المنع بشهر": "A month before blocking",
+"قبل ما كل محادثة تبقى متصل واحد · ": "Before each chat became one caller · ",
 "قد إيه سهل تقاطعها": "How easy it is to cut in",
 "قرار": "Decision",
 "قرارات": "Decisions",
