@@ -14610,7 +14610,10 @@ def house_mcp(action, mac="", minutes=0, name="", by=""):
         if live.get("app") or live["p"]: time.sleep(45); live_stop("a test from Claude")
         return (f"live: {r}\n" + "\n".join(_tail(CAM_LOG, 20)) + "\n\nClaude TV log:\n" + _mask(tv("tvlog", "25"))
                 + "\nClaude TV version on the TV: " + (tv("appver", TV_APP) or "not installed"))
-    return "camera log:\n" + "\n".join(_tail(CAM_LOG, 40)) + "\n\nTV wake log:\n" + "\n".join(_tail(TV_WAKE_LOG, 10))
+    try: tvv = (tv("appver", TV_APP, t=15) or "?").split("\n")[-1] + f" (checked {TV_APP_TRY.get('seen')})"   # Dec 27: which Farida TV is on the TV, read-only
+    except Exception as e: tvv = f"? ({e})"
+    return ("camera log:\n" + "\n".join(_tail(CAM_LOG, 40)) + "\n\nTV wake log:\n" + "\n".join(_tail(TV_WAKE_LOG, 10))
+            + "\n\nFarida TV on the TV: " + tvv)
 
 # The apps he opens on the TV from the app (he asked Dec 15: Plex, Prime, Shahid, YouTube as icons; a tap opens it, and
 # wakes the TV first when it is off). The package is whichever of these the TV has (`tv pkgs`, kept a day).
