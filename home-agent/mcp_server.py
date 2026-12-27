@@ -43,7 +43,7 @@ TOOLS = [
      "description": "Check that house actions really worked, and run one to test it (the owner asked Claude to verify every action "
                     "and fix what fails). action: log = the NAS's latest camera/TV/clip/desk lines; state = devices state; "
                     "clips_tv = play the last event clip on the TV now and wait (up to ~2.5 min) for whether it really played; "
-                    "live_tv = the cameras live on the TV for 45 s (Claude TV, else VLC), then the TV back as it was, with what showed; "
+                    "live_tv = REFUSED (his rule: the live view on the TV is never a test; he opens it from his app or the TV); "
                     "disk = who reads / writes the NAS's disks, measured for 30 s (read-only); "
                     "usage = internet use per device (today / yesterday / month from the 15th, by plain names, the month's plan); "
                     "net = devices on the home network now; tvprobe = read-only look at the LG TV (NetCast): its IP, which ports answer, UPnP/DLNA it advertises, and whether the legacy UDAP control API responds (mac may be an IP override); sends nothing that changes the TV; lgtv = drive the LG TV over DLNA (name = probe | state | stop | pause | resume | vol N | play <http url> | clip, which pushes the last camera clip); line = the internet line's cuts and ping; events = the house logbook (2 days); calls = the last 6 calls' logs (audio, timeline, issues); brain = TarekAIBrain on the NAS vs the Dynabook (files, units, processes; read-only); swap = turn off the swap on the small system NVMe now (he asked; zram stays); whasync = how its job is set (read-only); diag = the NAS's own lines of the last hours (minutes = how many lines, default 120; also action log with mac «diag»); cam_code = save a camera's verification code the owner gave, on the NAS only (mac = «<camera name or serial>:<code>»), for the direct camera relay; "
@@ -133,6 +133,11 @@ def house(args):
     f = HOOKS.get("house")
     if not f: return _text("not ready", True)
     a = str(args.get("action") or "log")
+    # Dec 27: a live_tv «test» popped the cameras on his TV (17:44 Cairo) and nobody owned it; any Claude chat of his may call
+    # this tool without asking, so the TV's live view is never opened from here: he opens it from his app or the TV.
+    if a == "live_tv":
+        print("mcp house live_tv refused", flush=True)
+        return _text("ممنوع: البث على التلفزيون مش للتجربة (قاعدة طارق). افتحه من التطبيق", True)
     # cam_code: «<camera name or serial>:<code>» in `mac` (also under any action, for a client holding the older tool list)
     if a == "cam_code" or str(args.get("mac") or "").startswith("cam_code:"):
         return _text(f("cam_code", str(args.get("mac") or "").replace("cam_code:", "", 1)))

@@ -45,6 +45,9 @@ Rules for whoever changes this project (a person or Claude):
 - Projects and threads
 
 ## Cameras and clips on the TV
+- **The live view on the TV is never opened by Claude** (Dec 27, after a live_tv «test» popped the cameras on his TV at
+  17:44 and no thread owned it; his rule «never live_tv as a test»): the house tool refuses `live_tv` («ممنوع: البث على
+  التلفزيون مش للتجربة…»); he opens it from his app or the TV. Test: `LiveTvNeverFromClaude`.
 - **A switch per camera, on / off** (he asked by voice, Dec 22): «الكاميرات» → «الكاميرات وأساميها», «الكاميرا شغالة /
   مقفولة», saved as `off` in cameras.json (op `set`; only what the request carries changes). Off = the NAS doesn't use it:
   no check / fix / call, no memory copy, no new clips or TV, not in the live view (one already on: the next time), the

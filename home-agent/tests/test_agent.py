@@ -3589,3 +3589,19 @@ class CamCodeWithASign(unittest.TestCase):
         import re as _re
         for ok in ("MIBLBR", "Ab$12345", "x!y_z-9.~"): self.assertRegex(ok, "^" + agent.CAM_CODE_RE + "$")
         for bad in ("ab:cd", "a@bcd", "ab/cd", "ab%2F", "ab cd"): self.assertIsNone(_re.fullmatch(agent.CAM_CODE_RE, bad))
+
+
+class LiveTvNeverFromClaude(unittest.TestCase):
+    """Dec 27: the TV's live view is never opened through the house tool (his rule: never live_tv as a test)."""
+    def test_refused(self):
+        import mcp_server
+        called = []
+        old = mcp_server.HOOKS.get("house")
+        mcp_server.HOOKS["house"] = lambda *a: called.append(a) or "ran"
+        try:
+            r = mcp_server.house({"action": "live_tv"})
+            self.assertEqual(called, [])
+            self.assertIn("ممنوع", json.dumps(r, ensure_ascii=False))
+        finally:
+            if old is None: mcp_server.HOOKS.pop("house", None)
+            else: mcp_server.HOOKS["house"] = old
