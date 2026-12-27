@@ -8683,6 +8683,16 @@ def share_probe_once():
     except Exception as e: out = f"FAIL {e}"
     lines = [l for l in out.splitlines() if l.strip()]
     for i in range(0, min(len(lines), 80), 6): diag("share-probe: " + " | ".join(lines[i:i + 6])[:390])
+    _share_probe["out"] = "\n".join(lines[:80]); _share_probe["t"] = time.time()
+
+_share_probe = {"out": "", "t": 0}
+
+def share_probe_log():
+    """Its lines again each hour for 6 h (in RAM, nothing on the disk), so a reader who missed the start still finds them."""
+    for _ in range(6):
+        time.sleep(3600)
+        lines = _share_probe["out"].splitlines()
+        for i in range(0, len(lines), 6): diag("share-probe (again): " + " | ".join(lines[i:i + 6])[:390])
 
 def surv_clean_once():
     """Dec 26 09:10 he said «امسحه» on the phone: the old /volume2/Surveillance (Nov 23-28, 200 MB, nothing writes there
@@ -15467,6 +15477,7 @@ if __name__ == "__main__":
     threading.Thread(target=carcam_cloud_on_once, daemon=True).start()   # Dec 26 23:55: he wants EZVIZ's app back on it (the block of 23:46 undone; it no longer runs)
     threading.Thread(target=surv_clean_once, daemon=True).start()   # Dec 26: he said «امسحه» for the old folder
     threading.Thread(target=share_probe_once, daemon=True).start()   # Dec 26: how UGOS keeps the empty share (read-only)
+    threading.Thread(target=share_probe_log, daemon=True).start()
     threading.Thread(target=surv_probe_once, daemon=True).start()   # Dec 25: the two recording folders, read-only, once
     # (people_probe_once: done Dec 22: Photos keeps its people in a Postgres only the NAS password opens; not run any more)
     threading.Thread(target=photos_probe_once, daemon=True).start()   # Dec 18: find the UGREEN Photos album path for the local screensaver (`house diag photos`)
