@@ -2997,6 +2997,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       Two reviews by three readers each (Dec 23), every fault shown by a script first: the rows after «the second review of build 74» in engine_test. The same evenings made up at random
       (`engine_soak.js`, 11 seeds × 6 evenings): every call answered, 2.6-3 s in the middle.
       Heartbeat: `grd` ends with the noises set aside; `pen` ends with how long our own word took; `dbt` = names sure.wrong.trusted.
+    BUILD 143, A FIFTH CAMERA (Dec 27, he added Husky and wants it like the others everywhere): «الكاميرا شافت حد» away from home shows up to SIX
+      cameras (`groupMax` in seen.js; five = three and two), «الكاميرات» away from home too (`#stills .many`); the live grid at home takes nine. No fixed four
+      anywhere on the tablet: the list is the NAS's. Test: `seen_ui.js` A3.
     BUILD 141, WHAT IS HIS ALONE (Dec 27, he said «فريده بتفضل تطلع معلومات عن الشبكه و الانترنت و هيا بتلعب مع [بنته] … المفروض الحجات دي لطارق … و اي حد تاني مش من حقه تقوله
       المعلومات دي»): `his.js` (`FaridaHis`). The house's reports are said only with his face alone in front and no game on (else they wait an hour at most; they rang his phone anyway);
       `house_status`, `device_internet` status and a question about the network through `send_command` are answered only when HE asks (his voice, or his face with nobody else there); an answer

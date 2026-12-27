@@ -420,7 +420,7 @@
     try { const r = await fetch("nas/farida/stills.json", { cache: "no-store" }); if (r.ok) { const b = await r.json(); list = b.cams || []; every = Math.max(2, +b.every || 4); } } catch (e) {}
     if (!list || !list.length) { toast("مش واصلة لكاميرات البيت دلوقتي"); return; }
     box = document.createElement("div"); box.id = "stills";
-    box.innerHTML = `<button class="x" aria-label="Close">${ph("x-circle")}</button><div class="grid">` +
+    box.innerHTML = `<button class="x" aria-label="Close">${ph("x-circle")}</button><div class="grid${list.length > 4 ? " many" : ""}">` +
       list.slice(0, 6).map((c) => `<figure><img alt="" data-n="${encodeURIComponent(c.n)}"><figcaption>${(c.l || c.n).replace(/[<>&]/g, "")}</figcaption></figure>`).join("") + "</div>";
     document.body.appendChild(box);
     requestAnimationFrame(() => box.classList.add("on"));

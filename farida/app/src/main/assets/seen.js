@@ -58,7 +58,7 @@
     oldMs: 30 * 60000,             // her first start ever: older events are only remembered
     keepMs: 6 * 3600000,           // older than this: dropped
     groupMs: 90000,                // one group: within 90 s of its newest
-    groupMax: 4,
+    groupMax: 6,   // build 143 (Dec 27): a fifth camera came; six fit on the screen, no camera is left out
     vidMax: 3,
     vidFreshMs: 15 * 60000,        // a video only for a fresh one
     cardMs: 30000,
@@ -217,7 +217,7 @@
     for (i = 0; i < g.items.length && l.length < 2; i++) { var n = nameOf(g.items[i]); if (l.indexOf(n) < 0) l.push(n); }
     return l.join(" و");
   }
-  /** list newest first → {key: the newest's id, items: it and the others within 90 s (4 at most), rest: the others} */
+  /** list newest first → {key: the newest's id, items: it and the others within 90 s (groupMax at most), rest: the others} */
   function groupOf(list) {
     if (!list.length) return null;
     var top = list[0], g = { key: top.id, items: [top], rest: [] }, i;
@@ -1023,6 +1023,9 @@
     var s = t.style;
     if (n === 1) { s.right = "0"; s.top = "0"; s.width = "100%"; s.height = "100%"; return; }
     if (n === 2) { s.right = (i * 50.7) + "%"; s.top = "0"; s.width = "49.3%"; s.height = "100%"; return; }
+    if (n > 4) {   // five or six: three a row, a short second row in the middle
+      s.right = ((i % 3) * 33.8 + (n === 5 && i > 2 ? 16.9 : 0)) + "%"; s.top = (i < 3 ? 0 : 51) + "%"; s.width = "32.4%"; s.height = "49%"; return;
+    }
     s.right = (n === 3 && i === 2 ? 25.35 : (i % 2) * 50.7) + "%";
     s.top = (i < 2 ? 0 : 51) + "%";
     s.width = "49.3%";
@@ -1063,10 +1066,10 @@
         if (/^[A-Za-z0-9_-]{1,40}$/.test(str(c.n)) && !had[c.n]) { had[c.n] = 1; add.push({ cam: c.n, label: clean(c.l, 40), now: true }); }
       }
       if (!add.length) return;
-      var all4 = n + add.length, kids = gridEl.children;
-      gridEl.className = "sngrid n" + all4;
-      for (i = 0; i < kids.length; i++) place(kids[i], i, all4);
-      for (i = 0; i < add.length; i++) tile(d, add[i], n + i, all4, tok, Math.max(3000, (num(b.every) || 4) * 1000));
+      var all = n + add.length, kids = gridEl.children;
+      gridEl.className = "sngrid n" + all;
+      for (i = 0; i < kids.length; i++) place(kids[i], i, all);
+      for (i = 0; i < add.length; i++) tile(d, add[i], n + i, all, tok, Math.max(3000, (num(b.every) || 4) * 1000));
       void el.offsetWidth;
     }, function () { /* the house didn't answer: the event's own pictures stay */ }).then(null, function (e) { report(e, "seen others"); });
   }
@@ -1188,9 +1191,9 @@
     "#screen-seen .snci svg{display:block;width:100%;height:100%;fill:#3cf2e6;opacity:.85;filter:drop-shadow(0 0 1.4vh rgba(60,242,230,.5))}",
     "#screen-seen .snl{display:block;font:700 5.4vh/1.25 Manrope,system-ui,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     "#screen-seen .snw{display:block;margin-top:.6vh;font:500 3.8vh/1.3 Manrope,system-ui,sans-serif;color:#9fd9d4}",
-    "#screen-seen .n3 .snci,#screen-seen .n4 .snci{width:8vh;height:8vh;margin-bottom:1vh}",
-    "#screen-seen .n3 .snl,#screen-seen .n4 .snl{font-size:4.2vh}",
-    "#screen-seen .n3 .snw,#screen-seen .n4 .snw{font-size:3.2vh}",
+    "#screen-seen .n3 .snci,#screen-seen .n4 .snci,#screen-seen .n5 .snci,#screen-seen .n6 .snci{width:8vh;height:8vh;margin-bottom:1vh}",
+    "#screen-seen .n3 .snl,#screen-seen .n4 .snl,#screen-seen .n5 .snl,#screen-seen .n6 .snl{font-size:4.2vh}",
+    "#screen-seen .n3 .snw,#screen-seen .n4 .snw,#screen-seen .n5 .snw,#screen-seen .n6 .snw{font-size:3.2vh}",
     "#screen-seen .pic .sncap{top:auto;bottom:0;-webkit-transform:none;transform:none;text-align:right;padding:5vh 2.4vh 1.6vh;",
     "background:linear-gradient(to top,rgba(0,0,0,.82),rgba(0,0,0,0))}",
     "#screen-seen .pic .snci{display:none}",

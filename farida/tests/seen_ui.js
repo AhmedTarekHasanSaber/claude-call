@@ -228,6 +228,26 @@ const diag = (page) => page.evaluate(() => ({ perr: window.__perr.slice(), plug:
     check(errs.length === 0, 'A2: no errors: ' + errs.slice(0, 3)); await ctx.close();
   }
 
+  // ===== A3. build 143: a fifth camera (Husky): five on the screen, three and two; then his «Cameras» away from home, five too
+  {
+    const nas = makeNas(jpg); nas.cams = [{ n: 'Cam2', l: 'السلم' }, { n: 'Cam3', l: 'الباب' }, { n: 'Car_Cam', l: 'العربية' }, { n: 'Car_Cam_2', l: 'الجراج' }, { n: 'Husky', l: 'الجنينة' }];
+    const { ctx, page, errs } = await open(b, nas, 'away');
+    nas.add('السلم', 30);
+    await page.evaluate(() => FaridaPlug.emit('seen', { who: 'owner', pid: 'o1' })); await page.evaluate(() => FaridaSeen.poll());
+    check(await until(page, () => FaridaUI.mode === 'seen', 8000), 'A3: the screen'); await page.waitForTimeout(2000);
+    const v = await view(page), bx = v.tiles.map((t) => t.box.map(Math.round));
+    check(v.tiles.map((t) => t.label).join() === 'السلم,الباب,العربية,الجراج,الجنينة' && v.tiles.every((t) => t.pic), 'A3: five cameras, each with its picture: ' + JSON.stringify(v.tiles));
+    check(bx[0][1] === bx[2][1] && bx[3][1] === bx[4][1] && bx[3][1] > bx[0][1] + 200 && bx.every((x, i) => x[0] >= 0 && bx.every((y, j) => i === j || x[1] !== y[1] || Math.abs(x[0] - y[0]) > 300)), 'A3: three and two, none over another: ' + JSON.stringify(bx));
+    await page.screenshot({ path: path.join(SHOT, 'seen_five.png') });
+    await page.evaluate(() => { FaridaPlug.hideScreen(); Stills.show({ his: 1 }); });
+    check(await until(page, () => document.querySelectorAll('#stills img.ok').length === 5, 6000), 'A3: «Cameras» away from home: five');
+    const sb = await page.evaluate(() => [...document.querySelectorAll('#stills figure')].map((f) => { const r = f.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }));
+    check(sb[0][1] === sb[2][1] && sb[3][1] === sb[4][1] && Math.abs(sb[3][0] - (1280 - sb[4][2])) < 6, 'A3: three and two in the middle: ' + JSON.stringify(sb)); await page.waitForTimeout(700);
+    check(sb.every((r) => r[0] >= 0 && r[1] >= 0 && r[2] <= 1280 && r[3] <= 800), 'A3: all five inside the screen: ' + JSON.stringify(sb));
+    await page.screenshot({ path: path.join(SHOT, 'stills_five.png') });
+    check(errs.length === 0, 'A3: no errors: ' + errs.slice(0, 3)); await ctx.close();
+  }
+
   // ===== B. at home: the video; nothing played → the still; her heartbeat, her tool
   {
     const nas = makeNas(jpg);

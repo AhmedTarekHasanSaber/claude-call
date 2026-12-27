@@ -355,6 +355,11 @@ body.face #note { bottom: 11.5vh; }
 #stills .x { position: absolute; top: 1.4vh; right: 1.4vh; width: 6vh; height: 6vh; border: 0; background: none; color: #ddd; z-index: 2; }
 #stills .x svg { width: 100%; height: 100%; }
 #stills .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.4vh; height: 100%; }
+/* build 143: five or six: three a row, the whole picture; the fifth's row in the middle */
+#stills .grid.many { grid-template-columns: repeat(6, 1fr); }
+#stills .many figure { grid-column: span 2; }
+#stills .many img { object-fit: contain; }
+#stills .many figure:nth-child(4):nth-last-child(2) { grid-column: 2 / span 2; }
 #stills figure { margin: 0; position: relative; background: #111; border-radius: 1.4vh; overflow: hidden; }
 #stills img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
 #stills img.ok { opacity: 1; }
