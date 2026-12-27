@@ -2991,6 +2991,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       Two reviews by three readers each (Dec 23), every fault shown by a script first: the rows after «the second review of build 74» in engine_test. The same evenings made up at random
       (`engine_soak.js`, 11 seeds × 6 evenings): every call answered, 2.6-3 s in the middle.
       Heartbeat: `grd` ends with the noises set aside; `pen` ends with how long our own word took; `dbt` = names sure.wrong.trusted.
+    BUILD 141, WHAT IS HIS ALONE (Dec 27, he said «فريده بتفضل تطلع معلومات عن الشبكه و الانترنت و هيا بتلعب مع [بنته] … المفروض الحجات دي لطارق … و اي حد تاني مش من حقه تقوله
+      المعلومات دي»): `his.js` (`FaridaHis`). The house's reports are said only with his face alone in front and no game on (else they wait an hour at most; they rang his phone anyway);
+      `house_status`, `device_internet` status and a question about the network through `send_command` are answered only when HE asks (his voice, or his face with nobody else there); an answer
+      that speaks of the network goes by the same rule; her setup holds no house fact about it. Not sure = not told. Orders are done whoever says them, as agreed. The car has its own rules.
+      Heartbeat `his`: refused . held . told. Tests: `his_test.js`, `voice_ui.js` part 4.
     24.48 (versionCode 73, Dec 23, he said «الكاميرات مش بتطلع علي farida tablet زي التلفزيون / انا عايزها تبقي بنفس الطريقه / الكاميرات بتظهر كلها سوا»):
       AT HOME THE CAMERAS COME UP ON THE TABLET THE WAY THEY DO ON THE TV: ALL OF THEM TOGETHER, live, the moment something moves, and they close with the event.
       Before it she showed one clip of the camera that saw somebody, a minute or two later. Tests: `seen_test.js` part 11, `seen_ui.js` C, `test_farida2.py` `FaridaEvents`.

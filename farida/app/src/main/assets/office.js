@@ -434,7 +434,7 @@
   function placeFact() {
     if (st.place === "home") return "إنتي في البيت" + HOME_NOTE;
     var kd = kind(); if (kd === "home" && away()) return "إنتي في البيت" + HOME_NOTE;
-    var mb = st.type === "cell" ? "، وصرفنا " + usedText(now()) + " نت النهارده" : "";
+    var mb = st.type === "cell" && (!W.FaridaHis || W.FaridaHis.alone()) ? "، وصرفنا " + usedText(now()) + " نت النهارده" : "";
     if (st.place === "away" && kd === "out") return "إنتي مع صاحبك برا البيت" + mb + OUT_NOTE;
     if (st.place === "away") return (st.type === "cell" ? "إنتي في الشغل على الموبايل داتا" : "إنتي في الشغل على واي فاي هناك") + mb + AWAY_NOTE;
     if (away()) return "إنتي برا البيت ومش واصلة لجهاز البيت دلوقتي" + mb + (kd === "work" ? AWAY_NOTE : OUT_NOTE);

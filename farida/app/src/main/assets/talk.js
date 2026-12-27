@@ -733,15 +733,28 @@
   function tell(text, key, img, o) {
     if (!text) return false;
     S.tells = S.tells.filter((x) => !key || x.key !== key);
-    S.tells.push({ text, key: key || "", img: img || null, at: Date.now(), later: !!(o && o.later), exact: (o && o.exact) || "", again: (o && o.again) || null, under: !!(o && o.under) }); if (S.tells.length > 6) S.tells.shift();
+    S.tells.push({ text, key: key || "", img: img || null, at: Date.now(), later: !!(o && o.later), his: (o && o.his) || "", exact: (o && o.exact) || "", again: (o && o.again) || null, under: !!(o && o.under) }); if (S.tells.length > 6) S.tells.shift();
     tellNow(); return true;
   }
+  /** build 141 (his.js): what is his alone, said only to him. "ans": he asked for it; "news": nobody did. Else it waits (S.unsaid) */
+  const His = () => (window.FaridaCar && FaridaCar.on ? null : window.FaridaHis || null);
+  const hisOk = (k) => { const H = His(); return !H || (k === "ans" ? H.asks(S.cur) || (H.alone() && !playing()) : H.news(S.cur) && !playing()); };
+  function hisBack(x) { S.unsaid.push({ kick: x.text || x.kick, at: x.since || x.at, his: x.his }); if (S.unsaid.length > 5) S.unsaid.shift(); }
+  /** a talk opens, or he asks something: what waited for him is said, if it is he and he is alone */
+  function hisNews() {
+    const H = His(), now = Date.now(), l = S.unsaid.filter((x) => x && x.his); if (!l.length) return; S.unsaid = S.unsaid.filter((x) => !(x && x.his));
+    for (const x of l) if (H && now - x.at < H.NEWS_MS) { if (houseOk() && hisOk(x.his)) { tell(x.kick, "", null, { later: true, his: x.his }); const t = S.tells[S.tells.length - 1]; if (t && t.his) t.since = x.at; } else S.unsaid.push(x); }
+  }
+  /** ... and once more when he has spoken again in the same talk (a child had come between his question and the answer) */
+  const hisSoon = () => { if (S.unsaid.some((x) => x && x.his)) setTimeout(() => { if (S.state === "open" && S.live) hisNews(); }, 1500); };
   function tellNow() {
-    const live = S.live, now = Date.now(); S.tells = S.tells.filter((x) => now - x.at < TELL_MS);
+    const live = S.live, now = Date.now(); S.tells = S.tells.filter((x) => now - x.at < TELL_MS || (x.his && (hisBack(x), false)));
     const x = S.tells[0], under = !!(x && x.under && live && keptOn(live));   // (build 97: asked while a kept sentence of hers is still heard, so what comes of it follows right behind)
     if (!x || !live || live.over || S.state !== "open" || S.gated || S.doubt || S.turn || S.waitAt || S.toolBusy || live.busy || (herVoice() && !under)) return false;
     if (!under && window.Ears && Ears.speaking && now - x.at < 4000) return false;   // someone is talking: a moment
     if (x.later && (now - (S.herDoneAt || 0) < 1500 || (S.cur && (S.cur.nameOnly || !S.cur.at1)))) return false;   // after «أيوه؟» it's his turn
+    if (x.his && !hisOk(x.his)) { S.tells.shift(); hisBack(x); tl("his-held"); return tellNow(); }   // build 141: asked again at the very moment it would be said: a child came, a game began
+    if (x.his) { S.hisTold = true; if (window.FaridaHis) FaridaHis.S.said++; }
     S.tells.shift(); say(live, x.text, x.img, x.exact, x.again); tl(x.key === "game" ? "play" : "tell" + ((/^[a-z]+(?:-[a-z]+)?/.exec(x.key) || [""])[0] ? "." + /^[a-z]+(?:-[a-z]+)?/.exec(x.key)[0] : "")); return true;   // (build 108: which part of her asked for it, by its name only: Dec 25 22:36, one every six seconds and nobody could say whose)
   }
   /** a line she is to say word for word (a game's, games.js): asked like this it came out exactly 8 times of 8 (Dec 23); again = when it came back empty */
@@ -1372,7 +1385,7 @@
     if (u.asked && (u.at1 ? true : sameAsk(u, txt) || (!soon && done && tooLate(u, txt)))) {   // she is answering it
       if (soon) return;
       if (u.mute && u.mute === u.askN) { u.mute = 0; return blank(live, u) || quiet("nowords"); }   // … with nothing, while he was still in his turn
-      if (done) { u.toHouseOk = true; goOn(live); newsTold(u); voxTold(u); houseSoon(u); } return;
+      if (done) { u.toHouseOk = true; goOn(live); newsTold(u); voxTold(u); houseSoon(u); hisSoon(); } return;
     }
     if (S.toSing && his) { S.toSing = null; tl("no-sing"); }   // (she was about to sing, and he said something else or more: his words come first)
     if (u.here && !u.asked) { u.at1 = 0; u.spoke = false; }   // (she had said «أيوه؟», and there was more in it)
@@ -1388,7 +1401,7 @@
     const back = cut ? "(الخط قطع لحظة ورجع. ردّي على آخر حاجة اتقالتلك عادي:)\n\n" : "";
     if (nt && u.exact && by) know(nt, "kept");   // (a game's line goes alone: what she only has to know waits for the next one)
     put(live, (nt && !(u.exact && by) ? nt + "\n\n" : "") + (hers && !his ? hers : u.exact && by ? back + exactly(u.exact, u.tone) : !hers && u.sayIt && by ? back + FaridaMovesSay.sayIt(u.sayIt) : hers + by + back + (hers ? his : u.first && S.openWhy === "her name" ? nameRight(txt) : txt)), over, hers && !his ? u.img : null);
-    u.toHouseOk = done && !soon; if (done && !soon) { newsTold(u); voxTold(u); houseSoon(u); }
+    u.toHouseOk = done && !soon; if (done && !soon) { newsTold(u); voxTold(u); houseSoon(u); hisSoon(); }
   }
   /** build 85 (Dec 23, he said «تعرف اني فاجتماع»): «أنا في اجتماع» in his words → not a word of hers: the talk closes and she writes the meeting down (meet.js) */
   const meetSaid = (t) => !S.test && !!window.FaridaMeet && FaridaMeet.asked(t) === "on";
@@ -1709,6 +1722,7 @@
   function justSaid() {
     const l = S.last, min = l ? Math.round((Date.now() - l.at) / 60000) : 0; if (!l || Date.now() - l.at > LAST_MS || l.place !== S.trPlace) return "";
     const who = S.trWho || []; if (!l.who.every((x) => who.includes(x)) || !who.every((x) => l.who.includes(x))) return "";
+    { const H = His(); if (H && !H.alone() && (l.his || l.lines.some((x) => H.priv(x.t)))) return ""; }   // build 141: he asked of the network, and somebody else calls her now
     return "(" + (min < 1 ? "من شوية صغيرين" : min === 1 ? "من دقيقة" : min === 2 ? "من دقيقتين" : "من " + min + " دقايق") + " خلصتوا كلام، آخره:\n" + l.lines.map((x) => lineOf(x, 160)).join("\n")
       + "\nده فات. ردّي على اللي بيتقال دلوقتي، ولو بيكمّل على الكلام ده كمّلي معاه.)";
   }
@@ -1743,7 +1757,7 @@
     if (!re) { S.answers0 = S.answers; S.talkMoves = 0; }
     if (why0 === "tap" && (faceNow() || seenWithin(60000))) S.nrAt = [];   // his touch: someone is here, her name is trusted again (build 94: seen, or he answers: see close)
     // 24.6: each talk starts with no command sent yet (a request repeated in a later talk isn't «already sent»)
-    S.steady = S.hearTill = S.keptTill = 0; if (!re) { S.ownerSaid = ""; S.sentCmds = []; S.tells = []; S.asks = []; S.hisLv = S.callLv = null; S.tr = []; S.trWho = window.Mind ? Mind.whoIds() : []; S.trPlace = window.Mind ? Mind.place() : "home"; S.tl = []; S.tlAt = Date.now(); S.cur = null; S.heBye = 0; S.loose = 0; S.noisy = false; S.herLast = ""; }
+    S.steady = S.hearTill = S.keptTill = 0; if (!re) { S.hisTold = false; S.ownerSaid = ""; S.sentCmds = []; S.tells = []; S.asks = []; S.hisLv = S.callLv = null; S.tr = []; S.trWho = window.Mind ? Mind.whoIds() : []; S.trPlace = window.Mind ? Mind.place() : "home"; S.tl = []; S.tlAt = Date.now(); S.cur = null; S.heBye = 0; S.loose = 0; S.noisy = false; S.herLast = ""; }
     S.nameOnly = why0 === "her name" && (o.nameOnly != null ? !!o.nameOnly : !moreThanName(S.wakeText)); S.nameBare = S.nameOnly && (o.nameBare != null ? !!o.nameBare : bareName(S.wakeText)); S.nameTo = o.nameTo || from || 0; S.wakeText = "";
     S.readyAt = 0; S.herDoneAt = 0; S.turn = null; S.streaming = false; S.waitAt = S.waitReal = 0; S.quietN = 0; S.nudged = false; S.hushed = S.dbtEnd = S.paused = false; S.toHear = null; S.notes = {}; S.roomLv = S.tvLv = null; S.tvN = S.herN = 0; S.img = null; S.nowAt = Date.now(); S.openKick = kick || null;
     S.sendFrom = from == null ? (window.Ears ? Ears.n : 0) : from;
@@ -1799,14 +1813,15 @@
     { const x = S.cur && S.cur.ready; if (x) { S.cur.ready = null; if (x.mine()) readyOver(live, x); else S.waitAt = 0; } }   // (another star was touched while the talk opened: that one is said, by its own touch)
     log("open: " + live.model + ", " + (Date.now() - S.openedAt) + " ms");
     poll();
-    if (!S.gated && !re) { if (later) tell(later, "later", null, { later: true }); if (plug) plug.emit("open", { why: why0 || "speech" }); }
+    if (!S.gated && !re) { if (later) tell(later, "later", null, { later: true }); hisNews(); if (plug) plug.emit("open", { why: why0 || "speech" }); }
     return true;
   }
   const modelCode = (m) => (/gemini-4/.test(m || "") ? "v4" : /09-2025/.test(m || "") ? "v09" : /12-2025/.test(m || "") ? "v12" : "vx");
   /** what waited while she was asleep: the house's answers to his commands, faces.js's words, the parts' (plug.js). What a
    *  short talk had no time for goes back to wait (close), 10 min in all from the moment it came */
+  const plainUnsaid = () => { const l = S.unsaid.filter((x) => !(x && x.his)); S.unsaid = S.unsaid.filter((x) => x && x.his); return l; };
   function laterText(plug) {
-    const now = Date.now(), l = (houseOk() ? S.unsaid.splice(0) : []).map((t) => ({ kick: t, at: now })).concat(S.onWake.filter((x) => now - x.at < 10 * 60000)); S.onWake = [];
+    const now = Date.now(), l = (houseOk() ? plainUnsaid() : []).map((t) => (t && t.kick ? t : { kick: t, at: now })).concat(S.onWake.filter((x) => now - x.at < 10 * 60000)); S.onWake = [];
     if (plug) { const p = plug.laterHint(["whatsnew"]); if (p && p.n) { l.push({ kick: p.text.trim(), at: now }); p.done(); } }
     S.waited = l;
     return l.length ? "(حاجات حصلت وإنتي ساكتة. لو لسه تنفع قوليها دلوقتي بخفة، في جملة أو اتنين بس:)\n" + l.map((x) => x.kick).join("\n") : "";
@@ -1842,7 +1857,7 @@
     faceCall("heard");   // build 23: her eyes say she heard her name
     log("awake: " + how); tl("awake");
     const live = S.live, plug = window.FaridaPlug; letOut(live);
-    if (live && S.state === "open") { const later = laterText(plug); if (later) tell(later, "later", null, { later: true }); if (plug) plug.emit("open", { why: how }); }
+    if (live && S.state === "open") { const later = laterText(plug); if (later) tell(later, "later", null, { later: true }); hisNews(); if (plug) plug.emit("open", { why: how }); }
     eyes(); dot("cloud");
   }
   /** build 98: whom she was sure to hear in this talk, seen or not (ids) */
@@ -1880,12 +1895,13 @@
     }
     if (wasAwake && !S.test && why0 !== "shush" && why0 !== "not her name" && S.sureBy !== "trust" && window.FaridaTaught) { try { FaridaTaught.keep(S.tr, S.trPlace); } catch (e) { log("taught: " + e.message); } }
     if (wasAwake && !back && !S.test && window.FaridaRiddles) { try { FaridaRiddles.heard(S.tr); } catch (e) { log("riddles: " + e.message); } }   // build 100: a riddle Google told by itself is told
-    if (!back) { if (wasAwake && !S.test && S.tr.length > 1) S.last = { at: Date.now(), lines: S.tr.slice(-8), who: S.trWho || [], place: S.trPlace }; S.tr = []; }
+    if (!back) { if (wasAwake && !S.test && S.tr.length > 1) S.last = { at: Date.now(), lines: S.tr.slice(-8), who: S.trWho || [], place: S.trPlace, his: !!S.hisTold }; S.tr = []; }
     if (pen && !(back && owes(S.penJob))) { pen.drop(); S.penJob = null; } S.hum = null;   // (a line that broke in the middle of his turn: what was written of it stays)
     S.endAt = Date.now(); S.live = null; S.state = "idle"; S.streaming = false; S.paused = false; S.gated = false; S.doubt = false; S.held = []; S.awake = false; S.barge = null; S.taleOf = ""; S.lastEnd = why0;
     S.turn = null; S.waitAt = 0; S.notes = {}; S.img = null; S.toHear = null; S.toolBusy = 0; S.toSing = null;
     if (!back) {
       if (S.tells.some((x) => x.key === "later") && why0 !== "shush") S.onWake = S.waited.concat(S.onWake).slice(-4);   // never said: it waits for her next name
+      for (const x of S.tells) if (x.his) hisBack(x);   // (what was to be told him waits for his next talk)
       S.tells = []; S.cur = null; S.songOffer = 0; S.songAsk = "";
     }
     if (!S.test && live.audioIn > 0) { const q = quieter(), k = S.falseCut || 0; try { if (k > 1) localStorage.setItem(LOUD_KEY, String(Math.min(6, q + 1.5))); else if (!k && q) localStorage.setItem(LOUD_KEY, String(Math.max(0, q - .5))); } catch (e) {} } S.falseCut = 0;
@@ -3032,7 +3048,7 @@
   }
 
   // ---- the house's answers to her commands (and its reports while she listens)
-  function pendingCmd() { const now = Date.now(); for (const k in S.pending) if (now - S.pending[k] > 10 * 60000) delete S.pending[k]; return Object.keys(S.pending).length > 0; }
+  function pendingCmd() { const now = Date.now(); for (const k in S.pending) if (now - S.pending[k] > 10 * 60000) { delete S.pending[k]; if (S.hisCmd) delete S.hisCmd[k]; } return Object.keys(S.pending).length > 0; }
   async function poll() {
     clearTimeout(poll.t);
     const want = S.state === "open" || pendingCmd();
@@ -3056,7 +3072,16 @@
       ? `(البيت رد على طلبه: «${text}». قوله الرد ده بالمصري في جملة أو اتنين، من غير ما تقول إنك قريته من رسالة.)`
       : `(البيت بيقول: «${text}». لو ده يهمه قوله في جملة قصيرة بالمصري.)`;
     // build 9 (office.js): at work the one talking to her may be a colleague: the house's news waits for his face
-    if (S.state === "open" && S.awake && S.live && houseOk()) { tell(say, it.kind === "answer" ? "" : "house"); S.lastAct = Date.now(); return; }
+    // build 141 (he said Dec 27: she told his little girl of the network in the middle of a game): the house's own news to him alone; an answer that speaks of the network to him alone too (his.js)
+    const H = His(), mine = it.id && S.hisCmd ? S.hisCmd[it.id] : undefined; if (it.id && S.hisCmd) delete S.hisCmd[it.id];
+    const his = !H ? "" : it.kind !== "answer" ? "news" : H.priv(text) ? (mine === false ? "news" : "ans") : "", on = S.state === "open" && S.awake && S.live && houseOk();
+    if (his) {
+      if (on && hisOk(his)) { tell(say, "", null, { his }); S.lastAct = Date.now(); return; }
+      H.S.held++; tl("his-held"); S.unsaid.push({ kick: say, at: Date.now(), his }); if (S.unsaid.length > 5) S.unsaid.shift();
+      if (on && mine === false) tell("(البيت رد على الطلب، بس الرد معلومات لصاحب البيت بس. قولي في جملة قصيرة إن الرد ده لصاحب البيت، وكمّلي اللي كنتوا فيه.)", "");
+      return;
+    }
+    if (on) { tell(say, it.kind === "answer" ? "" : "house"); S.lastAct = Date.now(); return; }
     // she speaks only when called by her name: kept for her next talk, her eyes show something came
     S.unsaid.push(say); if (S.unsaid.length > 5) S.unsaid.shift();
     Face.set("curious", 2500);
@@ -3492,14 +3517,16 @@
       return r || { result: "عينيك مش شغالة دلوقتي." };
     }
     const fv = FV();
+    const His1 = His();   // build 141: his to know, nobody else's
     if (fc.name === "house_status") {
+      if (His1 && !(await His1.asked(S.cur))) { log("house_status: not him"); return His1.no(); }
       const quick = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("slow")), ms))]);
       // build 23: fresh (≤ 90 s) = at once; else the NAS for ≤ 1.5 s (3 s with nothing held), then what she holds
       if (!(S.hb && Date.now() - (S.hbAt || 0) < 90000)) {
         try { S.hb = await quick(nasGet("farida/hb", 3000), S.hb ? 1500 : 3000); S.hbAt = Date.now(); cacheSave(); } catch (e) { /* what she last knew */ }
       }
-      const h = S.hb, age = h && h.t ? Date.now() / 1000 - h.t : Infinity;
-      return fv.houseStatusText(h, h ? h.u : null, { quiet: Math.min(age, (Date.now() - (S.nasSeen || 0)) / 1000), age: age }) + fv.HOUSE_SAY;
+      S.hisTold = true; const h = S.hb, age = h && h.t ? Date.now() / 1000 - h.t : Infinity;
+      return fv.houseStatusText(h, h ? h.u : null, { quiet: Math.min(age, (Date.now() - (S.nasSeen || 0)) / 1000), age: age }) + fv.HOUSE_SAY + (His1 ? His1.ONLY : "");
     }
     if (fc.name === "send_command") {
       const c = String(a.command || "").trim();
@@ -3513,10 +3540,12 @@
       if (mine && mine !== "cartoon" && mine !== "tv_cameras") { S.notSent = (S.notSent || 0) + 1; log("send_command kept: " + mine); return { result: "ماتبعتيش ده للبيت: ده على التابلت وإنتي اللي بتعمليه. نادي " + (OWN[mine] || mine) + " دلوقتي على طول، وماتقوليش «بعته»." }; }
       if (window.FaridaSure && FaridaSure.told(c) && S.cur && FaridaSure.told(S.cur.asked)) { S.notSent = (S.notSent || 0) + 1; log("send_command kept: hers to say"); return { result: "ده مش للبيت ومااتبعتش: قوليه إنتي بصوتك دلوقتي للي بيقصدوه، كأنه واقف قدامك." }; }
       if (fv.sameRequest(S.sentCmds, c)) return fv.CMD_DUP;
+      const me = !His1 || car || await His1.asked(S.cur);
+      if (!me && (His1.asksPriv(c) || (S.cur && His1.asksPriv(hisOf(S.cur))))) { S.notSent = (S.notSent || 0) + 1; log("send_command kept: his to know"); return His1.no(); }
       const id = uuid(), said = (car ? hisOf(S.cur) || S.ownerSaid : S.ownerSaid).trim().replace(/\s+/g, " ");   // (the car: this order's own words; an older sentence about the cameras never refuses a new one)
       try { await nasPost("farida/cmd", yes ? { id: id, text: yes.v, said: "", sure: true } : { id: id, text: c, said: said }, 15000); }
       catch (e) { if (car && e.code === 409) { S.ownerSaid = ""; return FaridaCar.ask(c, c, S.cur, said); } if (car && e.code === 403) return "ماتعملتش: " + e.message + ". قوليله كده في جملة قصيرة."; return fv.nasError(e); }
-      S.sentCmds.push(c); S.orderAt = Date.now(); S.ownerSaid = ""; S.pending[id] = Date.now(); poll();
+      S.sentCmds.push(c); S.orderAt = Date.now(); S.ownerSaid = ""; S.pending[id] = Date.now(); (S.hisCmd = S.hisCmd || {})[id] = me; poll();
       return "اتبعت للبيت، ولسه هينفّذه ويرد. قولي «بعته» ومعاها الطلب في كلمتين بس (لو لسه ماقلتيهاش)، وماتقوليش إنه اتعمل ولا تسأليه حاجة تانية.";
     }
     if (fc.name === "desk") {
@@ -3532,12 +3561,13 @@
     if (fc.name === "device_internet") {
       // build 107: no field is «required» any more, and with no action netPick CUTS: «رجّعي النت» without it would have cut it for good
       if (!/^(?:pause|resume|status|schedule|unschedule)$/.test(String(a.action || "").trim().toLowerCase())) return "ماعملتش حاجة: نادي device_internet تاني ومعاها action (pause = اقطعي، resume = رجّعي، status = شوفي، schedule، unschedule) والجهاز.";
+      const me = !His1 || await His1.asked(S.cur); if (!me && String(a.action).trim().toLowerCase() === "status") { log("device_internet: not him"); return His1.no(); }
       // the device list from the NAS's «على الشبكة» (the tablet keeps no usage cache of its own)
       if (!S.devs || Date.now() - S.devsAt > 3 * 60000) {
         try { const b = await nasDevices({ op: "net" }); if (Array.isArray(b.net)) { S.devs = b.net; S.devsAt = Date.now(); cacheSave(); } } catch (e) {}
       }
       const r = fv.netPick(fv.netList(S.devs || [], null, false), a, { now: new Date(), loc: "ar-EG" });
-      if (r.say) return r.say;
+      if (r.say) return me ? r.say : "ماعملتش حاجة: مش واضح أنهي جهاز. قولي في جملة قصيرة إن صاحب البيت هو اللي يعملها، وماتقوليش أسامي أجهزة.";   // (its words name the house's devices)
       S.sentCmds.push(r.note); S.orderAt = Date.now();
       try {
         const b = await carOrder(r.cmd.what + " " + r.cmd.mac, r.cmd);

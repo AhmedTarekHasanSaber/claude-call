@@ -478,7 +478,8 @@
   function verText() { var v = num(pcall("ver")); return v != null && v > 0 ? "نسختك " + digits(Math.floor(v)) : ""; }
   /** her state in one Egyptian line (no names) */
   function statusText() {
-    var parts = [batteryText(), tempText(), netText(), dataText(), minutesText(), verText()], out = [];
+    var mine = !W.FaridaHis || W.FaridaHis.asks();   // build 141: the internet is his to know (his.js)
+    var parts = [batteryText(), tempText(), mine ? netText() : "", mine ? dataText() : "", minutesText(), verText()], out = [];
     for (var i = 0; i < parts.length; i++) if (parts[i]) out.push(parts[i]);
     return out.join("، ");
   }

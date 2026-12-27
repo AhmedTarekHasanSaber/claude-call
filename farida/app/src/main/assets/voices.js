@@ -445,7 +445,14 @@
 
   /** heartbeat `vox`: turns heard . sure . maybe . tricks caught . «أنا مين؟» . told by her eyes . voices she knows . ms there and back (middle), or why not */
   function hb() { const n = counts(), l = S.ms.slice().sort((a, b) => a - b); return [n.heard, n.sure, n.maybe, n.trick, n.who, n.eyes, S.known, rests() ? S.why || "no" : l.length ? l[l.length >> 1] : "-"].join(".").slice(0, 24); }
-  const V = W.FaridaVoices = { S, LINES, ASKS, TELL, post: null, mark: null, call: null, begin, turn, wait, then, words, asked, line, lesson, teach, may, offer, asking, offered, unsaid, unheard, owed, keen, awaits, reply, spare, REPEAT, speaker, near, kindOf, endLesson: quit, note, said, heard, look, of, alone, hb, resolve: (w, i) => at(w, i, names()), off: () => rests() };
+  /** his.js (build 141): whose voice this turn is ({id}), or a child's nobody can name ({kid: true}); {} = not known */
+  function whose(u) {
+    const r = u ? of(u) : S.turns[S.turns.length - 1], a = r && r.ans; if (!r || !S.talk || (!u && now() - (r.till || 0) > 60000)) return {}; if (a && a.is === "sure") return { id: best(a.j)[0] };
+    if (a && (a.sec || 0) >= .5 && nums(a).y >= KID) return { kid: true }; const k = a ? speaker(r) : null; return k ? { id: k.id } : {};
+  }
+  /** ... and is the house's word on it still on its way? */
+  const pending = (u) => { const r = of(u); return !!(r && !r.ans && !rests() && (S.busy === r || S.q.includes(r))); };
+  const V = W.FaridaVoices = { S, whose, pending, LINES, ASKS, TELL, post: null, mark: null, call: null, begin, turn, wait, then, words, asked, line, lesson, teach, may, offer, asking, offered, unsaid, unheard, owed, keen, awaits, reply, spare, REPEAT, speaker, near, kindOf, endLesson: quit, note, said, heard, look, of, alone, hb, resolve: (w, i) => at(w, i, names()), off: () => rests() };
   /** what is true of the voices, for her whole talk (build 100: whatever he says of voices that asked() doesn't take, she must not promise or claim) */
   V.fact = () => {
     if (rests() || !S.v) return "مش قادرة تميزي الأصوات دلوقتي: ماتقوليش لحد إنك عارفاه من صوته، ولا إنك حفظتي صوته أو بتتعلميه"; const l = Object.keys(S.v).filter((i) => S.v[i] && named(i));   // (Dec 24, 23:37: «بقيت أميز الأصوات أكتر من الأول»، «أنا بتعلم طول الوقت»: Google's own words, with one voice known. Now it always has what is true)

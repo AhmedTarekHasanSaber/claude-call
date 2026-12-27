@@ -193,9 +193,28 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   await rested(page);
 
   // 4. house_status from the NAS's heartbeat, in the phone's words; device_internet with the NAS's list
+  // build 141 (he said Dec 27: she told his little girl of the network in a game): to him alone
+  const front = (l) => page.evaluate((l) => { clearInterval(window.__fr); FaridaPlug.present = () => l.map(([who, pid]) => ({ who, pid, last: Date.now() })); const go = () => l.forEach(([who, pid]) => FaridaPlug.emit('seen', { who, pid })); go(); window.__fr = setInterval(go, 1000); }, l);   // (who is there now, at once: a face that left counts 15 s more)
+  const news = async (t) => { nas.out.push({ id: '', t: Date.now() / 1000, kind: 'report', text: t }); await page.waitForTimeout(3600); return asked(await talkSock(page)).some((x) => x.includes(t)); };
+  await front([['known', 'kid1']]);
+  await toolCall(page, 'house_status', {}); await page.waitForTimeout(900);
+  const kidHs = (await lastResp(page, 'house_status')).response.result || '';
+  check(/لصاحب البيت بس/.test(kidHs) && !/1\.5|جيجا/.test(kidHs), 'a child in front asks of the house: not a number of it: ' + kidHs.slice(0, 90));
+  const p0 = nas.posts.filter((x) => x.path === 'farida/cmd').length;
+  await toolCall(page, 'send_command', { command: 'شوفي مين بيسحب نت كتير' }); await page.waitForTimeout(700);
+  check(nas.posts.filter((x) => x.path === 'farida/cmd').length === p0, '... and nothing is asked of the house for her');
+  check(!(await news('خط النت الأول رجع يشتغل')), "the house's own news in a child's talk: not said");
+  check(await page.evaluate(() => Talk.S.unsaid.some((x) => x.his) && FaridaHis.S.held > 0), '... it waits for him');
+  await front([['owner', 'me'], ['known', 'kid1']]); check(!(await news('الراوتر اتصلح')), 'he and a child in front: not said either');
+  await rested(page); await front([['owner', 'me']]);
+  const him = await page.evaluate(() => JSON.stringify([FaridaHis.alone(), FaridaHis.asks(Talk.S.cur), FaridaPlug.present(), Date.now() - FaridaPlug.lastSeen('owner'), FaridaVoices.whose(Talk.S.cur)]));
+  check(/^\[true,true/.test(him), 'he alone in front: ' + him);
   await toolCall(page, 'house_status', {}); await page.waitForTimeout(600);
   const hs = (await lastResp(page, 'house_status')).response.result || '';
   check(/النت النهارده: 1.5 جيجا/.test(hs) && /12 أجهزة/.test(hs) && /قوله اللي سأل عليه بس/.test(hs), 'house_status: ' + hs.slice(0, 120));
+  check(await page.evaluate(() => FaridaGames.busy) && !(await news('النت رجع سريع')), 'a game is on: not said even with him in front');
+  await page.evaluate(() => { FaridaGames.end('t'); Talk.S.playAt = 0; }); await rested(page);
+  check(await news('الخط التاني رجع'), 'he alone, no game: the news is said');
   await rested(page);
   await page.evaluate(() => { Talk.S.asks = ['اقطعي النت عن موبايل الولاد نص ساعة']; });   // (the internet moves only when he spoke of it, 24.44)
   await toolCall(page, 'device_internet', { device: 'Kid-Phone', action: 'pause', minutes: 30 }); for (let i = 0; i < 30 && !nas.posts.some((x) => x.path === 'farida/devices' && x.body.what === 'pause'); i++) await page.waitForTimeout(100);   // (she waits ≤ 0.8 s for his words to be clear first)
@@ -311,6 +330,13 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
       return { up: +up.toFixed(1), peak: +pk(o).toFixed(2), down: +(rms(o) - rms(o3)).toFixed(1), on: !!(Talk.S.live && Talk.S.live.spk) };
     });
     check(l.up >= 2 && l.up <= 8 && l.peak < 1 && Math.abs(l.down - 3) < .3 && l.on, 'her voice: louder, not clipped, and turned down when it comes back into her mic: ' + JSON.stringify(l));
+    // 11. build 141: what waits for him, and the talk he asked of the network in, reach no child who opens the next talk; he alone hears it
+    const who = (l) => page.evaluate((l) => { FaridaPlug.present = () => l.map((x) => ({ who: x, pid: x, last: Date.now() })); FaridaPlug.lastSeen = (w) => (l.includes(w) ? Date.now() : 0); }, l);
+    const next = async () => { await page.evaluate(() => { Talk.close('test'); Talk.S.offUntil = 0; Talk.S.offWhy = ''; Talk.S.last = { at: Date.now(), who: Talk.S.trWho || [], place: Talk.S.trPlace, his: true, lines: [{ r: 'she', t: 'سحبت 7 جيجا' }] }; Talk.open(null, null, 'tap'); });
+      await until(page, () => Talk.state === 'open'); await page.waitForTimeout(3000); return page.evaluate(() => ({ st: Talk.state, w: Talk.S.unsaid.filter((x) => x.his).length, t: Talk.S.tells.some((x) => x.his), last: JSON.stringify(window.__ws.talk().sent).includes('7 جيجا'), said: JSON.stringify(window.__ws.talk().sent).includes('الراوتر التاني وقع') })); };
+    await page.evaluate(() => { Talk.S.unsaid = [{ kick: '(البيت بيقول: «الراوتر التاني وقع»)', at: Date.now(), his: 'news' }]; });
+    await who(['known']); const kid = await next(); check(kid.st === 'open' && kid.w === 1 && !kid.t && !kid.last && !kid.said, "a child's new talk: not a word of his: " + JSON.stringify(kid));
+    await who(['owner']); const him = await next(); check(him.st === 'open' && him.w === 0 && (him.t || him.said), 'his own next talk: it is his to hear: ' + JSON.stringify(him));
     fails.push(...errs); await page.close();
   }
 

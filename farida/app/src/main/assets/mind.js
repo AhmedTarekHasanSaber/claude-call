@@ -56,7 +56,8 @@
     },
     /** what she knows about one person in front: lines for her talk (faces.js context) */
     about: function (name, notes, m, gone, now) {
-      var l = [], f = Core.facts(notes, m, gone || []);
+      var l = [], f = Core.facts(notes, m, gone || []), H = W.FaridaHis;
+      if (H && !H.alone()) f = H.clean(f);   // build 141: his facts of the network aren't read with somebody else there
       if (f.length) l.push("حاجات تعرفيها عن " + name + ": " + f.slice(-25).join("؛ "));
       if (m && arr(m.bond).length) l.push("إزاي إنتي مع " + name + " (اتعلمتيها من كلامكم): " + arr(m.bond).join("؛ "));
       if (m && arr(m.ask).length) l.push("حاجة ممكن تسأليه عنها لو جت في وقتها: " + arr(m.ask).join("؛ "));
@@ -97,7 +98,8 @@
     dayText: function (x) { return x.n + " يوم " + x.b.on + " (" + Core.after(x.b.days) + (x.b.turns ? (x.g === 1 ? "، تكمل " : "، يكمل ") + Core.years(x.b.turns) : "") + ")"; },
     /** her personality and the house, for her prompt */
     note: function (mind) {
-      var s = arr(mind && mind.self), h = arr(mind && mind.house), out = "";
+      var s = arr(mind && mind.self), h = arr(mind && mind.house), out = "", H = W.FaridaHis;
+      if (H) { s = H.clean(s); h = H.clean(h); }   // build 141: nothing of the network in her setup (his.js)
       if (s.length) out += "\n\n(شخصيتك اللي اتكونت من كلامك مع الناس هنا، دي إنتي فعلاً: " + s.join("؛ ") + ")";
       if (h.length) out += "\n\n(حاجات تعرفيها عن البيت وأهله، معلومة ليكي مش كلام تقوليه: " + h.join("؛ ") + ")";
       // Dec 22 («لازم تقرا كل محادثه باستمرار … لتحسين رد المودل»): what the review of each talk taught her (the NAS)
