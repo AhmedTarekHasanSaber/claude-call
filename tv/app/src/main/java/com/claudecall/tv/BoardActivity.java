@@ -70,7 +70,7 @@ public class BoardActivity extends Activity {
         h.removeCallbacksAndMessages(null); stopSound();
         line = ""; popAt = 0; cardAt = 0;
         dir = u.substring(0, u.length() - "v.json".length());
-        h.postDelayed(this::finish, 15000);   // (till v.json says how many sentences: then 10 s + 25 s each, 85 s at most)
+        h.postDelayed(this::finish, 15000);   // (till v.json says how many sentences)
         new Thread(() -> {
             String js = ArriveActivity.fetchText(u);
             JSONObject o = null;
@@ -91,7 +91,7 @@ public class BoardActivity extends Activity {
     void run() {
         JSONArray say = v.optJSONArray("say");
         h.removeCallbacksAndMessages(null);
-        h.postDelayed(this::finish, 10000L + 25000L * Math.min(3, say == null ? 0 : say.length()));
+        h.postDelayed(this::finish, 12000L + 45000L * Math.min(3, say == null ? 0 : say.length()));   // (only if all else fails: it ends by her words)
         final boolean good = say != null && say.length() > 0 && "star".equals(say.optJSONObject(say.length() - 1).optString("k"));
         h.postDelayed(() -> {
             popAt = SystemClock.uptimeMillis(); tick();
@@ -103,14 +103,14 @@ public class BoardActivity extends Activity {
     void say(final int i) {
         if (done) return;
         JSONArray say = v.optJSONArray("say");
-        if (say == null || i >= say.length()) { h.postDelayed(this::finish, 2500); return; }
+        if (say == null || i >= say.length()) { h.postDelayed(this::finish, 2000); return; }   // (two seconds after her last word: he said «الشاشه بتقفل قبل الجمله بتاعه فريده ماتخلص»)
         JSONObject x = say.optJSONObject(i);
         line = x.optString("t", ""); sayKind = "star".equals(x.optString("k")) ? 1 : 2; cardAt = SystemClock.uptimeMillis(); tick();
         final Runnable next = () -> say(i + 1);
         long words = Math.max(4000, Math.min(14000, line.length() * 95L));   // her pace, ~.1 s a letter, when there is no voice
         String s = x.optString("s", "");
         if (quiet() || !s.matches("[0-9a-f]{16}")) { h.postDelayed(next, words); return; }
-        play(dir + s + ".ogg", next, Math.min(22000, words + 6000));   // (within the 25 s a sentence has)
+        play(dir + s + ".ogg", next);
     }
 
     void asset(String name) {
@@ -127,19 +127,24 @@ public class BoardActivity extends Activity {
         } catch (Exception e) { Log.w(TAG, "board: no sfx: " + e); }
     }
 
-    /** her sentence; `then` when it ends, or after `most` ms whatever happens (a voice that never comes never holds the TV) */
-    void play(String url, final Runnable then, long most) {
+    /** her sentence; `then` once it has really ended (its own end, not a guess); a voice that never comes is waited for 10 s, one that plays at most its length + 3 s */
+    void play(String url, final Runnable then) {
         if (done) return;
         final boolean[] went = {false};
         final Runnable once = () -> { if (!went[0]) { went[0] = true; then.run(); } };
-        h.postDelayed(once, most);
+        final Runnable notYet = () -> { if (mp == null || !mp.isPlaying()) once.run(); };
+        h.postDelayed(notYet, 10000);
         try {
             if (mp != null) { try { mp.reset(); mp.release(); } catch (Exception ignored) {} }
             mp = new MediaPlayer();
             mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build());
             mp.setDataSource(url);
-            mp.setOnPreparedListener(MediaPlayer::start);
-            mp.setOnCompletionListener(m -> h.postDelayed(once, 600));
+            mp.setOnPreparedListener(m -> {
+                h.removeCallbacks(notYet); m.start();
+                int d = m.getDuration();
+                h.postDelayed(once, Math.min(40000, (d > 0 ? d : 15000) + 3000));   // (a player that never says it ended)
+            });
+            mp.setOnCompletionListener(m -> h.postDelayed(once, 400));
             mp.setOnErrorListener((m, a, c) -> { h.postDelayed(once, 3000); return true; });
             mp.prepareAsync();
         } catch (Exception e) { Log.w(TAG, "board: no voice: " + e); h.postDelayed(once, 3000); }

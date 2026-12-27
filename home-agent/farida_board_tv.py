@@ -19,9 +19,9 @@ KEEP_S = 300         # what the TV fetches is there 5 minutes
 MAX_SAY = 3
 VOL = 20             # the TV's volume while it shows (Dec 27, he said «الصوت واطي … اتاكد انه علي ٢٠ مثلا عشان يبقي مسموع»), back as it was after
 BUSY = ("ClipsActivity", "LiveActivity")
-ON_S = 95            # seconds at most it stays on (the TV's own cap: 10 s + 25 s a sentence, 85 at most)
+ON_S = 150           # seconds at most it stays on (the TV ends it 2 s after her last word; its own cap: 12 s + 45 s a sentence)
 GATE = threading.Lock()   # the board's start and a camera clip's start never cross (agent _tv_take holds it too)
-ME = "com.claudecall.tv/.BoardActivity"
+ME = "BoardActivity"   # (the TV writes it «com.claudecall.tv/com.claudecall.tv.BoardActivity»: the full «…tv/.BoardActivity» never matched, and a TV it woke was put back to sleep mid-sentence)
 _st = {"lock": threading.Lock(), "wake": threading.Event(), "seen": None, "tv": None, "base": None, "diag": None, "busy": None,
        "key": "", "till": 0.0, "show": None, "sounds": {}, "n": 0, "last": "", "under": None, "handed": None}
 

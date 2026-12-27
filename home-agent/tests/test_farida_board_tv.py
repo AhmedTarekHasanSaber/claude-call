@@ -165,6 +165,18 @@ class BoardTv(unittest.TestCase):
         a = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
         self.assertIn('if bh.get("woke"): was_on = False', a); self.assertIn('bh.get("vol0") or tv("vol")', a)
 
+    def test_the_tvs_own_spelling_of_it_is_it(self):   # Dec 27 «الشاشه بتقفل قبل الجمله بتاعه فريده ماتخلص»
+        self.assertIn(T.ME, "com.claudecall.tv/com.claudecall.tv.BoardActivity"); self.assertIn(T.ME, "com.claudecall.tv/.BoardActivity")
+        T.fresh(B.get()); B.add("star", "أ"); self.tv.on = False; n = {"f": 0}
+        real = self.tv.__call__
+        def call(*a, **kw):
+            if a[0] == "focus" and any(c[0] == "board" for c in self.tv.calls):
+                n["f"] += 1; self.tv.calls.append(a)
+                return "com.claudecall.tv/com.claudecall.tv.BoardActivity" if n["f"] < 6 else "com.google.android.apps.tv.launcherx/.Home"
+            return real(*a, **kw)
+        T.setup(tv=call, base=lambda: "http://n", diag=None)
+        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown"); self.assertEqual(n["f"], 6)   # it waited for the board's own end before «off»
+
     def test_a_delete_is_only_learnt(self):
         v = B.add("star", "أ"); T.fresh(B.get()); B.delete(v["items"][0]["id"])
         self.assertEqual(T.once(sleep=self.sleep, now=self.now), ""); self.assertEqual(self.tv.calls, [])
