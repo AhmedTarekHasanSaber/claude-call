@@ -8893,7 +8893,7 @@ def husky_join_once(code=None, ip=None):
 
 def husky_join_loop():
     """Dec 27 he sent its settings page: «عايز اضيف كاميرا جديده» (Husky, the EZVIZ bullet camera; the old «leave the husky
-    camera alone» was before it was ours on the home Wi-Fi: its settings still stay untouched). It goes into the cameras
+    camera alone» was only while it was broken: «اشتغل عالهاسكي», a house camera like the others). It goes into the cameras
     at once (so his app shows its code field); with the code he types there, its link (sub stream, else main) and then the
     NAS's Claude wires its relay and events like Car Cam. Every 3 min for 3 days, until done."""
     time.sleep(90)
@@ -8913,7 +8913,7 @@ def husky_join_loop():
                 "1) مسار في mediamtx بتاع cam-live (rtsp://127.0.0.1:8554/husky من h264/ch1/sub/av_stream، tcp، صورة وصوت) وخلّي اللينك بتاعها في "
                 f"{RTSP_FILE} يبقى من الـ relay بعد ما تتأكد بـ ffprobe؛ 2) خلّي {EVENT_START} و{FACE_SCRIPT} والـ range يعرفوها وأحداثها تمشي زي Cam2 وCam3 "
                 "(لايف على التلفزيون، كليب، فريدة، الشاشة المقسومة)؛ لو مش في Surveillance Center أو مالهاش أحداث هناك قول بالظبط. "
-                "ماتغيرش إعدادات الكاميرا نفسها ولا Surveillance Center، نسخة احتياطي قبل أي تغيير، الكود ميتكتبش في أي مخرج أو لوج أو git، وماتبوظش الكاميرات التانية. "
+                "ماتغيرش إعدادات Surveillance Center، نسخة احتياطي قبل أي تغيير، الكود ميتكتبش في أي مخرج أو لوج أو git، وماتبوظش الكاميرات التانية. "
                 f"ضيف اللي عملته في {CAM_NOTES}. في الآخر سطر واحد: «HUSKY OK» أو «HUSKY FAIL: السبب».", mode="command")
             cam_log("husky wiring: " + res[:300]); diag("husky wiring: " + res[:390])
             try: open(HUSKY_DONE, "w").write(time.strftime("%F %T ") + res[:200])
