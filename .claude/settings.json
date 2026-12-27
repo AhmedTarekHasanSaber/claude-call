@@ -7,7 +7,10 @@
       "mcp__claude-code-remote__send_message",
       "mcp__claude-code-remote__list_sessions",
       "mcp__claude-code-remote__get_session",
-      "mcp__claude-code-remote__list_events"
+      "mcp__claude-code-remote__list_events",
+      "mcp__Claude_Call__call_phone",
+      "mcp__9462e9e2-dc6e-4232-8305-e23d84f39427__call_phone",
+      "mcp__9462e9e2-dc6e-4232-8305-e23d84f39427__house"
     ]
   }
 }
