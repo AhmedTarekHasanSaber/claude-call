@@ -77,7 +77,7 @@ def _answer_text(a):
 # كل قرار بحد منفصل. بحيث اعملها بلوك لو عايز»): the caller is the CONVERSATION, never the call's topic: its fixed `chat` name, else the MCP
 # session the client keeps (Mcp-Session-Id, given at initialize), else one row for them all. A chat that isn't a Farida thread rings only after
 # he switches it on (`ask_first`: the phone treats it as off until it has a rule).
-FARIDA_CHAT = re.compile(r"فريد|farida", re.I)
+FARIDA_CHAT = re.compile(r"^\W*(?:فريد|farida)", re.I)   # its NAME starts with it («فريدة · …», «Farida …»); «… مش فريدة» is another chat
 _SID_CHAT = {}   # MCP session → the chat name it gave (RAM only)
 
 def chat_of(args, sid=""):

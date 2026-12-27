@@ -489,7 +489,7 @@ Rules for whoever changes this project (a person or Claude):
   يكلمني فريده فقط مش اي محادثه تانيه علي كلود. و حتي لو هتكلمني يبقي كل محادثه ليها متصل واحد فقط مش كل قرار بحد منفصل. بحيث اعملها
   بلوك لو عايز»): `call_phone` takes `chat` = the conversation's fixed name (the same on every call; every Farida thread passes its own
   title, the main chat «Farida - فريده») and `title` = this call's topic. `mcp_server.call`: source `claude-chat:c:<chat>`, else the MCP
-  session (`Mcp-Session-Id` given at initialize, `s:<sid>`), never the topic; caller = the chat. A chat whose name isn't «فريدة…/Farida…»
+  session (`Mcp-Session-Id` given at initialize, `s:<sid>`), never the topic; caller = the chat. A chat whose name doesn't START with «فريدة…/Farida…»
   carries `ask_first`: the phone (APK 48, `CallRules.allow`) keeps it OFF until he switches it on in «مين يكلمني» (it answers «blocked»,
   the request stays on the computer, the log says «مارنّتش»). The rows read «فريدة · <chat>», one switch blocks the whole chat; the old
   per-topic rows are one row «مكالمات قديمة من محادثات Claude». Tests: `test_mcp_callers.py`, `chat_callers_ui.js`.

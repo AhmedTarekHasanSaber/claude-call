@@ -20,6 +20,8 @@ class OneCallerPerChat(unittest.TestCase):
     def test_other_chats_wait_for_his_switch(self):
         a = self.q({"chat": "تعديل ملف الـ PDF", "title": "صفحة 6 و7"}); b = self.q({"chat": "تعديل ملف الـ PDF", "title": "الدوائر والألوان"})
         self.assertTrue(a["ask_first"]); self.assertEqual(a["source"], b["source"])
+        self.assertTrue(self.q({"chat": "تجربة محادثة مش فريدة"})["ask_first"])   # (Dec 27: the word inside a name isn't a Farida thread)
+        self.assertNotIn("ask_first", self.q({"chat": "Farida Naughty Board"}))
 
     def test_session_keeps_the_chat(self):
         a = self.q({"chat": "Farida - فريده", "title": "x"}, sid="abc"); b = self.q({"title": "y"}, sid="abc")
