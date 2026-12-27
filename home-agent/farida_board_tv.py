@@ -17,12 +17,13 @@ VOICE_S = 45         # seconds at most for her sentence to be made (it takes ~10
 BUSY_S = 180         # seconds at most behind a camera clip / the live cameras
 KEEP_S = 300         # what the TV fetches is there 5 minutes
 MAX_SAY = 3
+VOL = 20             # the TV's volume while it shows (Dec 27, he said «الصوت واطي … اتاكد انه علي ٢٠ مثلا عشان يبقي مسموع»), back as it was after
 BUSY = ("ClipsActivity", "LiveActivity")
 ON_S = 95            # seconds at most it stays on (the TV's own cap: 10 s + 25 s a sentence, 85 at most)
 GATE = threading.Lock()   # the board's start and a camera clip's start never cross (agent _tv_take holds it too)
 ME = "com.claudecall.tv/.BoardActivity"
 _st = {"lock": threading.Lock(), "wake": threading.Event(), "seen": None, "tv": None, "base": None, "diag": None, "busy": None,
-       "key": "", "till": 0.0, "show": None, "sounds": {}, "n": 0, "last": "", "under": None}
+       "key": "", "till": 0.0, "show": None, "sounds": {}, "n": 0, "last": "", "under": None, "handed": None}
 
 
 def setup(tv=None, base=None, diag=None, busy=None):
@@ -112,9 +113,11 @@ def put(s, sleep=time.sleep, now=time.time):
             if not any(x in f for x in BUSY) and not (b and b()):
                 s = dict(s, quiet=False)   # (no quiet hours on the TV: his word of Dec 27)
                 playing = str(tv("playing") or "").strip()
+                m = re.search(r"(\d+)", str(tv("vol") or "")); vol0 = m.group(1) if m else ""
                 k = uuid.uuid4().hex
                 with _st["lock"]:
-                    _st.update(key=k, till=now() + KEEP_S, show=s, sounds={x["s"]: True for x in s["say"] if x["s"]}, under={"focus": f, "playing": playing})
+                    _st.update(key=k, till=now() + KEEP_S, show=s, sounds={x["s"]: True for x in s["say"] if x["s"]}, under={"focus": f, "playing": playing, "vol0": vol0, "woke": not was_on})
+                if vol0 != str(VOL): tv("vol", str(VOL))   # (before it shows: the cheer is heard)
                 base = _st["base"]() if _st["base"] else ""
                 out = str(tv("board", f"{base}/boardtv/{k}/v.json"))
                 r = "shown" if "board shown" in out else "the TV is off" if "TV off" in out else "the TV didn't take it"
@@ -131,6 +134,8 @@ def put(s, sleep=time.sleep, now=time.time):
         else:
             tv("key", "KEYCODE_BACK"); sleep(2)   # (never left by itself: sent away, so the PLAY below reaches the film, not the board)
     with _st["lock"]: u, _st["under"] = _st["under"], None
+    if u is not None and vol0 and vol0 != str(VOL) and not (_st["busy"] and _st["busy"]()):
+        tv("vol", vol0)   # its volume back (a camera clip that came meanwhile has it from handed() and puts it back itself)
     if playing and u is not None and r == "shown" and not (_st["busy"] and _st["busy"]()):
         f = str(tv("focus") or "")
         if f and ME not in f and str(tv("playing") or "").strip() != playing:
@@ -139,6 +144,12 @@ def put(s, sleep=time.sleep, now=time.time):
         tv("off")   # it was off before: off again (a camera clip that came meanwhile turns it off itself when it ends)
     with _st["lock"]: _st["n"] += r == "shown"; _st["last"] = r + ("" if was_on else ", the TV woken for it and put back")
     return r
+
+
+def handed():
+    """after under(): what the board had found on the TV (its volume, whether the board woke it) -> {} or {vol0, woke}; once"""
+    with _st["lock"]: u, _st["handed"] = _st["handed"], None
+    return {"vol0": u.get("vol0") or "", "woke": bool(u.get("woke"))} if u else {}
 
 
 def _wake(tv):
@@ -151,6 +162,7 @@ def under(focus, playing):
     the film is the clip's to resume from then on"""
     with _st["lock"]:
         u, _st["under"] = _st["under"], None
+        _st["handed"] = u
     if not u: return focus, playing
     return (u["focus"] if ME in str(focus or "") or not focus else focus), (u["playing"] or playing)
 

@@ -3291,9 +3291,11 @@ def _tv_take(why):
     with farida_board_tv.GATE:   # Dec 27: the stars board's announcement never starts in the middle of this
         before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
         before, playing = farida_board_tv.under(before, playing)   # (it on the TV: the TV as it was under it, the film the clip's to resume)
+        bh = farida_board_tv.handed()   # (and its volume before, and whether it was the board that woke the TV: then it goes back off)
+    if bh.get("woke"): was_on = False
     if playing: tv("key", "KEYCODE_MEDIA_PAUSE")   # a film on Plex etc. waits
     at0 = _film_pos(playing) if playing else None   # where the film stopped: checked again after it resumes
-    m = re.search(r"(\d+)", tv("vol")) if was_on else None
+    m = re.search(r"(\d+)", bh.get("vol0") or tv("vol")) if was_on else None
     TV_ORIGIN.clear()
     TV_ORIGIN.update(was_on=was_on, before=before, playing=playing, at0=at0, vol0=m.group(1) if m else "", t=time.time(), by=why)
     cam_log(f"TV before the {why}: " + (f"on, {before.split('/')[0] or '?'}" + (" playing" if playing else "") if was_on else "off")

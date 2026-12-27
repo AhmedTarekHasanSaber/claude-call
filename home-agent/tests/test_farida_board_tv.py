@@ -144,6 +144,27 @@ class BoardTv(unittest.TestCase):
         try: T.once(sleep=self.sleep, now=self.now); self.assertFalse(T._st["show"]["quiet"])
         finally: import importlib; importlib.reload(T)
 
+    def test_its_sound_at_20_and_the_volume_back_after(self):   # Dec 27 «الصوت واطي … اتاكد انه علي ٢٠ مثلا عشان يبقي مسموع»
+        T.fresh(B.get()); B.add("star", "أ"); tv = self.tv; vol = ["7"]
+        real = tv.__call__
+        def call(*a, **kw):
+            if a[0] == "vol":
+                tv.calls.append(a)
+                if len(a) > 1: vol[0] = a[1]; return "set"
+                return "volume is " + vol[0] + " in range [0..100]"
+            return real(*a, **kw)
+        T.setup(tv=call, base=lambda: "http://n", diag=None)
+        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown")
+        sets = [c[1] for c in tv.calls if c[0] == "vol" and len(c) > 1]
+        self.assertEqual(sets, ["20", "7"]); i = [c for c in tv.calls]
+        self.assertLess(i.index(("vol", "20")), [n for n, c in enumerate(i) if c[0] == "board"][0])   # 20 before it shows
+
+    def test_a_clip_that_comes_takes_the_volume_and_the_off_from_it(self):
+        with T._st["lock"]: T._st["under"] = {"focus": "x/.Y", "playing": "", "vol0": "7", "woke": True}
+        T.under(T.ME, ""); self.assertEqual(T.handed(), {"vol0": "7", "woke": True}); self.assertEqual(T.handed(), {})
+        a = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
+        self.assertIn('if bh.get("woke"): was_on = False', a); self.assertIn('bh.get("vol0") or tv("vol")', a)
+
     def test_a_delete_is_only_learnt(self):
         v = B.add("star", "أ"); T.fresh(B.get()); B.delete(v["items"][0]["id"])
         self.assertEqual(T.once(sleep=self.sleep, now=self.now), ""); self.assertEqual(self.tv.calls, [])
