@@ -8852,6 +8852,75 @@ def carcam_join_once():
         diag(f"car cam: {', '.join(said)}; {len(cams)} cameras, {len(u)} links: the tablet and the TV show them")
     except Exception as e: diag(f"car cam: {type(e).__name__}: {str(e)[:150]}")
 
+HUSKY_DONE = "/data/husky_join.done"
+
+def _husky_ip():
+    """«Husky» (the EZVIZ bullet camera he joined to the home Wi-Fi, Dec 27) by its name / host: its IP / MAC never in git."""
+    try:
+        nm = dev_names(); devs = (json.load(open(NETDEV, encoding="utf-8")).get("devs") or {})
+        mac = next((m for m, v in nm.items() if v == "Husky"), None) or \
+              next((m for m, v in devs.items() if str((v or {}).get("host") or "") == "Husky"), None)
+        return str((devs.get(mac) or {}).get("ip") or "") if mac else ""
+    except (OSError, ValueError, AttributeError): return ""
+
+def husky_join_once(code=None, ip=None):
+    """One step of husky_join_loop: → "listed" (in cameras.json, waits for his code), "linked" or "" (not on the network)."""
+    ip = ip or _husky_ip()
+    if not ip: return ""
+    d = json.load(open(CAM_FILE, encoding="utf-8")); cams = d.setdefault("cameras", [])
+    c = next((x for x in cams if x.get("name") == "Husky"), None)
+    if c is None: cams.append({"name": "Husky", "label": "Husky", "ip": ip}); c = cams[-1]
+    c["ip"] = ip
+    with open(CAM_FILE + ".tmp", "w", encoding="utf-8") as f: json.dump(d, f, ensure_ascii=False, indent=1)
+    os.replace(CAM_FILE + ".tmp", CAM_FILE)
+    code = code if code is not None else _cam_codes().get("Husky")
+    if not code: return "listed"
+    u = json.load(open(RTSP_FILE, encoding="utf-8")) or {}
+    url = ""
+    for path in ("h264/ch1/sub/av_stream", "h264/ch1/main/av_stream"):
+        cand = f"rtsp://admin:{code}@{ip}:554/{path}"
+        try:
+            ok = subprocess.run(["ffprobe", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "6000000", "-show_entries", "stream=width",
+                                 "-of", "csv=p=0", cand], capture_output=True, text=True, timeout=15).stdout.strip() != ""
+        except Exception: ok = False
+        if ok: url = cand; break
+    if not url: return "listed"
+    u["Husky"] = url
+    fd = os.open(RTSP_FILE + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f: json.dump(u, f)
+    os.replace(RTSP_FILE + ".tmp", RTSP_FILE)
+    return "linked"
+
+def husky_join_loop():
+    """Dec 27 he sent its settings page: «عايز اضيف كاميرا جديده» (Husky, the EZVIZ bullet camera; the old «leave the husky
+    camera alone» was before it was ours on the home Wi-Fi: its settings still stay untouched). It goes into the cameras
+    at once (so his app shows its code field); with the code he types there, its link (sub stream, else main) and then the
+    NAS's Claude wires its relay and events like Car Cam. Every 3 min for 3 days, until done."""
+    time.sleep(90)
+    said = ""
+    for _ in range(3 * 24 * 20):
+        if os.path.exists(HUSKY_DONE): return
+        try: r = husky_join_once()
+        except Exception as e: r = f"error {type(e).__name__}"
+        if r != said:
+            said = r
+            diag("husky: " + {"": "not on the network list yet", "listed": "in the cameras: waits for its code in the app («كود التحقق»)",
+                              "linked": "its picture opens: on the TV, the tablet and the phone"}.get(r, r))
+        if r == "linked":
+            res, sid = run_claude(
+                "صاحب البيت ضاف كاميرا EZVIZ جديدة اسمها «Husky» (كاميرا بره، عدسة واحدة) على واي فاي البيت، وهي في "
+                f"{CAM_FILE} و{RTSP_FILE} خلاص (الكود تحت المفتاح Husky في {CAM_CODES}). اعمل لها زي Car Cam بالظبط (اقرا {CAM_NOTES}): "
+                "1) مسار في mediamtx بتاع cam-live (rtsp://127.0.0.1:8554/husky من h264/ch1/sub/av_stream، tcp، صورة وصوت) وخلّي اللينك بتاعها في "
+                f"{RTSP_FILE} يبقى من الـ relay بعد ما تتأكد بـ ffprobe؛ 2) خلّي {EVENT_START} و{FACE_SCRIPT} والـ range يعرفوها وأحداثها تمشي زي Cam2 وCam3 "
+                "(لايف على التلفزيون، كليب، فريدة، الشاشة المقسومة)؛ لو مش في Surveillance Center أو مالهاش أحداث هناك قول بالظبط. "
+                "ماتغيرش إعدادات الكاميرا نفسها ولا Surveillance Center، نسخة احتياطي قبل أي تغيير، الكود ميتكتبش في أي مخرج أو لوج أو git، وماتبوظش الكاميرات التانية. "
+                f"ضيف اللي عملته في {CAM_NOTES}. في الآخر سطر واحد: «HUSKY OK» أو «HUSKY FAIL: السبب».", mode="command")
+            cam_log("husky wiring: " + res[:300]); diag("husky wiring: " + res[:390])
+            try: open(HUSKY_DONE, "w").write(time.strftime("%F %T ") + res[:200])
+            except OSError: pass
+            return
+        time.sleep(180)
+
 CARCAM_WIRE_DONE = "/data/carcam_wire.done"
 
 def carcam_wire_once():
@@ -15041,7 +15110,9 @@ def devices(msg, out=None):
             st({"id": rid, "kind": "devices", "usage": _usage_view(req.get("day"))}); return
         if op == "cam_code":   # a camera's verification code, typed in the app and sent only over the home Wi-Fi / Tailscale
             n, code = str(req.get("cam") or ""), str(req.get("code") or "").strip()
-            if not re.fullmatch(r"Cam\w{1,8}", n) or not re.fullmatch(r"[A-Za-z0-9]{4,32}", code): raise ValueError("الكود مش مظبوط (حروف وأرقام بس)")
+            try: named = [str(c.get("name") or "") for c in json.load(open(CAM_FILE, encoding="utf-8")).get("cameras", [])]
+            except (OSError, ValueError, AttributeError): named = []
+            if not (re.fullmatch(r"Cam\w{1,8}", n) or n in named) or not re.fullmatch(r"[A-Za-z0-9]{4,32}", code): raise ValueError("الكود مش مظبوط (حروف وأرقام بس)")
             if not msg.get("_lan"): raise ValueError("الكود بيتبعت على واي فاي البيت بس")
             _cam_code_save(n, code)
             st({"id": rid, "kind": "devices", "result": f"✓ كود {n} اتحفظ على الـ NAS", "state": devices_state()}); return
@@ -15557,6 +15628,7 @@ if __name__ == "__main__":
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=lgtv_probe_once, daemon=True).start()   # Dec 18: look at the LG NetCast TV so `house diag lgtv` has it after a deploy
     threading.Thread(target=carcam_relay_once, daemon=True).start()   # Dec 26: the H7c through the relay (2 of 4 on the TV)
+    threading.Thread(target=husky_join_loop, daemon=True).start()   # Dec 27: «عايز اضيف كاميرا جديده» (Husky)
     threading.Thread(target=carcam_events_once, daemon=True).start()   # Dec 27: Car Cam's events like Cam2 / Cam3
     threading.Thread(target=carcam_wire_once, daemon=True).start()   # Dec 26: its names in the range / face scripts
     carcam_join_once()   # Dec 26: the new H7c on the tablet and the TV (before the loops read the cameras)

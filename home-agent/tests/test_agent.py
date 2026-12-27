@@ -3564,3 +3564,20 @@ class CarCamOnHerSeenScreen(unittest.TestCase):
         self.assertEqual(agent._cam_id("Car Cam 2"), "Car_Cam_2")
         x = {"id": "a" * 12, "t": 1.0, "at": 1.0, "cam": "Car Cam", "label": "", "img": b"", "name": "x.mp4", "from": 0, "till": 1}
         self.assertEqual(agent._fev_pub(x, False)["cam"], "Car_Cam")
+
+
+class HuskyJoins(unittest.TestCase):
+    """Dec 27 «عايز اضيف كاميرا جديده»: Husky goes into the cameras at once; its link only with the code."""
+    def test_listed_then_waits_for_the_code(self):
+        import tempfile, json as _j, os as _os
+        d = tempfile.mkdtemp()
+        cf, rf = _os.path.join(d, "c.json"), _os.path.join(d, "r.json")
+        _j.dump({"cameras": [{"name": "Cam2"}]}, open(cf, "w")); _j.dump({}, open(rf, "w"))
+        with mock.patch.object(agent, "CAM_FILE", cf), mock.patch.object(agent, "RTSP_FILE", rf), \
+             mock.patch.object(agent, "_cam_codes", return_value={}):
+            self.assertEqual(agent.husky_join_once(ip="10.0.0.9"), "listed")
+            self.assertEqual(agent.husky_join_once(ip="10.0.0.9"), "listed")
+        names = [c["name"] for c in _j.load(open(cf))["cameras"]]
+        self.assertEqual(names, ["Cam2", "Husky"])
+        self.assertEqual(_j.load(open(rf)), {})
+        self.assertEqual(agent.husky_join_once(ip=""), "") if not agent._husky_ip() else None
