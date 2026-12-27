@@ -548,6 +548,12 @@ Rules for whoever changes this project (a person or Claude):
   after each refusal; the mute waited for what was queued, and each repeat pushed it further (muted at 17 s). Now
   (`refusedN`): once it already said goodbye, or from the 2nd refusal, the mute starts at once (what is queued still
   plays; tl «repeat muted at once»); his words reset it. Test `bye_repeat_ui.js` (fails on the old code: 9 goodbyes).
+- **Words he never heard were not said** (Dec 27 17:17, «البيت»: he ended it with «الصوت زفت»): the first session sent words with no
+  sound and was cut 1.1 s after them; the fresh one was then muted as «already said it» because of those words, and the call
+  fell to the phone's voice. Now: words coming = 3 s more for their sound (once); a silent session's words, refusals and
+  mute are cleared; only sound that arrived (`live.audioIn`) counts as said. The log's `gemErr` is this call's own only (one
+  error was blamed on the three calls after it), and says what was sent last before a drop (`after`). Test `silent_ui.js`.
+  Open: Google's 1007 «CONTENT_TYPE_AUDIO» mid-call (twice Dec 27, came back in 9-12 s), cause not known yet: read `after`.
 
 ## TarekAIBrain leaves the NAS (he said Dec 13)
 - «وقف ال olama اللي عال nas و خلي المشروع بتاع tarek brain يتنقل تاني لل dynabook لوحده من غير ال mac»: the ollama

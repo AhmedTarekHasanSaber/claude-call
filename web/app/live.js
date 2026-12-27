@@ -213,7 +213,8 @@
           const why = (e.reason || "") + " " + e.code;
           if (/quota|exhaust|rate|429|limit/i.test(why)) this.quotaHit = true;
           if (!this.ready) { console.warn("model failed", model, e.code, e.reason); this.lastError = e.reason || ("code " + e.code); done(false); return; }
-          if (!this.closed) this.o.onError && this.o.onError({ code: e.code, reason: e.reason || "", quota: !!this.quotaHit });
+          // `after`: the last thing sent besides the mic, and how long before the drop (Dec 27: 1007 twice mid-call, 1011 twice after a tap; to find what brings it)
+          if (!this.closed) this.o.onError && this.o.onError({ after: this.sentLast ? this.sentLast.what + " " + (Date.now() - this.sentLast.at) + "ms" : "", code: e.code, reason: e.reason || "", quota: !!this.quotaHit });
         };
         ws.onerror = () => {};
       });
@@ -315,7 +316,7 @@
             return { id: fc.id, name: fc.name, response: r };
           }
           return { id: fc.id, name: fc.name, response: { result: result || "ok" } };
-        })).then((responses) => { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } })); });
+        })).then((responses) => { if (this.ws && this.ws.readyState === 1) { this.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } })); this.sentLast = { what: "tool", at: Date.now() }; } });
       }
     }
 
@@ -366,7 +367,7 @@
     setMuted(v) {
       // the Live API's own «the mic is off»: it closes his turn so Claude can answer, and nothing is streamed meanwhile
       if (v && !this.muted && this.ready && this.ws && this.ws.readyState === 1) {
-        try { this.ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); } catch (e) {}
+        try { this.ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); this.sentLast = { what: "mute", at: Date.now() }; } catch (e) {}
       }
       this.muted = v;
     }
@@ -392,8 +393,9 @@
     say(instruction) {
       // mid-call text goes as realtime input: a clientContent turn after the mic audio started is what native-audio
       // sessions dropped with 1007 «CONTENT_TYPE_AUDIO is not supported» (seen right after a tapped answer)
-      if (this.ws && this.ws.readyState === 1)
-        this.ws.send(JSON.stringify({ realtimeInput: { text: instruction } }));
+      if (this.ws && this.ws.readyState === 1) {
+        this.ws.send(JSON.stringify({ realtimeInput: { text: instruction } })); this.sentLast = { what: "text", at: Date.now() };
+      }
     }
     stop() {
       // a session whose mic never opened (a hello held while it rang and nobody answered, a report answered by a button)

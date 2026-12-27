@@ -5370,7 +5370,7 @@
         const st = JSON.parse(native.getState());   // sent even with no lines: a call with nothing on screen is the one to look at
         LogOutbox.send(`${st.server}/${st.channel}-log`, JSON.stringify({
           id: q.id, ts: Date.now(), kind: isDial ? "dial" : isReport ? "report" : "decision", title: q.title, question: String(q.question || "").slice(0, 400),
-          seconds: t0 ? Math.round((Date.now() - t0) / 1000) : 0, reconnects, drops, gemErr: (() => { try { const g = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); return g && Date.now() - g.ts < 10 * 60000 ? g : null; } catch (e) { return null; } })(), gemini: !!liveStart || reconnects > 0 || state === "live",
+          seconds: t0 ? Math.round((Date.now() - t0) / 1000) : 0, reconnects, drops, gemErr: (() => { try { const g = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); return g && g.ts >= openedAt ? g : null; } catch (e) { return null; } })(), gemini: !!liveStart || reconnects > 0 || state === "live",
           answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, noSound, tl: (priv ? tl.filter((x) => !/^ai text/.test(String(x[1]))) : tl).slice(-80), audio: live ? { gaps: live.gaps || 0, cushion: +(live.cushion || 0).toFixed(2), chunks: live.audioIn || 0, firstMs: live.firstAudioMs || null, ctx: live.ctxState || (live.outCtx && live.outCtx.state) || "", noCtx: live.noCtx || 0, primed: !!live.primed, helloSec: live.heldSec || 0, helloRms: live.heldRms || 0, helloBad: !!live.heldBad, reprimes: live.reprimes || 0, toolsWhilePrimed: live.toolsWhilePrimed || 0 } : null, words: { n: Words.n, fail: Words.fail, last: Words.last }, lines: lines.slice(-60) }));
       } catch (e) {}
     }
@@ -5445,15 +5445,19 @@
         clearTimeout(rbCap); rbCap = setTimeout(stopRingback, 25000);
         // he answered and hears nothing (seen: calls with no sound): at 7 s open a fresh Gemini session
         // (a fresh one has always talked); only if that one is silent too, talk with the phone's voice
-        const watch = (l, fresh) => setTimeout(async () => {
+        const watch = (l, fresh, late) => setTimeout(async () => {
           if (l !== live || !l || state === "ended" || l.audioIn) return;
+          // its words are already coming: the sound follows about a second later (Dec 27 17:17 the line was cut 1.1 s after its first words)
+          if (!late && turnText.trim()) { mark("words but no sound yet: 3 s more"); watch(l, fresh, true); return; }
           const why = { where: "no sound", reason: (fresh ? "fresh session also silent" : "first session silent") + " " + JSON.stringify(l.diag ? l.diag() : {}) };
           logGeminiError(why); noSound.push(why.reason); mark("silent: " + why.reason);
           closeSegment(); live = null; l.stop();
           greeted = false; turnText = "";   // the silent one may have «greeted» with an empty turn: the fresh one must still unmute
+          // words he never heard were not said: they must not make the fresh session «already said it» and mute it (Dec 27 17:17, ended in the phone's voice)
+          aiSinceUser = ""; refusedN = 0; echoMute = false; clearTimeout(echoH);
           if (!fresh && await startLiveRetry(key, false, l.model)) { if (live && state !== "ended") watch(live, true); return; }
           if (state !== "ended") fallbackAsk(false);
-        }, fresh ? 9000 : l.heldBad ? 4000 : 10000);   // a hello that came back with no sound (Dec 22: 22 s before any voice)
+        }, late ? 3000 : fresh ? 9000 : l.heldBad ? 4000 : 10000);   // a hello that came back with no sound (Dec 22: 22 s before any voice)
         watch(live, false);
         return;
       }
@@ -5494,6 +5498,7 @@
     }
     function closeSegment() { if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; } }
     let pre = null, aiSinceUser = "", echoMute = false, echoH, silentNudges = 0, lastNudge = 0, refusedN = 0, boardAsked = null;
+    const openedAt = Date.now();   // only this call's own Gemini error goes in its log (Dec 27: one error was blamed on the next three calls)
     const noSound = [], tl = [];   // tl: what happened in the call, in order (seconds from the start), for the log
     const mark = (w) => { try { tl.push([Math.round((Date.now() - (t0 || Date.now())) / 100) / 10, String(w).slice(0, 120)]); } catch (e) {} };
     const sentCmds = []; let boardUsed = false;
@@ -5624,7 +5629,7 @@
                 mark("submit refused: he said nothing yet");
                 // a refusal before it said anything left it silent (18:58: turnComplete with no audio, twice, then the
                 // phone's robotic voice): ask it to speak now, as a new turn after the tool reply
-                const onlyBye = () => !aiSinceUser.trim() || (BYE.test(aiSinceUser) && aiSinceUser.trim().length < 40);   // Dec 12 07:00/08:15: it opened with «مع السلامة» and never said the report
+                const onlyBye = () => !(live && live.audioIn) || !aiSinceUser.trim() || (BYE.test(aiSinceUser) && aiSinceUser.trim().length < 40);   // Dec 12 07:00/08:15: it opened with «مع السلامة» and never said the report
                 if (onlyBye() && live) { const l = live; setTimeout(() => { if (l === live && onlyBye() && Date.now() - lastNudge > 3000) { lastNudge = Date.now(); mark("nudge: say it now"); l.say("(ابدأ دلوقتي: قول له الرسالة اللي معاك بصوتك من أولها، بالمصري، وبعدين اسكت واستنى رده.)"); } }, 500); }
                 // it already said the message (the held hello is the whole report): «say it first» made it say it all
                 // again (he said Dec 17 «لسه في كلام بيتعاد فالمكالمه»)
