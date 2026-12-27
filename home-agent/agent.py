@@ -15548,6 +15548,7 @@ if __name__ == "__main__":
     threading.Thread(target=watch_net, daemon=True).start()
     threading.Thread(target=watch_heard, daemon=True).start()   # «قولي لبابا …» to Yasmina → a call   # Wi-Fi / router drops → /data/net.log, router uptime check
     mcp_server.HOOKS["house"] = house_mcp
+    mcp_server.HOOKS["diag"] = diag
     threading.Thread(target=mcp_server.serve, daemon=True).start()
     threading.Thread(target=watch_faces, daemon=True).start()
     threading.Thread(target=router_steps, daemon=True).start()

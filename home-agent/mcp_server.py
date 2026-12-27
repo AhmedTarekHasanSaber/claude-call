@@ -100,6 +100,9 @@ def call(args, sid=""):
          "topic": "decision" if kind == "decision" else "report", "kind": "ask" if kind == "decision" and not args.get("options") else ""}
     if kind != "decision": q["kind"] = "report"
     if not farida: q["ask_first"] = True
+    # how the caller was told apart (no names: the -diag topic goes out): by its chat name, the MCP session, or neither
+    d = HOOKS.get("diag")
+    if d: d(f"mcp call {qid}: caller by {'chat' if chat and args.get('chat') else 'session' if sid else 'nothing'}, " + ("Farida's" if farida else "waits for his switch"))
     if not ntfy.publish("q", q): return _text("مقدرتش أوصل لسيرفر المكالمات. جرّب تاني بعد شوية.", True)
     if kind != "decision": return _text(f"اتصلت بيه وبلّغته. (call_id {qid})")
     a = ntfy.wait_answer(qid, WAIT)
