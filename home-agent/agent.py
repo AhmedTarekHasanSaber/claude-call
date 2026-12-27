@@ -8887,11 +8887,17 @@ def husky_join_once(code=None, ip=None):
     for path in ("h264/ch1/sub/av_stream", "h264/ch1/main/av_stream"):
         cand = f"rtsp://admin:{code}@{ip}:554/{path}"
         try:
-            ok = subprocess.run(["ffprobe", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "6000000", "-show_entries", "stream=width",
-                                 "-of", "csv=p=0", cand], capture_output=True, text=True, timeout=15).stdout.strip() != ""
-        except Exception: ok = False
+            r = subprocess.run(["ffprobe", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "6000000", "-show_entries", "stream=width",
+                                "-of", "csv=p=0", cand], capture_output=True, text=True, timeout=15)
+            ok = r.stdout.strip() != ""
+            why = (r.stderr.strip().splitlines() or ["no answer"])[-1].replace(code, "***").replace(ip, "<cam>")[:120]
+        except Exception as e: ok, why = False, type(e).__name__
         if ok: url = cand; break
-    if not url: return "listed"
+    if not url:   # Dec 27: why the camera says no (its words, never the code / IP), so the next step is known without him
+        try:
+            with socket.create_connection((ip, 554), timeout=3): port = "open"
+        except OSError as e: port = f"closed ({type(e).__name__})"
+        return f"listed: rtsp port {port}; it said: {why}"
     u["Husky"] = url
     fd = os.open(RTSP_FILE + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f: json.dump(u, f)
@@ -8913,6 +8919,7 @@ def husky_join_loop():
             said = r
             diag("husky: " + {"": "not on the network list yet", "listed": "in the cameras: waits for its code in the app («كود التحقق»)",
                               "linked": "its picture opens: on the TV, the tablet and the phone"}.get(r, r))
+        if r.startswith("listed:"): time.sleep(420)   # (a camera that says no is asked every 10 min, not every 3)
         if r == "linked":
             res, sid = run_claude(
                 "صاحب البيت ضاف كاميرا EZVIZ جديدة اسمها «Husky» (كاميرا بره، عدسة واحدة) على واي فاي البيت، وهي في "
