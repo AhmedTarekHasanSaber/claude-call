@@ -1104,13 +1104,14 @@ def serve_clips(outside=False):
                     except ValueError: since = 0.0
                     return self._send(200, _farida_out(since))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
-            sm = re.fullmatch(r"/farida/still/([A-Za-z0-9_\-]{1,40})\.jpg", p)
+            sm = re.fullmatch(r"/farida/still/([A-Za-z0-9_\-]{1,40})\.jpg", p)   # (a name's spaces are «_» there: _cam_id)
             if sm or p == "/farida/stills.json":   # build 23: away, the cameras as live stills (home Wi-Fi + Tailscale)
                 no = _farida_gate("/farida/still", ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
-                if not sm: return self._send(200, {"cams": [{"n": c["name"], "l": c["label"]} for c in _portal_cams()], "every": FARIDA_STILL_EVERY})
-                if sm.group(1) not in [c["name"] for c in _portal_cams()]: return self._send(404, {"error": "no such camera"})
-                fp = _cam_jpeg(sm.group(1), maxage=FARIDA_STILL_EVERY - .5)
+                if not sm: return self._send(200, {"cams": [{"n": _cam_id(c["name"]), "l": c["label"]} for c in _portal_cams()], "every": FARIDA_STILL_EVERY})
+                cn = next((c["name"] for c in _portal_cams() if _cam_id(c["name"]) == sm.group(1)), "")
+                if not cn: return self._send(404, {"error": "no such camera"})
+                fp = _cam_jpeg(cn, maxage=FARIDA_STILL_EVERY - .5)
                 if not fp: return self._send(503, {"error": "no picture now"})
                 try:
                     with open(fp, "rb") as fh: return self._send(200, fh.read(), "image/jpeg")
@@ -8848,6 +8849,30 @@ def carcam_wire_once():
         try: open(CARCAM_WIRE_DONE, "w").write(time.strftime("%F %T"))
         except OSError: pass
 
+CARCAM_EV_DONE = "/data/carcam_events.done"
+
+def carcam_events_once():
+    """Dec 27 he said «الكاميرات الجديده لو شافت حد عدي تتصرف بنفس الطريقه اللي بتتصرف بيها الكاميرات القديمه»: all
+    morning «event started on» named Cam2 / Cam3 only, one Car Cam clip in hours. The NAS's Claude looks why (the event
+    start script, the face script, Surveillance Center's own events of the two lenses) and makes both lenses' events go
+    the same way as Cam2 / Cam3: live on the TV, the clip, her screen, the split screen."""
+    time.sleep(480)
+    if os.path.exists(CARCAM_EV_DONE): return
+    result, sid = run_claude(
+        "صاحب البيت عايز الكاميرا الجديدة (EZVIZ H7c بعدستين: «Car Cam» = Channel1 و«Car Cam 2» = Channel2، في Surveillance Center باسم Car Cam) "
+        "لما تشوف حد بيعدي تتصرف بالظبط زي Cam2 وCam3: الحدث يبدأ (event started → لايف على التلفزيون)، والكليب يتعمل، ويوصل لفريدة، وفي الشاشة المقسومة. "
+        "النهارده الصبح كل أحداث «event started on» كانت Cam2 وCam3 بس، وفي ساعات كان فيه كليب واحد بس لـ Car Cam (face_070510). "
+        f"اقرا {CAM_NOTES} و{EVENT_START} و{FACE_SCRIPT} (ssh nas، قراية الأول). اعرف: 1) هل Surveillance Center بيسجّل أحداث حركة/أشخاص للعدستين أصلا "
+        "(في قاعدة بيانات الأحداث بتاعته، آخر 24 ساعة، عدّ لكل كاميرا)؟ 2) لو فيه أحداث بس السكربتين مش بيطلّعوها (مثلا عشان المسافة في الاسم أو فولدر dev_/cam_ تاني)، "
+        f"صلّح {EVENT_START} و{FACE_SCRIPT} عشان يطلّعوا الاسمين بالظبط زي ما هما في {CAM_FILE}، من غير ما تبوظ Cam2/Cam3، وجرّب على آخر حدث. "
+        "3) لو Surveillance Center مش بيعمل أحداث للعدستين خالص (كشف الحركة مقفول ليهم)، ماتغيرش إعداداته: قول بالظبط فين الإعداد. "
+        f"اعمل نسخة احتياطي قبل أي تغيير، ماتطبعش باسوردات ولا أكواد، وضيف اللي عملته في {CAM_NOTES}. "
+        "في الآخر سطر واحد: «EVENTS OK» لو أحداث العدستين بقت بتطلع زي الباقيين، وإلا «EVENTS FAIL: السبب بالظبط».", mode="command")
+    cam_log("car cam events: " + result[:300]); diag("car cam events: " + result[:390])
+    if "EVENTS OK" in (result or "") or (sid and "EVENTS FAIL" in (result or "")):
+        try: open(CARCAM_EV_DONE, "w").write(time.strftime("%F %T") + " " + result[:300])
+        except OSError: pass
+
 CARCAM_RELAY_DONE = "/data/carcam_relay.done"
 
 def carcam_relay_once():
@@ -10345,8 +10370,13 @@ def farida_ev_batch(names):
         try: _fev_fail(f"batch: {type(e).__name__}")
         except Exception: pass
 
+def _cam_id(name):
+    """A camera's name as the tablet takes it (Dec 27 he saw two of four on her «الكاميرا شافت حد»: her screen keeps only
+    [A-Za-z0-9_-] names, so «Car Cam» / «Car Cam 2» were dropped): spaces as «_», the same in her events and stills."""
+    return re.sub(r"\s+", "_", str(name or "").strip())
+
 def _fev_pub(x, lan):   # what she may see of an item: never its clip's name, never the bytes
-    return {"id": x["id"], "t": x["t"], "at": x["at"], "cam": x["cam"], "label": x["label"], "jpg": bool(x["img"]),
+    return {"id": x["id"], "t": x["t"], "at": x["at"], "cam": _cam_id(x["cam"]), "label": x["label"], "jpg": bool(x["img"]),
             "vid": bool(lan and os.path.isfile(os.path.join(CLIPS, x["name"]))), "from": x["from"], "till": x["till"]}
 
 def _farida_events(since, ip, mix=""):
@@ -15498,6 +15528,7 @@ if __name__ == "__main__":
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=lgtv_probe_once, daemon=True).start()   # Dec 18: look at the LG NetCast TV so `house diag lgtv` has it after a deploy
     threading.Thread(target=carcam_relay_once, daemon=True).start()   # Dec 26: the H7c through the relay (2 of 4 on the TV)
+    threading.Thread(target=carcam_events_once, daemon=True).start()   # Dec 27: Car Cam's events like Cam2 / Cam3
     threading.Thread(target=carcam_wire_once, daemon=True).start()   # Dec 26: its names in the range / face scripts
     carcam_join_once()   # Dec 26: the new H7c on the tablet and the TV (before the loops read the cameras)
     threading.Thread(target=carcam_cloud_on_once, daemon=True).start()   # Dec 26 23:55: he wants EZVIZ's app back on it (the block of 23:46 undone; it no longer runs)

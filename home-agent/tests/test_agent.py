@@ -3553,3 +3553,14 @@ class RoutineLinesDontEatTheDay(unittest.TestCase):
         self.assertEqual(out[-1], "a camera failed"); self.assertIn("still asleep", out); self.assertEqual(ns["_diag"]["q"], [])
         ns["time"].time.return_value = 1e6 + agent.DIAG_QUIET_S + 1            # hours of nothing: a sign of life goes out
         ns["diag"]("still asleep", quiet=True); self.assertEqual(Th.call_count, 2)
+
+
+class CarCamOnHerSeenScreen(unittest.TestCase):
+    """Dec 27 «الكاميرات لسه بتعرض ٢ بس»: her screen keeps only [A-Za-z0-9_-] camera names: «Car Cam» goes as «Car_Cam»."""
+    def test_ids(self):
+        import re as _re
+        for n in ("Car Cam", "Car Cam 2", "Cam2"):
+            self.assertRegex(agent._cam_id(n), r"^[A-Za-z0-9_-]{1,40}$")
+        self.assertEqual(agent._cam_id("Car Cam 2"), "Car_Cam_2")
+        x = {"id": "a" * 12, "t": 1.0, "at": 1.0, "cam": "Car Cam", "label": "", "img": b"", "name": "x.mp4", "from": 0, "till": 1}
+        self.assertEqual(agent._fev_pub(x, False)["cam"], "Car_Cam")
