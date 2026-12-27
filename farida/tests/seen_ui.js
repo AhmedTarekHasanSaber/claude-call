@@ -210,7 +210,7 @@ const diag = (page) => page.evaluate(() => ({ perr: window.__perr.slice(), plug:
 
   // ===== A2. build 140 (Dec 27 «بيطلع كاميرتين ٢ بس مش ٤»): two cameras saw somebody → all four on the screen, the other two as they are now
   {
-    const nas = makeNas(jpg); nas.cams = [{ n: 'Cam2', l: 'السلم' }, { n: 'Cam3', l: 'الباب' }, { n: 'Car1', l: 'العربية' }, { n: 'Car2', l: 'الجراج' }];
+    const nas = makeNas(jpg); nas.cams = [{ n: 'Cam2', l: 'السلم' }, { n: 'Cam3', l: 'الباب' }, { n: 'Car_Cam', l: 'العربية' }, { n: 'Car_Cam_2', l: 'الجراج' }];
     const { ctx, page, errs } = await open(b, nas, 'away');
     nas.add('السلم', 300); nas.add('السلم', 30); nas.add('الباب', 22, { cam: 'Cam3' }); nas.add('السلم', 45);
     await page.evaluate(() => FaridaPlug.emit('seen', { who: 'owner', pid: 'o1' })); await page.evaluate(() => FaridaSeen.poll());
