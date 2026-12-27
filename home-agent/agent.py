@@ -14154,7 +14154,7 @@ def photos_tv_loop():
             else:
                 _tv_app_ready()      # make sure the screensaver build (≥10) is installed, even if he never opens cameras-on-TV
                 _photos_tv_assert()  # re-assert the daydream (a TV restart clears the secure settings)
-        except Exception: pass
+        except Exception as e: cam_log(f"Farida TV check failed: {type(e).__name__}: {str(e)[:150]}")
         ra = _photos_tv["read_at"]
         diag("photos: the TV last read the album " + (f"{int((time.time() - ra) // 60)} min ago (build {_photos_tv['ver'] or '?'})" if ra else "not since the NAS started"), quiet=True)
         try: _photos_tv_check()
