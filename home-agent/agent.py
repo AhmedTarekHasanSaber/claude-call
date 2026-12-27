@@ -8676,6 +8676,32 @@ echo "== tools"; ls /usr/bin /usr/sbin /usr/local/bin /ugreen/bin 2>/dev/null | 
 echo "== services"; ls /etc/systemd/system /lib/systemd/system 2>/dev/null | grep -i -E "share|storage|smb|ugreen" | head -15
 echo "== sqlite3: $(command -v sqlite3)"' 2>&1 | head -80"""
 
+# the first look (Dec 27 08:37): the share is named in /etc/samba/smbshare.conf, /etc/ssh/sftp_share.conf and apparmor's
+# smbd-shares; no sqlite holds it; UGOS has its own postgres (ugreen-psql) and storage_serv. Second read-only look: the
+# entries themselves (section / path lines only) and which postgres table holds the shares, so the removal is UGOS's own.
+SHARE_PROBE2 = r"""IMG=$(docker inspect -f '{{.Config.Image}}' claude-home 2>/dev/null); [ -n "$IMG" ] || { echo "FAIL no image"; exit 0; }
+docker run --rm --privileged --pid=host --net=none --entrypoint= $IMG nsenter -t 1 -m -u -i -n sh -c '
+echo "== smbshare sections"; grep -n "^\[" /etc/samba/smbshare.conf | head -20
+echo "== its block"; awk "/^\[/{p=0} /^\[Surveillance\]/{p=1} p" /etc/samba/smbshare.conf | grep -v -i -E "pass|secret|key" | head -25
+echo "== sftp"; grep -n -i "surveil" /etc/ssh/sftp_share.conf | head -5
+echo "== apparmor"; grep -n -i "surveil" /etc/apparmor.d/samba/smbd-shares | head -5
+echo "== files written by"; ls -l --time-style=+%F_%T /etc/samba/smbshare.conf /etc/ssh/sftp_share.conf | cut -c1-140
+echo "== storage_serv"; ps -eo pid,args | grep -E "storage_serv|ugreen-psql|postgres -D" | grep -v grep | cut -c1-150 | head -6
+ls /run/ugreen* /var/run/ugreen* 2>/dev/null | head -10
+echo "== psql dbs"; P=$(command -v psql); for sock in /run/postgresql /var/run/postgresql /tmp; do ls $sock/.s.PGSQL.* 2>/dev/null; done | head -5
+for d in $(su postgres -s /bin/sh -c "PGOPTIONS=\"-c default_transaction_read_only=on\" $P -X -At -w -c \"select datname from pg_database where not datistemplate\"" 2>&1 | head -20); do
+  echo "db $d: $(su postgres -s /bin/sh -c "PGOPTIONS=\"-c default_transaction_read_only=on\" $P -X -At -w -d $d -c \"select table_schema||chr(46)||table_name from information_schema.columns where table_schema not in (chr(112)||chr(103)||chr(95)||chr(99)||chr(97)||chr(116)||chr(97)||chr(108)||chr(111)||chr(103), chr(105)||chr(110)||chr(102)||chr(111)||chr(114)||chr(109)||chr(97)||chr(116)||chr(105)||chr(111)||chr(110)||chr(95)||chr(115)||chr(99)||chr(104)||chr(101)||chr(109)||chr(97)) and (table_name ilike chr(37)||chr(115)||chr(104)||chr(97)||chr(114)||chr(101)||chr(37)) group by 1 limit 12\"" 2>&1 | tr "\n" " " | cut -c1-300)"
+done' 2>&1 | head -90"""
+
+def share_probe2_once():
+    time.sleep(300)
+    try: out = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", SHARE_PROBE2], capture_output=True,
+                              text=True, errors="replace", timeout=240).stdout
+    except Exception as e: out = f"FAIL {e}"
+    lines = [l for l in out.splitlines() if l.strip()]
+    for i in range(0, min(len(lines), 90), 5): diag("share-probe2: " + " | ".join(lines[i:i + 5])[:390])
+    _share_probe["out"] += "\n" + "\n".join("2: " + l for l in lines[:90])
+
 def share_probe_once():
     time.sleep(260)
     try: out = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", SHARE_PROBE], capture_output=True,
@@ -15478,6 +15504,7 @@ if __name__ == "__main__":
     threading.Thread(target=surv_clean_once, daemon=True).start()   # Dec 26: he said «امسحه» for the old folder
     threading.Thread(target=share_probe_once, daemon=True).start()   # Dec 26: how UGOS keeps the empty share (read-only)
     threading.Thread(target=share_probe_log, daemon=True).start()
+    threading.Thread(target=share_probe2_once, daemon=True).start()
     threading.Thread(target=surv_probe_once, daemon=True).start()   # Dec 25: the two recording folders, read-only, once
     # (people_probe_once: done Dec 22: Photos keeps its people in a Postgres only the NAS password opens; not run any more)
     threading.Thread(target=photos_probe_once, daemon=True).start()   # Dec 18: find the UGREEN Photos album path for the local screensaver (`house diag photos`)
