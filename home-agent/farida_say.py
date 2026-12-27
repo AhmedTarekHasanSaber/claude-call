@@ -210,6 +210,11 @@ def once(connect=None, now=None):
     return max(1, min(_st["tries"][k][1] for k in todo if k in _st["tries"]) - now)
 
 
+def hopeless(k):
+    """its sound won't come soon (no key, the day's share spent, or it already failed once: tried again only minutes later) -> True"""
+    return not _voice()[0] or _st["n"] >= DAY_MAX or k in _st["tries"]
+
+
 _kicks = []   # Dec 27: who else hears of a changed board (farida_board_tv: the TV's announcement)
 
 

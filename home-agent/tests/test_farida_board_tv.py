@@ -12,6 +12,7 @@ class FakeTv:
     def __call__(self, *a):
         self.calls.append(a)
         if a[0] == "appver": return self.ver
+        if a[0] == "status": return "on" if self.on else "off (not on the network)"
         if a[0] == "focus": return self.focus.pop(0) if len(self.focus) > 1 else self.focus[0]
         if a[0] == "board": return "board shown" if self.on else "TV off: not shown"
         return ""
@@ -20,7 +21,7 @@ class FakeTv:
 class BoardTv(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp(); B.PATH = os.path.join(self.d, "b.json"); B._mem["s"] = None
-        S.DIR = os.path.join(self.d, "say"); os.makedirs(S.DIR); S._st["have"] = None; S._st["conf"] = lambda: {"key": "", "voice": "Kore"}
+        S.DIR = os.path.join(self.d, "say"); os.makedirs(S.DIR); S._st["have"] = None; S._st["conf"] = lambda: {"key": "k", "voice": "Kore"}; S._st["tries"] = {}; S._st["n"] = 0
         T._st.update(seen=None, key="", till=0.0, show=None, sounds={}, n=0, last="")
         self.tv = FakeTv(); T.setup(tv=self.tv, base=lambda: "http://192.168.3.10:8973", diag=None)
         self.slept = []; self.clock = [1000.0]
@@ -86,6 +87,7 @@ class BoardTv(unittest.TestCase):
         def call(*a):
             tv.calls.append(a)
             if a[0] == "appver": return "25"
+            if a[0] == "status": return "on"
             if a[0] == "playing": return "com.plexapp.android" if not any(c == ("key", "KEYCODE_MEDIA_PAUSE") for c in tv.calls) else ""
             if a[0] == "focus":
                 if not any(c[0] == "board" for c in tv.calls): return "com.plexapp.android/.Player"
@@ -96,13 +98,42 @@ class BoardTv(unittest.TestCase):
         self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown")
         keys = [c[1] for c in tv.calls if c[0] == "key"]
         self.assertEqual(keys, ["KEYCODE_MEDIA_PAUSE", "KEYCODE_MEDIA_PLAY"])
-        i = [c[0] for c in tv.calls]; self.assertLess(i.index("key"), i.index("board"))   # paused before it shows
+        i = [c[0] for c in tv.calls]; self.assertEqual(i.index("key"), i.index("board") + 1)   # paused once it really shows (not before: a board that never came never stops a film)
+
+    def test_a_slow_answer_is_no_end_and_a_board_left_on_is_sent_away_before_play(self):
+        T.fresh(B.get()); B.add("star", "أ"); tv = self.tv
+        def call(*a):
+            tv.calls.append(a)
+            if a[0] == "appver": return "25"
+            if a[0] == "status": return "on"
+            if a[0] == "playing": return "com.plexapp.android" if not any(c == ("key", "KEYCODE_MEDIA_PAUSE") for c in tv.calls) else ""
+            if a[0] == "focus":
+                if not any(c[0] == "board" for c in tv.calls): return "com.plexapp.android/.Player"
+                if any(c == ("key", "KEYCODE_BACK") for c in tv.calls): return "com.plexapp.android/.Player"
+                return "" if len(tv.calls) % 2 else T.ME   # adb slow now and then, the board never leaving
+            if a[0] == "board": return "board shown"
+            return ""
+        T.setup(tv=call, base=lambda: "http://n", diag=None)
+        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown")
+        keys = [c[1] for c in tv.calls if c[0] == "key"]
+        self.assertEqual(keys, ["KEYCODE_MEDIA_PAUSE", "KEYCODE_BACK", "KEYCODE_MEDIA_PLAY"])
+
+    def test_a_sleeping_tv_is_not_asked_its_version_and_a_voice_that_wont_come_isnt_waited_for(self):
+        T.fresh(B.get()); B.add("star", "أ"); self.tv.on = False
+        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "the TV is off")
+        self.assertNotIn("appver", [c[0] for c in self.tv.calls])
+        self.tv.on = True; B.add("star", "ب"); v = S.view(B.get()); x = v["items"][-1]
+        S._st["tries"][S.key(x["t"], "Kore")] = (1, 0)   # it failed once: tried again only minutes later
+        self.slept.clear(); self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown")
+        self.assertNotIn(2, self.slept)
 
     def test_a_camera_clip_meanwhile_takes_the_film_over(self):
         with T._st["lock"]: T._st["under"] = {"focus": "com.plexapp.android/.Player", "playing": "com.plexapp.android"}
         self.assertEqual(T.under(T.ME, ""), ("com.plexapp.android/.Player", "com.plexapp.android"))
         self.assertIsNone(T._st["under"])   # (the board no longer resumes it: the clip does)
         self.assertEqual(T.under("com.netflix/.X", "com.netflix"), ("com.netflix/.X", "com.netflix"))
+        with T._st["lock"]: T._st["under"] = {"focus": "com.plexapp.android/.Player", "playing": "com.plexapp.android"}
+        self.assertEqual(T.under("com.plexapp.android/.Player", ""), ("com.plexapp.android/.Player", "com.plexapp.android"))   # (before the board shows: the film it paused is still handed over)
 
     def test_the_night_is_counted_when_it_shows(self):
         T.fresh(B.get()); B.add("star", "أ")

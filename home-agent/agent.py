@@ -3288,8 +3288,9 @@ def _tv_take(why):
     if TV_ORIGIN and time.time() - TV_ORIGIN.get("t", 0) < 1800:
         TV_ORIGIN["t"] = time.time(); TV_ORIGIN["by"] = why; TV_ORIGIN.pop("ev", None); return TV_ORIGIN, False
     was_on = tv("status").startswith("on")
-    before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
-    before, playing = farida_board_tv.under(before, playing)   # Dec 27: the stars board's announcement on it: the TV as it was under it
+    with farida_board_tv.GATE:   # Dec 27: the stars board's announcement never starts in the middle of this
+        before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
+        before, playing = farida_board_tv.under(before, playing)   # (it on the TV: the TV as it was under it, the film the clip's to resume)
     if playing: tv("key", "KEYCODE_MEDIA_PAUSE")   # a film on Plex etc. waits
     at0 = _film_pos(playing) if playing else None   # where the film stopped: checked again after it resumes
     m = re.search(r"(\d+)", tv("vol")) if was_on else None

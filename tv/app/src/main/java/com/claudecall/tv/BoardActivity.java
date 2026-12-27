@@ -40,7 +40,7 @@ import org.json.JSONObject;
  */
 public class BoardActivity extends Activity {
     static final String TAG = "ClaudeTV";
-    static final int GOLD = 0xFFFFC940, CORAL = 0xFFFF8A7A, MAX_MS = 60000;
+    static final int GOLD = 0xFFFFC940, CORAL = 0xFFFF8A7A;
     final Handler h = new Handler(Looper.getMainLooper());
     JSONObject v;
     String dir = "", line = "";
@@ -48,7 +48,7 @@ public class BoardActivity extends Activity {
     long popAt = 0, cardAt = 0;            // when the new ones popped, when the card came
     MediaPlayer mp, fx;
     BoardView view;
-    boolean done;
+    boolean done, keyDown;
     int gen = 0;                            // a new announcement while one shows starts it again (onNewIntent)
 
     @Override
@@ -70,7 +70,7 @@ public class BoardActivity extends Activity {
         h.removeCallbacksAndMessages(null); stopSound();
         line = ""; popAt = 0; cardAt = 0;
         dir = u.substring(0, u.length() - "v.json".length());
-        h.postDelayed(this::finish, MAX_MS);
+        h.postDelayed(this::finish, 15000);   // (till v.json says how many sentences: then 10 s + 25 s each, 85 s at most)
         new Thread(() -> {
             String js = ArriveActivity.fetchText(u);
             JSONObject o = null;
@@ -90,6 +90,8 @@ public class BoardActivity extends Activity {
     /** the tablet's order: the board, the new one pops with its cheer / «awww», 1.7 s, then each sentence, then back */
     void run() {
         JSONArray say = v.optJSONArray("say");
+        h.removeCallbacksAndMessages(null);
+        h.postDelayed(this::finish, 10000L + 25000L * Math.min(3, say == null ? 0 : say.length()));
         final boolean good = say != null && say.length() > 0 && "star".equals(say.optJSONObject(say.length() - 1).optString("k"));
         h.postDelayed(() -> {
             popAt = SystemClock.uptimeMillis(); tick();
@@ -108,10 +110,11 @@ public class BoardActivity extends Activity {
         long words = Math.max(4000, Math.min(14000, line.length() * 95L));   // her pace, ~.1 s a letter, when there is no voice
         String s = x.optString("s", "");
         if (quiet() || !s.matches("[0-9a-f]{16}")) { h.postDelayed(next, words); return; }
-        play(dir + s + ".ogg", next, words + 6000);
+        play(dir + s + ".ogg", next, Math.min(22000, words + 6000));   // (within the 25 s a sentence has)
     }
 
     void asset(String name) {
+        if (done) return;
         try {
             AssetFileDescriptor fd = getAssets().openFd(name);
             if (fx != null) { try { fx.release(); } catch (Exception ignored) {} }
@@ -126,6 +129,7 @@ public class BoardActivity extends Activity {
 
     /** her sentence; `then` when it ends, or after `most` ms whatever happens (a voice that never comes never holds the TV) */
     void play(String url, final Runnable then, long most) {
+        if (done) return;
         final boolean[] went = {false};
         final Runnable once = () -> { if (!went[0]) { went[0] = true; then.run(); } };
         h.postDelayed(once, most);
@@ -153,13 +157,25 @@ public class BoardActivity extends Activity {
     }
 
     @Override
-    public boolean dispatchKeyEvent(KeyEvent e) {   // any key: back to what he watched at once
-        if (e.getAction() == KeyEvent.ACTION_UP) finish();
+    public boolean dispatchKeyEvent(KeyEvent e) {   // any key: back to what he watched at once (a key pressed before it came is not one)
+        if (e.getAction() == KeyEvent.ACTION_DOWN) keyDown = true;
+        else if (e.getAction() == KeyEvent.ACTION_UP && keyDown) finish();
         return true;
     }
 
     @Override
+    public void finish() {   // quiet at once: no sentence starts after it, whenever onDestroy comes
+        done = true;
+        h.removeCallbacksAndMessages(null);
+        stopSound();
+        super.finish();
+    }
+
+    @Override
     protected void onStop() { super.onStop(); if (!isChangingConfigurations()) finish(); }   // something else covers the screen: the announcement is over
+
+    @Override
+    protected void onPause() { super.onPause(); stopSound(); }   // (its sound never over what comes next)
 
     @Override
     protected void onDestroy() {
