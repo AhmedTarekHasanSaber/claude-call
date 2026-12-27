@@ -45,6 +45,10 @@
         <activity android:name=".ArriveActivity" android:exported="true" android:launchMode="singleTask"
             android:taskAffinity="com.claudecall.tv.arrive" android:excludeFromRecents="true" android:noHistory="true"
             android:screenOrientation="landscape" />
+        <!-- the stars board's announcement (Dec 27, the board thread for him): a new star / X like the tablet's, then back (farida_board_tv.py) -->
+        <activity android:name=".BoardActivity" android:exported="true" android:launchMode="singleTask"
+            android:taskAffinity="com.claudecall.tv.board" android:excludeFromRecents="true" android:noHistory="true"
+            android:screenOrientation="landscape" />
         <activity android:name=".PhotoActivity" android:exported="true" android:launchMode="singleTask"
             android:taskAffinity="com.claudecall.tv.photos" android:screenOrientation="landscape"
             android:theme="@android:style/Theme.NoTitleBar.Fullscreen"

@@ -22,6 +22,7 @@ import farida_bday   # Dec 26: the birthdays of the people she knows: who is how
 import farida_faces_lab   # Dec 26: how near a stranger comes to the people she knows, in numbers (farida-tablet)
 import farida_board   # Dec 24: a child's stars board on her tablet; only his phone changes it (farida-naughty-board)
 import farida_say   # Dec 24: the board's sentences in her own voice, ready before a star is touched (farida-tablet, build 100)
+import farida_board_tv   # Dec 27: a new star / X on the TV too, like the tablet (farida-naughty-board)
 import farida_lab   # Dec 25: the turns she heard, in numbers: what the voices' limits rest on in HIS house (farida-tablet)
 import farida_meet   # Dec 23: meeting mode: what was said is written down in the house, and its summary (farida-tablet)
 import live_bench   # Dec 22: her voice's models / setups measured on Google's side with made-up sentences (farida-tablet)
@@ -1000,6 +1001,7 @@ def serve_clips(outside=False):
                 if p.startswith("/farida/"):   # «فريدة» on the tablet: her clock's weather, her cameras, her updates
                     return self._farida(p)
                 if p.startswith("/arrive/"): st, b, ct = _tv_arrive_get(p); return self._send(st, b, ct)   # Dec 27: his arrival's map for the TV
+                if p.startswith("/boardtv/"): st, b, ct = farida_board_tv.serve(p); return self._send(st, b, ct)   # Dec 27: a new star on the TV (its key, 5 min)
                 if p == "/board/v.json":   # Dec 25: the stars board for another phone's app (his wife's), its own key, never the house's secret (farida_board.py)
                     return self._send(*_board_get(self.client_address[0], self.headers.get("X-Board-Key", ""), self.headers.get("X-Board-V", "")))
                 if p in ("/f", "/f/", "/farida.apk"):   # her app for a browser on the tablet (the first install without a cable)
@@ -3287,6 +3289,7 @@ def _tv_take(why):
         TV_ORIGIN["t"] = time.time(); TV_ORIGIN["by"] = why; TV_ORIGIN.pop("ev", None); return TV_ORIGIN, False
     was_on = tv("status").startswith("on")
     before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
+    before, playing = farida_board_tv.under(before, playing)   # Dec 27: the stars board's announcement on it: the TV as it was under it
     if playing: tv("key", "KEYCODE_MEDIA_PAUSE")   # a film on Plex etc. waits
     at0 = _film_pos(playing) if playing else None   # where the film stopped: checked again after it resumes
     m = re.search(r"(\d+)", tv("vol")) if was_on else None
@@ -15649,6 +15652,7 @@ if __name__ == "__main__":
     threading.Thread(target=ears_loop, daemon=True).start()
     threading.Thread(target=farida_meet.loop, daemon=True).start()   # build 85: the meetings' pieces to words, their summaries
     farida_say.setup(conf=_farida_conf, heard=_say_heard, diag=diag, busy=lambda: bool(farida_meet.holds())); threading.Thread(target=farida_say.loop, daemon=True).start()   # build 100: the stars board's sentences in her voice
+    farida_board_tv.setup(tv=tv, base=_clips_url, diag=diag, busy=lambda: bool(TV_ORIGIN)); farida_say.on_kick(farida_board_tv.kick); threading.Thread(target=farida_board_tv.loop, daemon=True, name="board-tv").start()   # Dec 27: and on the TV
     threading.Thread(target=album_loop, daemon=True).start()   # Dec 22: faces from his album, at night
     threading.Thread(target=eyes_loop, daemon=True).start()   # Dec 22: the cameras' own person detector (watching only)   # Dec 20: her name heard on the NAS (faster-whisper), no tokens
     threading.Thread(target=gemini_models_loop, daemon=True).start()   # build 23: her Gemini models from Google's list, once a day
