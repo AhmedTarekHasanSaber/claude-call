@@ -12,7 +12,7 @@ from datetime import datetime
 import farida_board, farida_say
 
 NEED = 25            # Farida TV's first build with BoardActivity
-MORE_S = 5           # seconds: a second star put right after the first rides along
+MORE_S = 2           # seconds: a second star put right after the first rides along (was 5: he said Dec 27 «التلفزيون بيتاخر اوي … التابلت بيعرضها اسرع منه بكتير»)
 VOICE_S = 45         # seconds at most for her sentence to be made (it takes ~10-20)
 BUSY_S = 180         # seconds at most behind a camera clip / the live cameras
 KEEP_S = 300         # what the TV fetches is there 5 minutes
@@ -23,7 +23,7 @@ ON_S = 150           # seconds at most it stays on (the TV ends it 2 s after her
 GATE = threading.Lock()   # the board's start and a camera clip's start never cross (agent _tv_take holds it too)
 ME = "BoardActivity"   # (the TV writes it «com.claudecall.tv/com.claudecall.tv.BoardActivity»: the full «…tv/.BoardActivity» never matched, and a TV it woke was put back to sleep mid-sentence)
 _st = {"lock": threading.Lock(), "wake": threading.Event(), "seen": None, "tv": None, "base": None, "diag": None, "busy": None,
-       "key": "", "till": 0.0, "show": None, "sounds": {}, "n": 0, "last": "", "under": None, "handed": None, "ended": "", "ended_ok": False}
+       "key": "", "till": 0.0, "show": None, "sounds": {}, "n": 0, "last": "", "under": None, "handed": None, "ended": "", "ended_ok": False, "ver": (0, 0.0)}
 
 
 def setup(tv=None, base=None, diag=None, busy=None):
@@ -74,33 +74,48 @@ def _voiced(v, ids):
 
 
 def _ver():
-    try: return int(re.sub(r"\D", "", str(_st["tv"]("appver", "com.claudecall.tv")).split("\n")[-1]) or 0)
-    except (ValueError, IndexError, TypeError): return 0
+    """Farida TV's build on the TV; a good answer is kept an hour (one adb call less each time)"""
+    v, t = _st["ver"]
+    if v >= NEED and time.time() - t < 3600: return v
+    try: v = int(re.sub(r"\D", "", str(_st["tv"]("appver", "com.claudecall.tv")).split("\n")[-1]) or 0)
+    except (ValueError, IndexError, TypeError): v = 0
+    _st["ver"] = (v, time.time()); return v
 
 
 def once(sleep=time.sleep, now=time.time):
     """one look after a kick -> what happened (for -diag, counts only)"""
     if not fresh(farida_board.get(), learn=False):
         fresh(farida_board.get()); return ""   # (a delete / an edit: only learnt)
+    tv, pre = _st["tv"], None
+    if tv:   # the TV is woken NOW, while her sentence is being made (both take seconds: side by side, not one after the other)
+        was = str(tv("status") or "").startswith("on"); w = {}
+        th = None if was else threading.Thread(target=lambda: w.update(r=str(_wake(tv) or "")), daemon=True)
+        if th: th.start()
+        pre = (was, th, w)
     sleep(MORE_S)                               # a second one put right after rides along
     new = fresh(farida_board.get())
-    if not new: return ""                       # (deleted again at once)
+    if not new:                                 # (deleted again at once)
+        if pre and pre[1]: pre[1].join(110); "TV is on" in pre[2].get("r", "") and tv("off")
+        return ""
     ids = {x["id"] for x in new}
     t0 = now(); vv = farida_say.view(farida_board.get())
     while not _voiced(vv, ids) and now() - t0 < VOICE_S:
         sleep(2); vv = farida_say.view(farida_board.get())
     new = [x for x in vv["items"] if x["id"] in ids]
-    if not new: return ""
-    return put(show(vv, new, now()), sleep=sleep, now=now)
+    if pre and pre[1]: pre[1].join(110)
+    if not new:
+        if pre and pre[1] and "TV is on" in pre[2].get("r", ""): tv("off")   # (deleted meanwhile: the TV back to sleep)
+        return ""
+    return put(show(vv, new, now()), sleep=sleep, now=now, pre=pre and (pre[0], pre[2].get("r", "")))
 
 
-def put(s, sleep=time.sleep, now=time.time):
-    """hand one announcement to the TV -> shown / the TV is off / …"""
+def put(s, sleep=time.sleep, now=time.time, pre=None):
+    """hand one announcement to the TV -> shown / the TV is off / …; pre = (was it on, the wake's answer) when once() woke it already"""
     tv = _st["tv"]
     if not tv: return "no tv"
-    was_on = str(tv("status") or "").startswith("on")
+    was_on = pre[0] if pre else str(tv("status") or "").startswith("on")
     if not was_on:   # he wants it on the TV whatever: woken now, back to sleep after
-        w = str(_wake(tv) or "")
+        w = pre[1] if pre else str(_wake(tv) or "")
         if "TV is on" not in w: r = "the TV wouldn't wake"; _st["last"] = r; return r
     if _ver() < NEED:
         if not was_on: tv("off")

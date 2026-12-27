@@ -24,7 +24,7 @@ class BoardTv(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp(); B.PATH = os.path.join(self.d, "b.json"); B._mem["s"] = None
         S.DIR = os.path.join(self.d, "say"); os.makedirs(S.DIR); S._st["have"] = None; S._st["conf"] = lambda: {"key": "k", "voice": "Kore"}; S._st["tries"] = {}; S._st["n"] = 0
-        T._st.update(seen=None, key="", till=0.0, show=None, sounds={}, n=0, last="", under=None, handed=None, ended="", ended_ok=False)
+        T._st.update(seen=None, key="", till=0.0, show=None, sounds={}, n=0, last="", under=None, handed=None, ended="", ended_ok=False, ver=(0, 0.0))
         self.tv = FakeTv(); T.setup(tv=self.tv, base=lambda: "http://192.168.3.10:8973", diag=None)
         self.slept = []; self.clock = [1000.0]
 
@@ -77,7 +77,7 @@ class BoardTv(unittest.TestCase):
         B.add("star", "ب"); self.tv.on = False; self.tv.calls.clear()   # off: woken for it, put back after (Dec 27 «لو التلفزيون مطفي يشتغل»)
         self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown")
         i = [c[0] for c in self.tv.calls]; self.assertLess(i.index("on"), i.index("board")); self.assertEqual(i[-1], "off"); self.assertFalse(self.tv.on)
-        B.add("star", "ج"); self.tv.on = True; self.tv.ver = "24"
+        B.add("star", "ج"); self.tv.on = True; self.tv.ver = "24"; T._st["ver"] = (0, 0.0)   # (a new install: the kept build asked again)
         self.assertIn("older", T.once(sleep=self.sleep, now=self.now))
         B.add("star", "د"); self.tv.ver = "25"; self.tv.focus = ["com.claudecall.tv/.LiveActivity"]
         self.assertEqual(T.once(sleep=self.sleep, now=self.now), "a camera clip held the TV")
@@ -128,7 +128,7 @@ class BoardTv(unittest.TestCase):
         self.tv.on = True; B.add("star", "ب"); v = S.view(B.get()); x = v["items"][-1]
         S._st["tries"][S.key(x["t"], "Kore")] = (1, 0)   # it failed once: tried again only minutes later
         self.slept.clear(); self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown")
-        self.assertNotIn(2, self.slept)
+        self.assertEqual(self.slept.count(2), 1)   # (only the MORE_S look: no wait for a voice that won't come)
 
     def test_a_camera_clip_meanwhile_takes_the_film_over(self):
         with T._st["lock"]: T._st["under"] = {"focus": "com.plexapp.android/.Player", "playing": "com.plexapp.android"}
@@ -200,6 +200,18 @@ class BoardTv(unittest.TestCase):
             return real(*a, **kw)
         T.setup(tv=call, base=lambda: "http://n", diag=None)
         self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown"); self.assertEqual(n["f"], 6)
+
+    def test_the_tv_wakes_while_her_sentence_is_made(self):   # Dec 27 «التلفزيون بيتاخر اوي … التابلت بيعرضها اسرع منه بكتير»
+        T.fresh(B.get()); B.add("star", "أ"); self.tv.on = False; order = []; real = self.tv.__call__
+        def call(*a, **kw):
+            if a[0] in ("on", "board"): order.append(a[0])
+            return real(*a, **kw)
+        T.setup(tv=call, base=lambda: "http://n", diag=None)
+        def sl(x): order.append("sleep"); self.sleep(x)
+        self.assertEqual(T.once(sleep=sl, now=self.now), "shown")
+        self.assertEqual(order[0], "on")   # woken before any wait (the 2 s look, her voice), not after them
+        self.assertEqual(sum(1 for c in self.tv.calls if c[0] == "on"), 1)
+        self.assertEqual(T.MORE_S, 2)
 
     def test_a_delete_is_only_learnt(self):
         v = B.add("star", "أ"); T.fresh(B.get()); B.delete(v["items"][0]["id"])
