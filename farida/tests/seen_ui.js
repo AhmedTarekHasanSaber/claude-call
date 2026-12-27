@@ -45,6 +45,9 @@ function makeNas(jpg) {
       if (nas.knows) { o.live = nas.live; if (mx) o.mix = Object.assign({ id: mx, is: 'soon', till: 0 }, nas.mix[mx] || {}); }
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
     }
+    if (q === 'farida/stills.json' && nas.cams) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ cams: nas.cams, every: 3 }) });
+    const lv = /^farida\/still\/(\w+)\.jpg$/.exec(q);
+    if (lv && nas.cams) { nas.now = (nas.now || []).concat(lv[1]); return route.fulfill({ status: 200, contentType: 'image/jpeg', body: jpg[nas.now.length % jpg.length] }); }
     const m = /^farida\/event\/([0-9a-f]{12})\.jpg$/.exec(q);
     if (m) {
       nas.jpgAsked.push(m[1]);
@@ -203,6 +206,26 @@ const diag = (page) => page.evaluate(() => ({ perr: window.__perr.slice(), plug:
     check(errs.length === 0 && d.perr.length === 0 && d.plug.length === 0 && d.ring.length === 0, 'A: no errors (a missing still is no page error): ' + JSON.stringify([errs, d]).slice(0, 800));
     void e2; void e4;
     await ctx.close();
+  }
+
+  // ===== A2. build 140 (Dec 27 «بيطلع كاميرتين ٢ بس مش ٤»): two cameras saw somebody → all four on the screen, the other two as they are now
+  {
+    const nas = makeNas(jpg); nas.cams = [{ n: 'Cam2', l: 'السلم' }, { n: 'Cam3', l: 'الباب' }, { n: 'Car1', l: 'العربية' }, { n: 'Car2', l: 'الجراج' }];
+    const { ctx, page, errs } = await open(b, nas, 'away');
+    nas.add('السلم', 300); nas.add('السلم', 30); nas.add('الباب', 22, { cam: 'Cam3' }); nas.add('السلم', 45);
+    await page.evaluate(() => FaridaPlug.emit('seen', { who: 'owner', pid: 'o1' })); await page.evaluate(() => FaridaSeen.poll());
+    check(await until(page, () => FaridaUI.mode === 'seen', 8000), 'A2: his face: the screen'); await page.waitForTimeout(2000);
+    let v = await view(page), box = v.tiles.map((t) => t.box.map(Math.round));
+    check(v.tiles.map((t) => t.label).join() === 'الباب,السلم,العربية,الجراج' && v.tiles.every((t) => t.pic), 'A2: four cameras, each with its picture: ' + JSON.stringify(v.tiles));
+    check(v.tiles.slice(2).every((t) => t.time === 'دلوقتي') && v.tiles.slice(0, 2).every((t) => /^[٠-٩]+:/.test(t.time)) && v.more === '+٢', 'A2: that moment for the two, «now» for the others: ' + JSON.stringify([v.tiles, v.more]));
+    check(box[0][1] === box[1][1] && box[2][1] === box[3][1] && box[2][1] > box[0][1] + 200 && box[0][0] === box[2][0] && box[1][0] === box[3][0], 'A2: 2x2: ' + JSON.stringify(box));
+    await page.screenshot({ path: path.join(SHOT, 'seen_four.png') });
+    const n0 = nas.now.length; await page.waitForTimeout(3600); check(nas.now.length > n0 && nas.now.length <= n0 + 4 && await page.evaluate(() => document.querySelectorAll('#screen-seen .snimg').length === 4), 'A2: a new picture every few seconds, one in a tile: ' + [n0, nas.now.length]);
+    await page.evaluate(() => FaridaPlug.hideScreen()); await page.waitForTimeout(3500); const n1 = nas.now.length; await page.waitForTimeout(3500); check(nas.now.length === n1, 'A2: gone with the screen: ' + [n1, nas.now.length]);
+    await page.evaluate(() => { const c0 = FaridaPlug.clock, k = 120000; FaridaPlug.clock = () => new Date(c0().getTime() + k); }); nas.add('الباب', 5, { cam: 'Cam3' }); await page.evaluate(() => FaridaSeen.poll());
+    await until(page, () => !!document.querySelector('.plugcard.on'), 3000); await page.evaluate(() => document.querySelector('.plugcard.on').click()); await until(page, () => FaridaUI.mode === 'seen', 6000); await page.waitForTimeout(1500);
+    v = await view(page); check(v.tiles.length === 1 && nas.now.length === n1, 'A2: a tap without his face: the event alone, no live camera: ' + JSON.stringify([v.tiles.length, n1, nas.now.length]));
+    check(errs.length === 0, 'A2: no errors: ' + errs.slice(0, 3)); await ctx.close();
   }
 
   // ===== B. at home: the video; nothing played → the still; her heartbeat, her tool

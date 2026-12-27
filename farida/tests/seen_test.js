@@ -681,10 +681,10 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
   {
     const pg = page(), { P, S, nas } = pg;
     await pg.poll();
-    const l1 = nas.add("السطح", 300), l2 = nas.add("الجنينة", 100), l3 = nas.add("البوابة", 60), l4 = nas.add("الجراج", 40),
+    const l1 = nas.add("السطح", 300), l2 = nas.add("الجنينة", 100), l3 = nas.add("المدخل", 60), l4 = nas.add("الجراج", 40),   // (build 140: one tile a camera, so four of them)
       l5 = nas.add("البوابة", 20), l6 = nas.add("الجنينة", 10);
     await pg.poll();
-    eq(pg.labels(), ["الجنينة", "البوابة", "الجراج", "البوابة"], "the newest and the 3 within 90 s of it, newest first");
+    eq(pg.labels(), ["الجنينة", "البوابة", "الجراج", "المدخل"], "the newest and the 3 within 90 s of it, newest first");
     eq(pg.more(), "+٢", "«+٢»: the older ones counted");
     ok(pg.screen().querySelector(".sngrid").className === "sngrid n4", "a 2x2 grid");
     const pos = pg.tiles().map((t) => [t.style.right, t.style.top]);

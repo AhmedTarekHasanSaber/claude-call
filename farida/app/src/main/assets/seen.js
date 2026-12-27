@@ -18,6 +18,9 @@
 //    itself for 3 min after;
 //  - not seen live (a talk, a drawing…): the event on ONE split screen, every camera on one clock, the very file
 //    the TV gets ("mix", made by the NAS in about a minute); the clips one by one only when it can't be had.
+// Build 140 (Dec 27, he said «التابلت لما بيطلعلي الكاميرات شافت حد بيطلع كاميرتين ٢ بس مش ٤»): the still screen shows EVERY
+// camera too: the ones that saw somebody with that moment's picture, the others as they are now («دلوقتي», a new picture
+// every few seconds), only with his face / at home (houseOk): a tap without his face opens the event's own pictures alone.
 // It waits while she is paused, talking, on another screen, busy (a drawing, the lamp, a photo, a timer's card, an
 // animation, a moment, the morning card, the gift) and, but for the live cameras, in prayer's calm minutes; asleep at night she stays asleep and it
 // waits; by day she is woken for it (and put back to sleep after, when it was us who woke her), in a dark room too, like the TV: only a still or a
@@ -1030,18 +1033,49 @@
     if (!el || !d) return 0;
     clearTiles();
     var tok = fillSeq;
-    n = g ? Math.min(g.items.length, CFG.groupMax) : 0;
+    var every = !!g && houseOk(), list = !g ? [] : every ? oneEach(g.items) : g.items, more = g ? g.rest.length + g.items.length - list.length : 0;
+    n = Math.min(list.length, CFG.groupMax);
     gridEl.className = "sngrid n" + n;
-    moreEl.textContent = g && g.rest.length ? "+" + dg(g.rest.length) : "";
+    moreEl.textContent = more ? "+" + dg(more) : "";
     emptyEl.textContent = NONE;
     emptyEl.style.display = n ? "none" : "";
-    for (i = 0; i < n; i++) tile(d, g.items[i], i, n, tok);
+    for (i = 0; i < n; i++) tile(d, list[i], i, n, tok);
+    if (every && n && n < CFG.groupMax) others(d, list, n, tok);
     el.classList.remove("go");
     void el.offsetWidth;
     el.classList.add("go");
     return n;
   }
-  function tile(d, it, i, n, tok) {
+  /** one tile a camera: its newest event (the older ones are counted in «+N») */
+  function oneEach(l) {
+    var had = {}, out = [], i, k;
+    for (i = 0; i < l.length; i++) { k = l[i].cam + "|" + l[i].label; if (!had[k]) { had[k] = 1; out.push(l[i]); } }
+    return out;
+  }
+  /** the cameras that saw nobody, beside them, as they are now: all the house on one screen, like the TV */
+  function others(d, list, n, tok) {
+    fetchJson("nas/farida/stills.json", CFG.fetchMs).then(function (b) {
+      if (tok !== fillSeq || !b || !isArr(b.cams)) return;
+      var had = {}, add = [], i, c;
+      for (i = 0; i < list.length; i++) had[list[i].cam] = 1;
+      for (i = 0; i < b.cams.length && n + add.length < CFG.groupMax; i++) {
+        c = b.cams[i] || {};
+        if (/^[A-Za-z0-9_-]{1,40}$/.test(str(c.n)) && !had[c.n]) { had[c.n] = 1; add.push({ cam: c.n, label: clean(c.l, 40), now: true }); }
+      }
+      if (!add.length) return;
+      var all4 = n + add.length, kids = gridEl.children;
+      gridEl.className = "sngrid n" + all4;
+      for (i = 0; i < kids.length; i++) place(kids[i], i, all4);
+      for (i = 0; i < add.length; i++) tile(d, add[i], n + i, all4, tok, Math.max(3000, (num(b.every) || 4) * 1000));
+      void el.offsetWidth;
+    }, function () { /* the house didn't answer: the event's own pictures stay */ }).then(null, function (e) { report(e, "seen others"); });
+  }
+  function live1(it, ph, t, tok, everyMs) {
+    if (tok !== fillSeq) return;
+    if (!paused && !docHidden()) still(it, ph, t, tok);
+    setTimeout(function () { live1(it, ph, t, tok, everyMs); }, everyMs);
+  }
+  function tile(d, it, i, n, tok, everyMs) {
     var t = d.createElement("div"), ph = d.createElement("div"), cap = d.createElement("div"), ic = d.createElement("i");
     var l = d.createElement("span"), w = d.createElement("span");
     t.className = "sntile";
@@ -1054,19 +1088,20 @@
     l.className = "snl";
     l.textContent = nameOf(it);
     w.className = "snw";
-    w.textContent = hm(localAt(it));
+    w.textContent = it.now ? "دلوقتي" : hm(localAt(it));
     cap.appendChild(ic);
     cap.appendChild(l);
     cap.appendChild(w);
     t.appendChild(ph);
     t.appendChild(cap);
     gridEl.appendChild(t);
-    if (it.jpg) still(it, ph, t, tok);
+    if (it.now) live1(it, ph, t, tok, everyMs);
+    else if (it.jpg) still(it, ph, t, tok);
   }
   /** its still: fetch → a blob → an object URL, decoded off the page (a picture that can't load never reaches it, so it is
    *  never a page error); none = the tile keeps its place and time */
   function still(it, ph, t, tok) {
-    fetchBlob("nas/farida/event/" + it.id + ".jpg", CFG.jpgMs).then(function (b) {
+    fetchBlob(it.now ? "nas/farida/still/" + it.cam + ".jpg?t=" + Date.now() : "nas/farida/event/" + it.id + ".jpg", CFG.jpgMs).then(function (b) {
       var U = W.URL || W.webkitURL;
       if (tok !== fillSeq || !U || typeof U.createObjectURL !== "function" || typeof W.Image !== "function") return;
       var url = U.createObjectURL(b), im = new W.Image();
@@ -1076,6 +1111,7 @@
           if (tok !== fillSeq) return;
           im.className = "snimg";
           im.setAttribute("alt", "");
+          while (ph.firstChild) { im.style.animation = im.style.webkitAnimation = "none"; drop(ph.firstChild.src); ph.removeChild(ph.firstChild); }   // (the picture before it)
           ph.appendChild(im);
           t.classList.add("pic");
         } catch (e) { report(e, "seen still"); }
@@ -1084,6 +1120,7 @@
       im.src = url;
     }, function () { /* gone (404), no still (503), no network: the place and time stay */ }).then(null, function (e) { report(e, "seen still"); });
   }
+  function drop(url) { var i = urls.indexOf(url); if (i < 0) return; urls.splice(i, 1); try { (W.URL || W.webkitURL).revokeObjectURL(url); } catch (e) { /* gone */ } }
   function faceOn() {
     var F = face();
     if (!F) return;

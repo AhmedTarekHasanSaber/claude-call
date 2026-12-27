@@ -2987,7 +2987,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     · What he saw live isn't shown again after it. Not seen live (a talk, a drawing) → the event on ONE split screen, every camera on one clock: the very file the
       TV gets (`&mix=<id>` → `/farida/event/<id>-all.mp4`, home Wi-Fi only), made while she talks; the clips one by one only when it can't be had.
     · Her clock or weather up: the cameras come over it. It waits for a talk, a drawing, a game, a timer's card. Asleep at night: she stays asleep (as before); asleep by
-      day, in a dark room too since 24.52: they come up over her sleep and she isn't woken. Away from home: stills only, with his face, as before.
+      day, in a dark room too since 24.52: they come up over her sleep and she isn't woken. Away from home: stills only, with his face; since build 140 (he said Dec 27
+      «التابلت لما بيطلعلي الكاميرات شافت حد بيطلع كاميرتين ٢ بس مش ٤») all FOUR cameras are on that screen: the ones that saw somebody with that moment's picture, the others as they are
+      now («دلوقتي», every 4 s), one tile a camera; a tap on the card without his face still opens the event's own pictures alone (`seen_ui.js` A2).
     · She is asked for «آخر حد» while an event is on: the live cameras; after it: the split screen. Heartbeat `sn`: g got, l live, m split screens, v clips, s stills, c cards, f failed.
     · In the same build: after a hello of hers that nobody answered she says nothing more (his morning line used to follow it: «صباح الخير» twice);
       what waits for his call keeps waiting. Test: `faces_ui.js` 3.
