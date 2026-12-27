@@ -1,7 +1,13 @@
 {
   "permissions": {
     "allow": [
-      "Workflow"
+      "Workflow",
+      "mcp__Claude_Call__house",
+      "mcp__Claude_Call__get_answer",
+      "mcp__claude-code-remote__send_message",
+      "mcp__claude-code-remote__list_sessions",
+      "mcp__claude-code-remote__get_session",
+      "mcp__claude-code-remote__list_events"
     ]
   }
 }
