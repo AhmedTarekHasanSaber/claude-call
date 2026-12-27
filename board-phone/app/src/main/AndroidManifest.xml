@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- the NAS answers plain HTTP on the home Wi-Fi / Tailscale (its own LAN door, as the tablet's) -->
     <application
-        android:label="لوحة النجوم"
+        android:label="فريدة"
         android:icon="@drawable/ic_board"
         android:roundIcon="@drawable/ic_board"
         android:usesCleartextTraffic="true"
@@ -17,11 +17,21 @@
             android:exported="true"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
             android:windowSoftInputMode="adjustResize">
+        </activity>
+        <!-- the launcher entry under a NEW component name (build 4, Dec 27): MIUI kept the old icon and name of
+             .MainActivity after the update; a new component makes its launcher draw Farida's icon and name afresh -->
+        <activity-alias
+            android:name=".Farida"
+            android:targetActivity=".MainActivity"
+            android:label="فريدة"
+            android:icon="@drawable/ic_board"
+            android:roundIcon="@drawable/ic_board"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
         <receiver android:name=".Installed" android:exported="false" />
     </application>
 </manifest>
