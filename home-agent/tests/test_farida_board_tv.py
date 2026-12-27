@@ -7,10 +7,12 @@ from datetime import datetime
 
 class FakeTv:
     def __init__(self, ver="25", focus="com.google.android.youtube.tv/.Main", on=True):
-        self.ver, self.focus, self.on, self.calls = ver, [focus], on, []
+        self.ver, self.focus, self.on, self.calls, self.wakes = ver, [focus], on, [], True
 
-    def __call__(self, *a):
+    def __call__(self, *a, **kw):
         self.calls.append(a)
+        if a[0] == "on": self.on = self.wakes; return "TV is on" if self.on else "TV still asleep"
+        if a[0] == "off": self.on = False; return "TV is off (sleep)"
         if a[0] == "appver": return self.ver
         if a[0] == "status": return "on" if self.on else "off (not on the network)"
         if a[0] == "focus": return self.focus.pop(0) if len(self.focus) > 1 else self.focus[0]
@@ -72,8 +74,9 @@ class BoardTv(unittest.TestCase):
         T.fresh(B.get()); B.add("star", "أ")
         self.tv.focus = ["com.claudecall.tv/.ClipsActivity", "com.claudecall.tv/.ClipsActivity", "com.google.android.tvlauncher/.Main"]
         self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown"); self.assertIn(15, self.slept)
-        B.add("star", "ب"); self.tv.on = False
-        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "the TV is off")
+        B.add("star", "ب"); self.tv.on = False; self.tv.calls.clear()   # off: woken for it, put back after (Dec 27 «لو التلفزيون مطفي يشتغل»)
+        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown")
+        i = [c[0] for c in self.tv.calls]; self.assertLess(i.index("on"), i.index("board")); self.assertEqual(i[-1], "off"); self.assertFalse(self.tv.on)
         B.add("star", "ج"); self.tv.on = True; self.tv.ver = "24"
         self.assertIn("older", T.once(sleep=self.sleep, now=self.now))
         B.add("star", "د"); self.tv.ver = "25"; self.tv.focus = ["com.claudecall.tv/.LiveActivity"]
@@ -119,9 +122,9 @@ class BoardTv(unittest.TestCase):
         self.assertEqual(keys, ["KEYCODE_MEDIA_PAUSE", "KEYCODE_BACK", "KEYCODE_MEDIA_PLAY"])
 
     def test_a_sleeping_tv_is_not_asked_its_version_and_a_voice_that_wont_come_isnt_waited_for(self):
-        T.fresh(B.get()); B.add("star", "أ"); self.tv.on = False
-        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "the TV is off")
-        self.assertNotIn("appver", [c[0] for c in self.tv.calls])
+        T.fresh(B.get()); B.add("star", "أ"); self.tv.on = False; self.tv.wakes = False
+        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "the TV wouldn't wake")
+        self.assertNotIn("appver", [c[0] for c in self.tv.calls]); self.tv.wakes = True
         self.tv.on = True; B.add("star", "ب"); v = S.view(B.get()); x = v["items"][-1]
         S._st["tries"][S.key(x["t"], "Kore")] = (1, 0)   # it failed once: tried again only minutes later
         self.slept.clear(); self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown")
@@ -135,10 +138,10 @@ class BoardTv(unittest.TestCase):
         with T._st["lock"]: T._st["under"] = {"focus": "com.plexapp.android/.Player", "playing": "com.plexapp.android"}
         self.assertEqual(T.under("com.plexapp.android/.Player", ""), ("com.plexapp.android/.Player", "com.plexapp.android"))   # (before the board shows: the film it paused is still handed over)
 
-    def test_the_night_is_counted_when_it_shows(self):
+    def test_no_quiet_hours_on_the_tv(self):   # Dec 27 «متعملش وقت من ١١ ل ٦ ميشتغلش فيه»
         T.fresh(B.get()); B.add("star", "أ")
         T.night = (lambda f: (lambda now=None: True))(T.night)
-        try: T.once(sleep=self.sleep, now=self.now); self.assertTrue(T._st["show"]["quiet"])
+        try: T.once(sleep=self.sleep, now=self.now); self.assertFalse(T._st["show"]["quiet"])
         finally: import importlib; importlib.reload(T)
 
     def test_a_delete_is_only_learnt(self):

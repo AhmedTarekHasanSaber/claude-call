@@ -196,7 +196,7 @@ case "$cmd" in
     awake || { echo "TV off: not shown"; exit 0; }
     a shell am start -n com.claudecall.tv/.ArriveActivity --ed lat "$1" --ed lon "$2" --es say64 "$3" \
       --es tiles "'${4:-}'" --es pic "'${5:-}'" --es audio "'${6:-}'" --ei secs 20 >/dev/null 2>&1 && echo "arrive shown" ;;
-  board) connect || exit 1   # tv board <url of v.json>: a new star / X on the stars board (farida_board_tv.py), only while the TV is on (never wakes it)
+  board) connect || exit 1   # tv board <url of v.json>: a new star / X on the stars board (farida_board_tv.py); the NAS wakes a TV that is off first (`tv on`) and puts it back after
     awake || { echo "TV off: not shown"; exit 0; }
     a shell am start -n com.claudecall.tv/.BoardActivity --es v "'$1'" >/dev/null 2>&1 && echo "board shown" ;;
   appver) connect || exit 1   # the installed versionCode of a package (empty = not installed)

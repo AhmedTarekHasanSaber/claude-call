@@ -3618,9 +3618,10 @@ He said (by voice): «عايزك تعملي لي board على التابلت ب�
 - ON THE TV TOO, LIKE AN ANNOUNCEMENT (Dec 27, he said «عايز ال naughty board تظهر عالتلفزيون مع كل نجمه او x زياده زي مابتظهر عالتابلت بالظبط
   كانها announcment»): a new star / X opens Farida TV's board (`BoardActivity`, TV 25) like the tablet's: the week's stars and X, the sun / the rain
   cloud, the new one popping in with yay / aww (the tablet's files), then Farida's card saying its reason in her own voice, then the TV goes back.
-  The NAS (`farida_board_tv.py`) starts it only on a TV that is ON (never wakes it); a film is paused under it and goes on after; it waits behind
-  a camera clip / the live cameras (3 min at most); several within 5 s = one announcement (3 sentences at most), one at a time; 23:00-06:00 drawn
-  and written, no sound; any key = back at once. Nothing on the disk, no name or reason in any log. Test: `test_farida_board_tv.py`.
+  The NAS (`farida_board_tv.py`) WAKES A TV THAT IS OFF and puts it back to sleep after (Dec 27, he said «لو التلفزيون مطفي يشتغل»); AT ANY HOUR,
+  WITH ITS SOUND («متعملش وقت من ١١ ل ٦ ميشتغلش فيه … اي وقت يتضاف نجوم او اكس تظهر فورا»: no quiet hours on the TV); a film is paused under it and
+  goes on after («لو فيه فيلم شغال يقف و بعد عرض اللوحه يكمل تاني»); it waits behind a camera clip / the live cameras (3 min at most); several within
+  5 s = one announcement (3 sentences at most), one at a time; any key = back at once. Nothing on the disk, no name or reason in any log. Test: `test_farida_board_tv.py`.
 
 ## Breakthroughs (things that took long to find; don't search again)
 - A Farida page test that depends on the time of day must set `FaridaPlug.clock`: the real clock can fall inside a

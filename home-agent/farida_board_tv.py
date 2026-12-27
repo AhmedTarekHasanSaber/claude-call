@@ -1,10 +1,10 @@
 # The stars board on the TV (Dec 27, he said «عايز ال naughty board تظهر عالتلفزيون مع كل نجمه او x زياده زي مابتظهر عالتابلت بالظبط كانها
 # announcment»): a new star / X opens Farida TV's board screen like the tablet's (build 102): the board, the new one popping in with its sound
 # (yay / aww, the same CC0 files, inside the TV app), her sentence in her own voice (farida_say, made at home), then the TV goes back to what it showed.
-#  - only on a TV that is ON (tv.sh `board`, like «بابا وصل»): it never wakes the TV; off = nothing, the moment has passed;
+#  - a TV that is off is woken for it and put back to sleep after (Dec 27, he said «لو التلفزيون مطفي يشتغل»; first it showed only on a TV already on);
 #  - over a film / the photo screensaver at once; never over a camera clip or the live cameras (they come first): it waits for them, 3 minutes at most;
 #  - several put together within a few seconds = one announcement (up to 3 sentences, like the tablet);
-#  - 23:00-06:00 written and drawn, no sound (the tablet's night);
+#  - at any hour, with its sound (Dec 27 «متعملش وقت من ١١ ل ٦ ميشتغلش فيه … اي وقت يتضاف نجوم او اكس تظهر فورا»; first 23-06 was silent);
 #  - nothing on the disk: what the TV fetches lives in RAM, behind a key made for it alone, 5 minutes; no name, no reason in any log or -diag line.
 import hmac, json, re, threading, time, uuid
 from datetime import datetime
@@ -97,15 +97,20 @@ def put(s, sleep=time.sleep, now=time.time):
     """hand one announcement to the TV -> shown / the TV is off / …"""
     tv = _st["tv"]
     if not tv: return "no tv"
-    if not str(tv("status") or "").startswith("on"): r = "the TV is off"; _st["last"] = r; return r
-    if _ver() < NEED: return "Farida TV is older than %d" % NEED
+    was_on = str(tv("status") or "").startswith("on")
+    if not was_on:   # he wants it on the TV whatever: woken now, back to sleep after
+        w = str(_wake(tv) or "")
+        if "TV is on" not in w: r = "the TV wouldn't wake"; _st["last"] = r; return r
+    if _ver() < NEED:
+        if not was_on: tv("off")
+        return "Farida TV is older than %d" % NEED
     t0 = now()
     while True:
         with GATE:   # (a clip that starts now waits the second this takes; one that started first holds the board back)
             f = str(tv("focus") or "")
             b = _st["busy"]
             if not any(x in f for x in BUSY) and not (b and b()):
-                s = dict(s, quiet=night(now()))   # (the night is counted when it shows, not when the star came)
+                s = dict(s, quiet=False)   # (no quiet hours on the TV: his word of Dec 27)
                 playing = str(tv("playing") or "").strip()
                 k = uuid.uuid4().hex
                 with _st["lock"]:
@@ -115,7 +120,7 @@ def put(s, sleep=time.sleep, now=time.time):
                 r = "shown" if "board shown" in out else "the TV is off" if "TV off" in out else "the TV didn't take it"
                 if r == "shown" and playing: tv("key", "KEYCODE_MEDIA_PAUSE")   # the film waits under it (its sound never over her words), and goes on after
                 break
-        if now() - t0 > BUSY_S: _st["last"] = "a camera clip held the TV"; return _st["last"]
+        if now() - t0 > BUSY_S: _st["last"] = "a camera clip held the TV"; return _st["last"]   # (a TV woken for it is the clip's now: it puts it back)
         sleep(15)
     if r == "shown":
         t1 = now(); sleep(4)
@@ -130,8 +135,15 @@ def put(s, sleep=time.sleep, now=time.time):
         f = str(tv("focus") or "")
         if f and ME not in f and str(tv("playing") or "").strip() != playing:
             tv("key", "KEYCODE_MEDIA_PLAY")   # (a camera clip that came meanwhile took the film over: under() gave it)
-    with _st["lock"]: _st["n"] += r == "shown"; _st["last"] = r
+    if not was_on and not (_st["busy"] and _st["busy"]()):
+        tv("off")   # it was off before: off again (a camera clip that came meanwhile turns it off itself when it ends)
+    with _st["lock"]: _st["n"] += r == "shown"; _st["last"] = r + ("" if was_on else ", the TV woken for it and put back")
     return r
+
+
+def _wake(tv):
+    try: return tv("on", t=100)
+    except TypeError: return tv("on")
 
 
 def under(focus, playing):
