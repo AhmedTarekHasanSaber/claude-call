@@ -24,7 +24,7 @@ class BoardTv(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp(); B.PATH = os.path.join(self.d, "b.json"); B._mem["s"] = None
         S.DIR = os.path.join(self.d, "say"); os.makedirs(S.DIR); S._st["have"] = None; S._st["conf"] = lambda: {"key": "k", "voice": "Kore"}; S._st["tries"] = {}; S._st["n"] = 0
-        T._st.update(seen=None, key="", till=0.0, show=None, sounds={}, n=0, last="")
+        T._st.update(seen=None, key="", till=0.0, show=None, sounds={}, n=0, last="", under=None, handed=None, ended="", ended_ok=False)
         self.tv = FakeTv(); T.setup(tv=self.tv, base=lambda: "http://192.168.3.10:8973", diag=None)
         self.slept = []; self.clock = [1000.0]
 
@@ -175,7 +175,31 @@ class BoardTv(unittest.TestCase):
                 return "com.claudecall.tv/com.claudecall.tv.BoardActivity" if n["f"] < 6 else "com.google.android.apps.tv.launcherx/.Home"
             return real(*a, **kw)
         T.setup(tv=call, base=lambda: "http://n", diag=None)
-        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown"); self.assertEqual(n["f"], 6)   # it waited for the board's own end before «off»
+        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown"); self.assertEqual(n["f"], 7)   # it waited for the board's own end before «off» (another app twice)
+
+    def test_the_volume_bar_is_no_end_and_the_tvs_own_word_is(self):   # Dec 27 again «لسه الشاشه بتقفل قبل فريده ماتخلص»
+        T.fresh(B.get()); B.add("x", "أ"); n = {"f": 0}; real = self.tv.__call__
+        def call(*a, **kw):
+            if a[0] == "focus" and any(c[0] == "board" for c in self.tv.calls):
+                n["f"] += 1; self.tv.calls.append(a)
+                if n["f"] == 8:   # the TV says it is over
+                    k = T._st["key"]; self.assertEqual(T.serve(f"/boardtv/{k}/end", now=self.now())[0], 200)
+                return "com.android.systemui/com.android.systemui.volume.VolumeDialog" if n["f"] < 5 else "com.claudecall.tv/com.claudecall.tv.BoardActivity"
+            return real(*a, **kw)
+        T.setup(tv=call, base=lambda: "http://n", diag=None)
+        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown"); self.assertEqual(n["f"], 8)
+        self.assertEqual(T.serve("/boardtv/" + "0" * 32 + "/end")[0], 404)   # its key only
+
+    def test_once_the_tv_says_its_end_another_app_on_the_screen_is_no_end(self):
+        T._st["ended_ok"] = True; T.fresh(B.get()); B.add("x", "أ"); n = {"f": 0}; real = self.tv.__call__
+        def call(*a, **kw):
+            if a[0] == "focus" and any(c[0] == "board" for c in self.tv.calls):
+                n["f"] += 1; self.tv.calls.append(a)
+                if n["f"] == 6: T.serve(f"/boardtv/{T._st['key']}/end", now=self.now())
+                return "com.google.android.apps.tv.launcherx/.Home"
+            return real(*a, **kw)
+        T.setup(tv=call, base=lambda: "http://n", diag=None)
+        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown"); self.assertEqual(n["f"], 6)
 
     def test_a_delete_is_only_learnt(self):
         v = B.add("star", "أ"); T.fresh(B.get()); B.delete(v["items"][0]["id"])

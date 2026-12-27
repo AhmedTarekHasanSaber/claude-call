@@ -23,7 +23,7 @@ ON_S = 150           # seconds at most it stays on (the TV ends it 2 s after her
 GATE = threading.Lock()   # the board's start and a camera clip's start never cross (agent _tv_take holds it too)
 ME = "BoardActivity"   # (the TV writes it «com.claudecall.tv/com.claudecall.tv.BoardActivity»: the full «…tv/.BoardActivity» never matched, and a TV it woke was put back to sleep mid-sentence)
 _st = {"lock": threading.Lock(), "wake": threading.Event(), "seen": None, "tv": None, "base": None, "diag": None, "busy": None,
-       "key": "", "till": 0.0, "show": None, "sounds": {}, "n": 0, "last": "", "under": None, "handed": None}
+       "key": "", "till": 0.0, "show": None, "sounds": {}, "n": 0, "last": "", "under": None, "handed": None, "ended": "", "ended_ok": False}
 
 
 def setup(tv=None, base=None, diag=None, busy=None):
@@ -125,11 +125,16 @@ def put(s, sleep=time.sleep, now=time.time):
                 break
         if now() - t0 > BUSY_S: _st["last"] = "a camera clip held the TV"; return _st["last"]   # (a TV woken for it is the clip's now: it puts it back)
         sleep(15)
+    t1 = now()
     if r == "shown":
-        t1 = now(); sleep(4)
-        while now() - t1 < ON_S:   # its own end (a new star waits for it: one at a time); an empty answer (adb slow) is no end
-            f = str(tv("focus") or "")
-            if f and ME not in f: break
+        sleep(4)
+        gone = 0
+        while now() - t1 < ON_S:   # its own end (a new star waits for it: one at a time): the TV says it (/end, Farida TV 28)
+            if _st["ended"] == k: break
+            f = str(tv("focus") or "")   # (for an older TV app, or one killed without a word: another app on the screen twice;
+            ok = f and ME not in f and "systemui" not in f.lower() and "volume" not in f.lower()   # never the volume bar our 20 brings up,
+            gone = gone + 1 if ok else 0                                                         # never an empty answer when adb is slow)
+            if gone >= 2 and not _st["ended_ok"]: break
             sleep(3)
         else:
             tv("key", "KEYCODE_BACK"); sleep(2)   # (never left by itself: sent away, so the PLAY below reaches the film, not the board)
@@ -142,7 +147,9 @@ def put(s, sleep=time.sleep, now=time.time):
             tv("key", "KEYCODE_MEDIA_PLAY")   # (a camera clip that came meanwhile took the film over: under() gave it)
     if not was_on and not (_st["busy"] and _st["busy"]()):
         tv("off")   # it was off before: off again (a camera clip that came meanwhile turns it off itself when it ends)
-    with _st["lock"]: _st["n"] += r == "shown"; _st["last"] = r + ("" if was_on else ", the TV woken for it and put back")
+    how = (f", {round(now() - t1)} s on the screen" + (" (its end said by the TV)" if _st["ended"] == k else "")) if r == "shown" else ""
+    how += f", volume {VOL} (was {vol0 or '?'})" if r == "shown" else ""
+    with _st["lock"]: _st["n"] += r == "shown"; _st["last"] = r + how + ("" if was_on else ", the TV woken for it and put back")
     return r
 
 
@@ -169,12 +176,15 @@ def under(focus, playing):
 
 def serve(p, now=None):
     """GET /boardtv/<key>/v.json | <s>.ogg for the TV on the home Wi-Fi -> (status, body, type)"""
-    m = re.fullmatch(r"/boardtv/([0-9a-f]{32})/(v\.json|[0-9a-f]{16}\.ogg)", p or "")
+    m = re.fullmatch(r"/boardtv/([0-9a-f]{32})/(v\.json|end|[0-9a-f]{16}\.ogg)", p or "")
     with _st["lock"]:
         k, till, s, snd = _st["key"], _st["till"], _st["show"], dict(_st["sounds"])
     if not m or not k or not hmac.compare_digest(m[1], k) or (time.time() if now is None else now) > till:
         return 404, {"error": "gone"}, "application/json"
     if m[2] == "v.json": return 200, json.dumps(s, ensure_ascii=False).encode(), "application/json; charset=utf-8"
+    if m[2] == "end":   # the TV: «I have finished» (2 s after her last word, or a key, or something that covered it)
+        with _st["lock"]: _st["ended"] = m[1]; _st["ended_ok"] = True
+        return 200, {"ok": True}, "application/json"
     sid = m[2][:16]
     b = farida_say.sound(sid) if sid in snd else None
     return (200, b, "audio/ogg") if b else (404, {"error": "no sound"}, "application/json")
@@ -187,7 +197,7 @@ def loop():
         _st["wake"].wait(60); _st["wake"].clear()
         try:
             r = once()
-            if r: _d(r + " · " + farida_board.counts())
+            if r: _d((_st["last"] if _st["last"].startswith(r) else r) + " · " + farida_board.counts())
         except Exception as e: _d("failed " + type(e).__name__)
 
 

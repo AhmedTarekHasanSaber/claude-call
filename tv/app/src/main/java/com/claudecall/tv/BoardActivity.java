@@ -170,9 +170,14 @@ public class BoardActivity extends Activity {
 
     @Override
     public void finish() {   // quiet at once: no sentence starts after it, whenever onDestroy comes
+        boolean first = !done;
         done = true;
         h.removeCallbacksAndMessages(null);
         stopSound();
+        if (first && !dir.isEmpty()) {   // tell the house it is over (the NAS puts the volume back / the TV to sleep only then)
+            final String u = dir + "end";
+            new Thread(() -> ArriveActivity.fetchText(u)).start();
+        }
         super.finish();
     }
 
