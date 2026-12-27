@@ -1,0 +1,130 @@
+# A new star / X on the TV too (Dec 27, he said «عايز ال naughty board تظهر عالتلفزيون مع كل نجمه او x زياده زي مابتظهر عالتابلت بالظبط كانها announcment»)
+import os, sys, tempfile, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import farida_board as B, farida_say as S, farida_board_tv as T
+from datetime import datetime
+
+
+class FakeTv:
+    def __init__(self, ver="25", focus="com.google.android.youtube.tv/.Main", on=True):
+        self.ver, self.focus, self.on, self.calls = ver, [focus], on, []
+
+    def __call__(self, *a):
+        self.calls.append(a)
+        if a[0] == "appver": return self.ver
+        if a[0] == "focus": return self.focus.pop(0) if len(self.focus) > 1 else self.focus[0]
+        if a[0] == "board": return "board shown" if self.on else "TV off: not shown"
+        return ""
+
+
+class BoardTv(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp(); B.PATH = os.path.join(self.d, "b.json"); B._mem["s"] = None
+        S.DIR = os.path.join(self.d, "say"); os.makedirs(S.DIR); S._st["have"] = None; S._st["conf"] = lambda: {"key": "", "voice": "Kore"}
+        T._st.update(seen=None, key="", till=0.0, show=None, sounds={}, n=0, last="")
+        self.tv = FakeTv(); T.setup(tv=self.tv, base=lambda: "http://192.168.3.10:8973", diag=None)
+        self.slept = []; self.clock = [1000.0]
+
+    def sleep(self, s): self.slept.append(s); self.clock[0] += s
+    def now(self): return self.clock[0]
+
+    def voice_of(self, x):   # her sentence made at home, as farida_say leaves it
+        v = B.get(); it = [i for i in S.view(v)["items"] if i["id"] == x][0]
+        k = S.key(it["t"], "Kore"); open(os.path.join(S.DIR, k + ".ogg"), "wb").write(b"O" * 900); S._st["have"] = None; return k
+
+    def test_a_restart_never_announces_an_old_star(self):
+        B.add("star", "رتبت أوضتها"); T.fresh(B.get())   # (the loop's first look)
+        self.assertEqual(T.once(sleep=self.sleep, now=self.now), ""); self.assertEqual(self.tv.calls, [])
+
+    def test_a_new_star_is_announced_with_her_voice(self):
+        T.fresh(B.get())
+        v = B.add("star", "رتبت أوضتها"); k = self.voice_of(v["items"][-1]["id"])
+        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown")
+        b = [c for c in self.tv.calls if c[0] == "board"][0][1]
+        self.assertRegex(b, r"^http://192\.168\.3\.10:8973/boardtv/[0-9a-f]{32}/v\.json$")
+        st, body, ct = T.serve(b.split("8973")[1], now=self.now())
+        import json; s = json.loads(body)
+        self.assertEqual((st, s["star"], s["x"], len(s["say"]), s["say"][0]["s"], s["say"][0]["k"]), (200, 1, 0, 1, k, "star"))
+        self.assertIn("رتبت أوضتها", s["say"][0]["t"]); self.assertTrue(s["items"][-1]["new"])
+        self.assertEqual(T.serve(b.split("8973")[1].replace("v.json", k + ".ogg"), now=self.now())[0], 200)
+        self.assertEqual(T.serve(b.split("8973")[1].replace("v.json", "0" * 16 + ".ogg"), now=self.now())[0], 404)   # only its own sentences
+        self.assertEqual(T.serve(b.split("8973")[1], now=self.now() + 301)[0], 404)                                 # 5 minutes
+        self.assertEqual(T.serve("/boardtv/" + "a" * 32 + "/v.json", now=self.now())[0], 404)                        # its key only
+
+    def test_two_put_together_are_one_announcement_and_it_doesnt_wait_forever_for_the_voice(self):
+        T.fresh(B.get()); B.add("star", "ساعدت أختها")
+        real = B.get
+        def get_and_add():   # the second one comes during the few seconds it waits
+            if not hasattr(self, "added"): self.added = 1; B.add("x", "زعقت")
+            return real()
+        sl = self.sleep
+        def sleep(s):
+            sl(s)
+            if s == T.MORE_S: get_and_add()
+        self.assertEqual(T.once(sleep=sleep, now=self.now), "shown")
+        s = T._st["show"]; self.assertEqual(([x["k"] for x in s["say"]], s["star"], s["x"]), (["star", "x"], 1, 1))
+        self.assertGreaterEqual(sum(x for x in self.slept if x == 2), T.VOICE_S - 2)   # it waited for her voice, then went without it
+        self.assertEqual([x["s"] for x in s["say"]], ["", ""])
+        self.assertEqual(len([c for c in self.tv.calls if c[0] == "board"]), 1)
+
+    def test_never_over_a_camera_clip_and_never_on_a_sleeping_or_old_tv(self):
+        T.fresh(B.get()); B.add("star", "أ")
+        self.tv.focus = ["com.claudecall.tv/.ClipsActivity", "com.claudecall.tv/.ClipsActivity", "com.google.android.tvlauncher/.Main"]
+        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown"); self.assertIn(15, self.slept)
+        B.add("star", "ب"); self.tv.on = False
+        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "the TV is off")
+        B.add("star", "ج"); self.tv.on = True; self.tv.ver = "24"
+        self.assertIn("older", T.once(sleep=self.sleep, now=self.now))
+        B.add("star", "د"); self.tv.ver = "25"; self.tv.focus = ["com.claudecall.tv/.LiveActivity"]
+        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "a camera clip held the TV")
+        B.add("star", "ه"); self.tv.focus = ["org.videolan.vlc/.Player"]; T._st["busy"] = lambda: True   # a clip the house plays in VLC
+        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "a camera clip held the TV"); T._st["busy"] = None
+
+    def test_a_film_waits_under_it_and_goes_on_after(self):
+        T.fresh(B.get()); B.add("star", "أ")
+        tv = self.tv; state = {"on": 2}
+        def call(*a):
+            tv.calls.append(a)
+            if a[0] == "appver": return "25"
+            if a[0] == "playing": return "com.plexapp.android" if not any(c == ("key", "KEYCODE_MEDIA_PAUSE") for c in tv.calls) else ""
+            if a[0] == "focus":
+                if not any(c[0] == "board" for c in tv.calls): return "com.plexapp.android/.Player"
+                state["on"] -= 1; return T.ME if state["on"] >= 0 else "com.plexapp.android/.Player"
+            if a[0] == "board": return "board shown"
+            return ""
+        T.setup(tv=call, base=lambda: "http://n", diag=None)
+        self.assertEqual(T.once(sleep=self.sleep, now=self.now), "shown")
+        keys = [c[1] for c in tv.calls if c[0] == "key"]
+        self.assertEqual(keys, ["KEYCODE_MEDIA_PAUSE", "KEYCODE_MEDIA_PLAY"])
+        i = [c[0] for c in tv.calls]; self.assertLess(i.index("key"), i.index("board"))   # paused before it shows
+
+    def test_a_camera_clip_meanwhile_takes_the_film_over(self):
+        with T._st["lock"]: T._st["under"] = {"focus": "com.plexapp.android/.Player", "playing": "com.plexapp.android"}
+        self.assertEqual(T.under(T.ME, ""), ("com.plexapp.android/.Player", "com.plexapp.android"))
+        self.assertIsNone(T._st["under"])   # (the board no longer resumes it: the clip does)
+        self.assertEqual(T.under("com.netflix/.X", "com.netflix"), ("com.netflix/.X", "com.netflix"))
+
+    def test_the_night_is_counted_when_it_shows(self):
+        T.fresh(B.get()); B.add("star", "أ")
+        T.night = (lambda f: (lambda now=None: True))(T.night)
+        try: T.once(sleep=self.sleep, now=self.now); self.assertTrue(T._st["show"]["quiet"])
+        finally: import importlib; importlib.reload(T)
+
+    def test_a_delete_is_only_learnt(self):
+        v = B.add("star", "أ"); T.fresh(B.get()); B.delete(v["items"][0]["id"])
+        self.assertEqual(T.once(sleep=self.sleep, now=self.now), ""); self.assertEqual(self.tv.calls, [])
+
+    def test_night_is_quiet(self):
+        t = lambda h: datetime(2026, 12, 27, h, tzinfo=B.CAIRO).timestamp()
+        self.assertTrue(T.night(t(23))); self.assertTrue(T.night(t(5))); self.assertFalse(T.night(t(6))); self.assertFalse(T.night(t(20)))
+
+    def test_no_name_or_reason_in_its_lines(self):
+        src = open(os.path.join(os.path.dirname(__file__), "..", "farida_board_tv.py"), encoding="utf-8").read()
+        self.assertNotIn('_d(f"', src.replace('_d("failed', ""))   # its -diag lines are fixed words + counts
+        a = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
+        self.assertIn('p.startswith("/boardtv/")', a); self.assertIn("farida_say.on_kick(farida_board_tv.kick)", a)
+        sh = open(os.path.join(os.path.dirname(__file__), "..", "tv.sh"), encoding="utf-8").read()
+        self.assertIn('awake || { echo "TV off: not shown"; exit 0; }\n    a shell am start -n com.claudecall.tv/.BoardActivity', sh)   # never wakes it
+
+
+if __name__ == "__main__": unittest.main()

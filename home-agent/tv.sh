@@ -196,6 +196,9 @@ case "$cmd" in
     awake || { echo "TV off: not shown"; exit 0; }
     a shell am start -n com.claudecall.tv/.ArriveActivity --ed lat "$1" --ed lon "$2" --es say64 "$3" \
       --es tiles "'${4:-}'" --es pic "'${5:-}'" --es audio "'${6:-}'" --ei secs 20 >/dev/null 2>&1 && echo "arrive shown" ;;
+  board) connect || exit 1   # tv board <url of v.json>: a new star / X on the stars board (farida_board_tv.py), only while the TV is on (never wakes it)
+    awake || { echo "TV off: not shown"; exit 0; }
+    a shell am start -n com.claudecall.tv/.BoardActivity --es v "'$1'" >/dev/null 2>&1 && echo "board shown" ;;
   appver) connect || exit 1   # the installed versionCode of a package (empty = not installed)
     a shell dumpsys package "$1" 2>/dev/null | tr -d '\r' | grep -m1 -o 'versionCode=[0-9]*' | cut -d= -f2 ;;
   install) connect || exit 1; a install -r "$1" 2>&1 | tr -d '\r' | tail -2 ;;

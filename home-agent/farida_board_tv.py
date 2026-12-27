@@ -1,0 +1,159 @@
+# The stars board on the TV (Dec 27, he said «عايز ال naughty board تظهر عالتلفزيون مع كل نجمه او x زياده زي مابتظهر عالتابلت بالظبط كانها
+# announcment»): a new star / X opens Farida TV's board screen like the tablet's (build 102): the board, the new one popping in with its sound
+# (yay / aww, the same CC0 files, inside the TV app), her sentence in her own voice (farida_say, made at home), then the TV goes back to what it showed.
+#  - only on a TV that is ON (tv.sh `board`, like «بابا وصل»): it never wakes the TV; off = nothing, the moment has passed;
+#  - over a film / the photo screensaver at once; never over a camera clip or the live cameras (they come first): it waits for them, 3 minutes at most;
+#  - several put together within a few seconds = one announcement (up to 3 sentences, like the tablet);
+#  - 23:00-06:00 written and drawn, no sound (the tablet's night);
+#  - nothing on the disk: what the TV fetches lives in RAM, behind a key made for it alone, 5 minutes; no name, no reason in any log or -diag line.
+import hmac, json, re, threading, time, uuid
+from datetime import datetime
+
+import farida_board, farida_say
+
+NEED = 25            # Farida TV's first build with BoardActivity
+MORE_S = 5           # seconds: a second star put right after the first rides along
+VOICE_S = 45         # seconds at most for her sentence to be made (it takes ~10-20)
+BUSY_S = 180         # seconds at most behind a camera clip / the live cameras
+KEEP_S = 300         # what the TV fetches is there 5 minutes
+MAX_SAY = 3
+BUSY = ("ClipsActivity", "LiveActivity")
+ON_S = 75            # seconds at most it stays on (the TV's own cap is 60)
+ME = "com.claudecall.tv/.BoardActivity"
+_st = {"lock": threading.Lock(), "wake": threading.Event(), "seen": None, "tv": None, "base": None, "diag": None, "busy": None,
+       "key": "", "till": 0.0, "show": None, "sounds": {}, "n": 0, "last": "", "under": None}
+
+
+def setup(tv=None, base=None, diag=None, busy=None):
+    """tv(*args) -> tv.sh's answer; base() -> the address the TV reaches the NAS at; diag(line); busy() -> the house shows clips / live on the TV now"""
+    _st.update(tv=tv, base=base, diag=diag, busy=busy)
+
+
+def kick(): _st["wake"].set()
+
+
+def _d(line):
+    if _st["diag"]:
+        try: _st["diag"]("board tv: " + line)
+        except Exception: pass
+
+
+def night(now=None):
+    h = datetime.fromtimestamp(time.time() if now is None else now, farida_board.CAIRO).hour
+    return h >= 23 or h < 6
+
+
+def fresh(v, learn=True):
+    """the items not seen before (the first look only learns what is there: a restart never announces an old star); learn=False only looks"""
+    ids = {x["id"] for x in v.get("items") or []}
+    with _st["lock"]:
+        if _st["seen"] is None:
+            if learn: _st["seen"] = ids
+            return []
+        new = [x for x in v["items"] if x["id"] not in _st["seen"]]
+        if learn: _st["seen"] = ids
+    return new
+
+
+def show(v, new, now=None):
+    """what the TV draws: the week's totals, every star / X in order, and the new ones with her sentence (and its sound, once made)"""
+    ids = {x["id"] for x in new}
+    items = [x for x in v.get("items") or []]
+    say = [x for x in items if x["id"] in ids][-MAX_SAY:]
+    return {"star": v.get("star", 0), "x": v.get("x", 0), "name": v.get("name") or "",
+            "items": [{"k": x["k"], "new": x["id"] in ids} for x in items][-60:],
+            "say": [{"k": x["k"], "t": x.get("t") or "", "s": x.get("s") or ""} for x in say],
+            "quiet": night(now)}
+
+
+def _voiced(v, ids):
+    return all(x.get("s") for x in v.get("items") or [] if x["id"] in ids)
+
+
+def _ver():
+    try: return int(re.sub(r"\D", "", str(_st["tv"]("appver", "com.claudecall.tv")).split("\n")[-1]) or 0)
+    except (ValueError, IndexError, TypeError): return 0
+
+
+def once(sleep=time.sleep, now=time.time):
+    """one look after a kick -> what happened (for -diag, counts only)"""
+    if not fresh(farida_board.get(), learn=False):
+        fresh(farida_board.get()); return ""   # (a delete / an edit: only learnt)
+    sleep(MORE_S)                               # a second one put right after rides along
+    new = fresh(farida_board.get())
+    if not new: return ""                       # (deleted again at once)
+    ids = {x["id"] for x in new}
+    t0 = now(); vv = farida_say.view(farida_board.get())
+    while not _voiced(vv, ids) and now() - t0 < VOICE_S:
+        sleep(2); vv = farida_say.view(farida_board.get())
+    new = [x for x in vv["items"] if x["id"] in ids]
+    if not new: return ""
+    return put(show(vv, new, now()), sleep=sleep, now=now)
+
+
+def put(s, sleep=time.sleep, now=time.time):
+    """hand one announcement to the TV -> shown / the TV is off / …"""
+    tv = _st["tv"]
+    if not tv: return "no tv"
+    if _ver() < NEED: return "Farida TV is older than %d" % NEED
+    t0 = now()
+    while True:
+        f = str(tv("focus") or "")
+        b = _st["busy"]
+        if not any(x in f for x in BUSY) and not (b and b()): break
+        if now() - t0 > BUSY_S: return "a camera clip held the TV"
+        sleep(15)
+    s = dict(s, quiet=night(now()))   # (the night is counted when it shows, not when the star came)
+    playing = str(tv("playing") or "").strip()
+    k = uuid.uuid4().hex
+    with _st["lock"]:
+        _st.update(key=k, till=now() + KEEP_S, show=s, sounds={x["s"]: True for x in s["say"] if x["s"]}, under={"focus": f, "playing": playing})
+    if playing: tv("key", "KEYCODE_MEDIA_PAUSE")   # the film waits under it (its sound never over her words), and goes on after
+    base = _st["base"]() if _st["base"] else ""
+    out = str(tv("board", f"{base}/boardtv/{k}/v.json"))
+    r = "shown" if "board shown" in out else "the TV is off" if "TV off" in out else "the TV didn't take it"
+    if r == "shown":
+        t1 = now(); sleep(4)
+        while now() - t1 < ON_S and ME in str(tv("focus") or ""): sleep(3)   # its own end (a new star waits for it: one at a time)
+    with _st["lock"]: u, _st["under"] = _st["under"], None
+    if playing and u is not None and str(tv("playing") or "").strip() != playing and not (_st["busy"] and _st["busy"]()):
+        tv("key", "KEYCODE_MEDIA_PLAY")   # (a camera clip that came meanwhile took the film over: under() gave it)
+    with _st["lock"]: _st["n"] += r == "shown"; _st["last"] = r
+    return r
+
+
+def under(focus, playing):
+    """for the camera clips (agent _tv_take): the TV as it was before the board covered it, while the board is on it -> (focus, playing);
+    the film is the clip's to resume from then on"""
+    if ME not in str(focus or ""): return focus, playing
+    with _st["lock"]:
+        u, _st["under"] = _st["under"], None
+    return (u["focus"], u["playing"] or playing) if u else (focus, playing)
+
+
+def serve(p, now=None):
+    """GET /boardtv/<key>/v.json | <s>.ogg for the TV on the home Wi-Fi -> (status, body, type)"""
+    m = re.fullmatch(r"/boardtv/([0-9a-f]{32})/(v\.json|[0-9a-f]{16}\.ogg)", p or "")
+    with _st["lock"]:
+        k, till, s, snd = _st["key"], _st["till"], _st["show"], dict(_st["sounds"])
+    if not m or not k or not hmac.compare_digest(m[1], k) or (time.time() if now is None else now) > till:
+        return 404, {"error": "gone"}, "application/json"
+    if m[2] == "v.json": return 200, json.dumps(s, ensure_ascii=False).encode(), "application/json; charset=utf-8"
+    sid = m[2][:16]
+    b = farida_say.sound(sid) if sid in snd else None
+    return (200, b, "audio/ogg") if b else (404, {"error": "no sound"}, "application/json")
+
+
+def loop():
+    try: fresh(farida_board.get())   # learn what is there
+    except Exception: pass
+    while True:
+        _st["wake"].wait(60); _st["wake"].clear()
+        try:
+            r = once()
+            if r: _d(r + " · " + farida_board.counts())
+        except Exception as e: _d("failed " + type(e).__name__)
+
+
+def counts():
+    return f"board on the TV: shown {_st['n']}, last: {_st['last'] or '-'}"

@@ -210,7 +210,18 @@ def once(connect=None, now=None):
     return max(1, min(_st["tries"][k][1] for k in todo if k in _st["tries"]) - now)
 
 
-def kick(): _st["wake"].set()
+_kicks = []   # Dec 27: who else hears of a changed board (farida_board_tv: the TV's announcement)
+
+
+def on_kick(f):
+    if f not in _kicks: _kicks.append(f)
+
+
+def kick():
+    _st["wake"].set()
+    for f in _kicks:
+        try: f()
+        except Exception: pass
 
 
 def loop():
