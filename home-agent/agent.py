@@ -8883,11 +8883,14 @@ def husky_join_once(code=None, ip=None):
     c["ip"] = ip
     with open(CAM_FILE + ".tmp", "w", encoding="utf-8") as f: json.dump(d, f, ensure_ascii=False, indent=1)
     os.replace(CAM_FILE + ".tmp", CAM_FILE)
-    code = code if code is not None else _cam_codes().get("Husky")
-    if not code: return "listed"
+    # Dec 27: after his reset the camera has two secrets (its label's verification code and the encryption password he set);
+    # which one its RTSP takes isn't known, so both are tried (the label's is kept under its serial).
+    codes = [code] if code is not None else [k for k in dict.fromkeys((_cam_codes().get("Husky"), _cam_codes().get("G27788383"))) if k]
+    if not codes: return "listed"
     u = json.load(open(RTSP_FILE, encoding="utf-8")) or {}
-    url = ""
-    for path in ("h264/ch1/sub/av_stream", "h264/ch1/main/av_stream"):
+    url, why = "", "no answer"
+    for code, path in [(k, p) for k in codes for p in ("h264/ch1/sub/av_stream", "h264/ch1/main/av_stream")]:
+        if url: break
         cand = f"rtsp://admin:{code}@{ip}:554/{path}"
         try:
             r = subprocess.run(["ffprobe", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "6000000", "-show_entries", "stream=width",
