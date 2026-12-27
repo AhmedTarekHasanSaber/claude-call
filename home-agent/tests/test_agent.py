@@ -3605,3 +3605,23 @@ class LiveTvNeverFromClaude(unittest.TestCase):
         finally:
             if old is None: mcp_server.HOOKS.pop("house", None)
             else: mcp_server.HOOKS["house"] = old
+
+
+class EveryCameraOnTheTv(unittest.TestCase):
+    """Dec 27: the TV showed 4 of 5 (Husky missing): the list Claude TV gets holds every camera that is on, no cap of 4."""
+    def test_all_five(self):
+        d = tempfile.mkdtemp()
+        names = ["Cam2", "Cam3", "Car Cam", "Car Cam 2", "Husky"]
+        rt, cf = os.path.join(d, "r.json"), os.path.join(d, "c.json")
+        json.dump({n: f"rtsp://10.0.0.{i}:554/h264/ch1/sub/av_stream" for i, n in enumerate(names)}, open(rt, "w"))
+        json.dump({"cameras": [{"name": n, "label": n} for n in names]}, open(cf, "w"))
+        old = (agent.RTSP_FILE, agent.CAM_FILE, agent._off_cams)
+        agent.RTSP_FILE, agent.CAM_FILE, agent._off_cams = rt, cf, lambda: set()
+        try:
+            got = agent.live_cams_now()
+            self.assertEqual(sorted(c["n"] for c in got), sorted(names))
+            agent._off_cams = lambda: {"Husky"}
+            self.assertNotIn("Husky", [c["n"] for c in agent.live_cams_now()])
+        finally:
+            agent.RTSP_FILE, agent.CAM_FILE, agent._off_cams = old
+            shutil.rmtree(d, ignore_errors=True)

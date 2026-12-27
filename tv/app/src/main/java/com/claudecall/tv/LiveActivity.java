@@ -160,6 +160,7 @@ public class LiveActivity extends Activity {
     void start(Intent i) {
         if (i != null && i.hasExtra("stop")) { Log.i(TAG, "closed by the house"); finish(); return; }
         String cams = i == null ? null : i.getStringExtra("cams");
+        if (cams != null) freshGen++;
         SharedPreferences sp = getSharedPreferences("tv", MODE_PRIVATE);
         try {
             String js;
@@ -176,10 +177,43 @@ public class LiveActivity extends Activity {
                 }
             }
             build(arr);
+            if (cams == null) fresh(sp, js);
         } catch (Exception e) {
             Log.e(TAG, "bad camera list: " + e.getClass().getSimpleName());
             build(new JSONArray());
+            if (cams == null) fresh(sp, "[]");
         }
+    }
+
+    /** Dec 27 (TV 29): opened from the TV's own menu it showed the cameras of the last live view the house sent (4 of 5:
+     *  Husky, added since, was missing). Now it asks the NAS for every camera at once and shows the new list if it differs. */
+    void fresh(SharedPreferences sp, String had) {
+        String nas = sp.getString("nas", null);
+        if (nas == null || !nas.startsWith("http")) return;
+        final int gen = ++freshGen;
+        new Thread(() -> {
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(nas + "/live.json").openConnection();
+                c.setConnectTimeout(2500); c.setReadTimeout(4000);
+                if (c.getResponseCode() != 200) { Log.i(TAG, "fresh list: " + c.getResponseCode()); return; }
+                java.io.InputStream in = c.getInputStream(); java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) bo.write(buf, 0, n); in.close();
+                String js = bo.toString("UTF-8");
+                JSONArray arr = new JSONArray(js);
+                if (arr.length() == 0) return;
+                sp.edit().putString("cams", js).apply();   // its lag / volume kept fresh too
+                if (names(arr).equals(names(new JSONArray(had)))) return;   // the same cameras and links: the tiles stay as they are
+                new Handler(Looper.getMainLooper()).post(() -> { if (gen == freshGen && !isFinishing()) { Log.i(TAG, "fresh list: " + arr.length() + " camera(s)"); build(arr); } });
+            } catch (Exception e) { Log.i(TAG, "fresh list: " + e.getClass().getSimpleName()); }
+        }).start();
+    }
+
+    int freshGen = 0;
+
+    static String names(JSONArray a) {
+        StringBuilder b = new StringBuilder();
+        for (int k = 0; k < a.length(); k++) { JSONObject o = a.optJSONObject(k); if (o != null) b.append(o.optString("n")).append(' ').append(o.optString("lo")).append('|'); }
+        return b.toString();
     }
 
     void build(JSONArray a) {

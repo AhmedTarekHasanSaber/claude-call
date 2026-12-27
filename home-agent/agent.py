@@ -968,6 +968,12 @@ def serve_clips(outside=False):
             if self.path.split("?")[0] == "/clips.json" and not outside:   # Claude TV's clips screen (v8): the same list as the phone's
                 try: return self._send(200, {"clips": [{k: c.get(k) for k in ("name", "t", "dur", "cams", "night", "mix")} for c in _clips_list()]})
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
+            if self.path.split("?")[0] == "/live.json" and not outside:   # Claude TV's live view opened from its own menu (TV 29)
+                try: tvip = open("/data/tv_ip").read().strip()
+                except OSError: tvip = ""
+                if not tvip or self.client_address[0] != tvip: return self._send(403, {"error": "the TV only"})
+                try: return self._send(200, live_cams_now(), cache="no-store")
+                except Exception as e: return self._send(500, {"error": type(e).__name__})
             if not outside:   # the LG TV portal and its camera snapshots: on the LAN only, never the outside door
                 p = self.path.split("?")[0]
                 if p == "/tv" or p == "/tv/" or p == "/":   # the portal; "/" too so the TV address is just <nas>:<port>
@@ -3521,19 +3527,35 @@ def cam_loud_loop():
         except Exception as e: cam_log(f"camera sound: {type(e).__name__}: {str(e)[:100]}")
         time.sleep(2 * 3600)
 
+def _live_cams(urls, labels):
+    """The camera list Claude TV shows: every camera with a link (his order), each with its TV link, lag and volume."""
+    pick = sorted([(n, u) for n, u in urls.items() if u and (not labels or n in labels)], key=lambda x: _cam_key(x[0]))[:MAX_TILES]
+    if not pick: return []
+    try: lan = lan_ip(open("/data/tv_ip").read().strip())
+    except OSError: lan = ""
+    pick = [(n, _tv_url(u, lan)) for n, u in pick]
+    # lag: how far the relay runs behind what the camera films, so Claude TV's clock shows the cameras' time (Dec 15)
+    nas = f"http://{lan}:{FACE_PORT}" if lan else ""   # Claude TV keeps it for its clips screen (v8)
+    return [{"n": n, "l": labels.get(n) or n, "lo": u, "hi": _hi(u), "lag": round(RING_LAG.get(n, 0) + LIVE_TV_EXTRA, 1), "vol": cam_vol(n), "nas": nas} for n, u in pick]
+
+def live_cams_now():
+    """Dec 27 he opened the live view from the TV's own menu and saw 4 of 5 (Husky missing): Claude TV showed the list the
+    house sent at the last live view. Now it asks for this one each time (`/live.json`, the TV's own address only: the
+    links carry the cameras' codes): every camera that is on, never a list from before."""
+    off = _off_cams()
+    try: urls = {n: u for n, u in (json.load(open(RTSP_FILE, encoding="utf-8")) or {}).items() if n not in off}
+    except (OSError, ValueError): urls = {}
+    try: labels = {c.get("name"): c.get("label") for c in json.load(open(CAM_FILE, encoding="utf-8")).get("cameras") or [] if not c.get("off")}
+    except (OSError, ValueError): labels = {}
+    return _live_cams(urls, labels)
+
 def _live_app(urls, labels):
     """He asked Dec 13 «اشوف البث حي علي التلفزيون من الكاميرات باقل letency و فشاشات مقسومه … لو الموضوع مستدعي تبني
     apk عالتلفزيون اعمل كده»: Claude TV opens every camera itself (RTSP, no ffmpeg, no HLS) in a grid. None = it didn't
     show a picture: the NAS's stream in VLC is tried instead."""
-    pick = sorted([(n, u) for n, u in urls.items() if u and (not labels or n in labels)], key=lambda x: _cam_key(x[0]))[:MAX_TILES]
-    if not pick: return None
-    try: lan = lan_ip(open("/data/tv_ip").read().strip())
-    except OSError: lan = ""
-    try: pick = [(n, _tv_url(u, lan)) for n, u in pick]
+    try: cams = _live_cams(urls, labels)
     except OSError as e: cam_log(f"live view: couldn't pass the cameras' relay to the TV: {e}"); return None
-    # lag: how far the relay runs behind what the camera films, so Claude TV's clock shows the cameras' time (Dec 15)
-    nas = f"http://{lan}:{FACE_PORT}" if lan else ""   # Claude TV keeps it for its clips screen (v8)
-    cams = [{"n": n, "l": labels.get(n) or n, "lo": u, "hi": _hi(u), "lag": round(RING_LAG.get(n, 0) + LIVE_TV_EXTRA, 1), "vol": cam_vol(n), "nas": nas} for n, u in pick]
+    if not cams: return None
     b64 = base64.b64encode(json.dumps(cams, ensure_ascii=False).encode()).decode()
     _tv_take("live view")
     if not tv("status").startswith("on"):

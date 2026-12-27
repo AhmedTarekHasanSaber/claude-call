@@ -1,1 +1,1 @@
-{"versionCode": 28, "notes": "The stars board on the TV: it tells the house when it has finished, so the volume and the sleep come back only then"}
+{"versionCode": 29, "notes": "Live view opened from the TV's own menu asks the NAS for every camera (the new Husky too), never the list of the last live view"}
