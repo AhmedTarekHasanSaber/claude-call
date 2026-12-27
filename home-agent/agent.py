@@ -8703,6 +8703,31 @@ def share_probe2_once():
     for i in range(0, min(len(lines), 90), 5): diag("share-probe2: " + " | ".join(lines[i:i + 5])[:390])
     _share_probe["out"] += "\n" + "\n".join("2: " + l for l in lines[:90])
 
+# Dec 27 15:52 the second look: the share lives in UGOS's own postgres (/usr/ugreen/etc/psql) behind storage_serv, which
+# writes smbshare.conf / sftp_share.conf from it (rewritten 13:52). He said again «امسحه انت انا مش فاضي»: third read-only
+# look, at how storage_serv deletes a share (its socket's API, its routes) and at the share's row, before anything changes.
+SHARE_PROBE3 = r"""IMG=$(docker inspect -f '{{.Config.Image}}' claude-home 2>/dev/null); [ -n "$IMG" ] || { echo "FAIL no image"; exit 0; }
+docker run --rm --privileged --pid=host --net=none --entrypoint= $IMG nsenter -t 1 -m -u -i -n sh -c '
+D=/usr/ugreen/etc/psql; echo "== conf"; grep -h -E "^\s*(port|unix_socket_directories)" $D/postgresql*.conf 2>/dev/null | head -4
+echo "== hba"; grep -v -E "^\s*(#|$)" $D/pg_hba.conf 2>/dev/null | head -8
+PORT=$(grep -h -E "^\s*port" $D/postgresql*.conf 2>/dev/null | grep -o "[0-9]\+" | head -1); OWN=$(stat -c %U $D 2>/dev/null); echo "port $PORT owner $OWN"
+P=/usr/lib/postgresql/15/bin/psql
+Q() { su "$OWN" -s /bin/sh -c "PGOPTIONS=\"-c default_transaction_read_only=on\" $P -X -At -w -h /run/postgresql -p ${PORT:-5434} $1" </dev/null 2>&1 | head -30; }
+echo "== dbs"; DBS=$(Q "-d postgres -c \"select datname from pg_database where not datistemplate\""); echo $DBS
+for d in $DBS; do echo "-- $d share tables: $(Q "-d $d -c \"select table_name from information_schema.tables where table_schema=current_schema() and (table_name ilike chr(37)||chr(115)||chr(104)||chr(97)||chr(114)||chr(101)||chr(37) or table_name ilike chr(37)||chr(102)||chr(111)||chr(108)||chr(100)||chr(101)||chr(114)||chr(37))\"" | tr "\n" " ")"; done
+echo "== storage_serv routes"; strings /var/targets/storage_serv 2>/dev/null | grep -i -E "share" | grep -i -E "del|remove" | sort -u | head -25
+echo "== storage sock"; ls -l /run/ugreen.storage.sock; timeout 5 curl -s -m 4 --unix-socket /run/ugreen.storage.sock http://localhost/ 2>&1 | head -c 300; echo
+echo "== web api"; strings /var/targets/storage_serv 2>/dev/null | grep -E "^/(ugreen|api)/" | grep -i share | sort -u | head -20' 2>&1 | head -100"""
+
+def share_probe3_once():
+    time.sleep(330)
+    try: out = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", SHARE_PROBE3], capture_output=True,
+                              text=True, errors="replace", timeout=240).stdout
+    except Exception as e: out = f"FAIL {e}"
+    lines = [l for l in out.splitlines() if l.strip()]
+    for i in range(0, min(len(lines), 100), 5): diag("share-probe3: " + " | ".join(lines[i:i + 5])[:390])
+    _share_probe["out"] = "\n".join("3: " + l for l in lines[:100])
+
 def share_probe_once():
     time.sleep(260)
     try: out = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", SHARE_PROBE], capture_output=True,
@@ -15536,9 +15561,8 @@ if __name__ == "__main__":
     carcam_join_once()   # Dec 26: the new H7c on the tablet and the TV (before the loops read the cameras)
     threading.Thread(target=carcam_cloud_on_once, daemon=True).start()   # Dec 26 23:55: he wants EZVIZ's app back on it (the block of 23:46 undone; it no longer runs)
     threading.Thread(target=surv_clean_once, daemon=True).start()   # Dec 26: he said «امسحه» for the old folder
-    threading.Thread(target=share_probe_once, daemon=True).start()   # Dec 26: how UGOS keeps the empty share (read-only)
     threading.Thread(target=share_probe_log, daemon=True).start()
-    threading.Thread(target=share_probe2_once, daemon=True).start()
+    threading.Thread(target=share_probe3_once, daemon=True).start()   # Dec 27: how storage_serv removes a share (read-only)
     threading.Thread(target=surv_probe_once, daemon=True).start()   # Dec 25: the two recording folders, read-only, once
     # (people_probe_once: done Dec 22: Photos keeps its people in a Postgres only the NAS password opens; not run any more)
     threading.Thread(target=photos_probe_once, daemon=True).start()   # Dec 18: find the UGREEN Photos album path for the local screensaver (`house diag photos`)
