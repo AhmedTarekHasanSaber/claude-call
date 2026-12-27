@@ -58,6 +58,8 @@ public class LiveActivity extends Activity {
         String name, label, lo, hi, now;
         FrameLayout box; VLCVideoLayout video; TextView tag, status;
         MediaPlayer p; boolean seen, hw; int fails;
+        int vol = 100;   // the NAS's level for this camera (Dec 27 he heard Car Cam much louder: it was never applied)
+        int delay = 0;   // ms of extra caching so a camera ahead of the others waits for them (same moment on every tile)
         final Runnable retry = () -> open(now);
         final Runnable stuck = () -> { if (!seen) again("no picture in 12 s"); };
 
@@ -79,7 +81,7 @@ public class LiveActivity extends Activity {
             hw = fails < 2 && hwUsed < HW_MAX;
             if (hw) m.setHWDecoderEnabled(true, true);
             else m.setHWDecoderEnabled(false, false);
-            m.addOption(":network-caching=" + CACHE_MS);
+            m.addOption(":network-caching=" + (CACHE_MS + delay));
             m.addOption(":rtsp-tcp");
             p.setMedia(m);
             m.release();
@@ -101,7 +103,7 @@ public class LiveActivity extends Activity {
                 }
             });
             p.play();
-            p.setVolume(isLoud() ? 100 : 0);   // ignored by libVLC until its audio output exists: again below and on ESAdded
+            p.setVolume(isLoud() ? vol : 0);   // ignored by libVLC until its audio output exists: again below and on ESAdded
             for (int k = 1; k <= 5; k++) h.postDelayed(LiveActivity.this::sound, 1500L * k);
             h.removeCallbacks(stuck); h.postDelayed(stuck, 12000);
         }
@@ -227,6 +229,8 @@ public class LiveActivity extends Activity {
             t.name = o.optString("n", "Cam"); t.label = o.optString("l", t.name);
             t.lo = o.optString("lo"); t.hi = o.optString("hi", t.lo); if (t.hi.isEmpty()) t.hi = t.lo;
             double lg = o.optDouble("lag", 0); if (lg > 0 && lg < 150) { lagSum += lg; lagN++; }
+            t.vol = Math.max(10, Math.min(200, o.optInt("vol", 100)));
+            t.delay = Math.max(0, Math.min(3000, o.optInt("wait", 0)));
             t.box = new FrameLayout(this);
             t.box.setFocusable(true);
             t.box.setBackgroundColor(Color.rgb(19, 18, 9));
@@ -249,6 +253,17 @@ public class LiveActivity extends Activity {
             t.box.setOnClickListener(v -> toggle(tiles.indexOf(me)));
             tiles.add(t);
             root.addView(t.box);
+        }
+        // Dec 27 he asked «المربعات … تبقى تحت بعض، وكأن في مربع فاضي لكاميرا جديدة»: the grid is always full rows, a free
+        // place drawn as an empty box (dim frame, «كاميرا جديدة») where the next camera will go, never a centred last row
+        spare.clear();
+        int nT = tiles.size(), colsT = nT == 1 ? 1 : nT <= 4 ? 2 : 3, slotsT = nT <= 1 ? nT : ((nT + colsT - 1) / colsT) * colsT;
+        for (int k = nT; k < slotsT; k++) {
+            TextView sp = new TextView(this);
+            sp.setText("كاميرا جديدة"); sp.setTextColor(0x66FFFFFF); sp.setGravity(Gravity.CENTER);
+            sp.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18); sp.setTypeface(tagFont());
+            sp.setBackground(round(0x12FFFFFF, 0x33FFFFFF)); sp.setFocusable(false);
+            spare.add(sp); root.addView(sp);
         }
         // the clock shows the time the cameras print (he said Dec 15 «ال timer اللي تحت مش synced مع الكاميرات»): the
         // relay runs behind what the cameras film by a lag the NAS measures (`lag` per camera), so the clock runs that late too
@@ -302,6 +317,7 @@ public class LiveActivity extends Activity {
     }
 
     TextView clipsBtn; int lastTile;
+    final List<View> spare = new ArrayList<>();   // the empty boxes that fill the grid's last row
 
     void openClips(String how) {
         Log.i(TAG, "clips opened from the live view (" + how + ")");
@@ -343,6 +359,7 @@ public class LiveActivity extends Activity {
         if (W == 0 || H == 0) { root.post(this::layout); return; }
         int n = tiles.size();
         if (n == 0) return;
+        for (View v : spare) v.setVisibility(full >= 0 ? View.GONE : View.VISIBLE);
         if (full >= 0) {
             for (int k = 0; k < n; k++) {
                 Tile t = tiles.get(k);
@@ -357,14 +374,19 @@ public class LiveActivity extends Activity {
         if (n == 1) { cw = W; ch = H; }
         int x0 = (W - cols * cw - gap * (cols - 1)) / 2, y0 = (H - rows * ch - gap * (rows - 1)) / 2;
         for (int k = 0; k < n; k++) {
-            int r = k / cols, c = k % cols, inRow = Math.min(cols, n - r * cols);
-            int xr = x0 + (cols - inRow) * (cw + gap) / 2;   // a last row with fewer boxes sits in the middle
+            int r = k / cols, c = k % cols;   // full rows, under each other (Dec 27): no centred last row
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(cw, ch);
-            lp.leftMargin = xr + c * (cw + gap); lp.topMargin = y0 + r * (ch + gap);
+            lp.leftMargin = x0 + c * (cw + gap); lp.topMargin = y0 + r * (ch + gap);
             Tile t = tiles.get(k);
             t.box.setVisibility(View.VISIBLE);
             t.box.setLayoutParams(lp);
             tagFit(t, cw, ch);
+        }
+        for (int j = 0; j < spare.size(); j++) {   // the free places after the last camera
+            int k = n + j, r = k / cols, c = k % cols;
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(cw, ch);
+            lp.leftMargin = x0 + c * (cw + gap); lp.topMargin = y0 + r * (ch + gap);
+            spare.get(j).setLayoutParams(lp);
         }
     }
 
@@ -387,7 +409,7 @@ public class LiveActivity extends Activity {
 
     int focused() { for (int k = 0; k < tiles.size(); k++) if (tiles.get(k).box.hasFocus()) return k; return -1; }
 
-    void sound() { for (Tile t : tiles) if (t.p != null) t.p.setVolume(t.isLoud() ? 100 : 0); }
+    void sound() { for (Tile t : tiles) if (t.p != null) t.p.setVolume(t.isLoud() ? t.vol : 0); }
 
     /** The remote's volume keys (he said Dec 15 «زرار الصوت فالبرنامج بتاع التلفزيون مش بيشتغل»): the TV's own
      *  volume up / down / mute here, with its bar on the screen, whatever the cameras' players do. */

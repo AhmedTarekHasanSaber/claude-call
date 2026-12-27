@@ -3506,12 +3506,24 @@ def cam_vol(cam):
     """Claude TV's volume for a camera (100 = as is) so the cameras sound alike when he moves between them (he said
     Dec 26 «صوت ميكروفون car cam و car cam2 عالي جدا… لما اتحرك بينهم الصوت ميعلاش و يوطي فجاه»): each one's usual
     loudness (the median of its readings) brought to the second quietest's; only lowered a lot, raised a little."""
+    # Dec 27 he still heard Car Cam / Car Cam 2 far louder: Claude TV never applied this level (TV 30 does), and the
+    # compressor's model said they were alike when his ears said not. Now the cameras' own loudness: each brought to the
+    # middle one's of those that have sound (a mute one, under -60 dB, is no reference), down as far as needed, up to x2.
     med = {n: sorted(v)[len(v) // 2] for n, v in CAM_LOUD.items() if v}
-    if cam not in med or len(med) < 2: return 100
-    outs = sorted(_vlc_out(v) for v in med.values()); ref = outs[(len(outs) - 1) // 2]
-    d = ref - _vlc_out(med[cam])
-    if abs(d) < 4: return 100   # alike enough: left as it is (no small steps from one reading to the next)
-    return int(max(15, min(130, round(100 * 10 ** (d / 20)))))
+    if cam not in med: return 100
+    voiced = sorted(v for v in med.values() if v > -60)
+    if len(voiced) < 2 or med[cam] <= -60: return 100 if med[cam] > -60 else 200
+    ref = voiced[(len(voiced) - 1) // 2]
+    d = ref - med[cam]
+    if abs(d) < 3: return 100   # alike enough: left as it is (no small steps from one reading to the next)
+    return int(max(15, min(200, round(100 * 10 ** (d / 20)))))
+
+def cam_wait(cam):
+    """ms Claude TV holds a camera back so every tile shows the same moment (he asked Dec 27 «فرق ثانية بالكتير»): the
+    measured lag of the slowest camera minus this one's (cameras not measured yet: 0), at most 3 s."""
+    lags = {n: v for n, v in RING_LAG.items() if isinstance(v, (int, float)) and 0 < v < 30}
+    if cam not in lags or len(lags) < 2: return 0
+    return int(min(3000, max(0, round((max(lags.values()) - lags[cam]) * 1000))))
 
 def cam_loud_loop():
     """Reads every camera's loudness 4 min after start and every 2 hours (RAM, a few lines in the log)."""
@@ -3536,7 +3548,7 @@ def _live_cams(urls, labels):
     pick = [(n, _tv_url(u, lan)) for n, u in pick]
     # lag: how far the relay runs behind what the camera films, so Claude TV's clock shows the cameras' time (Dec 15)
     nas = f"http://{lan}:{FACE_PORT}" if lan else ""   # Claude TV keeps it for its clips screen (v8)
-    return [{"n": n, "l": labels.get(n) or n, "lo": u, "hi": _hi(u), "lag": round(RING_LAG.get(n, 0) + LIVE_TV_EXTRA, 1), "vol": cam_vol(n), "nas": nas} for n, u in pick]
+    return [{"n": n, "l": labels.get(n) or n, "lo": u, "hi": _hi(u), "lag": round(RING_LAG.get(n, 0) + LIVE_TV_EXTRA, 1), "vol": cam_vol(n), "wait": cam_wait(n), "nas": nas} for n, u in pick]
 
 def live_cams_now():
     """Dec 27 he opened the live view from the TV's own menu and saw 4 of 5 (Husky missing): Claude TV showed the list the

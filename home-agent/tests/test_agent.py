@@ -3625,3 +3625,20 @@ class EveryCameraOnTheTv(unittest.TestCase):
         finally:
             agent.RTSP_FILE, agent.CAM_FILE, agent._off_cams = old
             shutil.rmtree(d, ignore_errors=True)
+
+
+class CamerasSoundAlikeAndInStep(unittest.TestCase):
+    """Dec 27: Car Cams far louder than the rest, and every tile the same moment (a second at most)."""
+    def test_levels_and_waits(self):
+        old_l, old_g = dict(agent.CAM_LOUD), dict(agent.RING_LAG)
+        try:
+            agent.CAM_LOUD.clear(); agent.CAM_LOUD.update({"Cam2": [-30], "Cam3": [-24], "Car Cam": [-15], "Car Cam 2": [-16], "Husky": [-73]})
+            self.assertLess(agent.cam_vol("Car Cam"), 50)      # 8-9 dB over the middle one: brought well down
+            self.assertGreater(agent.cam_vol("Cam2"), 100)     # the quiet one raised
+            self.assertEqual(agent.cam_vol("Husky"), 200)      # a mute microphone is no reference
+            agent.RING_LAG.clear(); agent.RING_LAG.update({"Cam2": 3.5, "Cam3": 2.0, "Car Cam": 1.0})
+            self.assertEqual(agent.cam_wait("Cam2"), 0)
+            self.assertEqual(agent.cam_wait("Car Cam"), 2500)
+            self.assertEqual(agent.cam_wait("Husky"), 0)
+        finally:
+            agent.CAM_LOUD.clear(); agent.CAM_LOUD.update(old_l); agent.RING_LAG.clear(); agent.RING_LAG.update(old_g)
