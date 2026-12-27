@@ -421,7 +421,7 @@
     if (!list || !list.length) { toast("مش واصلة لكاميرات البيت دلوقتي"); return; }
     box = document.createElement("div"); box.id = "stills";
     box.innerHTML = `<button class="x" aria-label="Close">${ph("x-circle")}</button><div class="grid${list.length > 4 ? " many" : ""}">` +
-      list.slice(0, 6).map((c) => `<figure><img alt="" data-n="${encodeURIComponent(c.n)}"><figcaption>${(c.l || c.n).replace(/[<>&]/g, "")}</figcaption></figure>`).join("") + "</div>";
+      list.slice(0, 6).map((c) => `<figure><img alt="" data-n="${encodeURIComponent(c.n)}"><figcaption>${(c.l || c.n).replace(/[<>&]/g, "")}</figcaption></figure>`).join("") + (list.length === 3 || list.length === 5 ? `<div class="spare">كاميرا جديدة</div>` : "") + "</div>";   // build 144: the free place, where the next camera will go
     document.body.appendChild(box);
     requestAnimationFrame(() => box.classList.add("on"));
     S_stills.n = (S_stills.n || 0) + 1;

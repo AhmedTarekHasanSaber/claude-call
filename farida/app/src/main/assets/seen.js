@@ -1023,10 +1023,10 @@
     var s = t.style;
     if (n === 1) { s.right = "0"; s.top = "0"; s.width = "100%"; s.height = "100%"; return; }
     if (n === 2) { s.right = (i * 50.7) + "%"; s.top = "0"; s.width = "49.3%"; s.height = "100%"; return; }
-    if (n > 4) {   // five or six: three a row, a short second row in the middle
-      s.right = ((i % 3) * 33.8 + (n === 5 && i > 2 ? 16.9 : 0)) + "%"; s.top = (i < 3 ? 0 : 51) + "%"; s.width = "32.4%"; s.height = "49%"; return;
+    if (n > 4) {   // five or six: three a row, the places one under the other (build 144)
+      s.right = ((i % 3) * 33.8) + "%"; s.top = (i < 3 ? 0 : 51) + "%"; s.width = "32.4%"; s.height = "49%"; return;
     }
-    s.right = (n === 3 && i === 2 ? 25.35 : (i % 2) * 50.7) + "%";
+    s.right = ((i % 2) * 50.7) + "%";
     s.top = (i < 2 ? 0 : 51) + "%";
     s.width = "49.3%";
     s.height = "49%";
@@ -1070,8 +1070,17 @@
       gridEl.className = "sngrid n" + all;
       for (i = 0; i < kids.length; i++) place(kids[i], i, all);
       for (i = 0; i < add.length; i++) tile(d, add[i], n + i, all, tok, Math.max(3000, (num(b.every) || 4) * 1000));
+      if (all === 3 || all === 5) spare(d, all);
       void el.offsetWidth;
     }, function () { /* the house didn't answer: the event's own pictures stay */ }).then(null, function (e) { report(e, "seen others"); });
+  }
+  /** the grid's free place, where the next camera will go (build 144, he said Dec 27: «تحت بعض، وكأن في مربع فاضي لكاميرا جديدة»), as on the TV */
+  function spare(d, n) {
+    var t = d.createElement("div");
+    t.className = "snspare";
+    t.textContent = "كاميرا جديدة";
+    place(t, n, n + 1);
+    gridEl.appendChild(t);
   }
   function live1(it, ph, t, tok, everyMs) {
     if (tok !== fillSeq) return;
@@ -1181,6 +1190,8 @@
     "box-shadow:0 0 4vh rgba(60,242,230,.16),0 1vh 3vh rgba(0,0,0,.6);opacity:0;-webkit-transform:scale(.96);transform:scale(.96);",
     "-webkit-transition:opacity .45s ease,-webkit-transform .55s cubic-bezier(.22,1,.36,1);transition:opacity .45s ease,transform .55s cubic-bezier(.22,1,.36,1)}",
     "#screen-seen.go .sntile{opacity:1;-webkit-transform:none;transform:none}",
+    "#screen-seen .snspare{position:absolute;box-sizing:border-box;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;",
+    "border-radius:2.6vh;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.04);color:rgba(255,255,255,.4);font:500 3.2vh/1.3 Manrope,system-ui,sans-serif;direction:rtl}",
     "#screen-seen .sntile.pic{background:#000}",
     "#screen-seen .snph{position:absolute;left:0;top:0;width:100%;height:100%}",
     "#screen-seen .snimg{display:block;width:100%;height:100%;object-fit:contain;-webkit-animation:snIn .5s ease both;animation:snIn .5s ease both}",

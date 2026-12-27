@@ -238,11 +238,13 @@ const diag = (page) => page.evaluate(() => ({ perr: window.__perr.slice(), plug:
     const v = await view(page), bx = v.tiles.map((t) => t.box.map(Math.round));
     check(v.tiles.map((t) => t.label).join() === 'السلم,الباب,العربية,الجراج,الجنينة' && v.tiles.every((t) => t.pic), 'A3: five cameras, each with its picture: ' + JSON.stringify(v.tiles));
     check(bx[0][1] === bx[2][1] && bx[3][1] === bx[4][1] && bx[3][1] > bx[0][1] + 200 && bx.every((x, i) => x[0] >= 0 && bx.every((y, j) => i === j || x[1] !== y[1] || Math.abs(x[0] - y[0]) > 300)), 'A3: three and two, none over another: ' + JSON.stringify(bx));
+    const sp = await page.evaluate(() => [...document.querySelectorAll('#screen-seen .snspare')].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).concat(e.textContent); }));
+    check(sp.length === 1 && sp[0][4] === 'كاميرا جديدة' && Math.abs(sp[0][0] - bx[2][0]) < 4 && Math.abs(sp[0][1] - bx[3][1]) < 4 && Math.abs(bx[3][0] - bx[0][0]) < 4 && Math.abs(bx[4][0] - bx[1][0]) < 4, 'A3: one under the other, the sixth place free: ' + JSON.stringify([bx, sp]));
     await page.screenshot({ path: path.join(SHOT, 'seen_five.png') });
     await page.evaluate(() => { FaridaPlug.hideScreen(); Stills.show({ his: 1 }); });
     check(await until(page, () => document.querySelectorAll('#stills img.ok').length === 5, 6000), 'A3: «Cameras» away from home: five');
     const sb = await page.evaluate(() => [...document.querySelectorAll('#stills figure')].map((f) => { const r = f.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }));
-    check(sb[0][1] === sb[2][1] && sb[3][1] === sb[4][1] && Math.abs(sb[3][0] - (1280 - sb[4][2])) < 6, 'A3: three and two in the middle: ' + JSON.stringify(sb)); await page.waitForTimeout(700);
+    check(sb[0][1] === sb[2][1] && sb[3][1] === sb[4][1] && Math.abs(sb[3][0] - sb[0][0]) < 4 && Math.abs(sb[4][0] - sb[1][0]) < 4 && await page.evaluate(() => document.querySelectorAll('#stills .spare').length === 1), 'A3: one under the other, a free place: ' + JSON.stringify(sb)); await page.waitForTimeout(700);
     check(sb.every((r) => r[0] >= 0 && r[1] >= 0 && r[2] <= 1280 && r[3] <= 800), 'A3: all five inside the screen: ' + JSON.stringify(sb));
     await page.screenshot({ path: path.join(SHOT, 'stills_five.png') });
     check(errs.length === 0, 'A3: no errors: ' + errs.slice(0, 3)); await ctx.close();

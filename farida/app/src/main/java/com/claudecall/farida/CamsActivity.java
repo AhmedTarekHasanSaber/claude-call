@@ -357,13 +357,27 @@ public class CamsActivity extends Activity {
         t.tag.setLayoutParams(tl);
     }
 
-    /** 16:9 boxes as big as the screen allows: 1 = whole screen, 2 = side by side, 3-4 = 2×2, up to 3×3. */
+    /** the free places of the grid, where the next cameras will go (build 144, he said Dec 27: «المربعات … تبقى تحت بعض، وكأن في مربع فاضي لكاميرا جديدة»), like the TV */
+    final List<View> spares = new ArrayList<>();
+    void spares(int want) {
+        while (spares.size() > want) root.removeView(spares.remove(spares.size() - 1));
+        while (spares.size() < want) {
+            TextView sp = text("كاميرا جديدة", 20, false);
+            sp.setTextColor(0x66FFFFFF); sp.setGravity(Gravity.CENTER);
+            GradientDrawable g = new GradientDrawable(); g.setColor(0x0AFFFFFF); g.setStroke(dp(1), 0x33FFFFFF);
+            sp.setBackground(g);
+            root.addView(sp, 0); spares.add(sp);
+        }
+    }
+
+    /** 16:9 boxes as big as the screen allows: 1 = whole screen, 2 = side by side, 3-4 = 2×2, up to 3×3; full rows, one under the other. */
     void layout() {
         int W = root.getWidth(), H = root.getHeight();
         if (W == 0 || H == 0) { root.post(this::layout); return; }
         int n = tiles.size();
         if (n == 0) return;
         if (full >= 0) {
+            spares(0);
             for (int k = 0; k < n; k++) {
                 Tile t = tiles.get(k);
                 t.box.setVisibility(k == full ? View.VISIBLE : View.GONE);
@@ -376,11 +390,12 @@ public class CamsActivity extends Activity {
         if (ch * rows + gap * (rows - 1) > H) { ch = (H - gap * (rows - 1)) / rows; cw = ch * 16 / 9; }
         if (n == 1) { cw = W; ch = H; }
         int x0 = (W - cols * cw - gap * (cols - 1)) / 2, y0 = (H - rows * ch - gap * (rows - 1)) / 2;
-        for (int k = 0; k < n; k++) {
-            int r = k / cols, c = k % cols, inRow = Math.min(cols, n - r * cols);
-            int xr = x0 + (cols - inRow) * (cw + gap) / 2;
+        spares(rows * cols - n);
+        for (int k = 0; k < rows * cols; k++) {
+            int r = k / cols, c = k % cols;
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(cw, ch);
-            lp.leftMargin = xr + c * (cw + gap); lp.topMargin = y0 + r * (ch + gap);
+            lp.leftMargin = x0 + c * (cw + gap); lp.topMargin = y0 + r * (ch + gap);
+            if (k >= n) { spares.get(k - n).setLayoutParams(lp); continue; }
             Tile t = tiles.get(k);
             t.box.setVisibility(View.VISIBLE);
             t.box.setLayoutParams(lp);

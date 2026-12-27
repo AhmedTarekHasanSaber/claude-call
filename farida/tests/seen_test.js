@@ -693,7 +693,7 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
     eq(S.state().pending, [], "nothing pending");
     pg.hide();
     await wait(30);
-    // two: side by side; three: the third centred below
+    // two: side by side; three: the third under the first (build 144)
     nas.add("البوابة", 30); nas.add("الجراج", 10);
     await pg.poll();
     eq(pg.tiles().map((t) => [t.style.right, t.style.width, t.style.height]), [["0%", "49.3%", "100%"], ["50.7%", "49.3%", "100%"]], "two: side by side");
@@ -702,7 +702,7 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
     await wait(30);
     nas.add("البوابة", 50); nas.add("الجراج", 30); nas.add("السطح", 10);
     await pg.poll();
-    eq(pg.tiles().map((t) => t.style.right), ["0%", "50.7%", "25.35%"], "three: the third centred below");
+    eq(pg.tiles().map((t) => t.style.right), ["0%", "50.7%", "0%"], "three: the third under the first (build 144)");
     // a newer one while it is up (in its first 10 s): it joins
     nas.add("الجنينة", 5);
     await pg.poll();
