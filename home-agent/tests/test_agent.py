@@ -3581,3 +3581,11 @@ class HuskyJoins(unittest.TestCase):
         self.assertEqual(names, ["Cam2", "Husky"])
         self.assertEqual(_j.load(open(rf)), {})
         self.assertEqual(agent.husky_join_once(ip=""), "") if not agent._husky_ip() else None
+
+
+class CamCodeWithASign(unittest.TestCase):
+    """Dec 27: Husky's new password has a sign in it: kept; what breaks an rtsp URL is refused."""
+    def test_signs(self):
+        import re as _re
+        for ok in ("MIBLBR", "Ab$12345", "x!y_z-9.~"): self.assertRegex(ok, "^" + agent.CAM_CODE_RE + "$")
+        for bad in ("ab:cd", "a@bcd", "ab/cd", "ab%2F", "ab cd"): self.assertIsNone(_re.fullmatch(agent.CAM_CODE_RE, bad))

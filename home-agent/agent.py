@@ -2333,6 +2333,10 @@ def build_mosaic(group):
 
 CAM_CODES = "/data/cam_codes.json"   # {"Cam2": "<verification code>"}: on the NAS only (0600), never logged or committed
 
+# Dec 27 he set Husky's new password with a symbol in it (EZVIZ asks 8-16 of two kinds): a code may hold the signs that
+# stay plain in an rtsp URL's user part (RFC 3986 sub-delims and unreserved), never : @ / % or a space.
+CAM_CODE_RE = r"[A-Za-z0-9!$&*()+,;=._~-]{4,32}"
+
 def _cam_codes():
     try: return json.load(open(CAM_CODES))
     except (OSError, ValueError): return {}
@@ -14660,7 +14664,7 @@ def house_mcp(action, mac="", minutes=0, name="", by=""):
     if action == "events": return json.dumps(_house_events(2), ensure_ascii=False)[:8000]
     if action == "cam_code":   # a camera's code, from the owner through his own connector (HTTPS to the NAS, never ntfy)
         n, _, code = str(mac).partition(":")
-        if not re.fullmatch(r"[A-Za-z0-9]{3,12}", n) or not re.fullmatch(r"[A-Za-z0-9]{4,32}", code): return "bad camera name or code"
+        if not re.fullmatch(r"[A-Za-z0-9]{3,12}", n) or not re.fullmatch(CAM_CODE_RE, code): return "bad camera name or code"
         _cam_code_save(n, code)
         return f"saved for {n}; the direct relay will be tried again within minutes. Saved for: {', '.join(sorted(_cam_codes()))}"
     if action in ("pause", "resume"):
@@ -15112,7 +15116,7 @@ def devices(msg, out=None):
             n, code = str(req.get("cam") or ""), str(req.get("code") or "").strip()
             try: named = [str(c.get("name") or "") for c in json.load(open(CAM_FILE, encoding="utf-8")).get("cameras", [])]
             except (OSError, ValueError, AttributeError): named = []
-            if not (re.fullmatch(r"Cam\w{1,8}", n) or n in named) or not re.fullmatch(r"[A-Za-z0-9]{4,32}", code): raise ValueError("الكود مش مظبوط (حروف وأرقام بس)")
+            if not (re.fullmatch(r"Cam\w{1,8}", n) or n in named) or not re.fullmatch(CAM_CODE_RE, code): raise ValueError("الكود مش مظبوط (حروف وأرقام وعلامات زي $ ! بس، من غير مسافة أو : @ / %)")
             if not msg.get("_lan"): raise ValueError("الكود بيتبعت على واي فاي البيت بس")
             _cam_code_save(n, code)
             st({"id": rid, "kind": "devices", "result": f"✓ كود {n} اتحفظ على الـ NAS", "state": devices_state()}); return
