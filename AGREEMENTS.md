@@ -45,6 +45,9 @@ Rules for whoever changes this project (a person or Claude):
 - Projects and threads
 
 ## Cameras and clips on the TV
+- **The Husky camera is a house camera like the others** (Dec 27, he said himself: «لا خلاص اشتغل عالهاسكي … انا كنت قايل لك
+  سيبها في حالها عشان كانت عطلانه، دلوقتي هي اتصلحت وشغاله فتقدر تشتغل عليها عادي»): the old «leave the Husky alone» is
+  over. It is in cameras.json, its code on the NAS (he gave it, «احفظه»); `husky_join_loop` links it once its RTSP opens.
 - **The live view on the TV is never opened by Claude** (Dec 27, after a live_tv «test» popped the cameras on his TV at
   17:44 and no thread owned it; his rule «never live_tv as a test»): the house tool refuses `live_tv` («ممنوع: البث على
   التلفزيون مش للتجربة…»); he opens it from his app or the TV. Test: `LiveTvNeverFromClaude`.
