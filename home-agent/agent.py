@@ -3333,7 +3333,7 @@ def _tv_app_ready():
     have = int(have) if have.isdigit() else 0
     if (have, want) != TV_APP_TRY.get("seen"):   # Dec 27 «اتأكد ان النسخه الجديده نزلت»: what it found, once per change
         TV_APP_TRY["seen"] = (have, want)
-        try: diag(f"Farida TV: {have or 'none'} on the TV, {want} on GitHub" + ("" if have >= want else " · installing"))
+        try: cam_log(f"Farida TV: {have or 'none'} on the TV, {want} on GitHub" + ("" if have >= want else " · installing"))   # the log file too: a -diag post can be lost
         except Exception: pass
     if have >= want: return True
     if TV_APP_TRY["want"] == want and time.time() - TV_APP_TRY["t"] < 6 * 3600: return have > 0
