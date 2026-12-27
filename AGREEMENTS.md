@@ -2994,7 +2994,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     BUILD 141, WHAT IS HIS ALONE (Dec 27, he said «فريده بتفضل تطلع معلومات عن الشبكه و الانترنت و هيا بتلعب مع [بنته] … المفروض الحجات دي لطارق … و اي حد تاني مش من حقه تقوله
       المعلومات دي»): `his.js` (`FaridaHis`). The house's reports are said only with his face alone in front and no game on (else they wait an hour at most; they rang his phone anyway);
       `house_status`, `device_internet` status and a question about the network through `send_command` are answered only when HE asks (his voice, or his face with nobody else there); an answer
-      that speaks of the network goes by the same rule; her setup holds no house fact about it. Not sure = not told. Orders are done whoever says them, as agreed. The car has its own rules.
+      that speaks of the network goes by the same rule; her setup holds no house fact about it. Not sure = not told. Orders are done whoever says them, as agreed, EXCEPT the internet's
+      since build 142 (he said Dec 27 «خلي أوامر النت كمان ليا انا بس»): `device_internet` and any request on the internet / router / network (`netOrder`). The car has its own rules.
       Heartbeat `his`: refused . held . told. Tests: `his_test.js`, `voice_ui.js` part 4.
     24.48 (versionCode 73, Dec 23, he said «الكاميرات مش بتطلع علي farida tablet زي التلفزيون / انا عايزها تبقي بنفس الطريقه / الكاميرات بتظهر كلها سوا»):
       AT HOME THE CAMERAS COME UP ON THE TABLET THE WAY THEY DO ON THE TV: ALL OF THEM TOGETHER, live, the moment something moves, and they close with the event.

@@ -3542,6 +3542,7 @@
       if (fv.sameRequest(S.sentCmds, c)) return fv.CMD_DUP;
       const me = !His1 || car || await His1.asked(S.cur);
       if (!me && (His1.asksPriv(c) || (S.cur && His1.asksPriv(hisOf(S.cur))))) { S.notSent = (S.notSent || 0) + 1; log("send_command kept: his to know"); return His1.no(); }
+      if (!me && (His1.netOrder(c) || (S.cur && His1.netOrder(hisOf(S.cur))))) { S.notSent = (S.notSent || 0) + 1; log("send_command kept: the internet's orders are his"); return His1.noOrder(); }
       const id = uuid(), said = (car ? hisOf(S.cur) || S.ownerSaid : S.ownerSaid).trim().replace(/\s+/g, " ");   // (the car: this order's own words; an older sentence about the cameras never refuses a new one)
       try { await nasPost("farida/cmd", yes ? { id: id, text: yes.v, said: "", sure: true } : { id: id, text: c, said: said }, 15000); }
       catch (e) { if (car && e.code === 409) { S.ownerSaid = ""; return FaridaCar.ask(c, c, S.cur, said); } if (car && e.code === 403) return "ماتعملتش: " + e.message + ". قوليله كده في جملة قصيرة."; return fv.nasError(e); }
@@ -3561,13 +3562,13 @@
     if (fc.name === "device_internet") {
       // build 107: no field is «required» any more, and with no action netPick CUTS: «رجّعي النت» without it would have cut it for good
       if (!/^(?:pause|resume|status|schedule|unschedule)$/.test(String(a.action || "").trim().toLowerCase())) return "ماعملتش حاجة: نادي device_internet تاني ومعاها action (pause = اقطعي، resume = رجّعي، status = شوفي، schedule، unschedule) والجهاز.";
-      const me = !His1 || await His1.asked(S.cur); if (!me && String(a.action).trim().toLowerCase() === "status") { log("device_internet: not him"); return His1.no(); }
+      if (His1 && !(await His1.asked(S.cur))) { log("device_internet: not him"); return String(a.action).trim().toLowerCase() === "status" ? His1.no() : His1.noOrder(); }   // build 142: the internet's orders are his too
       // the device list from the NAS's «على الشبكة» (the tablet keeps no usage cache of its own)
       if (!S.devs || Date.now() - S.devsAt > 3 * 60000) {
         try { const b = await nasDevices({ op: "net" }); if (Array.isArray(b.net)) { S.devs = b.net; S.devsAt = Date.now(); cacheSave(); } } catch (e) {}
       }
       const r = fv.netPick(fv.netList(S.devs || [], null, false), a, { now: new Date(), loc: "ar-EG" });
-      if (r.say) return me ? r.say : "ماعملتش حاجة: مش واضح أنهي جهاز. قولي في جملة قصيرة إن صاحب البيت هو اللي يعملها، وماتقوليش أسامي أجهزة.";   // (its words name the house's devices)
+      if (r.say) return r.say;
       S.sentCmds.push(r.note); S.orderAt = Date.now();
       try {
         const b = await carOrder(r.cmd.what + " " + r.cmd.mac, r.cmd);

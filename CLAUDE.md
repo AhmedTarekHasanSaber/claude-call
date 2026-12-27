@@ -159,7 +159,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   names she learns never in git or logs (counts only), nor anything of a voice (24.75: she knows people by their voices, at home only, by her eyes only; nothing that must be safe hangs on a voice); a new sound needs his OK; each idea of his = a `FaridaPlug` part
   + `WHATS_NEW[versionCode]` + a test + AGREEMENTS. Talking to the tablet = talking to the call's فريدة (same tools).
   The house's news, internet, network and devices are told to HIM alone (he said Dec 27: «المفروض الحجات دي لطارق … و اي حد تاني مش من حقه تقوله المعلومات دي»):
-  his voice, or his face in front with nobody else there; never in a game, never to a child; any new thing that speaks of the house on the tablet asks `FaridaHis` first (`his.js`, build 141).
+  his voice, or his face in front with nobody else there; never in a game, never to a child; the internet's orders too (off, on, the router; «خلي أوامر النت كمان ليا انا بس», build 142); any new thing that speaks of the house on the tablet asks `FaridaHis` first (`his.js`, build 141).
   His rules of Dec 23: at least 50 different moves of her face on what is said (`moves_test.js` keeps it), and she sings for the children;
   A LONG PRESS OF TWO FINGERS ON HER SCREEN = MEETING MODE (Dec 24 «وضع الاجتماع يبقي hold بصباعين مش صباع واحد»; two fingers end it too, one finger = the hearts): not a sound whatever happens,
   the whole talk is written down at home (never by Google / Gemini), a summary after it (24.56, 24.71); her name heard = an ear with a hand behind it beside her eyes, till he has said his words (`ear.js`); a closed mic is never a riddle: a crossed

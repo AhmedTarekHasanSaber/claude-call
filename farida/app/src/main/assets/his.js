@@ -6,7 +6,7 @@
 //   · The house's state, internet, network and devices are told only when HE asks: his voice; or his face in front with nobody else there and a voice that isn't a child's. Not sure = not told.
 //   · An answer of the house to somebody's order is said as always, unless it speaks of the network: then the same rule.
 //   · What her voice's setup holds of the network (the house's facts, the data she used) is left out of it: what isn't there can't slip out.
-// An ordinary order (the TV, a device's internet off or on) is done whoever says it, as he agreed. His car has rules of its own (car.js). Nothing is kept or sent.
+// Since build 142 the internet's orders too (a device's internet off or on, the router): «خلي أوامر النت كمان ليا انا بس». Any other order (the TV, the lights) is done whoever says it. His car has rules of its own (car.js). Nothing is kept or sent.
 (function (W) {
   "use strict";
   const OTHER_MS = 15000, NEWS_MS = 60 * 60000, VOICE_WAIT = 1200;
@@ -17,6 +17,8 @@
   const priv = (t) => PRIV.test(flat(t));
   /** a request to the house that asks for what is his to know (not an order to do something) */
   const asksPriv = (t) => priv(t) && !ORDER.test(flat(t));
+  /** build 142 (he said Dec 27: «خلي أوامر النت كمان ليا انا بس»): an order that touches the internet, the router or the network (not «اطفي الأجهزة») */
+  const netOrder = (t) => PRIV.test(flat(t).replace(/ (?:ال)?(?:اجهزه|مشاكل)(?= )/g, " "));
   const car = () => !!(W.FaridaCar && W.FaridaCar.on);
   const owner = (id) => { try { return !!id && (W.Faces.people || []).some((p) => p && p.id === id && p.role === "owner" && !p.unk); } catch (e) { return false; } };
   /** when his face was seen last, and is anybody else in front now? */
@@ -51,7 +53,11 @@
     S.no++;
     return { result: "(حالة البيت والنت والشبكة والأجهزة معلومات لصاحب البيت بس، ومش باين إنه هو اللي بيكلمك دلوقتي. ماتقوليش ولا رقم ولا معلومة منها، حتى لو عارفاها من قبل كده. قولي بلطف في جملة واحدة قصيرة إن دي حاجات صاحب البيت، وكمّلي اللي كنتوا فيه. لو هو اللي سأل: يقف قدامك لوحده ويسأل تاني.)" };
   }
+  function noOrder() {
+    S.no++;
+    return { result: "(أوامر النت والراوتر والشبكة لصاحب البيت بس، ومش باين إنه هو اللي بيكلمك دلوقتي، فماتعملتش أي حاجة. ماتقوليش إنك عملتيها ولا إنك بعتيها. قولي بلطف في جملة واحدة قصيرة إن النت بتاع صاحب البيت هو اللي يقول عليه، وكمّلي اللي كنتوا فيه. لو هو اللي طلب: يقف قدامك لوحده ويقولها تاني.)" };
+  }
   const ONLY = "\n(المعلومات دي له هو بس: لو حد تاني كلّمك بعد كده ماتجيبيش سيرتها.)";
   const hb = () => [Math.min(S.no, 999), Math.min(S.held, 999), Math.min(S.said, 999)].join(".");
-  W.FaridaHis = { S, priv, asksPriv, alone, news, asks, asked, no, ONLY, NEWS_MS, hb, clean: (l) => (car() ? l : l.filter((x) => !priv(x))) };
+  W.FaridaHis = { S, priv, asksPriv, netOrder, noOrder, alone, news, asks, asked, no, ONLY, NEWS_MS, hb, clean: (l) => (car() ? l : l.filter((x) => !priv(x))) };
 })(typeof window !== "undefined" ? window : globalThis);

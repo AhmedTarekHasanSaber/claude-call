@@ -22,8 +22,10 @@ function home(o) {
   for (const t of ["النت النهارده 1.5 جيجا", "خط الإنترنت الأول فصل", "مين متوصل دلوقتي", "فيه مشاكل في البيت", "14 جهاز متصلين", "الأجهزة كلها شغالة", "خط We فصل", "الراوتر اتصلح", "مين على الشبكة؟", "الواي فاي وقع", "the router is back", "استهلاكنا كام", "بالنت"]) ok(H.priv(t), "his: " + t);
   for (const t of ["التلفزيون اشتغل", "الدفاية اتطفت", "بنتي نتيجتها حلوة", "الجو حلو", "حد على الباب"]) ok(!H.priv(t), "anybody's: " + t);
   ok(H.asksPriv("مين بيسحب نت كتير") && H.asksPriv("النت شغال ولا لأ") && !H.asksPriv("اقطعي النت عن التابلت") && !H.asksPriv("شغلي التلفزيون") && !H.asksPriv("اعملي ريستارت للراوتر") && !H.asksPriv("امنعي النت عن التابلت"), "a question about it, not an order");
+  for (const t of ["اقطعي النت عن التابلت", "رجعي النت للتلفزيون", "اعملي ريستارت للراوتر", "restart the router", "افصلي الواي فاي"]) ok(H.netOrder(t), "his to order: " + t);
+  for (const t of ["شغلي التلفزيون", "اطفي النور", "اطفي الأجهزة كلها", "شغلي يوتيوب"]) ok(!H.netOrder(t), "anybody's order: " + t);
   ok(H.clean(["عندنا خطين نت", "بيحبوا الكشري"]).join() === "بيحبوا الكشري", "her setup holds nothing of it");
   const talk = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/talk.js"), "utf8"), html = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/index.html"), "utf8");
-  ok(html.includes('src="his.js"') && html.indexOf('src="his.js"') < html.indexOf('src="talk.js"'), "it is there before her talk"); ok((talk.match(/His1\.no\(\)/g) || []).length === 3, "the three tools ask");
+  ok(html.includes('src="his.js"') && html.indexOf('src="his.js"') < html.indexOf('src="talk.js"'), "it is there before her talk"); ok((talk.match(/His1\.no\(\)/g) || []).length === 3 && (talk.match(/His1\.noOrder\(\)/g) || []).length === 2, "the tools ask");
   console.log(bad ? bad + " of " + n + " failed" : "no errors (" + n + " checks)"); process.exit(bad ? 1 : 0);
 })();
