@@ -45,7 +45,8 @@ const CASES = [
                 setTimeout(() => { this.readyState = 3; this.onclose && this.onclose({ code: 1011, reason: 'internal' }); }, 200);
               }, 300);
             }, 30); }
-          if (m.clientContent) window.__ws.push({ kick: m.clientContent.turns.map((t) => t.parts.map((x) => x.text).join('')).join('\n') }); }
+          if (m.clientContent) window.__ws.push({ kick: m.clientContent.turns.map((t) => t.parts.map((x) => x.text).join('')).join('\n') });
+          if (m.realtimeInput && m.realtimeInput.text) window.__ws.push({ kick: m.realtimeInput.text }); }   // (Dec 28: the opening after the mic goes as realtime text)
         close() { this.readyState = 3; } }
       window.WebSocket = FakeWS;
       const of = window.fetch.bind(window);

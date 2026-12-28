@@ -5770,6 +5770,15 @@
                 return FV.goResult(k, "open");
               }).catch(() => FV.goResult(k, "x"));
             }
+            if (fc.name === "farida_report") {   // Dec 28: a numbered report by voice; one rid per call and words (a repeat of the tool keeps one number)
+              toolThisTurn = true;
+              const t = String((fc.args || {}).text || "").trim().slice(0, 600), k = (fc.args || {}).kind === "new" ? "new" : "fix";
+              if (!t) return FV.reportResult(false);
+              let h = 5381; for (const ch of t) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;
+              const rid = "call-" + String((q && q.id) || t0 || "").slice(-16) + "-" + h.toString(36);
+              return FaridaTab.lan({ op: "farida_ticket_add", text: t, k, rid }).then((b) => { sentCmds.push("report " + k); return FV.reportResult(b.result || ""); })
+                .catch(() => FV.reportResult(false));
+            }
             if (fc.name === "reply_house") {
               toolThisTurn = true;
               const a = String((fc.args || {}).answer || "").trim();

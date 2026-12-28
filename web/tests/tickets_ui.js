@@ -90,5 +90,10 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   if (lt().op !== 'farida_ticket_back' || lt().n !== 1) errs.push('back: ' + JSON.stringify(lt()));
   if (!(await p.$('.ftkrow[data-n="1"] .tkback'))) errs.push('«رجع تاني» does not show');
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-tickets.png'), fullPage: true });
+  // the call's tool: the number only from the house's result, never guessed
+  const r = await p.evaluate(() => { const FV = window.FaridaVoice; return { tool: !!FV.DIAL_TOOLS[0].functionDeclarations.find((t) => t.name === "farida_report"),
+    yes: FV.reportResult("✓ رقم 12"), none: FV.reportResult("✓ وصل"), off: FV.reportResult(false) }; });
+  if (!r.tool) errs.push('no farida_report tool in the call');
+  if (!/12/.test(r.yes) || /\d/.test(r.none) || /\d/.test(r.off)) errs.push('report answers: ' + JSON.stringify(r));
   console.log(errs.join('\n') || 'no errors'); await b.close();
 })();

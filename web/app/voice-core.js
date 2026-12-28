@@ -82,6 +82,9 @@
         why: { type: "STRING", description: "مع add: السبب بكلامه هو بالمصري (لو ماقالوش سيبها فاضية). مع remove: كلام من سبب اللي عايز يمسحها لو قاله (فاضية = آخر واحدة)" } }, required: ["action"] } },
     { name: "go_place", description: "افتح له الخريطة (Google Maps) سايقة على مكان من أماكنه اللي البيت عارفها: «أنا مروّح» «ودّيني البيت» = home، «رايح الشغل» = work، «رايح أجيب طلبات البيت» «رايح المحل» = shop. ناديها على طول من غير ما تسأل. ماتقولش عنوان ولا مكان، التطبيق هو اللي بيحطه.",
       parameters: { type: "OBJECT", properties: { place: { type: "STRING", enum: ["home", "work", "shop"], description: "home = البيت، work = الشغل، shop = المحل اللي بيشتري منه حاجات البيت" } }, required: ["place"] } },
+    { name: "farida_report", description: "سجّل بلاغ لفريدة في جدول البلاغات (البيت بيدّيله رقم ويتابعه لحد ما يخلص): لما يقول «سجّلي بلاغ»، «فيه حاجة غلط في فريدة»، «فريدة بتعمل كذا غلط»، «عندي فكرة لفريدة». اكتب كلامه هو بالمصري. ماتقولش أي رقم غير اللي بيرجع من الأداة.",
+      parameters: { type: "OBJECT", properties: { text: { type: "STRING", description: "البلاغ بكلامه هو بالظبط، بالمصري" },
+        kind: { type: "STRING", enum: ["fix", "new"], description: "fix = حاجة غلط عايزها تتصلح، new = فكرة أو حاجة جديدة" } }, required: ["text", "kind"] } },
     { name: "reply_house", description: "رده على سؤال البيت (الـ NAS) اللي قلتهوله في المكالمة دي. استخدمها بدل send_command لما يكون بيرد على سؤال البيت.",
       parameters: { type: "OBJECT", properties: { answer: { type: "STRING", description: "رده بكلامه هو بالظبط، بالمصري" } }, required: ["answer"] } },
     { name: "end_call", description: "اقفل المكالمة لو المستخدم مش عايز حاجة.", parameters: { type: "OBJECT", properties: {} } }
@@ -255,6 +258,12 @@ ${(q.decisions || []).includes("approve_always") ? "لو قال «أيوه وم�
     if (r === "open") return "الخريطة اتفتحت وبتسوق على " + GO_SAID[k] + ". قوله كده في جملة قصيرة.";
     if (r === "unknown") return "البيت لسه مايعرفش مكان " + GO_SAID[k] + ". قوله يبعت لينك المكان من الخريطة في الشات مع Claude وهو يحفظه، في جملة قصيرة.";
     return "ماقدرتش أوصل للبيت عشان أجيب المكان (الخريطة بتتفتح من واي فاي البيت أو Tailscale بس). قوله كده في جملة قصيرة.";
+  }
+  // Dec 28 (his «البلاغات», «integrated مع الموبايل»): the number is said only when the house gave one in its result, never guessed
+  function reportResult(res) {
+    const m = /(\d+)/.exec(String(res || ""));
+    if (res === false) return "ماقدرتش أوصل للبيت أسجّل البلاغ (البلاغات بتتسجّل من واي فاي البيت أو Tailscale بس). قوله كده في جملة قصيرة، ومن غير أي رقم.";
+    return m ? "البلاغ اتسجّل ورقمه " + m[1] + ". قوله الرقم ده في جملة قصيرة." : "البلاغ وصل للبيت. قوله إنه اتسجّل في جملة قصيرة، ومن غير أي رقم.";
   }
   // Dec 26: where he is, as a word from the house (his places are kept there once; never the place itself here)
   function placeNote(w) {
@@ -438,7 +447,7 @@ ${(q.decisions || []).includes("approve_always") ? "لو قال «أيوه وم�
     API: 1,
     FEMALE_VOICES, isFemale, aiName, meLine, STYLE_NOTES, ENG, LANG_EN, EGY, setRandom, pick, vibe,
     dialPrompt, reportPrompt, systemPrompt, withLang, CALLBACK_NOTE, callbackLogNote, placeNote, goResult, resumeNote, resumeKick, classify, BYE,
-    TOOLS, DIAL_TOOLS, mbTxt, agoTxt, gbTxt, houseStatusText, HOUSE_SAY,
+    TOOLS, DIAL_TOOLS, reportResult, mbTxt, agoTxt, gbTxt, houseStatusText, HOUSE_SAY,
     deskArgs, deskResult, deskError, netList, netPick, netResult, nasError, boardPlan, boardResult, boardError, boardCount,
     REPLY_NONE, REPLY_OK, sameRequest, withHisWords, CMD_DUP, CMD_ECHO, CMD_SENT, END_REFUSE,
   };
