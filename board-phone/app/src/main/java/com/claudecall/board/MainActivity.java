@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "Nas");
         web.loadUrl("file:///android_asset/index.html");
         setContentView(web);
+        Ts.start(this);   // build 6: its own Tailscale, the way home from outside
     }
 
     @Override protected void onResume() {
@@ -87,6 +88,12 @@ public class MainActivity extends Activity {
         }
         /** her own yes on the consent screen (the only way it is ever set); then Android's permission, from her hand */
         @JavascriptInterface public void agree() { ui.post(() -> placeTo(true)); }
+        /** its own Tailscale for the page: {state, url?, err?} (refreshed off the page's thread) */
+        @JavascriptInterface public String ts() { new Thread(Ts::state).start(); return Ts.last; }
+        /** the login page of its node, in the phone's browser: HE signs in with his Tailscale account, once */
+        @JavascriptInterface public void tsLogin() {
+            new Thread(() -> { String u = Ts.loginUrl(); if (u.startsWith("https://")) ui.post(() -> { try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u))); } catch (Throwable ignored) { } }); }).start();
+        }
         @JavascriptInterface public boolean paired() { return prefs().getBoolean("paired", false); }
         @JavascriptInterface public void setPaired(boolean on) { prefs().edit().putBoolean("paired", on).apply(); }
     }

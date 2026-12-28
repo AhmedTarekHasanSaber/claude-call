@@ -38,13 +38,17 @@ final class Nas {
     static int build(Context c) { try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; } catch (Exception e) { return 0; } }
 
     static Res call(Context c, String method, String path, String body) {
-        String lan = prefs(c).getString("nas", ""), ts = prefs(c).getString("ts", "");
-        String[] tries = {lan, ts};
+        String lan = prefs(c).getString("nas", ""), raw = prefs(c).getString("ts", ""), pre = local24();
+        if (pre == null || !lan.startsWith("http://" + pre)) lan = "";   // the home Wi-Fi door only on the same /24 it was found on
+        String own = raw.isEmpty() ? "" : Ts.base(raw);   // the app's own Tailscale (build 6), then the Tailscale app's way (the raw address)
+        String[] tries = {lan, own, raw};
         Res r = null;
-        for (String b : tries) {
+        for (int k = 0; k < tries.length; k++) {
+            String b = tries[k];
             if (b.isEmpty()) continue;
-            r = http(c, b + path, method, body, b == ts ? 6000 : 2500);
-            if (r.code > 0) { r.via = b == ts ? "ts" : "lan"; return r; }
+            r = http(c, b + path, method, body, k > 0 ? 10000 : 2500);
+            if (k == 1) { if (r.code > 0) Ts.reached(); else Ts.missed(); }
+            if (r.code > 0) { r.via = k > 0 ? "ts" : "lan"; return r; }
             if (r.sent) { r.via = "none"; return r; }   // a change that may have reached the house is never sent twice
         }
         String f = find(c);

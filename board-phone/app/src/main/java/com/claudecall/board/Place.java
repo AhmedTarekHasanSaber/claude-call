@@ -57,7 +57,7 @@ public class Place extends Service {
         if (!agreed(c) || houseOn(c)) return;
         try {
             String b = base(c); if (b.isEmpty()) return;
-            Nas.Res r = Nas.http(c, b + "/board/fix", "POST", "{\"ask\":1}", b.startsWith("http://100.") ? 6000 : 2500);
+            Nas.Res r = Nas.http(c, b + "/board/fix", "POST", "{\"ask\":1}", b.startsWith("http://100.") || b.startsWith("http://127.") ? 10000 : 2500);
             if (r.code == 200 && new JSONObject(r.text).optBoolean("on", false)) house(c, true, seen);
         } catch (Throwable ignored) { }
     }
@@ -100,6 +100,7 @@ public class Place extends Service {
             else startForeground(NOTE, b.build());
         } catch (Throwable e) { stopSelf(); return START_NOT_STICKY; }
         if (!wanted(this) || !allowed(this)) { stopForeground(true); stopSelf(); return START_NOT_STICKY; }
+        Ts.start(this);   // (her way home from outside)
         if (lis == null) listen();
         return START_STICKY;
     }
@@ -188,7 +189,7 @@ public class Place extends Service {
         if (base.isEmpty()) return false;
         String body = new JSONObject().put("la", l.getLatitude()).put("lo", l.getLongitude()).put("acc", Math.round(l.getAccuracy()))
             .put("age", Math.max(0, (SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos()) / 1_000_000_000L)).toString();
-        Nas.Res r = Nas.http(c, base + "/board/fix", "POST", body, base.startsWith("http://100.") ? 6000 : 2500);
+        Nas.Res r = Nas.http(c, base + "/board/fix", "POST", body, base.startsWith("http://100.") || base.startsWith("http://127.") ? 10000 : 2500);
         if (r.code != 200) return false;
         try { if (!new JSONObject(r.text).optBoolean("on", true)) house(c, false, false); } catch (Throwable ignored) { }   // he turned it off: nothing read from now
         return true;
@@ -198,13 +199,17 @@ public class Place extends Service {
     static String base(Context c) {
         String lan = Nas.prefs(c).getString("nas", ""), ts = Nas.prefs(c).getString("ts", ""), pre = Nas.local24();
         if (!lan.isEmpty() && pre != null && lan.startsWith("http://" + pre) && answers(c, lan)) return lan;
-        if (ts.matches("http://100\\.[0-9.]+:[0-9]+") && answers(c, ts)) return ts;
+        if (ts.matches("http://100\\.[0-9.]+:[0-9]+")) {
+            String own = Ts.base(ts);   // its own Tailscale first (build 6), else the Tailscale app's way
+            if (!own.isEmpty()) { if (answers(c, own)) { Ts.reached(); return own; } Ts.missed(); }
+            if (answers(c, ts)) return ts;
+        }
         return "";
     }
 
     /** the house itself answers at this address (its /cc/ping: ok + agent), before anything of hers goes there */
     private static boolean answers(Context c, String base) {
-        Nas.Res r = Nas.http(c, base + "/cc/ping", "GET", null, base.startsWith("http://100.") ? 4000 : 1500);
+        Nas.Res r = Nas.http(c, base + "/cc/ping", "GET", null, base.startsWith("http://100.") || base.startsWith("http://127.") ? 8000 : 1500);
         return r.code == 200 && r.text.contains("\"ok\"") && r.text.contains("\"agent\"");
     }
 }

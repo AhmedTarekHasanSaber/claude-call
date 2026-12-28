@@ -11,7 +11,8 @@ android {
     compileSdk 34
     defaultConfig {
         applicationId 'com.claudecall.board'
-        minSdk 24
+        minSdk 26   // build 6: its own Tailscale (tsn.aar needs Android 8)
+        ndk { abiFilters 'arm64-v8a' }   // (tsn.aar's Go library is arm64 only)
         targetSdk 34
         versionCode vc
         versionName "1.${vc}"
@@ -32,6 +33,11 @@ android {
             signingConfig ks ? signingConfigs.release : signingConfigs.debug
         }
     }
+    packaging { jniLibs { useLegacyPackaging true } }   // (Tailscale's 22 MB library compressed: the hourly update on her mobile data is ~8 MB)
     lint { checkReleaseBuilds false; abortOnError false }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
+
+// Tailscale inside her app (Dec 28, like the phone app and the car): the phone app's own tsnet build, referenced, never a
+// second copy in git (android/tsn, gomobile); it runs only in TsService's ":ts" process
+dependencies { implementation files('../../android/app/libs/tsn.aar') }

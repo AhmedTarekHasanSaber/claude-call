@@ -7,11 +7,11 @@ const path = require('path');
   p.on('pageerror', (e) => errs.push(e.message));
   await p.addInitScript(() => {
     const B = { name: 'Kid', ver: 1, star: 1, x: 0, last: null, items: [{ id: 'i1', k: 'star', why: 'رتبت لعبها', at: Date.now() / 1000 - 3600 }] };
-    const S = window.__S = { paired: false, code: '482913', ops: [], deny: false, place: 'ask', agreed: 0 };
+    const S = window.__S = { paired: false, code: '482913', ops: [], deny: false, place: 'ask', agreed: 0, ts: 'NeedsLogin', tsLogins: 0 };
     const out = () => JSON.parse(JSON.stringify(B));
     window.Nas = {
       version: () => 1, paired: () => S.paired, setPaired: (v) => { S.paired = v; },
-      place: () => S.place, agree: () => { S.agreed++; S.place = 'on'; },
+      ts: () => JSON.stringify({ state: S.ts }), tsLogin: () => { S.tsLogins++; }, place: () => S.place, agree: () => { S.agreed++; S.place = 'on'; },
       req(id, method, path, body) {
         const o = body ? JSON.parse(body) : {}; let code = 200, r;
         if (path === '/board/pair') { if (o.key) code = 400; else if (o.code === S.code) { S.paired = true; r = { ok: true, farida_board: out() }; } else { code = 403; r = { error: 'الكود غلط' }; } }
@@ -68,6 +68,12 @@ const path = require('path');
   if (!/مش طالب مكانك/.test(await p.textContent('#placest'))) errs.push('places: the house has it off, said');
   await p.evaluate(() => { __S.place = 'ask'; onPlace(); }); await p.click('#placeno'); await p.waitForTimeout(200);
   if (await vis('#placecard') || await p.evaluate(() => __S.agreed) !== 1) errs.push('places: «not now» sends nothing and hides it');
+  // its own Tailscale (Dec 28): his one login asked in words, a button only then; Running said
+  await p.waitForTimeout(300);
+  if (!(await vis('#tsgo')) || !/طارق يسجّل دخول/.test(await p.textContent('#tsst'))) errs.push('ts: the login asked, in words');
+  await p.click('#tsgo'); if (await p.evaluate(() => __S.tsLogins) !== 1) errs.push('ts: the login opens');
+  await p.evaluate(() => { __S.ts = 'Running'; }); await p.waitForTimeout(5400);
+  if (await vis('#tsgo') || !/شغال/.test(await p.textContent('#tsst'))) errs.push('ts: running, said, no button');
   await p.evaluate(() => { __S.deny = true; onResume(); }); await p.waitForTimeout(400);
   if (!(await vis('#pair')) || !/اتفصل/.test(await p.textContent('#pairst'))) errs.push('unlinked on the NAS: back to pairing, in words');
   if (await p.evaluate(() => __S.paired)) errs.push('unlinked: paired forgotten');

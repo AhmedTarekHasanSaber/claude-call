@@ -28,6 +28,7 @@ public class UpJob extends JobService {
 
     @Override public boolean onStartJob(final JobParameters p) {
         final android.content.Context c = getApplicationContext();
+        Ts.start(c);
         new Thread(() -> { Place.ask(c, false); Updater.check(c, () -> jobFinished(p, false)); }).start();   // (the house's on for her places, then the update)
         return true;
     }
@@ -36,6 +37,6 @@ public class UpJob extends JobService {
 
     /** the phone started / this app was just updated: the hourly look planned again */
     public static class Boot extends BroadcastReceiver {
-        @Override public void onReceive(Context c, Intent i) { plan(c); Place.sync(c, false); }   // (her places again, if she left them on)
+        @Override public void onReceive(Context c, Intent i) { plan(c); Ts.start(c); Place.sync(c, false); }   // (her places again, if she left them on)
     }
 }

@@ -71,6 +71,11 @@
     <div class="card" id="list"></div>
     <div class="card"><div class="row"><div class="ri"><b>اسمها على اللوحة</b><input id="name" maxlength="20" dir="auto" placeholder="الاسم اللي فريدة تعرفها بيه"></div></div></div>
     <div class="chips"><button class="chip" id="clear">فضّي اللوحة دلوقتي</button></div>
+    <div class="card" id="tscard" hidden>
+      <b class="pt">من بره البيت</b>
+      <p class="pp" id="tsst"></p>
+      <button class="chip" id="tsgo" hidden>سجّل دخول Tailscale</button>
+    </div>
     <div class="card" id="placecard" hidden>
       <b class="pt">أماكني</b>
       <p class="pp" id="placest"></p>
@@ -199,6 +204,21 @@
   $("placeperm").onclick = () => { if (N && N.agree) { N.agree(); setTimeout(placeDraw, 300); } };
   $("placeno").onclick = () => { placeLater = true; placeDraw(); };
   window.onPlace = placeDraw;
+  // its own Tailscale (Dec 28): the way home from outside; one login by HIM with his Tailscale account, on this phone
+  function tsDraw() {
+    if (!N || !N.ts) return;
+    let t = {}; try { t = JSON.parse(N.ts()); } catch (e) { }
+    const w = t.state || "Starting";
+    const say = {
+      Running: ["شغال: التطبيق بيوصل للبيت وانتي بره.", "ok"],
+      NeedsLogin: ["عشان التطبيق يوصل للبيت وانتي بره: طارق يسجّل دخول بحساب Tailscale بتاعه مرة واحدة على الموبايل ده.", "warn"],
+      Broken: ["مش شغال على الموبايل ده" + (t.err ? ": " + String(t.err).slice(0, 80) : "") + ". جوه البيت كل حاجة شغالة.", "warn"],
+    }[w] || ["بيبدأ…", ""];
+    $("tscard").hidden = false; $("tsst").textContent = say[0]; $("tsst").className = "pp " + say[1];
+    $("tsgo").hidden = w !== "NeedsLogin";
+  }
+  $("tsgo").onclick = () => { if (N && N.tsLogin) N.tsLogin(); };
+  tsDraw(); setInterval(() => { if (!document.hidden && !$("board").hidden) tsDraw(); }, 5000);
   placeDraw();
   window.onResume = () => { if (!$("board").hidden) run({}, true); };
   window.onBack = () => false;
