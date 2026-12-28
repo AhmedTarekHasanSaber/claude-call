@@ -3216,7 +3216,7 @@
     sheet.querySelector("#alsw").onclick = (e) => { const on = e.currentTarget.classList.toggle("on"); save({ allow: on ? ["alert"] : [] }); };
   }
 
-  // A new APK can't install itself (Android asks you), so show it as soon as the app opens.
+  // A new APK: the app installs it from inside itself (Updater); this card only says it is coming, a tap fetches it now.
   let apkInfo = null;
   async function checkApk(s) {
     try {
@@ -3224,8 +3224,10 @@
       const el = $("#updbanner");
       if (!el || !apkInfo || !(apkInfo.versionCode > (s.versionCode || 0))) return;
       el.innerHTML = `<div class="card upd"><button class="row" id="getapk"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.down || I.phone}</div>
-        <div class="ri"><b>فيه إصدار جديد (${apkInfo.versionCode})</b><small class="wrap">${esc(apkInfo.notes || "")} · دوس تنزّله وبعدين «تثبيت»</small></div></button></div>`;
-      $("#getapk").onclick = () => native.openUrl(apkInfo.apk);
+        <div class="ri"><b>فيه إصدار جديد (${apkInfo.versionCode})</b><small class="wrap">${esc(apkInfo.notes || "")} · ${esc(tr(s.installer === "self"
+          ? "بيتثبّت لوحده من جوه التطبيق" : "التطبيق بيثبّته من جواه: دوس «تحديث» مرة واحدة لما Android يسألك، والجاي هيتثبّت لوحده"))}</small></div></button></div>`;
+      // Dec 28 (he said «كل الapplication يبقى الinstallation بتاعها من جواها على طول»): never a link to a file; the app's own updater
+      $("#getapk").onclick = () => { try { native.checkUpdate(); } catch (e) {} };
     } catch (e) {}
   }
 

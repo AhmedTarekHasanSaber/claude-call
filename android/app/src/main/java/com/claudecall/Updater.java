@@ -91,6 +91,24 @@ public class Updater {
         }
     }
 
+    static volatile Intent pending; static volatile long pendingCode, shownFor;
+    /** the app is open: Android's one confirm for the waiting version, once per opening (not again on every resume of the same one) */
+    public static void confirmIfPending(android.app.Activity a) {
+        Intent p = pending; if (p == null) return;
+        if (pendingCode <= currentVersion(a)) { pending = null; return; }
+        if (ListenService.callActive || shownFor == pendingCode) return;
+        shownFor = pendingCode;
+        try { a.startActivity(p); } catch (Exception e) { pending = null; Prefs.setLastUpdateCheck(a, 0); }   // a stale session: look again now
+    }
+    /** who installed the app: "self" = it updates silently from now on (Android 12+), else the package that did */
+    public static String installer(Context c) {
+        try {
+            String w = Build.VERSION.SDK_INT >= 30 ? c.getPackageManager().getInstallSourceInfo(c.getPackageName()).getInstallingPackageName()
+                : c.getPackageManager().getInstallerPackageName(c.getPackageName());
+            return c.getPackageName().equals(w) ? "self" : w == null ? "" : w;
+        } catch (Exception e) { return ""; }
+    }
+
     /** Where Android tells us how the install went. */
     public static class Result extends BroadcastReceiver {
         @Override public void onReceive(Context c, Intent i) {
@@ -100,12 +118,11 @@ public class Updater {
                 Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
                 if (confirm == null) return;
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                // pop the installer up by itself once per version; after that only the notification (no hourly pop-ups)
-                android.content.SharedPreferences sp = c.getSharedPreferences("cc", Context.MODE_PRIVATE);
-                long code = i.getLongExtra("code", 0);
-                boolean first = sp.getLong("updPrompted", 0) != code;
-                sp.edit().putLong("updPrompted", code).apply();
-                if (first && ListenService.canPopUp(c)) { try { c.startActivity(confirm); return; } catch (Exception ignored) { } }
+                // Dec 28 (he said «كل الapplication يبقى الinstallation بتاعها من جواها على طول»): Android's one tap is shown when he
+                // opens the app (WebActivity.onResume → confirmIfPending), never as a pop-up over what he is doing; a quiet
+                // notification meanwhile. Once the app has installed itself, it is the installer of record and the next ones need no tap.
+                pending = confirm; pendingCode = i.getLongExtra("code", 0); shownFor = 0;
+                WebActivity w = WebActivity.front; if (w != null) w.runOnUiThread(() -> confirmIfPending(w));
                 ListenService.createChannels(c);
                 PendingIntent pi = PendingIntent.getActivity(c, 9, confirm, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
                 Notification n = new Notification.Builder(c, ListenService.CH_SERVICE)

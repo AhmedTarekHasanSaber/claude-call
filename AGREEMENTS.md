@@ -3658,6 +3658,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   (moved 100 m / 2 min, or every 15 min; retries 30 s→8 min), to the house's Wi-Fi only while the house answers there, else
   Tailscale; never ntfy, kept nowhere. Needs «Allow all the time» (the page's «اسمح»); his switch turns it off. The house
   (tablet thread) judges: the phone first, else the tablet, else Farida Car; one arrive / leave for all. Test `places_ui.js`.
+- APK 50, Dec 28 (he said «كل الapplication يبقى الinstallation بتاعها من جواها على طول»; no APK in the chat ever again): the
+  phone app installs its new version from inside itself (`Updater`: PackageInstaller, USER_ACTION_NOT_REQUIRED). Silent once
+  the app is its own installer of record (getState `installer` = "self"); until then Android's ONE tap is shown when he opens
+  the app (`confirmIfPending`, also at once if the app is in front), never as a pop-up over his work; the «new version» card
+  calls `checkUpdate`, never a link (`apk_upd_ui.js`).
 
 ## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)
 He said (by voice): «عايزك تعملي لي board على التابلت بتاع فريدة … لوحة كمان، تبقى بعد اللوحتين اللي موجودين بتوع الطقس والساعة … لما بتعمل حاجة صح

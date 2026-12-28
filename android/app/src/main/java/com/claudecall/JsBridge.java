@@ -110,6 +110,8 @@ public class JsBridge {
             j.put("versionCode", Updater.currentVersion(a));
             j.put("uiVersion", WebSync.localVersion(a));
             j.put("batteryOk", a.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(a.getPackageName()));
+            j.put("installer", Updater.installer(a));
+            j.put("updWaiting", Updater.pending != null ? Updater.pendingCode : 0);
             j.put("placeOk", placeOk());
             j.put("placeAlways", placeOk() && placeAlways());
             j.put("placeShare", Prefs.placeShare(a));

@@ -78,9 +78,13 @@ public abstract class WebActivity extends Activity {
     private volatile boolean syncing;
 
     /** Every time the screen comes to the front: fetch a newer UI and reload into it. */
+    static volatile WebActivity front;   // Dec 28: the app is in front (the update's tap shows right away)
+    @Override protected void onPause() { if (front == this) front = null; super.onPause(); }
     @Override protected void onResume() {
         super.onResume();
-        if (!PlaceWatch.on()) PlaceWatch.start(this);   // «Allow all the time» given in Android's settings: start it on the way back
+        front = this;
+        if (!PlaceWatch.on()) PlaceWatch.start(this);
+        Updater.confirmIfPending(this);   // Dec 28: the update's one tap, when he opens the app   // «Allow all the time» given in Android's settings: start it on the way back
         refreshUi(false);
     }
 
