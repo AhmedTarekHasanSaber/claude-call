@@ -1110,4 +1110,9 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .ftkpill.tkno{color:#a3a9ae;background:rgba(163,169,174,.14)}.ftkpill.tkback{color:#ff8a8a;background:rgba(255,138,138,.14)}
 .ftickets .ftkrow{padding:12px 14px;border-bottom:1px solid #2a2e31}.ftickets .ftkrow:last-child{border-bottom:0}.ftickets .ftkhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ftickets .ftkt{margin:6px 0 4px;font-size:15px;line-height:1.45}.ftickets .ftkhow{color:#9fd8b4}
-.fplaces .fplherlegs .fqh{display:block;padding:8px 14px 0}
+/* Dec 28 (he said «خلي كل شخص فالاماكن ليه لون مختلف»): each person his own hue (never red / green): him blue, Heba violet */
+.fplaces .fplwho{--who:#5aa9ff;margin:8px 10px 0;border-inline-start:3px solid var(--who);border-radius:4px 12px 12px 4px;background:color-mix(in srgb,var(--who) 7%,transparent);padding-bottom:4px}
+.fplaces .fplherlegs{--who:#b48cff}
+.fplaces .fplwho .fqh{display:block;padding:8px 14px 0;color:var(--who);font-weight:700}
+.fplaces .fplwho .sw.on{background:var(--who)}
+.fplaces #fplshare .sw.on{background:#5aa9ff}.fplaces #fplher .sw.on{background:#b48cff}.fplaces #fplher b{color:#b48cff}.fplaces #fplshare .ri>b{color:#5aa9ff}

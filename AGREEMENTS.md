@@ -3728,6 +3728,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   re-checked on the main thread when he allows it / opens the app); any refusal leaves it specialUse, so the calls never hang
   on it. With it PlaceWatch asks a fix a minute (balanced). Fable read it: nothing breaks the calls; its note that the
   throttling may be Doze / quality, not the type, is measured by `placeWatch.got` / `fg` on the «أماكني» line.
+- Dec 28 «أماكني»: each person has his own colour (he said «خلي كل شخص فالاماكن ليه لون مختلف»): him blue #5aa9ff, Heba violet
+  #b48cff (`.fplwho`, never red / green); a new person gets a new hue the same way.
 
 ## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)
 He said (by voice): «عايزك تعملي لي board على التابلت بتاع فريدة … لوحة كمان، تبقى بعد اللوحتين اللي موجودين بتوع الطقس والساعة … لما بتعمل حاجة صح

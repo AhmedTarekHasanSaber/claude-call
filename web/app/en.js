@@ -2335,6 +2335,7 @@ I18N.add({
 "موبايل تاني (زي موبايل مراتك) يدّي نجوم وX زيك بالظبط": "Another phone (like your wife's) gives stars and X exactly like you",
 "موبايل تاني يتحكم فيها": "Another phone that controls it",
 "موبايل هبة": "Heba's phone",
+"موبايلي": "My phone",
 "ميجا": "MB",
 "مين اختفى": "Who's gone",
 "مين المختلف": "Odd one out",

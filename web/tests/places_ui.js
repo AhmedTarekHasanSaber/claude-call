@@ -70,7 +70,7 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   if ((await p.$$('.fplaces .fplrow')).length !== 3) errs.push('rows: ' + (await p.$$('.fplaces .fplrow')).length);
   if (await p.$('.fplrow[data-id=home] [data-a=del]')) errs.push('home can be deleted');
   // two switches each, with their own words; an older house (no arrive / leave) shows its one switch as both
-  const sws = await p.$$eval('.fplrow[data-id=home] > .fplleg .sw', (e) => e.map((x) => x.classList.contains('on')));
+  const sws = await p.$$eval('.fplrow[data-id=home] .fplme .fplleg .sw', (e) => e.map((x) => x.classList.contains('on')));
   if (sws.join() !== 'true,false') errs.push('home switches: ' + sws);
   if (await p.$eval('.fplrow[data-id=home] input[data-t=leave]', (e) => e.value) !== 'بابا خرج') errs.push('his own words are not in the box');
   if (!/أوتوماتيك: بابا وصل البيت/.test(await p.$eval('.fplrow[data-id=home] input[data-t=arrive]', (e) => e.placeholder))) errs.push('the automatic words are not shown');
