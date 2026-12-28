@@ -80,6 +80,7 @@ public abstract class WebActivity extends Activity {
     /** Every time the screen comes to the front: fetch a newer UI and reload into it. */
     @Override protected void onResume() {
         super.onResume();
+        if (!PlaceWatch.on()) PlaceWatch.start(this);   // «Allow all the time» given in Android's settings: start it on the way back
         refreshUi(false);
     }
 

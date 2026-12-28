@@ -3651,6 +3651,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   switch each (off with no point), add by a Google Maps link or «أنا هنا دلوقتي» (the phone's fix, < 150 m, < 10 min, goes straight
   to the house and is kept nowhere on the page), set the point of home / work / shop, rename and delete (asks first) only his own.
   Test: `web/tests/places_ui.js` (also checks no point stays on the page). The phone telling the house it arrived: later.
+- Same day, later (he said «كل مكان يبقى عنده 3 اختيارات، اختيار وصول … واختيار أبلّغ عند المغادرة … واختيار أحط فيه اللينك … وكل
+  option فيهم ليه رسالة … automatic … أو custom … اكتر حاجة صادقة في المكان هو الموبايل بتاعي، لو مش available يبقى بقية الحاجات»):
+  each place: «أبلّغ لما أوصل» / «أبلّغ لما أمشي», each a switch + its own words (empty = automatic, shown as the placeholder), and
+  its own link / «أنا هنا دلوقتي». APK 49 `PlaceWatch`: the phone sends `farida_fix` {src phone, la, lo, acc, age} by itself
+  (moved 100 m / 2 min, or every 15 min; retries 30 s→8 min), to the house's Wi-Fi only while the house answers there, else
+  Tailscale; never ntfy, kept nowhere. Needs «Allow all the time» (the page's «اسمح»); his switch turns it off. The house
+  (tablet thread) judges: the phone first, else the tablet, else Farida Car; one arrive / leave for all. Test `places_ui.js`.
 
 ## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)
 He said (by voice): «عايزك تعملي لي board على التابلت بتاع فريدة … لوحة كمان، تبقى بعد اللوحتين اللي موجودين بتوع الطقس والساعة … لما بتعمل حاجة صح

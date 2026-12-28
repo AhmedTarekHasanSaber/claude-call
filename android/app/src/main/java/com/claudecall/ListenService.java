@@ -232,6 +232,7 @@ public class ListenService extends Service {
             status = Prefs.t("Android منع الخدمة: ", "Android stopped the service: ") + e.getClass().getSimpleName();
             stopSelf();
         }
+        PlaceWatch.start(this);   // Dec 28: his place to the house by itself (after startForeground: it never stops the service)
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -247,6 +248,7 @@ public class ListenService extends Service {
     }
 
     @Override public void onDestroy() {
+        PlaceWatch.stop(this);
         try { unregisterReceiver(screenOff); } catch (Exception ignored) { }
         try { if (netCb != null) getSystemService(android.net.ConnectivityManager.class).unregisterNetworkCallback(netCb); } catch (Exception ignored) { }
         netCb = null;

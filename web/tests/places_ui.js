@@ -7,7 +7,8 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   const b = await chromium.launch(); const errs = [];
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
   const cmds = [], posted = [], outs = [], places = [];
-  let pl = [{ id: 'home', name: 'البيت', have: true, on: true, own: true, in: 'بابا وصل البيت', out: 'بابا مشي من البيت' },
+  let pl = [{ id: 'home', name: 'البيت', have: true, on: true, own: true, in: 'بابا وصل البيت', out: 'بابا مشي من البيت',
+      arrive: { on: true, text: '', auto: 'بابا وصل البيت' }, leave: { on: false, text: 'بابا خرج', auto: 'بابا مشي من البيت' } },
     { id: 'work', name: 'الشغل', have: false, on: false, own: true, in: '', out: '' },
     { id: 'p1ab', name: 'النادي', have: true, on: true, own: false, in: 'بابا وصل النادي', out: 'بابا مشي من النادي' }];
   let pics = [{ k: 'a', img: JPG, at: 1766300000, pct: 12, like: 'سامي تجربة' }, { k: 'b', img: JPG, at: 1766310000, pct: 35, like: '' }, { k: 'c', img: JPG, at: 1766320000, pct: 92, like: '' }, { k: 'd', img: JPG, at: 1766330000, pct: null, like: '' }];
@@ -30,7 +31,9 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
       let m = { id: last && last.id, kind: 'devices', state: { problems: [] } };
       if (lc.op === 'farida_places') { places.push(lc);
         if (lc.set && !lc.set.id) pl.push({ id: 'pz', name: lc.set.name, have: true, on: true, own: false, in: 'بابا وصل ' + lc.set.name, out: 'بابا مشي من ' + lc.set.name });
-        if (lc.set && lc.set.id) { const x = pl.find((y) => y.id === lc.set.id); if ('on' in lc.set) x.on = lc.set.on; if (lc.set.name) x.name = lc.set.name; if (lc.set.link || lc.set.la) x.have = true; }
+        if (lc.set && lc.set.id) { const x = pl.find((y) => y.id === lc.set.id); if (lc.set.name) x.name = lc.set.name; if (lc.set.link || lc.set.la) x.have = true;
+          for (const k of ['arrive', 'leave']) { if (!x[k]) x[k] = { on: x.on, text: '', auto: k === 'arrive' ? x.in : x.out };
+            if ((k + '_on') in lc.set) x[k].on = lc.set[k + '_on']; if ((k + '_text') in lc.set) x[k].text = lc.set[k + '_text']; } }
         if (lc.del) pl = pl.filter((y) => y.id !== lc.del);
         m = { id: last.id, kind: 'devices', farida_places: pl, ...(lc.set || lc.del ? { result: '✓ اتحفظ' } : {}) }; }
       if (lc.op === 'farida_people') m = { id: last.id, kind: 'devices', farida_people: people };
@@ -50,34 +53,49 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
     window.fetch = (u, o) => { u = String(u); if (u.includes('ntfy.sh')) { if (o && o.method === 'POST') window.ntfyPost(u, String(o.body || '')); return Promise.resolve(new Response('')); }
       if (u.includes('generativelanguage')) return Promise.resolve(new Response('{"models":[]}')); return of(u, o); };
     window.Native = new Proxy({}, { get: (_, k) => k === 'lanFetch' ? (id, url, body) => window.nasLan(url, body).then(([c, t]) => window.__lanCb(id, c, t))
-      : k === 'getState' ? () => JSON.stringify({ server: 'https://ntfy.sh', channel: 'cc-test1234567890abcd', enabled: true, status: 'متصل ✅', versionCode: 44, uiVersion: 1, queue: 0, hasGeminiKey: true })
+      : k === 'getState' ? () => JSON.stringify({ server: 'https://ntfy.sh', channel: 'cc-test1234567890abcd', enabled: true, status: 'متصل ✅', placeAlways: false, placeShare: true, versionCode: 49, uiVersion: 1, queue: 0, hasGeminiKey: true })
       : k === 'getGeminiKey' ? () => '' : k === 'getLanBase' ? () => ''
       : k === 'getCallers' || k === 'getRules' ? () => '{}' : k === 'takeBlocked' ? () => '[]' : k === 'getWaiting' ? () => '' : k === 'isAirplane' ? () => false
+      : k === 'askPlaceAlways' ? () => { window.__askedAlways = 1; } : k === 'setPlaceShare' ? (v) => { window.__share = v; }
       : k === 'lastPlace' ? () => JSON.stringify({ la: 30.0987654, lo: 31.2345678, acc: 20, age: 5 }) : k === 'getQuestion' ? () => '' : k === 'tagWatchAllowed' ? () => true : () => undefined });
   }, [KEY]);
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500);
   await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800);
   const last = () => { const f = cmds.map((c) => JSON.parse(c.command)).filter((c) => /^farida_/.test(c.op || '')); return f[f.length - 1] || {}; };
   await p.click('#fplacesopen'); await p.waitForSelector('.fplaces .fplrow', { timeout: 20000 }).catch(() => {});
+  const lp = () => places[places.length - 1] || {};
   if ((await p.$$('.fplaces .fplrow')).length !== 3) errs.push('rows: ' + (await p.$$('.fplaces .fplrow')).length);
   if (await p.$('.fplrow[data-id=home] [data-a=del]')) errs.push('home can be deleted');
-  if (!(await p.$eval('.fplrow[data-id=work] .sw', (e) => e.disabled))) errs.push('a place with no point can be switched on');
-  await p.waitForTimeout(700); await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places.png') });
-  await p.click('.fplrow[data-id=p1ab] .sw'); await p.waitForTimeout(1500);
-  const lp = () => places[places.length - 1] || {};
-  if (!lp().set || lp().set.id !== 'p1ab' || lp().set.on !== false) errs.push('switch: ' + JSON.stringify(lp()));
-  if (await p.$eval('.fplrow[data-id=p1ab] .sw', (e) => e.classList.contains('on'))) errs.push('the switch did not go off');
+  // two switches each, with their own words; an older house (no arrive / leave) shows its one switch as both
+  const sws = await p.$$eval('.fplrow[data-id=home] .fplleg .sw', (e) => e.map((x) => x.classList.contains('on')));
+  if (sws.join() !== 'true,false') errs.push('home switches: ' + sws);
+  if (await p.$eval('.fplrow[data-id=home] input[data-t=leave]', (e) => e.value) !== 'بابا خرج') errs.push('his own words are not in the box');
+  if (!/أوتوماتيك: بابا وصل البيت/.test(await p.$eval('.fplrow[data-id=home] input[data-t=arrive]', (e) => e.placeholder))) errs.push('the automatic words are not shown');
+  if ((await p.$$('.fplrow[data-id=p1ab] .fplleg .sw.on')).length !== 2) errs.push('an older house: its one switch is not both');
+  if (!(await p.$eval('.fplrow[data-id=work] .fplleg .sw', (e) => e.disabled))) errs.push('a place with no point can be switched on');
+  // the phone itself: «Allow all the time» first
+  if (!(await p.$('#fplallow'))) errs.push('no «اسمح» for the phone telling the house');
+  await p.click('#fplallow'); if (!(await p.evaluate(() => window.__askedAlways))) errs.push('«اسمح» did not ask Android');
+  await p.waitForTimeout(400); await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places.png'), fullPage: true });
+  await p.click('.fplrow[data-id=home] .fplleg .sw[data-a=leave]'); await p.waitForTimeout(1500);
+  if (!lp().set || lp().set.id !== 'home' || lp().set.leave_on !== true) errs.push('leave switch: ' + JSON.stringify(lp()));
+  await p.fill('.fplrow[data-id=home] input[data-t=arrive]', 'طارق رجع'); await p.dispatchEvent('.fplrow[data-id=home] input[data-t=arrive]', 'change'); await p.waitForTimeout(1500);
+  if (!lp().set || lp().set.arrive_text !== 'طارق رجع') errs.push('arrive words: ' + JSON.stringify(lp()));
+  await p.fill('.fplrow[data-id=home] input[data-t=arrive]', ''); await p.dispatchEvent('.fplrow[data-id=home] input[data-t=arrive]', 'change'); await p.waitForTimeout(1500);
+  if (!lp().set || lp().set.arrive_text !== '') errs.push('back to automatic: ' + JSON.stringify(lp()));
+  await p.fill('.fplrow[data-id=work] input[data-t=link]', 'https://maps.app.goo.gl/w0rk'); await p.click('.fplrow[data-id=work] [data-a=link]'); await p.waitForTimeout(1500);
+  if (!lp().set || lp().set.id !== 'work' || lp().set.link !== 'https://maps.app.goo.gl/w0rk') errs.push('link per place: ' + JSON.stringify(lp()));
+  await p.click('.fplrow[data-id=p1ab] [data-a=here]'); await p.waitForTimeout(4500);
+  if (!lp().set || lp().set.id !== 'p1ab' || lp().set.la !== 30.0987654 || lp().set.name) errs.push('here per place: ' + JSON.stringify(lp()));
   await p.fill('#fplname', 'الجيم'); await p.fill('#fpllink', 'https://maps.app.goo.gl/abc'); await p.click('#fplbylink'); await p.waitForTimeout(1500);
   if (!lp().set || lp().set.name !== 'الجيم' || lp().set.link !== 'https://maps.app.goo.gl/abc' || lp().set.id) errs.push('add by link: ' + JSON.stringify(lp()));
   if ((await p.$$('.fplaces .fplrow')).length !== 4) errs.push('the new place is not listed');
-  await p.click('.fplrow[data-id=work] [data-a=at]'); await p.waitForTimeout(300);
-  await p.click('#fplhere'); await p.waitForTimeout(4500);
-  if (!lp().set || lp().set.id !== 'work' || lp().set.la !== 30.0987654 || lp().set.name) errs.push('here: ' + JSON.stringify(lp()));
+  await p.fill('#fplname', 'هنا'); await p.click('#fplhere'); await p.waitForTimeout(4500);
+  if (!lp().set || lp().set.name !== 'هنا' || lp().set.la !== 30.0987654) errs.push('add here: ' + JSON.stringify(lp()));
   const html = await p.content(); if (/0987654|2345678/.test(html) || /0987654/.test(JSON.stringify(await p.evaluate(() => Object.assign({}, localStorage))))) errs.push('a point stayed on the page');
   p.once('dialog', (d) => d.dismiss()); await p.click('.fplrow[data-id=p1ab] [data-a=del]'); await p.waitForTimeout(500);
   if (lp().del) errs.push('a cancelled delete still went');
   p.once('dialog', (d) => d.accept()); await p.click('.fplrow[data-id=p1ab] [data-a=del]'); await p.waitForTimeout(1500);
   if (lp().del !== 'p1ab' || await p.$('.fplrow[data-id=p1ab]')) errs.push('delete: ' + JSON.stringify(lp()));
-  await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places2.png') });
   console.log(errs.join('\n') || 'no errors'); await b.close();
 })();

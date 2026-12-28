@@ -90,6 +90,15 @@ public class JsBridge {
                 .put("age", Math.max(0, (System.currentTimeMillis() - best.getTime()) / 1000)).toString();
         } catch (Exception e) { return ""; }
     }
+    /** Dec 28: «Allow all the time» (the phone tells the house where he is with the app closed): Android 11+ only from its settings */
+    private boolean placeAlways() { return Build.VERSION.SDK_INT < 29 || a.checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
+    @JavascriptInterface public void askPlaceAlways() {
+        if (!placeOk()) { askPlace(); return; }
+        if (Build.VERSION.SDK_INT >= 30) post(() -> { try { a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + a.getPackageName()))); } catch (Exception ignored) { } });
+        else if (Build.VERSION.SDK_INT >= 29) post(() -> a.requestPermissions(new String[] { android.Manifest.permission.ACCESS_BACKGROUND_LOCATION }, 12));
+    }
+    @JavascriptInterface public void setPlaceShare(boolean on) { Prefs.setPlaceShare(a, on); if (on) PlaceWatch.start(a); else PlaceWatch.stop(a); }
+    @JavascriptInterface public void placeWatchAgain() { if (!PlaceWatch.on()) PlaceWatch.start(a); }
     @JavascriptInterface public String getState() {
         JSONObject j = new JSONObject();
         try {
@@ -102,6 +111,8 @@ public class JsBridge {
             j.put("uiVersion", WebSync.localVersion(a));
             j.put("batteryOk", a.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(a.getPackageName()));
             j.put("placeOk", placeOk());
+            j.put("placeAlways", placeOk() && placeAlways());
+            j.put("placeShare", Prefs.placeShare(a));
             boolean fs = true;
             if (Build.VERSION.SDK_INT >= 34) fs = a.getSystemService(android.app.NotificationManager.class).canUseFullScreenIntent();
             j.put("fullScreenOk", fs);

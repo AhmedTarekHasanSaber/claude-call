@@ -1,0 +1,132 @@
+package com.claudecall;
+
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import org.json.JSONObject;
+
+/** Dec 28 (he said «اكتر حاجة صادقة في المكان هو الموبايل بتاعي»): the phone tells the house where he is, by itself, in the
+ *  background: a fix when he has moved ~100 m (at most one every 2 minutes), and the same place again every 15 minutes, signed,
+ *  to the NAS on the home Wi-Fi (only while the house answers there) or over Tailscale (never ntfy, never the outside door, never
+ *  a private address on someone else's Wi-Fi). The NAS turns it into arrive / leave; the phone keeps nothing but the last fix
+ *  in memory. Off when he turns it off («الموبايل يقول للبيت إنت فين»), the app is off, or there is no «Allow all the time». */
+public class PlaceWatch {
+    private static LocationListener lis;
+    private static volatile long lastSent = 0;
+    private static volatile Location lastFix, pending;
+    private static final Handler H = new Handler(Looper.getMainLooper());
+    private static int retry = 0;
+    private static Context app;
+
+    static boolean ok(Context c) {
+        if (c.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+            && c.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return false;
+        return Build.VERSION.SDK_INT < 29 || c.checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+    static boolean on() { return lis != null; }
+
+    static synchronized void start(Context c) {
+        try {
+            app = c.getApplicationContext();
+            stop(app);
+            if (!Prefs.enabled(app) || !Prefs.placeShare(app) || !ok(app)) return;
+            LocationManager lm = app.getSystemService(LocationManager.class);
+            if (lm == null) return;
+            final LocationListener l = new LocationListener() {
+                @Override public void onLocationChanged(Location f) { got(f); }
+                @Override public void onStatusChanged(String p, int st, Bundle b) { }
+                @Override public void onProviderEnabled(String p) { }
+                @Override public void onProviderDisabled(String p) { } };
+            lis = l;
+            // the fused provider (API 31+) or the network one: cheap on the battery; GPS only through what other apps ask (passive).
+            // minDistance 0: standing still still brings fixes, got() decides what goes (the 15-minute «still here» needs them)
+            String pr = Build.VERSION.SDK_INT >= 31 && lm.hasProvider("fused") ? "fused" : "network";
+            int ok = 0;
+            for (String p : new String[] { pr, "passive" }) {
+                try { lm.requestLocationUpdates(p, "passive".equals(p) ? 60_000L : 120_000L, 0f, l, Looper.getMainLooper()); ok++; } catch (Throwable ignored) { }
+            }
+            if (ok == 0) { lis = null; return; }
+            H.postDelayed(TICK, 900_000L);
+        } catch (Throwable e) { stop(c); }
+    }
+
+    static synchronized void stop(Context c) {
+        H.removeCallbacks(TICK); H.removeCallbacks(RETRY);
+        if (lis == null) return;
+        try { c.getApplicationContext().getSystemService(LocationManager.class).removeUpdates(lis); } catch (Throwable ignored) { }
+        lis = null;
+    }
+
+    /** every 15 minutes: the freshest fix the phone has (the house knows he is still there even with no new fix) */
+    private static final Runnable TICK = new Runnable() { @Override public void run() {
+        if (lis == null || app == null) return;
+        try {
+            LocationManager lm = app.getSystemService(LocationManager.class); Location best = null;
+            for (String p : lm.getProviders(true)) { Location f = lm.getLastKnownLocation(p); if (f != null && (best == null || f.getTime() > best.getTime())) best = f; }
+            if (best != null) got(best);
+        } catch (Throwable ignored) { }
+        H.postDelayed(this, 900_000L);
+    } };
+
+    /** a send that didn't reach the house: the same fix again after 30 s, 1, 2, 4 … 8 minutes (an arrival must not be lost) */
+    private static final Runnable RETRY = new Runnable() { @Override public void run() {
+        Location f = pending; if (f == null || lis == null) return;
+        if (fresh(f)) go(f); else pending = null;
+    } };
+
+    private static boolean fresh(Location f) {
+        return (SystemClock.elapsedRealtimeNanos() - f.getElapsedRealtimeNanos()) / 1_000_000L < 5 * 60_000L;
+    }
+
+    private static void got(Location f) {
+        if (f == null || f.getAccuracy() > 1000 || !fresh(f)) return;   // (a tower fix is coarse: the NAS judges by acc)
+        long now = System.currentTimeMillis();
+        Location p = lastFix;
+        boolean moved = p == null || p.distanceTo(f) >= 100;
+        if (now - lastSent < (moved ? 120_000L : 900_000L - 30_000L)) return;
+        lastSent = now; lastFix = f;
+        H.removeCallbacks(RETRY); retry = 0;
+        go(f);
+    }
+
+    private static void go(Location f) {
+        final Context c = app; if (c == null) return;
+        new Thread(() -> {
+            PowerManager.WakeLock wl = null;
+            try { wl = c.getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "cc:place"); wl.acquire(15_000L); } catch (Throwable ignored) { }
+            boolean ok = false;
+            try { ok = send(c, f); } catch (Throwable ignored) { }
+            finally { try { if (wl != null && wl.isHeld()) wl.release(); } catch (Throwable ignored) { } }
+            final boolean sent = ok;
+            H.post(() -> {
+                if (sent) { if (pending == f) pending = null; retry = 0; return; }
+                pending = f; long d = Math.min(480_000L, 30_000L << Math.min(retry, 4)); retry++;
+                H.removeCallbacks(RETRY); H.postDelayed(RETRY, d);
+            });
+        }).start();
+    }
+
+    private static boolean send(Context c, Location l) throws Exception {
+        String lan = Prefs.lanBase(c), ts = Prefs.tsBase(c), secret = Prefs.homeSecret(c);
+        if (secret.isEmpty()) return true;   // (nothing to sign with: nothing to retry)
+        // the home Wi-Fi only while the house answers there; else Tailscale straight (never a private address on another Wi-Fi),
+        // and without telling Ts it failed (a missed fix must not restart Tailscale)
+        String base = ListenService.lanUp && !lan.isEmpty() ? lan : !ts.isEmpty() ? Ts.base(ts) : "";
+        if (base.isEmpty()) return false;
+        JSONObject cmd = new JSONObject().put("op", "farida_fix").put("src", "phone")
+            .put("la", l.getLatitude()).put("lo", l.getLongitude()).put("acc", Math.round(l.getAccuracy()))
+            .put("age", Math.max(0, (SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos()) / 1_000_000_000L));
+        String id = "c-dev-" + Long.toString(System.currentTimeMillis(), 36) + "pw";
+        long t = System.currentTimeMillis(); String text = cmd.toString();
+        JSONObject o = new JSONObject().put("id", id).put("kind", "devices").put("command", text).put("ts", t).put("sig", Lan.sign(secret, id, t, text));
+        return "200".equals(Lan.fetch1(base + "/cc/in/cmd", o.toString(), 8000)[0]);
+    }
+}

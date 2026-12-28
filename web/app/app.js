@@ -3981,61 +3981,87 @@
     const placesOpen = () => {
       const m = document.createElement("div");
       m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fplaces"><div><h3>أماكني</h3><small class="wrap fhst" id="fplst">بجيبها من الـ NAS…</small>
-        <div class="card fcard" id="fpll"></div>
+        <div class="card fcard" id="fplshare"></div><div class="card fcard" id="fpll"></div>
         <div class="sec" id="fplh">ضيف مكان</div><div class="card fcard fpladd">
           <div class="fbin"><input id="fplname" maxlength="30" dir="auto" placeholder="اسمه (مثلا: النادي)"></div>
           <div class="fbin"><input id="fpllink" maxlength="300" dir="ltr" placeholder="لينك المكان من خرايط جوجل"></div>
           <div class="fbadd"><button class="opt" id="fplbylink">ضيفه باللينك</button><button class="opt" id="fplhere">${P.pin} أنا هنا دلوقتي</button></div>
           <small class="wrap" id="fplwhy">فريدة بتقول «بابا وصل…» و«بابا مشي من…» لما توصل المكان أو تمشي منه. المكان نفسه بيفضل في البيت بس.</small></div></div></div>`;
       document.body.appendChild(m);
-      let list = [], target = "";
+      let list = [];
       const st = (t, cls) => { const e = m.querySelector("#fplst"); if (e) { e.className = "wrap fhst " + (cls || ""); e.textContent = t; } };
       const why = (er) => /[\u0600-\u06FF]/.test(er.message) ? er.message : /home door/.test(er.message) ? tr("أماكنك بتتظبط من واي فاي البيت أو Tailscale بس") : tr("الـ NAS مقبلش التغيير ده");
+      // Dec 28 (he said «كل مكان … اختيار أبلّغ عند الوصول، واختيار أبلّغ عند المغادرة … واختيار أحط فيه اللينك … وكل option فيهم ليه رسالة
+      // … automatic … أو custom»): per place two switches, each with its own words (empty = hers), and its own link. An older house
+      // (no arrive / leave) shows its one switch as both.
+      const side = (x, k) => x[k] && typeof x[k] === "object" ? x[k] : { on: !!x.on, text: "", auto: (k === "arrive" ? x.in : x.out) || "" };
+      const leg = (x, k, title) => { const o = side(x, k);
+        return `<div class="fplleg"><button class="sw ${o.on ? "on" : ""}" data-a="${k}"${x.have ? "" : " disabled"} aria-label="${esc(tr(title))}"></button><b>${esc(tr(title))}</b>
+          <div class="fbin"><input data-t="${k}" maxlength="120" dir="auto" value="${esc(o.text || "")}" placeholder="${esc(o.auto ? tr("أوتوماتيك:") + " " + o.auto : tr("أوتوماتيك"))}"></div></div>`; };
       const draw = () => {
         const box = m.querySelector("#fpll"); if (!box) return;
-        box.innerHTML = list.length ? list.map((x) => `<div class="row fplrow" data-id="${esc(x.id)}"><div class="ic pro" style="--c1:#e0763f;--c2:color-mix(in srgb,#e0763f 62%,#000)">${x.own ? P.home : P.pin}</div>
+        box.innerHTML = list.length ? list.map((x) => `<div class="fplrow" data-id="${esc(x.id)}"><div class="row"><div class="ic pro" style="--c1:#e0763f;--c2:color-mix(in srgb,#e0763f 62%,#000)">${x.own ? P.home : P.pin}</div>
           <div class="ri"><b${x.own ? "" : " data-noi18n"} dir="auto">${esc(x.name || "")}</b>
-          <small class="wrap ${x.have ? "" : "warn"}">${x.have ? (x.on ? `<span data-noi18n dir="auto">«${esc(x.in || "")}» · «${esc(x.out || "")}»</span>` : esc(tr("فريدة ساكتة عن المكان ده"))) : esc(tr("لسه مالوش مكان: حطه من تحت"))}</small>
-          <div class="chips"><button class="chip" data-a="at">${esc(tr(x.have ? "غيّر مكانه" : "حط مكانه"))}</button>${x.own ? "" : `<button class="chip" data-a="name">${esc(tr("غيّر اسمه"))}</button><button class="chip" data-a="del">${esc(tr("امسحه"))}</button>`}</div></div>
-          <button class="sw ${x.on ? "on" : ""}" data-a="on" aria-label="${esc(tr("فريدة تقول ولا لأ"))}"${x.have ? "" : " disabled"}></button></div>`).join("") : `<small class="wrap">${esc(tr("مفيش أماكن لسه"))}</small>`;
+          <small class="wrap ${x.have ? "" : "warn"}">${esc(tr(x.have ? "مكانه محفوظ في البيت" : "لسه مالوش مكان: حط لينكه تحت"))}</small>
+          ${x.own ? "" : `<div class="chips"><button class="chip" data-a="name">${esc(tr("غيّر اسمه"))}</button><button class="chip" data-a="del">${esc(tr("امسحه"))}</button></div>`}</div></div>
+          ${leg(x, "arrive", "أبلّغ لما أوصل")}${leg(x, "leave", "أبلّغ لما أمشي")}
+          <div class="fpllink"><div class="fbin"><input data-t="link" maxlength="300" dir="ltr" placeholder="${esc(tr(x.have ? "لينك جديد من خرايط جوجل" : "لينك المكان من خرايط جوجل"))}"></div>
+          <div class="chips"><button class="chip" data-a="link">${esc(tr("احفظ اللينك"))}</button><button class="chip" data-a="here">${P.pin} ${esc(tr("أنا هنا دلوقتي"))}</button></div></div></div>`).join("")
+          : `<small class="wrap">${esc(tr("مفيش أماكن لسه"))}</small>`;
         box.querySelectorAll(".fplrow").forEach((r) => { const x = list.find((y) => y.id === r.dataset.id); if (!x) return;
-          r.querySelectorAll("[data-a]").forEach((b) => { b.onclick = () => act(x, b.dataset.a, b); }); });
+          r.querySelectorAll("[data-a]").forEach((b) => { b.onclick = () => act(x, b.dataset.a, b, r); });
+          r.querySelectorAll("input[data-t=arrive],input[data-t=leave]").forEach((t) => { t.onchange = () => {
+            const k = t.dataset.t, v = t.value.trim().slice(0, 120); if (v === (side(x, k).text || "")) return;
+            send({ set: { id: x.id, [k + "_text"]: v } }); }; }); });
       };
       const send = async (q, done) => {
         try { const [res, l] = await FaridaTab.places(q); list = l; draw(); st(res || (list.length ? tr("دي أماكنك") : tr("مفيش أماكن لسه")), /^✓/.test(res) ? "ok" : ""); if (done) done(); return true; }
         catch (er) { st(why(er), "warn"); toast(why(er)); return false; }
       };
-      const aim = (x) => { target = x ? x.id : ""; m.querySelector("#fplh").textContent = x ? tr("مكان") + " «" + (x.name || "") + "»" : tr("ضيف مكان");
-        m.querySelector("#fplname").parentNode.hidden = !!x; if (x) m.querySelector("#fpllink").focus(); };
-      const act = (x, a, b) => {
-        if (a === "on") { const on = !b.classList.contains("on"); b.classList.toggle("on", on); send({ set: { id: x.id, on } }).then((ok) => { if (!ok) b.classList.toggle("on", !on); }); return; }
-        if (a === "at") { aim(x); m.querySelector(".fpladd").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+      const fixNow = async () => {   // the phone's own fix, straight to the house: not kept, not logged
+        const N = window.Native; if (!N || !N.lastPlace) { toast(tr("التليفون ده مش بيقول مكانه")); return null; }
+        st(tr("بشوف إنت فين…")); try { N.placeNow(); } catch (er) {}
+        await new Promise((r) => setTimeout(r, 3000));
+        let f = null; try { f = JSON.parse(N.lastPlace() || "null"); } catch (er) {}
+        if (!f || !(f.age < 10 * 60) || !(f.acc < 150)) { st(tr("التليفون مش عارف مكانه بالظبط دلوقتي: افتح الـ GPS وجرب تاني، أو حط اللينك"), "warn"); return null; }
+        return { la: f.la, lo: f.lo };
+      };
+      const act = async (x, a, b, r) => {
+        if (a === "arrive" || a === "leave") { const on = !b.classList.contains("on"); b.classList.toggle("on", on);
+          if (!(await send({ set: { id: x.id, [a + "_on"]: on } }))) b.classList.toggle("on", !on); return; }
+        if (a === "link") { const link = r.querySelector("input[data-t=link]").value.trim();
+          if (!/^https?:\/\/\S+$/i.test(link)) { toast(tr("حط لينك المكان من خرايط جوجل (شارك ← انسخ اللينك)")); return; }
+          st(tr("بسأل الـ NAS…")); send({ set: { id: x.id, link } }); return; }
+        if (a === "here") { b.disabled = true; try { const f = await fixNow(); if (f) await send({ set: Object.assign({ id: x.id }, f) }); } finally { b.disabled = false; } return; }
         if (a === "name") { const n = (prompt(tr("الاسم الجديد"), x.name || "") || "").trim(); if (n && n !== x.name) send({ set: { id: x.id, name: n.slice(0, 30) } }); return; }
-        if (a === "del" && confirm(tr("فريدة هتنسى المكان ده خالص. أمسحه؟"))) send({ del: x.id }, () => { if (target === x.id) aim(null); });
+        if (a === "del" && confirm(tr("فريدة هتنسى المكان ده خالص. أمسحه؟"))) send({ del: x.id });
       };
-      const fresh = () => { const nm = m.querySelector("#fplname"), ln = m.querySelector("#fpllink"); nm.value = ""; ln.value = ""; aim(null); };
-      const one = (extra) => {
-        const name = m.querySelector("#fplname").value.trim();
-        if (!target && !name) { toast(tr("اكتب اسم المكان الأول")); m.querySelector("#fplname").focus(); return null; }
-        return Object.assign(target ? { id: target } : { name: name.slice(0, 30) }, extra);
-      };
+      const fresh = () => { m.querySelector("#fplname").value = ""; m.querySelector("#fpllink").value = ""; };
+      const named = () => { const n = m.querySelector("#fplname").value.trim(); if (!n) { toast(tr("اكتب اسم المكان الأول")); m.querySelector("#fplname").focus(); } return n.slice(0, 30); };
       m.querySelector("#fplbylink").onclick = () => {
         const link = m.querySelector("#fpllink").value.trim();
         if (!/^https?:\/\/\S+$/i.test(link)) { toast(tr("حط لينك المكان من خرايط جوجل (شارك ← انسخ اللينك)")); return; }
-        const q = one({ link }); if (q) { st(tr("بسأل الـ NAS…")); send({ set: q }, fresh); }
+        const name = named(); if (name) { st(tr("بسأل الـ NAS…")); send({ set: { name, link } }, fresh); }
       };
       m.querySelector("#fplhere").onclick = async (e) => {
-        const N = window.Native; if (!N || !N.lastPlace) { toast(tr("التليفون ده مش بيقول مكانه")); return; }
-        const q0 = one({}); if (!q0) return;
-        const b = e.currentTarget; b.disabled = true; st(tr("بشوف إنت فين…"));
-        try {
-          try { N.placeNow(); } catch (er) {}
-          await new Promise((r) => setTimeout(r, 3000));
-          let f = null; try { f = JSON.parse(N.lastPlace() || "null"); } catch (er) {}
-          if (!f || !(f.age < 10 * 60) || !(f.acc < 150)) { st(tr("التليفون مش عارف مكانه بالظبط دلوقتي: افتح الـ GPS وجرب تاني، أو حط اللينك"), "warn"); return; }
-          await send({ set: Object.assign(q0, { la: f.la, lo: f.lo }) }, fresh);   // straight to the house: not kept, not logged
-        } finally { b.disabled = false; }
+        const name = named(); if (!name) return;
+        const b = e.currentTarget; b.disabled = true;
+        try { const f = await fixNow(); if (f) await send({ set: Object.assign({ name }, f) }, fresh); } finally { b.disabled = false; }
       };
+      // the phone itself tells the house where he is (PlaceWatch, APK 49): needs «Allow all the time»; his switch turns it off
+      const share = () => { const e = m.querySelector("#fplshare"); if (!e) return; let g = {}; try { g = JSON.parse(native.getState() || "{}"); } catch (er) {}
+        if (!("placeAlways" in g)) { e.remove(); return; }
+        const was = always; always = !!g.placeAlways; if (was === false && always) { try { native.placeWatchAgain(); } catch (er) {} }
+        e.innerHTML = `<div class="row"><div class="ri"><b>${esc(tr("الموبايل يقول للبيت إنت فين"))}</b><small class="wrap ${g.placeAlways ? "" : "warn"}">${esc(tr(g.placeAlways
+          ? "هو أصدق حاجة: لو مش معاك، التابلت أو فريدة كار" : "محتاج «السماح طول الوقت» للمكان: دوس «اسمح» واختارها من الإعدادات"))}</small>
+          ${g.placeAlways ? "" : `<div class="chips"><button class="chip" id="fplallow">${esc(tr("اسمح"))}</button></div>`}</div>
+          ${g.placeAlways ? `<button class="sw ${g.placeShare ? "on" : ""}" id="fplsw" aria-label="${esc(tr("الموبايل يقول للبيت إنت فين"))}"></button>` : ""}</div>`;
+        const sw = e.querySelector("#fplsw"); if (sw) sw.onclick = () => { const on = !sw.classList.contains("on"); sw.classList.toggle("on", on); try { native.setPlaceShare(on); } catch (er) {} };
+        const al = e.querySelector("#fplallow"); if (al) al.onclick = () => { try { native.askPlaceAlways(); } catch (er) {} setTimeout(share, 6000); };
+      };
+      let always = null;
+      const back = () => { if (!m.isConnected) { document.removeEventListener("visibilitychange", back); return; } if (!document.hidden) share(); };
+      share(); document.addEventListener("visibilitychange", back);
       send({});
     };
     const todayOpen = () => {

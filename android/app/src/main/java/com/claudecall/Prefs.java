@@ -42,6 +42,9 @@ public class Prefs {
     public static void setLanBase(Context c, String u) { sp(c).edit().putString("lan_base", u == null ? "" : u.trim()).apply(); }
     public static String tsBase(Context c) { return sp(c).getString("ts_base", ""); }
     public static void setTsBase(Context c, String u) { sp(c).edit().putString("ts_base", u == null ? "" : u.trim()).apply(); }
+    /** Dec 28: the phone tells the house where he is (PlaceWatch); on unless he turned it off */
+    public static boolean placeShare(Context c) { return sp(c).getBoolean("place_share", true); }
+    public static void setPlaceShare(Context c, boolean v) { sp(c).edit().putBoolean("place_share", v).apply(); }
     public static String homeSecret(Context c) { return sp(c).getString("home_secret", ""); }
     public static void setHomeSecret(Context c, String s) { sp(c).edit().putString("home_secret", s == null ? "" : s.trim()).apply(); }
     public static boolean enabled(Context c) { return sp(c).getBoolean("enabled", false); }

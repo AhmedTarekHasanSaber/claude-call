@@ -1,5 +1,5 @@
 {
- "versionCode": 48,
+ "versionCode": 49,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "كل محادثة متصل واحد، واللي مش من فريدة مابترنّش غير لما تفتحها"
+ "notes": "أماكني: وصول ومغادرة لكل مكان برسالتها، والموبايل بيقول للبيت إنت فين"
 }
