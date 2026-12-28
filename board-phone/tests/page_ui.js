@@ -7,10 +7,11 @@ const path = require('path');
   p.on('pageerror', (e) => errs.push(e.message));
   await p.addInitScript(() => {
     const B = { name: 'Kid', ver: 1, star: 1, x: 0, last: null, items: [{ id: 'i1', k: 'star', why: 'رتبت لعبها', at: Date.now() / 1000 - 3600 }] };
-    const S = window.__S = { paired: false, code: '482913', ops: [], deny: false };
+    const S = window.__S = { paired: false, code: '482913', ops: [], deny: false, place: 'off', placeSets: [] };
     const out = () => JSON.parse(JSON.stringify(B));
     window.Nas = {
       version: () => 1, paired: () => S.paired, setPaired: (v) => { S.paired = v; },
+      place: () => S.place, setPlace: (on) => { S.placeSets.push(on); S.place = on ? 'on' : 'off'; },
       req(id, method, path, body) {
         const o = body ? JSON.parse(body) : {}; let code = 200, r;
         if (path === '/board/pair') { if (o.key) code = 400; else if (o.code === S.code) { S.paired = true; r = { ok: true, farida_board: out() }; } else { code = 403; r = { error: 'الكود غلط' }; } }
@@ -57,6 +58,13 @@ const path = require('path');
   if (!(await p.evaluate(() => __S.ops.some((o) => o.op === 'farida_board_name' && o.name === 'Kid2')))) errs.push('the name went');
   p.once('dialog', (d) => d.accept()); await p.click('#clear'); await p.waitForTimeout(900);
   if (!(await p.evaluate(() => __S.ops.some((o) => o.op === 'farida_board_clear')))) errs.push('clear went: ' + JSON.stringify(await p.evaluate(() => __S.ops.slice(-2))));
+  // her places (Dec 28): off by default, said in plain words, only her tap turns it on, and off again
+  if (await p.evaluate(() => __S.placeSets.length)) errs.push('places: nothing turns it on by itself');
+  if ((await p.getAttribute('#placesw', 'aria-checked')) !== 'false' || !/مقفول لحد ما تفتحيه/.test(await p.textContent('#placest'))) errs.push('places: off, in words');
+  await p.click('#placesw'); await p.waitForTimeout(400);
+  if ((await p.getAttribute('#placesw', 'aria-checked')) !== 'true' || !/شغال/.test(await p.textContent('#placest'))) errs.push('places: her tap turns it on');
+  await p.click('#placesw'); await p.waitForTimeout(400);
+  if ((await p.getAttribute('#placesw', 'aria-checked')) !== 'false' || JSON.stringify(await p.evaluate(() => __S.placeSets)) !== '[true,false]') errs.push('places: and off again');
   await p.evaluate(() => { __S.deny = true; onResume(); }); await p.waitForTimeout(400);
   if (!(await vis('#pair')) || !/اتفصل/.test(await p.textContent('#pairst'))) errs.push('unlinked on the NAS: back to pairing, in words');
   if (await p.evaluate(() => __S.paired)) errs.push('unlinked: paired forgotten');

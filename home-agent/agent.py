@@ -1344,7 +1344,7 @@ def serve_clips(outside=False):
                 _tv_hub.start(); _tv_hub.set_view(qs.get("v", "grid"), qs.get("cam", ""))
                 return self._send(200, {"ok": True})
             if not outside and self.path.startswith("/farida/"): return self._farida_post(self.path.split("?")[0])
-            if not outside and self.path.split("?")[0] in ("/board/pair", "/board/op"):   # Dec 25: another phone's stars board (home Wi-Fi / Tailscale; the outside door never)
+            if not outside and self.path.split("?")[0] in ("/board/pair", "/board/op", "/board/fix"):   # Dec 25: another phone's stars board (home Wi-Fi / Tailscale; the outside door never)
                 try: n = int(self.headers.get("Content-Length") or 0)
                 except ValueError: n = -1
                 if n < 0 or n > 4096: return self._send(413, {"error": "too big"})
@@ -10571,6 +10571,12 @@ def _board_post(p, ip, key, obj, build=""):
         diag(f"board phone: a phone let in at .{str(ip).rsplit('.', 1)[-1]}"); return 200, {"ok": True, "farida_board": farida_board.get()}
     if not farida_board.key_ok(key): return _board_no(ip, "op")
     farida_board.phone_seen(key, build)
+    if p == "/board/fix":   # her place (Dec 28, only once SHE turned it on in her app): the house's news for her; no diag, no point kept or answered
+        try: f = {k: float(obj[k]) for k in ("la", "lo", "acc", "age")}
+        except (KeyError, TypeError, ValueError): return 400, {"error": "la, lo, acc, age"}
+        try: farida_fix(f, _via_of(ip) == "lan", "her")
+        except Exception: return 200, {"ok": False}
+        return 200, {"ok": True}
     op = str(obj.get("op") or "farida_board")
     try: out = farida_board.other(dict(obj, op=op))
     except ValueError as e: return 400, {"error": str(e)}

@@ -35,6 +35,10 @@
   .empty{color:var(--dim);padding:8px 4px;display:block}
   .undo{position:sticky;bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:16px;background:#2a2a2e}
   .undo[hidden],[hidden]{display:none!important}
+  .sw{position:relative;flex:none;width:58px;height:34px;border-radius:17px;border:0;background:#3a3b3f;transition:background .42s cubic-bezier(.22,1,.36,1)}
+  .sw::after{content:"";position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;background:#f2f2f2;transition:transform .42s cubic-bezier(.22,1,.36,1)}
+  .sw[aria-checked=true]{background:var(--ok)}.sw[aria-checked=true]::after{transform:translateX(-24px)}
+  .row small.warn{color:var(--warn)}
   .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;background:#2f3033;padding:12px 18px;border-radius:16px;transition:all .42s cubic-bezier(.22,1,.36,1);pointer-events:none;max-width:90%}
   .toast.on{opacity:1;transform:translate(-50%,0)}
   .pair p{color:var(--dim);margin:6px 4px 14px}
@@ -69,6 +73,10 @@
     <div class="card" id="list"></div>
     <div class="card"><div class="row"><div class="ri"><b>اسمها على اللوحة</b><input id="name" maxlength="20" dir="auto" placeholder="الاسم اللي فريدة تعرفها بيه"></div></div></div>
     <div class="chips"><button class="chip" id="clear">فضّي اللوحة دلوقتي</button></div>
+    <div class="card" id="placecard" hidden><div class="row">
+      <div class="ri"><b>أماكني</b><small id="placest">البيت يعرف لما أقرب من البيت أو الشغل أو أخرج منهم، وفريدة تقول ده في البيت. مقفول لحد ما تفتحيه انتي.</small></div>
+      <button class="sw" id="placesw" role="switch" aria-checked="false" aria-label="أماكني"></button>
+    </div></div>
   </section>
   <div class="ver" id="ver"></div>
 </main>
@@ -169,6 +177,23 @@
     } finally { $("pairgo").disabled = false; }
   };
 
+  // her places (Dec 28): off until SHE turns it on here; the house can never turn it on (only this tap calls setPlace)
+  const PLACE = {
+    off: ["البيت يعرف لما أقرب من البيت أو الشغل أو أخرج منهم، وفريدة تقول ده في البيت. مقفول لحد ما تفتحيه انتي.", ""],
+    on: ["شغال: البيت يعرف لما تقربي من البيت أو الشغل أو تخرجي منهم. تقفليه من هنا في أي وقت.", "ok"],
+    fg: ["شغال، بس هيقف لو الموبايل اتقفل واتفتح أو التطبيق اتحدّث، لحد ما تفتحيه تاني. عشان يفضل شغال: إذن المكان ← «طول الوقت».", "warn"],
+    perm: ["مقفول: محتاج إذن المكان والإشعارات من الموبايل. دوسي على الزرار عشان تقفليه، أو اسمحي بيهم من الإعدادات.", "warn"],
+  };
+  function placeDraw() {
+    if (!N || !N.place) return;
+    const v = N.place(), t = PLACE[v] || PLACE.off;
+    $("placecard").hidden = false;
+    $("placesw").setAttribute("aria-checked", v === "off" ? "false" : "true");
+    $("placest").textContent = t[0]; $("placest").className = t[1];
+  }
+  $("placesw").onclick = () => { if (!N || !N.setPlace) return; const on = N.place() === "off"; N.setPlace(on); setTimeout(placeDraw, 300); };
+  window.onPlace = placeDraw;
+  placeDraw();
   window.onResume = () => { if (!$("board").hidden) run({}, true); };
   window.onBack = () => false;
   try { $("ver").textContent = "نسخة " + AR(N && N.version ? N.version() : 0); } catch (e) { /* fine */ }

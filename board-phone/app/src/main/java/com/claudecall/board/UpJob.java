@@ -35,6 +35,6 @@ public class UpJob extends JobService {
 
     /** the phone started / this app was just updated: the hourly look planned again */
     public static class Boot extends BroadcastReceiver {
-        @Override public void onReceive(Context c, Intent i) { plan(c); }
+        @Override public void onReceive(Context c, Intent i) { plan(c); Place.sync(c, false); }   // (her places again, if she left them on)
     }
 }

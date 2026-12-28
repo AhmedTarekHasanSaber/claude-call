@@ -100,6 +100,11 @@ class OtherPhone(unittest.TestCase):
     def test_agent_routes(self):
         src = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
         self.assertIn('if p == "/board/pair":\n        if _via_of(ip) != "lan"', src)                    # the code from the home Wi-Fi only
-        self.assertIn('if not outside and self.path.split("?")[0] in ("/board/pair", "/board/op")', src)   # never the outside door
+        self.assertIn('if not outside and self.path.split("?")[0] in ("/board/pair", "/board/op", "/board/fix")', src)   # never the outside door
         self.assertIn("farida_board.other(", src)
+        # Dec 28: her place, only after the key, «her» fixed by the house (never from the body), no diag, no point answered
+        fx = src[src.index('    if p == "/board/fix":'):src.index('    op = str(obj.get("op") or "farida_board")')]
+        self.assertLess(src.index('if not farida_board.key_ok(key): return _board_no(ip, "op")'), src.index('    if p == "/board/fix":'))
+        self.assertIn('farida_fix(f, _via_of(ip) == "lan", "her")', fx)
+        self.assertNotIn("diag(", fx); self.assertNotIn('obj.get("who")', fx); self.assertIn('return 200, {"ok": True}', fx)
         self.assertIn('if qs.get("sig") == sig: return self._send(200, {"same": True, "sig": sig})', src)   # her quick look: a few bytes when unchanged
