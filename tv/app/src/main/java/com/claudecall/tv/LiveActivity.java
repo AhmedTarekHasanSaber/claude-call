@@ -239,7 +239,9 @@ public class LiveActivity extends Activity {
             // the camera's name like on the clips (he said Dec 15: «رقم الكاميرات مش بيتكتب زي فالكليبات… يمين مش شمال»):
             // «Cam2 · Indoor», top left, white DejaVu Sans Bold on half-black, sized to the tile (`tagFit`)
             t.tag = new TextView(this);
-            t.tag.setText(t.label.equals(t.name) || t.label.isEmpty() ? t.name : t.name + " · " + t.label);
+            // one name (Dec 27 «Car Cam · Car Cam 1» was two): the label alone when it already holds the name
+            t.tag.setText(t.label.isEmpty() || t.label.equalsIgnoreCase(t.name) ? t.name
+                    : t.label.toLowerCase().contains(t.name.toLowerCase()) ? t.label : t.name + " · " + t.label);
             t.tag.setTextColor(Color.WHITE); t.tag.setTypeface(tagFont()); t.tag.setBackgroundColor(0x80000000);
             t.tag.setTextDirection(View.TEXT_DIRECTION_LTR); t.tag.setIncludeFontPadding(false);
             t.box.addView(t.tag, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT));

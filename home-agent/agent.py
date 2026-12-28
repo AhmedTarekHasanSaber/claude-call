@@ -2167,15 +2167,31 @@ def cam_tag(cam, font, fallback=""):
     (the owner's choice): its date and time are bottom left and must stay readable. Arabic names are shaped right to left (ffmpeg has fribidi)."""
     try: lab = {c.get("name"): (c.get("label") or "").strip() for c in json.load(open(CAM_FILE, encoding="utf-8")).get("cameras") or []}.get(cam, "")
     except (OSError, ValueError, AttributeError): lab = ""
-    text = (cam or fallback) + (" · " + lab if lab else "")
+    text = cam_title(cam, lab) if cam else fallback
     text = re.sub(r"[:'\\%]", " ", text)
     return (f"drawtext=fontfile={font}:text='{text}':text_shaping=1:x=12:y=12:fontsize=24:fontcolor=white:"
             f"box=1:boxcolor=black@0.5:boxborderw=7")
 
+_camord = {"m": None, "ids": []}
+def _cam_order():
+    """The cameras in the order he dragged them to in the app (Dec 27 «اوبشن اقدر اعدل بيه الترتيب»; ui_order «camorder»)."""
+    try: m = os.path.getmtime(UI_ORDER_FILE)
+    except OSError: return []
+    if m != _camord["m"]: _camord["m"], _camord["ids"] = m, list((ui_order().get("camorder") or {}).get("ids") or [])
+    return _camord["ids"]
+
 def _cam_key(item):
-    """Where a camera sits on a split screen: Cam2 before Cam3 before Cam10, whatever saw the motion first."""
+    """Where a camera sits on a split screen and the live view: his own order first (dragged in the app), then Cam2
+    before Cam3 before Cam10, whatever saw the motion first."""
     cam = (item[3] if isinstance(item, tuple) else item) or ""
-    return [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", cam)]
+    o = _cam_order()
+    return [o.index(cam) if cam in o else len(o)] + [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", cam)]
+
+def cam_title(cam, lab):
+    """One name on a tile (Dec 27 he saw «Car Cam · Car Cam 1», two names): the label alone when it already holds the name."""
+    lab = (lab or "").strip()
+    if not lab or lab.lower() == (cam or "").lower(): return cam or ""
+    return lab if (cam or "").lower() in lab.lower() else f"{cam} · {lab}"
 
 def _one_per_camera(group):
     """A camera is one tile however many clips it made in the event (Dec 13 he saw Cam2 twice on one split screen:
@@ -3545,10 +3561,73 @@ def _live_cams(urls, labels):
     if not pick: return []
     try: lan = lan_ip(open("/data/tv_ip").read().strip())
     except OSError: lan = ""
-    pick = [(n, _tv_url(u, lan)) for n, u in pick]
+    _lvl_refresh()   # (Dec 27) a camera whose levelled path opens is taken from it: every camera at one loudness
+    lv = _lvl["ok"]
+    pick = [(n, _tv_url(f"rtsp://127.0.0.1:8554/{_lvl_path(n)}" if n in lv else u, lan)) for n, u in pick]
     # lag: how far the relay runs behind what the camera films, so Claude TV's clock shows the cameras' time (Dec 15)
     nas = f"http://{lan}:{FACE_PORT}" if lan else ""   # Claude TV keeps it for its clips screen (v8)
-    return [{"n": n, "l": labels.get(n) or n, "lo": u, "hi": _hi(u), "lag": round(RING_LAG.get(n, 0) + LIVE_TV_EXTRA, 1), "vol": cam_vol(n), "wait": cam_wait(n), "nas": nas} for n, u in pick]
+    return [{"n": n, "l": labels.get(n) or n, "lo": u, "hi": _hi(u), "lag": round(RING_LAG.get(n, 0) + LIVE_TV_EXTRA, 1), "vol": 100 if n in lv else cam_vol(n), "wait": cam_wait(n), "nas": nas} for n, u in pick]
+
+LEVEL_DONE = "/data/cam_level.done"   # the cameras whose levelled relay path works, and for which set of cameras
+_lvl = {"ok": set(), "t": 0, "busy": False}
+
+def _lvl_path(name):
+    return "lvl_" + re.sub(r"[^a-z0-9]", "", (name or "").lower())
+
+def _lvl_refresh():
+    """Which levelled paths open now (ffprobe, at most every 30 min, in the background: the TV never waits for it)."""
+    if _lvl["busy"] or time.time() - _lvl["t"] < 1800: return
+    _lvl["busy"] = True
+    def go():
+        try:
+            try: names = [n for n in (open(LEVEL_DONE).read().split("\n", 1)[0].split(",")) if n]
+            except OSError: names = []
+            ok = set()
+            def probe(n):
+                try:
+                    r = subprocess.run(["ffprobe", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "8000000", "-show_entries", "stream=codec_type",
+                                        "-of", "csv=p=0", f"rtsp://127.0.0.1:8554/{_lvl_path(n)}"], capture_output=True, text=True, timeout=25)
+                    if "video" in r.stdout: ok.add(n)
+                except Exception: pass
+            th = [threading.Thread(target=probe, args=(n,), daemon=True) for n in names]
+            for x in th: x.start()
+            for x in th: x.join(30)
+            _lvl["ok"], _lvl["t"] = ok, time.time()
+        finally: _lvl["busy"] = False
+    threading.Thread(target=go, daemon=True).start()
+
+def cam_level_once():
+    """He said Dec 27 «اشتغل علي خاصيه تظبط علو و انخفاض الاصوات … كلهم نفس درجه الصوت» (Husky so quiet he thought it had
+    none, the Car Cams far louder): the clips are already levelled (CAM_SOUND, loudnorm); for the live view the NAS's Claude
+    adds to the relay a levelled copy of each camera (lvl_<name>: the picture as it is, the sound evened by dynaudnorm), made
+    only while somebody watches. Claude TV then takes those (`_live_cams`), every camera at one loudness. Once per set of
+    cameras (a new camera = done again)."""
+    time.sleep(600)
+    try: names = sorted(json.load(open(RTSP_FILE, encoding="utf-8")) or {})
+    except (OSError, ValueError): return
+    key = ",".join(names)
+    try:
+        if open(LEVEL_DONE).read().split("\n", 1)[0] and open(LEVEL_DONE).read().split("\n", 2)[1:2] == [key]: return
+    except OSError: pass
+    paths = ", ".join(f"«{n}» → {_lvl_path(n)}" for n in names)
+    res, sid = run_claude(
+        "صاحب البيت عايز صوت كل الكاميرات في البث المباشر على التلفزيون يبقى قد بعض (Husky واطية جدا وCar Cam عالية جدا). "
+        f"اقرا {CAM_NOTES} و/volume1/docker/cam-live (mediamtx). الكاميرات ولينكاتها في {RTSP_FILE}. ضيف في mediamtx لكل كاميرا مسار جديد: {paths}، "
+        "بـ runOnDemand (يشتغل بس وحد بيتفرج، runOnDemandCloseAfter 10s) فيه ffmpeg ياخد من مسار الكاميرا الحالي على الـ relay (أو لينكها في الملف) "
+        "بـ -rtsp_transport tcp، والصورة copy زي ما هي، والصوت (لو موجود) يتعمل بـ "
+        "-af highpass=f=80,dynaudnorm=f=100:g=5:m=60:p=0.9,alimiter=limit=0.9 -c:a aac -b:a 96k -ar 44100 -ac 1، وينشر على "
+        "rtsp://localhost:$RTSP_PORT/$MTX_PATH. ماتغيرش المسارات الموجودة ولا Surveillance Center، نسخة احتياطي من الإعدادات قبل أي تغيير، "
+        "والأكواد مايتكتبوش في أي مخرج أو لوج أو git. اعمل restart لـ mediamtx بس لو لازم، واتأكد بعدها إن المسارات القديمة شغالة. "
+        "جرّب كل مسار جديد بـ ffprobe (فيديو وصوت) وقيس بـ volumedetect إن الصوت بقى قريب من بعض في كل الكاميرات. ضيف اللي عملته في "
+        f"{CAM_NOTES}. في الآخر سطر واحد: «LEVEL OK: <أسامي الكاميرات اللي مساراتها شغالة مفصولة بفاصلة>» أو «LEVEL FAIL: السبب».", mode="command")
+    cam_log("cam level: " + res[:300]); diag("cam level: " + res[:390])
+    m = re.search(r"LEVEL OK:\s*(.+)", res or "")
+    if not m: return
+    ok = [n.strip() for n in m.group(1).split(",") if n.strip() in names]
+    try:
+        with open(LEVEL_DONE, "w") as f: f.write(",".join(ok) + "\n" + key + "\n")
+    except OSError: pass
+    _lvl["t"] = 0; _lvl_refresh()
 
 def live_cams_now():
     """Dec 27 he opened the live view from the TV's own menu and saw 4 of 5 (Husky missing): Claude TV showed the list the
@@ -15683,7 +15762,8 @@ if __name__ == "__main__":
     threading.Thread(target=lgtv_probe_once, daemon=True).start()   # Dec 18: look at the LG NetCast TV so `house diag lgtv` has it after a deploy
     threading.Thread(target=carcam_relay_once, daemon=True).start()   # Dec 26: the H7c through the relay (2 of 4 on the TV)
     threading.Thread(target=husky_join_loop, daemon=True).start()   # Dec 27: «عايز اضيف كاميرا جديده» (Husky)
-    threading.Thread(target=carcam_events_once, daemon=True).start()   # Dec 27: Car Cam's events like Cam2 / Cam3
+    threading.Thread(target=carcam_events_once, daemon=True).start()
+    threading.Thread(target=cam_level_once, daemon=True).start()   # Dec 27: every camera at one loudness in the live view   # Dec 27: Car Cam's events like Cam2 / Cam3
     threading.Thread(target=carcam_wire_once, daemon=True).start()   # Dec 26: its names in the range / face scripts
     carcam_join_once()   # Dec 26: the new H7c on the tablet and the TV (before the loops read the cameras)
     threading.Thread(target=carcam_cloud_on_once, daemon=True).start()   # Dec 26 23:55: he wants EZVIZ's app back on it (the block of 23:46 undone; it no longer runs)

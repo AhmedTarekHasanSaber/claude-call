@@ -371,7 +371,7 @@
         it.classList.add("lift"); try { it.setPointerCapture(ev.pointerId); } catch (e) {}
         native.vibrate(10); drag.raf = requestAnimationFrame(autoscroll); ev.preventDefault(); return;
       }
-      if (!it || box) return;
+      if (!it || box || ev.target.closest("input, textarea, select")) return;   // a long press in a field is for its text
       const b = it.parentElement; press = { it, b, x: ev.clientX, y: ev.clientY, tm: setTimeout(() => { press = null; eatClick = Date.now(); start(b); }, 550) };
     }, true);
     document.addEventListener("pointermove", (ev) => {
@@ -2810,17 +2810,20 @@
     };
     const drawCams = () => {   // every camera: is it recording, and its name (shown with the camera everywhere)
       if (!csheet || !csheet.isConnected || !d) return;
+      if (Arrange.hold(csheet, drawCams)) return;   // he is ordering the cameras: after «تم»
       const prev = csheet.querySelector(".devsheet"), top = prev ? prev.scrollTop : 0;
       csheet.innerHTML = `<div class="sheet-bg show" id="cmbg"></div><div class="sheet show alwsheet devsheet"><div>
         <h3>الكاميرات</h3>${old || stale ? `<div class="dold">${esc(stale ? "بجيب الجديد من الـ NAS… دي آخر نسخة محفوظة" : oldNote())}</div>` : ""}
         <button class="opt camtv ${d.cams_tv ? "onn" : ""}" id="cmclips" aria-pressed="${!!d.cams_tv}">${d.cams_tv ? "كليبات الحركة على التلفزيون: شغالة ✓ (دوس تقفلها)" : "كليبات الحركة على التلفزيون: مقفولة (دوس تشغّلها)"}</button>
         <small class="rhint">القفل بيوقف استخدام البيت للكاميرا بس، والتسجيل جوه برنامج المراقبة مكمّل.</small>
-        ${d.cams.length ? d.cams.map((c, i) => `<div class="dtag"><div class="dhead"><span><bdi>${esc(c.name)}</bdi>${c.label ? ` · <b><bdi>${esc(c.label)}</bdi></b>` : ""}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "مقفولة" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>
+        ${d.cams.length > 1 ? `<small class="rhint">دوسة طويلة على كاميرا واسحبها: ده ترتيبها على التلفزيون والتابلت.</small>` : ""}
+        <div id="camord">${d.cams.length ? d.cams.map((c, i) => `<div class="dtag" data-cn="${esc(c.name)}"><div class="dhead"><span><bdi>${esc(c.name)}</bdi>${c.label ? ` · <b><bdi>${esc(c.label)}</bdi></b>` : ""}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "مقفولة" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>
           <button class="opt camtv camsw ${c.off ? "" : "onn"}" data-camsw="${i}" aria-pressed="${!c.off}">${c.off ? "الكاميرا مقفولة (دوس تشغّلها)" : "الكاميرا شغالة ✓ (دوس تقفلها)"}</button>
           <label class="dname">اسمها: <input data-camlabel="${i}" value="${esc(c.label || "")}" placeholder="زي البوابة"></label>
           <label class="dname camcode">كود التحقق: <input data-camcode="${i}" type="password" autocomplete="off" placeholder="${c.code ? "محفوظ ✓ · اكتب الجديد لو اتغيّر" : "اللي على ضهر الكاميرا"}"></label>
-          <small class="${c.code ? "ok" : "rhint"} camnote">${c.code ? "✓ محفوظ على الـ NAS (بيتبعت على واي فاي البيت بس)" : "بيتبعت للـ NAS على واي فاي البيت بس، عشان البث يبقى من الكاميرا على طول"}</small></div>`).join("") : `<div class="empty">مفيش كاميرات</div>`}
+          <small class="${c.code ? "ok" : "rhint"} camnote">${c.code ? "✓ محفوظ على الـ NAS (بيتبعت على واي فاي البيت بس)" : "بيتبعت للـ NAS على واي فاي البيت بس، عشان البث يبقى من الكاميرا على طول"}</small></div>`).join("") : `<div class="empty">مفيش كاميرات</div>`}</div>
         <button class="opt" id="cmdone">تمام</button></div></div>`;
+      Arrange.on(csheet.querySelector("#camord"), "camorder", (e) => e.dataset.cn);   // his order of the cameras (Dec 27): the TV and the tablet follow it
       csheet.querySelector(".devsheet").scrollTop = top;
       csheet.querySelector("#cmbg").onclick = csheet.querySelector("#cmdone").onclick = () => csheet.remove();
       // moved here from the TV's menu (Dec 15: nothing of the cameras in the TV's menu)
