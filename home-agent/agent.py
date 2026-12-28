@@ -3557,12 +3557,14 @@ def cam_loud_loop():
         except Exception as e: cam_log(f"camera sound: {type(e).__name__}: {str(e)[:100]}")
         time.sleep(2 * 3600)
 
-def _live_cams(urls, labels):
-    """The camera list Claude TV shows: every camera with a link (his order), each with its TV link, lag and volume."""
+def _live_cams(urls, labels, lan=None):
+    """The camera list Claude TV (and the tablet: lan = its side) shows: every camera with a link (his order), each with
+    its link, lag, volume and wait."""
     pick = sorted([(n, u) for n, u in urls.items() if u and (not labels or n in labels)], key=lambda x: _cam_key(x[0]))[:MAX_TILES]
     if not pick: return []
-    try: lan = lan_ip(open("/data/tv_ip").read().strip())
-    except OSError: lan = ""
+    if lan is None:
+        try: lan = lan_ip(open("/data/tv_ip").read().strip())
+        except OSError: lan = ""
     _lvl_refresh()   # (Dec 27) a camera whose levelled path opens is taken from it: every camera at one loudness
     lv = _lvl["ok"]
     pick = [(n, _tv_url(f"rtsp://127.0.0.1:8554/{_lvl_path(n)}" if n in lv else u, lan)) for n, u in pick]
@@ -3617,7 +3619,8 @@ def cam_level_once():
         f"اقرا {CAM_NOTES} و/volume1/docker/cam-live (mediamtx). الكاميرات ولينكاتها في {RTSP_FILE}. ضيف في mediamtx لكل كاميرا مسار جديد: {paths}، "
         "بـ runOnDemand (يشتغل بس وحد بيتفرج، runOnDemandCloseAfter 10s) فيه ffmpeg ياخد من مسار الكاميرا الحالي على الـ relay (أو لينكها في الملف) "
         "بـ -rtsp_transport tcp، والصورة copy زي ما هي، والصوت (لو موجود) يتعمل بـ "
-        "-af highpass=f=80,dynaudnorm=f=100:g=5:m=60:p=0.9,alimiter=limit=0.9 -c:a aac -b:a 96k -ar 44100 -ac 1، وينشر على "
+        "-af highpass=f=80,dynaudnorm=f=100:g=5:m=100:p=0.9,alimiter=limit=0.9 -c:a aac -b:a 96k -ar 44100 -ac 1 (والكاميرا اللي صوتها "
+        "أوطى من -55 dB زي Husky يتحط قبل dynaudnorm كمان volume=30dB)، وينشر على "
         "rtsp://localhost:$RTSP_PORT/$MTX_PATH. ماتغيرش المسارات الموجودة ولا Surveillance Center، نسخة احتياطي من الإعدادات قبل أي تغيير، "
         "والأكواد مايتكتبوش في أي مخرج أو لوج أو git. اعمل restart لـ mediamtx بس لو لازم، واتأكد بعدها إن المسارات القديمة شغالة. "
         "جرّب كل مسار جديد بـ ffprobe (فيديو وصوت) وقيس بـ volumedetect إن الصوت بقى قريب من بعض في كل الكاميرات. ضيف اللي عملته في "
@@ -10361,20 +10364,15 @@ def _farida_paired(key, ip, first=True):
         return hmac.compare_digest(str(d["key"]), h)
 
 def _farida_cams(ip):
-    """The cameras for her live view, the same links Claude TV gets (the NAS's relay on the home network)."""
+    """The cameras for her live view, the same list Claude TV gets (his order, the levelled sound, each one's volume and
+    wait: Dec 27 he heard Car Cam far louder on the tablet too)."""
     try:
         with open(RTSP_FILE) as fh: urls = json.load(fh) or {}
     except (OSError, ValueError): urls = {}
     labels, off = {c["name"]: c["label"] for c in _portal_cams()}, _off_cams()
-    pick = sorted([(n, u) for n, u in (urls.items() if isinstance(urls, dict) else []) if u and n not in off and (not labels or n in labels)],
-                  key=lambda x: _cam_key(x[0]))[:MAX_TILES]
-    lan = lan_ip(ip)
-    out = []
-    for n, u in pick:
-        try: u2 = _tv_url(u, lan)
-        except OSError: continue
-        out.append({"n": n, "l": labels.get(n) or n, "lo": u2, "hi": _hi(u2), "lag": round(RING_LAG.get(n, 0) + LIVE_TV_EXTRA, 1)})
-    return out
+    urls = {n: u for n, u in (urls.items() if isinstance(urls, dict) else []) if n not in off}
+    try: return _live_cams(urls, labels, lan_ip(ip))
+    except OSError: return []
 
 # ---- Farida 2, phase 1 (Dec 19): she talks like the call's فريدة, face to face, through the NAS ----
 # All on FACE_PORT, the home Wi-Fi only, and only for the paired tablet (X-Farida-Key, like /farida/cams.json):
