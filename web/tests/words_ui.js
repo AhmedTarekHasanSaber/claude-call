@@ -26,6 +26,8 @@ const { chromium } = require('playwright');
       if (u.includes(':generateContent')) { const c = JSON.parse(o.body); (window.__models = window.__models || []).push(u.split('/models/')[1].split(':')[0] + ' ' + JSON.stringify(c.generationConfig.thinkingConfig || null));
         // Dec 23: the -latest model refuses thinkingBudget 0 (400) and takes thinkingLevel minimal; 2.5 is closed (404)
         if (/gemini-2\.5/.test(u)) return new Response('{"error":{"code":404}}', { status: 404 });
+        // Dec 28: the first model «high demand» (503): the next one writes it, not a failure
+        if (/models\/gemini-flash-latest:/.test(u)) return new Response('{"error":{"code":503,"message":"This model is currently experiencing high demand"}}', { status: 503 });
         if (c.generationConfig.thinkingConfig && c.generationConfig.thinkingConfig.thinkingBudget != null) return new Response('{"error":{"code":400}}', { status: 400 });
         window.__fix = c; window.__fixAsked = (window.__fixAsked || 0) + 1;
         return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "شغّل التلفزيون وافتح Plex" }] } }] })); }

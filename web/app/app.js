@@ -5411,7 +5411,8 @@
           generationConfig: Object.assign({ temperature: 0, maxOutputTokens: 300 }, plain ? {} : { thinkingConfig: /^gemini-2\.5/.test(models[0]) ? { thinkingBudget: 0 } : { thinkingLevel: "minimal" } }) }) })
         .then((r) => r.ok ? r.json() : r.text().then((x) => {
           if (r.status === 400 && !plain) return go(models, true);
-          if (models.length > 1 && (r.status === 429 || r.status === 404 || r.status === 400)) return go(models.slice(1)); throw new Error(r.status + " " + x.slice(0, 120)); }));
+          // Dec 28: 503 «high demand» (and 500) are the model's own trouble: the next model, not a failure of the words
+          if (models.length > 1 && [400, 404, 429, 500, 503].includes(r.status)) return go(models.slice(1)); throw new Error(r.status + " " + x.slice(0, 120)); }));
       go(Words.MODELS).then((j) => {
         if (!j || !j.candidates) return;
         const text = ((j.candidates[0].content || {}).parts || []).map((p) => p.text || "").join("").replace(/^["«“]|["»”]$/g, "").replace(/\s+/g, " ").trim();

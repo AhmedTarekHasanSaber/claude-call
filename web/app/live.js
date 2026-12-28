@@ -103,7 +103,11 @@
         return true;
       }
       if (this.o.kick === null) return true;   // no opening: he spoke first (opts.kick null)
-      this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: this.o.kick || "(هو رفع السماعة دلوقتي ولسه ماقالش ولا كلمة. ابدأ إنت الكلام بصوتك على طول وقول الرسالة.)" }] }], turnComplete: true } }));
+      // Dec 28: the mic is already on here (unlike prime(), before it): a clientContent turn after mic audio is what the
+      // native-audio models drop with 1007 «CONTENT_TYPE_AUDIO is not supported» a turn or two later (a call not primed, and
+      // every reconnect, which is never primed: it dropped again 11 s later). The opening goes as realtime text, like say().
+      this.ws.send(JSON.stringify({ realtimeInput: { text: this.o.kick || "(هو رفع السماعة دلوقتي ولسه ماقالش ولا كلمة. ابدأ إنت الكلام بصوتك على طول وقول الرسالة.)" } }));
+      this.sentLast = { what: "kick", at: Date.now() };
       return true;
     }
     /** what came back, for a call that stayed silent */

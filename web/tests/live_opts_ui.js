@@ -22,7 +22,7 @@ const { chromium } = require('playwright');
     // 1. defaults: today's setup, the kick, the phone's own mic, a string tool result
     let l = new GeminiLive(base({ onTool: () => "done" }));
     await l.begin === undefined; await l.connect(); await l.begin(); await wait(50);
-    out.defSetup = sent[0]; out.defUrl = urls[0]; out.defKick = sent.filter((m) => m.clientContent).length; out.defGum = gum.n;
+    out.defSetup = sent[0]; out.defUrl = urls[0]; out.defKick = sent.filter((m) => m.realtimeInput && m.realtimeInput.text).length; out.defCc = sent.filter((m) => m.clientContent).length; out.defGum = gum.n;
     FakeWS.last.onmessage({ data: JSON.stringify({ toolCall: { functionCalls: [{ id: "a", name: "t", args: {} }] } }) }); await wait(50);
     out.defTool = sent.filter((m) => m.toolResponse).map((m) => m.toolResponse.functionResponses[0].response);
     l.stop(); sent.length = 0; urls.length = 0; gum.n = 0;
@@ -56,6 +56,8 @@ const { chromium } = require('playwright');
   if (!eq(r.defSetup, DEF)) errs.push('default setup changed: ' + JSON.stringify(r.defSetup));
   if (!/BidiGenerateContent\?key=k%20y$/.test(r.defUrl)) errs.push('default url: ' + r.defUrl);
   if (r.defKick !== 1 || r.defGum !== 1) errs.push('default kick + own mic: ' + r.defKick + ' ' + r.defGum);
+  // Dec 28: with the mic on, the opening is realtime text, never a clientContent turn (1007 on the native-audio models)
+  if (r.defCc !== 0) errs.push('the opening went as clientContent after the mic: ' + r.defCc);
   if (!eq(r.defTool, [{ result: "done" }])) errs.push('default tool response: ' + JSON.stringify(r.defTool));
   if (r.gum !== 0) errs.push('external: getUserMedia opened');
   if (r.kick !== 0) errs.push('kick:null sent a kick');
