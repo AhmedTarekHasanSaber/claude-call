@@ -1104,3 +1104,9 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fplaces .fplleg{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;padding:6px 14px}.fplaces .fplleg .fbin{grid-column:1/-1}
 .fplaces .fpllink{padding:6px 14px}.fplaces .fpladd{display:flex;flex-direction:column;gap:8px;padding:12px}
 .fplaces .fpladd input{width:100%;box-sizing:border-box}
+.ftickets .ftkadd{padding:12px;display:flex;flex-direction:column;gap:8px}.ftickets textarea{width:100%;box-sizing:border-box;min-height:84px;padding:12px 14px;border-radius:14px;border:1px solid #2c3134;background:#101314;color:inherit;font-family:inherit;font-size:16px;font-weight:600;line-height:1.4;resize:vertical}
+.ftickets .ftkn{margin:8px 0}.ftkpill{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;font-weight:700;background:#22272b}
+.ftkpill.tknew{color:#6fb1ff;background:rgba(62,145,255,.14)}.ftkpill.tkdoing{color:#ffb340;background:rgba(255,179,64,.14)}.ftkpill.tkdone{color:#5fe08f;background:rgba(95,224,143,.14)}
+.ftkpill.tkno{color:#a3a9ae;background:rgba(163,169,174,.14)}.ftkpill.tkback{color:#ff8a8a;background:rgba(255,138,138,.14)}
+.ftickets .ftkrow{padding:12px 14px;border-bottom:1px solid #2a2e31}.ftickets .ftkrow:last-child{border-bottom:0}.ftickets .ftkhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ftickets .ftkt{margin:6px 0 4px;font-size:15px;line-height:1.45}.ftickets .ftkhow{color:#9fd8b4}

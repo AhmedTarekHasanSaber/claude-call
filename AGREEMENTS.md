@@ -3701,6 +3701,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   the app is its own installer of record (getState `installer` = "self"); until then Android's ONE tap is shown when he opens
   the app (`confirmIfPending`, also at once if the app is in front), never as a pop-up over his work; the «new version» card
   calls `checkUpdate`, never a link (`apk_upd_ui.js`).
+- Dec 28 «البلاغات» in Farida's tab (his ask: everything he tells her gets a number and a table of what is done, «integrated
+  مع الموبايل»): `ticketsOpen`, ops of the tablet thread (`farida_tickets`, `farida_ticket_add` {text, k fix|new, rid one per
+  press}, `farida_ticket_back` {n}); home Wi-Fi / Tailscale only; the counts with the house's words, blue / amber / green /
+  grey, «رجع تاني» light red, always with the word; his words shown, never logged. Test `web/tests/tickets_ui.js`.
 
 ## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)
 He said (by voice): «عايزك تعملي لي board على التابلت بتاع فريدة … لوحة كمان، تبقى بعد اللوحتين اللي موجودين بتوع الطقس والساعة … لما بتعمل حاجة صح
