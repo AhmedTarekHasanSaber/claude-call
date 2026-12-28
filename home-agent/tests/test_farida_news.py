@@ -79,6 +79,15 @@ class News(unittest.TestCase):
         self.run_all(self.writer, voice=lambda t, c=None: b"")
         with mock.patch.object(N.time, "strftime", lambda f, *a: "2026-12-28"): self.assertFalse(N.view()["ready"])
 
+    def test_a_long_one_is_heard_in_pieces(self):
+        import array, math
+        R = farida_say.RATE; tone = lambda s, a: array.array("h", [int(a * math.sin(i / 9)) for i in range(int(s * R))]).tobytes(); t = "كلمة طويلة شوية " * 12
+        pcm = (tone(4.6, 9000) + tone(.4, 0)) * 4; l = N.pieces(pcm); self.assertEqual(b"".join(l), pcm); self.assertTrue(all(len(p) <= 7.01 * R * 2 and len(p) % 2 == 0 for p in l)); self.assertGreaterEqual(len(l), 3)
+        n = [0]
+        def ear(p): n[0] += 1; return t if n[0] == 1 else ""
+        with mock.patch.dict(farida_say._st, heard=ear): self.assertGreater(N.judge(t, pcm)[0], .95)
+        with mock.patch.dict(farida_say._st, heard=lambda p: "حاجة تانية خالص"): self.assertLess(N.judge(t, pcm)[0], .5)
+
     def test_not_at_other_hours(self):
         with mock.patch.object(N, "feeds", side_effect=AssertionError): self.assertGreater(N.once(NOW + 12 * 3600), 60); self.assertGreater(N.once(NOW - 3600), 60)
 

@@ -7,7 +7,7 @@ house's ears). In the morning the tablet (news.js) only plays it: no talk minute
   - the hello (weather, what to wear) and what happened at home are made here by rules, no model: nothing of the house goes into the news' prompt
   - the house's part is marked `priv`: the tablet says it to him alone
   - the disks: one small file for each sound and picture, ~4 MB a day, yesterday's go; mode 600; no word of the house in a log, counts only."""
-import concurrent.futures, email.utils, hashlib, html, ipaddress, json, os, re, shutil, socket, subprocess, threading, time, urllib.parse, urllib.request
+import audioop, concurrent.futures, email.utils, hashlib, html, ipaddress, json, os, re, shutil, socket, subprocess, threading, time, urllib.parse, urllib.request
 
 import farida_say
 
@@ -356,11 +356,30 @@ def picture(x, get=None):
 
 
 # ---- a voice
+def pieces(pcm, most=7.0):
+    """her sound cut in its quiet places, 7 s at most: the house's ears write only the first words of a longer one (64 tokens; Dec 28: every good take was «other words»)"""
+    w, out, R = farida_say.RATE // 50 * 2, [], farida_say.RATE * 2
+    while len(pcm) > most * R:
+        a, b = int(most * .5 * R) // w, int(most * R) // w; at = min(range(a, b), key=lambda i: audioop.rms(pcm[max(0, i - 3) * w:(i + 4) * w], 2)) * w
+        out.append(pcm[:at]); pcm = pcm[at:]
+    return out + [pcm]
+
+
+def judge(text, pcm):
+    """farida_say.judge for a long one: its length, then its words, heard piece by piece"""
+    sec, n = len(pcm) / 2 / farida_say.RATE, max(1, farida_say._letters(text)); ear = farida_say._st["heard"]
+    if sec < .8 or not farida_say.FAST <= sec / n <= farida_say.SLOW: return 0, "no sound" if sec < .8 else "too short" if sec / n < farida_say.FAST else "too long"
+    try: l = [ear(audioop.ratecv(p, 2, 1, farida_say.RATE, 16000, None)[0]) for p in pieces(pcm)] if ear else [None]
+    except Exception: l = [None]
+    if any(x is None for x in l): return farida_say.GOOD, ""   # (her ears are somebody else's now: its length is right)
+    r = farida_say.alike(text, " ".join(l)); return r, "" if r >= farida_say.GOOD else f"other words ({r:.2f})"
+
+
 def record(text, connect=None):
     best = (0, b"")
     for ask in (f"إنتي مذيعة الصبح في البيت: اقري الكلام ده بصوت دافي وواضح ونشيط زي ما هو بالظبط: «{text}»", f"قولي بصوتك الكلام ده زي ما هو من أوله لآخره: «{text}»", f"اقري الجملة دي زي ما هي بالظبط: «{text}»"):
         if _st["n"] >= TAKES_DAY: break
-        _st["n"] += 1; gk, voice = _voice(); pcm = farida_say.trim(farida_say.session(gk, voice, ask, connect, limit=75)); g, why = farida_say.judge(text, pcm); _st["why"] = why or _st["why"]
+        _st["n"] += 1; gk, voice = _voice(); pcm = farida_say.trim(farida_say.session(gk, voice, ask, connect, limit=75)); g, why = judge(text, pcm); _st["why"] = why or _st["why"]
         if g >= farida_say.GOOD: return farida_say.pack(pcm)
         if g > best[0]: best = (g, pcm)
     return farida_say.pack(best[1]) if best[0] >= FAIR else b""
