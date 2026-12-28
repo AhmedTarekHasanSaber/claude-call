@@ -295,7 +295,7 @@ public class CamsActivity extends Activity {
             t.video = new VLCVideoLayout(this);
             t.box.addView(t.video, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
             t.tag = new TextView(this);
-            t.tag.setText(t.label.equals(t.name) || t.label.isEmpty() ? t.name : t.name + " · " + t.label);
+            t.tag.setText(title(t.name, t.label));
             t.tag.setTextColor(Color.WHITE); t.tag.setTypeface(Typeface.DEFAULT_BOLD); t.tag.setBackgroundColor(0x80000000);
             t.tag.setTextDirection(View.TEXT_DIRECTION_LTR); t.tag.setIncludeFontPadding(false);
             t.box.addView(t.tag, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT));
@@ -343,6 +343,12 @@ public class CamsActivity extends Activity {
         Log.i(TAG, "showing " + tiles.size() + " camera(s): " + names.toString().trim());
         layout();
         root.post(() -> { for (Tile t : tiles) t.open(t.lo); });
+    }
+
+    /** Dec 28 («Car Cam · Car Cam 1» was two names): a label that holds the camera's name is enough by itself, as on the TV and the clips */
+    static String title(String name, String label) {
+        if (label == null || label.isEmpty()) return name;
+        return label.toLowerCase(java.util.Locale.ROOT).contains(name.toLowerCase(java.util.Locale.ROOT)) ? label : name + " · " + label;
     }
 
     void tagFit(Tile t, int bw, int bh) {

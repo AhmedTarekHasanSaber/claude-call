@@ -218,7 +218,7 @@ const diag = (page) => page.evaluate(() => ({ perr: window.__perr.slice(), plug:
     let v = await view(page), box = v.tiles.map((t) => t.box.map(Math.round));
     check(v.tiles.map((t) => t.label).join() === 'الباب,السلم,العربية,الجراج' && v.tiles.every((t) => t.pic), 'A2: four cameras, each with its picture: ' + JSON.stringify(v.tiles));
     check(v.tiles.slice(2).every((t) => t.time === 'دلوقتي') && v.tiles.slice(0, 2).every((t) => /^[٠-٩]+:/.test(t.time)) && v.more === '+٢', 'A2: that moment for the two, «now» for the others: ' + JSON.stringify([v.tiles, v.more]));
-    check(box[0][1] === box[1][1] && box[2][1] === box[3][1] && box[2][1] > box[0][1] + 200 && box[0][0] === box[2][0] && box[1][0] === box[3][0], 'A2: 2x2: ' + JSON.stringify(box));
+    check(box[0][1] === box[1][1] && box[2][1] === box[3][1] && box[2][1] > box[0][1] + 200 && box[1][0] === box[2][0] && box[0][0] === box[3][0] && box[1][0] < box[0][0], 'A2: 2x2, each camera in its own place whoever saw first: ' + JSON.stringify(box));
     await page.screenshot({ path: path.join(SHOT, 'seen_four.png') });
     const n0 = nas.now.length; await page.waitForTimeout(3600); check(nas.now.length > n0 && nas.now.length <= n0 + 4 && await page.evaluate(() => document.querySelectorAll('#screen-seen .snimg').length === 4), 'A2: a new picture every few seconds, one in a tile: ' + [n0, nas.now.length]);
     await page.evaluate(() => FaridaPlug.hideScreen()); await page.waitForTimeout(3500); const n1 = nas.now.length; await page.waitForTimeout(3500); check(nas.now.length === n1, 'A2: gone with the screen: ' + [n1, nas.now.length]);

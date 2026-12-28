@@ -3002,6 +3002,12 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       anywhere on the tablet: the list is the NAS's. Test: `seen_ui.js` A3.
       BUILD 144 (he said Dec 27 «المربعات … تبقى تحت بعض، وكأن في مربع فاضي لكاميرا جديدة»): full rows, never a centred last row; the free place is a dim box
       «كاميرا جديدة», in all three views (`snspare`, `#stills .spare`, `CamsActivity.spares`), like the TV.
+    PICTURES IN PERCENT (he said Dec 28 «حط تحت كل صوره نسبه تعرف فريده منها عالشخصيه كام فالميه و رتبهم من النسب الاقل للاعلي بحيث ادخل كل فتره
+      امسح او انقل»): `home-agent/farida_looks.py`: pct = from this picture alone, the share of the person's other pictures she would know them in (her own bar, .42);
+      `like` = somebody else it fits more. `farida_pics` gives both, the lowest first; after a deletion / move the order stays (the phone removes by place). RAM only.
+      The page is farida-mobile's (`picsSheet`). Up to 300 deletions between two backups are remembered (40 before: the first came back). Tests: `test_farida_looks.py`.
+    BUILD 145 (Dec 28 «عايز اوبشن اقدر اعدل بيه الترتيب بتاع الكاميرات»): the tablet shows the cameras in the NAS's order (`_cam_key`), stills.json and «الكاميرا شافت حد»
+      too, from the left; a label holding the camera's name is shown alone (`CamsActivity.title`). Tests: `seen_ui.js` A2 / A3.
     BUILD 141, WHAT IS HIS ALONE (Dec 27, he said «فريده بتفضل تطلع معلومات عن الشبكه و الانترنت و هيا بتلعب مع [بنته] … المفروض الحجات دي لطارق … و اي حد تاني مش من حقه تقوله
       المعلومات دي»): `his.js` (`FaridaHis`). The house's reports are said only with his face alone in front and no game on (else they wait an hour at most; they rang his phone anyway);
       `house_status`, `device_internet` status and a question about the network through `send_command` are answered only when HE asks (his voice, or his face with nobody else there); an answer

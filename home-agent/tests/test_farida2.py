@@ -2404,6 +2404,20 @@ class Farida2(unittest.TestCase):
         self.assertEqual(agent._farida_people_view()[0]["icon"], agent._farida_pic_icon("lb1"))
         with mock.patch.object(agent, "FARIDA_EMB_N", 300): self.assertEqual(self.req("/farida/people", [self.person("p1", "سامي تجربة", "owner", 300, [])], method="PUT")[0], 200)
 
+    def test_look_pictures_the_least_useful_first_and_the_order_stays_while_he_clears(self):
+        # Dec 28 («نسبه تعرف فريده منها عالشخصيه كام فالميه و رتبهم من النسب الاقل للاعلي»)
+        import random
+        r = random.Random(3); base = [r.gauss(0, .1) for _ in range(128)]; near = lambda n: [round(b + r.gauss(0, n), 4) for b in base]
+        p = self.person("p1", "سامي تجربة", "guest", 60, []); p["lk"] = ["lg%02d" % i for i in range(60)]; p["emb"] = [near(.03 if i % 10 else .5) for i in range(60)]
+        self.assertEqual(self.req("/farida/people", [p], method="PUT")[0], 200)
+        a = self.ctl_op({"op": "farida_pics", "id": "p1"})["farida_pics"]["pics"]; pc = [x["pct"] for x in a]
+        self.assertEqual(pc, sorted(pc)); self.assertEqual({x["k"] for x in a[:6]}, {"lg%02d" % i for i in range(0, 60, 10)}); self.assertGreater(pc[-1], 60)
+        keys = [x["k"] for x in a]
+        for _ in range(45):   # more than 40 in one go, each time the third on the screen: never another picture
+            b = self.ctl_op({"op": "farida_pic_del", "id": "p1", "k": keys.pop(2)})["farida_pics"]["pics"]; self.assertEqual([x["k"] for x in b], keys)
+        self.assertEqual(self.req("/farida/people", [p], method="PUT")[0], 200)   # the tablet's old backup brings none of the 45 back
+        self.assertEqual(sorted(agent._farida_people()[0]["lk"]), sorted(keys))
+
     def test_look_pictures_list_and_remove(self):
         import base64 as b64
         jpg = b64.b64encode(b"\xff\xd8\xff\xe0" + b"x" * 300).decode()

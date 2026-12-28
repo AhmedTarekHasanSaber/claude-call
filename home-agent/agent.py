@@ -19,6 +19,7 @@ import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she
 import farida_map   # Dec 26: the house's own map of Egypt and his pin, for «بابا وصل البيت» (farida-tablet)
 import farida_car   # Dec 26: her app in his car, a second device with a key and a role of its own (asked for by farida-car)
 import farida_bday   # Dec 26: the birthdays of the people she knows: who is how old, whose day is near (farida-tablet)
+import farida_looks   # Dec 28: how much each picture of a person helps her know them, in percent (farida-tablet)
 import farida_faces_lab   # Dec 26: how near a stranger comes to the people she knows, in numbers (farida-tablet)
 import farida_board   # Dec 24: a child's stars board on her tablet; only his phone changes it (farida-naughty-board)
 import farida_say   # Dec 24: the board's sentences in her own voice, ready before a star is touched (farida-tablet, build 100)
@@ -1116,7 +1117,7 @@ def serve_clips(outside=False):
             if sm or p == "/farida/stills.json":   # build 23: away, the cameras as live stills (home Wi-Fi + Tailscale)
                 no = _farida_gate("/farida/still", ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
-                if not sm: return self._send(200, {"cams": [{"n": _cam_id(c["name"]), "l": c["label"]} for c in _portal_cams()], "every": FARIDA_STILL_EVERY})
+                if not sm: return self._send(200, {"cams": [{"n": _cam_id(c["name"]), "l": c["label"]} for c in sorted(_portal_cams(), key=lambda c: _cam_key(c["name"]))], "every": FARIDA_STILL_EVERY})
                 cn = next((c["name"] for c in _portal_cams() if _cam_id(c["name"]) == sm.group(1)), "")
                 if not cn: return self._send(404, {"error": "no such camera"})
                 fp = _cam_jpeg(cn, maxage=FARIDA_STILL_EVERY - .5)
@@ -11318,6 +11319,7 @@ def _farida_person_set(pid, who, how, role, name=None):
 # it is never put back. The last look of a person stays (removing the person is «انساه»).
 FARIDA_PICS = "/data/farida_pics"
 FARIDA_PIC_MAX = 40000
+FARIDA_DROP_N = 300   # Dec 28: he clears many pictures in one go; at 40 the first ones came back with the tablet's next backup
 
 def _pic_path(k):
     if not isinstance(k, str) or not _LOOK_K.fullmatch(k): raise ValueError("bad picture key")
@@ -11386,8 +11388,12 @@ def _farida_pics_sweep(now=None):
     if n: diag(f"farida pictures: {n} of looks she no longer keeps removed")
     return n
 
-def _farida_pics(pid):
-    for p in _farida_people():
+_pics_seen = {}   # person → the keys in the order his phone has them on the screen now (RAM)
+def _farida_pics(pid, keep=False):
+    """a person's pictures, each with `pct` (farida_looks.py), the least useful first (Dec 28). After a deletion or a move
+    (keep) the order stays as his phone holds it: the page removes by place, so a new order there would hit another picture."""
+    ppl = _farida_people()
+    for p in ppl:
         if p.get("id") != pid: continue
         lk, out = p.get("lk") or [], []
         for k in lk:
@@ -11399,6 +11405,16 @@ def _farida_pics(pid):
             except (OSError, ValueError): pass
             out.append({"k": k, "img": img, "at": at})
         if not lk: out = [{"k": None, "img": None, "at": None} for _ in p.get("emb") or []]
+        try: sc = farida_looks.scores(pid, ppl)
+        except Exception as e: sc = {}; diag("farida pictures: no percentages: " + type(e).__name__)
+        nm = {q.get("id"): q.get("name") or "" for q in ppl}
+        for x in out:
+            s = sc.get(x["k"]) or {}; x["pct"] = s.get("pct"); x["like"] = nm.get(s.get("like"), "") if s.get("like") else ""
+        was = {k: i for i, k in enumerate(_pics_seen.get(pid) or [])} if keep else {}
+        if was: out.sort(key=lambda x: was.get(x["k"], len(was)))
+        elif sc: out.sort(key=lambda x: (x["pct"] is None, x["pct"] or 0))   # (stable: the same percentage stays oldest first)
+        if len(_pics_seen) > 100: _pics_seen.clear()
+        _pics_seen[pid] = [x["k"] for x in out]
         return {"id": pid, "pics": out}
     raise ValueError("مين؟ الشخص ده مش في القايمة")
 
@@ -11415,11 +11431,11 @@ def _farida_pic_del(pid, k):
         p["emb"] = [e for j, e in enumerate(p.get("emb") or []) if j != i]; p["lk"] = [x for j, x in enumerate(lk) if j != i]
         if p.get("bk"): p["bk"] = [x for x in p["bk"] if x != k]   # Dec 22: never his icon again
         _ficon.pop(k, None)
-        p["drop"] = ((p.get("drop") or []) + [k])[-40:]
+        p["drop"] = ((p.get("drop") or []) + [k])[-FARIDA_DROP_N:]
         _farida_people_save(lst)
     _pic_rm(k)
     diag(f"farida people: one look removed from the phone ({len(p['lk'])} left)")
-    return _farida_pics(pid)
+    return _farida_pics(pid, keep=True)
 
 def _farida_pic_move(pid, k, to):
     """24.17 (Dec 21, he said: «فريده سعات بتتعرف عالناس غلط فخلي في option اعمل move لصوره من شخص لشخص تاني صح»):
@@ -11436,13 +11452,13 @@ def _farida_pic_move(pid, k, to):
         if len(lk) <= 1: raise ValueError("دي آخر صورة ليه: لو كله غلط، انقل الصور للشخص الصح وامسحه هو")
         i = lk.index(k); e = (p.get("emb") or [])[i]
         p["emb"] = [x for j, x in enumerate(p.get("emb") or []) if j != i]; p["lk"] = [x for j, x in enumerate(lk) if j != i]
-        p["drop"] = ((p.get("drop") or []) + [k])[-40:]
+        p["drop"] = ((p.get("drop") or []) + [k])[-FARIDA_DROP_N:]
         q["drop"] = [x for x in q.get("drop") or [] if x != k]
-        q["got"] = ([g for g in q.get("got") or [] if g.get("k") != k] + [{"k": k, "e": e}])[-40:]
+        q["got"] = ([g for g in q.get("got") or [] if g.get("k") != k] + [{"k": k, "e": e}])[-FARIDA_DROP_N:]
         if q.get("lk") is not None and len(q["lk"]) == len(q.get("emb") or []): q["emb"].append(e); q["lk"].append(k)
         _farida_people_save(lst)
     diag("farida people: one look moved to another person from the phone")
-    return _farida_pics(pid)
+    return _farida_pics(pid, keep=True)
 
 # ---- 24.11 (Dec 21, he said: «تشغل فيلم كارتون للاولاد فالبيت علي برنامج plex سواء عشوائي او من اختيارهم و تتفاعل
 # معاهم و تطلعلهم صور مثلا من الافلام تعرضها عليهم»): his Plex's children's films and shows for فريدة (animation /

@@ -1068,18 +1068,25 @@
       if (!add.length) return;
       var all = n + add.length, kids = gridEl.children;
       gridEl.className = "sngrid n" + all;
-      for (i = 0; i < kids.length; i++) place(kids[i], i, all);
-      for (i = 0; i < add.length; i++) tile(d, add[i], n + i, all, tok, Math.max(3000, (num(b.every) || 4) * 1000));
-      if (all === 3 || all === 5) spare(d, all);
+      // build 145 (he said Dec 28 «عايز اوبشن اقدر اعدل بيه الترتيب بتاع الكاميرات»): all the house on the screen = each camera in HIS order (the NAS sends
+      // them so), from the left as on the TV and in the live grid; a camera's place never depends on who was seen
+      var rank = {}, at = {}, seen = [], full = all === 3 ? 4 : all === 5 ? 6 : all, cols = full > 4 ? 3 : full > 1 ? 2 : 1;
+      for (i = 0; i < b.cams.length; i++) if (b.cams[i] && rank[b.cams[i].n] == null) rank[b.cams[i].n] = i;
+      for (i = 0; i < n; i++) seen.push(list[i].cam); for (i = 0; i < add.length; i++) seen.push(add[i].cam);
+      seen.map(function (c, k) { return [rank[c] == null ? 99 : rank[c], k]; }).sort(function (x, y) { return x[0] - y[0] || x[1] - y[1]; }).forEach(function (x, k) { at[x[1]] = k; });
+      var left = function (k) { return k - k % cols + cols - 1 - k % cols; };   // place() counts from the right
+      for (i = 0; i < kids.length; i++) place(kids[i], left(at[i]), full);
+      for (i = 0; i < add.length; i++) tile(d, add[i], left(at[n + i]), full, tok, Math.max(3000, (num(b.every) || 4) * 1000));
+      if (full > all) spare(d, left(all), full);
       void el.offsetWidth;
     }, function () { /* the house didn't answer: the event's own pictures stay */ }).then(null, function (e) { report(e, "seen others"); });
   }
   /** the grid's free place, where the next camera will go (build 144, he said Dec 27: «تحت بعض، وكأن في مربع فاضي لكاميرا جديدة»), as on the TV */
-  function spare(d, n) {
+  function spare(d, i, n) {
     var t = d.createElement("div");
     t.className = "snspare";
     t.textContent = "كاميرا جديدة";
-    place(t, n, n + 1);
+    place(t, i, n);
     gridEl.appendChild(t);
   }
   function live1(it, ph, t, tok, everyMs) {
