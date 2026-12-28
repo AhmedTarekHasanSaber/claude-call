@@ -3330,6 +3330,7 @@
     }
   };
   window.__Where = Where;
+  window.__Conn = Conn;   // (for the tests)
   window.__VoiceGift = VoiceGift;   // (for the tests)
   const FaridaTab = {
     OFF: "مش لاقي الـ NAS دلوقتي. هبعت إعدادات فريدة لوحدي أول ما ألاقيه",
@@ -3355,6 +3356,13 @@
       this._auto = 1; try { await this.send(); } catch (e) {} finally { this._auto = 0; }
     },
     // one signed devices command straight to the NAS on the Wi-Fi: no ntfy fallback here (Home.publish has one)
+    // Dec 28 (tablet thread; he said «ساعات بتتدخل في الحديث وانا بكلم حد»): a command with no answer awaited (home Wi-Fi only)
+    async tell(cmd) {
+      if (Conn.mode() !== "home") return;
+      const id = "c-dev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const obj = { id, kind: "devices", command: JSON.stringify(cmd) }; obj.ts = Date.now(); obj.sig = await Home.sign(id, obj.ts, obj.command);
+      await Lan.req("/cc/in/cmd", obj, 4000); Lan.sent[id] = 1;
+    },
     async lan(cmd, off) {
       if (!(await this.home())) throw new Error(off || this.OFF);
       const id = "c-dev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), since = Math.floor(Date.now() / 1000) - 2;
@@ -5489,9 +5497,11 @@
       } catch (e) {}
     }
     window.__callHang = hangup;
+    let callBusyH = null;
     function finish(remove, after) {
       mark("finish"); showStop();
       if (window.__callHang === hangup) window.__callHang = null;
+      if (callBusyH) { clearInterval(callBusyH); callBusyH = null; FaridaTab.tell({ op: "farida_call", on: false }).catch(() => {}); }
       if (state === "ended") return;
       salvage();
       if (!remove && !answered && !isDial) record({ missed: true });
@@ -5554,6 +5564,9 @@
       // like a real phone: it rings until the other side actually speaks (not just until the line is open:
       // the first words take a few more seconds)
       mark("answered");
+      // the tablet stays quiet while he talks to Farida on the phone at home: on now and every 20 s, off at the end (the house forgets it after 45 s)
+      const busy = (on) => FaridaTab.tell({ op: "farida_call", on }).catch(() => {});
+      busy(true); callBusyH = setInterval(() => { if (state !== "ended") busy(true); }, 20000);
       if (key && await startLiveRetry(key, false)) {
         mark("gemini on " + (live && live.model));
         clearTimeout(rbCap); rbCap = setTimeout(stopRingback, 25000);
