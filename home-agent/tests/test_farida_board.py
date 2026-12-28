@@ -109,3 +109,16 @@ class OtherPhone(unittest.TestCase):
         self.assertNotIn("diag(", fx); self.assertNotIn('obj.get("who")', fx); self.assertIn('return 200, {"ok": True, "on": bool(on)}', fx)
         self.assertIn('if obj.get("ask"): f = None', fx)                                                     # the hourly «is it on?» carries no place
         self.assertIn('if qs.get("sig") == sig: return self._send(200, {"same": True, "sig": sig})', src)   # her quick look: a few bytes when unchanged
+
+    def test_her_places_word(self):
+        # Dec 29: her app says in a word what it did with her places (never a point); the house shows it, cleaned and short
+        b = B; was = dict(b._seen); b._seen.clear()
+        try:
+            b.phone_seen("a" * 32, "7|on sent 3m")
+            b.phone_seen("b" * 32, "6")
+            b.phone_seen("c" * 32, "7|fg <x>30.1,31.2" + "z" * 80)
+            v = list(b._seen.values())
+            self.assertEqual(v[0], (7, v[0][1], "on sent 3m")); self.assertEqual(v[1][2], ""); self.assertNotIn(",", v[2][2]); self.assertLessEqual(len(v[2][2]), 40)
+            src = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
+            self.assertEqual(src.count('self.headers.get("X-Board-V", "") + "|" + self.headers.get("X-Board-P", "")'), 2)
+        finally: b._seen.clear(); b._seen.update(was)

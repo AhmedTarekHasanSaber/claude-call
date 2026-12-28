@@ -101,7 +101,7 @@ public class Place extends Service {
         } catch (Throwable e) { stopSelf(); return START_NOT_STICKY; }
         if (!wanted(this) || !allowed(this)) { stopForeground(true); stopSelf(); return START_NOT_STICKY; }
         Ts.start(this);   // (her way home from outside)
-        if (lis == null) listen();
+        if (lis == null) { note(this, "started"); listen(); }
         return START_STICKY;
     }
 
@@ -120,8 +120,9 @@ public class Place extends Service {
             for (String p : new String[] { pr, "passive" }) {
                 try { lm.requestLocationUpdates(p, "passive".equals(p) ? 60_000L : 120_000L, 0f, lis, Looper.getMainLooper()); ok++; } catch (Throwable ignored) { }
             }
-            if (ok == 0) { lis = null; stopSelf(); return; }
+            if (ok == 0) { note(this, "noprovider"); lis = null; stopSelf(); return; }
             h.postDelayed(tick, 900_000L);
+            h.postDelayed(first, 3_000L);   // (the phone's latest fix at once, not 15 minutes later)
         } catch (Throwable e) { stopSelf(); }
     }
 
@@ -141,6 +142,15 @@ public class Place extends Service {
             if (best != null) got(best);
         } catch (Throwable ignored) { }
         h.postDelayed(this, 900_000L);
+    } };
+
+    private final Runnable first = new Runnable() { @Override public void run() {
+        if (lis == null) return;
+        try {
+            LocationManager lm = getSystemService(LocationManager.class); Location best = null;
+            for (String p : lm.getProviders(true)) { Location f = lm.getLastKnownLocation(p); if (f != null && (best == null || f.getTime() > best.getTime())) best = f; }
+            if (best == null) note(Place.this, "nofix"); else if (!fresh(best)) note(Place.this, "oldfix"); got(best);
+        } catch (Throwable ignored) { }
     } };
 
     /** a send that didn't reach the house: again after 30 s, 1, 2, 4 … 8 minutes, while the fix is fresh */
@@ -183,14 +193,23 @@ public class Place extends Service {
 
     /** the house's own Wi-Fi door only when /cc/ping answers there (never her place to a stranger's address on another
      *  Wi-Fi), else its Tailscale address; her key with it, like every /board/ call */
+    /** what the app itself did with her places, a word for the house (never a point): `house farida board` shows it (Dec 29) */
+    static void note(Context c, String w) { Nas.prefs(c).edit().putString("pnote", w).putLong("pnoteAt", System.currentTimeMillis()).apply(); }
+    static String word(Context c) {
+        String st = !agreed(c) ? "ask" : !allowed(c) ? "perm" : !houseOn(c) ? "paused" : !always(c) ? "fg" : "on";
+        long at = Nas.prefs(c).getLong("pnoteAt", 0);
+        return at == 0 ? st : st + " " + Nas.prefs(c).getString("pnote", "") + " " + Math.max(0, (System.currentTimeMillis() - at) / 60000) + "m";
+    }
+
     static boolean send(Context c, Location l) throws Exception {
         if (!wanted(c)) return true;
         String base = base(c);
-        if (base.isEmpty()) return false;
+        if (base.isEmpty()) { note(c, "nohouse"); return false; }
         String body = new JSONObject().put("la", l.getLatitude()).put("lo", l.getLongitude()).put("acc", Math.round(l.getAccuracy()))
             .put("age", Math.max(0, (SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos()) / 1_000_000_000L)).toString();
         Nas.Res r = Nas.http(c, base + "/board/fix", "POST", body, base.startsWith("http://100.") || base.startsWith("http://127.") ? 10000 : 2500);
-        if (r.code != 200) return false;
+        if (r.code != 200) { note(c, "http" + r.code); return false; }
+        note(c, base.startsWith("http://127.") || base.startsWith("http://100.") ? "sent-ts" : "sent");
         try { if (!new JSONObject(r.text).optBoolean("on", true)) house(c, false, false); } catch (Throwable ignored) { }   // he turned it off: nothing read from now
         return true;
     }

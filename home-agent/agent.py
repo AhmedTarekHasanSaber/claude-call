@@ -1060,7 +1060,7 @@ def serve_clips(outside=False):
                 if p.startswith("/arrive/"): st, b, ct = _tv_arrive_get(p); return self._send(st, b, ct)   # Dec 27: his arrival's map for the TV
                 if p.startswith("/boardtv/"): st, b, ct = farida_board_tv.serve(p); return self._send(st, b, ct)   # Dec 27: a new star on the TV (its key, 5 min)
                 if p == "/board/v.json":   # Dec 25: the stars board for another phone's app (his wife's), its own key, never the house's secret (farida_board.py)
-                    return self._send(*_board_get(self.client_address[0], self.headers.get("X-Board-Key", ""), self.headers.get("X-Board-V", "")))
+                    return self._send(*_board_get(self.client_address[0], self.headers.get("X-Board-Key", ""), self.headers.get("X-Board-V", "") + "|" + self.headers.get("X-Board-P", "")))
                 if p in ("/f", "/f/", "/farida.apk"):   # her app for a browser on the tablet (the first install without a cable)
                     return self._farida("/farida/app.apk", name="Farida.apk")
                 if p == "/photos/list.json":   # the TV photo screensaver's album list (ids + folder captions)
@@ -1351,7 +1351,7 @@ def serve_clips(outside=False):
                 try: obj = json.loads(self.rfile.read(n) or b"{}")
                 except ValueError: obj = None
                 if not isinstance(obj, dict): return self._send(400, {"error": "not json"})
-                return self._send(*_board_post(self.path.split("?")[0], self.client_address[0], self.headers.get("X-Board-Key", ""), obj, self.headers.get("X-Board-V", "")))
+                return self._send(*_board_post(self.path.split("?")[0], self.client_address[0], self.headers.get("X-Board-Key", ""), obj, self.headers.get("X-Board-V", "") + "|" + self.headers.get("X-Board-P", "")))
             if not self.path.startswith("/cc/in/"): return self._send(404, {"error": "no"})
             try:
                 n = int(self.headers.get("Content-Length") or 0)

@@ -83,8 +83,8 @@ public class MainActivity extends Activity {
         /** her places: "ask" (she hasn't said yes), "perm" (yes, but Android's permission not given), "paused" (the house has it off),
          *  "fg" (on, only till the phone restarts or the app updates: no «all the time»), "on" */
         @JavascriptInterface public String place() {
-            Context c = MainActivity.this;
-            return !Place.agreed(c) ? "ask" : !Place.allowed(c) ? "perm" : !Place.houseOn(c) ? "paused" : !Place.always(c) ? "fg" : "on";
+            String w = Place.word(MainActivity.this); int i = w.indexOf(' ');
+            return i < 0 ? w : w.substring(0, i);
         }
         /** her own yes on the consent screen (the only way it is ever set); then Android's permission, from her hand */
         @JavascriptInterface public void agree() { ui.post(() -> placeTo(true)); }

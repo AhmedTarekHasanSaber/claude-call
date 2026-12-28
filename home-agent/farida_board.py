@@ -233,9 +233,11 @@ _seen = {}   # RAM: the build each linked phone's app last came with, and when (
 
 
 def phone_seen(key, build):
-    try: b = int(build or 0)
+    """build = "<its build>|<what her app did with her places, a word (Dec 29): never a point>" """
+    v, _, pl = str(build or "").partition("|")
+    try: b = int(v or 0)
     except ValueError: b = 0
-    _seen[_hash(key)[:8]] = (b, int(time.time()))
+    _seen[_hash(key)[:8]] = (b, int(time.time()), re.sub(r"[^a-z0-9 -]", "", pl.lower())[:40])
 
 
 def key_ok(key):
@@ -259,5 +261,5 @@ def other(req):
 def counts():
     """for `house farida board` and the diag: counts only, never a name or a reason"""
     v = get()
-    ph = "; ".join(f"phone build {b}, {round((time.time() - t) / 60)} min ago" for b, t in _seen.values())
+    ph = "; ".join(f"phone build {x[0]}, {round((time.time() - x[1]) / 60)} min ago" + (f" (places: {x[2]})" if len(x) > 2 and x[2] else "") for x in _seen.values())
     return f"board: {v['star']} stars, {v['x']} x this week (ver {v['ver']}); last week {v['last'] and (v['last']['star'], v['last']['x'])}" + (f"; {ph}" if ph else "")
