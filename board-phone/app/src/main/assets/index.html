@@ -37,6 +37,8 @@
   .undo[hidden],[hidden]{display:none!important}
   .pt{display:block;font-size:18px;margin:2px 4px}.pp{color:var(--dim);margin:6px 4px 4px}.pp.ok{color:var(--ok)}.pp.warn{color:var(--warn)}
   .btn.ok{background:var(--ok)}
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px;animation:in .42s cubic-bezier(.22,1,.36,1)}
+  .sheet .card{width:100%;max-width:560px;margin:0}
   .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;background:#2f3033;padding:12px 18px;border-radius:16px;transition:all .42s cubic-bezier(.22,1,.36,1);pointer-events:none;max-width:90%}
   .toast.on{opacity:1;transform:translate(-50%,0)}
   .pair p{color:var(--dim);margin:6px 4px 14px}
@@ -76,15 +78,15 @@
       <p class="pp" id="tsst"></p>
       <button class="chip" id="tsgo" hidden>سجّل دخول Tailscale</button>
     </div>
-    <div class="card" id="placecard" hidden>
-      <b class="pt">أماكني</b>
-      <p class="pp" id="placest"></p>
-      <div class="add" id="placeask" hidden><button class="btn ok" id="placeyes">موافقة</button><button class="chip" id="placeno">مش دلوقتي</button></div>
-      <button class="chip" id="placeperm" hidden>اسمحي بالإذن</button>
-    </div>
+
   </section>
   <div class="ver" id="ver"></div>
 </main>
+  <div class="sheet" id="placecard" hidden><div class="card">
+      <b class="pt">أماكني</b>
+      <p class="pp" id="placest"></p>
+      <div class="add" id="placeask" hidden><button class="btn ok" id="placeyes">موافقة</button><button class="btn ok" id="placeperm" hidden>اسمحي بالإذن</button><button class="chip" id="placeno">مش دلوقتي</button></div>
+  </div></div>
 <div class="toast" id="toast"></div>
 <script>
 (function () {
@@ -196,9 +198,11 @@
   function placeDraw() {
     if (!N || !N.place) return;
     const v = N.place(), t = PLACE[v] || PLACE.ask;
-    $("placecard").hidden = v === "ask" && placeLater;
+    // Dec 29 (he said «شيل المربع اللي فال app تحت بتاع اماكني»): no card on the board; her yes is asked once in a sheet over it,
+    // gone once she answered; while on, Android's own notice says it (and how to take it back)
+    $("placecard").hidden = !(v === "ask" || v === "perm") || placeLater;
     $("placest").textContent = t[0]; $("placest").className = "pp " + t[1];
-    $("placeask").hidden = v !== "ask"; $("placeperm").hidden = v !== "perm";
+    $("placeask").hidden = !(v === "ask" || v === "perm"); $("placeyes").hidden = v !== "ask"; $("placeperm").hidden = v !== "perm";
   }
   $("placeyes").onclick = () => { if (N && N.agree) { N.agree(); setTimeout(placeDraw, 300); } };
   $("placeperm").onclick = () => { if (N && N.agree) { N.agree(); setTimeout(placeDraw, 300); } };

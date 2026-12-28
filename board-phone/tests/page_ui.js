@@ -7,7 +7,7 @@ const path = require('path');
   p.on('pageerror', (e) => errs.push(e.message));
   await p.addInitScript(() => {
     const B = { name: 'Kid', ver: 1, star: 1, x: 0, last: null, items: [{ id: 'i1', k: 'star', why: 'رتبت لعبها', at: Date.now() / 1000 - 3600 }] };
-    const S = window.__S = { paired: false, code: '482913', ops: [], deny: false, place: 'ask', agreed: 0, ts: 'NeedsLogin', tsLogins: 0 };
+    const S = window.__S = { paired: false, code: '482913', ops: [], deny: false, place: 'on', agreed: 0, ts: 'NeedsLogin', tsLogins: 0 };
     const out = () => JSON.parse(JSON.stringify(B));
     window.Nas = {
       version: () => 1, paired: () => S.paired, setPaired: (v) => { S.paired = v; },
@@ -59,13 +59,17 @@ const path = require('path');
   p.once('dialog', (d) => d.accept()); await p.click('#clear'); await p.waitForTimeout(900);
   if (!(await p.evaluate(() => __S.ops.some((o) => o.op === 'farida_board_clear')))) errs.push('clear went: ' + JSON.stringify(await p.evaluate(() => __S.ops.slice(-2))));
   // her places (Dec 28): nothing sent till HER yes, in plain words; no off switch here (his app has it); the line says how Android takes it back
+  if (await vis('#placecard')) errs.push('places: nothing over the board once answered');
+  await p.evaluate(() => { __S.place = 'ask'; onPlace(); });
   if (await p.evaluate(() => __S.agreed)) errs.push('places: nothing says yes by itself');
   if (!(await vis('#placeask')) || !/مفيش حاجة بتتبعت غير لو وافقتي/.test(await p.textContent('#placest'))) errs.push('places: her yes asked, in words');
   await p.click('#placeyes'); await p.waitForTimeout(400);
-  if (await p.evaluate(() => __S.agreed) !== 1 || await vis('#placeask') || !/شغال/.test(await p.textContent('#placest')) || !/إعدادات أندرويد/.test(await p.textContent('#placest'))) errs.push('places: her yes, then a line that it is on and how to take it back');
+  if (await p.evaluate(() => __S.agreed) !== 1 || await vis('#placeask')) errs.push('places: her yes taken, the question gone');
   if (await p.$('#placecard [role=switch]')) errs.push('places: no switch here');
+  if (await vis('#placecard')) errs.push('places: once she said yes, nothing of it on the board (Dec 29)');
+  if (await p.$('#board #placecard')) errs.push('places: never a card inside the board');
   await p.evaluate(() => { __S.place = 'paused'; onPlace(); });
-  if (!/مش طالب مكانك/.test(await p.textContent('#placest'))) errs.push('places: the house has it off, said');
+  if (await vis('#placecard')) errs.push('places: off by the house, nothing shown');
   await p.evaluate(() => { __S.place = 'ask'; onPlace(); }); await p.click('#placeno'); await p.waitForTimeout(200);
   if (await vis('#placecard') || await p.evaluate(() => __S.agreed) !== 1) errs.push('places: «not now» sends nothing and hides it');
   // its own Tailscale (Dec 28): his one login asked in words, a button only then; Running said
