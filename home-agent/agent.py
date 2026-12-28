@@ -3622,9 +3622,16 @@ def cam_level_once():
     except (OSError, ValueError): return
     key = ",".join(names)
     try:
-        if open(LEVEL_DONE).read().split("\n", 1)[0] and open(LEVEL_DONE).read().split("\n", 2)[1:2] == [key]: return
+        if open(LEVEL_DONE).read().split("\n", 1)[0] and open(LEVEL_DONE).read().split("\n", 2)[1:2] == [key]:
+            try: open("/data/camlevel_probe.txt", "a").write(time.strftime("%F %T ") + "done already for these cameras\n")
+            except OSError: pass
+            return
     except OSError: pass
     paths = ", ".join(f"«{n}» → {_lvl_path(n)}" for n in names)
+    def note(t):   # read with house diag mac camlevel (Dec 28: restarts hid where it stood)
+        try: open("/data/camlevel_probe.txt", "a").write(time.strftime("%F %T ") + t + "\n")
+        except OSError: pass
+    note(f"asking the NAS's Claude for {len(names)} levelled paths")
     res, sid = run_claude(
         "صاحب البيت عايز صوت كل الكاميرات في البث المباشر على التلفزيون يبقى قد بعض (Husky واطية جدا وCar Cam عالية جدا). "
         f"اقرا {CAM_NOTES} و/volume1/docker/cam-live (mediamtx). الكاميرات ولينكاتها في {RTSP_FILE}. ضيف في mediamtx لكل كاميرا مسار جديد: {paths}، "
@@ -3636,7 +3643,7 @@ def cam_level_once():
         "والأكواد مايتكتبوش في أي مخرج أو لوج أو git. اعمل restart لـ mediamtx بس لو لازم، واتأكد بعدها إن المسارات القديمة شغالة. "
         "جرّب كل مسار جديد بـ ffprobe (فيديو وصوت) وقيس بـ volumedetect إن الصوت بقى قريب من بعض في كل الكاميرات. ضيف اللي عملته في "
         f"{CAM_NOTES}. في الآخر سطر واحد: «LEVEL OK: <أسامي الكاميرات اللي مساراتها شغالة مفصولة بفاصلة>» أو «LEVEL FAIL: السبب».", mode="command")
-    cam_log("cam level: " + res[:300]); diag("cam level: " + res[:390])
+    cam_log("cam level: " + res[:300]); diag("cam level: " + res[:390]); note("answer: " + _mask(res or "")[-600:])
     m = re.search(r"LEVEL OK:\s*(.+)", res or "")
     if not m: return
     ok = [n.strip() for n in m.group(1).split(",") if n.strip() in names]
