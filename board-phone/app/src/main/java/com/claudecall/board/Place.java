@@ -22,9 +22,12 @@ import android.os.SystemClock;
 
 import org.json.JSONObject;
 
-/** Dec 28 (he asked for her the same news as his places: «ماما داخلة على …» / «ماما خارجة من …» on the tablet and the TV):
- *  HER phone tells the house where she is, only once SHE turned it on in this app (`place` pref, off by default, never from
- *  afar) and gave Android's location permission. A foreground service with its own notice, so she always sees it is on.
+/** Dec 28 (he asked for her the same news as his places: «ماما داخلة على …» / «ماما خارجة من …» on the tablet and the TV;
+ *  then «موبايل [مراته] مش بيتحكم في أي حاجة بخصوص الـ location، التحكم الكامل من farida mobile app»): HER phone tells the
+ *  house where she is, only after SHE agreed once on its screen in plain words (`placeOk`, never set from afar) and gave
+ *  Android's location permission herself; on / off is then the house's (his app): /board/fix answers `on`, and while it is
+ *  off nothing of hers is read (asked again about every hour by UpJob, with no place in the question). A foreground service
+ *  with its own notice and a line in the app while on: she always sees it, and Android's settings take the permission back.
  *  A fix when she has moved ~100 m (at most one every 2 minutes), the same place again every 15 minutes, to /board/fix on
  *  the home Wi-Fi (only when the house answers there) or over Tailscale; never ntfy, never the outside door. The phone keeps
  *  nothing but the last fix in memory; off = nothing is sent. The same rules as his phone's PlaceWatch. */
@@ -37,7 +40,27 @@ public class Place extends Service {
     private final Handler h = new Handler(Looper.getMainLooper());
     private int retry;
 
-    static boolean wanted(Context c) { return Nas.prefs(c).getBoolean("place", false); }
+    /** her own yes (once, on the app's screen) and the house's on (his app) */
+    static boolean agreed(Context c) { return Nas.prefs(c).getBoolean("placeOk", false); }
+    static boolean houseOn(Context c) { return Nas.prefs(c).getBoolean("placeOn", true); }
+    static boolean wanted(Context c) { return agreed(c) && houseOn(c); }
+
+    /** the house said on / off: kept, and the service follows at once (`seen`: the app is on her screen) */
+    static void house(Context c, boolean on, boolean seen) {
+        if (on == houseOn(c)) return;
+        Nas.prefs(c).edit().putBoolean("placeOn", on).apply();
+        sync(c, seen);
+    }
+
+    /** while the house has it off: a question with no place in it («is it on?»), from UpJob about every hour and on opening */
+    static void ask(Context c, boolean seen) {
+        if (!agreed(c) || houseOn(c)) return;
+        try {
+            String b = base(c); if (b.isEmpty()) return;
+            Nas.Res r = Nas.http(c, b + "/board/fix", "POST", "{\"ask\":1}", b.startsWith("http://100.") ? 6000 : 2500);
+            if (r.code == 200 && new JSONObject(r.text).optBoolean("on", false)) house(c, true, seen);
+        } catch (Throwable ignored) { }
+    }
 
     /** location, and on Android 13+ its notice too (she always sees it is on: no notice, no places) */
     static boolean allowed(Context c) {
@@ -71,7 +94,7 @@ public class Place extends Service {
             PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this);
             b.setSmallIcon(R.drawable.ic_board).setContentTitle("البيت عارف أماكنك")
-                .setContentText("لما تقربي من البيت أو الشغل أو تخرجي منهم. تقفليه من «فريدة».")
+                .setContentText("لما تقربي من البيت أو الشغل أو تخرجي منهم. الإذن بيتقفل من إعدادات أندرويد.")
                 .setOngoing(true).setContentIntent(open);
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE, b.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
             else startForeground(NOTE, b.build());
@@ -161,17 +184,26 @@ public class Place extends Service {
      *  Wi-Fi), else its Tailscale address; her key with it, like every /board/ call */
     static boolean send(Context c, Location l) throws Exception {
         if (!wanted(c)) return true;
-        String lan = Nas.prefs(c).getString("nas", ""), ts = Nas.prefs(c).getString("ts", ""), base = "", pre = Nas.local24();
-        if (!lan.isEmpty() && pre != null && lan.startsWith("http://" + pre) && house(c, lan)) base = lan;   // the same /24 as where it was found
-        else if (ts.matches("http://100\\.[0-9.]+:[0-9]+") && house(c, ts)) base = ts;   // Tailscale up and the house answering there
+        String base = base(c);
         if (base.isEmpty()) return false;
         String body = new JSONObject().put("la", l.getLatitude()).put("lo", l.getLongitude()).put("acc", Math.round(l.getAccuracy()))
             .put("age", Math.max(0, (SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos()) / 1_000_000_000L)).toString();
-        return Nas.http(c, base + "/board/fix", "POST", body, base == ts ? 6000 : 2500).code == 200;
+        Nas.Res r = Nas.http(c, base + "/board/fix", "POST", body, base.startsWith("http://100.") ? 6000 : 2500);
+        if (r.code != 200) return false;
+        try { if (!new JSONObject(r.text).optBoolean("on", true)) house(c, false, false); } catch (Throwable ignored) { }   // he turned it off: nothing read from now
+        return true;
+    }
+
+    /** where the house answers: its home Wi-Fi door on the same /24 it was found on, else Tailscale; "" = not now */
+    static String base(Context c) {
+        String lan = Nas.prefs(c).getString("nas", ""), ts = Nas.prefs(c).getString("ts", ""), pre = Nas.local24();
+        if (!lan.isEmpty() && pre != null && lan.startsWith("http://" + pre) && answers(c, lan)) return lan;
+        if (ts.matches("http://100\\.[0-9.]+:[0-9]+") && answers(c, ts)) return ts;
+        return "";
     }
 
     /** the house itself answers at this address (its /cc/ping: ok + agent), before anything of hers goes there */
-    private static boolean house(Context c, String base) {
+    private static boolean answers(Context c, String base) {
         Nas.Res r = Nas.http(c, base + "/cc/ping", "GET", null, base.startsWith("http://100.") ? 4000 : 1500);
         return r.code == 200 && r.text.contains("\"ok\"") && r.text.contains("\"agent\"");
     }

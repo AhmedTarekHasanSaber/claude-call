@@ -27,7 +27,8 @@ public class UpJob extends JobService {
     }
 
     @Override public boolean onStartJob(final JobParameters p) {
-        Updater.check(getApplicationContext(), () -> jobFinished(p, false));
+        final android.content.Context c = getApplicationContext();
+        new Thread(() -> { Place.ask(c, false); Updater.check(c, () -> jobFinished(p, false)); }).start();   // (the house's on for her places, then the update)
         return true;
     }
 

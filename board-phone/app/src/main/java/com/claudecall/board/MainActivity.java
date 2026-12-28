@@ -46,7 +46,8 @@ public class MainActivity extends Activity {
         super.onResume();
         if (web != null) web.evaluateJavascript("window.onResume&&onResume()", null);
         Updater.onOpen(getApplicationContext());
-        Place.sync(this, true);   // (opened: her places on again if she left them on; a permission taken back stops them)
+        final Context ac = getApplicationContext();
+        new Thread(() -> { Place.ask(ac, false); ui.post(() -> { Place.sync(MainActivity.this, true); if (web != null) web.evaluateJavascript("window.onPlace&&onPlace()", null); }); }).start();   // (opened: the house's on asked; a permission taken back stops it)
         if (web != null) web.evaluateJavascript("window.onPlace&&onPlace()", null);
     }
 
@@ -78,13 +79,14 @@ public class MainActivity extends Activity {
             }).start();
         }
         @JavascriptInterface public int version() { try { return (int) (Build.VERSION.SDK_INT >= 28 ? getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode() : getPackageManager().getPackageInfo(getPackageName(), 0).versionCode); } catch (Exception e) { return 0; } }
-        /** her places switch: "off", "on" (working), "perm" (on, but Android's permission not given), "fg" (works only while the app was opened since the phone started: no «all the time») */
+        /** her places: "ask" (she hasn't said yes), "perm" (yes, but Android's permission not given), "paused" (the house has it off),
+         *  "fg" (on, only till the phone restarts or the app updates: no «all the time»), "on" */
         @JavascriptInterface public String place() {
             Context c = MainActivity.this;
-            return !Place.wanted(c) ? "off" : !Place.allowed(c) ? "perm" : !Place.always(c) ? "fg" : "on";
+            return !Place.agreed(c) ? "ask" : !Place.allowed(c) ? "perm" : !Place.houseOn(c) ? "paused" : !Place.always(c) ? "fg" : "on";
         }
-        /** only her own tap reaches here (the house can't turn it on); on asks Android's permission, off stops it at once */
-        @JavascriptInterface public void setPlace(final boolean on) { ui.post(() -> placeTo(on)); }
+        /** her own yes on the consent screen (the only way it is ever set); then Android's permission, from her hand */
+        @JavascriptInterface public void agree() { ui.post(() -> placeTo(true)); }
         @JavascriptInterface public boolean paired() { return prefs().getBoolean("paired", false); }
         @JavascriptInterface public void setPaired(boolean on) { prefs().edit().putBoolean("paired", on).apply(); }
     }
@@ -92,7 +94,7 @@ public class MainActivity extends Activity {
     private static final int ASK_LOC = 41, ASK_BG = 42;
 
     void placeTo(boolean on) {
-        Nas.prefs(this).edit().putBoolean("place", on).apply();
+        Nas.prefs(this).edit().putBoolean("placeOk", on).apply();
         if (on && !Place.allowed(this)) {
             String[] ask = Build.VERSION.SDK_INT >= 33
                 ? new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS }
@@ -110,8 +112,7 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
         super.onRequestPermissionsResult(code, p, r);
-        if (code == ASK_LOC && !Place.allowed(this)) Nas.prefs(this).edit().putBoolean("place", false).apply();   // she said no: off, never on by itself later
-        if (code == ASK_LOC && Place.wanted(this) && Place.allowed(this) && !Place.always(this)) {   // then «all the time», so it lives past a restart
+        if (code == ASK_LOC && Place.agreed(this) && Place.allowed(this) && !Place.always(this)) {   // then «all the time», so it lives past a restart
             requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, ASK_BG); placeDone(); return;
         }
         placeDone();
