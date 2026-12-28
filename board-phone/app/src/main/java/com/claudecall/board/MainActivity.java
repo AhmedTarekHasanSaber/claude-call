@@ -43,8 +43,13 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (web != null) web.evaluateJavascript("window.onResume&&onResume()", null);
-        Updater.check(this);
+        Updater.onOpen(getApplicationContext());
     }
+
+    @Override protected void onStart() { super.onStart(); Updater.shown = true; UpJob.plan(this); }
+
+    /** she left the board: the moment a newer build may go in without closing it under her finger */
+    @Override protected void onStop() { super.onStop(); Updater.shown = false; Updater.onLeave(getApplicationContext()); }
 
     @Override public void onBackPressed() {
         if (web != null) web.evaluateJavascript("window.onBack?onBack():false", (r) -> { if (!"true".equals(r)) MainActivity.super.onBackPressed(); });

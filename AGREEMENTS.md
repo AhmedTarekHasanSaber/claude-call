@@ -3640,6 +3640,7 @@ He said (by voice): «عايزك تعملي لي board على التابلت ب�
 - Privacy: the child's name and the reasons are only on the NAS, his phone and the tablet's memory (the tablet keeps ids only); never git,
   never a log or a -diag line (`house farida board` = counts only).
 - ANOTHER PHONE CHANGES IT LIKE HIS (Dec 25, he said «اعملي apk منفصل لموبايل تاني مختلف بتاع زوجتي … عباره عن اللوحه دي فقط عشان تعرف تتحكم فنجوم و اكس … زيي
+  HER APP UPDATES ITSELF IN THE BACKGROUND, NO TAP (Dec 28, he said «عايز ال updates علي موبايل Heba ميحتاجش بعد كده install … تبقي فال back ground», she forgets or can't): build 5, `board-phone` `UpJob` (hourly, app closed) + when she leaves the app, installed with USER_ACTION_NOT_REQUIRED, never while the board is on her screen; only if the phone still insists, Android's screen the next time she opens it (`needTap`). Its launcher name is «فريدة» (build 4).
   بالظبط»; his word overrides «one app» for this): the app «لوحة النجوم» (`board-phone/`, com.claudecall.board, dist/board.apk + dist/board-version.json, the
   same signing key; it updates itself through Android's own «تحديث» screen when a higher versionCode is in dist). It holds the board page alone, the same ops
   as his (`farida_board.other` = `PHONE_OPS`), never the house's secret: its own random key, let in by a 6-digit code from HIS board page («اربط موبايل

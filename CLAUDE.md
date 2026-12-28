@@ -184,6 +184,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - From the car (he said Dec 26 «الذاكرة والأوامر»): she reads her memory and gives the house orders, the risky ones after «أكيد؟»; NEVER the cameras; the lock is `farida_car.allow` on the NAS (AGREEMENTS «فريدة in the car»).
 - His car's box has ONE app, «فريدة كار» (Dec 26, he approved it to the tablet thread, debugging part included): the same Farida built with `-Pcar`. After every tablet build, before the «shipped» commit,
   run `farida/ship-car.sh <N> "<notes>"` with the same number: the box updates itself from `dist/farida-car*` only.
+- Heba's «فريدة» app (`board-phone`, Dec 28): updates itself in the background with no tap (hourly + when she leaves it, never on her screen); every new build keeps that (AGREEMENTS «HER APP UPDATES ITSELF»).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
   Husky (Dec 27): on the Wi-Fi, in the cameras, its code on the NAS, but the camera refuses RTSP (port 554 closed): its local
