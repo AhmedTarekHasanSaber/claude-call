@@ -80,15 +80,16 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
   asked (Dec 21, `senses.js` frontStream, heartbeat `cf`); the mic button is at the top left (`Ears.muted`; Dec 28: the minutes and the internet at the bottom left are two rings that only show); «فريدة ميوت» / «انميوت» by voice = her two taps (Dec 28); any failure of hers reaches the NAS by itself (`house farida state`
   `page_errors`); she works away from home on mobile data (Tailscale, her settings kept on the tablet).
 
-## Shipping a new APK to the owner's phone (always do it this way)
-Links to GitHub, ntfy or anywhere else do NOT download on the owner's phone.
-1. Build with a higher `-PversionCode` and update `dist/claude-call.apk` and `dist/version.json` (commit + push).
-2. Copy the APK to a versioned name in the repo root, e.g. `ClaudeCall-10.apk` (ignored by git).
-3. Send that file **in the chat** as an attachment (SendUserFile, display "attach").
-   The owner downloads it from the Claude app and taps «تحديث». Don't send download links.
-4. From APK 13 the app updates itself (OTA-style): run `CLAUDE_CALL_CHANNEL=<channel> ./tools-push-update.sh`
-   after pushing (waits 5 min for the GitHub cache, then pings the phone). The app also checks every hour.
-   Still send the attachment as a fallback.
+## Shipping a new APK (every Farida app updates itself; never an APK in the chat)
+He said Dec 28 (a Play Protect «App scan recommended» card from an APK a thread sent him): «مش حابب أي application من
+applications فريدة كل شوية يبعت إن هو عايز يinstall new version … كل الapplication يبقى الinstallation بتاعها من جواها على طول».
+- NEVER send an APK file in the chat (no SendUserFile of an .apk, no ClaudeCall-N.apk), and never a download link.
+- Every Farida app installs its own new version from inside itself, with no file from Claude: the phone app
+  (`dist/claude-call.apk` + `dist/version.json`, its own updater; `CLAUDE_CALL_CHANNEL=<channel> ./tools-push-update.sh`
+  pings it), the tablet (`dist/farida*`, the house installs it with no tap), the car box (`dist/farida-car*`), Heba's
+  app (hourly, no tap), the TVs (`photos_tv_loop`). Build with a HIGHER versionCode, update its dist files, push; the
+  app does the rest. Check it arrived (its version in the NAS's state / -diag), never ask him to install.
+- An app that can't yet install itself: fix its updater first (a build he installs ONCE by himself, said in words, not sent).
 
 Prefer web UI changes (`web/` + `./release-ui.sh`): they reach the phone by themselves.
 Only build an APK when the change needs native code.
