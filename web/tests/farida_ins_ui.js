@@ -1,4 +1,4 @@
-// «فريدة دلوقتي» in her tab (Dec 21, he asked: «عايز تحكمات اكتر … و insights اكتر علي farida tablet»): five cards he can
+// «فريدة دلوقتي» in her tab (Dec 21, he asked: «عايز تحكمات اكتر … و insights اكتر علي farida tablet»): cards he can
 // arrange (state + quick commands, today, learning, settings, problems) from the NAS's farida_insights, her settings sent as
 // farida_tune (only what changed, batched), one-shot commands as farida_act {cmd, arg}; the home Wi-Fi only (a signed
 // devices command), nothing to ntfy. Colours: a low battery not charging is red, 3 missed calls red, with words.
@@ -72,7 +72,7 @@ const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'ال
   if (!(await p.$('#fsaytxt')) || await p.$eval('#fsaytxt', (e) => e.closest('[hidden]') != null)) errs.push('«قولي حاجة» is not open on the surface');
   if ((await p.$$('#fsays .fsy')).length !== 4) errs.push('no ready sentences');
   const cards = await p.$$eval('#farr > [data-fc]', (es) => es.map((e) => e.dataset.fc));
-  if (cards.join() !== 'play,meets,today,learn,tune') errs.push('cards: ' + cards);
+  if (cards.join() !== 'play,meets,today,tickets,learn,tune') errs.push('cards: ' + cards);
   // the buttons follow what she shows now: the weather lit, a tap on it closes it (show face); silent / asleep not lit
   if (!(await p.$('#fquick .fqb.on[data-q=weather][data-arg=face]'))) errs.push('the weather on her screen does not light its button');
   if (await p.$('#fquick .fqb.on[data-q=silent], #fquick .fqb.on[data-q=sleep], #fquick .fqb.on[data-q=clock]')) errs.push('a button lit for nothing');

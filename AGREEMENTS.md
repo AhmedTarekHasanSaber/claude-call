@@ -554,6 +554,11 @@ Rules for whoever changes this project (a person or Claude):
   mute are cleared; only sound that arrived (`live.audioIn`) counts as said. The log's `gemErr` is this call's own only (one
   error was blamed on the three calls after it), and says what was sent last before a drop (`after`). Test `silent_ui.js`.
   Open: Google's 1007 «CONTENT_TYPE_AUDIO» mid-call (twice Dec 27, came back in 9-12 s), cause not known yet: read `after`.
+  Dec 28: the 1007 came from the opening sent as `clientContent` after the mic was on; it goes as realtime text now (`live_opts_ui.js`).
+- **A call with messages but no sound (Dec 28 19:07, «استهلاك النت», ended in the phone's voice)**: two sessions, the first with 22 messages and
+  no sound. Likely cause (not proven: that log didn't say what the messages held): the 2.5 voices think before they speak; the tablet
+  tells them `thinkingBudget: 0`, the phone didn't. Now it does, for every session (`setupExtra` in `makeLive`), and `noSound` says `txt` = letters
+  that came as text with no sound. Silent again with a big `txt` = still thinking; with `txt 0` = look elsewhere. Test: `silent_ui.js` (its silent session is really silent again: it had been talking since the opening became realtime text).
 
 ## TarekAIBrain leaves the NAS (he said Dec 13)
 - «وقف ال olama اللي عال nas و خلي المشروع بتاع tarek brain يتنقل تاني لل dynabook لوحده من غير ال mac»: the ollama

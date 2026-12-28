@@ -111,7 +111,7 @@
       return true;
     }
     /** what came back, for a call that stayed silent */
-    diag() { return { model: this.model, primed: !!this.primed, held: this.heldN || 0, helloSec: this.heldSec || 0, helloRms: this.heldRms || 0, helloBad: !!this.heldBad, reprimes: this.reprimes || 0, toolsWhilePrimed: this.toolsWhilePrimed || 0, repeatsDropped: this.repeatsDropped || 0, msgs: this.msgs || 0, last: this.lastKeys || "", ws: this.ws ? this.ws.readyState : -1, ctx: this.outCtx ? this.outCtx.state : "" }; }
+    diag() { return { model: this.model, primed: !!this.primed, held: this.heldN || 0, helloSec: this.heldSec || 0, helloRms: this.heldRms || 0, helloBad: !!this.heldBad, reprimes: this.reprimes || 0, toolsWhilePrimed: this.toolsWhilePrimed || 0, repeatsDropped: this.repeatsDropped || 0, msgs: this.msgs || 0, txt: this.textOnly || 0, last: this.lastKeys || "", ws: this.ws ? this.ws.readyState : -1, ctx: this.outCtx ? this.outCtx.state : "" }; }
     async start() { return (await this.connect()) && (await this.begin()); }
     /** external mic (opts.external): one 16 kHz PCM16 chunk (ArrayBuffer / Int16Array) from the host; false = not sent */
     feed(pcm) {
@@ -246,6 +246,8 @@
 
     _handle(m) {
       this.msgs = (this.msgs || 0) + 1; this.lastKeys = Object.keys(m.serverContent || m).join(",");
+      // letters that came as text and not as sound (the model's own thinking): what a silent call was busy with (Dec 28)
+      for (const p of (m.serverContent && m.serverContent.modelTurn && m.serverContent.modelTurn.parts) || []) if (p.text) this.textOnly = (this.textOnly || 0) + p.text.length;
       if (this.held) {   // primed hello: keep it until he answers
         // the house's calls log (Dec 13, the decision call with no voice): the «hello» it made while ringing was a
         // submit_answer, not words, so nothing was held, and on answer the refusal + nudge cost seconds of silence.

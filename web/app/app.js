@@ -5625,7 +5625,10 @@
           // its words are already coming: the sound follows about a second later (Dec 27 17:17 the line was cut 1.1 s after its first words)
           if (!late && turnText.trim()) { mark("words but no sound yet: 3 s more"); watch(l, fresh, true); return; }
           const why = { where: "no sound", reason: (fresh ? "fresh session also silent" : "first session silent") + " " + JSON.stringify(l.diag ? l.diag() : {}) };
-          logGeminiError(why); noSound.push(why.reason); mark("silent: " + why.reason);
+          logGeminiError(why);
+          // short, so that both sessions fit in the log and in the house's note (the full numbers stay in gemErr)
+          const g = l.diag ? l.diag() : {}, short = `${fresh ? "fresh" : "first"} session silent: ${String(g.model || "").replace(/^gemini-|flash-|native-audio-|preview-/g, "")} held ${g.held} hello ${g.helloSec}s msgs ${g.msgs} txt ${g.txt} last ${g.last} ws ${g.ws} ${g.ctx}`;
+          noSound.push(short); mark("silent: " + short);
           closeSegment(); live = null; l.stop();
           greeted = false; turnText = "";   // the silent one may have «greeted» with an empty turn: the fresh one must still unmute
           // words he never heard were not said: they must not make the fresh session «already said it» and mute it (Dec 27 17:17, ended in the phone's voice)
@@ -5698,6 +5701,9 @@
           key, models: config.models, avoid, voice: localStorage.getItem("voice") || config.voice,
           system: sys, tools: isDial ? DIAL_TOOLS : TOOLS,
           kick: resume ? resumeKick() : undefined,
+          // Dec 28 19:07 («استهلاك النت»): 22 messages and not one of sound, in both sessions, and the call fell to the phone's voice.
+          // The 2.5 voices think before they speak unless told not to; the tablet has told them so all along, the phone never did.
+          setupExtra: (m) => /2\.5/.test(m || "") ? { generationConfig: { thinkingConfig: { thinkingBudget: 0 } } } : null,
           onPrimed: (h) => { mark("hello ready" + (h ? ` ${h.sec}s${h.whole ? " whole" : ""}${h.bad ? " BAD" : ""}` : "")); ringNow(); },
           startMuted: !resume || muted,   // the mic is ignored until Claude has finished saying hello (and stays off after a reconnect if he muted)
           onReady: () => { state = "live"; liveStart = Date.now();
