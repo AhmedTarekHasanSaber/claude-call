@@ -105,6 +105,7 @@ class OtherPhone(unittest.TestCase):
         # Dec 28: her place, only after the key, «her» fixed by the house (never from the body), no diag, no point answered
         fx = src[src.index('    if p == "/board/fix":'):src.index('    op = str(obj.get("op") or "farida_board")')]
         self.assertLess(src.index('if not farida_board.key_ok(key): return _board_no(ip, "op")'), src.index('    if p == "/board/fix":'))
-        self.assertIn('farida_fix(f, _via_of(ip) == "lan", "her")', fx)
-        self.assertNotIn("diag(", fx); self.assertNotIn('obj.get("who")', fx); self.assertIn('return 200, {"ok": True}', fx)
+        self.assertIn('on = farida_fix_her(f, _via_of(ip) == "lan")', fx)                                 # his switch decides (farida_fix_her)
+        self.assertNotIn("diag(", fx); self.assertNotIn('obj.get("who")', fx); self.assertIn('return 200, {"ok": True, "on": bool(on)}', fx)
+        self.assertIn('if obj.get("ask"): f = None', fx)                                                     # the hourly «is it on?» carries no place
         self.assertIn('if qs.get("sig") == sig: return self._send(200, {"same": True, "sig": sig})', src)   # her quick look: a few bytes when unchanged

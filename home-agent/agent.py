@@ -10571,12 +10571,14 @@ def _board_post(p, ip, key, obj, build=""):
         diag(f"board phone: a phone let in at .{str(ip).rsplit('.', 1)[-1]}"); return 200, {"ok": True, "farida_board": farida_board.get()}
     if not farida_board.key_ok(key): return _board_no(ip, "op")
     farida_board.phone_seen(key, build)
-    if p == "/board/fix":   # her place (Dec 28, only once SHE turned it on in her app): the house's news for her; no diag, no point kept or answered
-        try: f = {k: float(obj[k]) for k in ("la", "lo", "acc", "age")}
-        except (KeyError, TypeError, ValueError): return 400, {"error": "la, lo, acc, age"}
-        try: farida_fix(f, _via_of(ip) == "lan", "her")
-        except Exception: return 200, {"ok": False}
-        return 200, {"ok": True}
+    if p == "/board/fix":   # her place (Dec 28, after HER yes in her app; on / off is his, from his app): the house's news for her; no diag, no point kept or answered
+        if obj.get("ask"): f = None   # («is it on?», with no place in it, while his switch has it off)
+        else:
+            try: f = {k: float(obj[k]) for k in ("la", "lo", "acc", "age")}
+            except (KeyError, TypeError, ValueError): return 400, {"error": "la, lo, acc, age"}
+        try: on = farida_fix_her(f, _via_of(ip) == "lan")
+        except Exception: return 200, {"ok": False, "on": True}
+        return 200, {"ok": True, "on": bool(on)}
     op = str(obj.get("op") or "farida_board")
     try: out = farida_board.other(dict(obj, op=op))
     except ValueError as e: return 400, {"error": str(e)}
