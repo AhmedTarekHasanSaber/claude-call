@@ -11513,6 +11513,8 @@ def _farida_pics(pid, keep=False):
                 at = int(os.path.getmtime(path))
             except (OSError, ValueError): pass
             out.append({"k": k, "img": img, "at": at})
+        if p.get("icon") and not any(x["img"] for x in out):   # Dec 28 («سعات الصور مش بتبقي ظاهره»): a new face whose pictures got lost on their way here (the tablet began again before it sent them): their small one, taken in that same moment
+            for x in out: x["img"] = p["icon"]
         if not lk: out = [{"k": None, "img": None, "at": None} for _ in p.get("emb") or []]
         try: sc = farida_looks.scores(pid, ppl)
         except Exception as e: sc = {}; diag("farida pictures: no percentages: " + type(e).__name__)
@@ -11521,7 +11523,7 @@ def _farida_pics(pid, keep=False):
             s = sc.get(x["k"]) or {}; x["pct"] = s.get("pct"); x["like"] = nm.get(s.get("like"), "") if s.get("like") else ""
         was = {k: i for i, k in enumerate(_pics_seen.get(pid) or [])} if keep else {}
         if was: out.sort(key=lambda x: was.get(x["k"], len(was)))
-        elif sc: out.sort(key=lambda x: (x["pct"] is None, x["pct"] or 0))   # (stable: the same percentage stays oldest first)
+        elif sc: out.sort(key=lambda x: (not x["like"], x["pct"] is None, x["pct"] or 0))   # Dec 28, he said «خلي اول صور تبقي اللي شبه حد تاني عشان ننقلها و بعد كده من الاقل للاكبر» (stable: the same percentage stays oldest first)
         if len(_pics_seen) > 100: _pics_seen.clear()
         _pics_seen[pid] = [x["k"] for x in out]
         return {"id": pid, "pics": out}
@@ -12003,6 +12005,34 @@ def _decode(a, hot):
                            no_speech_threshold=None)   # (its no-speech rule is judged in judge(): why «quiet»)
     return [(s.text, float(s.no_speech_prob), float(s.avg_logprob), float(s.compression_ratio)) for s in segs]
 
+# Dec 28 («بنادي عليها كتير و مش بتسمع»): how likely her NAME itself is to be what was said, whatever words the decode chose. Until now a name the decode wrote was believed only when a
+# second decode, told nothing, wrote it too: on the morning of Dec 28 it refused 14 of 14. The encoder's own output of this very burst is asked for her name as the text (a forced
+# alignment: the decoder alone, no second hearing). Measured on 64 made-up calls in rooms and noise, 180 words that rhyme with it, 1652 pieces of Egyptian talk: NAME_SURE below
+LAST = {"enc": None, "n": 0}
+NAMES = {"\u0641\u0631\u064a\u062f\u0629": ("\u0641\u0631\u064a\u062f\u0629", "\u064a\u0627 \u0641\u0631\u064a\u062f\u0629", "\u0641\u0631\u064a\u062f\u0647", "\u064a\u0627 \u0641\u0631\u064a\u062f\u0647")}   # (measured for this name only)
+
+def name_patch():   # (once, at the start) the encoder's last output is kept for name_score
+    enc = M.encode
+    def encode(f):
+        LAST["enc"], LAST["n"] = enc(f), LAST["n"] + 1; return LAST["enc"]
+    M.encode = encode
+
+def name_score(hot, n):
+    """(under LOCK, after decode) ln P(her name | the burst), the best of its spellings: -1 clear .. -20 not there. None = can't be told"""
+    try:
+        if hot not in NAMES or LAST["enc"] is None or LAST["n"] != 1: return None   # (more than one window: a long burst)
+        from faster_whisper.tokenizer import Tokenizer
+        if "tk" not in LAST: LAST["tk"] = Tokenizer(M.hf_tokenizer, True, task="transcribe", language="ar"); LAST["ids"] = {}
+        tk = LAST["tk"]; best = None
+        ids = LAST["ids"].setdefault(hot, [tk.encode(" " + w) for w in NAMES[hot]])
+        for t in ids:
+            p = M.model.align(LAST["enc"], tk.sot_sequence, [t], max(2, n))[0].text_token_probs
+            v = sum(math.log(max(1e-9, float(x))) for x in p); best = v if best is None or v > best else best
+            if best > -9: break   # clear already: no need of the other spellings
+        return round(best, 2)
+    except Exception as e:
+        ST["nm_err"] = str(e)[:80]; return None
+
 def decode(a, hot):   # (under LOCK) a 15 s window that fails on this faster-whisper is given up for its own 30 s
     try: return _decode(a, hot)
     except Exception:
@@ -12080,10 +12110,12 @@ def hear(o, t_in):
         t0 = time.time(); ans["q"] = max(0, int((t0 - t_in) * 1000))
         if wait and ans["q"] > wait - 1500:
             ST["stale"] += 1; ans.update(stale=True, why="stale"); return ans
-        segs = decode(a, hot)
+        LAST["enc"], LAST["n"] = None, 0
+        segs = decode(a, hot); nm = name_score(hot, len(a) // 160) if hot else None; LAST["enc"] = None
         ans["ms"] = int((time.time() - t0) * 1000)
     why, text, raw, num = judge(segs)
     ans.update(num, why=why, text=text, raw=raw)
+    if nm is not None: ans["nm"] = nm
     ST["n"] += 1; ST["ms"], ST["q"] = ans["ms"], ans["q"]
     return ans
 
@@ -12122,6 +12154,7 @@ if __name__ == "__main__":
     M = WhisperModel(ST["model"], device="cpu", compute_type="int8", cpu_threads=int(os.environ.get("EARS_THREADS", "4")), download_root="/ears/models")
     try: ctx_patch(int(os.environ.get("EARS_CTX", "1500")))
     except ValueError: pass
+    name_patch()
     if CTX:   # the window tried once on 1 s of silence: any error = whisper's own 30 s
         try:
             with LOCK: _decode(array.array("h", bytes(2 * RATE)), "")
@@ -12580,6 +12613,22 @@ def _ears_bare(t):   # the words are ONLY her name (فريدة / فريده / ف
 # around it). The quick hearing's own numbers tell a clear call from chatter: over this line (alp - .8 nsp) it is 10 of the 33, and 4 of those the second hearing lost; of 1652 pieces of
 # Egyptian talk 127 got her name from the hot word and not one lone name came over it (the nearest: -.72). A lone word that rhymes with her name («قريبة», «بعيدة») can
 EARS_CLEAR = -0.6
+# Dec 28 («فريده مبقاش تسمعني كويس، بنادي عليها كتير و مش بتسمع او بتطلع علامه الودان»): her name's own likelihood (EARS_PY name_score) decides instead of the second hearing, which had refused 14 of 14
+# that morning. Measured with this very code: 64 made-up calls, rooms and noise: the old way was sure of 15, this one of 37; 0 false of 135 hums and fans, 3 of 1652 pieces of talk for a
+# name the decode wrote. sure: over it = her name, at once; alone: the decode wrote something else («بريد»); maybe: her ear may show; none: under it the decode only copied the hot
+# word. With nobody seen for ten minutes (strict) both lines lie a point higher
+NAME_SURE, NAME_ALONE, NAME_MAYBE, NAME_NONE = -11.0, -10.0, -12.0, -14.0
+
+def _ears_with_name(text, hot):
+    """the words with her name where the decode misheard it («بريد الساعة كام» → «فريدة الساعة كام»), or before them where it dropped it («الساعة كام» → «فريدة الساعة كام»)"""
+    import difflib
+    w = str(text or "").split(); w = w[1:] if len(w) > 1 and w[0] in ("يا", "أيا") else w
+    return " ".join([hot] + (w[1:] if w and difflib.SequenceMatcher(None, _ears_norm(w[0]), _ears_norm(hot)).ratio() >= 0.5 else w))
+
+def _ears_name_first(t):
+    """her name stands where name_score looked for it: the first word, or after «يا»"""
+    w = str(t or "").split()
+    return _ears_name(" ".join(w[:2] if w and w[0] in ("يا", "أيا") else w[:1]))
 
 def _ears_clear(text, alp, nsp):
     """the quick hearing had no doubt: only her name, said clearly (the tablet opens on it when nobody else can tell, talk.js hunchNow)"""
@@ -12676,7 +12725,16 @@ def farida_hear_in(obj):
     # rescue); heard again = her name (said twice is said), else it is out of the words the tablet sees
     unsure_name = why == "unsure" and _ears_name(raw); nsp0 = _ears_num(o.get("nsp"), 0, 1, 2)
     clear, twice = bool(hot and name and why == "ok" and _ears_clear(text, alp, nsp0)), None
-    if hot and ((name and obj.get("strict") is not False) or unsure_name):
+    nm, up = (_ears_num(o.get("nm"), -200, 0, 2) if hot and not stale else None), 0 if obj.get("strict") is False else 1
+    if nm is not None:
+        wrote = name or unsure_name
+        if nm > (NAME_SURE if wrote else NAME_ALONE) + up:
+            if not wrote: text = raw = _ears_with_name(raw if why == "ok" else "", hot); _ears["nm_alone"] = _ears.get("nm_alone", 0) + 1
+            elif not name: text = raw
+            name, twice, why, unsure_name = True, True, "ok", False; _ears["nm_yes"] = _ears.get("nm_yes", 0) + 1
+        elif wrote and nm <= NAME_NONE and not clear and _ears_name_first(text if name else raw):   # («الساعة كام يا فريدة»: the score says nothing of a name at the end: the old way)
+            text, name, unsure_name = "", False, False; why = "unsure"; raw = ""; _ears["nm_no"] = _ears.get("nm_no", 0) + 1
+    if twice is None and hot and ((name and obj.get("strict") is not False) or unsure_name):
         c2, o2 = _ears_ask(fmt, snd, "", 0, t0)
         t2 = str(o2.get("text") or "")[:400] if c2 == 200 else ""
         r2 = str(o2.get("raw") or t2)[:400] if c2 == 200 else ""
@@ -12692,11 +12750,12 @@ def farida_hear_in(obj):
            "cr": _ears_num(o.get("cr"), 0, 1000, 2), "db": _ears_num(o.get("db"), -120, 0), "len": _ears_num(o.get("len"), 0, 3600, 1),
            "ms": _ears_num(o.get("ms"), 0, 3600000) or 0, "q": _ears_num(o.get("q"), 0, 3600000)}
     if stale: ans["stale"] = True
+    if name and nm is not None and nm > NAME_MAYBE: ans["maybe"] = True   # her ear may show before anything else is known
     if name and (_ears_num(obj.get("v"), 0, 99) or 1) < 2 and not _ears_v1_hit(text):   # an older tablet tests `text` itself
         ans["text"] = (text + " " + (hot if _ears_v1_hit(hot) else "فريدة")).strip(); _ears["v1"] += 1
     if not car: _ears["n"] += 1; _ears["why"][why] = _ears["why"].get(why, 0) + 1; _ears["names"] += int(name)
     if name:   # Dec 22: each time her name woke her, in numbers only (RAM): was it checked again, and what a check says
-        hit = {"at": time.strftime("%T"), "db": ans["db"], "len": ans["len"], "alp": ans["alp"], "nsp": ans["nsp"], "bare": _ears_bare(text),
+        hit = {"at": time.strftime("%T"), "db": ans["db"], "len": ans["len"], "alp": ans["alp"], "nsp": ans["nsp"], "bare": _ears_bare(text), "nm": nm,
                "strict": obj.get("strict") is not False, "again": twice, "clear": clear}
         if not car: _ears["hits"] = (_ears["hits"] + [hit])[-40:]
         if obj.get("_lan") is True and not stale and (ans["len"] or 0) <= 6:   # Dec 25: at home only, as every voice (the lab; never when she is out with him)
@@ -12752,7 +12811,7 @@ def _ears_view():
     med = lambda xs: sorted(xs)[len(xs) // 2] if xs else None
     return {"up": _ears["ok"], "model": _ears["model"], "heard": _ears["n"], "fails": _ears["fail"], "starts": _ears["starts"], "born": _ears.get("born", 0), "mem": dict(_ears.get("mem") or {}),
             "ms_median": med(_ears["ms"]), "q_median": med(_ears["q"]), "db_median": med(_ears["db"]), "why": dict(_ears["why"]),
-            "names": _ears["names"], "soft": dict(_ears["soft"]), "strict_no": _ears.get("strict_no", 0), "unsure_yes": _ears.get("unsure_yes", 0), "v1_text": _ears["v1"], "retries": _ears["retry"], "v": _ears["v"], "ctx": _ears["ctx"],
+            "names": _ears["names"], "soft": dict(_ears["soft"]), "strict_no": _ears.get("strict_no", 0), "unsure_yes": _ears.get("unsure_yes", 0), "nm": [_ears.get(k, 0) for k in ("nm_yes", "nm_alone", "nm_no")], "v1_text": _ears["v1"], "retries": _ears["retry"], "v": _ears["v"], "ctx": _ears["ctx"],
             "ver": _ears["ver"], "ver_ok": bool(_ears["ver"]) and _ears["ver"] == EARS_VER, "err": _ears["err"]}
 
 # ---- her mind (build 20, Dec 20; he said «ليه فريده مش بتفتكر حاجه عني ولا بتسمعني عشان تغذي البروفايل بتاعي بمعلومات اكتر

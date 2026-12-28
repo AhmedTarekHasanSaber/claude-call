@@ -1331,6 +1331,55 @@ class Farida2(unittest.TestCase):
         self.assertTrue(agent._ears_clear("يا فريدة", -0.35, 0.22)); self.assertFalse(agent._ears_clear("فريدة", None, 0.1)); self.assertFalse(agent._ears_clear("فريدة", -0.3, None))   # (15:31:08 the same day)
         self.assertFalse(any("فرد" in d or "بريد" in d or "الاجتماع" in d for d in self.diag))
 
+    def test_her_names_own_likelihood_decides(self):
+        """Dec 28 («بنادي عليها كتير و مش بتسمع»): the ears say how likely her NAME is; over the line she is called at once, with no second hearing to refuse it"""
+        import base64
+        ul = base64.b64encode(bytes(range(256)) * 20).decode(); now = {}
+        def post(b):
+            if not b.get("hot"): return (200, {"v": 2, "text": "بريد", "raw": "بريد", "why": "ok", "alp": -0.9, "nsp": 0.1, "ms": 400, "q": 0, "db": -18})
+            return (200, dict({"v": 2, "text": "فريدة", "raw": "فريدة", "why": "ok", "alp": -0.8, "nsp": 0.1, "ms": 400, "q": 0, "db": -18}, **now))
+        got = self.ears_srv(lambda: {"model": "small", "v": 2, "ver": agent.EARS_VER}, post)
+        def hear(strict=False, **kw):
+            now.clear(); now.update(kw); del got[:]; return self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw", "hot": "فريدة", "v": 2, "strict": strict})[1]
+        for kw in ({"nm": -10.5}, {"nm": -9.5, "strict": True}, {"nm": -10.8, "why": "unsure", "text": ""}):
+            b = hear(**kw); self.assertEqual((b["name"], b["sure"], b["text"], b["why"], "id" in b, len(got)), (True, True, "فريدة", "ok", False, 1), kw)
+        b = hear(nm=-9.7, text="بريد الساعة كام", raw="بريد الساعة كام"); self.assertEqual((b["name"], b["sure"], b["text"]), (True, True, "فريدة الساعة كام"))   # the decode misheard it
+        b = hear(nm=-6, text="", raw="يا بريد", why="unsure"); self.assertEqual((b["name"], b["text"]), (True, "فريدة"))
+        b = hear(nm=-10.4, text="بريد", raw="بريد"); self.assertEqual((b["name"], b["text"]), (False, "بريد"))
+        b = hear(nm=-9.4, strict=True, text="بريد", raw="بريد"); self.assertFalse(b["name"])
+        b = hear(nm=-15); self.assertEqual((b["name"], b["raw"], len(got)), (False, "", 1))                     # the hot word copied: said so at once
+        b = hear(nm=-18, text="الساعة كام يا فريدة", raw="الساعة كام يا فريدة"); self.assertEqual((b["name"], b["sure"], b["text"]), (True, False, "الساعة كام يا فريدة"))   # her name at the end: as before
+        b = hear(nm=-8, text="الساعة كام", raw="الساعة كام"); self.assertEqual((b["name"], b["text"]), (True, "فريدة الساعة كام"))   # dropped by the decode
+        b = hear(nm=-8, text="", raw="ها ها ها ها", why="loop"); self.assertEqual((b["name"], b["text"]), (True, "فريدة"))   # its rubbish is no question of his
+        b = hear(nm=-11.6); self.assertEqual((b["name"], b["sure"], b.get("maybe")), (True, False, True)); b = hear(nm=-13); self.assertEqual((b["name"], b["sure"], "maybe" in b), (True, False, False))   # between: as before
+        b = hear(nm=-10.5, strict=True); self.assertFalse(b["name"])                                            # nobody seen for long: a hum gets a higher line
+        b = hear(nm="x"); self.assertEqual((b["name"], b["sure"]), (True, False))                               # an older container says nothing of it
+        self.assertEqual(agent._ears_view()["nm"], [7, 4, 1])
+
+    def test_ears_py_name_score(self):
+        """the forced alignment on the burst's own encoder output, and nothing of it when it can't be told"""
+        ns, M, calls = self.ears_py(); import sys, types
+        class R:
+            def __init__(self, p): self.text_token_probs = p
+        asked = []
+        class Tk:
+            sot_sequence = [1]
+            def __init__(self, *a, **k): pass
+            def encode(self, w): return [len(w)]
+        class Inner:
+            def align(self, enc, sot, toks, n): asked.append((enc, toks, n)); return [R([0.5, 0.5] if toks == [[len(" يا فريدة")]] else [1e-6])]
+        M = ns["M"]; M.model, M.hf_tokenizer = Inner(), None; M.encode = lambda f: "E%s" % f
+        mod, tm = types.ModuleType("faster_whisper"), types.ModuleType("faster_whisper.tokenizer"); tm.Tokenizer = Tk
+        old = {k: sys.modules.get(k) for k in ("faster_whisper", "faster_whisper.tokenizer")}; sys.modules.update({"faster_whisper": mod, "faster_whisper.tokenizer": tm})
+        try:
+            ns["name_patch"](); self.assertIsNone(ns["name_score"]("فريدة", 100)); M.encode(1)
+            self.assertEqual(ns["name_score"]("فريدة", 100), -1.39); self.assertEqual((len(asked), asked[0][0], asked[0][2]), (2, "E1", 100))
+            self.assertIsNone(ns["name_score"]("فريد", 100)); M.encode(2); self.assertIsNone(ns["name_score"]("فريدة", 100))   # another name; a burst of two windows
+        finally:
+            for k, v in old.items():
+                if v is None: sys.modules.pop(k, None)
+                else: sys.modules[k] = v
+
     def test_hear_passes_its_errors_and_retries_a_drop(self):
         import base64
         pcm = base64.b64encode(b"\x01\x00" * 4000).decode()
@@ -2417,6 +2466,19 @@ class Farida2(unittest.TestCase):
             b = self.ctl_op({"op": "farida_pic_del", "id": "p1", "k": keys.pop(2)})["farida_pics"]["pics"]; self.assertEqual([x["k"] for x in b], keys)
         self.assertEqual(self.req("/farida/people", [p], method="PUT")[0], 200)   # the tablet's old backup brings none of the 45 back
         self.assertEqual(sorted(agent._farida_people()[0]["lk"]), sorted(keys))
+
+    def test_look_pictures_like_somebody_else_first_and_never_all_empty(self):
+        # Dec 28 («خلي اول صور تبقي اللي شبه حد تاني عشان ننقلها و بعد كده من الاقل للاكبر», «سعات الصور مش بتبقي ظاهره»)
+        import base64 as b64
+        ic = b64.b64encode(b"\xff\xd8\xff\xe0" + b"y" * 200).decode(); jpg = b64.b64encode(b"\xff\xd8\xff\xe0" + b"x" * 300).decode()
+        p = self.person("p1", "سامي تجربة", "guest", 5, []); p["lk"] = ["lk%d" % i for i in range(5)]; p["icon"] = ic
+        self.assertEqual(self.req("/farida/people", [p, dict(self.person("p2", "منى تجربة", "family", 2, []), lk=["m0", "m1"])], method="PUT")[0], 200)
+        sc = {"lk0": {"pct": 5, "like": ""}, "lk1": {"pct": 60, "like": "p2"}, "lk2": {"pct": 90, "like": ""}, "lk3": {"pct": 20, "like": "p2"}, "lk4": {"pct": None, "like": ""}}
+        with mock.patch.object(agent.farida_looks, "scores", lambda *a, **k: sc):
+            a = self.ctl_op({"op": "farida_pics", "id": "p1"})["farida_pics"]["pics"]
+            self.assertEqual([x["k"] for x in a], ["lk3", "lk1", "lk0", "lk2", "lk4"]); self.assertEqual({x["img"] for x in a}, {ic})   # not one of them came: the small picture of that same moment
+            self.assertEqual(self.req("/farida/pic", {"id": "p1", "k": "lk0", "img": jpg})[0], 200)
+            a = self.ctl_op({"op": "farida_pics", "id": "p1"})["farida_pics"]["pics"]; self.assertEqual([x["img"] for x in a], [None, None, jpg, None, None])
 
     def test_look_pictures_list_and_remove(self):
         import base64 as b64
