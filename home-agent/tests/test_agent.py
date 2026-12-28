@@ -602,7 +602,7 @@ class ClipsOnTv(Base):
         agent.CLIPS = self.d; agent._clipsl["key"] = None
         fp = os.path.join(self.d, "face_122008_x.mp4"); open(fp, "wb").write(b"0" * 100)
         json.dump({"start": time.time() - 9000, "camera": "Cam2"}, open(fp[:-4] + ".json", "w"))   # its file time is now: 2.5 h later
-        agent._probe = lambda f: {"duration": "72.06"}
+        p = mock.patch.object(agent, "_probe", lambda f: {"duration": "72.06"}); p.start(); self.addCleanup(p.stop)   # restored: a leaked fake hid ffprobe from later tests
         c = agent._clips_list()[0]; self.assertEqual(c["dur"], 72)
     def test_queue_now_and_done(self):
         played = []
