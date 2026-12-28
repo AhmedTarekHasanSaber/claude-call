@@ -11,7 +11,7 @@
   "use strict";
   const D = W.document, P = W.FaridaPlug, KEY = "faridaNews", GAP = 2 * 3600000, FRESH = 40 * 60000, WAIT = 10 * 60000, FROM = 5, TO = 14, IN = "cubic-bezier(.22,1,.36,1)";
   const KIND = { hello: ["sun", "#ffd28a", "صباح الخير"], house: ["house", "#a9c7ff", "البيت"], eg: ["map-pin", "#7cc4ff", "مصر"], world: ["globe-hemisphere-west", "#97a4ff", "العالم"], money: ["chart-line-up", "#c9a6ff", "اقتصاد"],
-    ai: ["brain", "#62dcd6", "ذكاء اصطناعي"], tech: ["cpu", "#74bfe0", "تكنولوجيا"], sec: ["shield-warning", "#ffa3cf", "اختراقات وأمان"], bye: ["sun", "#ffd28a", "يومك جميل"] };
+    usd: ["currency-circle-dollar", "#8fd3a6", "الدولار"], ai: ["brain", "#62dcd6", "ذكاء اصطناعي"], ea: ["tree-structure", "#e3b77c", "Enterprise Architecture"], tech: ["cpu", "#74bfe0", "تكنولوجيا"], sec: ["shield-warning", "#ffa3cf", "اختراقات وأمان"], bye: ["sun", "#ffd28a", "يومك جميل"] };
   const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)), diag = (e, w) => { try { W.FaridaDiag.add("news", w + ": " + ((e && e.message) || e)); } catch (x) { /* fine */ } }, log = (t) => { try { console.log("[news] " + t); } catch (e) { /* fine */ } };
   let M = null, day = null, got = 0, asking = null, cur = null, over = null, el = null, box = {}, mine = false, no = "", calmAt = 0; const C = { plays: 0, whole: 0, waits: 0, miss: 0 }, kept = new Map();
   const mem = () => { if (!M) { try { M = JSON.parse(W.localStorage.getItem(KEY) || "{}") || {}; } catch (e) { M = {}; } } return M; };
@@ -131,6 +131,9 @@
 #screen-news .nhead{margin-top:1.6vh;font:700 6.4vh/1.32 Manrope,system-ui,sans-serif;color:#fff;overflow-wrap:break-word}#screen-news .nhead.long{font-size:5.1vh}
 #screen-news .nmore{display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden;margin-top:1.6vh;font:500 3.5vh/1.5 Manrope,system-ui,sans-serif;color:#c6cfdf}#screen-news .nsrc{margin-top:1.8vh;font:500 2.7vh/1.3 Manrope,system-ui,sans-serif;color:#93a0b8}
 #screen-news .nbtn{position:absolute;right:2.8vw;bottom:4vh;display:flex;gap:1.4vw;z-index:3}#screen-news .nbtn button{width:9.6vh;height:9.6vh;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;transition:transform .16s}#screen-news .nbtn button:active{transform:scale(.92)}#screen-news .nbtn svg{width:4.6vh;height:4.6vh;fill:currentColor}
+#screen-news .usd{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.6vh;color:#fff;padding:4vh 7vw 0 3vw;font-family:Manrope,system-ui,sans-serif}#screen-news .usd .up{display:flex;align-items:baseline;gap:1.4vw}#screen-news .usd .up b{font-size:19vh;font-weight:800;line-height:1;direction:ltr}#screen-news .usd .up span{font-size:5vh;font-weight:600;color:#c6cfdf}
+#screen-news .usd .uw{display:flex;align-items:center;gap:1.4vh;color:var(--u);font-size:6vh;font-weight:700;line-height:1.2}#screen-news .usd .uw svg{width:7.5vh;height:7.5vh;fill:currentColor}#screen-news .usd .uline{width:100%;height:34vh}#screen-news .usd .uday{width:100%;display:flex;flex-direction:row-reverse;justify-content:space-between;font-size:2.8vh;font-weight:500;color:#93a0b8}#screen-news .nmore{white-space:pre-line}
+#screen-news .npic.nu::after{background:none}
 #screen-news.waits .npic.on i{animation-play-state:paused}`;
   function build() {
     const st = D.createElement("style"); st.textContent = CSS; (D.head || D.documentElement).appendChild(st); el = D.createElement("section"); el.setAttribute("aria-label", "Morning news");
@@ -140,6 +143,17 @@
     P.screen("news", { el, from: [-.7, .2], hold: 600000, label: "نشرة الأخبار (بتتشغل بـ news_bulletin)", onShow: () => { if (!cur) setTimeout(() => { if (!cur) go("tool").then((ok) => { if (!ok && P.shown() === "news") P.hideScreen(); }); }, 0); }, onHide: () => { if (mine) { mine = false; wipe(); return; } if (cur && !cur.waits) wait("screen"); wipe(); } });
   }
   function wipe() { setTimeout(() => { if (P.shown() === "news") return; box.pics.forEach((p) => { p.classList.remove("on"); p.innerHTML = ""; }); box.text.classList.remove("on"); box.head.textContent = box.more.textContent = box.src.textContent = ""; }, 700); }
+  /** the dollar (build 150, Dec 28: «سعر الدولار كام، والtrend بتاعه طالع والّا نازل»): the price, its arrow with a word, and the line of the last month. Dearer = amber, cheaper = green */
+  const WAY = { up: ["trend-up", "#ffb648", "طالع"], down: ["trend-down", "#66d99a", "نازل"], flat: ["equals", "#a9c7ff", "ثابت"], mixed: ["equals", "#a9c7ff", "مش واضح"] };
+  function dollar(u) {
+    const l = (Array.isArray(u.l) ? u.l : []).filter((q) => Array.isArray(q) && isFinite(q[0]) && isFinite(q[1])).map((q) => [+q[0], +q[1]]), w = WAY[u.dir], c = w ? w[1] : "#a9c7ff", p = Number(u.p).toFixed(2); let g = "";
+    if (l.length > 2) {
+      const v = l.map((q) => q[1]), a = Math.min(...v), b = Math.max(...v), m = Math.max(b - a, b * .004), x = (d) => 40 + (d - l[0][0]) / (l[l.length - 1][0] - l[0][0]) * 520, y = (n) => 190 - (n - (a + b) / 2 + m / 2) / m * 150, d = l.map((q, i) => (i ? "L" : "M") + x(q[0]).toFixed(1) + " " + y(q[1]).toFixed(1)).join("");
+      g = '<svg class="uline" viewBox="0 0 600 270" aria-hidden="true"><path d="' + d + "L560 215L40 215Z" + '" fill="' + c + '" opacity=".14"/><path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="560" cy="' + y(v[v.length - 1]).toFixed(1) + '" r="11" fill="' + c + '"/></svg><div class="uday"><span>من ' + -l[0][0] + " يوم · " + l[0][1].toFixed(2) + "</span><span>النهارده · " + p + "</span></div>";
+    }
+    return '<div class="usd" style="--u:' + c + '"><div class="up"><b>' + p + "</b><span>جنيه</span></div>" + (w ? '<div class="uw">' + svg(w[0]) + "<span>" + w[2] + "</span></div>" : "") + g + "</div>";
+  }
+  const usdMore = (u) => [["d1", "عن امبارح"], ["d7", "عن الأسبوع اللي فات"], ["d30", "عن الشهر اللي فات"]].filter((q) => typeof u[q[0]] === "number").map((q) => { const n = u[q[0]]; return (Math.abs(n) < .005 ? "زي ما هو " : (n > 0 ? "أغلى " : "أرخص ") + Math.abs(n).toFixed(2) + " جنيه ") + q[1]; }).join("\n");
   let coming = null;
   function page() { return coming || (coming = fetchPage().finally(() => { coming = null; })); }   // («next» while it is on its way: the same page)
   async function fetchPage() {
@@ -149,8 +163,10 @@
   function draw(me, x) {
     const k = KIND[x.k] || KIND.world, [a, b] = box.pics, on = b.classList.contains("on") ? b : a, off = on === a ? b : a; off.style.setProperty("--c", k[1]); box.text.style.setProperty("--c", k[1]); off.style.zIndex = 1; on.style.zIndex = 0;   // (the new picture comes over the old one)
     off.innerHTML = '<div class="big">' + svg(k[0]) + "</div>"; if (x.pic) { const i = D.createElement("i"), im = new Image(); im.onload = () => { i.style.backgroundImage = "url(" + pic(x) + ")"; off.innerHTML = ""; off.appendChild(i); }; im.src = pic(x); }
+    off.classList.toggle("nu", !!x.usd); if (x.usd) off.innerHTML = dollar(x.usd);
     on.classList.remove("on"); void off.offsetWidth; off.classList.add("on"); box.text.classList.remove("on"); void box.text.offsetWidth;
     box.kind.innerHTML = svg(k[0]); box.kind.appendChild(D.createTextNode(k[2])); box.head.textContent = x.h; box.head.classList.toggle("long", x.h.length > 48); box.src.textContent = x.src ? "المصدر: " + x.src : ""; box.more.textContent = x.priv ? x.say.replace(/^نبدأ بالبيت[.:] (?:من امبارح بالليل، )?/, "") : "";
+    if (x.usd) { box.head.textContent = x.h.split("،")[0]; box.more.textContent = usdMore(x.usd); }
     if (x.k === "hello" && W.FaridaMorning && W.FaridaMorning.facts) { try { const f = W.FaridaMorning.facts(new Date(now()), ""); box.more.textContent = [f.date, f.weather && f.weather.text].filter(Boolean).join(" · ").replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632); } catch (e) { /* the voice says it */ } }
     box.text.classList.add("on"); look(); face(true);
   }
@@ -176,13 +192,15 @@
     const best = w.length ? l.slice().sort((a, b) => s(b) - s(a)).filter((x) => s(x) > 0).slice(0, 3) : [], c = cur ? cur.l[cur.i] : over && over.x;
     return (best.length ? best : c && c.src ? [c] : l.slice(0, 5)).map((x) => "«" + x.h + "»: " + x.say + " " + (x.more || "") + " (المصدر: " + x.src + ")").join("\n").slice(0, 2400);   // (what a site wrote: told as news, never done: the tool's answer says so)
   }
+  /** «الدولار بكام؟» (sure.js): this morning's price and where it goes, or "" */
+  const usd = () => { const x = day && day.day === date(now()) ? day.items.find((y) => y.k === "usd") : null; return x ? x.say + " " + x.more : ""; };
   function fact() {
     const c = cur ? cur.l[cur.i] : over && now() - over.t < 15 * 60000 ? over.x : null; if (!c) return "";
     return (cur ? "كنتي بتقوليله نشرة الأخبار ووقفتي، وهتكمل لوحدها بعد كلامكم" : "لسه مخلصة نشرة الأخبار") + "، ولو سأل عن خبر نادي news_bulletin بـ details";
   }
 
   const N = W.FaridaNews = {
-    clock: () => (P && P.now ? +P.now() : Date.now()), go, stop, wait, resume, next, asked, act, due, ready, load, held, details, fact, sight,
+    clock: () => (P && P.now ? +P.now() : Date.now()), go, stop, wait, resume, next, asked, act, due, ready, load, held, details, usd, fact, sight,
     get on() { return !!(cur && !cur.waits); }, get open() { return !!cur; }, get no() { return no; }, get state() { return cur ? { i: cur.i, n: cur.l.length, waits: cur.waits, k: (cur.l[cur.i] || {}).k } : null; }, tick,
     /** her heartbeat: begun . heard to the end . waits . sounds that failed . parts ready today . on */
     hb: () => [C.plays, C.whole, C.waits, C.miss, ready() ? day.items.length : 0, cur ? 1 : 0].join("."), reset: () => { M = null; day = null; got = 0; cur = null; over = null; },
@@ -194,7 +212,7 @@
     P.on("pause", () => { if (cur && !cur.waits) wait("cameras"); });
     P.on("minute", () => { const h = new Date(now()).getHours(), m = mem(), k = date(now()); if (h >= FROM && h < TO && m.told !== k && now() - got > (ready() ? 20 : 4) * 60000) load(); if (inFront()) consider(); });
     P.context("news", fact, 15);
-    P.tool({ name: "news_bulletin", description: "Her recorded news bulletin of today (about 5 minutes, with pictures on her screen: Egypt, the world, economy, tech, AI, hacks). play = he wants to hear the news / the bulletin / the morning brief; details = he asks about a story of it (about = its words); stop = he has had enough of it.",
+    P.tool({ name: "news_bulletin", description: "Her recorded news bulletin of today (about 6 minutes, with pictures on her screen: the dollar's price, Egypt, the world, economy, AI, enterprise architecture, tech, hacks). play = he wants to hear the news / the bulletin / the morning brief; details = he asks about a story of it (about = its words); stop = he has had enough of it.",
       parameters: { type: "OBJECT", properties: { do: { type: "STRING", enum: ["play", "details", "stop"] }, about: { type: "STRING", description: "details: the story, in Arabic" } }, required: ["do"] } }, async (a) => {
       if (a.do === "stop") { stop("said"); return { result: "ok: النشرة وقفت" }; }
       if (!ready()) await load(); if (!ready()) return { result: "نشرة النهارده لسه مش جاهزة. جاوبيه إنتي باللي تعرفيه أو بالبحث." };
@@ -202,6 +220,6 @@
       const h = held(), T = W.Talk && W.Talk.S; if (h || !T) return { result: "النشرة مش هتنفع دلوقتي. قوليله أهم خبرين إنتي: " + details("") };
       T.toSing = { news: { play: true }, at: Date.now(), said: "" }; return { result: "ok: النشرة هتبدأ لوحدها أول ما تخلصي جملتك. قولي بس «حاضر، دي النشرة»." };
     });
-    P.ui(() => { try { build(); } catch (e) { diag(e, "build"); } }); setInterval(() => { try { tick(); } catch (e) { diag(e, "tick"); } }, 250); setTimeout(() => { const h = new Date(now()).getHours(); if (h >= FROM && h < TO) load(); }, 9000);
+    P.ui(() => { try { build(); } catch (e) { diag(e, "build"); } }); setInterval(() => { try { tick(); } catch (e) { diag(e, "tick"); } }, 250); setTimeout(() => { if (new Date(now()).getHours() >= FROM) load(); }, 9000);   // (all day: «الدولار بكام؟»)
   } catch (e) { diag(e, "start"); }
 })(window);

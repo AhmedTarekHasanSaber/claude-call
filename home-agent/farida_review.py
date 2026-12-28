@@ -12,8 +12,8 @@ import json, re, threading, time
 PATH = "/data/farida_reports.json"
 HOUR, KEEP_S, KEEP_N, HOURS_N = 3600, 30 * 86400, 120, 200
 KINDS = {"photo": "صوّرت من غير ما حد يطلب", "butt": "اتكلمت أو دخلت في كلام مش ليها", "deaf": "اتنادت وماردتش", "fix": "غلطة هو بلّغ عنها", "again": "كررت نفس الكلام", "claim": "قالت إنها عملت حاجة وماحصلتش",
-         "wrong": "فهمت كلامه غلط", "cut": "صوتها بيقطع", "late": "ردها بطيء", "odd": "صوتها غريب", "say": "نطقت غلط"}
-_s = {"lock": threading.RLock(), "d": None, "busy": False}
+         "wrong": "فهمت كلامه غلط", "cut": "صوتها بيقطع", "late": "ردها بطيء", "odd": "صوتها غريب", "say": "نطقت غلط", "new": "حاجة جديدة هو طالبها", "ask": "بلاغ هو سجّله"}
+_s = {"lock": threading.RLock(), "d": None, "busy": False, "ticket": None}   # ticket(k, said, id, at, text, by, late) → its number (farida_tickets.py, build 150)
 
 def flat(t):
     t = re.sub(r"[\u064B-\u0652\u0640]", "", str(t or "")).translate(str.maketrans("أإآٱةى", "ااااهي")).lower()
@@ -25,15 +25,16 @@ _WHY = re.compile(r" (?:ليه|من غير|محدش|ماحدش|\S*طلبت\S*|غ
 _BUTT = re.compile(r" (?:محدش|ماحدش|مفيش حد) (?:كلمك|بيكلمك|ناداكي|نادي عليكي|ندهلك|سالك|طلب منك|قالك) | (?:مش|ما) (?:بكلمك|بنكلمك|بناديكي) | (?:م?كلمتكيش|ماكلمتكيش|ماناديتكيش|مناديتكيش) "
                    r"| (?:بتتدخلي|ما ?تتدخليش|متتدخليش|بتقاطعيني) | المفروض انت\S* ما ?تتكلم\S*ش | بتتكلمي (?:لوحدك|من غير (?:ما|حد)) ")
 _DEAF = re.compile(r" (?:م\S*ترديش|م\S*رد\S*تيش|مش بتردي|مش سامعاني|م\S*سمع\S*يش|بنادي عليكي|بناديكي) ")
-_FIX = re.compile(r" (?:بلغ\S*|ابلغي|سجليها|ابعتيها|ابعتها|صلحي\S*|اكتبيها) (?:\S+ ){0,6}?(?:و|ب|ال)?(?:غلط\S*|عيب|تتصلح|يتصلح|تتعمل|تتكرر) | غلط\S* (?:\S+ ){0,4}?(?:بلغ\S*|ابعتي\S*|سجلي\S*|تتصلح) "
+_FIX = re.compile(r" (?:بلغ\S*|ابلغي|سجليها|سجليه|ابعتيها|ابعتها|ابعتيه|صلحي\S*|اكتبيها|اكتبيه) (?:\S+ ){0,6}?(?:و|ب|ال)?(?:غلط\S*|عيب|تتصلح|يتصلح|تتعمل|تتكرر) | غلط\S* (?:\S+ ){0,4}?(?:بلغ\S*|ابعتي\S*|سجلي\S*|تتصلح) "
                   r"| انت\S* (?:غلطتي|غلطانه) | ما ?تعمليش كده تاني ")
+_ASK = re.compile(r" (?:ده|دي|كده|سجلي\S*|اعملي\S*|افتحي\S*|ابعتي\S*|خدي\S*|اكتبي\S*) (?:لي |كده |ب)?(?:ال)?بلاغ ")   # «ما ده كده بلاغ», «سجلي بلاغ» (not «وريني البلاغات», «البلاغ وصل؟»)
 def complaint(t):
-    """"" | photo | butt | deaf | fix"""
+    """"" | photo | butt | deaf | fix | ask"""
     t = flat(t)
     if len(t.split()) > 40: return ""
     if re.search(r" (?:ماما|بابا|رساله|للصيانه|المدرسه) ", t) and re.search(r" (?:بلغ\S*|ابعت\S*) ", t): return ""
     if _SHOT.search(t) and _WHY.search(t): return "photo"
-    return "butt" if _BUTT.search(t) else "fix" if _FIX.search(t) else "deaf" if _DEAF.search(t) else ""
+    return "butt" if _BUTT.search(t) else "fix" if _FIX.search(t) else "deaf" if _DEAF.search(t) else "ask" if _ASK.search(t) and not re.search(r" (?:فين|وصل|وصلت|خلص|كام|امتي) ", t) else ""
 
 def rules(x):
     """one talk {at, lines: [{r, t}], log: [marks], call} → [{k, why}] by plain rules, one of a kind"""
@@ -77,6 +78,13 @@ def _tidy(d, now):
 
 def _txt(x, n): return re.sub(r"[\x00-\x1f<>]", " ", str(x or "")).strip()[:n]
 _MARK = re.compile(r"[\w .:+/=,-]{1,60}", re.A)
+def _about(k, said, obj):
+    """«ده بلاغ» says nothing of what it is about: his line before it goes with it into the table"""
+    if k != "ask" or obj.get("text"): return said
+    l = [_txt(x.get("t"), 300) for x in (obj.get("lines") or []) if isinstance(x, dict) and x.get("r") == "he"]
+    l = [x for x in l if x and x not in said and said not in x]; return f"{l[-1]} — {said}" if l else said
+
+
 def report_in(obj, write, now=None):
     """POST /farida/report → (code, body, its kind when it is a new one)"""
     if not isinstance(obj, dict): return 400, {"error": "not json"}, ""
@@ -85,13 +93,18 @@ def report_in(obj, write, now=None):
     at = obj.get("at"); at = float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and now - 7 * 86400 < at <= now + 300 else now
     with _s["lock"]:
         d = _load()
-        if any(x.get("id") == rid for x in d["reports"]): return 200, {"ok": True, "n": len(d["reports"]), "dup": True}, ""
+        ask, text = _s["ticket"], _txt(obj.get("text"), 240); num = lambda: ask(k, _about(k, said, obj), rid, at, text, "other" if obj.get("by") == "other" else "", False) if ask else None
+        if any(x.get("id") == rid for x in d["reports"]):   # (it came before and the answer was lost: the same number)
+            try: return 200, {"ok": True, "n": len(d["reports"]), "dup": True, **({"t": num()} if ask else {})}, ""
+            except OSError as e: return 503, {"error": "not kept: " + type(e).__name__}, ""
         d["reports"].append({"id": rid, "k": k, "at": int(at), "said": said, "lines": [{"r": y["r"], "t": _txt(y.get("t"), 300)} for y in (obj.get("lines") if isinstance(obj.get("lines"), list) else [])[-10:] if isinstance(y, dict) and y.get("r") in ("he", "she")],
                              "log": [m for m in (obj.get("log") if isinstance(obj.get("log"), list) else [])[-40:] if isinstance(m, str) and _MARK.fullmatch(m)]})
         _tidy(d, now)
         try: write(PATH, d)
         except OSError as e: d["reports"].pop(); return 503, {"error": "not kept: " + type(e).__name__}, ""   # (never «وصل» for what isn't kept)
-        return 200, {"ok": True, "n": len(d["reports"])}, k
+        try: t = num()
+        except OSError as e: return 503, {"error": "not kept: " + type(e).__name__}, ""   # (it comes again, and gets its number then)
+        return 200, {"ok": True, "n": len(d["reports"]), **({"t": t} if t else {})}, k
 
 def due(talks, now=None):
     """an hour since the last look, something new in it, and nobody is talking to her now"""
@@ -125,8 +138,11 @@ def hour(talks, mask, ask, write, now=None):
                     k = complaint(y.get("t")) if y.get("r") == "he" else ""
                     if not k: continue
                     span = 60 * float(x.get("mins") or 0) + 180
-                    if any(r["k"] == k and x["at"] - span <= r["at"] <= x["at"] + 180 for r in d["reports"]): continue
+                    if any((r["k"] == k or {r["k"], k} <= {"fix", "ask", "new"}) and x["at"] - span <= r["at"] <= x["at"] + 180 for r in d["reports"]): continue
                     d["reports"].append({"id": f"h{int(x['at'])}{k}", "k": k, "at": int(x["at"]), "said": _txt(y["t"], 400), "lines": [{"r": z["r"], "t": _txt(z.get("t"), 300)} for z in x["lines"][-10:]], "log": [], "late": 1, **({"call": 1} if x.get("call") else {})}); added += 1
+                    if _s["ticket"]:
+                        try: _s["ticket"](k, _txt(y["t"], 400), f"h{int(x['at'])}{k}", x["at"], "", "", True)
+                        except OSError: pass
             n = {}
             for f in found: n[f["k"]] = n.get(f["k"], 0) + 1
             d["last"] = max([x["at"] for x in new] + [now - 120])

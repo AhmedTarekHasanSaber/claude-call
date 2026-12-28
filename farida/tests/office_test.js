@@ -492,6 +492,9 @@ async function main() {
     { const r2 = load({ ls: makeLS() }); r2.feed("wifi/lan", { mob: 0, all: 150 * MB });
       eq([r2.O.dataToday(), r2.O.dataText()], [150 * MB, "نت النهارده: —"], "at home her own count has the house's traffic in it: it never stands for the internet"); }
     // 24.66 (Dec 24 «السحب ده المفروض استهلاك انترنت مش wifi traffic»): at home the router's number (home.json `net`); out, the SIM's and somebody else's Wi-Fi
+    // build 150: her biggest day is his internet month's: it goes on from day to day, and begins again on the 15th
+    { const l4 = makeLS(), top = () => Math.round(JSON.parse(l4.getItem("officeNet")).top / MB), go = (y, m, d, mb, tp) => { const q = load({ ls: l4, t: cairo(y, m, d, 12, 0) }); q.P.emit("home", { t: 1, net: Object.assign({ mb, day: y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0"), usual: 0 }, tp == null ? {} : { top: tp }) }); return top(); };
+      eq([go(2027, 1, 13, 700, 500), go(2027, 1, 14, 100), go(2027, 1, 15, 50, 0), go(2027, 1, 16, 10)], [500, 700, 0, 50], "the biggest day of the month, new on the 15th"); }
     { const l3 = makeLS(); let q = load({ ls: l3 }); const day = "2026-12-20", home = (mb, usual, d) => q.P.emit("home", { t: 1, net: { mb, day: d || day, usual } });
       q.feed("wifi/lan", { mob: 0, all: 900 * MB }); home(120.4, 300); eq([q.O.dataText(), q.O.netToday() / MB], ["نت النهارده: ١٢٠ ميجا", 120.4], "at home: the router's number, not the 900 MB of Wi-Fi traffic");
       home(77, 300, "2026-12-19"); home(-1, 300); q.P.emit("home", { t: 2, net: null }); q.P.emit("home", { t: 3 }); eq(q.O.netToday() / MB, 120.4, "another day's number, or none: nothing changes");

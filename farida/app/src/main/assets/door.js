@@ -52,5 +52,5 @@
     setTimeout(look, 60);
   });
   setInterval(look, 300); if (P().on) P().on("screen", () => setTimeout(look, 0));
-  W.FaridaDoor = Object.assign(S, { look, top: () => (top() || [""])[0] });
+  W.FaridaDoor = Object.assign(S, { look, shutAll: () => { for (const x of LIST) { try { if (x[1]()) x[2](); } catch (err) { if (P().err) P().err(err, "door " + x[0]); } } setTimeout(look, 60); }, top: () => (top() || [""])[0] });
 })();

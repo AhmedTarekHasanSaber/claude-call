@@ -3027,6 +3027,22 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       `CamsActivity`: the grid's tiles have no sound at all, one takes a hardware decoder and the others the processor, 700 ms of buffer + the NAS's `wait`, a tile that hangs is tried again after 7 s. A tap
       enlarges the picture that is there and `Big` (its better stream, its sound at the NAS's `vol`) comes over it when it has one; the grid goes on beside the screen, so the way back is at once. A long
       press + drag: two cameras change places, kept by the house (`camorder`: the TV and his phone follow). lastResult `q`: each one's ms to its picture. Test: `camkey_test.js`.
+    BUILD 150, EVERYTHING HE TELLS HER GETS A NUMBER; THE DOLLAR; MORE AI + ENTERPRISE ARCHITECTURE (Dec 28). He said: «أي حاجة أقول لها نفّذيها بعد كده تاخد serial … بدل ما أتصل هنا وأبلّغ في كلود، لأ أنا أبلّغها هي وهي تبعت
+      على طول وتبدأ التصليح، بس يبقى في زي جدول … إيه اللي حصل وإيه اللي ما حصلش وإيه اللي خلص وما خلصش»; «كل يوم أعرف سعر الدولار … من الأخبار اللي أشوفها في الأول … والtrend بتاعه طالع والّا نازل»; «ومحتاج اكتر
+      اخبار عن ال AI واخبار عن ال Enterprise Architecture برضو، وبنفس طريقة العرض».
+      · The list: farida_tickets.py on the NAS (/data, 600, for good), 1, 2, 3 … never used twice; states وصل / بيتصلّح / خلص (with the build) / مش هيتعمل. A fault with a name (photo, deaf …) keeps its number and counts; after «خلص» it opens
+        again. What the hourly reading finds gets a number too. She says a number ONLY when the house gave it; the house away = no number, it waits on the tablet and gets one by itself.
+      · WHOEVER REPAIRS KEEPS THE TABLE TRUE: `house farida tickets` first; `tickets set <n> doing`; when it is on the tablet `tickets set <n> done v<build> <how, short>`; not to be done = `no` with why. She tells him then, once, when his face
+        is there and that build runs. Nothing said in the room is executed by itself: it is work for a Claude session.
+      · On the tablet: tickets.js (tool my_tickets; «وريني البلاغات», «البلاغ رقم 3 وصل لفين», «البلاغ رقم 3 لسه ما اتصلحش» without Google). In his app: devices ops farida_tickets / farida_ticket_add / farida_ticket_back (home Wi-Fi
+        or Tailscale only, never ntfy). The words are his: no log, no git.
+      · «ارجعي على الشاشة الرئيسية» (his number 1): everything over her face closes and her eyes are back, «حاضر، رجعت.»
+      · The bulletin: the dollar comes first after the house (the market's middle price, not a bank's; two sources must agree, else nothing is said), its way over 30 days: up amber, down green, flat blue. 5 AI stories and 3 of Enterprise
+        Architecture, short; a story told once isn't told again for 3 weeks. farida_news.py `usd`, `MOST`, `HOURS`.
+      · The two rings, bottom left (he said the same day): the internet's is full at her BIGGEST day of this internet month («نخليهم أعلى استهلاك وصله قبل كده», then «reset كل يوم 15 في الشهر … related بالشهر نفسه»: from the 15th; on the 15th itself, whole gigas; the SIM's days on the tablet; above it =
+        «رقم قياسي», amber), instead of build 149's whole gigas; the minutes' is full at «أقصى كلام في اليوم» of his app, written under it, and a change there shows at once («تسمّع هنا على طول instantly»: conf `hot`, read every 1.5 s
+        while he is on her page). It is a number to see: she isn't stopped at it (24.22, no cap).
+      Tests: rings_test.js, office_test.js, test_farida_net_top.py, tickets_ui.js, news_ui.js, report_test.js, test_farida_tickets.py, test_farida_news.py.
     BUILD 149, WHAT HE SAYS IS WRONG REALLY ARRIVES; HIS TALKS READ EVERY HOUR; «إيه الجديد» (Dec 28). He said: «ساعات كتير بتعمل حاجات غلط ببلغها ان هي دي غلط وابعتيها عشان تتصلح، ما بتبعتهاش. فانا عايز حد
       يراقب الحوار بتاعي معاها كل يوم، بانترفال مثلا كل ساعة، بحيث يتأكد ان الحوار اللي انا بقوله وصل ومظبوط … بتصورني من غير ما اطلب، بتتكلم من غير ما اطلب، بتتدخل في الحديث وانا بكلم حد، وبنادي عليها ما بتردش»;
       and «لمّا أسألها إيه الجديد، تبعت لي إيه آخر حاجات اتعلمتها … الpop up window دي بتطلع وتختفي ما بالحقش أشوفها … وممكن حتى تقولها لي بالصوت».

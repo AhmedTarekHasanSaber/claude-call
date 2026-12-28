@@ -45,6 +45,33 @@ class News(unittest.TestCase):
         for w in ("حركتين", "سلمى", "حد مش معروف مرة واحدة", "عند الباب", "النور قطع", "النت فصل", "واتحلت"): self.assertIn(w, t)
         self.assertNotRegex(t, r"\d|[A-Za-z]"); self.assertNotIn("، ،", t)
 
+    def rates(self, now, end=54.0, step=-.02, other=54.05, gone=()):
+        def g(u, *a):
+            if "er-api" in u:
+                if other is None: raise OSError
+                return json.dumps({"time_last_update_unix": now - 4000, "rates": {"EGP": other}}).encode()
+            d = u.split("//")[1].split(".")[0]; n = 0 if d == "latest" else round((now - time.mktime(time.strptime(d, "%Y-%m-%d"))) / 86400 - .3)
+            if n in gone or "currency-api" not in u: raise OSError
+            return json.dumps({"date": time.strftime("%Y-%m-%d", time.gmtime(now - n * 86400)), "usd": {"egp": end - step * n}}).encode()
+        return g
+
+    def test_the_dollar(self):
+        g = self.rates; u = N.usd(NOW, g(NOW)); self.assertEqual((u["p"], u["dir"], u["d30"]), (54.0, "down", -.6)); self.assertEqual(u["l"][0], [-30, 54.6]); self.assertEqual(u["l"][-1], [0, 54.0])
+        h, t, m = N.usd_say(u); self.assertEqual(h, "54.00 جنيه، نازل"); self.assertIn("أربعة وخمسين جنيه", t); self.assertIn("والاتجاه نازل: أرخص من الأسبوع اللي فات بأربعتاشر قرش، وأرخص من الشهر اللي فات بستين قرش", t)
+        self.assertNotRegex(t + m, r"\d|[A-Za-z]|فريدة"); self.assertEqual(N.usd(NOW, g(NOW, step=.03))["dir"], "up"); self.assertEqual(N.usd(NOW, g(NOW, step=0))["dir"], "flat")
+        self.assertIsNone(N.usd(NOW, g(NOW, other=61))); self.assertIsNone(N.usd(NOW, g(NOW, other=None, gone=range(-1, 40))))   # (two that don't agree, nobody answers: not a word)
+        x = N.usd(NOW, g(NOW, gone=range(1, 40))); self.assertEqual((x["p"], x["dir"]), (54.0, "")); self.assertNotIn("الاتجاه", N.usd_say(x)[1]); self.assertEqual(N.usd(NOW, g(NOW, gone=(0, -1)))["p"], 54.05)
+        r = N.rows({"hello": "صباح", "house": "البيت", "usd": u, "items": [{"k": "eg", "h": "ع", "say": SAY, "id": "a"}]}); self.assertEqual([y["k"] for y in r], ["hello", "house", "usd", "eg", "bye"])
+
+    def test_what_was_told_is_not_told_again(self):
+        self.assertEqual(set(N.INTRO), set(N.CATS)); self.assertGreaterEqual(sum(1 for f in N.FEEDS if f[0] == "ea"), 6); self.assertTrue(all(c in N.SYSTEM for c in N.CATS))
+        self.run_all(self.writer); a = {x["id"] for x in N._load()["items"]}; self.assertEqual({x[0] for x in N._load()["seen"]}, a); offered = []
+        def ask(system, user): offered.append(user); return self.writer(system, user)
+        seq = {"n": 0}
+        def g(u, *x): seq["n"] += 1; return feed(seq["n"], NOW + 86400)
+        with mock.patch.object(N, "_claude", ask), mock.patch.object(N, "record", lambda t, c=None: b"Ogg"): N.once(NOW + 86400, get=g)
+        self.assertFalse(a & {x["id"] for x in N._load()["items"]}); self.assertGreater(len(N._load()["seen"]), len(a))
+
     def run_all(self, ask, voice=None):
         seq = {"n": 0}
         def g(u, *a): seq["n"] += 1; return feed(seq["n"])
@@ -56,7 +83,7 @@ class News(unittest.TestCase):
     def writer(self, system, user):
         import re
         ids = [int(x) for x in re.findall(r"^(\d+)\. \[", user, re.M)] or [int(x) for x in re.findall(r"^STORY (\d+)", user, re.M)]
-        return {"items": [{"id": i, "c": list(N.CATS)[i % 6], "h": f"عنوان {i}", "say": SAY, "more": "تفاصيل", "pic": i % 2 == 0} for i in ids[:12]]}
+        return {"items": [{"id": i, "c": list(N.CATS)[i % 7], "h": f"عنوان {i}", "say": SAY, "more": "تفاصيل", "pic": i % 2 == 0} for i in ids[:12]]}
 
     def test_the_night(self):
         N._h.update(name=lambda: "كابتن", house=lambda s: {"cams": [], "ev": []}); self.run_all(self.writer)

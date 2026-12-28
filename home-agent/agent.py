@@ -27,6 +27,7 @@ import farida_faces_lab   # Dec 26: how near a stranger comes to the people she 
 import farida_board   # Dec 24: a child's stars board on her tablet; only his phone changes it (farida-naughty-board)
 import farida_say   # Dec 24: the board's sentences in her own voice, ready before a star is touched (farida-tablet, build 100)
 import farida_board_tv   # Dec 27: a new star / X on the TV too, like the tablet (farida-naughty-board)
+import farida_tickets   # build 150 (Dec 28): what he wants put right or new in her, each with its number (farida-tablet)
 import farida_review   # Dec 28: what he says is wrong in her, and her talks read once an hour (farida-tablet)
 import farida_lab   # Dec 25: the turns she heard, in numbers: what the voices' limits rest on in HIS house (farida-tablet)
 import farida_meet   # Dec 23: meeting mode: what was said is written down in the house, and its summary (farida-tablet)
@@ -1132,6 +1133,11 @@ def serve_clips(outside=False):
                 if no: return self._send(*no)
                 if p == "/farida/news.json": return self._send(200, farida_news.view(qs.get("told", "")))
                 b = farida_news.blob(p[13:]); return self._send(200, *b) if b else self._send(404, {"error": "not ready"})
+            if p == "/farida/tickets.json":   # build 150: the table of what he told her to have put right (the paired tablet)
+                no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                try: return self._send(200, farida_tickets.view())
+                except OSError: return self._send(503, {"error": "not readable"})
             if p == "/farida/carplace.json":   # Dec 26: his last arrival for her map with his pin (the paired tablet; the car is refused by its own list)
                 no = _farida_gate("/farida/carplace.json", ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
@@ -10398,6 +10404,14 @@ def _farida_pulled():
     mac = _farida_mac(_farida_seen["ip"]); e = next((e for e in _usage_view()["devices"] if mac and mac in [e["mac"]] + e.get("macs", [])), {})
     return json.dumps({"net": _farida_net(_farida_seen["ip"]), **{k: e.get(k) for k in ("today", "yday", "week", "d14")}}, ensure_ascii=False)
 
+def _farida_net_top(days, day):
+    """→ (MB, day) of the biggest finished day {day: MB} since the last 15th, when his internet month begins (he said Dec 28 «نعمل لها reset كل يوم 15 في الشهر»); (0, "") on a 15th itself"""
+    y, m = int(day[:4]), int(day[5:7])
+    if day[8:] < "15": y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+    first = f"{y}-{m:02d}-15"
+    mb, d = max([(mb, d) for d, mb in days.items() if first <= d < day] + [(0.0, "")])
+    return round(mb, 1), d
+
 def _farida_net(ip="", now=None):
     """What the tablet used of the internet today, MB: the number «استهلاك النت» shows for it, counted by the router (Dec 24: her own count had the
     house's traffic in it too: her updates, the cameras, her pages, all from the NAS; he said «ده المفروض استهلاك انترنت مش wifi traffic … عشان اعرف
@@ -10416,6 +10430,7 @@ def _farida_net(ip="", now=None):
         used = lambda d: max(sum((tot.get(d) or {}).get(mac) or [0, 0]), sum(((labs.get(d) or {}).get(mac) or {}).values())) / 1e6
         past = sorted(x for x in (used(time.strftime("%Y-%m-%d", time.localtime(now - i * 86400))) for i in range(1, 8)) if x >= 1)
         v = {"mb": round(used(day), 1), "day": day, "usual": round(past[len(past) // 2]) if len(past) >= 3 else 0}
+        v["top"], v["top_day"] = _farida_net_top({d: used(d) for d in set(tot) | set(labs)}, day)   # build 150: the ring on her screen is full at her biggest day of the month
         _farida_net_c.update(t=now, v=v)
         return v
     except Exception as e:
@@ -11097,6 +11112,7 @@ def farida_voice_set(v):
         except OSError: pass
     return json.dumps({"voice": _farida_voice() or "the tablet's own order", "first": FARIDA_VOICES.get(_farida_voice(), []), "taken": "at her next settings read (≤ 5 min), or at once with `house farida reload`"}, ensure_ascii=False)
 
+_farida_hot = {"at": 0.0}
 def _farida_conf_out():
     """GET /farida/conf.json: her settings from the phone + (build 23) "models": her Gemini models, picked here from
     Google's list (never waits for Google), and "hear": {"v": 2} (her ears on the NAS take mu-law and `wait`, and say
@@ -11105,6 +11121,7 @@ def _farida_conf_out():
     _gmod_kick(bool(c["key"]))
     c["models"], c["hear"] = _gmod_view(), {"v": 2}
     c["tune"], c["acts"] = _farida_tune(), _farida_acts_out()   # 24.7: his phone's tune and commands
+    if time.time() - _farida_hot["at"] < 300: c["hot"] = True   # build 150: he is on her page in his app: she reads this every second and a half, what he changes there shows at once
     try: c["name"] = farida_name.conf_out()   # Dec 22: a recording session for her mic; her name model's version
     except Exception: pass
     if _farida_voice(): c["talk"] = {"models": FARIDA_VOICES[_farida_voice()]}
@@ -11804,6 +11821,10 @@ def farida_cmd(what):
     if re.fullmatch(r"review(?: \d{1,2})?", what):   # Dec 28: his complaints and what the hourly look found
         with _mind["lock"]: mask = _mind_masker()
         return farida_review.view(mask, int((what.split() + ["15"])[1]))
+    if what == "tickets" or what.startswith("tickets "):   # build 150: first of all for whoever repairs her
+        with _mind["lock"]: mask = _mind_masker()
+        try: return farida_tickets.cmd(what[8:], mask, _write600, _ticket_done)
+        except OSError as e: return "not kept: " + type(e).__name__
     if what == "review now": return farida_review_now() or "nothing new"
     if what == "voice" or what.startswith("voice "): return farida_voice_set(what[5:].strip())   # Dec 22
     if what == "kid" or what.startswith("kid "): return farida_kid(what[3:].strip())   # who is a girl, a boy, a child
@@ -13885,9 +13906,31 @@ def _farida_marks_view(n=10):
 
 def farida_report_in(obj):
     """POST /farida/report (build 149, he said Dec 28 «ببلغها ان دي غلط … ما بتبعتهاش»): kept at once, and in «سجل البيت» for him to see that it came"""
-    code, body, k = farida_review.report_in(obj, _write600)
-    if k: diag(f"farida report: {k} (#{body['n']})"); house_event("farida", "بلاغك عن فريدة وصل: " + farida_review.KINDS[k])
+    if isinstance(obj, dict) and obj.get("k") == "back":   # «البلاغ رقم 3 لسه ما اتصلحش»
+        try: x = farida_tickets.back(obj["n"], _write600) if isinstance(obj.get("n"), int) and not isinstance(obj.get("n"), bool) else None
+        except OSError as e: return 503, {"error": "not kept: " + type(e).__name__}
+        if not x: return 404, {"error": "no such number"}
+        diag(f"farida ticket #{x['n']} is open again"); return 200, {"ok": True, "t": {"n": x["n"], "st": x["st"], "new": False, "back": True}}
+    code, body, k = farida_review.report_in(obj, _write600); t = body.get("t") or {}
+    if k: diag(f"farida ticket: {k} #{t.get('n', '?')}{'' if t.get('new') else ' again'}"); house_event("farida", (f"بلاغ رقم {t['n']} عن فريدة وصل: " if t.get("n") else "بلاغك عن فريدة وصل: ") + farida_review.KINDS[k])
     return code, body
+
+def _ticket(k, said, rid, at, text, by, late): return farida_tickets.add(k, said, rid, _write600, at=at, text=text, by=by, late=late)
+farida_review._s["ticket"] = _ticket
+def _ticket_done(x):
+    if x["st"] == "done": house_event("farida", f"بلاغ رقم {x['n']} عن فريدة خلص" + (f" في نسخة {x['v']}" if x.get("v") else ""))
+def farida_tickets_op(req):
+    """his phone's table (build 150): farida_tickets · farida_ticket_add {text, k: fix | new} · farida_ticket_back {n}"""
+    op, res = str(req.get("op")), ""
+    if op == "farida_ticket_add":
+        text = str(req.get("text") or "").strip()
+        if len(text) < 4: raise ValueError("اكتب البلاغ")
+        t = farida_tickets.add("new" if req.get("k") == "new" else "fix", "", str(req.get("rid") or "")[:40], _write600, text=text); res = f"✓ اتسجل برقم {t['n']}"; diag(f"farida ticket: his phone #{t['n']}")
+    elif op == "farida_ticket_back":
+        n = req.get("n"); x = farida_tickets.back(n, _write600) if isinstance(n, int) and not isinstance(n, bool) else None
+        if not x: raise ValueError("مفيش بلاغ بالرقم ده")
+        res = f"✓ البلاغ رقم {x['n']} اتفتح تاني"; diag(f"farida ticket #{x['n']} is open again (his phone)")
+    return {"farida_tickets": farida_tickets.view(), **({"result": res} if res else {})}
 
 def farida_review_now():
     with _mind["lock"]: l, mask = [dict(x) for x in _mind["past"]] + [dict(x) for x in _mind["talks"]], _mind_masker()
@@ -15398,6 +15441,11 @@ def devices(msg, out=None):
             st({"id": rid, "kind": "devices", **out})
             if op not in ("farida_board", "farida_board_code", "farida_board_unpair"): farida_say.kick()   # build 100: her sentence of a new star is made now, not when it is touched
             return
+        if op in ("farida_tickets", "farida_ticket_add", "farida_ticket_back"):   # build 150: his numbered list (his own phone, the home Wi-Fi / Tailscale; the tablet has its own road)
+            if not msg.get("_lan") or msg.get("_door") == "out" or msg.get("_farida"): st({"id": rid, "kind": "devices", "error": "البلاغات من واي فاي البيت أو Tailscale بس"}); return
+            try: st({"id": rid, "kind": "devices", **farida_tickets_op(req)}); return
+            except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+            except OSError: st({"id": rid, "kind": "devices", "error": "ماتسجلش، جرّب تاني"}); return
         if op in ("farida_meets", "farida_meet", "farida_meet_del"):   # build 85: his meetings (what was said: the home Wi-Fi / Tailscale only, never the outside door; ntfy.py never sends it on)
             if not msg.get("_lan") or msg.get("_door") == "out" or msg.get("_farida"):
                 diag(f"{op} refused: not on the Wi-Fi")
@@ -15414,6 +15462,7 @@ def devices(msg, out=None):
             if not msg.get("_lan") or msg.get("_farida"):
                 diag(f"{op} refused: not on the Wi-Fi")
                 st({"id": rid, "kind": "devices", "error": "التحكم في فريدة من واي فاي البيت بس"}); return
+            _farida_hot["at"] = time.time()
             try:
                 if op == "farida_act":
                     a = farida_act(req.get("cmd"), req.get("arg"))
@@ -15421,7 +15470,7 @@ def devices(msg, out=None):
                 res = ""
                 if op == "farida_tune":
                     _t, changed = _farida_tune_set(req.get("tune"))
-                    res = "✓ فريدة هتاخد الإعدادات في خلال دقيقة" if changed else "✓ الإعدادات زي ما هي"
+                    res = "✓ هتوصل فريدة حالًا" if changed else "✓ الإعدادات زي ما هي"
                 st({"id": rid, "kind": "devices", "farida_insights": farida_insights(), **({"result": res} if res else {})}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
         if op in ("farida_facts", "farida_fact_del", "farida_mind", "farida_mind_del"):   # build 20: what she remembers (the home Wi-Fi only)

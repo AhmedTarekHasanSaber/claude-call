@@ -179,7 +179,7 @@
   function minutes() {
     const b = budget(), used = Math.ceil(b.openMs / 60000);
     const el = $("mins");
-    if (el && window.FaridaRings) { const k = used / BUDGET.audioMin; FaridaRings.set(el, k, String(used), "دقيقة", k >= .9 ? "bad" : k >= .7 ? "warn" : ""); }
+    if (el && window.FaridaRings) { const k = used / BUDGET.audioMin; FaridaRings.set(el, k, String(used), "دقيقة", k >= .9 ? "bad" : k >= .7 ? "warn" : ""); FaridaRings.cap(el, "من " + BUDGET.audioMin); }   // build 150: his phone's number under it, in his words «تقرا من الconfiguration … ولو اتغيّرت تسمّع هنا على طول»
     return { min: used, of: CAP ? BUDGET.audioMin : null, sessions: b.sessions, max: CAP ? BUDGET.sessions : null, checks: b.checks };
   }
   function saveBudget(b) { try { localStorage.setItem("talkBudget", JSON.stringify(b)); } catch (e) {} }
@@ -300,7 +300,7 @@
       try { if (window.FaridaApps) FaridaApps.conf(c.apps); } catch (e) {}   // build 84: the tablet's apps (their list's version)
       try { if (window.FaridaMeet) FaridaMeet.conf(c); } catch (e) {}   // build 85: is his last meeting's summary ready?
       try { if (window.FaridaVoices && FaridaVoices.have) FaridaVoices.have(c.vx); } catch (e) {}   // build 100: whose voices the house knows, before the first turn is sent there
-      S.confAt = Date.now(); S.confErr = ""; S.confSrc = "nas";
+      S.confAt = Date.now(); S.confErr = ""; S.confSrc = "nas"; next = c.hot ? 1500 : placeAway() ? 20000 : 5000;   // build 150: what he changes in his app shows at once (away it costs internet: only while he is on her page there)
       if (!!had !== !!S.conf.key) log("conf v" + S.conf.v + ": key " + (S.conf.key ? "set" : "none"));
     } catch (e) {
       S.confErr = e.code === 403 ? "not paired" : "no nas"; next = 30000;
@@ -326,7 +326,7 @@
     try { if (window.Gaze) { Gaze.on = n.mirror; if (!n.mirror && window.Face && Face.lean) Face.lean(0); } } catch (e) {}   // cycle 27: his phone can stop her copying him (glances, head leans)
     try { if (window.Beat) { Beat.enabled = n.dance; if (!n.dance) Beat.stop("off"); } } catch (e) {}   // night 1: his phone can stop her dancing   // night 1: his phone can turn her touch games off
     const was = JSON.stringify(S.tune); S.tune = n;
-    S.idleMs = n.idle_s * 1000; BARGE_DB = BARGES[n.barge][0]; BARGE_MS = BARGES[n.barge][1]; BUDGET.audioMin = n.minutes;
+    if (!S.tuned || was !== JSON.stringify(n)) S.idleMs = n.idle_s * 1000; S.tuned = true; BARGE_DB = BARGES[n.barge][0]; BARGE_MS = BARGES[n.barge][1]; BUDGET.audioMin = n.minutes;
     try { if (window.FaridaSky) FaridaSky.on = n.sky && !/[?&]nosky\b/.test(location.search); } catch (e) {}
     try { if (window.Fx) Fx.idleScale = n.anims === "few" ? 2.5 : n.anims === "many" ? .45 : 1; } catch (e) {}
     if (was !== JSON.stringify(n)) { log("tune: idle " + n.idle_s + " s, barge " + n.barge + ", " + n.minutes + " min, sky " + n.sky + ", anims " + n.anims + ", spot " + n.spot + ", greet " + n.greet); try { minutes(); } catch (e) {} }
@@ -1858,7 +1858,7 @@
   const plainUnsaid = () => { const l = S.unsaid.filter((x) => !(x && x.his)); S.unsaid = S.unsaid.filter((x) => x && x.his); return l; };
   function laterText(plug) {
     const now = Date.now(), l = (houseOk() ? plainUnsaid() : []).map((t) => (t && t.kick ? t : { kick: t, at: now })).concat(S.onWake.filter((x) => now - x.at < 10 * 60000)); S.onWake = [];
-    if (plug) { const p = plug.laterHint(["whatsnew"]); if (p && p.n) { l.push({ kick: p.text.trim(), at: now }); p.done(); } }
+    if (plug) { const H = window.FaridaHis, T = window.FaridaTickets, his = !!(H && H.asks && H.asks(S.cur)), had = his && plug.peekLater && plug.peekLater(true).some((x) => x.k === "ticket-over"), p = plug.laterHint(his ? ["whatsnew"] : ["whatsnew", "ticket-over"]); if (p && p.n) { l.push({ kick: p.text.trim(), at: now }); p.done(); if (had && T && T.taken) T.taken(); } }   // (build 150: «البلاغ خلص» is told to him, nobody else)
     S.waited = l;
     return l.length ? "(حاجات حصلت وإنتي ساكتة. لو لسه تنفع قوليها دلوقتي بخفة، في جملة أو اتنين بس:)\n" + l.map((x) => x.kick).join("\n") : "";
   }
@@ -3327,13 +3327,13 @@
     const mine = c && tabletAsk(c); return mine && mine !== "cartoon" ? "" : c;
   }
   /** sent when her answer begins to be heard (he had the time to go on: «شغلي التلفزيون… على قناة سي بي سي»، «لا خلاص»), a second and a half after his words at the latest */
-  function houseSoon(u) { albumDo(u); if (u.toHouse || u.toLoud || u.toApp || u.toSum || u.toAlbum) S.orderAt = Date.now(); if (!u.toCarry && !(u.toHouse && !u.house) && !(u.toLoud && !u.loud) && !(u.toApp && !u.app) && !(u.toSum && !u.sum) && !(u.toAlbum && !u.album)) return; clearTimeout(u.houseT); u.houseT = setTimeout(() => { if (S.live && S.state === "open") houseDo(u); }, 1500); }
+  function houseSoon(u) { albumDo(u); tickDo(u); if (u.toHouse || u.toLoud || u.toApp || u.toSum || u.toAlbum) S.orderAt = Date.now(); if (!u.toCarry && !(u.toHouse && !u.house) && !(u.toLoud && !u.loud) && !(u.toApp && !u.app) && !(u.toSum && !u.sum) && !(u.toAlbum && !u.album)) return; clearTimeout(u.houseT); u.houseT = setTimeout(() => { if (S.live && S.state === "open") houseDo(u); }, 1500); }
   function houseDo(u) {
     if (u.toCarry && u.toHouseOk && S.cur === u && !S.doubt && !S.gated && window.FaridaCarry) { const c = u.toCarry; u.carryKey = u.carryKey || "k" + Date.now(); if (c !== u.carryDid) { u.carryDid = c; try { const h = heardHere(); if (c.drop) FaridaCarry.drop(c.drop, c.self, c.at); else FaridaCarry.put(u.carryKey, c.put || [], h.length ? h : window.Faces ? Faces.presentIds() : []); } catch (e) { log("carry: " + e.message); } } }   // build 110
     if (u.toLoud && !u.loud && u.toHouseOk && S.cur === u && !S.turn) { u.loud = loudNow(u.toLoud) || "-"; S.louder = u.loud; try { if (u.nap) localStorage.setItem(NAP_KEY, String(Date.now())); else localStorage.removeItem(NAP_KEY); } catch (e) {} tl("loud"); log("her loudness: " + u.loud); }
     if (u.toApp && !u.app && u.toHouseOk && S.cur === u && !S.turn) { u.app = u.toApp.id; tl("app"); log("an app of the tablet: " + u.app); FaridaApps.go(u.toApp, "voice"); }
     if (u.toSum && !u.sum && u.toHouseOk && S.cur === u && !S.turn) { u.sum = true; tl("sum"); FaridaMeet.show("voice"); }   // build 85
-    albumDo(u, true);   // build 86
+    albumDo(u, true); tickDo(u);   // build 86
     const c = u.toHouse; if (!c || u.house || !u.toHouseOk || S.cur !== u || S.turn) return; u.house = c; S.housed = (S.housed || 0) + 1; tl("house"); log("a request to the house, sent by the tablet");
     tool({ name: "send_command", args: { command: c } }).then((r) => { const t = String((r && r.result) || r || ""); if (!/^اتبعت/.test(t) && t !== (window.FaridaVoice || {}).CMD_DUP) tell("(الطلب اللي قلتي إنك بعتيه ماوصلش للبيت: " + t.slice(0, 200) + " قوليله كده في جملة.)", "house"); }).catch(() => {});
   }
@@ -3357,12 +3357,13 @@
   }
   /** the one line that goes before his words: only her name was said; a look he asked for; what she has to say or do for it; a feeling her face shows by itself */
   function beside(u, txt) {
-    u.sayIt = u.news = u.toHouse = u.offer = ""; u.toApp = u.toAlbum = null;
+    u.sayIt = u.news = u.toHouse = u.offer = ""; u.toApp = u.toAlbum = u.tick = null;
     if (bareName(txt)) return "(نادوا عليكي باسمك بس: «أيوه، أنا معاك أهو».)\n\n";
     if ((u.toSum = !S.doubt && !!window.FaridaMeet && FaridaMeet.asked(txt) === "sum")) return FaridaMeet.line();   // build 85: the summary's page comes on her screen; its words stay in the house, she only says that it is there
     u.toLoud = 0; u.exact = u.tone = ""; const FS = !S.gated && window.FaridaSure, call = FS && FS.callOut ? FS.callOut(nameRight(txt)) : "", mine = !call && FS && FS.voice ? FS.voice(nameRight(txt)) : ""; if (call || mine) { if (call && !u.shout) { u.shout = true; S.shouts = (S.shouts || 0) + 1; } u.exact = call || mine; return exactly(u.exact) + "\n\n"; }   // build 86: «نادي على كريم بصوت عالي», «اعملي أي صوت» (only words: in doubt they wait unheard with the rest)
     if (u.voice) { u.exact = u.voice; return exactly(u.exact) + "\n\n"; } if (u.voxNote) return u.voxNote + "\n\n";   // build 98: «أنا ماما» in somebody else's voice, «أنا مين؟»; she learns a voice
     if (u.songs) { u.exact = songsLine(); return exactly(u.exact) + "\n\n"; }   // build 91
+    const tk = tickAsk(u, txt); if (tk) return tk;   // build 150
     if ((u.toAlbum = albumAsk(txt, u))) { u.exact = FaridaAlbum.line(u.toAlbum); return exactly(u.exact) + "\n\n"; }   // build 86: her photo album
     if ((u.toLoud = loudAsk(u, txt)) && !u.nap) return loudLine(u.toLoud);
     const A = window.FaridaApps; if (A) A.heard(txt);   // (his «لا» while one is about to open)
@@ -3374,6 +3375,12 @@
     const l = lookAsked(u, txt), asked = l && !/^\(وشك حاسس/.test(l), P = window.FaridaPals; const rp = window.FaridaReport && !S.gated ? FaridaReport.told(txt) : ""; if (rp) { u.exact = rp; return exactly(rp) + "\n\n"; }
     return asked ? l : whatsLine(u, txt) || newsLine(u, txt) || sureLine(txt) || (P && P.line(txt)) || l || voxLine(u, txt);   // (a child she is chatting with: pals.js; last of all: she asks for his voice)
   }
+  /** build 150 (tickets.js): «ارجعي على الشاشة الرئيسية», «وريني البلاغات», «البلاغ رقم 3 وصل لفين»: the tablet does it by itself, once his last word is written and her name is sure */
+  function tickAsk(u, txt) {
+    const T = window.FaridaTickets; u.tick = null; if (!T || S.gated || S.test) return ""; const q = T.asked(nameRight(txt)); if (!q) return "";
+    u.tick = q; u.exact = T.line(q); return exactly(u.exact) + "\n\n";
+  }
+  function tickDo(u) { const q = u && u.tick; if (!q || u.ticked || !u.toHouseOk || S.doubt || S.gated || S.cur !== u) return; u.ticked = true; tl("tick-" + q.k); try { Promise.resolve(FaridaTickets.act(q)).catch((e) => log("tickets: " + e.message)); } catch (e) { log("tickets: " + e.message); } }
   /** build 110: a message for somebody who isn't here, left with her (carry.js) */
   function carryAsk(u, txt) {
     const C = window.FaridaCarry; if (!C || S.gated || S.test || S.trPlace === "office") return ""; let c = null; try { c = C.line(nameRight(txt), { front: window.Faces ? Faces.presentIds() : [], last: S.herLast, me: (heardHere().length === 1 && heardHere()[0]) || "" }); } catch (e) { log("carry: " + (e && e.stack || e)); }

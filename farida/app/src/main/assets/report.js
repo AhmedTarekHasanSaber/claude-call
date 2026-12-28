@@ -39,22 +39,24 @@
   const butt = (text) => { const t = flat(text); return BUTT.test(t) && t.trim().split(" ").length <= 24; };
 
   // ---- 1. what he says is wrong in her
-  const SEND = / (?:بلغ|بلغي|بلغيها|بلغها|بلغيهم|ابلغي|تبلغي\S*|سجليها|ابعتيها|ابعتها|تبعتيها|اكتبيها|صلحي|صلحيها) /, SEND2 = / (?:سجلي|ابعتي|اكتبي|قوليلهم) (?:ان )?(?:ال)?(?:غلطه|غلطه دي|غلطتك|ده غلط|دي غلط) /,
+  const SEND = / (?:بلغ|بلغي|بلغيها|بلغها|بلغيهم|بلغيه|ابلغي|تبلغي\S*|سجليها|سجليه|ابعتيها|ابعتيه|ابعتها|تبعتيها|اكتبيها|اكتبيه|صلحي|صلحيها|صلحيه) /, SEND2 = / (?:سجلي|ابعتي|اكتبي|قوليلهم) (?:ان )?(?:ال)?(?:غلطه|غلطه دي|غلطتك|ده غلط|دي غلط) /,
     WRONG = / (?:و|ب|ال|بال)?(?:غلط|غلطه|غلطات|الغلطه|الغلط|الغلطات|غلطتك|مشكله|المشكله|عيب|العيب|تتصلح|يتصلح|يتصلحوا|يصلحوها|يصلحوه|تتعدل|تتعمل تاني|تتكررش|تتكرر) /,
     // «ابعتي رسالة لماما», «بلغي بابا ان …»: somebody else's business
     FOR = / (?:ل(?!كلود|لبيت)\S{2,}|رساله|واتس\S*|النوته|ماما|بابا|تيته|جدو|عمو|خالو|طنط|الدكتور|المدرسه|الشركه|الصيانه) /,
     MINE = / انتي? (?:\S+ )?(?:غلطتي|غلطانه) | (?:عملتي\S*|قلتي\S*|قولتي\S*|رديتي) (?:حاجه|ده|دي|كده|كلام) غلط | (?:الغلطه دي منك|دي غلطه منك|ده غلط منك|دي غلطتك) | (?:ما ?تعمليش|متعمليش) (?:كده|الحركه دي) تاني /,
     SHOT = / (?:بتصور\S*|صورتيني|صورتينا|خدتيلي صوره|اخدتي صوره|خدتي صوره) /, UNASKED = / (?:ليه|من غير|محدش|ماحدش|\S*طلبت\S*|غلط\S*|كل شويه|لوحدك|بطلي|مش عايز\S*|مش عاوز\S*) /;
-  /** "" | photo | butt | fix. (cut, late, deaf, odd, say: sure.js has them) */
+  // build 150: «ما ده كده بلاغ», «سجلي بلاغ» (not «وريني البلاغات», «البلاغ وصل؟»)
+  const ASKS = / (?:ده|دي|كده|سجلي\S*|اعملي\S*|افتحي\S*|ابعتي\S*|خدي\S*|اكتبي\S*) (?:لي |كده |ب)?(?:ال)?بلاغ /, NOASK = / (?:فين|وصل|وصلت|خلص|كام|امتي|رقم) /;
+  /** "" | photo | butt | fix | ask. (cut, late, deaf, odd, say: sure.js has them) */
   function kind(t) {   // (t is flat already)
     if (t.trim().split(" ").length > 30) return "";
     if (SHOT.test(t) && UNASKED.test(t)) return "photo";
     if (/ (?:ما?)?تصور\S*ش /.test(t) && (/ من غير /.test(t) || (W.Photo && (W.Photo.counting || (W.Photo.last && Date.now() - W.Photo.last.at < 60000))))) return "photo";   // («ما تصورينيش» alone, and no photo was taken: only a no)
     if (BUTT.test(t)) return "butt";
-    return ((SEND.test(t) || SEND2.test(t)) && WRONG.test(t) && !FOR.test(t)) || MINE.test(t) ? "fix" : "";
+    return ((SEND.test(t) || SEND2.test(t)) && WRONG.test(t) && !FOR.test(t)) || MINE.test(t) ? "fix" : ASKS.test(t) && !NOASK.test(t) && !FOR.test(t.replace(/ (?:ل|ال|لل)?بلاغ /g, " ")) ? "ask" : "";
   }
   const LINES = { photo: ["حقك عليا، ماكانش المفروض أصوّرك. ببلّغ عنها حالًا عشان تتصلح.", "معاك حق، دي غلطتي. ببعت البلاغ دلوقتي عشان تتصلح."],
-    butt: ["حقك عليا، ساكتة أهو."], fix: ["معاك حق. ببعت البلاغ دلوقتي عشان تتصلح.", "تمام، ببلّغ عنها حالًا عشان تتصلح."] };
+    butt: ["حقك عليا، ساكتة أهو."], ask: ["تمام، بسجّله حالًا.", "حاضر، ببعته للبيت دلوقتي."], fix: ["معاك حق. ببعت البلاغ دلوقتي عشان تتصلح.", "تمام، ببلّغ عنها حالًا عشان تتصلح."] };
 
   // ---- to the house
   const ls = () => { try { return W.localStorage; } catch (e) { return null; } };
@@ -63,35 +65,45 @@
   function toast(text) {
     try { const el = document.getElementById("note"); if (!el) return; el.textContent = text; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => { if (el.textContent === text) { el.textContent = ""; el.classList.remove("on"); } }, 7000); } catch (e) {}
   }
-  let going = false;
+  let going = false; const wait = new Map();   // id → who waits for its number
   async function flush() {
     if (going || !S.q.length || !W.Talk || !W.Talk.nasPost) return; going = true; let n = 0;
     while (S.q.length) {
       const x = S.q[0];
       try {
         const r = await W.Talk.nasPost("farida/report", x, 9000); if (!r || r.ok !== true) throw new Error("not kept");
-        S.q = S.q.filter((y) => y !== x); save(); S.sent++; n++; if (S.last && S.last.id === x.id) S.last.ok = true;
+        S.q = S.q.filter((y) => y !== x); save(); S.sent++; n = (r.t && r.t.n) || n || -1; const w = wait.get(x.id); if (w) w(r.t || null); if (W.FaridaTickets) W.FaridaTickets.got(x, r.t, !!w); if (S.last && S.last.id === x.id) { S.last.ok = true; S.last.n = (r.t && r.t.n) || 0; }
       } catch (e) {
         S.failed++; if (S.last && S.last.id === x.id) S.last.ok = false;
         if (e && (e.code === 400 || e.code === 413)) { S.q = S.q.filter((y) => y !== x); save(); continue; }   // one the house can't take doesn't hold up those behind it
         break;
       }
     }
-    going = false; if (n) toast("وصل بلاغك ✓");
+    going = false; if (n) toast("وصل بلاغك ✓" + (n > 0 ? " رقم " + n : ""));
   }
+  /** what waits: thirty at most, and what he asked for in so many words is the last to go */
+  const keep = () => { while (S.q.length > 30) { const i = S.q.findIndex((x) => !x.tool && !/^(?:fix|ask)$/.test(x.k)); S.q.splice(i < 0 ? 0 : i, 1); } };
+  /** the same sentence, grown or written again: most of the shorter one's words are in the other */
+  const same = (a, b) => { const w = (x) => [...new Set(flat(x).trim().split(" "))], p = w(a), q = w(b), [s, l] = p.length < q.length ? [p, q] : [q, p]; return s.filter((x) => l.includes(x)).length >= s.length * .7; };
   /** he complained: k, his words, the last lines of the talk and its marks (codes) → on its way; the same one within 20 s goes once */
   function send(k, said, lines, marks) {
-    const now = Date.now(); if (S.last && S.last.k === k && now - S.last.at < 20000) return false;
-    const id = "r" + now.toString(36); S.last = { k, at: now, ok: null, id };
+    const now = Date.now(); if (S.last && S.last.k === k && now - S.last.at < 20000 && (!/^(?:fix|ask)$/.test(k) || same(said, S.last.said))) return false;   // (build 150: another thing he wants is another report)
+    const id = "r" + now.toString(36); S.last = { k, at: now, ok: null, id, said };
     S.q.push({ id, k, at: Math.round(now / 1000), said: String(said || "").slice(0, 400), lines: (lines || []).slice(-10).map((x) => ({ r: x.r, t: String(x.t || "").slice(0, 300) })), log: (marks || []).slice(-40).map((x) => String(x).slice(0, 60)) });
-    S.q = S.q.slice(-10); save(); flush(); return true;
+    keep(); save(); flush(); return true;
+  }
+  /** build 150: her tool (tickets.js): what he wants in clear words → its number from the house, or null: it waits here and goes by itself */
+  function add(o, ms) {
+    const id = "t" + Date.now().toString(36) + S.q.length; S.last = { k: o.k, at: Date.now(), ok: null, id };
+    S.q.push({ id, k: o.k, at: Math.round(Date.now() / 1000), text: String(o.text).slice(0, 240), said: String(o.said || "").slice(0, 400), by: o.by || "", tool: 1, lines: (o.lines || []).slice(-10).map((x) => ({ r: x.r, t: String(x.t || "").slice(0, 300) })), log: (o.marks || []).slice(-40).map((x) => String(x).slice(0, 60)) }); keep(); save();
+    return new Promise((ok) => { const t = setTimeout(() => { wait.delete(id); ok(null); }, ms); wait.set(id, (v) => { clearTimeout(t); wait.delete(id); ok(v); }); flush().then(() => { if (wait.has(id) && S.q.some((x) => x.id === id) && !going) flush(); }); });
   }
   /** «البلاغ وصل؟», «بعتيها؟»: what is true, or "" */
   function told(text) {
     const t = flat(text); if (t.trim().split(" ").length > 9 || !S.last || Date.now() - S.last.at > 30 * 60000) return "";
     if (!/ (?:وصل|وصلت|بعتي|بعتيها|بعتيه|بلغتي|بلغتيها|بلغتيهم|سجلتي|سجلتيها|اتبعت|اتبعتت) /.test(t) || !/ (?:البلاغ|بلاغي|الغلطه|المشكله|الشكوي|بعتيها|بلغتيها|بلغتيهم|سجلتيها|اتبعتت|بلغتي) /.test(t)) return "";
-    return S.last.ok ? "أيوه، البلاغ وصل البيت واتسجل." : "لسه ما وصلش، وهيتبعت لوحده أول ما البيت يرد.";
+    return S.last.ok ? "أيوه، البلاغ وصل البيت واتسجل" + (S.last.n ? " برقم " + S.last.n : "") + "." : "لسه ما وصلش، وهيتبعت لوحده أول ما البيت يرد.";
   }
   setInterval(flush, 2 * 60000); setTimeout(flush, 20000);
-  W.FaridaReport = Object.assign(S, { photo, photoTool, stop: (t) => STOP.test(flat(t)), butt, kind, LINES, send, flush, told });
+  W.FaridaReport = Object.assign(S, { photo, photoTool, stop: (t) => STOP.test(flat(t)), butt, kind, LINES, send, add, flush, told });
 })();

@@ -80,7 +80,7 @@ const live = (page) => page.evaluate(() => ({ mic: __tracks.filter((t) => t.kind
     check(same[0] && same[1] === 'بينزل ٧٧٪', 'A: a download moves on in the same tile: ' + same);
     await page.click('#screen-apps [data-id=shahid]'); await page.waitForTimeout(400); check((await page.evaluate(() => __opened.length)) === 0 && /بينزل/.test(await page.evaluate(() => document.getElementById('toast').textContent)), 'A: one that is not there yet says so');
     await page.click('#screen-apps [data-id=plex]'); await page.waitForTimeout(400); check(JSON.stringify(await page.evaluate(() => __opened)) === '[["plex",""]]', 'A: a tap opens it: ' + JSON.stringify(await page.evaluate(() => __opened)));
-    check((await page.evaluate(() => __look)).join() === '7.0', 'A: the list’s version reached the tablet');
+    check([...new Set(await page.evaluate(() => __look))].join() === '7.0', 'A: the list’s version reached the tablet');
     // ---- B
     asked.length = 0; await page.evaluate(() => { __away = 'plex'; onNativePause(); onAway('plex'); }); await page.waitForTimeout(500);
     let l = await live(page); check(l.mic === 0 && l.cam === 0 && l.ears === 'rest' && l.eye === 'rest', 'B: under the app the mic and the camera are closed for real: ' + JSON.stringify(l));

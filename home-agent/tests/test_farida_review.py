@@ -7,7 +7,7 @@ def talk(at, *l, **k): return dict({"at": at, "mins": 1, "lines": [{"r": "he" if
 MASK = lambda t: str(t).replace("كريم", "[ضيف]")
 class Review(unittest.TestCase):
     def setUp(self):
-        self.wrote = []; R._s.update(d={"reports": [], "hours": [], "last": 0.0}, busy=False); self.w = lambda p, o: self.wrote.append(json.loads(json.dumps(o)))
+        self.wrote = []; R._s.update(d={"reports": [], "hours": [], "last": 0.0}, busy=False, ticket=None); self.w = lambda p, o: self.wrote.append(json.loads(json.dumps(o)))
     def test_complaints(self):
         for t, k in {"انتي بتصوريني من غير ما اطلب منك": "photo", "محدش طلب مني بتصوريني": "photo", "ما تصورينيش": "", "ابعتي رسالة لماما ان في مشكلة": "", "محدش نادى عليا وانا نايم": "", "محدش كلمك يا فريدة": "butt", "المفروض انت ما تتكلمش": "butt", "بنادي عليكي ومبترديش": "deaf",
                      "طيب بلغها ان الغلطة دي عشان ما تتعملش تاني": "fix", "دي غلط ابعتيها عشان تتصلح": "fix", "صوريني": "", "الإجابة غلط": "", "ابعتي رسالة لماما": "", "شغلي الكاميرات": "", "الساعة كام": ""}.items(): self.assertEqual(R.complaint(t), k, t)

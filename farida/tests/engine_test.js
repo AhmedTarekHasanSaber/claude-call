@@ -323,7 +323,7 @@ it("a tool answered and she said nothing: its answer again with his own words, o
   W.say("النت عامل ايه", 1200, -31); await W.run(8000); same(W.G.turns.filter((t) => /^\(الـ NAS/.test(t.all)).length, 1, "what he asked to know is told all the same, once"); same(W.S.state, "open", "and the talk goes on");
 }, ["words"]);
 it("she says it is done and called nothing: told to do it, once; a question back, a joke or a talk about it: never", async () => {
-  const W = await home(); W.S.tune = Object.assign({}, W.S.tune, { house: false }); let k = 0; const said = ["بعته أشغل يوتيوب على الماك", null, "حاضر", "حاضر", "بعته من شوية ولسه مردش", "أقفل الراوتر كمان؟"]; W.G.toolBack = () => ({ ms: 400, sec: 0 });
+  const W = await home(); W.S.tune = Object.assign({}, W.S.tune, { house: false }); W.N.conf.tune = { house: false }; let k = 0; const said = ["بعته أشغل يوتيوب على الماك", null, "حاضر", "حاضر", "بعته من شوية ولسه مردش", "أقفل الراوتر كمان؟"]; W.G.toolBack = () => ({ ms: 400, sec: 0 });
   W.G.answer = () => { const x = said[k++]; return x === null ? { ms: 500, tools: [{ name: "send_command", args: { command: "شغل يوتيوب" } }], sec: 0 } : { words: x, ms: 500, sec: .9 }; };
   const s = call(W, "فريدة شغلي يوتيوب على الماك", 1700); await W.run(8000);
   same(W.G.turns.length, 2, "told once"); const x = W.G.turns[1]; ok(x && /^\([\s\S]{3,}\)\n\n[\s\S]*شغلي يوتيوب على الماك/.test(x.all), "that nothing happened, then his words: " + (x && x.all.slice(0, 140))); same(W.N.posts.filter((q) => /farida\/cmd/.test(q.u)).length, 1, "and the house got it, once"); void s;

@@ -137,7 +137,7 @@ class Farida2(unittest.TestCase):
         put("dev", {"devs": {"aa:00:00:00:00:01": {"ip": "10.0.0.40", "last": now - 9e5}, "aa:00:00:00:00:02": {"ip": "10.0.0.40", "last": now - 60}}})
         put("tab", {"mac": "AA:00:00:00:00:02"})
         with mock.patch.multiple(agent, USAGE=f["u"], USAGE_NAMES=f["n"], NETDEV=f["dev"], FARIDA_TAB=f["tab"]):
-            def ask(ip, t=now): agent._farida_net_c.update(t=0.0, v=None); return agent._farida_net(ip, t)
+            def ask(ip, t=now): agent._farida_net_c.update(t=0.0, v=None); v = agent._farida_net(ip, t); return v and {k: x for k, x in v.items() if k not in ("top", "top_day")}
             self.assertIsNone(ask("10.0.0.40"))                                                                # nothing read from the router yet
             put("u", {"days": {day: {"aa:00:00:00:00:01": [9e9, 0], "aa:00:00:00:00:02": [3e8, 4.2e7]}}})
             self.assertEqual(ask("10.0.0.40"), {"mb": 342.0, "day": day, "usual": 0})                                      # the one that holds the address now
@@ -212,6 +212,7 @@ class Farida2(unittest.TestCase):
         return {k: v for k, v in c.items() if k not in ("models", "hear", "tune", "acts", "name", "apps") and not (k == "meet" and v is None)}   # 24.15: meet only once asked
 
     def test_conf_round_trip_and_version(self):
+        agent._farida_hot["at"] = 0.0
         self.assertEqual(self.conf_json(), {"key": "", "voice": "Kore", "lang": "ar", "call": "", "enroll": 0, "forget": [], "v": 0, "vx": {}, "places": {}})
         a = self.phone_set({"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة"})
         self.assertEqual(a["farida_conf"], {"v": 1, "key": True}); self.assertIn("state", a)
@@ -1990,7 +1991,7 @@ class Farida2(unittest.TestCase):
 
     def test_tune_clamped_kept_and_written_on_change_only(self):
         a = self.ctl_op({"op": "farida_tune", "tune": {"idle_s": 99, "barge": "soft", "sky": 0, "zzz": 1, "minutes": 10}})
-        self.assertIn("خلال دقيقة", a["result"])
+        self.assertIn("حالًا", a["result"]); self.assertTrue(agent._farida_conf_out()["hot"])   # build 150: she reads it every second and a half now
         self.assertEqual(a["farida_insights"]["tune"], {"idle_s": 60, "barge": "soft", "sky": False, "minutes": 30})
         self.assertEqual(os.stat(agent.FARIDA_CONF).st_mode & 0o777, 0o600)
         m0 = os.stat(agent.FARIDA_CONF).st_mtime_ns; time.sleep(0.02)

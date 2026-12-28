@@ -314,10 +314,14 @@
   // phone), and out of the house the SIM's bytes (Android's own count, all the tablet) and what she used on somebody else's Wi-Fi
   var net = (function () {
     var o = load(KEY_NET) || {}, n = function (x, d) { x = num(x); return x != null && x >= 0 ? x : d; };
-    return { day: DAY_RE.test(str(o.day)) ? o.day : "", home: n(o.home, -1), sim: n(o.sim, 0), ext: n(o.ext, 0), all: n(o.all, -1), usual: n(o.usual, 0), savedAt: 0 };
+    return { day: DAY_RE.test(str(o.day)) ? o.day : "", home: n(o.home, -1), sim: n(o.sim, 0), ext: n(o.ext, 0), all: n(o.all, -1), usual: n(o.usual, 0), top: n(o.top, 0), savedAt: 0 };
   })();
-  function netOf(k) { if (net.day !== k) net = { day: k, home: -1, sim: 0, ext: 0, all: -1, usual: net.usual, savedAt: 0 }; return net; }
-  function saveNet(force, t) { if (!force && t - net.savedAt < 60000 && t >= net.savedAt) return; net.savedAt = t; keep(KEY_NET, { day: net.day, home: net.home, sim: net.sim, ext: net.ext, all: net.all, usual: net.usual }); }
+  /** the 15th his internet month began on: her biggest day is counted from it (he said Dec 28 «reset كل يوم 15 في الشهر … related بالشهر نفسه») */
+  function per(k) { var y = +k.slice(0, 4), m = +k.slice(5, 7); if (+k.slice(8) < 15 && !--m) { m = 12; y--; } return y + "-" + pad2(m) + "-15"; }
+  function netOf(k) {   // (a day that is over: was it her biggest? The house knows its own days, not what she used outside on the SIM)
+    if (net.day !== k) net = { day: k, home: -1, sim: 0, ext: 0, all: -1, usual: net.usual, top: net.day && net.day < k && per(net.day) === per(k) ? Math.max(net.top || 0, Math.max(0, net.home) + net.sim + net.ext) : 0, savedAt: 0 }; return net;
+  }
+  function saveNet(force, t) { if (!force && t - net.savedAt < 60000 && t >= net.savedAt) return; net.savedAt = t; keep(KEY_NET, { day: net.day, home: net.home, sim: net.sim, ext: net.ext, all: net.all, usual: net.usual, top: net.top }); }
   function netReading(d, t, tf) {   // d = the feed's {rxtx: the SIM's bytes today, all: all hers today}
     var k = dayKey(t); if (tf ? Math.abs(t - tf) <= 10 * 60000 && dayKey(tf) !== k : t - midnight(t) < 2 * 60000) return;   // made before midnight: yesterday's
     var n = netOf(k), sim = num(d.rxtx), all = num(d.all);
@@ -328,7 +332,7 @@
   function netHome(h) {   // the NAS's home.json (every ~5 min)
     var x = h && h.net, t = now(), mb = x && typeof x === "object" ? num(x.mb) : null;
     if (mb == null || mb < 0 || x.day !== dayKey(t)) return;
-    netOf(x.day).home = mb * 1048576; if (num(x.usual) != null) net.usual = Math.max(0, x.usual) * 1048576; saveNet(true, t); showData();
+    netOf(x.day).home = mb * 1048576; if (num(x.usual) != null) net.usual = Math.max(0, x.usual) * 1048576; if (num(x.top) != null) net.top = Math.max(net.top || 0, x.top * 1048576); saveNet(true, t); showData();
   }
   /** bytes of internet today; -1 = at home and the NAS hasn't said its number today: never her own count of the house's traffic in its place */
   function usedToday(t) {
@@ -408,8 +412,9 @@
       try { W.addEventListener("resize", function () { if (dataEl && dataEl.classList.contains("on") && !strip) placeData(); }); } catch (e) {}
     }
     if (dataEl.getAttribute("data-k") !== kind) { dataEl.setAttribute("data-k", kind); if (!ringed()) dataEl.innerHTML = icon(ICON[kind]) + "<span></span>"; }
-    if (on && ringed()) {   // build 146: a ring: today's out of its usual day (none known yet: out of 1 GB)
-      var b = Math.max(0, usedToday(now())), w = usedText(now()).split(" "); W.FaridaRings.set(dataEl, W.FaridaRings.ofGiga(b), w[0].replace(/[٠-٩]/g, function (c) { return c.charCodeAt(0) - 1632; }).replace("٫", "."), w[1] || "", tooMuch(now()) ? "warn" : "");
+    if (on && ringed()) {   // build 146: a ring: today's out of its biggest day since the 15th
+      var b = Math.max(0, usedToday(now())), w = usedText(now()).split(" "), west = function (s) { return s.replace(/[٠-٩]/g, function (c) { return c.charCodeAt(0) - 1632; }).replace("٫", "."); }, top = net.top || 0;
+      W.FaridaRings.set(dataEl, W.FaridaRings.ofTop(b, top), west(w[0]), w[1] || "", tooMuch(now()) || (top > 0 && b > top) ? "warn" : ""); W.FaridaRings.cap(dataEl, !top ? "" : b > top ? "رقم قياسي" : "أعلى يوم " + west(mbText(top)));
     } else if (on) { dataEl.lastChild.textContent = dataText(); if (!(dataEl.parentNode && dataEl.parentNode.id === "strip")) placeData(); }
     if (on) dataEl.classList.add("on"); else dataEl.classList.remove("on");
     if (tooMuch(now())) dataEl.classList.add("much"); else dataEl.classList.remove("much");
