@@ -56,4 +56,21 @@ def report(people, S, dq):
                 if i in al: ok.setdefault(i, []).append(hit == i)
                 bad += bool(hit) and hit != i; tot += 1
             out.append(f"best {t} middle {m}: right " + " ".join(f"{num[i]} {100 * sum(v) / len(v):.0f}%" for i, v in ok.items()) + f" | wrong {bad}/{tot}")
-    return "\n".join(out)
+    return "\n".join(out + who(P, num, S, dq))
+
+
+def who(P, num, S, dq):
+    """whose face is in each group that has a name or a guess, by the photos' year: how near the year's middle is to each person's middle"""
+    import time
+    fx = {f[0]: f for f in S["faces"]}; mids = [(num[i], role[:3], len(l), _mid(l)) for i, role, l in P]
+    out = ["people: " + " ".join(f"{n} {r} {k}" for n, r, k, _ in mids), "people's middles: " + " ".join(f"{a[0]}~{b[0]} {_dot(a[3], b[3]):.2f}" for i, a in enumerate(mids) for b in mids[i + 1:] if _dot(a[3], b[3]) >= .3)]
+    big = sorted((g for g in S["groups"] if not g.get("hidden")), key=lambda g: -len(g["fids"]))[:12]
+    for g in [g for g in S["groups"] if g.get("id") or g.get("auto")][:6] + [g for g in big if not g.get("id") and not g.get("auto")]:
+        ys = {}
+        for x in g["fids"]:
+            if x in fx: ys.setdefault(time.gmtime(fx[x][2]).tm_year if fx[x][2] else 0, []).append(fx[x])
+        out.append(f"group of {len(g['fids'])} " + (f"named {num.get(g['id'], 'x')}" if g.get("id") else f"guess {num.get(g['auto'], 'x')}" if g.get("auto") else "no name"))
+        for y in sorted(ys):
+            es = [_unit(dq(f[8])) for f in ys[y][:: max(1, len(ys[y]) // 150)]]; m = _mid(es); near = sorted(((_dot(m, x[3]), x[0]) for x in mids), reverse=True)[:3]
+            out.append(f"  {y}: {len(ys[y])} faces, together {_q([_dot(e, m) for e in es], .1, .5)}, nearest " + " ".join(f"{n} {c:.2f}" for c, n in near))
+    return out
