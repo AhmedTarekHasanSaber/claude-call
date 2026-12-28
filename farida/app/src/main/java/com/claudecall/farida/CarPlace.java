@@ -75,12 +75,25 @@ final class CarPlace {
     /** build 136: his home, his work and his shop as he sent them himself, from the house's settings (kept on the NAS and here only). The newest word wins: a link he sent, or «هنا البيت» said later in the car */
     static boolean his(Context c, org.json.JSONObject o) {
         if (o == null) return false;
-        for (String k : new String[]{"home", "work", "shop"}) {
-            org.json.JSONObject x = o.optJSONObject(k); if (x == null) continue;
-            long at = x.optLong("at"); String p = x.optString("p");
-            if (at > prefs(c).getLong("his_" + k, 0) && p.matches("-?\\d{1,2}\\.\\d{3,8},-?\\d{1,3}\\.\\d{3,8}")) prefs(c).edit().putString(k, p).putLong("his_" + k, at).apply();
+        SharedPreferences.Editor e = prefs(c).edit(); java.util.TreeSet<String> own = new java.util.TreeSet<>();
+        for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) {
+            String k = it.next(); org.json.JSONObject x = o.optJSONObject(k); if (x == null || !k.matches("home|work|shop|p[0-9a-f]{4}")) continue;
+            long at = x.optLong("at"); String p = x.optString("p"); boolean three = !k.startsWith("p");
+            if (at > prefs(c).getLong("his_" + k, 0)) {
+                if (p.isEmpty()) e.remove(k).putLong("his_" + k, at);   // build 147: he took it away on his phone
+                else if (p.matches("-?\\d{1,2}\\.\\d{3,8},-?\\d{1,3}\\.\\d{3,8}")) e.putString(k, p).putLong("his_" + k, at);
+            }
+            if (!three && !p.isEmpty()) own.add(k);
         }
+        e.putString("own", android.text.TextUtils.join(",", own)).apply();
         return true;
+    }
+
+    /** the places she knows (build 147: the ones he adds by name on his phone, too) */
+    static java.util.List<String> ids(Context c) {
+        java.util.List<String> a = new java.util.ArrayList<>();
+        for (String k : ("home,work,shop," + prefs(c).getString("own", "")).split(",")) if (!k.isEmpty() && at(c, k) != null) a.add(k);
+        return a;
     }
 
     /** {lat, lon} of home, or null before the box has been home with a fix */

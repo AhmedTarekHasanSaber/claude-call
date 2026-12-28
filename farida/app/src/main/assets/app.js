@@ -420,18 +420,39 @@
     let list = null, every = 4;
     try { const r = await fetch("nas/farida/stills.json", { cache: "no-store" }); if (r.ok) { const b = await r.json(); list = b.cams || []; every = Math.max(2, +b.every || 4); } } catch (e) {}
     if (!list || !list.length) { toast("مش واصلة لكاميرات البيت دلوقتي"); return; }
+    // build 147 (Dec 28, he said at work «مفيش صور بتاعه الكاميرات بتظهر، وكمان مفيش زرار الاكس»): each picture used to be fetched twice, and again every 4 s whether the one before had come or not: on a slow
+    // line none ever finished. Now one at a time for each camera, fetched once; the next only after it; what is missing says why; a tap makes one big and small again; ✕ is a button that can't be missed
     box = document.createElement("div"); box.id = "stills";
-    box.innerHTML = `<button class="x" aria-label="Close">${ph("x-circle")}</button><div class="grid${list.length > 4 ? " many" : ""}">` +
-      list.slice(0, 6).map((c) => `<figure><img alt="" data-n="${encodeURIComponent(c.n)}"><figcaption>${(c.l || c.n).replace(/[<>&]/g, "")}</figcaption></figure>`).join("") + (list.length === 3 || list.length === 5 ? `<div class="spare">كاميرا جديدة</div>` : "") + "</div>";   // build 144: the free place, where the next camera will go
+    box.innerHTML = `<button class="shut" aria-label="Close">${ph("x-circle")}<span>اقفل</span></button><div class="grid${list.length > 4 ? " many" : ""}">` +
+      list.slice(0, 6).map((c) => `<figure data-n="${encodeURIComponent(c.n)}"><img alt=""><i class="st">بتوصل…</i><figcaption>${(c.l || c.n).replace(/[<>&]/g, "")}</figcaption></figure>`).join("") + (list.length === 3 || list.length === 5 ? `<div class="spare">كاميرا جديدة</div>` : "") + "</div>";   // build 144: the free place, where the next camera will go
     document.body.appendChild(box);
     requestAnimationFrame(() => box.classList.add("on"));
-    S_stills.n = (S_stills.n || 0) + 1;
-    const imgs = [...box.querySelectorAll("img")];
-    const load = () => { if (window.FaridaAsleep) return close("asleep"); imgs.forEach((im) => { const u = "nas/farida/still/" + im.dataset.n + ".jpg?t=" + Date.now(); const n = new Image(); n.onload = () => { im.src = u; im.classList.add("ok"); }; n.src = u; }); };
-    const t = setInterval(load, every * 1000), end = setTimeout(() => close("time"), keep || stay ? 3600000 : 180000);
-    function close() { clearInterval(t); clearTimeout(end); box.classList.remove("on"); setTimeout(() => box.remove(), 400); }
-    box.querySelector(".x").addEventListener("click", close); box.close = close;
-    load();
+    S_stills.n = (S_stills.n || 0) + 1; S_stills.got = S_stills.bad = 0;
+    let shut = false; const figs = [...box.querySelectorAll("figure")], urls = new Map();
+    const one = async (f) => {
+      const im = f.querySelector("img"), st = f.querySelector(".st"); let bad = 0;
+      while (!shut && box.isConnected) {
+        if (window.FaridaAsleep) return close();
+        const big = box.querySelector("figure.big"); if (big && big !== f) { await pause(700); continue; }
+        const t0 = Date.now(); let why = "", code = 0;
+        try {
+          const r = await fetch("nas/farida/still/" + f.dataset.n + ".jpg?t=" + t0, { cache: "no-store" });
+          code = r.status; if (!r.ok) why = r.status === 503 ? "الكاميرا مش بترد" : "البيت مش بيرد (" + r.status + ")";
+          else {
+            const b = await r.blob(); if (shut) return; const u = URL.createObjectURL(b);
+            try { await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = u; }); } catch (e) { URL.revokeObjectURL(u); throw e; }
+            if (shut) return URL.revokeObjectURL(u);
+            if (urls.get(f)) URL.revokeObjectURL(urls.get(f)); urls.set(f, u); im.classList.add("ok"); st.textContent = ""; bad = 0; S_stills.got++; f.dataset.at = String(Date.now());
+          }
+        } catch (e) { why = "الصورة ماوصلتش"; }
+        if (why) { S_stills.bad++; if (++bad === 2) (window.FaridaPlug && FaridaPlug.err ? FaridaPlug.err(new Error("a camera picture did not come: " + (code || "no answer")), "stills") : 0); st.textContent = im.classList.contains("ok") ? (bad > 2 ? "صورة قديمة" : "") : why + "، بحاول تاني…"; }
+        await pause(Math.max(400, (why ? Math.min(15, 2 * bad + 1) : every) * 1000 - (Date.now() - t0)));
+      }
+    };
+    const end = setTimeout(() => close(), keep || stay ? 3600000 : 180000);
+    function close() { if (shut) return; shut = true; clearTimeout(end); box.classList.remove("on"); setTimeout(() => { box.remove(); urls.forEach((u) => URL.revokeObjectURL(u)); }, 400); }
+    box.querySelector(".shut").addEventListener("click", (e) => { e.stopPropagation(); close(); }); box.close = close;
+    figs.forEach((f, k) => { f.addEventListener("click", () => { const was = f.classList.contains("big"); figs.forEach((x) => x.classList.remove("big")); f.classList.toggle("big", !was); }); setTimeout(() => one(f), k * 150); });
   }
   addEventListener("faridatouch", () => { lastTouch = Date.now(); });   // build 90: a finger on a living drawing (living.js keeps it for itself)
   const S_stills = window.Stills = { show: (o) => ((o && o.his) || (window.FaridaCamKey && FaridaCamKey.ok()) ? (stills(), true) : false) };   // (build 105: this way in has the key's door too)

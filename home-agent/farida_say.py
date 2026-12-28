@@ -20,7 +20,7 @@ GOOD, FAIR = .75, .62                     # how alike what was heard is to what 
 SYSTEM = ("إنتي فريدة، بنت مصرية صوتها مرح ودافي. شغلك دلوقتي إنك تقولي بصوتك الكلام اللي بين القوسين «» زي ما هو بالظبط، من أوله لآخره، "
           "من غير ما تزودي كلمة أو تنقصي كلمة، ومن غير ما تردي عليه. اتكلمي مصري.")
 GAP = 8   # seconds between two sentences: her ears at home hear every one of them, and they hear her name first
-_st = {"lock": threading.Lock(), "wake": threading.Event(), "conf": None, "heard": None, "diag": None, "busy": None, "have": None, "tries": {}, "made": 0, "bad": 0, "why": "", "day": "", "n": 0, "ms": 0}
+_st = {"lock": threading.Lock(), "wake": threading.Event(), "conf": None, "heard": None, "diag": None, "busy": None, "have": None, "tries": {}, "ptries": {}, "made": 0, "bad": 0, "why": "", "day": "", "n": 0, "ms": 0}
 
 
 def setup(conf=None, heard=None, diag=None, busy=None):
@@ -163,10 +163,10 @@ def pack(pcm):
     return b""
 
 
-def make(text, k, voice, connect=None):
+def make(text, k, voice, connect=None, how=None):
     """one sentence, at most TAKES times over: the first good one, else the best fair one → bytes, or b"" (and _st["why"])"""
     best = (0, b"")
-    for ask in asks(text)[:TAKES]:
+    for ask in (how or asks(text))[:TAKES]:
         pcm = trim(session(k, voice, ask, connect)); g, why = judge(text, pcm); _st["why"] = why
         if g >= GOOD: return pack(pcm)
         if g > best[0]: best = (g, pcm)
@@ -213,6 +213,32 @@ def once(connect=None, now=None):
 def hopeless(k):
     """its sound won't come soon (no key, the day's share spent, or it already failed once: tried again only minutes later) -> True"""
     return not _voice()[0] or _st["n"] >= DAY_MAX or k in _st["tries"]
+
+
+# ---- Dec 28: other sentences of hers that are said again and again («بابا وصل الشغل» on the TV): made once, kept in a folder of their own (the board's cleaning never sees them)
+def phrase(text):
+    """→ its sound if it is there, else None"""
+    try:
+        with open(os.path.join(DIR, "p", key(text, _voice()[1]) + ".ogg"), "rb") as f: return f.read()
+    except OSError: return None
+
+
+def phrases(texts, connect=None, now=None):
+    """makes those that are missing, → how many are still missing"""
+    now = time.time() if now is None else now; gk, voice = _voice(); left = 0; day = time.strftime("%F", time.localtime(now))
+    if _st["day"] != day: _st["day"], _st["n"] = day, 0
+    for t in dict.fromkeys(texts):
+        if phrase(t): continue
+        left += 1; n, at = _st["ptries"].get(t, (0, 0))
+        if not gk or at > now or _st["n"] >= DAY_MAX or (_st["busy"] and _st["busy"]()): continue
+        _st["n"] += 1
+        try: b = make(t, gk, voice, connect, [f"قولي بصوتك لأهل البيت، بفرحة ودفا: «{t}»", f"اقري الجملة دي بصوت دافي وواضح زي ما هي بالظبط: «{t}»"])
+        except Later: b = b""
+        if not b: _st["ptries"][t] = (n + 1, now + LATER[min(n, len(LATER) - 1)]); continue
+        d = os.path.join(DIR, "p"); os.makedirs(d, mode=0o700, exist_ok=True); f = os.path.join(d, key(t, voice))
+        with os.fdopen(os.open(f + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as h: h.write(b)
+        os.replace(f + ".new", f + ".ogg"); _st["ptries"].pop(t, None); left -= 1
+    return left
 
 
 _kicks = []   # Dec 27: who else hears of a changed board (farida_board_tv: the TV's announcement)

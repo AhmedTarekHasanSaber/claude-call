@@ -16,6 +16,7 @@ import farida_name   # Dec 22: her own model for «فريدة», trained on his 
 import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
 import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
 import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
+import farida_places   # Dec 28: his places by name: what is said when he arrives and leaves, his phone's list
 import farida_map   # Dec 26: the house's own map of Egypt and his pin, for «بابا وصل البيت» (farida-tablet)
 import farida_car   # Dec 26: her app in his car, a second device with a key and a role of its own (asked for by farida-car)
 import farida_bday   # Dec 26: the birthdays of the people she knows: who is how old, whose day is near (farida-tablet)
@@ -811,6 +812,19 @@ def _portal_cams():
     except (OSError, ValueError): cams = []
     return [{"name": c.get("name"), "label": (c.get("label") or c.get("name") or "")} for c in cams if c.get("name") and not c.get("off")]
 
+_still_said = {}
+def _still_none(cam):
+    """Farida away asked for a camera's picture and there was none: said once in 10 min (Dec 28: he saw empty squares and nothing here told of it)"""
+    if time.time() - _still_said.get(cam, 0) > 600: _still_said[cam] = time.time(); diag(f"farida stills: no picture of {cam}")
+
+def farida_stills_try():
+    """`house farida stills`: each camera's picture as the tablet gets it away: KB and ms, nothing of what is in it"""
+    out = []
+    for c in _portal_cams():
+        t0 = time.time(); fp = _cam_jpeg(c["name"], maxage=0); ok = bool(fp and time.time() - os.path.getmtime(fp) < 30)
+        out.append(f"{c['name']}: " + (f"{os.path.getsize(fp) // 1024} KB, {round((time.time() - t0) * 1000)} ms" + ("" if ok else " (old)") if fp else "none"))
+    return "; ".join(out) or "no cameras"
+
 def _cam_jpeg(cam, maxage=2.3):
     """A small JPEG of the camera's newest moment, made on demand from the last seconds kept in RAM (never the disk),
     cached a couple of seconds. Returns a path or None. Only runs while someone is actually looking at the portal."""
@@ -1115,7 +1129,7 @@ def serve_clips(outside=False):
                     except Exception as e: return self._send(500, {"error": str(e)[:200]})
                 try:
                     if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
-                    if p == "/farida/conf.json": return self._send(200, _farida_conf_out())   # (+ her Gemini models, hear v2: build 23)
+                    if p == "/farida/conf.json": return self._send(200, dict(_farida_conf_out(), places=farida_places.conf()))   # (+ her Gemini models, hear v2: build 23)
                     if p == "/farida/hb": return self._send(200, _farida_hb())
                     if p == "/farida/people": return self._send(200, _farida_people_pk())
                     if p == "/farida/mind.json": return self._send(200, _farida_mind_view())
@@ -1132,6 +1146,7 @@ def serve_clips(outside=False):
                 cn = next((c["name"] for c in _portal_cams() if _cam_id(c["name"]) == sm.group(1)), "")
                 if not cn: return self._send(404, {"error": "no such camera"})
                 fp = _cam_jpeg(cn, maxage=FARIDA_STILL_EVERY - .5)
+                if not fp: _still_none(cn)
                 if not fp: return self._send(503, {"error": "no picture now"})
                 try:
                     with open(fp, "rb") as fh: return self._send(200, fh.read(), "image/jpeg")
@@ -1232,11 +1247,11 @@ def serve_clips(outside=False):
                 if n < 0 or n > farida_car.MSG_MAX * 4 // 3 + 4096: return self._send(413, {"error": "too big"})
                 raw = self.rfile.read(n) if n else b""
                 key = self.headers.get("X-Farida-Key", "")
-                if not farida_car.is_car(key): return self._send(403, {"error": "the car's only"})
                 no = _farida_gate(p, ip, key)
                 if no: return self._send(*no)
                 try: obj = json.loads(raw or b"{}")
                 except ValueError: return self._send(400, {"error": "not json"})
+                if not farida_car.is_car(key) and not (isinstance(obj, dict) and obj.get("kind") in ("arrive", "leave") and obj.get("place") in farida_places.known()): return self._send(403, {"error": "the car's only"})   # Dec 28: his tablet says when he reaches or leaves one of his own places
                 code, body, say, it = farida_car.msg_in(obj)
                 if it: farida_car_msg_out(it)
                 return self._send(code, body)
@@ -9712,7 +9727,7 @@ def _farida_hb_view():
 # does it once and acks the seq on her next report.
 FARIDA_DIAG_MAX = 8 * 1024
 _FDIAG_DEV = ("v", "wv", "wvpkg", "sdk", "rel", "model", "net", "bat", "chg", "owner", "home", "lux", "ready", "up", "ts",
-              "scr", "bright", "page", "upd", "via", "mob", "all", "on", "vol", "mem", "wf", "apps", "dsk", "meet", "mic")   # mic: the car's microphone as Android tells it (build 133); meet: «on.12m.p24.u22» = in a meeting . minutes . pieces . written down here (.loud = the tablet isn't really mute), «off.3» = still to come home; apps: farida_apps.told; dsk: GB free / in all; wf: the Wi-Fi's switch, how often she opened it again (Wifi.java); on: the screen (0 = he turned it off: she sleeps for real); mem: MB free / in all (Dec 23: what closed her)
+              "scr", "bright", "page", "upd", "via", "mob", "all", "on", "vol", "mem", "wf", "apps", "dsk", "meet", "mic", "plc")   # plc: his places (build 147): «3.ok.fix.in» = known . may look . a fresh fix . in one of them; mic: the car's microphone as Android tells it (build 133); meet: «on.12m.p24.u22» = in a meeting . minutes . pieces . written down here (.loud = the tablet isn't really mute), «off.3» = still to come home; apps: farida_apps.told; dsk: GB free / in all; wf: the Wi-Fi's switch, how often she opened it again (Wifi.java); on: the screen (0 = he turned it off: she sleeps for real); mem: MB free / in all (Dec 23: what closed her)
 _fdiag = {"t": 0.0, "lines": collections.deque(maxlen=30), "seen": {}, "said": collections.deque(maxlen=12), "dev": {},
           "ctl": {"seq": int(time.time()), "cmd": "", "t": 0.0, "ack": 0, "ack_t": 0.0}, "lock": threading.Lock()}
 # (the count starts from the clock, so a NAS restart never reuses a number she already did)
@@ -9857,23 +9872,62 @@ def farida_car_msg_out(it):
     diag(f"farida car: a {it['kind']} message to the house" + (f" ({len(it['audio']) // 1024} KB)" if it.get("audio") else ""))   # (never its words, never a place)
 
 _tvarr = {"key": "", "till": 0.0, "a": {}}   # his last arrival for the TV: a key made for it alone, 5 minutes
-def farida_tv_arrive():
+def farida_tv_arrive(a=None):
     """he arrived (Dec 26 «يتفتح خريطه علي ال TV»): Claude TV's `tv arrive` with the house's map and his picture; it shows only on a TV that is on (tv.sh), 20 s, then what was there"""
-    a = farida_car.arrive()
+    a = a or farida_car.arrive()
     if not a: return ""
     try:
         try: v = int(re.sub(r"\D", "", tv("appver", TV_APP).split("\n")[-1]) or 0)
         except (ValueError, IndexError): v = 0
         base = _clips_url(); k = uuid.uuid4().hex; _tvarr.update(key=k, till=time.time() + 300, a=a); u = f"{base}/arrive/{k}/"
-        out = tv("arrive", str(a["lat"]), str(a["lon"]), base64.b64encode(a["say"].encode()).decode(), u + "map.json" if v >= 24 and farida_map.have() else "", u + "pin.jpg" if os.path.exists(farida_map.PIN) else "", "")
+        out = tv("arrive", str(a["lat"]), str(a["lon"]), base64.b64encode(a["say"].encode()).decode(), u + "map.json" if v >= 24 and farida_map.have() else "", u + "pin.jpg" if os.path.exists(farida_map.PIN) else "", u + "say.ogg" if farida_say.phrase(a["say"]) else "")
         out = "shown" if "arrive shown" in out else "the TV is off" if "TV off" in out else "the TV didn't take it"
     except Exception as e: out = "failed " + type(e).__name__
     diag("farida car: the arrival on the TV: " + out); return out   # (never where)
 
+_tvtest = {"t": 0.0, "png": b""}
+def farida_arrive_test(w):
+    """`house farida arrive test <place> [go]`: he asked Dec 28 for a try on the TV and its picture («خد لي سكرين شوت كده من شاشه التلفزيون … وابعتها لي»): the same card, on a TV that is on; its picture stays in RAM till `arrive shot` takes it, once"""
+    if w == "shot":
+        b, _tvtest["png"] = _tvtest["png"], b""; return base64.b64encode(b).decode() if b and time.time() - _tvtest["t"] < 900 else "no picture"
+    m = re.fullmatch(r"test (\w+)( go)?", w)
+    if not m or m[1] not in farida_places.known(): return "arrive test <home|work|shop|id> [go] | arrive shot; ready: %d of %d lines" % (sum(1 for t in farida_places.lines() if farida_say.phrase(t)), len(farida_places.lines()))
+    at = farida_places.point(m[1])
+    if not at: return "no point"
+    a = dict(id=uuid.uuid4().hex[:12], t=time.time(), kind="arrive", lat=round(at[0], 5), lon=round(at[1], 5), place=m[1], name="", say=farida_places.say(m[1], bool(m[2])))   # (a real arrival meanwhile stays what it is)
+    voice = bool(farida_say.phrase(a["say"])); out = farida_tv_arrive(a)
+    if out != "shown": return out
+    time.sleep(7); f = f"/tmp/arr{uuid.uuid4().hex[:8]}.png"
+    try:
+        tv("shot", f)
+        r = subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-vf", "scale=1280:-2", "-q:v", "5", "-f", "mjpeg", "pipe:1"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30); _tvtest.update(t=time.time(), png=r.stdout)
+    finally:
+        try: os.remove(f)
+        except OSError: pass
+    return f"shown, her voice: {'yes' if voice else 'not ready'}, picture: {len(_tvtest['png']) // 1024} KB"
+
+def farida_places_loop():
+    """her voice for each of his places, ready before he is there (Dec 28)"""
+    time.sleep(120)
+    while True:
+        try: farida_say.phrases(farida_places.lines())
+        except Exception as e: diag("farida places: her voice: " + type(e).__name__)
+        _places_kick.wait(900); _places_kick.clear()
+_places_kick = threading.Event()
+
+def farida_places_op(req):
+    """his phone's «أماكني»: {} = the list; {set: {id?, name?, link | la+lo, on?}}; {del: id} (never a point in the answer)"""
+    res = ""
+    if isinstance(req.get("set"), dict): res = farida_places.save(req["set"])
+    elif req.get("del"): res = farida_places.drop(str(req["del"]))
+    if res: _places_kick.set(); diag(f"farida places: {'one saved' if 'set' in req else 'one taken away'}, {len(farida_places.known())} kept")
+    return {"farida_places": farida_places.listed(), **({"result": res} if res else {})}
+
 def _tv_arrive_get(p, now=None):
     """/arrive/<key>/map.json | pin.jpg for the TV on the home Wi-Fi: only his last arrival, only for 5 minutes"""
-    m = re.fullmatch(r"/arrive/([0-9a-f]{32})/(map\.json|pin\.jpg)", p)
+    m = re.fullmatch(r"/arrive/([0-9a-f]{32})/(map\.json|pin\.jpg|say\.ogg)", p)
     if not m or not _tvarr["key"] or not hmac.compare_digest(m[1], _tvarr["key"]) or (now or time.time()) > _tvarr["till"]: return 404, {"error": "gone"}, "application/json"
+    if m[2] == "say.ogg": b = farida_say.phrase(_tvarr["a"]["say"]); return (200, b, "audio/ogg") if b else (404, {"error": "no sound"}, "application/json")
     if m[2] == "pin.jpg": b = farida_map.pin_jpg(); return (200, b, "image/jpeg") if b else (404, {"error": "no picture"}, "application/json")
     v = farida_map.view(_tvarr["a"]["lat"], _tvarr["a"]["lon"], 1280, 900); return (200, v, "application/json") if v else (404, {"error": "no map"}, "application/json")
 
@@ -11737,6 +11791,8 @@ def farida_cmd(what):
         except (OSError, ValueError, AttributeError): ok = False
         return farida_car.arm() if ok else "no tablet is paired yet: the first new Farida would be taken for the tablet; let the tablet ask first"
     if what == "place" or what.startswith("place "): return farida_car.place(what[6:])
+    if what == "stills": return farida_stills_try()
+    if what == "arrive" or what.startswith("arrive "): return farida_arrive_test(what[7:])
     if what in ("map", "map get"): return farida_map.get() if what == "map get" else farida_map.state()
     if what == "pin" or what.startswith("pin "): return farida_map.pin(what[4:])
     if what in ("car", "car forget"): return farida_car.forget() if what == "car forget" else farida_car.view()
@@ -15173,6 +15229,11 @@ def devices(msg, out=None):
                 ntfy.keep("st", {"id": rid, "kind": "devices", "p": "", "why": "home door only"}); return
             p = str((farida_car.places().get(k) or {}).get("p") or "")
             ntfy.keep("st", {"id": rid, "kind": "devices", "p": p, "why": "" if p else "not known"}); return
+        if op == "farida_places":   # Dec 28 «عايز السيتنج بتاع الاماكن ديت موجوده عندي على فريده موبايل» (home Wi-Fi / Tailscale; never ntfy, the outside door or the tablet)
+            if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out":
+                ntfy.keep("st", {"id": rid, "kind": "devices", "error": "home door only"}); return
+            try: ntfy.keep("st", {"id": rid, "kind": "devices", **farida_places_op(req)}); return
+            except ValueError as e: ntfy.keep("st", {"id": rid, "kind": "devices", "error": str(e)}); return
         if op == "farida_where":   # Dec 26: where the phone is, as a word only (home Wi-Fi / Tailscale; never ntfy: a place)
             if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out":   # (the outside door is plain HTTP: no place over it)
                 ntfy.keep("st", {"id": rid, "kind": "devices", "where": "", "why": "home door only"}); return
@@ -15845,7 +15906,7 @@ if __name__ == "__main__":
     threading.Thread(target=photos_tv_loop, daemon=True).start()       # Dec 18: keep our photo screensaver set as the TV's daydream
     threading.Thread(target=ears_loop, daemon=True).start()
     threading.Thread(target=farida_meet.loop, daemon=True).start()   # build 85: the meetings' pieces to words, their summaries
-    farida_say.setup(conf=_farida_conf, heard=_say_heard, diag=diag, busy=lambda: bool(farida_meet.holds())); threading.Thread(target=farida_say.loop, daemon=True).start()   # build 100: the stars board's sentences in her voice
+    farida_say.setup(conf=_farida_conf, heard=_say_heard, diag=diag, busy=lambda: bool(farida_meet.holds())); threading.Thread(target=farida_say.loop, daemon=True).start(); threading.Thread(target=farida_places_loop, daemon=True, name="places-voice").start()   # build 100: the stars board's sentences in her voice
     farida_news.setup(diag=diag, gem=_gem_json, wx=_news_wx, house=_news_house, name=lambda: _farida_conf().get("call"), busy=lambda: bool(farida_meet.holds()), model=AGENT_MODEL); threading.Thread(target=farida_news.loop, daemon=True, name="news").start()   # Dec 28: his morning bulletin
     farida_board_tv.setup(tv=tv, base=_clips_url, diag=diag, busy=lambda: bool(TV_ORIGIN)); farida_say.on_kick(farida_board_tv.kick); threading.Thread(target=farida_board_tv.loop, daemon=True, name="board-tv").start()   # Dec 27: and on the TV
     threading.Thread(target=album_loop, daemon=True).start()   # Dec 22: faces from his album, at night

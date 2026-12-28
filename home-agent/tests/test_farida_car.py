@@ -17,7 +17,7 @@ class FaridaCar(unittest.TestCase):
         for n, v in (("_wx_refresh", None), ("_farida_apk_sync", 0), ("_portal_cams", [{"name": "Cam2", "label": "x"}])):
             p = mock.patch.object(agent, n, return_value=v); p.start(); self.addCleanup(p.stop)
 
-    def tearDown(self): car.FILE = self.was; car.S["till"] = 0.0; f2.Farida2.tearDown(self)
+    def tearDown(self): car.TOLD.clear(); car.ARRIVE.clear(); car.FILE = self.was; car.S["till"] = 0.0; f2.Farida2.tearDown(self)
 
     def ask(self, path, key=CAR, obj=None):
         rq = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=None if obj is None else json.dumps(obj).encode(), headers={"X-Farida-Key": key} if key else {})
@@ -171,7 +171,7 @@ class FaridaCar(unittest.TestCase):
             for _ in range(2): self.ask("/farida/hear", obj={"pcm": "AA=="})
         v = json.loads(agent.farida_cmd("car")); self.assertEqual(v["talk"], {"wake": "3", "gok": "2", "why": "ab"}); self.assertEqual({k: v["ears"][k] for k in ("n", "names", "sure", "why")}, {"n": 2, "names": 1, "sure": 1, "why": {"ok": 1, "503": 1}}); self.assertNotIn("words", json.dumps(v))
 
-    def test_his_places_go_to_the_car_only(self):   # build 136: home, work, shop; the point is in no answer, no log, and never the tablet's
+    def test_his_places_go_to_the_car(self):   # build 136: home, work, shop; the point is in no answer, no log (his tablet has them too since build 147)
         import tempfile, stat; car = agent.farida_car; d = tempfile.mkdtemp(); f = os.path.join(d, "p.json")
         with mock.patch.object(car, "PLACES", f), mock.patch.object(agent, "diag") as log:
             self.assertNotIn("places", car.conf({"key": "k"}))
@@ -181,8 +181,44 @@ class FaridaCar(unittest.TestCase):
             p = car.conf({"key": "k"})["places"]; self.assertEqual(sorted(p), ["home", "shop", "work"]); self.assertEqual(p["shop"]["p"], "12.345678,23.456789"); self.assertGreater(p["home"]["at"], 1e12)
             self.assertNotIn("12.3", agent.farida_cmd("place home")); self.assertNotIn("12.3", json.dumps(car.view())); self.assertIn("kept", agent.farida_cmd("place work"))
             for bad in ("place", "place home 1,2", "place gym 12.345,23.456", "place home 95.1234,23.4567", "place home 12.3456,23.4567; x"): agent.farida_cmd(bad)
-            self.assertEqual(car.conf({})["places"]["home"]["p"], "12.345678,23.456789"); agent.farida_cmd("place shop off"); self.assertNotIn("shop", car.conf({})["places"])
+            self.assertEqual(car.conf({})["places"]["home"]["p"], "12.345678,23.456789"); agent.farida_cmd("place shop off"); self.assertEqual(car.conf({})["places"]["shop"]["p"], ""); self.assertNotIn("shop", car.places())
             self.assertNotIn("12.3", str(log.mock_calls))
+
+    def _pl(self):
+        import tempfile
+        f = os.path.join(tempfile.mkdtemp(), "p.json"); m = mock.patch.object(car, "PLACES", f); m.start(); self.addCleanup(m.stop)
+        P = agent.farida_places; P.save({"id": "home", "la": 12.111111, "lo": 23.111111}); P.save({"id": "work", "la": 12.222222, "lo": 23.222222}); return P
+
+    def test_his_tablet_says_he_arrived_and_left(self):   # Dec 28 «بابا في الشغل … لما امشي من الشغل يقول لهم بابا مشي من الشغل»
+        P = self._pl(); self.ask("/farida/home.json", TAB); acts = []; said = []; post = lambda o, key=TAB: self.ask("/farida/carmsg", key, o)
+        with mock.patch.object(agent, "farida_tv_arrive", side_effect=lambda: said.append(car.arrive()["say"])), mock.patch.object(agent, "farida_act", side_effect=lambda c, a=None: acts.append(c)), mock.patch.object(agent, "diag") as log:
+            self.assertEqual(self.ask("/farida/conf.json", TAB)[1]["places"]["work"]["p"], "12.222222,23.222222")
+            self.assertEqual(post({"kind": "arrive", "place": "work"})[0], 200); time.sleep(.1); self.assertEqual(post({"kind": "leave", "place": "work"})[0], 200); time.sleep(.1)
+            self.assertEqual(said, ["بابا وصل الشغل", "بابا مشي من الشغل"]); self.assertEqual(acts, ["map", "map"]); self.assertEqual((car.arrive()["lat"], car.arrive()["lon"]), (12.22222, 23.22222))
+            self.let_in(); self.assertTrue(post({"kind": "leave", "place": "work"}, CAR)[1]["again"]); self.assertEqual(len(said), 2)   # (the car with him: once)
+            car.msg_in({"kind": "arrive", "place": "other", "lat": 1, "lon": 2, "name": "x"}); self.assertTrue(post({"kind": "leave", "place": "work"})[1]["again"]); self.assertEqual(car.arrive()["place"], "other")   # (the tablet in his bag says it late: the newer place stays)
+            for o in ({"kind": "text", "text": "x"}, {"kind": "place", "km": 1}, {"kind": "arrive", "place": "shop"}, {"kind": "arrive", "place": "other", "lat": 1, "lon": 2}, {"kind": "voice", "audio": "eA=="}): self.assertEqual(post(o)[0], 403, o)
+            self.assertEqual(post({"kind": "arrive", "place": "work"}, THIRD)[0], 403)
+            P.save({"id": "home", "on": False}); self.assertTrue(post({"kind": "arrive", "place": "home"})[1]["off"]); time.sleep(.1); self.assertEqual(len(said), 2)
+        self.assertNotIn("12.2", str(log.mock_calls)); self.assertNotIn("الشغل", str(log.mock_calls))
+
+    def test_the_places_of_his_phone(self):   # «وعايز السيتنج بتاع الاماكن ديت موجوده عندي على فريده موبايل»
+        P = self._pl(); r = agent.farida_places_op({}); self.assertEqual([(x["id"], x["have"], x["on"]) for x in r["farida_places"]], [("home", True, True), ("work", True, True), ("shop", False, True)])
+        r = agent.farida_places_op({"set": {"name": "النادي", "link": "https://www.google.com/maps/place/X/@12.9,23.9,17z/data=!3m1!4b1!4m5!3m4!1s0!8m2!3d12.333333!4d23.333333"}}); x = r["farida_places"][-1]
+        self.assertEqual((x["name"], x["in"], x["out"]), ("النادي", "بابا وصل النادي", "بابا مشي من النادي")); self.assertNotIn("12.3", json.dumps(r)); self.assertEqual(P.point(x["id"]), (12.333333, 23.333333))
+        self.assertEqual(P.say("shop"), "بابا بيشتري الطلبات"); self.assertEqual(P.say("home", True), "بابا نزل من البيت"); self.assertEqual(len(P.lines()), 6)
+        agent.farida_places_op({"set": {"id": x["id"], "name": "الجيم"}}); self.assertEqual(P.name(x["id"]), "الجيم"); self.assertNotIn(x["id"], car.places())
+        agent.farida_places_op({"del": x["id"]}); self.assertEqual(P.conf()[x["id"]]["p"], ""); self.assertEqual(len(P.listed()), 3)
+        for bad in ({"name": "س"}, {"link": "https://maps.app.goo.gl/x"}, {"name": "س", "link": "https://evil.com/@12.1234,23.1234"}, {"name": "س", "link": "http://www.google.com/maps/@12.1234,23.1234"}, {"id": "pzzzz", "name": "س"}): self.assertRaises(ValueError, P.save, bad, step=lambda u: "")
+        self.assertEqual(P.find("https://maps.app.goo.gl/abc?g_st=a", step=lambda u: "https://maps.google.com/?q=12.345678,23.456789&z=1"), (12.345678, 23.456789)); self.assertIsNone(P.find("https://maps.app.goo.gl/abc", step=lambda u: "https://10.0.0.1/?q=12.345678,23.456789"))
+
+    def test_her_voice_goes_to_the_tv_with_the_map(self):
+        self._pl(); calls = []; tv = lambda *a, **k: calls.append(a) or ("24" if a[0] == "appver" else "arrive shown"); snd = {"b": None}
+        with mock.patch.object(agent, "tv", side_effect=tv), mock.patch.object(agent, "_clips_url", return_value="http://10.0.0.5:8973"), mock.patch.object(agent.farida_say, "phrase", side_effect=lambda t: snd["b"]), mock.patch.object(agent, "farida_act"):
+            car.msg_in({"kind": "arrive", "place": "work"}); agent.farida_tv_arrive(); self.assertEqual(calls[-1][6], ""); snd["b"] = b"OggS"; agent.farida_tv_arrive(); u = calls[-1][6]; self.assertTrue(u.endswith("/say.ogg"))
+            self.assertEqual(agent._tv_arrive_get("/arrive/" + u.split("/arrive/")[1]), (200, b"OggS", "audio/ogg")); was = car.arrive()["id"]
+            with mock.patch.object(agent.time, "sleep"), mock.patch.object(agent.subprocess, "run", return_value=mock.Mock(stdout=b"JPG")): r = agent.farida_cmd("arrive test home go")
+            self.assertIn("her voice: yes", r); self.assertEqual(car.arrive()["id"], was); self.assertEqual(agent.farida_cmd("arrive shot"), "SlBH"); self.assertEqual(agent.farida_cmd("arrive shot"), "no picture")
 
     @mock.patch.object(agent.farida_car, "CAM_ASK", False)
     def test_no_question_about_the_cameras_till_he_opens_it(self):   # (the switch; he opened it Dec 26)

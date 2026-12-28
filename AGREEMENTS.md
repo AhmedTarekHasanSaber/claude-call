@@ -3027,6 +3027,14 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       `CamsActivity`: the grid's tiles have no sound at all, one takes a hardware decoder and the others the processor, 700 ms of buffer + the NAS's `wait`, a tile that hangs is tried again after 7 s. A tap
       enlarges the picture that is there and `Big` (its better stream, its sound at the NAS's `vol`) comes over it when it has one; the grid goes on beside the screen, so the way back is at once. A long
       press + drag: two cameras change places, kept by the house (`camorder`: the TV and his phone follow). lastResult `q`: each one's ms to its picture. Test: `camkey_test.js`.
+    BUILD 147, HIS PLACES (Dec 28). He said of the tablet he carries «لما اكون بره ويديتكت اللوكيشنز من اللوكيشن المعروفة بتاعته، يعمل نفس التصرف ان يبعت على السكرين بتاعة البيت … بابا في الشغل، بابا بيشتري الطلبات»,
+      «لما امشي من الشغل يقول لهم بابا مشي من الشغل»، «بصوت فريدة على التلفزيون»، «وعايز السيتنج بتاع الاماكن ديت موجوده عندي على فريده موبايل»: arriving AND leaving, from the tablet and the car alike (`HisPlaces.java`;
+      the second of the two within half an hour says nothing). Only HIS places; the word sent is the place's id, never where he is; the map shows the place's own point. Two minutes inside = there, a minute outside = left;
+      on the house's Wi-Fi no satellite is asked. She gives herself the location leave (device owner). The house: `farida_places.py` (one list, `farida_car.PLACES`, 600), each place's two lines recorded once in her
+      voice (`farida_say.phrase`) and played by the TV with the map (`/arrive/<key>/say.ogg`); a TV that is off is never woken. His phone: op `farida_places` ({} | {set: {id?, name?, link | la+lo, on?}} | {del: id}; home
+      Wi-Fi / Tailscale only; no point in the answer). `house farida arrive test <place> [go]`, `arrive shot`. Tests: `test_farida_car.py`, `places_test.js`.
+      CAMERAS AWAY FROM HOME (he said «مفيش صور بتاعه الكاميرات بتظهر، وكمان مفيش زرار الاكس»): one picture at a time for each camera, fetched once (it was twice, every 4 s, whether the last had come or not); what is
+      missing says why; a touch makes one big; the close button is big, on top. `house farida stills` = does the house have the pictures. Test: `camkey_ui.js` C.
     BUILD 146, HER VOICE OFF AND ON BY VOICE, TWO RINGS (Dec 28). He said «عايز التابلت يستجيب لأوامر الصوت بالميوت والانميوت … تقول له اتكلم او انميوت يعمل انميوت لنفسه»: «فريدة ميوت» = the silence of his
       two taps (orange eyes, she writes); «انميوت» (no name needed), «فريدة اتكلمي», «رجعي صوتك» bring her voice back (`voiceSwitch` in talk.js: the whole sentence must be that, heard by the house's ears, Google
       isn't asked). The two taps stay. A MIC closed by hand hears nothing, so only a finger or his phone opens it. He said «عايزِك تشيلي الميكروفون اللي موجود تحت على الشمال … تحوّلي عدد دقايق الكلام

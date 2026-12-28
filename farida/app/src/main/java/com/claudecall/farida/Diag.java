@@ -229,6 +229,7 @@ final class Diag {
             } catch (Throwable ignored) { }
             d.put("upd", Updater.state);
             d.put("apps", Apps.word(a)); d.put("dsk", Apps.disk(a));   // Dec 23: the tablet's other apps, and GB free / in all
+            d.put("plc", HisPlaces.state(a));   // build 147: «3.ok.fix.in»: places known . may she look . a fresh fix . in one of them (never which)
             d.put("meet", Meet.word());   // build 85: «on.12m.p24.u22» (minutes, pieces, written down at home), «off.3» (still waiting to go)
             d.put("tap", AutoTap.tapState);   // on | listed | turned on | off (the NAS turns it on over adb) | err
             d.put("via", Nas.via);   // how the NAS was reached last: lan | ts | none

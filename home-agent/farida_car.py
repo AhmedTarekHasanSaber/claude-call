@@ -74,35 +74,28 @@ def gate(path):
 
 PLACES = "/data/farida_places.json"
 def places():
-    """the one shared copy for every app of hers (he said Dec 26: «معلومات مشتركه فالعقل الرئيسي»): {home|work|shop: {"p": "lat,lon", "at": ms}}. Whoever uses it keeps no copy, logs no point"""
-    try:
-        with open(PLACES) as fh: d = json.load(fh)
-        return {k: d[k] for k in ("home", "work", "shop") if isinstance(d.get(k), dict)} if isinstance(d, dict) else {}
-    except (OSError, ValueError, RecursionError): return {}
+    """the one shared copy for every app of hers (he said Dec 26: «معلومات مشتركه فالعقل الرئيسي»): {home|work|shop: {"p": "lat,lon", "at": ms}} (the ones he adds by name: farida_places). Whoever uses it keeps no copy, logs no point"""
+    import farida_places
+    return {k: v for k, v in farida_places.known().items() if k in ("home", "work", "shop")}
 
 def place(words):
     """`house farida place home|work|shop <lat>,<lon>` (or `off`): where his home, his work and the shop he buys the house's things from are, as he sent them (Dec 26: three Google Maps links). On the NAS only (mode 600) and on the car's box; the point
     is never in an answer, a log or git, and only the car's own settings carry it"""
     m = re.fullmatch(r"(home|work|shop)(?:\s+(off|(-?\d{1,2}\.\d{3,8}),\s*(-?\d{1,3}\.\d{3,8})))?", str(words or "").strip())
     if not m: return "place: home | work | shop, then <lat>,<lon> or off (nothing = is it kept)"
-    k = m.group(1); d = places()
-    if not m.group(2): return f"{k}: " + ("kept" if k in d else "not kept")
-    if m.group(2) == "off": d.pop(k, None)
-    else:
-        la, lo = float(m.group(3)), float(m.group(4))
-        if not (-90 <= la <= 90 and -180 <= lo <= 180): return "not a place"
-        d[k] = {"p": f"{la:.6f},{lo:.6f}", "at": int(time.time() * 1000)}
-    with _lock:
-        fd = os.open(PLACES + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as fh: json.dump(d, fh)
-        os.replace(PLACES + ".tmp", PLACES)
-    return f"{k}: " + ("kept; the car takes it with its next settings" if k in d else "forgotten here")
+    import farida_places
+    k = m.group(1)
+    if not m.group(2): return f"{k}: " + ("kept" if k in places() else "not kept")
+    try: farida_places.drop(k) if m.group(2) == "off" else farida_places.save({"id": k, "la": m.group(3), "lo": m.group(4)})
+    except ValueError: return "not a place"
+    return f"{k}: " + ("kept; the car and the tablet take it with their next settings" if k in places() else "forgotten here")
 
 def conf(c):
     """her settings, without what is the tablet's (its buttons, faces, meetings, apps, a recording of her name)"""
     out = {k: c[k] for k in CONF if k in c}; out["role"] = "car"
     if isinstance(c.get("name"), dict): out["name"] = {"rec": None, "mv": c["name"].get("mv", 0)}
-    p = places()
+    import farida_places
+    p = farida_places.conf()
     if p: out["places"] = p
     return out
 
@@ -170,6 +163,7 @@ def out(since, now=None):
 # the box sends how far he is from home and how long it takes (kind "place"), never where he is; where he is only when he arrives (kind "arrive", his own yes of Dec 26: «شغّل خريطة الوصول»), in RAM.
 MSG_MAX, MSG_KEEP = 700 * 1024, 3600
 MSGS = collections.deque(maxlen=6)
+TOLD, TWICE = {}, 1800   # the last thing said of his places, by the car or the tablet
 ARRIVE, ARRIVE_KEEP = {}, 6 * 3600   # his last arrival, for the tablet's and the TV's map (RAM only)
 
 def arrive(now=None):
@@ -186,7 +180,7 @@ def msg_in(obj, now=None):
     now = now or time.time()
     if not isinstance(obj, dict): return 400, {"error": "not json"}, "", None
     kind = obj.get("kind")
-    if kind not in ("text", "voice", "place", "arrive"): return 400, {"error": "kind: text, voice, place or arrive"}, "", None
+    if kind not in ("text", "voice", "place", "arrive", "leave"): return 400, {"error": "kind: text, voice, place, arrive or leave"}, "", None
     text, it = _clean(obj.get("text")), {"id": uuid.uuid4().hex[:12], "t": now, "kind": kind}
     if kind == "voice":
         try: audio = base64.b64decode(str(obj.get("audio") or ""), validate=True)
@@ -201,13 +195,21 @@ def msg_in(obj, now=None):
         if not 0 <= km < 5000: return 400, {"error": "km"}, "", None
         it.update(km=km, min=mins)
         say = "طارق في العربية، " + ("قرّب خالص من البيت" if km < 0.5 else f"على بعد {km:g} كيلو من البيت") + (f"، وهيوصل كمان حوالي {mins} دقيقة" if 0 < mins < 600 else "") + (". " + text if text else "")
-    elif kind == "arrive":   # he said Dec 26: «لما اوصل لاي مكان يتفتح خريطه علي ال TV و ال Tablet فيها Pin بصورتي و فريده تتكلم تقولهم … بابا فالبيت»: here his place IS kept (RAM, ARRIVE_KEEP), for the map
-        try: lat, lon = float(obj.get("lat")), float(obj.get("lon"))
+    elif kind in ("arrive", "leave"):   # he said Dec 26: «لما اوصل لاي مكان يتفتح خريطه علي ال TV و ال Tablet فيها Pin بصورتي و فريده تتكلم تقولهم … بابا فالبيت»: here his place IS kept (RAM, ARRIVE_KEEP), for the map; Dec 28 «لما امشي من الشغل يقول لهم بابا مشي من الشغل»: leaving too, from the car or the tablet
+        import farida_places
+        go, place = kind == "leave", str(obj.get("place") or ""); at = farida_places.point(place)
+        if place not in farida_places.BASE and not at: place = "other"
+        if go and place == "other": return 400, {"error": "place"}, "", None
+        try: lat, lon = at or (float(obj.get("lat")), float(obj.get("lon")))
         except (TypeError, ValueError): return 400, {"error": "lat, lon"}, "", None
         if not (-90 <= lat <= 90 and -180 <= lon <= 180): return 400, {"error": "lat, lon"}, "", None
-        place, name = obj.get("place") if obj.get("place") in ("home", "work", "shop", "other") else "other", _clean(obj.get("name"), 60)
-        say = "بابا وصل البيت" if place == "home" else "بابا وصل الشغل" if place == "work" else "بابا بيشتري الطلبات" if place == "shop" else ("بابا في " + name) if name else "بابا وقف في مكان"
-        it.update(lat=round(lat, 5), lon=round(lon, 5), place=place, name=name)
+        name = _clean(obj.get("name"), 60) if place == "other" else farida_places.name(place)
+        if place != "other" and not farida_places.told(place): return 200, {"ok": True, "off": True}, "", None
+        with _lock:   # (the car and the tablet travel together: whoever says it second says nothing)
+            if place != "other" and now - TOLD.get((place, go), 0) < TWICE: return 200, {"ok": True, "again": True}, "", None
+            if place != "other": TOLD[(place, go)] = now   # each word of each place by itself: the tablet in his bag may say «left work» after the car said «at the shop»
+        say = farida_places.say(place, go) if place != "other" else ("بابا في " + name) if name else "بابا وقف في مكان"
+        it.update(kind="arrive", lat=round(lat, 5), lon=round(lon, 5), place=place, name=name if place == "other" else "")
         ARRIVE.update(it, say=say)
     else:
         if not text: return 400, {"error": "text"}, "", None

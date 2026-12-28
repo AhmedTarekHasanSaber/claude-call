@@ -16,8 +16,9 @@ final class CarBridge {
     @JavascriptInterface public String act(String json) {
         JSONObject r = new JSONObject();
         try {
-            if (!Car.on(c)) return r.put("ok", false).put("why", "not in the car").toString();
             JSONObject a = new JSONObject(json == null ? "{}" : json);
+            if (Car.tablet(c) && "places".equals(a.optString("do"))) return r.put("ok", CarPlace.his(c, a.optJSONObject("places"))).toString();   // build 147: his tablet knows his places too (HisPlaces)
+            if (!Car.on(c)) return r.put("ok", false).put("why", "not in the car").toString();
             String d = a.optString("do"), why;
             CarPlace.tick(c);
             switch (d) {

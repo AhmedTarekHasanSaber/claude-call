@@ -35,7 +35,7 @@ final class CarArrive {
 
     static String kindOf(Context c, Location l) {
         float[] d = new float[1];
-        for (String k : new String[]{"home", "work", "shop"}) {   // (his places of build 136: from the house's settings or «هنا …» in the car)
+        for (String k : CarPlace.ids(c)) {   // (his places of build 136: from the house's settings or «هنا …» in the car)
             double[] p = CarPlace.at(c, k); if (p == null) continue;
             Location.distanceBetween(l.getLatitude(), l.getLongitude(), p[0], p[1], d); if (d[0] < ("home".equals(k) ? 200 : 250)) return k;
         }
@@ -46,7 +46,8 @@ final class CarArrive {
         new Thread(() -> {
             try {
                 String kind = kindOf(c, l), name = "";
-                if ("other".equals(kind)) name = nameOf(c, l);
+                if (!"other".equals(kind)) return;   // build 147: his own places are HisPlaces' word (arriving and leaving, the tablet and the car alike)
+                name = nameOf(c, l);
                 org.json.JSONObject o = new org.json.JSONObject().put("kind", "arrive").put("place", kind).put("name", name)
                         .put("lat", Math.round(l.getLatitude() * 1e5) / 1e5).put("lon", Math.round(l.getLongitude() * 1e5) / 1e5);
                 Nas.Res r = Nas.post(c, "farida/carmsg", o.toString(), 15_000);

@@ -212,10 +212,10 @@ class Farida2(unittest.TestCase):
         return {k: v for k, v in c.items() if k not in ("models", "hear", "tune", "acts", "name", "apps") and not (k == "meet" and v is None)}   # 24.15: meet only once asked
 
     def test_conf_round_trip_and_version(self):
-        self.assertEqual(self.conf_json(), {"key": "", "voice": "Kore", "lang": "ar", "call": "", "enroll": 0, "forget": [], "v": 0, "vx": {}})
+        self.assertEqual(self.conf_json(), {"key": "", "voice": "Kore", "lang": "ar", "call": "", "enroll": 0, "forget": [], "v": 0, "vx": {}, "places": {}})
         a = self.phone_set({"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة"})
         self.assertEqual(a["farida_conf"], {"v": 1, "key": True}); self.assertIn("state", a)
-        self.assertEqual(self.conf_json(), {"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة", "enroll": 0, "forget": [], "v": 1, "vx": {}})
+        self.assertEqual(self.conf_json(), {"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة", "enroll": 0, "forget": [], "v": 1, "vx": {}, "places": {}})
         self.assertEqual(os.stat(agent.FARIDA_CONF).st_mode & 0o777, 0o600)
         m0 = os.stat(agent.FARIDA_CONF).st_mtime_ns; time.sleep(0.02)
         self.assertEqual(self.phone_set({"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة"})["farida_conf"]["v"], 1)

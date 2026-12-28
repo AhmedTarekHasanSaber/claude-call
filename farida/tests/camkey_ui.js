@@ -17,7 +17,7 @@ async function open(b, o) {
     if (p === 'nas/farida/board.json') return x.board ? json(net.board) : route.fulfill({ status: 502, body: '' });
     if (p === 'nas/farida/home.json' && x.wx) return json(WEATHER);
     if (p === 'nas/farida/stills.json') return json({ cams: [{ n: 'Cam1', l: 'البوابة' }, { n: 'Cam2', l: 'الجنينة' }], every: 2 });
-    if (p.startsWith('nas/farida/still/')) { net.stills++; return route.fulfill({ status: 200, contentType: 'image/gif', body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64') }); }
+    if (p.startsWith('nas/farida/still/')) { net.stills++; if (net.slow || net.none) { net.now = (net.now || 0) + 1; net.most = Math.max(net.most || 0, net.now); return void setTimeout(() => { net.now--; route.fulfill(net.none === p ? { status: 503, body: '' } : { status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#4d6a52"/></svg>' }).catch(() => {}); }, net.slow || 0); } return route.fulfill({ status: 200, contentType: 'image/gif', body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64') }); }
     if (p.startsWith('nas/')) return route.fulfill({ status: 404, body: '' });
     const base = p.startsWith('voice/') ? WEBAPP : ASSETS, f = path.join(base, p.replace(/^voice\//, ''));
     if (!f.startsWith(base) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: '' });
@@ -130,14 +130,21 @@ const lineNow = (page, re) => page.evaluate((src) => { const R = new RegExp(src)
     await page.evaluate(() => { window.FaridaCamKey = window.__K; });
     // the stills' own way in (a hook of the page) has the same door
     check(await page.evaluate(() => Stills.show()) === false && await page.evaluate(() => !document.getElementById('stills')), 'C: the stills\' own way in: nothing without his face');
-    check(await page.evaluate(() => Stills.show({ his: true })) === true && await until(page, () => !!document.getElementById('stills'), 3000), 'C: (and his own way opens them)'); await page.evaluate(() => { const x = document.querySelector('#stills .x'); if (x) x.click(); }); await page.waitForTimeout(600);
+    check(await page.evaluate(() => Stills.show({ his: true })) === true && await until(page, () => !!document.getElementById('stills'), 3000), 'C: (and his own way opens them)'); await page.evaluate(() => { const x = document.querySelector('#stills .shut'); if (x) x.click(); }); await page.waitForTimeout(600);
     // away from home: the stills, by the key
     await page.waitForTimeout(4200); await page.evaluate(() => { window.__conn = Office.conn; Office.conn = () => 'ts'; sees(HIM, .7); }); await page.waitForTimeout(500); const g = await box(page);
     await tap(page, g.k); check(await until(page, () => !!document.getElementById('stills') && document.querySelectorAll('#stills img.ok').length === 2, 6000), 'C: away from home his face brings the cameras as stills'); check((await nat(page)) === '' && net.stills >= 2, 'C: (not the live ones)');
     await page.screenshot({ path: path.join(SHOT, 'farida-camkey-stills.png') });
     await page.evaluate(() => Faces.inject([])); await page.waitForTimeout(11000); check(await page.evaluate(() => !!document.getElementById('stills') && !FaridaCamKey.ok()), 'C: he walked away: they stay');
-    await page.evaluate(() => document.querySelector('#stills .x').click()); await page.waitForTimeout(700); check(await page.evaluate(() => !document.getElementById('stills')), 'C: until × closes them');
+    await page.evaluate(() => document.querySelector('#stills .shut').click()); await page.waitForTimeout(700); check(await page.evaluate(() => !document.getElementById('stills')), 'C: until × closes them');
     const g2 = await box(page); await tap(page, g2.k); await page.waitForTimeout(3200); check(await page.evaluate(() => !document.getElementById('stills')), 'C: and without him a touch brings none'); await page.evaluate(() => { Office.conn = window.__conn; });
+    // build 147 (Dec 28, at work: no picture ever came, and no ✕): a line slower than the 2 s between pictures, and a camera that doesn't answer
+    net.slow = 3500; net.none = 'nas/farida/still/Cam2.jpg'; net.most = 0; await page.evaluate(() => Stills.show({ his: true })); check(await until(page, () => document.querySelectorAll('#stills img.ok').length === 1, 9000), 'C: a slow line: the picture comes'); await page.waitForTimeout(5200);
+    const sl = await page.evaluate(() => { const R = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }, b = document.querySelector('#stills .shut'), r = R(b), at = document.elementFromPoint(r.l + r.w / 2, r.t + r.h / 2); return { ok: document.querySelectorAll('#stills img.ok').length, got: Stills.got, st: [...document.querySelectorAll('#stills .st')].map((x) => x.textContent), shut: r, top: !!at && b.contains(at), nw: document.querySelector('#stills img').naturalWidth }; });
+    check(sl.ok === 1 && sl.got >= 2 && sl.nw > 0 && net.most <= 2 && sl.st[0] === '' && /مش بترد/.test(sl.st[1]) && sl.top && sl.shut.w >= 90 && sl.shut.h >= 60 && sl.shut.r <= 1280 && sl.shut.t >= 0, 'C: one at a time, each fetched once, the silent one says so, ✕ is big and on top: ' + JSON.stringify([sl, net.most]));
+    await page.screenshot({ path: path.join(SHOT, 'farida-stills-slow.png') });
+    await page.locator('#stills figure').first().click(); await page.waitForTimeout(300); check(await page.evaluate(() => { const r = document.querySelector('#stills figure.big').getBoundingClientRect(); return r.width > 1200; }), 'C: a touch makes one big'); await page.locator('#stills figure').first().click(); check(await page.evaluate(() => !document.querySelector('#stills figure.big')), 'C: and small again');
+    await page.locator('#stills .shut').click(); await page.waitForTimeout(700); const n0 = net.stills; await page.waitForTimeout(4500); check(await page.evaluate(() => !document.getElementById('stills')) && net.stills === n0, 'C: ✕ closes, and nothing is asked for after it'); net.slow = 0; net.none = '';
     check(!errs.length, 'C: page errors: ' + errs.join(' ; ')); await ctx.close();
   }
   if (want('D')) { // D: its place whatever is under it; she has no face of his; her eyes don't work

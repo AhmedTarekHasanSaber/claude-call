@@ -302,7 +302,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   await page.waitForTimeout(2600);
   const stl = await page.evaluate(() => { const b = document.getElementById('stills'); return b ? { figs: b.querySelectorAll('figure').length, ok: b.querySelectorAll('img.ok').length, cap: b.querySelector('figcaption').textContent } : null; });
   check(stl && stl.figs === 2 && stl.ok === 2 && stl.cap === 'البوابة' && nas.stills >= 4, 'I2: away, the cameras as refreshed stills: ' + JSON.stringify(stl) + ' fetched ' + nas.stills);
-  await page.evaluate(() => document.querySelector('#stills .x').click()); await page.waitForTimeout(600);
+  await page.evaluate(() => document.querySelector('#stills .shut').click()); await page.waitForTimeout(600);
   check(await page.evaluate(() => !document.getElementById('stills')), 'I2: × closes the stills');
   // I3. the moves she taught herself: learned from the NAS's data, a bad step left out, playable by name
   const lm = await page.evaluate(() => { const n = Fx.learn([{ name: 'happy_hop', title: 'نطة', steps: [{ e: 'joy', ms: 400, b: true }, { e: 'nosuch', ms: 300 }, { e: 'wink', ms: 400 }] }, { name: 'bad name!', steps: [] }]);
