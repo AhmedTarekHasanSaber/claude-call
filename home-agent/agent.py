@@ -15118,9 +15118,11 @@ def devices(msg, out=None):
                 st({"id": rid, "kind": "devices", "error": "صور فريدة بتتفتح على واي فاي البيت بس"}); return
             try:
                 if op == "farida_pics": st({"id": rid, "kind": "devices", "farida_pics": _farida_pics(req.get("id"))}); return
+                # Dec 28 (he said «زرارين المسح و النقل بياخدوا وقت طويل جدا»): `lite` = the answer without the pictures (227 of them went back each time)
+                lite = (lambda d: {"n": len(d.get("pics") or [])} if isinstance(d, dict) else {}) if req.get("lite") else (lambda d: d)
                 if op == "farida_pic_move":   # 24.17: {id, k, to}
-                    st({"id": rid, "kind": "devices", "farida_pics": _farida_pic_move(req.get("id"), req.get("k"), req.get("to")), "result": "✓ الصورة اتنقلت، وفريدة هتعرفه صح"}); return
-                st({"id": rid, "kind": "devices", "farida_pics": _farida_pic_del(req.get("id"), req.get("k")), "result": "✓ فريدة شالت الصورة دي"}); return
+                    st({"id": rid, "kind": "devices", "farida_pics": lite(_farida_pic_move(req.get("id"), req.get("k"), req.get("to"))), "result": "✓ الصورة اتنقلت، وفريدة هتعرفه صح"}); return
+                st({"id": rid, "kind": "devices", "farida_pics": lite(_farida_pic_del(req.get("id"), req.get("k"))), "result": "✓ فريدة شالت الصورة دي"}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
         if op == "farida_place_go":   # Dec 26 («وصّل فريدة الموبايل بالأماكن كمان»): one place for the map, to the phone's call only (home Wi-Fi / Tailscale; never ntfy, the outside door or a log)
             k = str(req.get("place") or "")

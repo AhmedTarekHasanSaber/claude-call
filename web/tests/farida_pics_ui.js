@@ -65,7 +65,11 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-pics2.png') });
   const fc = () => cmds.filter((c) => /farida_/.test(c.command)).length; let n = fc(); p.once('dialog', (d) => d.dismiss()); await p.click('#fpbdel'); await p.waitForTimeout(500);
   if (fc() !== n) errs.push('a cancelled delete still went');
-  p.once('dialog', (d) => d.accept()); await p.click('#fpbdel'); await p.waitForTimeout(1500);
+  p.once('dialog', (d) => d.accept()); await p.click('#fpbdel'); await p.waitForTimeout(150);
+  // Dec 28 («بياخدوا وقت طويل جدا»): the picture leaves at once, before the house answers, and the house is asked for no pictures back
+  if ((await p.$$('.fpbig .fpslide')).length !== 2) errs.push('the delete waited for the house');
+  await p.waitForTimeout(1350);
+  if (!last().lite) errs.push('the delete asked for all the pictures back');
   if (last().op !== 'farida_pic_del' || last().k !== 'a' || last().id !== 'p1') errs.push('delete: ' + JSON.stringify(last()));
   if ((await p.$$('.fpbig .fpslide')).length !== 2 || (await p.$$('.fpics .fpth')).length !== 2) errs.push('the deleted picture is still shown');
   await p.click('.sheetback button'); await p.waitForTimeout(700);

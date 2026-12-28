@@ -3387,8 +3387,8 @@
     // Dec 21: the pictures she took of one person (one per look she keeps), and taking one away for good (its look too)
     async pics(id) { return (await this.lan({ op: "farida_pics", id }, this.PPL_OFF)).farida_pics || {}; },
     // Dec 21 (he asked: «فريده سعات بتتعرف عالناس غلط فخلي في option اعمل move لصوره من شخص لشخص تاني صح»)
-    async picMove(id, k, to) { const b = await this.lan({ op: "farida_pic_move", id, k, to }, this.PPL_OFF); return [b.result || "✓ الصورة اتنقلت، وفريدة هتعرفه صح", b.farida_pics || {}]; },
-    async picDel(id, k) { const b = await this.lan({ op: "farida_pic_del", id, k }, this.PPL_OFF); return [b.result || "✓ فريدة شالت الصورة دي", b.farida_pics || {}]; },
+    async picMove(id, k, to) { const b = await this.lan({ op: "farida_pic_move", id, k, to, lite: 1 }, this.PPL_OFF); return [b.result || "✓ الصورة اتنقلت، وفريدة هتعرفه صح", b.farida_pics || {}]; },
+    async picDel(id, k) { const b = await this.lan({ op: "farida_pic_del", id, k, lite: 1 }, this.PPL_OFF); return [b.result || "✓ فريدة شالت الصورة دي", b.farida_pics || {}]; },
     async mind() { return (await this.lan({ op: "farida_mind" }, this.PPL_OFF)).farida_mind || {}; },
     async mindDel(what, fact) { const b = await this.lan({ op: "farida_mind_del", what, fact }, this.PPL_OFF); return [b.result || "✓ فريدة نسيت دي", b.farida_mind || {}]; },
     // Dec 21 (he asked: «عايز تحكمات اكتر … و insights اكتر علي farida tablet»): her state and today's numbers, her settings
@@ -3584,29 +3584,33 @@
         if (!to.querySelector(".chip")) { toast("فريدة مش عارفة حد تاني تنقلها له"); return; }
         to.hidden = !to.hidden;
       };
-      to.querySelectorAll(".chip").forEach((c) => { c.onclick = async () => {
-        const i = cur(), x = pics[i]; if (!x || x.k == null || FaridaTab.busy) return;
-        FaridaTab.busy = true; c.disabled = true;
-        try {
-          const [msg, d] = await FaridaTab.picMove(p.id, x.k, c.dataset.to); toast(msg); draw(d); to.hidden = true;
-          if (!pics.length) { v.remove(); return; }
-          const sl = strip.children[i]; if (sl) sl.remove();
-          at = Math.min(i, pics.length - 1); go();
-        } catch (er) { toast(/[\u0600-\u06FF]/.test(er.message) ? er.message : tr("فريدة مقبلتش تنقل الصورة دي")); }
-        finally { FaridaTab.busy = false; c.disabled = false; if (v.isConnected) label(); }
+      // Dec 28 («زرارين المسح و النقل بياخدوا وقت طويل جدا … شوف طريقه تبقي اسرع»): the picture leaves at once, the house is told
+      // behind it (its answer no longer carries all the pictures); a refusal brings the list back as the house has it
+      const drop = (i) => {
+        pics.splice(i, 1); const sl = strip.children[i]; if (sl) sl.remove();
+        const g = m.querySelector("#fpxg"), th = g && g.children[i]; if (th) th.remove();
+        if (g) g.querySelectorAll(".fpth").forEach((b, j) => { b.dataset.i = j; });
+        const st = m.querySelector("#fpxst"); if (st) st.textContent = pics.length ? "فريدة واخدة " + pics.length + " صورة. دوس على صورة تكبّرها وتقلّب فيهم" : "مفيش صور محفوظة ليه";
+        if (!pics.length) { v.remove(); return; }
+        at = Math.min(i, pics.length - 1); go();
+      };
+      const behind = (pr, fail) => pr.then(([msg]) => { if (!/^✓/.test(msg)) toast(msg); }).catch((er) => {
+        toast(/[\u0600-\u06FF]/.test(er.message) ? er.message : tr(fail));
+        FaridaTab.pics(p.id).then((d) => { draw(d); if (v.isConnected) v.remove(); }).catch(() => {});
+      });
+      to.querySelectorAll(".chip").forEach((c) => { c.onclick = () => {
+        const i = cur(), x = pics[i]; if (!x || x.k == null) return;
+        to.hidden = true; toast(tr("✓ الصورة اتنقلت، وفريدة هتعرفه صح"));
+        behind(FaridaTab.picMove(p.id, x.k, c.dataset.to), "فريدة مقبلتش تنقل الصورة دي");
+        drop(i); if (v.isConnected) label();
       }; });
-      v.querySelector("#fpbdel").onclick = async (e) => {
-        const i = cur(), x = pics[i]; if (!x || x.k == null || FaridaTab.busy) return;
+      v.querySelector("#fpbdel").onclick = () => {
+        const i = cur(), x = pics[i]; if (!x || x.k == null) return;
         if (pics.length === 1) { toast("دي آخر صورة ليه: لو عايز تمسحه خالص امسح الشخص نفسه"); return; }   // the NAS keeps the last look
         if (!confirm(tr("فريدة هتنسى الصورة دي خالص. أمسحها؟"))) return;
-        FaridaTab.busy = true; e.currentTarget.disabled = true;
-        try {
-          const [msg, d] = await FaridaTab.picDel(p.id, x.k); toast(msg); draw(d);
-          if (!pics.length) { v.remove(); return; }
-          const sl = strip.children[i]; if (sl) sl.remove();
-          at = Math.min(i, pics.length - 1); go();
-        } catch (er) { toast(/[\u0600-\u06FF]/.test(er.message) ? er.message : tr("فريدة مقبلتش تمسح الصورة دي")); }
-        finally { FaridaTab.busy = false; if (v.isConnected) label(); }
+        toast(tr("✓ فريدة شالت الصورة دي"));
+        behind(FaridaTab.picDel(p.id, x.k), "فريدة مقبلتش تمسح الصورة دي");
+        drop(i); if (v.isConnected) label();
       };
     };
     FaridaTab.pics(p.id).then(draw).catch((e) => { const st = m.querySelector("#fpxst"); if (st) { st.className = "wrap warn"; st.textContent = e.message; } });
