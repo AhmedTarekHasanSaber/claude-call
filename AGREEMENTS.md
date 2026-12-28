@@ -3730,6 +3730,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   throttling may be Doze / quality, not the type, is measured by `placeWatch.got` / `fg` on the «أماكني» line.
 - Dec 28 «أماكني»: each person has his own colour (he said «خلي كل شخص فالاماكن ليه لون مختلف»): him blue #5aa9ff, Heba violet
   #b48cff (`.fplwho`, never red / green); a new person gets a new hue the same way.
+- Dec 28 «أماكني» (he said «كل شخص ف اماكني ممكن ارفعله صوره و كمان ممكن اعدل اسم اللوكيشن»): a round photo for each person
+  (a tap picks it from the gallery, a long press takes it away), kept ON THIS PHONE ONLY (`cc_pplpic`, 192 px), never sent to the
+  house, git or the internet; APK 53 opens the gallery for the page (`onShowFileChooser`). Every place can be renamed, home /
+  work / shop too (only his own added ones can be deleted). Test `places_ui.js`.
 
 ## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)
 He said (by voice): «عايزك تعملي لي board على التابلت بتاع فريدة … لوحة كمان، تبقى بعد اللوحتين اللي موجودين بتوع الطقس والساعة … لما بتعمل حاجة صح

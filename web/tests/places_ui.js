@@ -111,6 +111,18 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   if (!lp().set || lp().set.her_arrive_on !== true || lp().set.id !== 'home') errs.push('her arrive switch: ' + JSON.stringify(lp()));
   await p.fill('.fplrow[data-id=home] input[data-t=her_leave]', 'ماما خرجت'); await p.dispatchEvent('.fplrow[data-id=home] input[data-t=her_leave]', 'change'); await p.waitForTimeout(1500);
   if (!lp().set || lp().set.her_leave_text !== 'ماما خرجت') errs.push('her leave words: ' + JSON.stringify(lp()));
+  // Dec 28: a photo for each person (on the phone only) and a new name for every place, home too
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+  const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#fplher [data-face=her]')]);
+  await fc.setFiles({ name: 'heba.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(800);
+  const pic = await p.evaluate(() => (JSON.parse(localStorage.getItem('cc_pplpic') || '{}').her || '').slice(0, 15));
+  if (pic !== 'data:image/jpeg') errs.push('her photo not kept: ' + pic);
+  if ((await p.$$('.fplherlegs .fplface img')).length < 1 || !(await p.$('#fplher .fplface img'))) errs.push('her photo not shown');
+  if (JSON.stringify(cmds).includes('data:image') || posted.some((x) => x.includes('data:image'))) errs.push('a photo went to the house');
+  if (!(await p.$('.fplrow[data-id=home] .chip[data-a=name]'))) errs.push('no rename for home');
+  if (await p.$('.fplrow[data-id=home] .chip[data-a=del]')) errs.push('home can be deleted');
+  p.once('dialog', (d) => d.accept('بيت العيلة')); await p.click('.fplrow[data-id=home] .chip[data-a=name]'); await p.waitForTimeout(1500);
+  if (!lp().set || lp().set.name !== 'بيت العيلة' || lp().set.id !== 'home') errs.push('home rename: ' + JSON.stringify(lp()));
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places-her.png'), fullPage: true });
   console.log(errs.join('\n') || 'no errors'); await b.close();
 })();

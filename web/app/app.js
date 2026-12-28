@@ -106,6 +106,7 @@
     plus: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.13,104.13,0,0,0,128,24Zm40,112H136v32a8,8,0,0,1-16,0V136H88a8,8,0,0,1,0-16h32V88a8,8,0,0,1,16,0v32h32a8,8,0,0,1,0,16Z"/></svg>',
     sun: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm8,24a64,64,0,1,0,64,64A64.07,64.07,0,0,0,128,64ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></svg>',
     moon: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M235.54,150.21a104.84,104.84,0,0,1-37,52.91A104,104,0,0,1,32,120,103.09,103.09,0,0,1,52.88,57.48a104.84,104.84,0,0,1,52.91-37,8,8,0,0,1,10,10,88.08,88.08,0,0,0,109.8,109.8,8,8,0,0,1,10,10Z"/></svg>',
+    user: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M230.93,220a8,8,0,0,1-6.93,4H32a8,8,0,0,1-6.92-12c15.23-26.33,38.7-45.21,66.09-54.16a72,72,0,1,1,73.66,0c27.39,8.95,50.86,27.83,66.09,54.16A8,8,0,0,1,230.93,220Z"/></svg>',
     cam: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M192,72V184a16,16,0,0,1-16,16H32a16,16,0,0,1-16-16V72A16,16,0,0,1,32,56H176A16,16,0,0,1,192,72Zm58,.25a8.23,8.23,0,0,0-6.63,1.22L209.78,95.86A4,4,0,0,0,208,99.19v57.62a4,4,0,0,0,1.78,3.33l33.78,22.52a8,8,0,0,0,8.58.19,8.33,8.33,0,0,0,3.86-7.17V80A8,8,0,0,0,250,72.25Z"/></svg>',
     bolt: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M213.85,125.46l-112,120a8,8,0,0,1-13.69-7l14.66-73.33L45.19,143.49a8,8,0,0,1-3-13l112-120a8,8,0,0,1,13.69,7L153.18,90.9l57.63,21.61a8,8,0,0,1,3,12.95Z"/></svg>',
     warn: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z"/></svg>',
@@ -4013,10 +4014,28 @@
       // Dec 28 night (he said the announcements are for his wife too, from her app, «التحكم الكامل من farida mobile app»): her phone's
       // switch and when it last spoke to the house, and per place her two switches and words beside his; an older house: nothing of hers
       let her = null;
+      // Dec 28 (he said «كل شخص ف اماكني ممكن ارفعله صوره»): each person's photo, kept on this phone only (never git, the NAS or
+      // the internet): a small square copy; a tap on the circle picks one from the gallery, a long press takes it away
+      const PIC = "cc_pplpic", pics = () => { try { return JSON.parse(localStorage.getItem(PIC) || "{}"); } catch (e) { return {}; } };
+      const face = (k) => { const u = pics()[k]; return `<button class="fplface${u ? " has" : ""}" data-face="${k}" aria-label="${esc(tr("صورته"))}">${u ? `<img alt="" src="${esc(u)}">` : P.user}</button>`; };
+      const pickFace = (k) => { const f = document.createElement("input"); f.type = "file"; f.accept = "image/*";
+        f.onchange = () => { const file = f.files && f.files[0]; if (!file) return; const img = new Image(), url = URL.createObjectURL(file);
+          img.onload = () => { const z = 192, c = document.createElement("canvas"); c.width = c.height = z; const q = Math.min(img.width, img.height);
+            c.getContext("2d").drawImage(img, (img.width - q) / 2, (img.height - q) / 2, q, q, 0, 0, z, z); URL.revokeObjectURL(url);
+            const o = pics(); o[k] = c.toDataURL("image/jpeg", .82); try { localStorage.setItem(PIC, JSON.stringify(o)); } catch (e) { toast(tr("مفيش مكان على الموبايل للصورة")); return; }
+            toast("✓ " + tr("الصورة اتحطت")); draw(); share(); };
+          img.onerror = () => { URL.revokeObjectURL(url); toast(tr("الصورة دي مش بتفتح")); }; img.src = url; };
+        f.click(); };
+      const wireFaces = (root) => root.querySelectorAll("[data-face]").forEach((b) => { let tm = 0, held = 0;
+        b.onpointerdown = () => { held = 0; tm = setTimeout(() => { held = 1; const o = pics(); if (!o[b.dataset.face]) return;
+          if (confirm(tr("أشيل الصورة؟"))) { delete o[b.dataset.face]; localStorage.setItem(PIC, JSON.stringify(o)); draw(); share(); } }, 600); };
+        b.onpointerup = b.onpointerleave = () => clearTimeout(tm);
+        b.onclick = (ev) => { ev.stopPropagation(); if (!held) pickFace(b.dataset.face); }; });
       const herDraw = () => { const e = m.querySelector("#fplher"); if (!e) return; e.hidden = !her; if (!her) return;
         const ago = her.ago == null ? tr("لسه ماكلّمش البيت") : tr("آخر مرة كلّم البيت") + " " + FI.ago(+her.ago * 60);
-        e.innerHTML = `<div class="row"><div class="ri"><b>${esc(tr("مكان موبايل هبة"))}</b><small class="wrap">${esc(ago)}</small></div>
+        e.innerHTML = `<div class="row">${face("her")}<div class="ri"><b>${esc(tr("مكان موبايل هبة"))}</b><small class="wrap">${esc(ago)}</small></div>
           <button class="sw ${her.on ? "on" : ""}" id="fplhersw" aria-label="${esc(tr("مكان موبايل هبة"))}"></button></div>`;
+        wireFaces(e);
         const sw = e.querySelector("#fplhersw"); sw.onclick = async () => { const on = !sw.classList.contains("on"); sw.classList.toggle("on", on);
           if (!(await send({ her: { on } }))) sw.classList.toggle("on", !on); }; };
       const draw = () => {
@@ -4025,12 +4044,13 @@
         box.innerHTML = list.length ? list.map((x) => `<div class="fplrow" data-id="${esc(x.id)}"><div class="row"><div class="ic pro" style="--c1:#e0763f;--c2:color-mix(in srgb,#e0763f 62%,#000)">${x.own ? P.home : P.pin}</div>
           <div class="ri"><b${x.own ? "" : " data-noi18n"} dir="auto">${esc(x.name || "")}</b>
           <small class="wrap ${x.have ? "" : "warn"}">${esc(tr(x.have ? "مكانه محفوظ في البيت" : "لسه مالوش مكان: حط لينكه تحت"))}</small>
-          ${x.own ? "" : `<div class="chips"><button class="chip" data-a="name">${esc(tr("غيّر اسمه"))}</button><button class="chip" data-a="del">${esc(tr("امسحه"))}</button></div>`}</div></div>
-          <div class="fplwho fplme"><small class="fqh">${esc(tr("موبايلي"))}</small>${leg(x, "arrive", "أبلّغ لما أوصل")}${leg(x, "leave", "أبلّغ لما أمشي")}</div>
-          ${her ? `<div class="fplwho fplherlegs"><small class="fqh">${esc(tr("موبايل هبة"))}</small>${leg(Object.assign({ have: x.have }, x.her || {}), "arrive", "أبلّغ لما توصل", "her_")}${leg(Object.assign({ have: x.have }, x.her || {}), "leave", "أبلّغ لما تمشي", "her_")}</div>` : ""}
+          <div class="chips"><button class="chip" data-a="name">${esc(tr("غيّر اسمه"))}</button>${x.own ? "" : `<button class="chip" data-a="del">${esc(tr("امسحه"))}</button>`}</div></div></div>
+          <div class="fplwho fplme"><small class="fqh">${face("me")}${esc(tr("موبايلي"))}</small>${leg(x, "arrive", "أبلّغ لما أوصل")}${leg(x, "leave", "أبلّغ لما أمشي")}</div>
+          ${her ? `<div class="fplwho fplherlegs"><small class="fqh">${face("her")}${esc(tr("موبايل هبة"))}</small>${leg(Object.assign({ have: x.have }, x.her || {}), "arrive", "أبلّغ لما توصل", "her_")}${leg(Object.assign({ have: x.have }, x.her || {}), "leave", "أبلّغ لما تمشي", "her_")}</div>` : ""}
           <div class="fpllink"><div class="fbin"><input data-t="link" maxlength="300" dir="ltr" placeholder="${esc(tr(x.have ? "لينك جديد من خرايط جوجل" : "لينك المكان من خرايط جوجل"))}"></div>
           <div class="chips"><button class="chip" data-a="link">${esc(tr("احفظ اللينك"))}</button><button class="chip" data-a="here">${P.pin} ${esc(tr("أنا هنا دلوقتي"))}</button></div></div></div>`).join("")
           : `<small class="wrap">${esc(tr("مفيش أماكن لسه"))}</small>`;
+        wireFaces(box);
         box.querySelectorAll(".fplrow").forEach((r) => { const x = list.find((y) => y.id === r.dataset.id); if (!x) return;
           r.querySelectorAll("[data-a]").forEach((b) => { b.onclick = () => act(x, b.dataset.a, b, r); });
           r.querySelectorAll("input[data-t=arrive],input[data-t=leave],input[data-t=her_arrive],input[data-t=her_leave]").forEach((t) => { t.onchange = () => {
@@ -4081,7 +4101,7 @@
       const share = () => { const e = m.querySelector("#fplshare"); if (!e) return; let g = {}; try { g = JSON.parse(native.getState() || "{}"); } catch (er) {}
         if (!("placeAlways" in g)) { e.remove(); return; }
         const was = always; always = !!g.placeAlways; if (was === false && always) { try { native.placeWatchAgain(); } catch (er) {} }
-        e.innerHTML = `<div class="row"><div class="ri"><b>${esc(tr("الموبايل يقول للبيت إنت فين"))}</b><small class="wrap ${g.placeAlways ? "" : "warn"}">${esc(tr(g.placeAlways
+        e.innerHTML = `<div class="row">${face("me")}<div class="ri"><b>${esc(tr("الموبايل يقول للبيت إنت فين"))}</b><small class="wrap ${g.placeAlways ? "" : "warn"}">${esc(tr(g.placeAlways
           ? "هو أصدق حاجة: لو مش معاك، التابلت أو فريدة كار" : "محتاج «السماح طول الوقت» للمكان: دوس «اسمح» واختارها من الإعدادات"))}</small>
           ${g.placeAlways && g.placeWatch ? pwLine(g.placeWatch) : ""}
           ${g.placeAlways ? "" : `<div class="chips"><button class="chip" id="fplallow">${esc(tr("اسمح"))}</button></div>`}</div>

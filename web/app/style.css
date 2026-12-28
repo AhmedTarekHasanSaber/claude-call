@@ -1116,3 +1116,8 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fplaces .fplwho .fqh{display:block;padding:8px 14px 0;color:var(--who);font-weight:700}
 .fplaces .fplwho .sw.on{background:var(--who)}
 .fplaces #fplshare .sw.on{background:#5aa9ff}.fplaces #fplher .sw.on{background:#b48cff}.fplaces #fplher b{color:#b48cff}.fplaces #fplshare .ri>b{color:#5aa9ff}
+/* Dec 28: each person's photo in «أماكني» (on the phone only), a round face in his own colour */
+.fplaces .fplface{flex:none;width:44px;height:44px;border-radius:50%;padding:0;border:2px solid var(--who,#5aa9ff);background:color-mix(in srgb,var(--who,#5aa9ff) 18%,#15181a);color:var(--who,#5aa9ff);display:grid;place-items:center;overflow:hidden;cursor:pointer}
+.fplaces .fplface .ph{width:22px;height:22px}.fplaces .fplface img{width:100%;height:100%;object-fit:cover;display:block}
+.fplaces #fplher .fplface{--who:#b48cff}.fplaces #fplshare .row,.fplaces #fplher .row{gap:12px}
+.fplaces .fplwho .fqh{display:flex;align-items:center;gap:8px}.fplaces .fplwho .fqh .fplface{width:30px;height:30px;border-width:1.5px}.fplaces .fplwho .fqh .fplface .ph{width:16px;height:16px}

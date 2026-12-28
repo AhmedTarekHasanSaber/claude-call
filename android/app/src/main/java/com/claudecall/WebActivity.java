@@ -49,6 +49,16 @@ public abstract class WebActivity extends Activity {
         bridge = new JsBridge(this);
         web.addJavascriptInterface(bridge, "Native");
         web.setWebChromeClient(new WebChromeClient() {
+            // Dec 28 (he said «كل شخص ف اماكني ممكن ارفعله صوره»): the page's <input type=file accept=image/*> opens the gallery
+            @Override public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (pickCb != null) pickCb.onReceiveValue(null);
+                pickCb = cb;
+                try {
+                    android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("image/*");
+                    startActivityForResult(android.content.Intent.createChooser(i, null), PICK);
+                    return true;
+                } catch (Throwable e) { pickCb = null; return false; }
+            }
             @Override public void onPermissionRequest(PermissionRequest r) {
                 // the mic for every call; the camera when he shows something in a call (Dec 13): Android asks him once,
                 // then the page's request is answered
@@ -149,7 +159,13 @@ public abstract class WebActivity extends Activity {
     @Override protected void onActivityResult(int code, int result, android.content.Intent data) {
         super.onActivityResult(code, result, data);
         if (code == ScreenShare.REQ) ScreenShare.answered(this, result, data);
+        if (code == PICK && pickCb != null) {
+            Uri u = result == RESULT_OK && data != null ? data.getData() : null;
+            pickCb.onReceiveValue(u != null ? new Uri[] { u } : null); pickCb = null;
+        }
     }
+    private static final int PICK = 0x51c;
+    private android.webkit.ValueCallback<Uri[]> pickCb;
 
     void js(String code) { web.evaluateJavascript(code, null); }
 
