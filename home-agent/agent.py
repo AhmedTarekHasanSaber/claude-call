@@ -19,6 +19,7 @@ import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she
 import farida_map   # Dec 26: the house's own map of Egypt and his pin, for «بابا وصل البيت» (farida-tablet)
 import farida_car   # Dec 26: her app in his car, a second device with a key and a role of its own (asked for by farida-car)
 import farida_bday   # Dec 26: the birthdays of the people she knows: who is how old, whose day is near (farida-tablet)
+import farida_album   # Dec 28: the album's named faces for her tablet (farida-tablet; reads album_faces.py)
 import farida_looks   # Dec 28: how much each picture of a person helps her know them, in percent (farida-tablet)
 import farida_faces_lab   # Dec 26: how near a stranger comes to the people she knows, in numbers (farida-tablet)
 import farida_board   # Dec 24: a child's stars board on her tablet; only his phone changes it (farida-naughty-board)
@@ -11712,6 +11713,10 @@ def farida_cmd(what):
     if what in ("map", "map get"): return farida_map.get() if what == "map get" else farida_map.state()
     if what == "pin" or what.startswith("pin "): return farida_map.pin(what[4:])
     if what in ("car", "car forget"): return farida_car.forget() if what == "car forget" else farida_car.view()
+    if what == "faces album":   # Dec 28: would the album's faces name the looks her own camera took: numbers only
+        album_faces._load()
+        with album_faces.LOCK: S = {k: list(album_faces.S[k]) if isinstance(album_faces.S[k], list) else album_faces.S[k] for k in ("on", "faces", "groups")}
+        return farida_album.report(_farida_people(), S, cam_eyes.dq8)
     if what == "faces": return farida_faces_lab.report(_farida_people())   # Dec 26: numbers only
     if what == "birthdays": return farida_bday.counts()   # Dec 26: counts only
     if what == "board": return farida_board.counts() + "\n" + farida_say.counts()   # Dec 24: the stars board, counts only
