@@ -751,6 +751,7 @@ I18N.add({
 "الراوتر ماقبلش": "The router refused",
 "الراوتر مش بيرد على الـ NAS دلوقتي": "The router isn't responding to the NAS right now",
 "الراوتر هيرجّعه لوحده في معاده": "The router will restore it on its own on schedule",
+"الرقم = فريدة بتعرفه من الصورة دي كام في المية. اللي شبه حد تاني الأول عشان تنقلها، وبعدهم من الأقل للأكبر": "The number = how sure Farida is of them from this picture. Those that look like someone else come first so you can move them, then lowest to highest",
 "الرقم = فريدة بتعرفه من الصورة دي كام في المية؛ الأقل الأول، دول اللي ممكن تمسحهم أو تنقلهم": "The number = how sure Farida is of them from this picture; lowest first, those are the ones to delete or move",
 "الرن على الشاشة المقفولة": "Ring on lock screen",
 "السؤال راح للسيرفر ورجعلك": "the question went to the server and back to you",

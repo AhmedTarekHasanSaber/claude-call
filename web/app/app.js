@@ -3568,7 +3568,7 @@
       // pct (0-100, null = no other picture to judge by) and like (someone it looks more like), already lowest first: not sorted here
       const hasPct = pics.some((x) => "pct" in x);
       g.innerHTML = pics.map((x, i) => `<button class="fpth" data-i="${i}">${JPG.test(x.img || "") ? `<img alt="" src="data:image/jpeg;base64,${x.img}">` : `<span>${esc(tr("من غير صورة"))}</span>`}${pctTag(x)}</button>`).join("");
-      if (hasPct && pics.length) st.textContent += ". " + tr("الرقم = فريدة بتعرفه من الصورة دي كام في المية؛ الأقل الأول، دول اللي ممكن تمسحهم أو تنقلهم");
+      if (hasPct && pics.length) st.textContent += ". " + tr("الرقم = فريدة بتعرفه من الصورة دي كام في المية. اللي شبه حد تاني الأول عشان تنقلها، وبعدهم من الأقل للأكبر");
       g.querySelectorAll(".fpth").forEach((b) => { b.onclick = () => bigView(+b.dataset.i); });
     };
     const bigView = (at) => {
