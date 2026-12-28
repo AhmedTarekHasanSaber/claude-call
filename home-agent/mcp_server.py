@@ -14,6 +14,14 @@ TOKEN = hmac.new(os.environ.get("CLAUDE_CALL_HOME_SECRET", "").encode(), b"mcp-c
 PATH = "/mcp/" + TOKEN
 WAIT = int(os.environ.get("MCP_WAIT_SECONDS", "100"))   # a tool call can't hang forever: after this, use get_answer
 
+# Dec 28 (he said of the «Allow once» cards «بتعطلني و بتضيع وقتي»): `house` looks AND changes, so Claude's apps must treat every use of it as a change.
+# `house_look` is the looking alone, and says so (readOnlyHint). The mark is a promise: an action is here only if NO path through it changes, sends, starts
+# or asks anything of a device. Left out though they sound like looking: state (may start a Claude job for the speaker, learns new tags, asks the desk and
+# the TV), farida logs / ping (adb and knocks on the tablet), farida board (turns the week), farida voices / apps / meet, disk (a throwaway root
+# container), brain, whasync, tailscale, tvprobe, lgtv. What isn't on the lists is refused in `house_look` itself.
+LOOKS = ("log", "diag", "usage", "net", "line", "events", "calls", "names", "farida")
+LOOK_FARIDA = re.compile(r"state|events|net|mind|ears|ears hits|ears log|map|car|faces|birthdays|marks(?: [0-9]{1,2})?|talks(?: [0-9]{1,2}(?: [0-9]{1,2})?)?|talks find [^\n]+")
+
 TOOLS = [
     {"name": "call_phone",
      "description": "Ring the owner's phone (his Claude Call app) and talk to him: he hears it as a voice call in Egyptian Arabic "
@@ -39,8 +47,22 @@ TOOLS = [
          "action": {"type": "string", "enum": ["up", "down", "work", "height", "stop", "status"]},
          "cm": {"type": "number", "description": "Target height in cm, with action=height only."}},
          "required": ["action"]}},
+    {"name": "house_look",
+     "description": "ONLY LOOK at the house: changes nothing, sends nothing, asks nothing of the house's devices; reads what the NAS already holds. Use it instead of `house` whenever you only look. "
+                    "action: log = the NAS's latest camera / clip / TV-wake lines; diag = the NAS's own lines of the last hours (lines = how many, default 120; probe = a one-time probe's name for its whole answer); "
+                    "usage = internet use per device; net = devices on the home network; line = the internet line's cuts and ping; events = the house logbook (2 days); calls = the last 6 calls' logs; names = every device's name by MAC; "
+                    "farida = «فريدة» on the tablet, name = state (default) | events | net | mind | ears | ears hits | ears log | map | car | faces | birthdays | marks [n] | talks [n [skip]] | talks find <word>. "
+                    "Anything else is refused here: use `house` (state, disk, farida logs / fetch / install / reload … are there).",
+     "annotations": {"title": "House (look only)", "readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+     "inputSchema": {"type": "object", "properties": {
+         "action": {"type": "string", "enum": list(LOOKS)},
+         "name": {"type": "string", "description": "farida only: what to look at (state when left out)"},
+         "probe": {"type": "string", "description": "diag only: a one-time probe's name"},
+         "lines": {"type": "number", "description": "diag only: how many lines"}},
+         "required": ["action"], "additionalProperties": False}},
     {"name": "house",
-     "description": "Check that house actions really worked, and run one to test it (the owner asked Claude to verify every action "
+     "description": "Only looking (log, diag, usage, net, line, events, calls, names, farida state / talks / ears log …)? Use `house_look`: it needs no approval card where read-only tools don't. "
+                    "Check that house actions really worked, and run one to test it (the owner asked Claude to verify every action "
                     "and fix what fails). action: log = the NAS's latest camera/TV/clip/desk lines; state = devices state; "
                     "clips_tv = play the last event clip on the TV now and wait (up to ~2.5 min) for whether it really played; "
                     "live_tv = REFUSED (his rule: the live view on the TV is never a test; he opens it from his app or the TV); "
@@ -149,6 +171,22 @@ def house(args):
     if a == "diag": return _text(f(a, "" if str(args.get("mac") or "") == "diag" else str(args.get("mac") or ""), args.get("minutes") or 0))   # mac = a probe's name: its whole answer
     return _text(f(a))
 
+def house_look(args):
+    """The looking half of `house`: only what is on LOOKS / LOOK_FARIDA gets through, whatever the client sends."""
+    no = lambda why: _text(f"house_look only looks: {why}. Nothing was done. Use `house` for it.", True)
+    a, name, probe = str(args.get("action") or ""), str(args.get("name") or "").strip(), str(args.get("probe") or "").strip()
+    more = sorted(set(args) - {"action", "name", "probe", "lines"})   # (`house` takes cam_code out of `mac` under any action: no such door here)
+    if more: return no(f"it doesn't take {', '.join(more)[:80]}")
+    if a not in LOOKS: return no(f"«{a[:40]}» isn't one of its actions")
+    if name and a != "farida": return no("name goes with farida only")
+    if a == "farida" and not LOOK_FARIDA.fullmatch(name or "state"): return no(f"farida «{name[:40]}» may change something")
+    if (probe or args.get("lines")) and a != "diag": return no("probe and lines go with diag only")
+    f = HOOKS.get("look")
+    if not f: return _text("not ready", True)
+    try: n = max(0, min(2000, int(args.get("lines") or 0)))
+    except (TypeError, ValueError, OverflowError): return no("lines is a number")
+    return _text(f(a, probe, n, (name or "state") if a == "farida" else ""))
+
 def rpc(req, sid=""):
     m, rid = req.get("method"), req.get("id")
     if rid is None: return None   # notification
@@ -160,7 +198,7 @@ def rpc(req, sid=""):
     elif m == "tools/list": res = {"tools": TOOLS}
     elif m == "tools/call":
         p = req.get("params") or {}
-        f = {"call_phone": call, "get_answer": get_answer, "desk": desk, "house": house}.get(p.get("name"))
+        f = {"call_phone": call, "get_answer": get_answer, "desk": desk, "house": house, "house_look": house_look}.get(p.get("name"))
         if not f: return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32602, "message": "unknown tool"}}
         try: res = call(p.get("arguments") or {}, sid) if f is call else f(p.get("arguments") or {})
         except Exception as e: res = _text(f"error: {e}", True)

@@ -1060,6 +1060,9 @@ His words: «الهدف بتاعي اني اخلي كل حاجه قدر المس
 ## Repair, not reports
 - Fix it yourself and check it worked (-diag / log / state). A problem fixed shows ✓ with how it was fixed, and the
   way is kept (`/data/prob_solved.json`).
+- **Looking has its own tool** (Dec 28, he said of the «Allow once» cards «بتعطلني و بتضيع وقتي … شوف حل نهائي»): `house_look` (`mcp_server.house_look`, `agent.house_look`) gives the answers that change
+  nothing and carries `readOnlyHint`; `house` stays as it was. The hint is a promise: an action goes on `LOOKS` / `LOOK_FARIDA` only after every path through it was read (no file written, nothing
+  sent or started, no device asked), and what isn't there is refused in the code. No permission was loosened for it. Test: `test_house_look.py` (watches every write, process, connection and thread).
 
 ## The old LG TV, made useful without new hardware (he asked Dec 18)
 He sent his LG 47LA7400 (NetCast, 2013, SW 04.28.18) and said: make it modern, software only, no android stick; then

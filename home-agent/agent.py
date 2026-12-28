@@ -267,13 +267,14 @@ def _house_event(kind, text):
         with open(EVENTS, "a", encoding="utf-8") as f: f.write(json.dumps({"t": round(time.time()), "k": kind, "x": str(text)[:200]}, ensure_ascii=False) + "\n")
     except OSError: pass
 
-def _house_events(days=7):
-    """The logbook for the app: the stored events, the camera events (clips) and the power cuts, newest first."""
+def _house_events(days=7, trim=True):
+    """The logbook for the app: the stored events, the camera events (clips) and the power cuts, newest first.
+    trim=False (the look-only tool): a long logbook is read as it is, its file never shortened."""
     since = time.time() - days * 86400; ev = []
     try:
         with _ev_lock:
             lines = open(EVENTS, encoding="utf-8").read().splitlines()
-            if len(lines) > 4000:
+            if trim and len(lines) > 4000:
                 lines = lines[-3000:]
                 with open(EVENTS + ".tmp", "w", encoding="utf-8") as f: f.write("\n".join(lines) + "\n")
                 os.replace(EVENTS + ".tmp", EVENTS)
@@ -455,8 +456,11 @@ def diag(line, quiet=False):
             if q: ntfy.publish("diag", {"agent": RUNNING[:7], "lines": q[-80:]})
         _diag["th"] = threading.Thread(target=flush, daemon=True); _diag["th"].start()
 
+_looking = threading.local()   # .on while `house_look` answers in this thread: what only tidies up or notes something waits for another time
+
 def cam_log(line, quiet=False):
     print("cameras:", line, flush=True)
+    if getattr(_looking, "on", False): return
     diag(line, quiet=True) if quiet else diag(line)
     try:
         with open(CAM_LOG, "a", encoding="utf-8") as f: f.write(time.strftime("%Y-%m-%d %H:%M ") + line + "\n")
@@ -12197,6 +12201,7 @@ def _voice_house():
     except Exception as e: _vox["err"] = "the people: " + type(e).__name__
 
 def _voice_load():
+    if getattr(_looking, "on", False): return   # (a first reading may put a broken book aside: not from a look)
     if _vox["loaded"] or time.time() < _vox.get("again", 0): return
     try: _voices.load()
     except OSError as e:   # the disk didn't answer: that is no empty book. It was «loaded» all the same, and the first voice she learnt was written over every one she had. Now: tried again in a minute,
@@ -14860,8 +14865,22 @@ def house_mcp(action, mac="", minutes=0, name="", by=""):
                 + "\nClaude TV version on the TV: " + (tv("appver", TV_APP) or "not installed"))
     try: tvv = (tv("appver", TV_APP, t=15) or "?").split("\n")[-1] + f" (checked {TV_APP_TRY.get('seen')})"   # Dec 27: which Farida TV is on the TV, read-only
     except Exception as e: tvv = f"? ({e})"
-    return ("camera log:\n" + "\n".join(_tail(CAM_LOG, 40)) + "\n\nTV wake log:\n" + "\n".join(_tail(TV_WAKE_LOG, 10))
-            + "\n\nFarida TV on the TV: " + tvv)
+    return _house_log() + "\n\nFarida TV on the TV: " + tvv
+
+def _house_log(): return "camera log:\n" + "\n".join(_tail(CAM_LOG, 40)) + "\n\nTV wake log:\n" + "\n".join(_tail(TV_WAKE_LOG, 10))
+
+def house_look(action, mac="", minutes=0, name=""):
+    """Dec 28: the look-only tool (`mcp_server.house_look`, which lets only its own list through). The same answers as
+    `house_mcp`, out of what the NAS already holds: nothing asked of the house's devices, no file written, no job started."""
+    if action not in mcp_server.LOOKS or (action == "farida" and not mcp_server.LOOK_FARIDA.fullmatch(name or "state")): return "only looking here"
+    _looking.on = True
+    try: return _house_look(action, mac, minutes, name)
+    finally: _looking.on = False
+
+def _house_look(action, mac, minutes, name):
+    if action == "log": return _house_log()   # (without the app's version on the TV: that one is asked over adb)
+    if action == "events": return json.dumps(_house_events(2, trim=False), ensure_ascii=False)[:8000]
+    return house_mcp(action, mac, minutes, name)
 
 # The apps he opens on the TV from the app (he asked Dec 15: Plex, Prime, Shahid, YouTube as icons; a tap opens it, and
 # wakes the TV first when it is off). The package is whichever of these the TV has (`tv pkgs`, kept a day).
@@ -15775,6 +15794,7 @@ if __name__ == "__main__":
     threading.Thread(target=watch_net, daemon=True).start()
     threading.Thread(target=watch_heard, daemon=True).start()   # «قولي لبابا …» to Yasmina → a call   # Wi-Fi / router drops → /data/net.log, router uptime check
     mcp_server.HOOKS["house"] = house_mcp
+    mcp_server.HOOKS["look"] = house_look
     mcp_server.HOOKS["diag"] = diag
     threading.Thread(target=mcp_server.serve, daemon=True).start()
     threading.Thread(target=watch_faces, daemon=True).start()

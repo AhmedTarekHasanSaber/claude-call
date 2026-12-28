@@ -144,6 +144,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   own hues, never red / green. Icons: Phosphor fill only, centred (`icons_ui.js`); no emoji as icons in new UI.
 - Moves: one move per thing, its direction follows what happened; in .42 s (.22,1,.36,1), out .32 s (.5,0,.75,0).
 - Blocks: an item by name (`cc-block.sh`), never a device's MAC, never the VPN; the lock icon is the switch.
+- Only looking at the house (log, diag, usage, net, line, events, calls, names, farida state / talks / ears log …) = the `house_look` tool, never `house`: it changes nothing and says so (readOnlyHint), so that looking brings him no «Allow once» card (Dec 28, he said «بتعطلني و بتضيع وقتي»); not in your tools yet = `house` as before. `house` is for what changes, and for what `house_look` refuses.
 - call_phone: always pass `chat` = this conversation's fixed name (its title, e.g. «فريدة · الموبايل»), the topic in `title`; one caller per chat, and a non-Farida chat rings only once he switches it on (Dec 27).
 - Calls: ring only once the hello is ready; the voice never says «سلام» alone or «وصلت»; every call is reviewed and
   lessons go into `STYLE_NOTES` in `web/app/voice-core.js`.
