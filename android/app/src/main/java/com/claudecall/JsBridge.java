@@ -97,8 +97,8 @@ public class JsBridge {
         if (Build.VERSION.SDK_INT >= 30) post(() -> { try { a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + a.getPackageName()))); } catch (Exception ignored) { } });
         else if (Build.VERSION.SDK_INT >= 29) post(() -> a.requestPermissions(new String[] { android.Manifest.permission.ACCESS_BACKGROUND_LOCATION }, 12));
     }
-    @JavascriptInterface public void setPlaceShare(boolean on) { Prefs.setPlaceShare(a, on); if (on) PlaceWatch.start(a); else PlaceWatch.stop(a); }
-    @JavascriptInterface public void placeWatchAgain() { if (!PlaceWatch.on()) PlaceWatch.start(a); }
+    @JavascriptInterface public void setPlaceShare(boolean on) { Prefs.setPlaceShare(a, on); ListenService.placeChanged(); if (on) PlaceWatch.start(a); else PlaceWatch.stop(a); }
+    @JavascriptInterface public void placeWatchAgain() { ListenService.placeChanged(); if (!PlaceWatch.on()) PlaceWatch.start(a); }
     @JavascriptInterface public String getState() {
         JSONObject j = new JSONObject();
         try {
@@ -116,6 +116,7 @@ public class JsBridge {
             j.put("placeAlways", placeOk() && placeAlways());
             j.put("placeShare", Prefs.placeShare(a));
             j.put("placeWatch", PlaceWatch.stats());
+            try { j.getJSONObject("placeWatch").put("fg", ListenService.placeFg); } catch (Exception ignored) { }
             boolean fs = true;
             if (Build.VERSION.SDK_INT >= 34) fs = a.getSystemService(android.app.NotificationManager.class).canUseFullScreenIntent();
             j.put("fullScreenOk", fs);

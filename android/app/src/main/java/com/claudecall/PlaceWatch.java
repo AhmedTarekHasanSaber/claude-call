@@ -58,8 +58,15 @@ public class PlaceWatch {
             // minDistance 0: standing still still brings fixes, got() decides what goes (the 15-minute «still here» needs them)
             String pr = Build.VERSION.SDK_INT >= 31 && lm.hasProvider("fused") ? "fused" : "network";
             int ok = 0;
+            // with the location service (APK 52): an explicit request of a fix a minute, balanced (Wi-Fi / towers, GPS when it is cheap);
+            // measured by placeWatch.got before / after (Fable: the throttling may be Doze and the quality, not the service's type)
+            if (Build.VERSION.SDK_INT >= 31 && ListenService.placeFg) {
+                try { lm.requestLocationUpdates(pr, new android.location.LocationRequest.Builder(60_000L).setQuality(android.location.LocationRequest.QUALITY_BALANCED_POWER_ACCURACY)
+                        .setMinUpdateIntervalMillis(30_000L).build(), app.getMainExecutor(), l); ok++; pr = null; } catch (Throwable ignored) { }
+            }
             for (String p : new String[] { pr, "passive" }) {
-                try { lm.requestLocationUpdates(p, "passive".equals(p) ? 60_000L : 120_000L, 0f, l, Looper.getMainLooper()); ok++; } catch (Throwable ignored) { }
+                if (p == null) continue;
+                try { lm.requestLocationUpdates(p, "passive".equals(p) || ListenService.placeFg ? 60_000L : 120_000L, 0f, l, Looper.getMainLooper()); ok++; } catch (Throwable ignored) { }
             }
             if (ok == 0) { lis = null; return; }
             H.postDelayed(TICK, 900_000L);

@@ -83,6 +83,7 @@ public abstract class WebActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         front = this;
+        if (!ListenService.placeFg) ListenService.placeChanged();   // (in front: Android lets it become a location service now)
         if (!PlaceWatch.on()) PlaceWatch.start(this);
         Updater.confirmIfPending(this);   // Dec 28: the update's one tap, when he opens the app   // «Allow all the time» given in Android's settings: start it on the way back
         refreshUi(false);

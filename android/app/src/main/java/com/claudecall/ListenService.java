@@ -45,6 +45,25 @@ public class ListenService extends Service {
     private Thread worker;
     private HttpURLConnection current;
 
+    private static volatile Notification notif;
+    static volatile boolean placeFg; private static volatile ListenService self;
+    /** Dec 28 night (the tablet thread: «بابا داخل على …» ~5 km before needs a fix every 2 minutes while he drives; a specialUse
+     *  service gets the place only a few times an hour in the background): the running service ALSO becomes a location one,
+     *  only when Android allows it (his place switch, the permission «Allow all the time»: without it Android 14 throws).
+     *  Any refusal leaves it exactly as it was (specialUse), so the calls never depend on it. Called again when he allows it. */
+    static void withPlace(Service s) {
+        boolean on = false;
+        if (Build.VERSION.SDK_INT >= 34 && s != null && notif != null && Prefs.enabled(s) && Prefs.placeShare(s) && PlaceWatch.ok(s)) {
+            try { s.startForeground(NOTIF_SERVICE, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE | ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION); on = true; }
+            catch (Throwable e) { PlaceWatch.lastErr = "no location service: " + e.getClass().getSimpleName(); }
+        }
+        placeFg = on;
+    }
+    /** from anywhere (the JS bridge's thread too): always done on the main thread, once the service is still the live one */
+    static void placeChanged() { new android.os.Handler(android.os.Looper.getMainLooper()).post(ListenService::placeChangedMain); }
+    private static void placeChangedMain() { ListenService me = self; if (me != null && notif != null) { boolean was = placeFg; if (Prefs.placeShare(me) && PlaceWatch.ok(me)) { withPlace(me); if (placeFg != was) PlaceWatch.start(me); } else if (placeFg) {
+        try { me.startForeground(NOTIF_SERVICE, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); placeFg = false; } catch (Throwable ignored) { } } } }
+
     public static void start(Context c) {
         Intent i = new Intent(c, ListenService.class);
         if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
@@ -213,6 +232,7 @@ public class ListenService extends Service {
     }
 
     @Override public void onCreate() {
+        self = this;
         super.onCreate();
         createChannels(this);
         try { registerReceiver(screenOff, new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF)); } catch (Exception ignored) { }
@@ -225,13 +245,16 @@ public class ListenService extends Service {
                 .setOngoing(true)
                 .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
                 .build();
+        notif = n;
         try {
             if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIF_SERVICE, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
             else startForeground(NOTIF_SERVICE, n);
         } catch (Exception e) {
             status = Prefs.t("Android منع الخدمة: ", "Android stopped the service: ") + e.getClass().getSimpleName();
             stopSelf();
+            return;
         }
+        withPlace(this);
         PlaceWatch.start(this);   // Dec 28: his place to the house by itself (after startForeground: it never stops the service)
     }
 
@@ -248,6 +271,7 @@ public class ListenService extends Service {
     }
 
     @Override public void onDestroy() {
+        if (self == this) self = null; placeFg = false;
         PlaceWatch.stop(this);
         try { unregisterReceiver(screenOff); } catch (Exception ignored) { }
         try { if (netCb != null) getSystemService(android.net.ConnectivityManager.class).unregisterNetworkCallback(netCb); } catch (Exception ignored) { }
