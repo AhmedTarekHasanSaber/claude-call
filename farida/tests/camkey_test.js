@@ -168,6 +168,8 @@ function world(o) {
     ok(main.includes("return c == null || c.isFinishing() ? \"\" : c.stay ? \"stay\" : c.on ? \"on\" : c.his || c.events.isEmpty() ? \"his\" : \"ev\";"), "MainActivity: the page can ask what is really up");
     ok(main.includes("@JavascriptInterface public void cams() { openCams(false, false); }") && main.includes("@JavascriptInterface public void camsOn() { openCams(true, false); }"), "MainActivity: the old ways in don't stay");
     ok(cams.includes('stay = getIntent() != null && getIntent().getBooleanExtra("stay", false);') && cams.includes("void poke() { h.removeCallbacks(idle); if (stay) return; h.postDelayed(idle,"), "CamsActivity: what his face opened has no idle clock");
+    ok(cams.includes('m.addOption(":no-audio")') && cams.includes("HW_MAX = 1") && cams.includes('o.optInt("vol", 100)') && cams.includes('o.optInt("wait", 0)') && cams.includes("MainActivity.silent ? 0 : big.t.vol"), "CamsActivity: build 146: a silent grid, one hardware decoder, the house's volume and wait");
+    ok(cams.includes('put("key", "camorder")') && cams.includes("onLongPress") && (cams.match(/big\(null\);\n\s+for \(Tile t : tiles\) t\.release\(\)/g) || []).length === 3, "CamsActivity: build 146: dragged = the house's order; the enlarged one ends with the others");
     ok(/volatile boolean stay;/.test(cams), "CamsActivity: (read from the page's thread)");
   }
   console.log(fails ? fails + " of " + n + " failed" : "no errors (" + n + " checks)"); process.exit(fails ? 1 : 0);

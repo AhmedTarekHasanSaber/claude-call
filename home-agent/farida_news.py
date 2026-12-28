@@ -157,6 +157,11 @@ def _line(t, n):
     t = " ".join(re.sub(r"[\[\]{}<>*_#|\\\"“”()]", " ", str(t or "")).split()); return t if len(t) <= n else ""
 
 
+def _more(t):
+    """a story's details: Egyptian words only, like what is read (they reach a talk that has tools)"""
+    t = _line(t, 700); return "" if re.search(r"https?:|[A-Za-z]{2,}(?:\W+[A-Za-z]{2,}){3}", t) or len(re.findall(r"[\u0621-\u064A]", t)) < len(t) * .6 else t
+
+
 def shape(o, stories, most=16):
     """what the model wrote → the items that may be read: a story that is there, once, Arabic, short, and not calling her own name (she would hear it)"""
     out, used = [], set()
@@ -167,7 +172,7 @@ def shape(o, stories, most=16):
         say, h, s = _line(x.get("say"), 330), _line(x.get("h"), 90), stories[i - 1]
         if len(say) < 30 or not h or re.search(r"[A-Za-z]{2,}|https?:|فريد[ةه]", say) or len(re.findall(r"[\u0621-\u064A]", say)) < len(say) * .6: continue
         used.add(i); c = x.get("c") if x.get("c") in CATS else s["c"]
-        out.append({"k": c, "h": h.replace("فريدة", ""), "say": say, "more": _line(x.get("more"), 700), "src": s["src"], "link": s["link"], "img": s["pic"] if x.get("pic") is not False else "", "pic": x.get("pic") is not False,
+        out.append({"k": c, "h": h.replace("فريدة", ""), "say": say, "more": _more(x.get("more")), "src": s["src"], "link": s["link"], "img": s["pic"] if x.get("pic") is not False else "", "pic": x.get("pic") is not False,
                     "id": hashlib.sha1((s["link"] or s["t"]).encode()).hexdigest()[:16]})
     order = list(CATS); out.sort(key=lambda x: order.index(x["k"])); return out[:most]
 
@@ -192,7 +197,7 @@ def write(stories, before=()):
     out, n = [], {}
     for i, s in enumerate(stories, 1):
         if re.search(r"[A-Za-z]{2,}|\d", s["t"]) or n.get(s["c"], 0) >= 5: continue
-        n[s["c"]] = n.get(s["c"], 0) + 1; out.append({"id": i, "c": s["c"], "h": s["t"][:88], "say": s["t"] + ".", "more": s["d"], "pic": True})
+        n[s["c"]] = n.get(s["c"], 0) + 1; out.append({"id": i, "c": s["c"], "h": s["t"][:88], "say": s["t"] + ".", "more": "", "pic": True})
     return shape({"items": out}, stories), "headlines"
 
 
@@ -258,8 +263,8 @@ def house(x, now):
     if n("newdev"): out.append(f"ودخل على الشبكة {count(len(n('newdev')), 'جهاز جديد', 'جهازين جداد', 'أجهزة جديدة', 'جهاز جديد')}، تلاقي التفاصيل على موبايلك.")
     p, s = len(n("problem")), len(n("solved"))
     if p: out.append(f"وظهرت {count(p, 'مشكلة واحدة', 'مشكلتين', 'مشاكل', 'مشكلة')}" + ("، واتحلت." if s >= p == 1 else "، واتحلوا." if s >= p else "، والتفاصيل على موبايلك."))
-    if out: return "نبدأ بالبيت. وانت نايم، " + re.sub(r"^و(?=النت|ظهر|دخل)", "", " ".join(out))
-    return "نبدأ بالبيت: الليلة كانت هادية، ومفيش أي حركة ولا مشكلة اتسجّلت وانت نايم." if cams is not None else ""
+    if out: return "نبدأ بالبيت. من امبارح بالليل، " + re.sub(r"^و(?=النت|ظهر|دخل)", "", " ".join(out))
+    return "نبدأ بالبيت: الليلة كانت هادية، ومفيش أي حركة ولا مشكلة اتسجّلت من امبارح بالليل." if cams is not None else ""
 
 
 BYE = ["ودي كانت نشرتنا النهارده. لو حابب تعرف أكتر عن أي خبر، ناديني واسألني. يومك جميل!", "كده إنت عارف الدنيا فيها إيه. لو في خبر عجبك ناديني أحكيلك عنه أكتر. خلّي بالك من نفسك!",
@@ -305,7 +310,7 @@ def rows(d):
     """the bulletin in its order: [{k, h, say, more, src, id, priv}]"""
     items = d.get("items") or []; out = []
     if d.get("hello"): out.append({"k": "hello", "h": "صباح الخير", "say": d["hello"], "id": "hello"})
-    if d.get("house"): out.append({"k": "house", "h": "البيت وانت نايم", "say": d["house"], "id": "house", "priv": True})
+    if d.get("house"): out.append({"k": "house", "h": "البيت من امبارح بالليل", "say": d["house"], "id": "house", "priv": True})
     last = ""
     for x in items:
         out.append(dict(x, say=(INTRO[x["k"]] + " " if x["k"] != last else "") + x["say"])); last = x["k"]
@@ -317,7 +322,7 @@ def view(told=""):
     """GET /farida/news.json: only what is whole (every piece of it recorded). `told` = the day the tablet says he has heard: the hello isn't made anew after it"""
     with _lock:
         d = _load(); today = time.strftime("%F")
-        if told and told == d.get("day") and not d.get("told"): d["told"] = int(time.time()); _keep(d); _diag("he has heard today's bulletin")
+        if told and told == d.get("day") and not d.get("told"): d["told"] = int(time.time()); _keep(d)
         if d.get("day") != today: return {"day": today, "ready": False, "items": []}
         out = []
         for r in rows(d):

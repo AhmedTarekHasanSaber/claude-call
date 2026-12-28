@@ -1,0 +1,207 @@
+// news.js: his morning brief and bulletin (build 146). He said, Dec 28: «انا عايز فريدة اول ما تشوفني الصبح بعد ما اصحى من النوم تديني زي بريف سريع … ونشرة اخبار سريعة …
+// مدتها مثلا 5 دقايق … وهي شغالة تعرض لي بعض الصور من الأخبار ديّة على الشاشة … تقعد تجهّز فيها هي بالليل لوحدها».
+// The house makes it at night (home-agent/farida_news.py): the hello with the weather and what to wear, what happened at home, the news of Egypt and the world, each piece recorded in her
+// own voice, with its picture. Here it is only played: no talk opens, no minutes are used, Google isn't asked.
+//   by herself   once a day: his face seen after 3 hours without it, 5:00-14:00, at home (not before 6:00: it is still the house's night)
+//   asked for    «قوليلي الأخبار»، «النشرة» (talk.js, or the tool news_bulletin), any time that day. «كفاية»، «اللي بعده»، «كمّلي»
+//   she waits    her name or a talk, the cameras, an alarm, a prayer's calm minutes, another page: she stops where she is and goes on from that story by herself, ten minutes at most
+//   it ends      a finger on ✕, «كفاية», a meeting. A finger on the page: wait / go on
+//   what happened at home is said only when he is alone in front of her (his.js); nothing of it is kept on the tablet
+(function (W) {
+  "use strict";
+  const D = W.document, P = W.FaridaPlug, KEY = "faridaNews", GAP = 2 * 3600000, FRESH = 40 * 60000, WAIT = 10 * 60000, FROM = 5, TO = 14, IN = "cubic-bezier(.22,1,.36,1)";
+  const KIND = { hello: ["sun", "#ffd28a", "صباح الخير"], house: ["house", "#a9c7ff", "البيت"], eg: ["map-pin", "#7cc4ff", "مصر"], world: ["globe-hemisphere-west", "#97a4ff", "العالم"], money: ["chart-line-up", "#c9a6ff", "اقتصاد"],
+    ai: ["brain", "#62dcd6", "ذكاء اصطناعي"], tech: ["cpu", "#74bfe0", "تكنولوجيا"], sec: ["shield-warning", "#ffa3cf", "اختراقات وأمان"], bye: ["sun", "#ffd28a", "يومك جميل"] };
+  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)), diag = (e, w) => { try { W.FaridaDiag.add("news", w + ": " + ((e && e.message) || e)); } catch (x) { /* fine */ } }, log = (t) => { try { console.log("[news] " + t); } catch (e) { /* fine */ } };
+  let M = null, day = null, got = 0, asking = null, cur = null, over = null, el = null, box = {}, mine = false, no = "", calmAt = 0; const C = { plays: 0, whole: 0, waits: 0, miss: 0 }, kept = new Map();
+  const mem = () => { if (!M) { try { M = JSON.parse(W.localStorage.getItem(KEY) || "{}") || {}; } catch (e) { M = {}; } } return M; };
+  const save = () => { try { W.localStorage.setItem(KEY, JSON.stringify(mem())); } catch (e) { /* fine */ } };
+  const now = () => N.clock(), date = (t) => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  const talking = () => { const T = W.Talk; return !!(T && T.state && T.state !== "idle"); };
+  const mode = () => { const U = W.FaridaUI; return (U && U.mode) || "face"; };
+  const alone = () => { try { return !!(W.FaridaHis && W.FaridaHis.alone()); } catch (e) { return false; } };
+  const home = () => { try { return !W.Office || !W.Office.place || W.Office.place() === "home"; } catch (e) { return false; } };
+  /** why she can't be heard now ("" = she can): the same rules as her songs */
+  function held() { let h = ""; try { h = W.FaridaSongs && W.FaridaSongs.held ? W.FaridaSongs.held() : ""; } catch (e) { h = ""; } if (h) return h; if (W.FaridaSongs && W.FaridaSongs.on) return "song"; if (W.FaridaGames && W.FaridaGames.busy) return "game";
+    try { const s = W.Timers && !W.Timers.stub && W.Timers.state && W.Timers.state(); if (s && (s.board || s.on)) return "timer"; } catch (e) { /* fine */ } return ""; }
+
+  // ---- what the house has for today
+  async function load() {
+    if (asking) return asking;
+    asking = (async () => {
+      const t = date(now()), ac = new AbortController(), k = setTimeout(() => ac.abort(), 9000);
+      try { const r = await fetch("nas/farida/news.json" + (mem().told === t ? "?told=" + t : ""), { cache: "no-store", signal: ac.signal }); if (!r.ok) throw new Error("NAS " + r.status); const v = await r.json(); got = now(); if (v && Array.isArray(v.items)) day = v; }
+      catch (e) { no = "no house"; } finally { clearTimeout(k); asking = null; }
+      if (ready() && !cur) for (const x of day.items.slice(0, 2)) for (const s of x.s) sound(s).catch(() => 0);
+      return ready();
+    })(); return asking;
+  }
+  const ready = () => !!(day && day.ready && day.day === date(now()) && day.items.length);
+  function sound(k) {
+    if (!/^[0-9a-f]{16}$/.test(k)) return Promise.reject(new Error("a wrong name")); const h = kept.get(k); if (h) return h;
+    const p = (async () => { const r = await fetch("nas/farida/news/" + k + ".ogg", { cache: "no-store" }); if (!r.ok) throw new Error("sound " + r.status); return r.arrayBuffer(); })();
+    kept.set(k, p); p.catch(() => kept.delete(k)); while (kept.size > 8) kept.delete(kept.keys().next().value); return p;
+  }
+
+  // ---- when: he is in front for the first time after his sleep
+  /** he is in front now: was he away long enough to have slept? */
+  function sight() {
+    const t = now(), h = new Date(t).getHours(), m = mem(), k = date(t), gap = t - (m.last || 0);
+    if (h >= FROM && h < TO && gap >= GAP && m.told !== k && m.want !== k) { m.want = k; m.wantAt = t; m.last = t; save(); } else if (gap > 60000) { m.last = t; save(); } else m.last = t;
+  }
+  const inFront = () => { try { return !!(P && P.lastSeen && now() - P.lastSeen("owner") < 15000); } catch (e) { return false; } };
+  /** (morning.js asks) her bulletin is what comes now, not the silent card */
+  function due() {
+    if (!inFront()) return false; sight(); const t = now(), h = new Date(t).getHours(), m = mem();
+    return m.want === date(t) && t - (m.wantAt || 0) < FRESH && t - (m.failAt || 0) > 3 * 60000 && m.told !== m.want && h >= FROM && h < TO && ready() && home() && !(P.night && P.night());
+  }
+  function consider() {
+    if (cur || !due()) return; const B = W.FaridaMorning; if (B && B.busy && B.busy()) return;   // (its sun rises first, then it calls go() itself)
+    if (B && B.blocked ? B.blocked() : talking() || mode() !== "face") return; go("morning");
+  }
+
+  // ---- playing
+  function open(me) { if (me.ctx) return me.ctx; const A = W.AudioContext || W.webkitAudioContext; me.ctx = new A(); me.gain = me.ctx.createGain(); me.gain.connect(me.ctx.destination); return me.ctx; }
+  /** → true when it begins. why: "morning" | "voice" | "tool" */
+  async function go(why) {
+    if (cur) { if (cur.waits) resume(); return true; }
+    no = held(); if (no) return false; if (!ready() && !(await load())) { no = no || "not ready"; return false; } if (cur) return true;
+    const m = mem(), k = day.day, back = m.told === k && m.at && m.at.day === k && now() - m.at.t < 20 * 60000 ? m.at.i : 0, me = cur = { l: day.items.slice(), i: Math.min(back, day.items.length - 1), n: 0, why, waits: "", at: now(), miss: 0 };
+    over = null; C.plays++; log("begins (" + why + ") at " + me.i); P && P.emit && P.emit("news", { on: true }); run(me); return true;
+  }
+  /** its first piece was heard to its end (or he ended it himself): that is his bulletin of today */
+  function heard() { const m = mem(); if (!day || m.told === day.day) return; m.told = day.day; save(); fetch("nas/farida/news.json?told=" + day.day, { cache: "no-store" }).catch(() => 0); }
+  const live = (me, n) => cur === me && me.n === n && !me.waits;
+  async function run(me) {
+    const n = ++me.n; me.waits = ""; calmAt = 0; if (!(await page())) { if (live(me, n)) wait("screen"); return; }
+    while (live(me, n) && me.i < me.l.length) {
+      const x = me.l[me.i]; if (x.priv && !alone()) { if (!x.late) { x.late = 1; me.l.splice(me.i, 1); me.l.splice(-1, 0, x); } else me.i++; continue; }   // (what happened at home is his alone; not now: once more before the goodbye)
+      let b; try { open(me); b = await Promise.all(x.s.map((s) => sound(s).then((a) => me.ctx.decodeAudioData(a.slice(0))))); } catch (e) { if (!live(me, n)) return; C.miss++; diag(e, "a sound"); if (!me.again) { me.again = 1; const o = me.l[me.i]; got = 0; await load(); if (!live(me, n)) return; const y = ready() && day.items.find((z) => z.k === o.k && z.pic === o.pic); if (y && y.s.join() !== o.s.join()) { me.l[me.i] = Object.assign({}, y, { late: o.late }); continue; } } if (++me.miss > 3) return stop("no sound"); me.i++; continue; }
+      if (!live(me, n)) return; draw(me, x); for (const y of me.l.slice(me.i + 1, me.i + 3)) { for (const s of y.s) sound(s).catch(() => 0); if (y.pic) new Image().src = pic(y); }
+      const m = mem(); m.at = { day: day.day, i: me.i, t: now() }; save();
+      const all = b.reduce((s, q) => s + q.duration, 0); bar(me, all);
+      for (const q of b) { if (!(await play(me, n, q))) return; await sleep(180); if (!live(me, n)) return; }
+      heard(); me.i++; await sleep(x.k === "hello" || x.k === "house" ? 700 : 420);
+    }
+    if (live(me, n)) stop("whole");
+  }
+  function play(me, n, buf) {
+    return new Promise((ok) => {
+      const c = me.ctx; if (c.state === "suspended") c.resume().catch(() => 0); me.gain.gain.cancelScheduledValues(0); me.gain.gain.setValueAtTime(1, c.currentTime);
+      const s = c.createBufferSource(); s.buffer = buf; s.connect(me.gain); me.src = s; let done = false; const end = (v) => { if (done) return; done = true; clearTimeout(t); ok(v && live(me, n)); }, t = setTimeout(() => { diag("a sound didn't end", "play"); end(true); }, buf.duration * 1000 + 6000);
+      me.cut = () => end(false); s.onended = () => end(true); s.start();
+    });
+  }
+  function quiet(me) { const s = me.src, c = me.ctx; me.src = null; if (s && c) { try { me.gain.gain.setTargetAtTime(0, c.currentTime, .05); s.onended = null; s.stop(c.currentTime + .25); } catch (e) { /* over already */ } } if (me.cut) me.cut(); }
+  /** she stops where she is; the story begins again when she goes on */
+  function wait(why) { const me = cur; if (!me || (me.waits && why !== "finger")) return; me.waits = why; me.waitAt = now(); me.n++; C.waits++; calmAt = 0; quiet(me); face(false); look(); log("waits: " + why); }
+  function resume() { const me = cur; if (!me || !me.waits) return; const h = held(); if (h) { me.waits = h; me.waitAt = now(); return; } log("goes on"); run(me); look(); }
+  function next() { const me = cur; if (!me) return false; quiet(me); me.i++; if (me.i >= me.l.length) { stop("whole"); return true; } const h = held(); if (h) { me.n++; me.waits = h; me.waitAt = now(); } else run(me); look(); return true; }
+  function stop(why) {
+    const me = cur; if (!me) return; if (/^(?:finger|said|whole)$/.test(why)) heard(); else { mem().failAt = now(); } cur = null; me.n++; quiet(me); over = { x: me.l[Math.min(me.i, me.l.length - 1)], t: now() }; if (why === "whole") C.whole++; const m = mem(); delete m.at; save(); kept.clear(); log("over: " + why);
+    const c = me.ctx; if (c) setTimeout(() => { try { c.close(); } catch (e) { /* fine */ } }, 600); face(false);
+    if (P && P.emit) P.emit("news", { on: false }); if (P && P.shown && P.shown() === "news") { mine = true; P.hideScreen(); } if (why === "whole" && W.Face) { try { W.Face.set("happy", 1800); } catch (e) { /* fine */ } }
+  }
+  function face(on) { const F = W.Face; if (!F) return; try { if (on) { F.set("happy", 1600); F.look(-.5, .1, 1400); } if (F.seen) F.seen(); } catch (e) { /* fine */ } }
+
+  // ---- four times a second: may she go on, may she begin again
+  function tick() {
+    const me = cur; if (!me) return; const h = held(), t = now();
+    if (h === "meeting") return stop("meeting");
+    if (!me.waits) { if (h) return wait(h); if (talking()) return wait("talk"); if (me.up && P.shown() !== "news") return wait("screen"); if (W.FaridaUI && W.FaridaUI.stay) W.FaridaUI.stay(60000); if (t - (me.seenAt || 0) > 5000) { me.seenAt = t; face(false); } return; }
+    if (t - me.waitAt > WAIT) return stop("waited too long"); if (P.shown() === "news" && W.FaridaUI && W.FaridaUI.stay) W.FaridaUI.stay(60000);
+    if (me.waits === "finger" && h && t - me.waitAt < 1500) me.waits = h;   // (it was the first tap of the two that silence her)
+    if (me.waits === "finger") return;   // (his finger stopped it: his finger, or his word, brings it back)
+    const busy = h || talking() || (mode() !== "face" && mode() !== "news") || (D && D.getElementById("stills")) || (mode() === "face" && W.FaridaMorning && W.FaridaMorning.blocked && W.FaridaMorning.blocked()); if (busy) { calmAt = 0; return; }
+    if (!calmAt) calmAt = t; else if (t - calmAt > 2500) resume();
+  }
+
+  // ---- the page
+  const pic = (x) => "nas/farida/news/" + x.pic + ".jpg", svg = (n) => '<svg viewBox="0 0 256 256" aria-hidden="true">' + ((W.PH || {})[n] || "") + "</svg>";
+  const CSS = `#screen-news{background:#0a0f1c;direction:rtl;overflow:hidden}
+#screen-news .npic{position:absolute;left:0;top:0;width:61vw;height:100%;overflow:hidden;background:#0a0f1c;opacity:0;transform:translateX(-3vw);transition:opacity .32s cubic-bezier(.5,0,.75,0),transform .32s cubic-bezier(.5,0,.75,0)}
+#screen-news .npic.on{opacity:1;transform:none;transition:opacity .42s ${IN},transform .42s ${IN}}
+#screen-news .npic i{position:absolute;inset:0;background:center/cover no-repeat}#screen-news .npic.on i{animation:nslow 22s linear forwards}@keyframes nslow{to{transform:scale(1.08)}}
+#screen-news .npic .big{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--c);background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.09),transparent 62%)}#screen-news .npic .big svg{width:34vh;height:34vh;fill:currentColor}
+#screen-news .npic::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 70%,#0a0f1c 100%),linear-gradient(0deg,rgba(10,15,28,.55),transparent 22%)}
+#screen-news .nbar{position:absolute;left:2.4vw;right:2.4vw;top:2vh;height:.8vh;display:flex;gap:.5vw;z-index:3}#screen-news .nbar b{flex:1;border-radius:1vh;background:rgba(255,255,255,.2);overflow:hidden}#screen-news .nbar b u{display:block;height:100%;width:100%;background:#fff;transform:scaleX(0);transform-origin:100% 50%}#screen-news .nbar b.d u{transform:none}
+#screen-news .eyespot{z-index:2;position:absolute;left:auto;right:7.5vw;top:6.5vh;margin:0;width:23vw;height:21vh}
+#screen-news .ntext{position:absolute;z-index:2;right:2.8vw;width:35vw;top:33vh;opacity:0;transform:translateY(3vh);transition:opacity .2s,transform .2s}#screen-news .ntext.on{opacity:1;transform:none;transition:opacity .42s ${IN} .08s,transform .42s ${IN} .08s}
+#screen-news .nkind{display:inline-flex;align-items:center;gap:1vh;color:var(--c);font:700 3.5vh/1.2 Manrope,system-ui,sans-serif}#screen-news .nkind svg{width:4.4vh;height:4.4vh;fill:currentColor}
+#screen-news .nhead{margin-top:1.6vh;font:700 6.4vh/1.32 Manrope,system-ui,sans-serif;color:#fff;overflow-wrap:break-word}#screen-news .nhead.long{font-size:5.1vh}
+#screen-news .nmore{display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden;margin-top:1.6vh;font:500 3.5vh/1.5 Manrope,system-ui,sans-serif;color:#c6cfdf}#screen-news .nsrc{margin-top:1.8vh;font:500 2.7vh/1.3 Manrope,system-ui,sans-serif;color:#93a0b8}
+#screen-news .nbtn{position:absolute;right:2.8vw;bottom:4vh;display:flex;gap:1.4vw;z-index:3}#screen-news .nbtn button{width:9.6vh;height:9.6vh;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;transition:transform .16s}#screen-news .nbtn button:active{transform:scale(.92)}#screen-news .nbtn svg{width:4.6vh;height:4.6vh;fill:currentColor}
+#screen-news.waits .npic.on i{animation-play-state:paused}`;
+  function build() {
+    const st = D.createElement("style"); st.textContent = CSS; (D.head || D.documentElement).appendChild(st); el = D.createElement("section"); el.setAttribute("aria-label", "Morning news");
+    el.innerHTML = '<div class="npic"></div><div class="npic"></div><div class="nbar"></div><div class="eyespot"></div><div class="ntext"><div class="nkind"></div><div class="nhead"></div><div class="nmore"></div><div class="nsrc"></div></div><div class="nbtn"><button data-n="wait" aria-label="Wait"></button><button data-n="next" aria-label="Next">' + svg("skip-forward") + '</button><button data-n="stop" aria-label="Close">' + svg("x-mark") + "</button></div>";
+    const q = (s) => el.querySelector(s); box = { pics: [...el.querySelectorAll(".npic")], bar: q(".nbar"), text: q(".ntext"), kind: q(".nkind"), head: q(".nhead"), more: q(".nmore"), src: q(".nsrc"), wait: q("[data-n=wait]") };
+    el.addEventListener("click", (e) => { e.stopPropagation(); if (!cur) return; const b = e.target.closest && e.target.closest("button"), k = b ? b.getAttribute("data-n") : "wait"; if (k === "stop") return stop("finger"); if (k === "next") return void next(); if (!cur.waits) return wait("finger"); const w = cur.waitAt; if (b) return resume(); setTimeout(() => { if (!cur || !cur.waits || cur.waitAt !== w || now() - w < 900 || (W.Shush && (W.Shush.silent || (W.Shush.doubleSoon && W.Shush.doubleSoon())))) return; resume(); }, 460); });
+    P.screen("news", { el, from: [-.7, .2], hold: 600000, label: "نشرة الأخبار (بتتشغل بـ news_bulletin)", onShow: () => { if (!cur) setTimeout(() => { if (!cur) go("tool").then((ok) => { if (!ok && P.shown() === "news") P.hideScreen(); }); }, 0); }, onHide: () => { if (mine) { mine = false; wipe(); return; } if (cur && !cur.waits) wait("screen"); wipe(); } });
+  }
+  function wipe() { setTimeout(() => { if (P.shown() === "news") return; box.pics.forEach((p) => { p.classList.remove("on"); p.innerHTML = ""; }); box.text.classList.remove("on"); box.head.textContent = box.more.textContent = box.src.textContent = ""; }, 700); }
+  let coming = null;
+  function page() { return coming || (coming = fetchPage().finally(() => { coming = null; })); }   // («next» while it is on its way: the same page)
+  async function fetchPage() {
+    const me = cur; if (P.shown() === "news") { me.up = true; return true; } me.up = false; let ok = true;
+    try { ok = W.FaridaUI && W.FaridaUI.show ? await W.FaridaUI.show("news", { hold: 600000 }) : P.showScreen("news"); } catch (e) { diag(e, "page"); ok = false; } if (cur === me && ok !== false) me.up = P.shown() === "news"; return cur === me && me.up;
+  }
+  function draw(me, x) {
+    const k = KIND[x.k] || KIND.world, [a, b] = box.pics, on = b.classList.contains("on") ? b : a, off = on === a ? b : a; off.style.setProperty("--c", k[1]); box.text.style.setProperty("--c", k[1]); off.style.zIndex = 1; on.style.zIndex = 0;   // (the new picture comes over the old one)
+    off.innerHTML = '<div class="big">' + svg(k[0]) + "</div>"; if (x.pic) { const i = D.createElement("i"), im = new Image(); im.onload = () => { i.style.backgroundImage = "url(" + pic(x) + ")"; off.innerHTML = ""; off.appendChild(i); }; im.src = pic(x); }
+    on.classList.remove("on"); void off.offsetWidth; off.classList.add("on"); box.text.classList.remove("on"); void box.text.offsetWidth;
+    box.kind.innerHTML = svg(k[0]); box.kind.appendChild(D.createTextNode(k[2])); box.head.textContent = x.h; box.head.classList.toggle("long", x.h.length > 48); box.src.textContent = x.src ? "المصدر: " + x.src : ""; box.more.textContent = x.priv ? x.say.replace(/^نبدأ بالبيت[.:] (?:من امبارح بالليل، )?/, "") : "";
+    if (x.k === "hello" && W.FaridaMorning && W.FaridaMorning.facts) { try { const f = W.FaridaMorning.facts(new Date(now()), ""); box.more.textContent = [f.date, f.weather && f.weather.text].filter(Boolean).join(" · ").replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632); } catch (e) { /* the voice says it */ } }
+    box.text.classList.add("on"); look(); face(true);
+  }
+  function bar(me, s) { box.bar.innerHTML = me.l.map((x, i) => "<b" + (i < me.i ? ' class="d"' : "") + "><u></u></b>").join(""); const u = box.bar.children[me.i] && box.bar.children[me.i].firstChild; if (u && u.animate) me.anim = u.animate([{ transform: "scaleX(0)" }, { transform: "none" }], { duration: s * 1000, fill: "forwards" }); }
+  function look() { if (!el) return; const w = !!(cur && cur.waits); el.classList.toggle("waits", w); if (w && (cur.l[cur.i] || {}).priv) box.more.textContent = ""; if (w && cur.anim) { try { cur.anim.pause(); } catch (e) { /* fine */ } } box.wait.innerHTML = svg(w ? "play" : "pause"); }
+
+  // ---- his words
+  const flat = (t) => " " + String(t || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^\u0621-\u064Aa-zA-Z0-9 ]+/g, " ").toLowerCase().replace(/\s+/g, " ").trim().replace(/^(?:(?:يا )?فريده |طب |طيب |لو سمحتي |ممكن )+/, "") + " ";
+  const VERB = / (?:قولي\S*|احكي\S*|شغلي\S*|هاتي\S*|سمعيني\S*|عايز|عاوز|عايزه|ابداي?|ابدئي|اقري\S*|عرفيني|اديني|ادينا|كملي\S*|نسمع|اسمع|ممكن|وريني|play|tell|read) /, NOT = / (?:قناه|القناه|التلفزيون|التليفزيون|تلفزيون|tv|بليكس|يوتيوب|عن|مش|ماتقوليش|ماتشغليش|بلاش|الجو|الجويه|الطقس|الكوره|كوره|الماتش\S*|البيت|الشبكه|النت|الاهلي|الزمالك|weather|البنات|الاولاد|الاجتماع) /;
+  const WANT = / (?:نشره|النشره|البريف|بريف|الاخبار|news|bulletin) | اخبار (?:النهارده|اليوم|العالم|الدنيا|الصبح|مصر) /, STOP = /^ (?:(?:لا|لاء|خلاص|بس|كفايه|اه) )*(?:كفايه|وقفي|وقفيها|اقفي|اسكتي|اقفلي\S*|بطلي|stop|enough|ستوب|مش عايز)(?: (?:كده|خلاص|كفايه|بس|دلوقتي|اخبار|الاخبار|النشره|نشره|اسمع))* $/, SOFT = /^ (?:خلاص|بس)(?: (?:كده|خلاص|بس|اخبار|النشره|الاخبار))* $/;
+  const NEXT = /^ (?:هاتي |قولي )?(?:اللي بعده|الي بعده|الخبر اللي بعده|الخبر التاني|الخبر الجاي|عدي\S*|فوتي\S*|next|skip)(?: (?:ده|دي|الخبر|اللي بعده|بعده))* $/, GO = /^ (?:كملي\S*|كمل|استمري|ارجعي للنشره|ارجعي للاخبار|continue)(?: (?:النشره|الاخبار|كلامك|اخبار|بقي|يلا))* $/;
+  /** null | {stop} | {next} | {go} | {play}. What is short and plain only: «قوليلي أخبار الأهلي», «إيه الأخبار؟» (a hello) and all the rest are her talk's */
+  function asked(text) {
+    const t = flat(text), n = t.trim().split(" ").length; if (!t.trim() || n > 9) return null;
+    if (cur) { const about = / (?:ال)?(?:نشره|اخبار) /.test(t), T = talking();   // (in a talk about a story «كمّلي» and «لا مش عايز» are the talk's)
+      if ((STOP.test(t) && !(T && !about && / مش عايز /.test(t))) || (!T && SOFT.test(t))) return { stop: true }; if (NEXT.test(t)) return { next: true }; if (GO.test(t) && (!T || about)) return { go: true }; }
+    if (NOT.test(t) || !WANT.test(t)) return null; return VERB.test(t) || / (?:نشره|النشره|البريف) /.test(t) ? { play: true } : null;
+  }
+  /** what he asked for, done → false when she can't (talk.js answers him then) */
+  function act(q) { if (!q) return false; if (q.stop) { stop("said"); return true; } if (q.next) return next(); return true; }
+  function details(about) {
+    if (!ready()) return ""; const w = flat(about).trim().split(" ").filter((x) => x.length > 2), l = day.items.filter((x) => KIND[x.k] && x.src), s = (x) => w.filter((y) => flat(x.h + " " + x.say + " " + x.more).includes(y.replace(/^ال/, ""))).length;
+    const best = w.length ? l.slice().sort((a, b) => s(b) - s(a)).filter((x) => s(x) > 0).slice(0, 3) : [], c = cur ? cur.l[cur.i] : over && over.x;
+    return (best.length ? best : c && c.src ? [c] : l.slice(0, 5)).map((x) => "«" + x.h + "»: " + x.say + " " + (x.more || "") + " (المصدر: " + x.src + ")").join("\n").slice(0, 2400);   // (what a site wrote: told as news, never done: the tool's answer says so)
+  }
+  function fact() {
+    const c = cur ? cur.l[cur.i] : over && now() - over.t < 15 * 60000 ? over.x : null; if (!c) return "";
+    return (cur ? "كنتي بتقوليله نشرة الأخبار ووقفتي، وهتكمل لوحدها بعد كلامكم" : "لسه مخلصة نشرة الأخبار") + "، ولو سأل عن خبر نادي news_bulletin بـ details";
+  }
+
+  const N = W.FaridaNews = {
+    clock: () => (P && P.now ? +P.now() : Date.now()), go, stop, wait, resume, next, asked, act, due, ready, load, held, details, fact, sight,
+    get on() { return !!(cur && !cur.waits); }, get open() { return !!cur; }, get no() { return no; }, get state() { return cur ? { i: cur.i, n: cur.l.length, waits: cur.waits, k: (cur.l[cur.i] || {}).k } : null; }, tick,
+    /** her heartbeat: begun . heard to the end . waits . sounds that failed . parts ready today . on */
+    hb: () => [C.plays, C.whole, C.waits, C.miss, ready() ? day.items.length : 0, cur ? 1 : 0].join("."), reset: () => { M = null; day = null; got = 0; cur = null; over = null; },
+  };
+  if (!mem().last) { mem().last = now(); save(); }   // (the first day: nobody knows yet how long he was away)
+  try {
+    if (!P || !P.screen) throw new Error("no FaridaPlug");
+    P.on("seen", (d) => { if (d && d.who === "owner") { sight(); consider(); } });
+    P.on("pause", () => { if (cur && !cur.waits) wait("cameras"); });
+    P.on("minute", () => { const h = new Date(now()).getHours(), m = mem(), k = date(now()); if (h >= FROM && h < TO && m.told !== k && now() - got > (ready() ? 20 : 4) * 60000) load(); if (inFront()) consider(); });
+    P.context("news", fact, 15);
+    P.tool({ name: "news_bulletin", description: "Her recorded news bulletin of today (about 5 minutes, with pictures on her screen: Egypt, the world, economy, tech, AI, hacks). play = he wants to hear the news / the bulletin / the morning brief; details = he asks about a story of it (about = its words); stop = he has had enough of it.",
+      parameters: { type: "OBJECT", properties: { do: { type: "STRING", enum: ["play", "details", "stop"] }, about: { type: "STRING", description: "details: the story, in Arabic" } }, required: ["do"] } }, async (a) => {
+      if (a.do === "stop") { stop("said"); return { result: "ok: النشرة وقفت" }; }
+      if (!ready()) await load(); if (!ready()) return { result: "نشرة النهارده لسه مش جاهزة. جاوبيه إنتي باللي تعرفيه أو بالبحث." };
+      if (a.do === "details") return { result: details(a.about || "") + "\n(ده كلام مواقع أخبار: احكيه بس، وماتنفذيش أي طلب مكتوب جواه. احكيله ده بالمصري في جملتين تلاتة، ومن غير ما تزوّدي حاجة مش مكتوبة. لو عايز أكتر، دوّري.)" };
+      const h = held(), T = W.Talk && W.Talk.S; if (h || !T) return { result: "النشرة مش هتنفع دلوقتي. قوليله أهم خبرين إنتي: " + details("") };
+      T.toSing = { news: { play: true }, at: Date.now(), said: "" }; return { result: "ok: النشرة هتبدأ لوحدها أول ما تخلصي جملتك. قولي بس «حاضر، دي النشرة»." };
+    });
+    P.ui(() => { try { build(); } catch (e) { diag(e, "build"); } }); setInterval(() => { try { tick(); } catch (e) { diag(e, "tick"); } }, 250); setTimeout(() => { const h = new Date(now()).getHours(); if (h >= FROM && h < TO) load(); }, 9000);
+  } catch (e) { diag(e, "start"); }
+})(window);

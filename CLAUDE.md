@@ -77,7 +77,7 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
 - فريدة (the tablet, Dec 19, AGREEMENTS «فريدة on the tablet», build 8): her screen is ALWAYS at full brightness, even
   asleep (her sleep is drawn: the lamp's pull cord, also when the room's light goes off / on); her eyes stay in place and
   never race; her build number and what the tablet used of the INTERNET today (never the Wi-Fi traffic, amber above its usual day) always show (24.66, 24.67); she sees people with the FRONT camera only, never the back one unless
-  asked (Dec 21, `senses.js` frontStream, heartbeat `cf`); a tap on her minutes chip closes / opens her mic (`Ears.muted`, Dec 21); any failure of hers reaches the NAS by itself (`house farida state`
+  asked (Dec 21, `senses.js` frontStream, heartbeat `cf`); the mic button is at the top left (`Ears.muted`; Dec 28: the minutes and the internet at the bottom left are two rings that only show); «فريدة ميوت» / «انميوت» by voice = her two taps (Dec 28); any failure of hers reaches the NAS by itself (`house farida state`
   `page_errors`); she works away from home on mobile data (Tailscale, her settings kept on the tablet).
 
 ## Shipping a new APK to the owner's phone (always do it this way)
@@ -153,7 +153,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - TVs: clips / live on the Haier TV go back as it was after; the LG TV is driven by the NAS (`/tv2`, DLNA from SSDP);
   never `live_tv` as a test.
 - Farida (the tablet): full brightness always; her build number always shows; her failures reach the NAS by themselves
-  (`house farida state` `page_errors`); she speaks only when called «فريدة» or tapped (greeting people she knows aloud
+  (`house farida state` `page_errors`); she speaks only when called «فريدة» or tapped (his exception of Dec 28: his morning brief and the news, once a day at the first sight of HIS face after his sleep, `news.js` / `farida_news.py`; greeting people she knows aloud
   by name is his exception, build 23; and since Dec 23 the children who pass: she calls them by name and chats, build 78); a double tap = silent (no sound only: she still hears her name and answers in writing, 24.3); her updates go to the tablet directly (dist/farida.apk +
   dist/farida-version.json, a HIGHER versionCode), install with no tap; her settings live in his phone app only, the
   same Gemini key as the calls; at work the house's tools and cameras only with HIS face in front in the last 60 s;

@@ -3016,6 +3016,22 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       The page is farida-mobile's (`picsSheet`). Up to 300 deletions between two backups are remembered (40 before: the first came back). Tests: `test_farida_looks.py`.
     BUILD 145 (Dec 28 «عايز اوبشن اقدر اعدل بيه الترتيب بتاع الكاميرات»): the tablet shows the cameras in the NAS's order (`_cam_key`), stills.json and «الكاميرا شافت حد»
       too, from the left; a label holding the camera's name is shown alone (`CamsActivity.title`). Tests: `seen_ui.js` A2 / A3.
+    BUILD 146, HIS MORNING BRIEF AND THE NEWS (Dec 28, he said «انا عايز فريدة اول ما تشوفني الصبح بعد ما اصحى من النوم تديني زي بريف سريع … وتحكي لي نشرة اخبار سريعة … مدتها مثلا 5 دقايق …
+      تعرض لي بعض الصور من الأخبار … كل يوم تقعد تجهّز فيها هي بالليل لوحدها … مش متعمقة»). The house (`home-agent/farida_news.py`, from 04:30) reads the news sites' own feeds (22), a model
+      with no tools writes ~14 short Egyptian stories (Egypt, the world, economy, AI, tech, hacks and banks), a second pass checks them against the feeds, each gets its picture, and every piece is
+      recorded in her own voice. The hello (date, weather, what to wear) and what happened at home are made by rules, never by the model. Kept: today's only, mode 600, counts only in the logs.
+      The tablet (`news.js`, page «news») only plays it: no minutes, no Google. By herself once a day: his face after 2 hours without it (within 40 min of that sight), 6:00-14:00, at home, instead of the silent morning card;
+      «قوليلي الأخبار» / «النشرة» any time that day; «كفاية», «اللي بعده», «كمّلي»; ✕ ends, a finger waits. Her name, the cameras, an alarm, another page, a prayer: she waits and goes on by herself (10 min).
+      What happened at home is said only when he is alone in front (else once more before the goodbye). «Heard» = its first piece ended. `house farida news` (numbers), `news make` (now), `news heads` (the world's stories). Tests: `test_farida_news.py`, `news_ui.js`.
+    BUILD 146, THE CAMERAS QUICKER (Dec 28, he said «مش بيتعرضوا كلهم مع بعض وفي تقطيع والكاميرات مش بتحمل بسرعة … اعرف اغير مكانها … دوسة تفتح … دوسة تانية تقل. والصوت كان عالي جدا في الكار كام»).
+      `CamsActivity`: the grid's tiles have no sound at all, one takes a hardware decoder and the others the processor, 700 ms of buffer + the NAS's `wait`, a tile that hangs is tried again after 7 s. A tap
+      enlarges the picture that is there and `Big` (its better stream, its sound at the NAS's `vol`) comes over it when it has one; the grid goes on beside the screen, so the way back is at once. A long
+      press + drag: two cameras change places, kept by the house (`camorder`: the TV and his phone follow). lastResult `q`: each one's ms to its picture. Test: `camkey_test.js`.
+    BUILD 146, HER VOICE OFF AND ON BY VOICE, TWO RINGS (Dec 28). He said «عايز التابلت يستجيب لأوامر الصوت بالميوت والانميوت … تقول له اتكلم او انميوت يعمل انميوت لنفسه»: «فريدة ميوت» = the silence of his
+      two taps (orange eyes, she writes); «انميوت» (no name needed), «فريدة اتكلمي», «رجعي صوتك» bring her voice back (`voiceSwitch` in talk.js: the whole sentence must be that, heard by the house's ears, Google
+      isn't asked). The two taps stay. A MIC closed by hand hears nothing, so only a finger or his phone opens it. He said «عايزِك تشيلي الميكروفون اللي موجود تحت على الشمال … تحوّلي عدد دقايق الكلام
+      والإنترنت لدايرتين»: `rings.js`: minutes out of his phone's «أقصى كلام في اليوم» (tune `minutes`), internet out of the tablet's usual day; amber / red near the end; they take no touch. The mic's button is
+      the one at the top left. Tests: `engine_test.js`, `mic_ui.js`, `build9_ui.js`.
     BUILD 141, WHAT IS HIS ALONE (Dec 27, he said «فريده بتفضل تطلع معلومات عن الشبكه و الانترنت و هيا بتلعب مع [بنته] … المفروض الحجات دي لطارق … و اي حد تاني مش من حقه تقوله
       المعلومات دي»): `his.js` (`FaridaHis`). The house's reports are said only with his face alone in front and no game on (else they wait an hour at most; they rang his phone anyway);
       `house_status`, `device_internet` status and a question about the network through `send_command` are answered only when HE asks (his voice, or his face with nobody else there); an answer

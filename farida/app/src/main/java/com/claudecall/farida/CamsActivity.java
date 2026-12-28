@@ -44,10 +44,16 @@ import java.util.List;
  * once, muted, and closed when the event is over, by the TV's own times: the NAS says when, asked from here every 3 s, so
  * the cameras never stay up because her page is stuck. A touch makes it his looking: it stays until two minutes after his
  * last touch too. How it went waits in lastResult for the page (FaridaNative.camsResult()).
+ *
+ * Build 146 (Dec 28, he said «مش بيتعرضوا كلهم مع بعض وفي تقطيع والكاميرات مش بتحمل بسرعة … اعرف اغير مكانها»): the grid's
+ * tiles carry no sound (five muted sounds were decoded and kept the pictures waiting), one of them takes a hardware decoder
+ * and the others the processor (the TV hung past two; the second is the enlarged one's), and the Wi-Fi has 0.7 s to be late instead of 0.3. A tap enlarges the picture
+ * that is already there, its better stream comes over it when it has a picture; the others go on beside the screen, so the
+ * way back is at once. A long press lifts a camera: dropped on another one they change places, and the house keeps the order.
  */
 public class CamsActivity extends Activity {
     static final String TAG = "Farida";
-    static final int CACHE_MS = 300;
+    static final int CACHE_MS = 700, HW_MAX = 1, STUCK_MS = 7000;
     static final long IDLE_MS = 10 * 60 * 1000, ON_MS = 3 * 60 * 60 * 1000;   // ON: his phone's button put them on, they stay until it puts them off (3 h at most)
 
     final Handler h = new Handler(Looper.getMainLooper());
@@ -76,10 +82,11 @@ public class CamsActivity extends Activity {
 
     class Tile {
         String name, label, lo, hi, now;
+        int vol = 100, delay; boolean hw; long openAt, ms = -1;
         FrameLayout box; VLCVideoLayout video; TextView tag, status;
         MediaPlayer p; boolean seen, ever; int fails;
         final Runnable retry = () -> open(now);
-        final Runnable stuck = () -> { if (!seen) again("no picture in 12 s"); };
+        final Runnable stuck = () -> { if (!seen) again("no picture in 7 s"); };
 
         void open(String url) {
             now = url;
@@ -88,8 +95,13 @@ public class CamsActivity extends Activity {
             p.attachViews(video, null, false, false);
             p.setVideoScale(MediaPlayer.ScaleType.SURFACE_BEST_FIT);
             Media m = new Media(vlc, Uri.parse(url));
-            m.setHWDecoderEnabled(true, fails < 2);
-            m.addOption(":network-caching=" + CACHE_MS);
+            int used = 0;
+            for (Tile t : tiles) if (t != this && t.hw && t.p != null) used++;
+            hw = fails < 1 && used < HW_MAX;   // (the others, and one that didn't come: the processor; a sub stream is 768x432)
+            m.setHWDecoderEnabled(hw, hw);
+            m.addOption(":network-caching=" + (CACHE_MS + delay));
+            m.addOption(":no-audio");   // the grid is silent: the enlarged one has the sound (Big)
+            openAt = SystemClock.elapsedRealtime();
             m.addOption(":rtsp-tcp");
             p.setMedia(m);
             m.release();
@@ -100,20 +112,17 @@ public class CamsActivity extends Activity {
                     case MediaPlayer.Event.Vout:
                         if (ev.getVoutCount() > 0 && !seen) {
                             seen = true; fails = 0; status.setVisibility(View.GONE); h.removeCallbacks(stuck);
+                            ms = SystemClock.elapsedRealtime() - openAt;
                             if (!ever) { ever = true; if (++shown == 1) firstAt = SystemClock.elapsedRealtime(); }
                             Log.i(TAG, "picture " + name);
                         }
                         break;
-                    case MediaPlayer.Event.Playing:
-                    case MediaPlayer.Event.ESAdded: sound(); break;
                     case MediaPlayer.Event.EncounteredError: again("VLC error"); break;
                     case MediaPlayer.Event.EndReached: again("the stream ended"); break;
                 }
             });
             p.play();
-            p.setVolume(loud() ? 100 : 0);
-            for (int k = 1; k <= 5; k++) h.postDelayed(CamsActivity.this::sound, 1500L * k);
-            h.removeCallbacks(stuck); h.postDelayed(stuck, 12000);
+            h.removeCallbacks(stuck); h.postDelayed(stuck, STUCK_MS);
         }
 
         void again(String why) {
@@ -125,13 +134,47 @@ public class CamsActivity extends Activity {
         }
 
         void say(String s) { status.setText(s); status.setVisibility(View.VISIBLE); }
-        boolean loud() { return !MainActivity.silent && full >= 0 && tiles.indexOf(this) == full; }
-
         void release() {
             h.removeCallbacks(retry); h.removeCallbacks(stuck);
             if (p != null) { MediaPlayer o = p; p = null; o.setEventListener(null); o.stop(); o.detachViews(); o.release(); }
         }
     }
+
+    /** the enlarged camera's better stream, with its sound: it opens beside the screen and comes over the small one's picture only when it has one of its own */
+    class Big {
+        final Tile t; final VLCVideoLayout video; MediaPlayer p; boolean up; int fails;
+        final Runnable retry = this::open, stuck = () -> { if (!up) again(); };
+        Big(Tile t) { this.t = t; video = new VLCVideoLayout(CamsActivity.this); root.addView(video, 0, side(root.getWidth(), root.getHeight())); video.setClickable(false); root.post(this::open); }
+        void open() {
+            if (big != this) return;
+            stop();
+            p = new MediaPlayer(vlc);
+            p.attachViews(video, null, false, false);
+            p.setVideoScale(MediaPlayer.ScaleType.SURFACE_BEST_FIT);
+            Media m = new Media(vlc, Uri.parse(t.hi));
+            m.setHWDecoderEnabled(fails < 2, fails < 1);
+            m.addOption(":network-caching=" + (CACHE_MS + t.delay));
+            m.addOption(":rtsp-tcp");
+            p.setMedia(m); m.release();
+            final MediaPlayer me = p;
+            p.setEventListener(ev -> {
+                if (me != p) return;
+                if (ev.type == MediaPlayer.Event.Vout && ev.getVoutCount() > 0 && !up) { up = true; fails = 0; h.removeCallbacks(stuck); h.postDelayed(() -> { if (big == this) layout(); }, 350); }
+                else if (ev.type == MediaPlayer.Event.Playing || ev.type == MediaPlayer.Event.ESAdded) sound();
+                else if (ev.type == MediaPlayer.Event.EncounteredError || ev.type == MediaPlayer.Event.EndReached) again();
+            });
+            p.play(); sound();
+            for (int k = 1; k <= 5; k++) h.postDelayed(CamsActivity.this::sound, 1500L * k);
+            h.removeCallbacks(stuck); h.postDelayed(stuck, 12000);
+        }
+        void again() { fails++; if (up) { up = false; layout(); } h.removeCallbacks(retry); h.removeCallbacks(stuck); h.postDelayed(retry, Math.min(15000, 2000L * fails)); }   // (the small one's picture stays meanwhile)
+        void stop() { h.removeCallbacks(retry); h.removeCallbacks(stuck); if (p != null) { MediaPlayer o = p; p = null; o.setEventListener(null); o.stop(); o.detachViews(); o.release(); } }
+        void close() { stop(); root.removeView(video); }
+    }
+    Big big;
+    void big(Tile t) { if (big != null) { Big o = big; big = null; o.close(); } if (t != null) big = new Big(t); }
+    /** a place beside the screen: what is there goes on playing, unseen (two pictures over each other have no sure order) */
+    FrameLayout.LayoutParams side(int w, int hh) { FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, hh); lp.gravity = Gravity.TOP | Gravity.LEFT; lp.leftMargin = root.getWidth() + dp(20); return lp; }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -239,12 +282,15 @@ public class CamsActivity extends Activity {
         long s = (SystemClock.elapsedRealtime() - t0) / 1000;
         try {
             lastResult = new JSONObject().put("ids", new JSONArray(events)).put("his", events.isEmpty() ? 1 : 0).put("free", stay || on ? 1 : 0).put("ok", shown > 0).put("n", shown).put("of", tiles.size())
-                    .put("why", why).put("s", s).put("ms", firstAt > 0 ? firstAt - t0 : -1).put("at", System.currentTimeMillis()).toString();
+                    .put("why", why).put("q", quality()).put("s", s).put("ms", firstAt > 0 ? firstAt - t0 : -1).put("at", System.currentTimeMillis()).toString();
         } catch (Exception e) { lastResult = ""; }
         if (events.isEmpty()) return;
         Log.i(TAG, "event cameras: " + shown + " of " + tiles.size() + ", " + why + " after " + s + " s");
         if (shown == 0 && s >= 10 && !"closed".equals(why) && !"stopped".equals(why) && !"off".equals(why)) Diag.add("event cameras: no picture (" + why + ", " + tiles.size() + " cameras)");
     }
+
+    /** for the house's log, numbers only: each camera's time to its picture in ms (-1 none), h = a hardware decoder */
+    String quality() { StringBuilder q = new StringBuilder(); for (Tile t : tiles) q.append(q.length() > 0 ? " " : "").append(t.ms).append(t.hw ? "h" : ""); return q.toString(); }
 
     /** he turned the screen off: nothing of hers stays up */
     void off() { end("off"); }
@@ -280,6 +326,7 @@ public class CamsActivity extends Activity {
     View closeBtn;
 
     void build(JSONArray a) {
+        big(null);
         for (Tile t : tiles) t.release();
         tiles.clear(); full = -1;
         double lagSum = 0; int lagN = 0;
@@ -288,6 +335,7 @@ public class CamsActivity extends Activity {
             if (o == null || o.optString("lo").isEmpty()) continue;
             Tile t = new Tile();
             t.name = o.optString("n", "Cam"); t.label = o.optString("l", t.name);
+            t.vol = Math.max(10, Math.min(200, o.optInt("vol", 100))); t.delay = Math.max(0, Math.min(3000, o.optInt("wait", 0)));
             t.lo = o.optString("lo"); t.hi = o.optString("hi", t.lo); if (t.hi.isEmpty()) t.hi = t.lo;
             double lg = o.optDouble("lag", 0); if (lg > 0 && lg < 150) { lagSum += lg; lagN++; }
             t.box = new FrameLayout(this);
@@ -305,16 +353,17 @@ public class CamsActivity extends Activity {
             final GestureDetector g = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
                 @Override public boolean onDown(MotionEvent e) { return true; }
                 @Override public boolean onSingleTapUp(MotionEvent e) { toggle(tiles.indexOf(me)); return true; }
+                @Override public void onLongPress(MotionEvent e) { if (full < 0 && tiles.size() > 1) lift(me, e.getRawX(), e.getRawY()); }
                 @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
                     if (full < 0 || Math.abs(vx) < Math.abs(vy) * 1.5f || Math.abs(vx) < 800) return false;
                     step(vx < 0 ? 1 : -1); return true;
                 }
             });
-            t.box.setOnTouchListener((v, e) -> g.onTouchEvent(e));
+            t.box.setOnTouchListener((v, e) -> held != null ? drag(e) : g.onTouchEvent(e));
             tiles.add(t);
             root.addView(t.box, 0);
         }
-        lagMs = lagN > 0 ? Math.round(lagSum / lagN * 1000) : 0;
+        lagMs = lagN > 0 ? Math.round(lagSum / lagN * 1000) + CACHE_MS - 300 : 0;
         // «LIVE», a red dot that blinks with the clock, and the cameras' own time (the relay's lag taken off), like the TV
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL); bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -386,9 +435,12 @@ public class CamsActivity extends Activity {
             spares(0);
             for (int k = 0; k < n; k++) {
                 Tile t = tiles.get(k);
-                t.box.setVisibility(k == full ? View.VISIBLE : View.GONE);
-                if (k == full) { t.box.setLayoutParams(new FrameLayout.LayoutParams(W, H)); tagFit(t, W, H); }
+                boolean under = k == full && big != null && big.up;   // its better stream has a picture: that one is on the screen
+                FrameLayout.LayoutParams lp = k == full && !under ? new FrameLayout.LayoutParams(W, H) : side(Math.max(2, t.box.getWidth()), Math.max(2, t.box.getHeight()));
+                t.box.setLayoutParams(lp);
+                if (k == full) tagFit(t, W, H);
             }
+            if (big != null) big.video.setLayoutParams(big.up ? new FrameLayout.LayoutParams(W, H) : side(W, H));
             return;
         }
         int cols = n == 1 ? 1 : n <= 4 ? 2 : 3, rows = (n + cols - 1) / cols, gap = n == 1 ? 0 : dp(4);
@@ -403,7 +455,6 @@ public class CamsActivity extends Activity {
             lp.leftMargin = x0 + c * (cw + gap); lp.topMargin = y0 + r * (ch + gap);
             if (k >= n) { spares.get(k - n).setLayoutParams(lp); continue; }
             Tile t = tiles.get(k);
-            t.box.setVisibility(View.VISIBLE);
             t.box.setLayoutParams(lp);
             tagFit(t, cw, ch);
         }
@@ -414,31 +465,60 @@ public class CamsActivity extends Activity {
         Tile t = tiles.get(k);
         if (full < 0) {
             full = k;
-            for (int j = 0; j < tiles.size(); j++) if (j != k) tiles.get(j).release();
             layout();
-            if (!t.hi.equals(t.now)) { t.seen = false; t.say("بيوصل…"); t.box.post(() -> t.open(t.hi)); }
+            big(t);
         } else {
             full = -1;
+            big(null);
             layout();
-            root.post(() -> { for (Tile o : tiles) if (o != t || !t.now.equals(t.lo)) o.open(o.lo); });
         }
-        sound();
     }
 
     /** One camera alone: a swipe shows the next (or the one before). */
     void step(int d) {
         int n = tiles.size();
         if (full < 0 || n < 2) return;
-        Tile was = tiles.get(full);
-        was.release();
         full = (full + d + n) % n;
+        big(null);
         layout();
-        Tile t = tiles.get(full);
-        t.seen = false; t.say("بيوصل…");
-        t.box.post(() -> t.open(t.hi));
+        big(tiles.get(full));
     }
 
-    void sound() { for (Tile t : tiles) if (t.p != null) t.p.setVolume(t.loud() ? 100 : 0); }
+    void sound() { if (big != null && big.p != null) big.p.setVolume(MainActivity.silent ? 0 : big.t.vol); }
+
+    // ---- a long press lifts a camera; dropped on another they change places (the house keeps the order: the TV and his phone follow it)
+    Tile held; TextView ghost; int over0 = -1; float gx, gy;
+    void lift(Tile t, float x, float y) {
+        held = t; over0 = tiles.indexOf(t);
+        ghost = text(title(t.name, t.label), 22, true);
+        ghost.setBackground(round(0x66203040, 0xFFFFFFFF, 14));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(t.box.getWidth(), t.box.getHeight()); lp.gravity = Gravity.TOP | Gravity.LEFT;
+        root.addView(ghost, lp);
+        ghost.setTranslationX(t.box.getLeft()); ghost.setTranslationY(t.box.getTop()); gx = x - t.box.getLeft(); gy = y - t.box.getTop();
+        ghost.animate().scaleX(1.05f).scaleY(1.05f).setDuration(160).start();
+        t.video.setAlpha(.4f); t.box.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+    }
+    int at(float x, float y) { for (int k = 0; k < tiles.size(); k++) { View b = tiles.get(k).box; if (x >= b.getLeft() && x < b.getRight() && y >= b.getTop() && y < b.getBottom()) return k; } return -1; }
+    boolean drag(MotionEvent e) {
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_MOVE) {
+            ghost.setTranslationX(e.getRawX() - gx); ghost.setTranslationY(e.getRawY() - gy);
+            int k = at(e.getRawX(), e.getRawY());
+            if (k != over0) { over0 = k; for (int j = 0; j < tiles.size(); j++) tiles.get(j).tag.setBackgroundColor(j == k && tiles.get(j) != held ? 0xE01A73E8 : 0x80000000); }
+        } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+            int from = tiles.indexOf(held), to = a == MotionEvent.ACTION_UP ? at(e.getRawX(), e.getRawY()) : -1;
+            for (Tile t : tiles) t.tag.setBackgroundColor(0x80000000);
+            held.video.setAlpha(1f); root.removeView(ghost); ghost = null; held = null;
+            if (to >= 0 && from >= 0 && to != from) { java.util.Collections.swap(tiles, from, to); layout(); keepOrder(); }
+        }
+        return true;
+    }
+    void keepOrder() {
+        JSONArray ids = new JSONArray(); for (Tile t : tiles) ids.put(t.name);
+        final String body;
+        try { body = new JSONObject().put("op", "set").put("order", new JSONObject().put("key", "camorder").put("ids", ids).put("at", System.currentTimeMillis())).toString(); } catch (Exception e) { return; }
+        new Thread(() -> { Nas.Res r = Nas.post(getApplicationContext(), "farida/devices", body, 30000); if (r.code != 200) { Diag.add("the cameras' order wasn't kept (" + r.code + ")"); h.post(() -> { if (!isFinishing()) android.widget.Toast.makeText(this, "الترتيب ماتحفظش في البيت، جرّب تاني", android.widget.Toast.LENGTH_LONG).show(); }); } }, "farida-order").start();
+    }
 
     @Override public void onBackPressed() {
         if (full >= 0) { toggle(full); return; }
@@ -450,6 +530,7 @@ public class CamsActivity extends Activity {
     @Override protected void onStop() {   // off the screen = nothing pulls the cameras
         super.onStop();
         result("stopped");
+        big(null);
         for (Tile t : tiles) t.release();
         if (!isFinishing()) finish();
         Away.look(this);   // (an app came over them, or she opened one: her page is told)
@@ -469,6 +550,7 @@ public class CamsActivity extends Activity {
         result("stopped");
         h.removeCallbacksAndMessages(null);
         super.onDestroy();
+        big(null);
         for (Tile t : tiles) t.release();
         if (vlc != null) { vlc.release(); vlc = null; }
     }

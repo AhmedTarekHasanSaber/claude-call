@@ -489,6 +489,7 @@ public class MainActivity extends Activity {
     static final String[] MINE = { "farida/home.json", "farida/conf.json", "farida/hb", "farida/out", "farida/people", "farida/mind.json", "farida/events", "farida/event/",
             "farida/moves.json", "farida/apps.json", "farida/stills.json", "farida/still/", "farida/name", "farida/again", "farida/selftest", "farida/meet",
             "farida/meet/",   // build 85: a meeting's summary, on her own screen (meet.js)
+            "farida/news.json", "farida/news/",   // build 146: his morning bulletin (news.js)
             "farida/carplace.json", "farida/carmap.json", "farida/carpin",   // build 139: he arrived (arrive.js; carpin.jpg)
             "farida/carmsg/",   // build 133: his own voice from the car (talk.js «play»)
             "farida/board/",   // build 100: her sentences of the stars, as sound

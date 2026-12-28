@@ -393,6 +393,7 @@
       }).observe(m, { childList: true, characterData: true, subtree: true });
     } catch (e) { report(e, "mins"); }
   }
+  function ringed() { return !!(W.FaridaRings && dataEl && dataEl.parentNode && dataEl.parentNode.id === "strip"); }
   function showData() {
     var d = doc(), out = away(), on = out || !!data.day || !!net.day, kind = out ? "briefcase" : "data";
     if (!d || (!dataEl && !on)) return;
@@ -406,8 +407,10 @@
       if (strip) strip.appendChild(dataEl); else { d.body.appendChild(dataEl); watchMins(); }
       try { W.addEventListener("resize", function () { if (dataEl && dataEl.classList.contains("on") && !strip) placeData(); }); } catch (e) {}
     }
-    if (dataEl.getAttribute("data-k") !== kind) { dataEl.setAttribute("data-k", kind); dataEl.innerHTML = icon(ICON[kind]) + "<span></span>"; }
-    if (on) { dataEl.lastChild.textContent = dataEl.parentNode && dataEl.parentNode.id === "strip" ? usedText(now()) + " نت" + (tooMuch(now()) ? " · أكتر من العادي" : "") : dataText(); if (!(dataEl.parentNode && dataEl.parentNode.id === "strip")) placeData(); }
+    if (dataEl.getAttribute("data-k") !== kind) { dataEl.setAttribute("data-k", kind); if (!ringed()) dataEl.innerHTML = icon(ICON[kind]) + "<span></span>"; }
+    if (on && ringed()) {   // build 146: a ring: today's out of its usual day (none known yet: out of 1 GB)
+      var b = Math.max(0, usedToday(now())), w = usedText(now()).split(" "); W.FaridaRings.set(dataEl, b / (net.usual > 0 ? net.usual : 1073741824), w[0].replace(/[٠-٩]/g, function (c) { return c.charCodeAt(0) - 1632; }).replace("٫", "."), w[1] || "", tooMuch(now()) ? "warn" : "");
+    } else if (on) { dataEl.lastChild.textContent = dataText(); if (!(dataEl.parentNode && dataEl.parentNode.id === "strip")) placeData(); }
     if (on) dataEl.classList.add("on"); else dataEl.classList.remove("on");
     if (tooMuch(now())) dataEl.classList.add("much"); else dataEl.classList.remove("much");
   }

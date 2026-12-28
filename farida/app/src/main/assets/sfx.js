@@ -49,7 +49,7 @@
   function no(kind) {
     const T = W.Talk && W.Talk.S;
     if (X.tune === "off") return "off"; if (D && D.hidden) return "hidden"; if (W.Face && W.Face.muted) return "silent"; if (W.FaridaAsleep || (W.Face && W.Face.sleeping)) return "asleep";
-    if (W.FaridaApps && W.FaridaApps.away && W.FaridaApps.away()) return "app"; if (W.FaridaSongs && W.FaridaSongs.on) return "song"; if (T && Date.now() < (T.hushTill || 0)) return "hush";
+    if (W.FaridaApps && W.FaridaApps.away && W.FaridaApps.away()) return "app"; if ((W.FaridaSongs && W.FaridaSongs.on) || (W.FaridaNews && W.FaridaNews.on)) return "song"; if (T && Date.now() < (T.hushTill || 0)) return "hush";
     if (P) { if (P.silent && P.silent()) return "silent"; if (P.policy && !P.policy("sounds", { kind: "sfx" })) return "calm"; if (P.night && P.night() && !talking()) return "night"; }
     if (kind === "own" && (!near() || atWork())) return "nobody";
     return "";

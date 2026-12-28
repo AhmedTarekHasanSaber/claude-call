@@ -461,7 +461,7 @@
     var st = load();
     if (st.said !== k) {   // once a day, at the first sight: also when her eyes can't do the moment now
       st.said = k; save(st); claimAt = Date.now();
-      try { greetLater(t); } catch (e) { report(e, "morning greet"); }
+      try { if (!(W.FaridaNews && W.FaridaNews.due())) greetLater(t); } catch (e) { report(e, "morning greet"); }
     }
     if (st.card === k || run) return;
     var b = blocked();
@@ -558,6 +558,9 @@
   }
   function showCard() {
     if (!run) return;
+    if (W.FaridaNews && !run.eve && W.FaridaNews.due()) {   // build 146: her brief and the news instead of the silent card
+      var st = load(); st.card = run.k; save(st); finish(); note("the news"); W.FaridaNews.go("morning").then(function (ok) { if (!ok) greetLater(now()); }).catch(function (e) { report(e, "the news"); }); return;
+    }
     run.cardAsked = true;
     var ok = false;
     try { ok = P.showScreen("morning", { hold: CARD_MS }); } catch (e) { report(e, "morning card"); ok = false; }

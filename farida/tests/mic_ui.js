@@ -1,7 +1,7 @@
 // Her mic closed by hand (build 79), on the real page: index.html from the APK's assets in Chromium (Playwright) with a pretend mic and camera,
 // the native side and the NAS faked. He said, Dec 23: «فريده بتسمع اسمها كتير جدا و مش بتطلع علامه الودان / معني كده انها لسه مش بتميز اسمها او
 // بتهنج او في مشكله»: one touch of the little minutes chip had closed her mic at 16:40, an update kept it closed, and for three hours nothing said so.
-//   A. a touch on the chip closes it: a crossed ear beside her eyes and a big button at once, clear of her eyes and of the chips; a touch on her
+//   A. closed (his phone; the chip that closed it is a ring that only shows since build 146): a crossed ear beside her eyes and a big button at once, clear of her eyes and of the chips; a touch on her
 //      face opens no talk (the ear shakes); on the clock and the weather the button is there too; loaded again it is still closed and still seen;
 //      a touch on the button, or on the ear, opens it. The edge of her build number no longer belongs to the chip.
 //   B. his phone closes and opens it, and the house is told at once.
@@ -59,9 +59,9 @@ const apart = (a, b) => a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t, in
     check(await until(page, () => Ears.state === 'on', 15000), 'A: she hears'); let s = await look(page); check(!s.muted && s.sign !== 'shut' && !s.btn, 'A: nothing of it while the mic is open: ' + JSON.stringify(s));
     // the build number's lower edge and the gap under it are not the chip's (a touch there had closed her mic)
     const edge = await page.evaluate((f) => { const R = eval(f), v = R('#ver'), m = R('#mins'), at = (y) => { const e = document.elementFromPoint(v.l + 14, y); return e ? e.id : ''; }; const out = []; for (let y = Math.floor(v.t); y < v.b + 5; y += 2) out.push(at(y)); return { out, mid: at((m.t + m.b) / 2), low: at(m.b + 6) }; }, rect);
-    check(!edge.out.includes('mins') && edge.mid === 'mins' && edge.low === 'mins', 'A: the chip takes no touch of the build number: ' + JSON.stringify(edge));
-    await page.mouse.click(s.mins.l + s.mins.w / 2, s.mins.t + s.mins.h / 2); check(await until(page, () => { const m = document.getElementById('micoff'); return Ears.muted && m && m.classList.contains('on'); }, 1500), 'A: a touch on the chip closes it and the button is there at once'); await page.waitForTimeout(700);
-    s = await look(page); check(s.sign === 'shut' && /shut/.test(s.cls) && s.earOn > .95 && s.btnOn === 'visible 1.00' && s.chip === 'المايك مقفول' && /المايك مقفول ومش سامعة حد/.test(s.text), 'A: the crossed ear and the button: ' + JSON.stringify(s));
+    check(!edge.out.includes('mins') && edge.mid !== 'mins', 'A: build 146: the ring of minutes takes no touch: ' + JSON.stringify(edge));
+    await page.evaluate(() => document.getElementById('mins').click()); await page.waitForTimeout(300); check(await page.evaluate(() => !Ears.muted), 'A: pressed, her mic stays open'); await page.evaluate(() => Talk.micMute(true)); check(await until(page, () => { const m = document.getElementById('micoff'); return Ears.muted && m && m.classList.contains('on'); }, 1500), 'A: a touch on the chip closes it and the button is there at once'); await page.waitForTimeout(700);
+    s = await look(page); check(s.sign === 'shut' && /shut/.test(s.cls) && s.earOn > .95 && s.btnOn === 'visible 1.00' && /دقيقة/.test(s.chip) && /المايك مقفول ومش سامعة حد/.test(s.text), 'A: the crossed ear and the button: ' + JSON.stringify(s));
     check(inside(s.btn) && inside(s.ear) && s.btn.h >= 56 && s.btn.t >= s.eyes.b - 2 && apart(s.btn, s.mins) && apart(s.btn, s.ver) && apart(s.btn, s.ear), 'A: under her eyes, clear of everything: ' + JSON.stringify([s.btn, s.ear, s.eyes]));
     await page.screenshot({ path: path.join(SHOT, 'farida-mic-off.png') });
     // a touch on her face: no talk with nobody listening, the ear says no
@@ -77,7 +77,7 @@ const apart = (a, b) => a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t, in
     check(asked.some((x) => /now=\d+-[a-z]+&mic=1/.test(x)), 'A: the house is told: ' + asked.slice(-3).join(' '));
     // two quick touches on the ear are one: it opens, and she isn't silenced by them (nor is her voice brought back)
     s = await look(page); await page.mouse.click(s.ear.l + s.ear.w / 2, s.ear.t + s.ear.h / 2); await page.waitForTimeout(130); await page.mouse.click(s.ear.l + s.ear.w / 2, s.ear.t + s.ear.h / 2); await page.waitForTimeout(700); check(await page.evaluate(() => !Ears.muted && !Shush.silent && Talk.S.state === 'idle'), 'A: a double touch on the ear only opens the mic');
-    await page.evaluate(() => document.getElementById('mins').click()); await page.waitForTimeout(700); check((await look(page)).btnOn === 'visible 1.00', 'A: closed again');
+    await page.evaluate(() => Talk.micMute(true)); await page.waitForTimeout(700); check((await look(page)).btnOn === 'visible 1.00', 'A: closed again');
     // a written line of hers has the place; his power button off and on; the dark of her sleep
     await page.evaluate(() => { const n = document.getElementById('note'); n.textContent = 'سطر مكتوب'; n.classList.add('on', 'say'); }); await page.waitForTimeout(1500); s = await look(page); check(s.sign === 'shut' && s.btnOn === 'visible 1.00' && s.btn.r <= 245 && s.btn.t >= 648 && apart(s.btn, s.ver) && s.earOn > .95, 'A: a written line shows: the button makes room in the corner, the ear stays: ' + JSON.stringify([s.btnOn, s.btn]));
     await page.evaluate(() => document.getElementById('note').classList.remove('on', 'say')); await page.waitForTimeout(1500); s = await look(page); check(s.btnOn === 'visible 1.00' && s.btn.w > 300, 'A: the line went: the button is big again: ' + JSON.stringify(s.btn));
@@ -92,7 +92,7 @@ const apart = (a, b) => a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t, in
     await page.evaluate(() => { window.FaridaAsleep = true; onWifi('stuck', 0); window.FaridaAsleep = false; }); check(!/الواي فاي/.test(await line()), 'A: nothing is written with her screen off'); await page.evaluate(() => onWifi('stuck', 0)); check(/افتحوه من إعدادات التابلت/.test(await line()), 'A: it does not open: he is told where'); await page.evaluate(() => onWifi('', 1)); await page.evaluate(() => { document.getElementById('note').classList.remove('on'); });
     // build 114: a line of hers went as his finger came down: the button had just left that place. It opens all the same; later on, a touch there is a touch on her face
     for (const late of [false, true]) {
-      await page.evaluate(() => { if (!Ears.muted) document.getElementById('mins').click(); const n = document.getElementById('note'); n.textContent = 'سطر'; n.classList.add('on', 'say'); }); await until(page, () => document.getElementById('micoff').classList.contains('min') && document.getElementById('micoff').classList.contains('on'), 4000); await page.waitForTimeout(1700); s = await look(page);
+      await page.evaluate(() => { if (!Ears.muted) Talk.micMute(true); const n = document.getElementById('note'); n.textContent = 'سطر'; n.classList.add('on', 'say'); }); await until(page, () => document.getElementById('micoff').classList.contains('min') && document.getElementById('micoff').classList.contains('on'), 4000); await page.waitForTimeout(1700); s = await look(page);
       await page.evaluate(() => { document.getElementById('note').classList.remove('on', 'say'); EarSign.look(true); }); await until(page, () => !document.getElementById('micoff').classList.contains('min'), 3000); if (late) await page.waitForTimeout(2000);
       await page.mouse.click(s.btn.l + s.btn.w / 2, s.btn.t + s.btn.h / 2); await page.waitForTimeout(900); check(await page.evaluate(() => Ears.muted) === late, 'A: the button left from under the finger' + (late ? ', long ago: her face' : ': it opens') + JSON.stringify(s.btn));
     }
@@ -101,7 +101,7 @@ const apart = (a, b) => a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t, in
     for (let k = 0, was = ''; k < 20 && was !== JSON.stringify(s.btn); k++) { was = JSON.stringify(s.btn); await page.waitForTimeout(950); s = await look(page); }   // (just loaded: a line of hers comes and goes, and the button is small or big by it: touched where it stands still)
     await page.mouse.click(s.btn.l + s.btn.w / 2, s.btn.t + s.btn.h / 2); await page.waitForTimeout(800); s = await look(page); check(!s.muted && s.sign === '' && s.btnOn === 'hidden 0.00' && /دقيقة/.test(s.chip) && s.state === 'idle', 'A: a touch on the button opens it, all of it goes: ' + JSON.stringify(s));
     check(await until(page, () => { const n = Ears.n; return Ears.state === 'on' && n > 50; }, 8000), 'A: she hears again');
-    await page.evaluate(() => document.getElementById('mins').click()); await page.waitForTimeout(700); s = await look(page); await page.mouse.click(s.ear.l + s.ear.w / 2, s.ear.t + s.ear.h / 2); await page.waitForTimeout(500); s = await look(page); check(!s.muted && s.state === 'idle', 'A: a touch on the ear opens it: ' + JSON.stringify([s.muted, s.state]));
+    await page.evaluate(() => Talk.micMute(true)); await page.waitForTimeout(700); s = await look(page); await page.mouse.click(s.ear.l + s.ear.w / 2, s.ear.t + s.ear.h / 2); await page.waitForTimeout(500); s = await look(page); check(!s.muted && s.state === 'idle', 'A: a touch on the ear opens it: ' + JSON.stringify([s.muted, s.state]));
     check(!errs.length, 'A: ' + errs.join(' | ')); await ctx.close();
   }
   { // ---- B

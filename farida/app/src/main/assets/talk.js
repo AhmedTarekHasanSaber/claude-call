@@ -175,11 +175,11 @@
     S.countFrom = now; saveBudget(b);
   }
   const arDigits = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
-  /** «١٢ من ٩٠ دقيقة كلام» (small, bottom left by her build number; hidden with her full face) */
+  /** today's minutes: a ring at the bottom left (build 146, rings.js), full at his phone's «أقصى كلام في اليوم». It only shows: her mic is closed and opened from his phone, and by the big button while it is closed */
   function minutes() {
     const b = budget(), used = Math.ceil(b.openMs / 60000);
     const el = $("mins");
-    if (el) { const off = !!(window.Ears && Ears.muted); el.classList.toggle("off", off); el.textContent = off ? "المايك مقفول" : CAP ? arDigits(used) + " من " + arDigits(BUDGET.audioMin) + " دقيقة كلام" : arDigits(used) + " دقيقة كلام"; }   // build 14: a chip (#strip), «النهارده» once is enough
+    if (el && window.FaridaRings) { const k = used / BUDGET.audioMin; FaridaRings.set(el, k, String(used), "دقيقة", k >= .9 ? "bad" : k >= .7 ? "warn" : ""); }
     return { min: used, of: CAP ? BUDGET.audioMin : null, sessions: b.sessions, max: CAP ? BUDGET.sessions : null, checks: b.checks };
   }
   function saveBudget(b) { try { localStorage.setItem("talkBudget", JSON.stringify(b)); } catch (e) {} }
@@ -1408,22 +1408,44 @@
   function meetNow() { tl("meet"); FaridaMeet.start("voice"); }
   /** build 86 (Dec 23, 22:24: «لو سمحتي ما تعمليش صوت عشان بسجل», and she said aloud, five times, that she won't make a sound): told to be quiet she is quiet, at once, without a word:
    *  the talk is over, a line under her eyes says so, and for ten minutes she starts none by herself. «فريدة» and she is back (her silence, orange, stays the double tap's) */
-  const HUSH_MS = 10 * 60000, hushSaid = (t) => !S.test && !!t && !!window.FaridaSure && !!FaridaSure.quiet && FaridaSure.quiet(nameRight(t), playing());
+  const HUSH_MS = 10 * 60000, hushSaid = (t) => !S.test && !!t && ((S.hushMute = voiceSwitch(t) === "on") || (!!window.FaridaSure && !!FaridaSure.quiet && FaridaSure.quiet(nameRight(t), playing())));
   function hushNow() { S.hushN = (S.hushN || 0) + 1; tl("hush"); log("told to be quiet: she is"); close("told to be quiet"); S.last = null; hushFor(); }
-  function hushFor() { S.hushTill = Date.now() + HUSH_MS; try { Face.set("pleased", 1500); } catch (e) {} flashNote("حاضر، ساكتة. ناديني لما تعوزني.", 5000); }
+  // ---- build 146 (Dec 28, he said «عايز التابلت يستجيب لأوامر الصوت بالميوت والانميوت … تقول له اتكلم او انميوت يعمل انميوت لنفسه، مش لازم ان انا اقوم بنفسي ادوس»): her silence (the orange eyes) goes on and
+  //      off by voice too, as by his two taps. The whole sentence must be that («اعملي ميوت للتلفزيون» isn't). «انميوت» needs no name; «اتكلمي» does (people say it to each other in a meeting)
+  const SWORD = "(?:يا|فريد[هة]|فريد|طب|طيب|يلا|خلاص|بقي|بقى|دلوقتي|لو|سمحتي|سمحت|ممكن|من|فضلك|تاني|معانا|معايا|انتي|انت|حبيبتي|عادي|please|now|كده|بس)", UNMUTE = "(?:(?:اعملي |اعمل )?(?:ان|انا|ال|un)[ -]?(?:ميوت|ميوتي|مويت|mute)|(?:شيلي|شيل|فكي|فك|الغي|اقفلي|اقفل|بطلي) (?:ال)?(?:ميوت|mute|صامت|سايلنت)|(?:رجعي|رجع|افتحي|افتح|شغلي|شغل) (?:صوتك|الصوت))";
+  const RE_UN = new RegExp("^(?:" + SWORD + " )*" + UNMUTE + "(?: " + SWORD + ")*$"), RE_TALK = new RegExp("^(?:" + SWORD + " )*(?:اتكلمي|اتكلم|تكلمي|تكلم)(?: " + SWORD + ")*$");
+  const RE_MUTE = new RegExp("^(?:" + SWORD + " )*(?:(?:اعملي |اعمل |خليكي |خليك |ادخلي |حطي نفسك )?(?:علي )?(?:ال)?(?:ميوت|ميوتي|mute|سايلنت|صامت|silent)|(?:اقفلي|اقفل|اكتمي|اكتم) (?:صوتك|الصوت))(?: " + SWORD + ")*$");
+  /** "on" (be silent) | "off" (her voice back) | "" */
+  function voiceSwitch(t) {
+    const p = plain(t); if (!p || !window.Shush || p.split(" ").length > 8) return "";
+    if (Shush.silent) return RE_UN.test(p) || (RE_TALK.test(p) && nameIn(nameRight(t))) ? "off" : ""; return RE_MUTE.test(p) && !RE_UN.test(p) ? "on" : "";
+  }
+  function voiceBack() { dropHunch("her voice is back"); WR.at = 0; WR.turns = []; Shush.off("voice"); flashNote("صوتي رجع، أنا معاكم", 4000); }
+  function hushFor() { if (S.hushMute) { S.hushMute = false; Shush.on("voice"); flashNote("صوتي مقفول. قولوا «فريدة انميوت» ويرجع.", 6000); return; } S.hushTill = Date.now() + HUSH_MS; try { Face.set("pleased", 1500); } catch (e) {} flashNote("حاضر، ساكتة. ناديني لما تعوزني.", 5000); }
   // ---- build 91 (Dec 23, he said «عايز فريده تابلت … تتعلم تغني مقاطع من اغاني زي if you haby and you know it و حجات كده للاطفال»): a wish for a song is answered with
   //      the song itself (songs.js: her own voice with a small band, made at home). Nobody is asked at Google: it begins as soon as his words are known. Sung to its end she
   //      asks for one more, and listens; her name, a finger, her silence end it at once
   const OFFER_MS = 25000, SONGYES = /^ (?:(?:يا|فريده|طب|طيب|هييه|ياي) )*(?:ا?يوه|ايوا|اه+|ماشي|اوكي?|يلا|طبعا|اكيد|حاضر|موافق\S*|عايز\S*|عاوز\S*|نغني|غني|غنيها|yes|yeah|ok|okay)(?: (?:يلا|نغني|غني|بينا|يا|فريده|ماشي|معاكي|سوا|بقي|اه|ايوه|اوي|حبيبتي|تاني|كمان|واحده|please))* $/;
-  const singing = () => !!(window.FaridaSongs && FaridaSongs.on);
+  const newsOn = () => !!(window.FaridaNews && FaridaNews.on), singing = () => !!(window.FaridaSongs && FaridaSongs.on) || newsOn();
+  /** who calls her is heard: her song ends, her bulletin (build 146) waits */
+  const singOff = () => { if (window.FaridaSongs && FaridaSongs.on) FaridaSongs.stop("talk"); if (newsOn()) FaridaNews.wait("talk"); };
+  /** build 146: his words for the bulletin («قوليلي الأخبار»، «كفاية» while it waits …): {news} | null */
+  function newsSaid(t) { const N = window.FaridaNews; if (!t || S.test || !N || DRIVER) return null; const q = N.asked(nameRight(t)); return q && (q.stop || q.next || N.open || N.ready()) ? { news: q } : null; }
+  function newsNow(q, said) {
+    const N = window.FaridaNews, h = q.stop ? "" : N.held(); if (h) { S.toSing = null; log("no news now: " + h); return false; }
+    const open1 = S.state !== "idle"; S.toSing = null; log("the news: " + Object.keys(q)[0]); if (open1) { tl("news"); if (S.cur && words(S.cur.words).length) S.real = true; close("the news"); }
+    if (!q.play && !q.go) { N.act(q); return true; }
+    setTimeout(() => { if (S.state === "idle") N.go("voice").then((ok) => { if (!ok) { log("no news: " + N.no); if (said && S.state === "idle" && !silentNow()) open(null, { text: said }, "news"); } }, () => {}); }, open1 ? 250 : 0); return true;
+  }
   /** the song his words ask for: null | {id, more, same} | {list}. Every sentence goes through it (songs.js keeps in mind what else he asked for: «كمان واحدة» after a joke is a joke) */
   function songSaid(t) {
-    const F = window.FaridaSongs; if (!t || S.test || !F || !F.ready) return null; const w = nameRight(t), q = F.asked(w); if (q) return q.stop ? null : q;
-    if ((S.toSing || Date.now() - (S.songOffer || 0) < OFFER_MS) && SONGYES.test(" " + plain(w) + " ")) return { id: S.toSing ? S.toSing.id : "", more: !S.toSing };   // «نغني واحدة تانية؟» … «أيوه»; «يلا» to her «يلا نغني سوا!»
+    const nq = newsSaid(t); if (nq) return nq; const F = window.FaridaSongs; if (!t || S.test || !F || !F.ready) return null; const w = nameRight(t), q = F.asked(w); if (q) return q.stop ? null : q;
+    if ((S.toSing || Date.now() - (S.songOffer || 0) < OFFER_MS) && SONGYES.test(" " + plain(w) + " ")) return S.toSing && S.toSing.news ? { news: S.toSing.news } : { id: S.toSing ? S.toSing.id : "", more: !S.toSing };   // «نغني واحدة تانية؟» … «أيوه»; «يلا» to her «يلا نغني سوا!»
     const P = window.FaridaPals; return P && P.agreed && P.agreed(w) === "song" ? { id: "" } : null;   // … or she had called a child to sing with her (pals.js)
   }
   /** she sings it now: the talk closes, the song begins. false = she can't just now (a prayer's calm minutes …, songs.js .no): then she answers him as she always did */
   function singNow(q, said) {
+    if (q.news) return newsNow(q.news, said);
     const F = window.FaridaSongs, s = F.start(q.id || "", "voice"); if (!s) { S.toSing = null; log("no song now: " + F.no); return false; }
     const open1 = S.state !== "idle", done = "(غنّت أغنية «" + s.title + "»)"; S.songN = (S.songN || 0) + 1; S.songWhy = "voice"; S.songOffer = 0; S.toSing = null; if (!q.more) S.songRow = 0; log("she sings: " + s.id);
     if (open1) { tl("sing"); if (S.cur && words(S.cur.words).length) S.real = true; if (window.MindCore) MindCore.addLine(S.tr, "she", done, Date.now()); close("sings"); }
@@ -1750,7 +1772,7 @@
       const rk = o.gated ? "g" : why0 === "tap" ? "t" : why0 === "her name" ? "n" : why0 === "greet" ? "h" : "o";   // 22.3: why each talk opened (heartbeat `sw`)
       b.sw = b.sw || {}; b.sw[rk] = (b.sw[rk] || 0) + 1; saveBudget(b);
     }
-    if (singing()) FaridaSongs.stop("talk");   // build 91: who calls her in the middle of a song is heard
+    if (singing()) singOff();   // build 91: who calls her in the middle of a song is heard
     soloOff("a talk");
     const t = T(), c = S.conf, voice = c.voice || S.voice, plug = window.FaridaPlug;
     S.state = "opening"; S.openedAt = S.lastAct = Date.now(); S.heard = false; if (!re) S.real = false; S.openWhy = why0 || ""; S.openO = o;
@@ -2304,7 +2326,10 @@
     catch (e) { r = null; log("check: " + String((e && e.message) || e).slice(0, 80)); }
     finally { S.checking--; Q.busy = null; Q.lastAnswer = Date.now(); }
     const called = !!r && heard(r, Date.now() - t0, w);
-    if (r && !called && singing()) { const q = FaridaSongs.asked(String(r.text || "")); if (q && q.stop) FaridaSongs.stop("said"); }   // build 91: «كفاية» over a song needs no name
+    if (r && !S.test && S.state === "idle" && !window.FaridaAsleep) {   // build 146: «انميوت» / «فريدة اتكلمي» / «فريدة ميوت»: done at once, nobody is asked
+      const sw = voiceSwitch((called && !nameIn(r.text) ? "فريدة " : "") + String(r.text || "")); if (sw === "off" || (sw === "on" && called)) { S.wakeText = ""; if (S.cand === c) S.cand = null; log("by voice: silent " + sw); if (sw === "off") voiceBack(); else { S.hushMute = true; hushFor(); } if (perk) faceCall("perk", false); return kick(); }
+    }
+    if (r && !called && newsOn()) { const q = FaridaNews.asked(String(r.text || "")); if (q && (q.stop || q.next)) FaridaNews.act(q); } else if (r && !called && singing()) { const q = FaridaSongs.asked(String(r.text || "")); if (q && q.stop) FaridaSongs.stop("said"); }   // build 91: «كفاية» over a song needs no name
     if (r && window.Spot) { try { if (!called && Spot.nearNext) Spot.nearNext(!!w.near); Spot.label(cut.from, w.to, called); } catch (e) {} }   // build 24: her own ears learn from it
     if (perk && !called) faceCall("perk", false);
     if (called) wakeByName(c, w);
@@ -2422,7 +2447,7 @@
   function tellSilent() {
     const at = Date.now(), k = window.Shush || {}; if (S.silTold && S.silTold.on === k.since && at - S.silTold.at < 20 * 60000) return;
     S.silTold = { on: k.since, at }; k.told = (k.told || 0) + 1; if (!writing()) WR.turns = [];
-    showWritten("صوتي مقفول دلوقتي، فهكتبلكم. دوستين ورا بعض على الشاشة ويرجع.");
+    showWritten("صوتي مقفول دلوقتي، فهكتبلكم. قولوا «فريدة انميوت» أو دوستين ورا بعض ويرجع.");
   }
   /** she answers in writing: his whole sentence first (he stopped, its words stand still), 8 s at most */
   function hunchWrite(h, t) {
@@ -2451,7 +2476,7 @@
   /** it is her name: her eyes say she heard (before the session is even asked for), the talk opens from just before it */
   function called(from, how, said) {
     const leave = () => { if (how.job) { pen.drop(); how.job = null; } };
-    if (capped()) return leave(); if (singing()) FaridaSongs.stop("talk");
+    if (capped()) return leave(); if (singing()) singOff();
     // build 24 p3 (Dec 21 «كمّل الجزء التالت: تفهم وترد من غير نت»): no internet but her NAS hears her: a quick look
     // whether Google answers again; if not she answers from the house (houseAsk: the NAS + the Dynabook's model), in
     // her written lines AND aloud with the tablet's own offline voice when it has Arabic
@@ -2543,10 +2568,11 @@
     said = String(said || "").trim();
     if (window.FaridaAsleep) return false;
     const mt = window.FaridaMeet && !S.test ? FaridaMeet.asked(said) : ""; if (mt) { log("written: a meeting's " + mt); if (mt === "on") FaridaMeet.start("voice"); else FaridaMeet.show("voice"); return true; }   // build 85: nobody is asked: it begins, or its page is the answer
+    if (!S.test && voiceSwitch(said) === "off") { log("written: her voice back"); voiceBack(); return true; }
     if (hushSaid(said)) { log("written: told to be quiet"); S.hushN = (S.hushN || 0) + 1; WR.turns = []; hushFor(); return true; }
     const sg = songIn(said); if (sg && !silentNow() && singNow(sg)) { log("written: a song"); WR.at = 0; return true; }   // build 91: her voice for a song needs no Google, and no internet
     const FS = window.FaridaSure, call = FS && FS.callOut ? FS.callOut(nameRight(said)) : "";   // build 86: «نادي على كريم», «اعملي أي صوت»: writing can't
-    if (silentNow() && (call || sg || (FS && FS.aloud && FS.aloud(nameRight(said))))) { log("written: her voice was asked for"); WR.at = Date.now(); showWritten((call ? "مش هينفع أنادي وأنا على الصامت. " : "") + "المسوا وشي لمستين ورا بعض وصوتي يرجع"); return true; }
+    if (silentNow() && (call || sg || (FS && FS.aloud && FS.aloud(nameRight(said))))) { log("written: her voice was asked for"); WR.at = Date.now(); showWritten((call ? "مش هينفع أنادي وأنا على الصامت. " : "") + "قولوا «فريدة انميوت» أو المسوا وشي لمستين ورا بعض وصوتي يرجع"); return true; }
     const al = albumAsk(said); if (al) { log("written: her album"); WR.at = Date.now(); const l = FaridaAlbum.line(al), no = FaridaAlbum.go(al, "voice"); showWritten(no || l); return true; }
     if (call) { log("written: a call, with the tablet's own voice"); WR.at = Date.now(); showWritten(call); try { NAT && NAT.tts && NAT.tts(call) && S.oflSaid++; } catch (e) {} return true; }
     if (!S.conf || !S.conf.key) return false;   // 24.3: silent too (in writing)
@@ -2964,9 +2990,6 @@
         else micMute(true, true);
       }
     } catch (e) {}
-    const stop = (e) => { e.stopPropagation(); };
-    el.addEventListener("pointerdown", stop); el.addEventListener("pointerup", stop);
-    el.addEventListener("click", (e) => { e.stopPropagation(); micMute(!(window.Ears && Ears.muted)); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", muteHook); else setTimeout(muteHook, 0);
   // ---- build 94 (he said Dec 24: «فريده نايمه و مش عايزه تصحي لما بنادي او المس الشاشه»): asleep (after a goodbye, by herself with nobody there, half asleep, the lamp
@@ -3267,7 +3290,7 @@
   }
   setInterval(() => { const at = napAt(); if (at && S.state === "idle" && Date.now() - at > 2 * 3600e3) { try { localStorage.removeItem(NAP_KEY); } catch (e) {} log("her loudness, back after the nap: " + loudNow(1)); } }, 60000);
   function loudLine(d) {
-    const p = parseInt(loudNow(0), 10); if (window.Shush && Shush.silent) return "(إنتي على الصامت دلوقتي: قوليلهم يلمسوا وشك مرتين وصوتك يرجع.)\n\n";
+    const p = parseInt(loudNow(0), 10); if (window.Shush && Shush.silent) return "(إنتي على الصامت دلوقتي: قوليلهم يقولوا «فريدة انميوت» أو يلمسوا وشك مرتين وصوتك يرجع.)\n\n";
     if (d > 0 && p >= 97) return "(صوتك على آخره خلاص ومفيش أعلى من كده: قوليلهم كده في جملة واضحة، من غير أدوات.)\n\n";
     if (d < 0 && p <= 12) return "(صوتك على أوطى حاجة خلاص: قوليلهم كده في جملة قصيرة، من غير أدوات.)\n\n";
     return "(صوتك " + (d > 0 ? "بيعلى" : "بيوطى") + " دلوقتي لوحده وهتردّي بيه: قوليلهم في جملة كاملة إنك " + (d > 0 ? "علّيتي" : "وطّيتي") + " صوتك، من غير أدوات ومن غير سؤال.)\n\n";

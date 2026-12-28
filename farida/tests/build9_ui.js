@@ -209,7 +209,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   if (process.env.SHOT) { await page.waitForTimeout(400); await page.screenshot({ path: process.env.SHOT, clip: { x: 0, y: 680, width: 520, height: 120 } }); await page.screenshot({ path: process.env.SHOT.replace('.png', '-full.png') }); }
   const strip = await page.evaluate(() => { const s = document.getElementById('strip'), kids = s ? [...s.children].filter((c) => getComputedStyle(c).display !== 'none').map((c) => { const r = c.getBoundingClientRect(); return { id: c.id, t: c.textContent, top: Math.round(r.top), left: Math.round(r.left), h: Math.round(r.height) }; }) : []; const fc = document.getElementById('faceClock').getBoundingClientRect(); kids.clock = { r: Math.round(innerWidth - fc.right), b: Math.round(innerHeight - fc.bottom) }; return { kids, clock: kids.clock }; });
   { const k = strip.kids;
-  check(k.length >= 3 && k.every((c, i) => c.left === k[0].left && c.h === k[0].h && (!i || c.top > k[i - 1].top)) && /^v\d+/.test(k[0].t) && /دقيقة كلام$/.test(k[1].t) && /ميجا نت$/.test(k[2].t), 'E: bottom left: build, minutes, data as same-size chips one over the other: ' + JSON.stringify(k));
+  check(k.length >= 3 && k[1].left === k[0].left && k[1].top === k[2].top && k[1].h === k[2].h && k[2].left > k[1].left && k[1].top > k[0].top && /^v\d+/.test(k[0].t) && /^\d+دقيقة$/.test(k[1].t) && /^[\d.]+ميجا$/.test(k[2].t), 'E: bottom left: her build, and under it the minutes and the internet as two rings side by side: ' + JSON.stringify(k));
   check(strip.clock.r >= 0 && strip.clock.r < 30 && strip.clock.b < 30, 'E: her clock sits in the bottom right corner: ' + JSON.stringify(strip.clock)); }
   check(/الشغل/.test(said) && tie1.kind === 'work' && tie1.worn === 'tie' && tie1.px > 600, 'E: he said they are at work → she wears a tie, drawn under her eyes: ' + JSON.stringify([said, tie1]));
   await page.evaluate(() => { window.__feed = { bat: { level: 62, charging: true, plugged: 'ac', temp: 31 }, net: { type: 'wifi', via: 'lan', at: FaridaPlug.now().getTime(), h24: true }, mob: 0, lux: -1, t: Date.now() }; window.onNativeFeed(JSON.parse(FaridaNative.diag())); });
@@ -217,8 +217,8 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   await page.evaluate(() => { window.__feed.t = Date.now(); window.__feed.net.at = FaridaPlug.now().getTime(); window.__feed.bat.level = 64; window.onNativeFeed(JSON.parse(FaridaNative.diag())); });
   await page.waitForTimeout(3000);
   // 24.66 (he said Dec 24 «عداد استهلاك فريده تابلت للنت اختفي من تحت شمال»): at home too she shows what she used today (85 at work + 412), with its own icon
-  const used = await page.evaluate(async () => { window.__feed.all = 412 * 1048576; window.__feed.t = Date.now(); window.__feed.bat.level = 65; window.onNativeFeed(JSON.parse(FaridaNative.diag())); const day = ((d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'))(FaridaPlug.now()); const d = document.getElementById('officeData'); await new Promise((r) => setTimeout(r, 300)); const wifi = d.textContent; FaridaPlug.emit('home', { t: 1, net: { mb: 800, day, usual: 300 } }); await new Promise((r) => setTimeout(r, 100)); const big = [d.textContent, d.className, Math.round(d.getBoundingClientRect().width)]; FaridaPlug.emit('home', { t: 2, net: { mb: 412, day, usual: 300 } }); await new Promise((r) => setTimeout(r, 300)); const r = d.getBoundingClientRect(), m = document.getElementById('mins').getBoundingClientRect(), v = document.getElementById('ver').getBoundingClientRect(); return { wifi, big, cls: d.className, place: Office.place(), shown: getComputedStyle(d).display, t: d.textContent, k: d.getAttribute('data-k'), svg: d.querySelectorAll('svg').length, left: Math.round(r.left - m.left), under: r.top > m.top && m.top > v.top, inside: r.bottom <= innerHeight && r.left >= 0 }; });
-  check(used.place === 'home' && used.shown === 'flex' && used.t === '٤٩٧ ميجا نت' && used.cls === 'on' && used.wifi === '٨٥ ميجا نت' && used.big[0] === '٨٨٥ ميجا نت · أكتر من العادي' && used.big[1] === 'on much' && used.big[2] < 260 && used.k === 'data' && used.svg === 1 && used.left === 0 && used.under && used.inside, 'E: at home the internet she used today shows too (the router\'s number, never the Wi-Fi traffic), amber above her usual day: ' + JSON.stringify(used));
+  const used = await page.evaluate(async () => { window.__feed.all = 412 * 1048576; window.__feed.t = Date.now(); window.__feed.bat.level = 65; window.onNativeFeed(JSON.parse(FaridaNative.diag())); const day = ((d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'))(FaridaPlug.now()); const d = document.getElementById('officeData'); await new Promise((r) => setTimeout(r, 300)); const wifi = d.textContent; FaridaPlug.emit('home', { t: 1, net: { mb: 800, day, usual: 300 } }); await new Promise((r) => setTimeout(r, 100)); const big = [d.textContent, d.className, Math.round(d.getBoundingClientRect().width)]; FaridaPlug.emit('home', { t: 2, net: { mb: 412, day, usual: 300 } }); await new Promise((r) => setTimeout(r, 300)); const r = d.getBoundingClientRect(), m = document.getElementById('mins').getBoundingClientRect(), v = document.getElementById('ver').getBoundingClientRect(); return { wifi, big, cls: d.className, place: Office.place(), shown: getComputedStyle(d).display, t: d.textContent, k: d.getAttribute('data-k'), svg: d.querySelectorAll('svg').length, left: Math.round(r.left - m.left), under: r.top === m.top && m.top > v.top, inside: r.bottom <= innerHeight && r.left >= 0 }; });
+  check(used.place === 'home' && used.shown === 'block' && used.t === '497ميجا' && !/warn/.test(used.cls) && used.wifi === '85ميجا' && used.big[0] === '885ميجا' && /warn/.test(used.big[1]) && used.big[2] < 60 && used.k === 'data' && used.svg === 1 && used.left > 50 && used.left < 70 && used.under && used.inside, 'E: at home the internet she used today shows too (the router\'s number, never the Wi-Fi traffic), amber above her usual day: ' + JSON.stringify(used));
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '-home.png'), clip: { x: 0, y: 680, width: 520, height: 120 } });
   await page.waitForTimeout(1500); const tie2 = await page.evaluate(() => ({ place: Office.place(), kind: Office.kind(), worn: FaridaWardrobe.worn }));
   check(tie2.place === 'home' && tie2.kind === 'home' && !/tie|badge/.test(tie2.worn), 'E: home again → the tie comes off: ' + JSON.stringify(tie2));
@@ -503,7 +503,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
       fresh(); S.nearAt = Date.now(); Talk.warmUp(); const l = S.warm && S.warm.live; close(); await wait(() => !S.warm);
       const x = { dropped: !!l && !S.warm && l.closed === true, made: Talk.warmUp(), why: Talk.warmNo() }; open(); return x;
     };
-    const chip = () => document.getElementById('mins').click();
+    const chip = () => Talk.micMute(!Ears.muted);
     r.mic = await gone(chip, chip);
     r.sil = await gone(() => Shush.on('test'), () => Shush.off('test'));
     Senses.seenAt = seen; S.nearAt = 0; fresh();
@@ -559,7 +559,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   });
   const zc = (nas.posts || []).filter((x) => x.path === 'farida/cmd').map((x) => x.body && x.body.text);
   check(eq.keys === 'contextWindowCompression,generationConfig,realtimeInputConfig,tools' && eq.marks === true && eq.think === 0 && eq.lang === 'ar-EG' && eq.house && eq.noFlags
-    && eq.names === 'play,draw,take_photo,show_screen,tv,people,open_app,send_command,desk,house_status,device_internet,stay_quiet', 'I14: her session: her 12 tools, the house\'s as the phone\'s, her turns marked by the tablet: ' + JSON.stringify(eq));
+    && eq.names === 'play,draw,take_photo,show_screen,tv,people,news_bulletin,open_app,send_command,desk,house_status,device_internet,stay_quiet', 'I14: her session: her 13 tools, the house\'s as the phone\'s, her turns marked by the tablet: ' + JSON.stringify(eq));
   check(!eq.missing.length && eq.prompt.egy && eq.prompt.name && eq.prompt.call && !eq.prompt.lock && !eq.prompt.end && !eq.prompt.long, 'I14: her instructions: short, in English for the model, every word of hers Egyptian, nothing of a call: ' + JSON.stringify(eq.missing) + ' ' + JSON.stringify(eq.prompt));
   check(/native-audio-preview-12-2025/.test(eq.models) && !/ماتبعتيش/.test(eq.z + eq.c) && zc.length === 2 && /زوتوبيا/.test(zc[0]) && /الكاميرات/.test(zc[1]) && /^\d+\.[\w.-]+$/.test(eq.h) && eq.lat.split('.').length === 5, 'I14: «زوتوبيا» and the cameras go to the house, hng / lat: ' + JSON.stringify(eq) + ' ' + JSON.stringify(zc));
   // I16. night 1: her welcome grows with how long he was away
@@ -695,20 +695,20 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   const mu = await page.evaluate(async () => {
     const el = document.getElementById('mins'), r = {};
     const st0 = Talk.S.state, n0 = Ears.n; r.n0 = +Talk.hb().mut.split('.')[1];   // I10 tapped the chip before
-    el.click(); await new Promise((ok) => setTimeout(ok, 200));
+    Talk.micMute(!Ears.muted); await new Promise((ok) => setTimeout(ok, 200));
     r.off = Ears.muted; r.cls = el.classList.contains('off'); r.txt = el.textContent; r.pe = getComputedStyle(el).pointerEvents;
     const d0 = Ears.mutedDrop; Ears.feed ? 0 : 0;
     await new Promise((ok) => setTimeout(ok, 400)); r.dropped = Ears.mutedDrop - d0 >= 0; r.kept = localStorage.getItem('faridaMicOff');
     r.hb1 = Talk.hb().mut; r.state = Talk.S.state === st0 || Talk.S.state === 'idle';
     const tap0 = Ears.tap, why0 = Ears.why || ''; await new Promise((ok) => setTimeout(ok, 16000));   // 24.18: closed on purpose: never taken for a dead mic
     r.tapSame = Ears.tap === tap0 && !/no frames/.test((Ears.why || '').replace(why0, ''));
-    el.click(); await new Promise((ok) => setTimeout(ok, 200));
+    Talk.micMute(!Ears.muted); await new Promise((ok) => setTimeout(ok, 200));
     r.on = !Ears.muted && !el.classList.contains('off') && /دقيقة/.test(el.textContent) && !localStorage.getItem('faridaMicOff'); r.hb2 = Talk.hb().mut;
     return r;
   });
   check(mu.tapSame, 'I15: a closed mic is not a dead mic (the worklet stays): ' + JSON.stringify(mu));
-  check(mu.off && mu.cls && mu.txt === 'المايك مقفول' && mu.pe === 'auto' && mu.kept === '1' && mu.hb1 === '1.' + (mu.n0 + 1) + '.0' && mu.state, 'I15: a tap closes her mic: ' + JSON.stringify(mu));
-  check(mu.on && mu.hb2 === '0.' + (mu.n0 + 2), 'I15: a tap opens it again: ' + JSON.stringify(mu));
+  check(mu.off && /^\d+دقيقة$/.test(mu.txt) && mu.pe === 'none' && mu.kept === '1' && mu.hb1 === '1.' + (mu.n0 + 1) + '.0' && mu.state, 'I15: his phone closes her mic (build 146: no chip for it): ' + JSON.stringify(mu));
+  check(mu.on && mu.hb2 === '0.' + (mu.n0 + 2), 'I15: and opens it again: ' + JSON.stringify(mu));
   // I16. 24.15 («زرار عند الشخصيه ادوس عليه عشان فريده تتعرف علي وش الشخص … عدسه كده كانها محقق»): conf.meet makes her
   //      wait for that person; the next clear face (not his) becomes them with his words about them; the lens shows
   const me = await page.evaluate(async () => {

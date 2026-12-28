@@ -209,12 +209,18 @@ body.face #strip { opacity: .42; }
 #strip > div { position: static; display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 11px; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .08); font: 500 12px/16px Manrope, system-ui, sans-serif; color: #fff; white-space: nowrap; opacity: 1; }
 #strip > div:empty { display: none; }
 #ver { direction: ltr; letter-spacing: .02em; }
-#mins::before { content: ""; width: 12px; height: 12px; flex: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%23fff' d='M80,128V64a48,48,0,0,1,96,0v64a48,48,0,0,1-96,0Zm128,0a8,8,0,0,0-16,0,64,64,0,0,1-128,0,8,8,0,0,0-16,0,80.11,80.11,0,0,0,72,79.6V232a8,8,0,0,0,16,0V207.6A80.11,80.11,0,0,0,208,128Z'/%3E%3C/svg%3E") center / contain no-repeat; order: 2; }
-#strip > #mins { direction: rtl; pointer-events: auto; cursor: pointer; position: relative; }
-#strip > #mins::after { content: ""; position: absolute; inset: 0 -14px -10px; }   /* a bigger place to tap, the chip the same size */   /* 24.16: a tap closes / opens her mic */
-#strip > #ver { margin-bottom: 8px; }   /* build 79: the minutes' place to tap lay over the bottom of her build number (a tap to look for an update closed her mic) */
-#strip > #mins.off { background: rgba(240, 170, 60, .22); border-color: rgba(240, 170, 60, .5); }
-#mins.off::before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%23fff' d='M213.92,210.62l-160-176A8,8,0,1,0,42.08,45.38L80,87.09V128a48,48,0,0,0,73.91,40.4l10.88,12A64,64,0,0,1,64,128a8,8,0,0,0-16,0,80.11,80.11,0,0,0,72,79.6V232a8,8,0,0,0,16,0V207.59a79.45,79.45,0,0,0,39.62-15.31l26.46,29.1a8,8,0,1,0,11.84-10.76ZM176,128V64A48,48,0,0,0,85.6,41.31a8,8,0,0,0,1.36,8.74L162,132.64a8,8,0,0,0,13.86-3.76A47.83,47.83,0,0,0,176,128Zm16,0a64.07,64.07,0,0,1-2.35,17.13,8,8,0,0,0,7.71,10.13,7.85,7.85,0,0,0,2.82-.52,8,8,0,0,0,5-5.51A80.12,80.12,0,0,0,208,128a8,8,0,0,0-16,0Z'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* build 146 (Dec 28): the minutes and the internet are two small rings beside each other (rings.js); no microphone there any more, nothing to press */
+#strip { display: grid; grid-template-columns: 52px 52px auto; justify-content: start; align-items: center; gap: 6px; }
+#strip > #ver { grid-column: 1 / -1; justify-self: start; }
+#strip > div.ring { position: relative; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .05); display: block; direction: ltr; --rc: #7cc4ff; }
+#strip > #officeData.ring { left: auto; bottom: auto; --rc: #62dcd6; background: rgba(255, 255, 255, .05); border: 0; }
+#strip > #officeData.ring:not(.on) { display: none; } #strip > #officeData.ring.on { display: block; }
+#strip > div.ring.warn { --rc: #f0aa3c; } #strip > div.ring.bad { --rc: #ff6b6b; }
+#strip > .ring svg { position: absolute; left: 0; top: 0; width: 52px; height: 52px; margin: 0; fill: none; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 4; } .ring .rt { stroke: rgba(255, 255, 255, .16); } .ring .rv { stroke: var(--rc); stroke-linecap: round; transition: stroke-dashoffset .42s cubic-bezier(.22,1,.36,1), stroke .42s; }
+.ring .rn { position: absolute; left: 0; right: 0; top: 12px; text-align: center; font: 700 17px/18px Manrope, system-ui, sans-serif; } .ring .rn.long { font-size: 14px; }
+.ring .ru { position: absolute; left: 0; right: 0; top: 29px; text-align: center; font: 600 9.5px/11px Manrope, system-ui, sans-serif; font-style: normal; opacity: .85; }
+body.face #strip { opacity: .7; }
 
 /* Dec 22, he said «لما بضغط double click عالشاشه المفروض يبقي في رمز speaker فدايره عليه … مفيش اصوات تشتغل و طبعا مش بياثر
    عالمايك»: while «silent» (shush.js) a round chip with a crossed-out speaker sits under her minutes (Phosphor fill). */
@@ -385,7 +391,6 @@ body.asleep #tsqr.on { opacity: .55; }
 /* build 14: the work-data chip is office.js's own element; in the row it looks like the others */
 #strip > #officeData { opacity: 1; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .08); }
 #strip > #officeData svg { margin: 0; order: 2; }
-#strip > #officeData.much { background: rgba(240, 170, 60, .22); border-color: rgba(240, 170, 60, .5); }   /* 24.66: more internet than its usual day */
 
 /* Dec 22 «علّمها اسمها»: his takes of her name, recorded by her own mic (namem.js). Text and a ring only: no sound */
 #namerec { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center;

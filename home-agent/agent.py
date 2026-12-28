@@ -10278,7 +10278,8 @@ def _news_house(since):
         with open(CAM_FILE, encoding="utf-8") as f: lab = {c.get("name"): c.get("label") or c.get("name") for c in json.load(f).get("cameras") or []}
     except (OSError, ValueError): lab = {}
     cams = [{"t": c["t"], "who": c.get("who") or [], "strangers": bool(c.get("strangers")), "at": lab.get((c["cams"] or [""])[0], "")} for c in _clips_list(400) if c["t"] >= since]
-    return {"cams": sorted(cams, key=lambda c: c["t"]), "ev": sorted(({"t": e["t"], "k": e["k"]} for e in _house_events(2) if e["t"] >= since and e["k"] != "cam"), key=lambda e: e["t"])}
+    if not cams and not os.access(CLIPS, os.R_OK | os.X_OK): cams = None   # (couldn't be read: not «a quiet night»)
+    return {"cams": cams and sorted(cams, key=lambda c: c["t"]), "ev": sorted(({"t": e["t"], "k": e["k"]} for e in _house_events(2) if e["t"] >= since and e["k"] != "cam"), key=lambda e: e["t"])}
 
 _farida_net_c = {"t": 0.0, "v": None}
 
