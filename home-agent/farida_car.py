@@ -206,9 +206,9 @@ def msg_in(obj, now=None):
         name = _clean(obj.get("name"), 60) if place == "other" else farida_places.name(place)
         phone = obj.get("_src") == "phone"
         if place != "other" and not phone and farida_places.phone_judges(now): return 200, {"ok": True, "phone": True}, "", None   # Dec 28 «أصدق حاجة الموبايل»: a tablet left at work isn't him
-        if place != "other" and not farida_places.told(place, go): return 200, {"ok": True, "off": True}, "", None
+        if place != "other" and not farida_places.told(place, go, who): return 200, {"ok": True, "off": True}, "", None
         with _lock:   # (the car and the tablet travel together: whoever says it second says nothing)
-            if kind == "arrive" and now - max(TOLD.get((who, place, "near"), 0), farida_places._st[who]["near"].get(place, 0)) < farida_places.NEAR_KEEP and not (who == "him" and farida_places.wrote(place)):
+            if kind == "arrive" and now - max(TOLD.get((who, place, "near"), 0), farida_places._st[who]["near"].get(place, 0)) < farida_places.NEAR_KEEP and not farida_places.wrote(place, who):
                 TOLD.pop((who, place, "near"), None); farida_places._st[who]["near"].pop(place, None); TOLD[(who, place, kind)] = now; return 200, {"ok": True, "near": True}, "", None   # (they were told as he came near: not a second time at the door)
             last = TOLD.get((who, place, kind), 0)   # (the phone's own: again only when somebody said it while the phone was silent)
             if place != "other" and (last > farida_places._st[who]["was"] if phone and last and kind != "near" else now - last < TWICE): return 200, {"ok": True, "again": True}, "", None

@@ -25,16 +25,17 @@ def name(k, v=None): return str((v if v is not None else raw().get(k) or {}).get
 def point(k):
     m = re.fullmatch(r"(-?\d+\.\d+),(-?\d+\.\d+)", str((known().get(k) or {}).get("p") or "")); return (float(m[1]), float(m[2])) if m else None
 LEG = {False: ("noin", "tin"), True: ("noout", "tout")}   # arriving, leaving: his switch, his own words (Dec 28: «كل مكان … أبلّغ عند الوصول … أبلّغ عند المغادرة … automatic أو أكتب أنا custom»)
-def _on(v, go): return not v.get("off") and not v.get(LEG[bool(go)][0])
-def told(k, go=False): return _on(raw().get(k) or {}, go)   # his switch: this one is said at home
+LEGS = {"him": LEG, "her": {go: tuple("h" + x for x in y) for go, y in LEG.items()}}   # hers in the same page of HIS app (Dec 28: «التحكم الكامل من farida mobile app»)
+def _on(v, go, who="him"): return not (who == "him" and v.get("off")) and not v.get(LEGS[who][bool(go)][0])
+def told(k, go=False, who="him"): return _on(raw().get(k) or {}, go, who) and (who == "him" or her_on())   # his switch: this one is said at home
 
 NEAR = "near"   # Dec 28: «قبل ما اوصل للمكان بمثلا 5 كيلو يأناونس إن أنا مثلا داخل على المكان أو خارج منه … كده الأناونسمنت بيطلع بعد ما بكون وصلت»
 WHO = ("him", "her")   # Dec 28: «وعايز نفس الابديت … على الابلكيشن اللي على موبايل» his wife's: the same places, her own words («ماما داخلة على …»)
 
 def say(k, go=False, v=None, who="him"):
-    """the line for the house: arrived, NEAR = on his way in, True = on his way out: his own words when he wrote some (they are about him, there: hers, and what is said before he is there, are always the house's)"""
-    v = v if v is not None else raw().get(k) or {}; own = str(v.get(LEG[go is True][1]) or "")
-    return own if own and who == "him" and go != NEAR else auto(k, go, name(k, v), who)
+    """the line for the house: arrived, NEAR = on his way in, True = on his way out: his own words when he wrote some, for him or for her (what is said before he is there is always the house's)"""
+    v = v if v is not None else raw().get(k) or {}; own = str(v.get(LEGS[who][go is True][1]) or "")
+    return own if own and go != NEAR else auto(k, go, name(k, v), who)
 
 def auto(k, go, n, who="him"):
     m = who != "her"
@@ -46,11 +47,27 @@ def auto(k, go, n, who="him"):
     if go: return f"بابا خارج من {n}" if m else f"ماما خارجة من {n}"
     return f"بابا وصل {n}" if m else f"ماما وصلت {n}"
 
-def wrote(k): return bool((raw().get(k) or {}).get("tin"))   # (his own words for arriving are said when he arrives, whatever was said before)
+def _her():   # her phone as a whole: his switch, beside the places (mode 600)
+    return os.path.join(os.path.dirname(farida_car.PLACES), "farida_her.json")
+def her_on():
+    try:
+        with open(_her()) as fh: return bool(json.load(fh).get("on", True))
+    except (OSError, ValueError, AttributeError): return True
+def her_set(on):
+    fd = os.open(_her() + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh: json.dump({"on": bool(on)}, fh)
+    os.replace(_her() + ".tmp", _her())
+    if not on:
+        with _phl: _st["her"].update(at="", cand="", since=0.0, need=0, t=0.0, was=0.0, near={}); _way["her"].update(last=None, trail=[], far={}, near={}); _kept()
+    return "✓ مكان موبايلها شغال" if on else "✓ مكان موبايلها اتقفل"
+def her():   # for his page: his switch, and how long ago her phone spoke (minutes; None = never)
+    t = _st["her"]["t"]; return {"on": her_on(), "ago": int((time.time() - t) / 60) if t else None}
+
+def wrote(k, who="him"): return bool((raw().get(k) or {}).get(LEGS[who][False][1]))   # (his own words for arriving are said when he arrives, whatever was said before)
 
 def lines():
     """every line that may be said (hers once her phone has spoken), for her voice to be ready"""
-    return [say(k, g, None, w) for w in WHO if w == "him" or _st[w]["t"] for k in known() for g in (NEAR, True, False) if told(k, g is True)]
+    return [say(k, g, None, w) for w in WHO if w == "him" or _st[w]["t"] for k in known() for g in (NEAR, True, False) if told(k, g is True, w)]
 
 def conf():
     """for her own apps' settings (the tablet's and the car's): the points and when each was given; an empty one = he took it away"""
@@ -92,11 +109,11 @@ def find(text, step=None):
 # ---- his phone: the list, one saved, one taken away
 def listed():
     d = raw(); ks = list(BASE) + sorted((k for k in d if k not in BASE and d[k].get("p")), key=lambda k: d[k].get("at", 0))
-    def leg(k, v, go): return {"on": _on(v, go), "text": str(v.get(LEG[go][1]) or ""), "auto": auto(k, go or NEAR, name(k, v))}
-    return [{"id": k, "name": name(k, v), "have": bool(v.get("p")), "on": _on(v, False) or _on(v, True), "own": k in BASE, "in": str(v.get("tin") or "") or say(k, NEAR, v), "out": say(k, True, v), "arrive": leg(k, v, False), "leave": leg(k, v, True)} for k in ks for v in [d.get(k) or {}]]
+    def leg(k, v, go, w="him"): return {"on": _on(v, go, w), "text": str(v.get(LEGS[w][go][1]) or ""), "auto": auto(k, go or NEAR, name(k, v), w)}
+    return [{"id": k, "name": name(k, v), "have": bool(v.get("p")), "on": _on(v, False) or _on(v, True), "own": k in BASE, "in": str(v.get("tin") or "") or say(k, NEAR, v), "out": say(k, True, v), "arrive": leg(k, v, False), "leave": leg(k, v, True), "her": {"arrive": leg(k, v, False, "her"), "leave": leg(k, v, True, "her")}} for k in ks for v in [d.get(k) or {}]]
 
 def save(o, step=None, now=None):
-    """{id?, name?, link? | la+lo?, on?, arrive_on?, leave_on?, arrive_text?, leave_text? ("" = automatic)} → what to tell him"""
+    """{id?, name?, link? | la+lo?, on?, arrive_on?, leave_on?, arrive_text?, leave_text? ("" = automatic), the same with her_ before it: his wife's} → what to tell him"""
     link = find(o["link"], step) if o.get("link") else None   # (Google may take its time: never under the lock)
     with farida_car._lock:
         d = raw(); k = str(o.get("id") or ""); new = not k
@@ -121,10 +138,10 @@ def save(o, step=None, now=None):
         if "on" in o:
             for x in ("off", "noin", "noout"): v.pop(x, None)
             if not o["on"]: v["off"] = 1
-        for go, w in ((False, "arrive"), (True, "leave")):
-            no, t = LEG[go]
+        for who, go, w in ((x, g, p + y) for x, p in (("him", ""), ("her", "her_")) for g, y in ((False, "arrive"), (True, "leave"))):
+            no, t = LEGS[who][go]
             if w + "_on" in o:
-                if v.pop("off", None): v.update(noin=1, noout=1)   # (the one old switch was both)
+                if who == "him" and v.pop("off", None): v.update(noin=1, noout=1)   # (the one old switch was both)
                 v.pop(no, None) if o[w + "_on"] else v.update({no: 1})
             if w + "_text" in o:
                 x = " ".join(re.sub(r"[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>«»\"]", " ", str(o[w + "_text"] or "")).split())[:120]
@@ -164,9 +181,10 @@ def _kept(read=False):
 
 def phone_judges(now=None): return bool(_ph["at"]) and (now or time.time()) - _ph["t"] < FRESH   # her tablet and the car say nothing then
 
+PHONE = {"vc": 0}   # his app's version, as its own place message says (APK 51 on)
 def heard(now=None):
     """for `house farida arrive`: how long ago each phone spoke (no place)"""
-    now = now or time.time(); return ", ".join(f"{w}: " + (f"{(now - _st[w]['t']) / 60:.0f} min ago" if _st[w]["t"] else "never") for w in WHO)
+    now = now or time.time(); return ", ".join(f"{w}: " + (f"{(now - _st[w]['t']) / 60:.0f} min ago" if _st[w]["t"] else "never") for w in WHO) + (f"; his app {PHONE['vc']}" if PHONE["vc"] else "")
 
 def _dist(a, b):
     f1, f2 = math.radians(a[0]), math.radians(b[0]); h = math.sin((f2 - f1) / 2) ** 2 + math.cos(f1) * math.cos(f2) * math.sin(math.radians(b[1] - a[1]) / 2) ** 2
@@ -209,7 +227,7 @@ def coming(o, lan=False, who="him", now=None):
         def ring(k):
             if big and k not in ("home", "work"): return 0   # (the shop on the road home: nobody can tell he will stop there; it is said when he does)
             return min(RING, .6 * g["far"].get(k, 0)) if g["far"].get(k, 0) >= 1500 else 0
-        ok = [k for k, x in d.items() if k not in g["near"] and cr[k] >= STRAIGHT and R.get(k, 250) + 150 < x <= ring(k) and told(k)
+        ok = [k for k, x in d.items() if k not in g["near"] and cr[k] >= STRAIGHT and R.get(k, 250) + 150 < x <= ring(k) and told(k, False, who)
               and not any(j != k and (j in big or k not in big) and cr[j] >= STRAIGHT and abs(y - x) <= RING for j, y in d.items())]   # (another place of his is on the same road, before it or behind it: which one, nobody knows yet; his home and his work before a shop)
         if not ok or any(now - n[0] < 1200 and d.get(k, 9e9) <= n[1] for k, n in g["near"].items()): return ""   # (one at a time: he is still on his way into the first)
         k = max(ok, key=lambda k: (k in big, cr[k])); g["near"][k] = (now, d[k]); said[k] = now; _kept(); return k

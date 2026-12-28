@@ -9960,6 +9960,11 @@ def farida_fix(req, lan=False, who="him"):
     if k: _farida_place_news("near", k, who)
     if wait: t = threading.Timer(wait, farida_fix_settle, (who,)); t.daemon = True; t.start()
     return w
+def farida_fix_her(obj, lan=False):
+    """her phone's fix (the «board-phone» app, POST /board/fix) → is it wanted: his switch in his own app («التحكم الكامل من farida mobile app»); off = nothing is read of it"""
+    on = farida_places.her_on()
+    if on and isinstance(obj, dict) and obj.get("la") is not None: farida_fix({k: obj.get(k) for k in ("la", "lo", "acc", "age")}, bool(lan), "her")
+    return on
 def _farida_place_news(kind, place, who):
     it = farida_car.msg_in({"kind": kind, "place": place, "_src": "phone", "_who": who})[3]
     if it: farida_car_msg_out(it)
@@ -9971,12 +9976,13 @@ def farida_fix_settle(who=None):
         except Exception as e: diag("farida places: a phone's news: " + type(e).__name__)
 
 def farida_places_op(req):
-    """his phone's «أماكني»: {} = the list; {set: {id?, name?, link | la+lo, on?}}; {del: id} (never a point in the answer)"""
+    """his phone's «أماكني»: {} = the list; {set: {id?, name?, link | la+lo, on?}}; {del: id}; {her: {on}} (never a point in the answer)"""
     res = ""
     if isinstance(req.get("set"), dict): res = farida_places.save(req["set"])
     elif req.get("del"): res = farida_places.drop(str(req["del"]))
-    if res: _places_kick.set(); diag(f"farida places: {'one saved' if 'set' in req else 'one taken away'}, {len(farida_places.known())} kept")
-    return {"farida_places": farida_places.listed(), **({"result": res} if res else {})}
+    elif isinstance(req.get("her"), dict) and "on" in req["her"]: res = farida_places.her_set(req["her"]["on"]); diag("farida places: the second phone " + ("on" if req["her"]["on"] else "off")); _places_kick.set()
+    if res and "her" not in req: _places_kick.set(); diag(f"farida places: {'one saved' if 'set' in req else 'one taken away'}, {len(farida_places.known())} kept")
+    return {"farida_places": farida_places.listed(), "farida_her": farida_places.her(), **({"result": res} if res else {})}
 
 def _tv_arrive_get(p, now=None):
     """/arrive/<key>/map.json | pin.jpg for the TV on the home Wi-Fi: only his last arrival, only for 5 minutes"""
@@ -15418,6 +15424,7 @@ def devices(msg, out=None):
             except ValueError as e: ntfy.keep("st", {"id": rid, "kind": "devices", "error": str(e)}); return
         if op == "farida_fix":   # Dec 28: his phone says where he is, by itself (home Wi-Fi / Tailscale only; the point stays in this call: no file, no log, no ntfy)
             if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out": return
+            if str(req.get("vc") or "").isdecimal(): farida_places.PHONE["vc"] = int(str(req["vc"])[:6])
             farida_fix(req, msg.get("_via") == "lan"); return   # (no answer is kept: a list of them would be a trail of where he was)
         if op == "farida_where":   # Dec 26: where the phone is, as a word only (home Wi-Fi / Tailscale; never ntfy: a place)
             if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out":   # (the outside door is plain HTTP: no place over it)

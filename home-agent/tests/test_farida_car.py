@@ -278,7 +278,17 @@ class FaridaCar(unittest.TestCase):
             P.save({"id": "work", "arrive_text": "بابا في المكتب"}); clean(); t[0] += 7200; self._drive(P, "him", 0, 20, t); self.assertEqual(car.arrive()["say"], "بابا في المكتب")   # (his own words: when he is there)
             P.save({"id": "home", "arrive_on": False}); t[0] += 7200; r = self._drive(P, "him", 20, 0, t); self.assertEqual([x[0] for x in r], ["بابا خارج من الشغل"])   # (his switch)
             P._way["him"].update(last=None, trail=[], far={}, near={}); self.assertEqual(P.coming({"la": km(4), "lo": 23.111111, "acc": 900}), ""); self.assertEqual(P.coming({}), "")
-        self.assertNotIn("12.", str(log.mock_calls)); self.assertNotIn("الشغل", str(log.mock_calls)); self.assertNotIn("12.", open(P.KEEP).read().replace(str(int(t[0]))[:3], ""))
+        self.assertNotIn("12.", str(log.mock_calls)); self.assertNotIn("الشغل", str(log.mock_calls)); self.assertNotRegex(open(P.KEEP).read(), r"(?<!\d)(12|23)\.\d")   # (no point; a time may end in 12)
+
+    def test_he_controls_hers_from_his_app(self):   # «التحكم الكامل من farida mobile app»
+        P = self._pl(); op = agent.farida_places_op; g = lambda: next(x for x in op({})["farida_places"] if x["id"] == "work"); self.addCleanup(lambda: P.her_set(True)); n = lambda k: car.TOLD.clear() or car.msg_in({"kind": k, "place": "work", "_who": "her"})
+        self.assertEqual(op({})["farida_her"], {"on": True, "ago": None}); self.assertEqual(g()["her"]["arrive"], {"on": True, "text": "", "auto": "ماما داخلة على الشغل"})
+        op({"set": {"id": "work", "her_leave_on": False, "her_arrive_text": "ماما في المكتب"}}); x = g(); self.assertEqual((x["her"]["leave"]["on"], x["leave"]["on"], x["her"]["arrive"]["text"], x["arrive"]["text"]), (False, True, "ماما في المكتب", ""))
+        self.assertTrue(n("leave")[1]["off"]); self.assertEqual(n("arrive")[2], "ماما في المكتب"); self.assertEqual(n("near")[2], "ماما داخلة على الشغل")
+        with mock.patch.object(agent, "farida_fix") as f:
+            self.assertTrue(agent.farida_fix_her({"la": 12.1, "lo": 23.1, "acc": 9, "age": 1, "who": "him"}, True)); self.assertEqual(f.call_args[0], ({"la": 12.1, "lo": 23.1, "acc": 9, "age": 1}, True, "her"))
+            f.reset_mock(); self.assertTrue(agent.farida_fix_her({})); r = op({"her": {"on": False}}); self.assertFalse(r["farida_her"]["on"]); self.assertTrue(r["result"]); self.assertFalse(agent.farida_fix_her({"la": 12.1, "lo": 23.1})); f.assert_not_called()
+        self.assertTrue(n("arrive")[1]["off"]); self.assertFalse(any("ماما" in x for x in P.lines())); self.assertTrue(P.told("work")); op({"her": {"on": True}}); self.assertEqual(n("arrive")[2], "ماما في المكتب")
 
     def test_her_card_has_not_his_picture(self):
         self._pl(); calls = []; tv = lambda *a, **k: calls.append(a) or ("32" if a[0] == "appver" else "arrive shown"); order = []
