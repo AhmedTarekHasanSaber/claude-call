@@ -1,5 +1,5 @@
 """«فريدة» in his car (Dec 26): a second device with its own key and role; what it may ask, and that nothing of the tablet's moves by it."""
-import json, os, sys, threading, time, unittest, urllib.error, urllib.request
+import json, os, sys, tempfile, threading, time, unittest, urllib.error, urllib.request
 from unittest import mock
 sys.path.insert(0, os.path.dirname(__file__))
 import test_farida2 as f2  # noqa: E402
@@ -201,6 +201,35 @@ class FaridaCar(unittest.TestCase):
             self.assertEqual(post({"kind": "arrive", "place": "work"}, THIRD)[0], 403)
             P.save({"id": "home", "on": False}); self.assertTrue(post({"kind": "arrive", "place": "home"})[1]["off"]); time.sleep(.1); self.assertEqual(len(said), 2)
         self.assertNotIn("12.2", str(log.mock_calls)); self.assertNotIn("الشغل", str(log.mock_calls))
+
+    def test_each_way_has_its_switch_and_words(self):
+        P = self._pl(); g = lambda k="work": next(x for x in agent.farida_places_op({})["farida_places"] if x["id"] == k); st = lambda **o: agent.farida_places_op({"set": {"id": "work", **o}})
+        x = g(); self.assertEqual((x["arrive"], x["leave"]), ({"on": True, "text": "", "auto": "بابا وصل الشغل"}, {"on": True, "text": "", "auto": "بابا مشي من الشغل"}))
+        st(leave_on=False); x = g(); self.assertEqual((x["arrive"]["on"], x["leave"]["on"], x["on"]), (True, False, True)); self.assertNotIn("بابا مشي من الشغل", P.lines()); self.assertIn("بابا وصل الشغل", P.lines())
+        st(arrive_text=" بابا في\nالمكتب «دلوقتي» "); x = g(); self.assertEqual((x["in"], x["arrive"]["text"], x["arrive"]["auto"]), ("بابا في المكتب دلوقتي", "بابا في المكتب دلوقتي", "بابا وصل الشغل")); self.assertIn("بابا في المكتب دلوقتي", P.lines())
+        self.assertEqual(car.msg_in({"kind": "arrive", "place": "work"})[2], "بابا في المكتب دلوقتي"); self.assertTrue(car.msg_in({"kind": "leave", "place": "work"})[1]["off"])
+        st(arrive_text=""); self.assertEqual(g()["in"], "بابا وصل الشغل"); st(on=False); x = g(); self.assertEqual((x["arrive"]["on"], x["leave"]["on"], x["on"]), (False, False, False))
+        st(leave_on=True); x = g(); self.assertEqual((x["arrive"]["on"], x["leave"]["on"]), (False, True)); st(on=True); x = g(); self.assertEqual((x["arrive"]["on"], x["leave"]["on"]), (True, True))
+
+    def test_the_phone_back_after_a_silence_says_nothing_twice(self):
+        P = self._pl(); car.TOLD.clear(); self.addCleanup(lambda: P._ph.update(at="", cand="", t=0.0, was=0.0)); now = time.time(); n = lambda k, p, t, **o: car.msg_in({"kind": k, "place": p, **o}, t)[1]
+        P._ph.update(at="work", cand="", t=now); self.assertTrue(n("arrive", "other", now, lat=1, lon=2, name="x").get("id"))   # (the car's stop at a place that isn't his: only the car knows)
+        self.assertTrue(n("arrive", "home", now + 3000).get("id")); P._ph.update(was=now); self.assertTrue(n("arrive", "home", now + 6000, _src="phone")["again"])   # (the car said it while the phone was dead)
+        P._ph.update(was=now + 6500); self.assertTrue(n("arrive", "home", now + 6600, _src="phone").get("id"))   # a short errand: home again is news again
+
+    def test_his_phone_is_the_judge(self):
+        P = self._pl(); car.TOLD.clear(); P._ph.update(at="", cand="", t=0.0, was=0.0); old = P.KEEP; P.KEEP = os.path.join(tempfile.mkdtemp(), "at.json"); self.addCleanup(setattr, P, "KEEP", old); self.addCleanup(lambda: P._ph.update(at="", cand="", t=0.0)); W, H, F = (12.222222, 23.222222), (12.111111, 23.111111), (12.5, 23.5); t = time.time()
+        f = lambda p, dt, acc=20, lan=False, **k: P.fix({"la": p[0], "lo": p[1], "acc": acc, **k}, lan, t + dt)
+        self.assertFalse(P.phone_judges(t)); self.assertEqual(f(H, 0), ("home", 0)); self.assertIsNone(P.settle(t + 900)); self.assertTrue(P.phone_judges(t + 60)); self.assertFalse(P.phone_judges(t + 3600))
+        self.assertTrue(car.msg_in({"kind": "arrive", "place": "work"}, t + 60)[1]["phone"]); self.assertEqual(car.TOLD, {})   # the tablet, left somewhere else
+        self.assertEqual(f(F, 100)[0], "out"); self.assertEqual(f(H, 200), ("home", 0)); self.assertIsNone(P.settle(t + 900))   # one wild fix
+        self.assertEqual(f(F, 1000), ("out", P.HOLD_OUT)); self.assertIsNone(P.settle(t + 1300)); self.assertEqual(f(F, 1240), ("out", 1)); P._kept(); P._ph.update(at="", cand=""); P._kept(True); self.assertEqual(P.settle(t + 1241), ("leave", "home")); self.assertIsNone(P.settle(t + 2000))
+        self.assertEqual(f(W, 2000)[0], "work"); self.assertEqual(f(F, 2120), ("out", 0)); self.assertIsNone(P.settle(t + 2900))   # passing by
+        self.assertEqual(f(W, 3000, 700), ("", 0)); self.assertEqual(f(W, 3000)[0], "work"); self.assertEqual(P.settle(t + 3000 + P.HOLD), ("arrive", "work"))   # (a coarse fix alone says nothing)
+        self.assertEqual(f((12.2245, 23.222222), 4000), ("work", 0)); self.assertEqual(f(F, 5000, lan=True), ("home", P.HOLD_LAN)); self.assertEqual(P.settle(t + 5000 + P.HOLD_LAN), ("arrive", "home"))   # past its edge is still there; the house's own Wi-Fi is home
+        for bad in ({}, {"la": "x", "lo": 1}, {"la": float("nan"), "lo": 1}, {"la": 12.1, "lo": 23.1, "acc": 5000}, {"la": 12.1, "lo": 23.1, "age": 900}): self.assertEqual(P.fix(bad, False, t), ("", 0))
+        said = []; old = agent.farida_car_msg_out; agent.farida_car_msg_out = said.append; self.addCleanup(setattr, agent, "farida_car_msg_out", old)
+        P._ph.update(at="work", cand="out", since=time.time() - 999, need=1); agent.farida_fix_settle(); self.assertEqual([x["say"] for x in said], ["بابا مشي من الشغل"]); agent.farida_fix_settle(); self.assertEqual(len(said), 1)
 
     def test_the_places_of_his_phone(self):   # «وعايز السيتنج بتاع الاماكن ديت موجوده عندي على فريده موبايل»
         P = self._pl(); r = agent.farida_places_op({}); self.assertEqual([(x["id"], x["have"], x["on"]) for x in r["farida_places"]], [("home", True, True), ("work", True, True), ("shop", False, True)])

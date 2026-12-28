@@ -3027,6 +3027,28 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       `CamsActivity`: the grid's tiles have no sound at all, one takes a hardware decoder and the others the processor, 700 ms of buffer + the NAS's `wait`, a tile that hangs is tried again after 7 s. A tap
       enlarges the picture that is there and `Big` (its better stream, its sound at the NAS's `vol`) comes over it when it has one; the grid goes on beside the screen, so the way back is at once. A long
       press + drag: two cameras change places, kept by the house (`camorder`: the TV and his phone follow). lastResult `q`: each one's ms to its picture. Test: `camkey_test.js`.
+    BUILD 149, WHAT HE SAYS IS WRONG REALLY ARRIVES; HIS TALKS READ EVERY HOUR; «إيه الجديد» (Dec 28). He said: «ساعات كتير بتعمل حاجات غلط ببلغها ان هي دي غلط وابعتيها عشان تتصلح، ما بتبعتهاش. فانا عايز حد
+      يراقب الحوار بتاعي معاها كل يوم، بانترفال مثلا كل ساعة، بحيث يتأكد ان الحوار اللي انا بقوله وصل ومظبوط … بتصورني من غير ما اطلب، بتتكلم من غير ما اطلب، بتتدخل في الحديث وانا بكلم حد، وبنادي عليها ما بتردش»;
+      and «لمّا أسألها إيه الجديد، تبعت لي إيه آخر حاجات اتعلمتها … الpop up window دي بتطلع وتختفي ما بالحقش أشوفها … وممكن حتى تقولها لي بالصوت».
+      · Reports: report.js (`kind`: photo | butt | fix, beside sure.js's cut / late / deaf / odd / say) → POST farida/report → farida_review.py keeps it (600, 30 days). «وصل بلاغك ✓» only when the house answered that it is kept; else it
+        waits on the tablet and goes by itself. «سجل البيت» in his app has a line for each. Before, she said «سجّلتها» and only a mark in the talk's line was made, which nobody read.
+      · Every hour with a talk in it (farida_review.hour): plain rules + one reading by Gemini with the names taken out; a complaint found in a talk (or in a call from his phone) that was not reported becomes one. `house farida review [n]`,
+        `review now`. The nightly growth begins with it. The log has counts only.
+      · The causes: the house's last piece of news came back every 3 s (talk.js poll: `since` was rounded and «as late as» counted as new): said up to 14 times, and the talk never closed, so she was still there to answer what people said to
+        each other. Once now, the same words once in ten minutes, and news doesn't keep a talk open. A photo: only a clear ask (`photo`), never on a complaint, never «صورتها» of the television (`photoTool`); ONE hand at the eye must stay 1.6 s;
+        the 3-2-1 stops by a touch, the ✕, «لا / بلاش»; a stopped one = the hand counts for nothing for ten minutes. «محدش كلمك», «أنا بكلم حد» = she closes without a word. «يا ماما هات …» isn't hers.
+        On the phone with her (devices op `farida_call` {on} every 20 s from his app, the home Wi-Fi): her name is the phone's; said twice within 20 s, the tablet answers.
+      · «إيه الجديد؟»: the card of the running version alone, till he closes it (an hour at most), and she says every line. The gift by itself stays 60 s.
+      · Huawei's window «Smart recovery … a serious error caused by فريدة … UNINSTALL» (he said «المسج دي بتطلع كتير … مش عايزها تطلع تاني»; NEVER press UNINSTALL): EMUI shows it about home apps that aren't its own. AutoTap.recover closes it by
+        its CANCEL within a second or so and tells the house (`house farida logs`, «smart recovery:») whose window it is, how old each of her processes is and her own crashes: the cause is read there, then removed. Test: keep_test.js.
+      · The internet's ring (bottom left): out of the next whole giga: 900 MB of 1, 1.2 GB of 2 (he said «الدايرة بتاعته على طول مقفولة … يبقى سكيل لأقرب رقم»); amber still = more than her usual day. rings.js `ofGiga`, rings_test.js.
+      · Her build number sits beside the two rings, and is a button for one thing: look for an update, however long it is pressed. THE HIDDEN KILL SWITCH ON IT (build 23) IS GONE («مش عايز لو دوست عليه هولد يعمل شت داون»):
+        the OFF button is the one at the top left. Test: quit_ui.js.
+      · His places, each way by itself (he said Dec 28: «كل مكان عنده 3 اختيارات: أبلّغ عند الوصول، أبلّغ عند المغادرة، ولينك جوجل … automatic أو أكتب أنا custom»; «أصدق حاجة الموبايل، ولو مش available يبقى الباقيين»):
+        farida_places.py keeps for each place arrive / leave = {on, text ("" = automatic), auto}; his words are said in her voice. Where he is: his phone tells the house (op `farida_fix`, home Wi-Fi or Tailscale only;
+        the point is used and dropped: RAM keeps the word of the place alone). While the phone was heard in the last 20 minutes it alone decides (a tablet left at work isn't him); else the tablet, then the car. Once for all three.
+        Tests: test_farida_car.py `test_each_way_has_its_switch_and_words`, `test_his_phone_is_the_judge`.
+      Tests: report_ui.js, report_test.js, engine_test «build 149», test_farida_review.py.
     BUILD 148, ONE ✕ AND HER EYES ON EVERYTHING; SHE HEARS HER NAME (Dec 28). He said: «أي حاجة تفتح فوق الscreen بتاعتها زي الكاميرات كده يكون في زرار فوق على اليمين خالص X عشان أعرف أطلع منها … ودايمًا لمّا
       تفتح لي أي حاجة لازم عينيها تفضل موجودة في جزء من الشاشة فوق، يمين، شمال … هو مجرد إحساس أنا عارف، بس أنا عايزها تبقى كده»; and «فريده مبقاش تسمعني كويس / بنادي عليها كتير و مش بتسمع او بتطلع علامه الودان».
       · THE RULE: whatever opens over her face has the same ✕ at the very top right (one touch, closes only what is on top, lands where it was opened from), and her eyes are always on the glass, never covered.

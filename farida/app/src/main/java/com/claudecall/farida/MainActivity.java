@@ -496,7 +496,7 @@ public class MainActivity extends Activity {
             "farida/board.json" };   // build 96: the stars board (board.js); 95 asked for it without her key, so the house refused it and her board stayed empty
     static final String[] POSTS = { "farida/cmd", "farida/devices", "farida/people", "farida/hear", "farida/talk", "farida/mind", "farida/pic",
             "farida/think", "farida/name", "farida/heard", "farida/selftest", "farida/voice",   // build 98: whose voice is it
-            "farida/star", "farida/carmsg" };   // build 100: a star won in the reading game (the house decides)
+            "farida/star", "farida/carmsg", "farida/report" };   // build 100: a star won in the reading game (the house decides)
     static boolean mine(String path) { for (String m : MINE) if (path.startsWith(m)) return true; return false; }
     static boolean postable(String path) { for (String m : POSTS) if (m.equals(path)) return true; return false; }
 
@@ -585,12 +585,14 @@ public class MainActivity extends Activity {
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
-    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
+    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); covered = !f && up; if (f) immersive(); else if (up) AutoTap.covered(); }
+    /** her face is up and a window that isn't hers has the focus over it (build 149: AutoTap looks whether it's Huawei's warning) */
+    static volatile boolean covered;
     /** build 72: the screen is on and something that isn't hers covers her: he is in another app (Keep never jumps over it) */
     private boolean pageLater;
     @Override protected void onStart() { super.onStart(); up = true; }
     @Override protected void onStop() {
-        super.onStop();
+        super.onStop(); covered = false;
         if (one == null || one.get() == this) up = false;
         if (isFinishing() || isChangingConfigurations() || one == null || one.get() != this || screenOff || !interactive(this)) return;
         if (CamsActivity.live == null && !ClipActivity.busy()) { BlackBox.front(false); Away.gone(this); }

@@ -153,6 +153,23 @@ final class BlackBox {
         return x.replaceAll("\"[^\"]*\"", "\"..\"").replaceAll("https?://\\S+", "<url>").replaceAll("java\\.lang\\.|android\\.[a-z.]*\\.(?=[A-Z])", "");
     }
 
+    /** Huawei's warning came up about her (AutoTap.recover): how old each of her processes is (the youngest one fell), when the tablet itself started, and her own crashes; numbers and names of parts only */
+    static void blamed() {
+        final Context c = app; if (c == null) return;
+        Thread t = new Thread(() -> {
+            StringBuilder b = new StringBuilder("smart recovery: the tablet up " + SystemClock.elapsedRealtime() / 60_000 + " min, start " + Quit.bootN(c) + "; hers:");
+            try {
+                android.app.ActivityManager am = (android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+                for (android.app.ActivityManager.RunningAppProcessInfo p : am.getRunningAppProcesses()) {
+                    if (p.uid != android.os.Process.myUid()) continue; int k = p.processName.indexOf(':');
+                    b.append(' ').append(k < 0 ? "main" : p.processName.substring(k + 1)).append(' ').append((System.currentTimeMillis() - new File("/proc/" + p.pid).lastModified()) / 60_000).append('m');
+                }
+            } catch (Throwable x) { b.append(" ? ").append(x.getClass().getSimpleName()); }
+            Diag.add(b.toString());
+            try { crashes(0); } catch (Throwable x) { Diag.add("black box: crash log: " + x); }
+        }, "blamed"); t.setDaemon(true); t.start();
+    }
+
     /** her own lines in Android's crash log (an app may read its own): what broke first, then where; the newest three */
     private static void crashes(long since) throws Exception {
         Process p = new ProcessBuilder("logcat", "-d", "-v", "threadtime", "-b", "crash", "-t", "900").redirectErrorStream(true).start();

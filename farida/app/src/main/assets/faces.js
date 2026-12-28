@@ -1097,11 +1097,13 @@
       if (x.palms && x.palms.length) H.palmAt = Date.now();   // build 13: a hand up: look quickly, it may be waving
       try { window.Wave && Wave.push(Date.now(), x.palms || []); } catch (e) {}
       try { window.Gaze && Gaze.palms(x.palms || [], Date.now()); } catch (e) {}   // cycle 31: her eyes follow his hand
-      if (!H.camHolder) H.camHolder = HC.Holder();   // build 23: the «camera» gesture held → her photo with the flash
+      if (!H.camHolder) { H.camHolder = HC.Holder(); H.camOne = HC.Holder({ need: 6, of: 8, span: 1600 }); }   // build 23: the «camera» gesture held → her photo with the flash
       if (x.cam) { H.camWhy = x.cam.why; H.camN = (H.camN || 0) + 1; if (x.cam.ok) H.camOk = (H.camOk || 0) + 1; }
-      if (H.camHolder.push(Date.now(), x.cam || { ok: false }) && window.Photo && !Photo.busy && now - (H.camAt || 0) > 20000 && !window.FaridaAsleep) {
-        H.camAt = Date.now(); H.cams = (H.cams || 0) + 1; log("camera gesture: held, a photo");
-        Photo.take(3).then((r) => { try { const el = document.getElementById("note"); if (el && r) { el.textContent = r.ok ? "اتصوّرت ✓" : r.say; el.classList.add("on"); setTimeout(() => { el.textContent = ""; el.classList.remove("on"); }, 4000); } } catch (e) {} });
+      // build 149 (Dec 28 «بتصورني من غير ما اطلب»): two hands making a frame = a moment; one hand at the eye (a phone held, a hand on a cheek look like it) = 1.6 s without moving; one he stopped = not again for 10 min
+      const cam = x.cam || { ok: false }, two = H.camHolder.push(Date.now(), cam.ok && !/2/.test(cam.why) ? { ok: false } : cam), one = H.camOne.push(Date.now(), cam);
+      if ((two || one) && window.Photo && !Photo.busy && now - (H.camAt || 0) > 60000 && now > (H.camNo || 0) && !window.FaridaAsleep) {
+        try { Talk.tl("photo-hand"); } catch (e) {} H.camOne.reset(); H.camAt = Date.now(); H.cams = (H.cams || 0) + 1; log("camera gesture: held, a photo");
+        Photo.take(3).then((r) => { if (r && r.off) H.camNo = Date.now() + 600000; try { const el = document.getElementById("note"); if (el && r) { el.textContent = r.ok ? "اتصوّرت ✓" : r.say; el.classList.add("on"); setTimeout(() => { el.textContent = ""; el.classList.remove("on"); }, 4000); } } catch (e) {} });
       }
       // night 1: a thumbs-up («تمام») held a moment: her eyes say «تمام» back (looks only; in an open talk, a word)
       if (!H.thumbHolder) H.thumbHolder = HC.Holder({ need: 3, of: 5, span: 500 });

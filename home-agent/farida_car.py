@@ -204,9 +204,12 @@ def msg_in(obj, now=None):
         except (TypeError, ValueError): return 400, {"error": "lat, lon"}, "", None
         if not (-90 <= lat <= 90 and -180 <= lon <= 180): return 400, {"error": "lat, lon"}, "", None
         name = _clean(obj.get("name"), 60) if place == "other" else farida_places.name(place)
-        if place != "other" and not farida_places.told(place): return 200, {"ok": True, "off": True}, "", None
+        phone = obj.get("_src") == "phone"
+        if place != "other" and not phone and farida_places.phone_judges(now): return 200, {"ok": True, "phone": True}, "", None   # Dec 28 «أصدق حاجة الموبايل»: a tablet left at work isn't him
+        if place != "other" and not farida_places.told(place, go): return 200, {"ok": True, "off": True}, "", None
         with _lock:   # (the car and the tablet travel together: whoever says it second says nothing)
-            if place != "other" and now - TOLD.get((place, go), 0) < TWICE: return 200, {"ok": True, "again": True}, "", None
+            last = TOLD.get((place, go), 0)   # (the phone's own: again only when somebody said it while the phone was silent)
+            if place != "other" and (last > farida_places._ph["was"] if phone and last else now - last < TWICE): return 200, {"ok": True, "again": True}, "", None
             if place != "other": TOLD[(place, go)] = now   # each word of each place by itself: the tablet in his bag may say «left work» after the car said «at the shop»
         say = farida_places.say(place, go) if place != "other" else ("بابا في " + name) if name else "بابا وقف في مكان"
         it.update(kind="arrive", lat=round(lat, 5), lon=round(lon, 5), place=place, name=name if place == "other" else "")

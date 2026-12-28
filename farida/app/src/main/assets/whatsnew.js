@@ -365,6 +365,14 @@
     136: [
       "في العربية: قولّي «أنا مروّح» أو «رايح الشغل» أو «رايح أجيب طلبات البيت» وأنا أفتح الخريطة على المكان بالظبط"
     ],
+    149: [
+      "اسألني «إيه الجديد؟»: الكارت يفضل قدامك لحد ما تقفله، وأقولهم لك بصوتي",
+      "لو غلطت قولّي: البلاغ بيوصل البيت على طول، ومكتوب قدامك «وصل بلاغك»",
+      "مابقتش أصوّر حد من غير ما يطلب، ولو العدّ بدأ دوسة توقفه",
+      "خبر البيت بقوله مرة واحدة بس، ومابفضلش صاحية بعده أدخل في كلامكم",
+      "دايرة النت بتتملي من أقرب جيجا: 900 ميجا من جيجا، ولو عدّت تبقى من 2، ورقم نسختي بقى جنبها",
+      "لو قلت لي «محدش كلمك» أسكت على طول، ورسالة هواوي «Smart recovery» بقفلها بنفسي"
+    ],
     148: [
       "بقيت أسمع اسمي أحسن بكتير، والودن تطلع أول ما تناديني",
       "أي حاجة تفتح على شاشتي ليها ✕ فوق على اليمين: دوسة وترجع لوشي",
@@ -668,7 +676,7 @@
     } catch (x) { /* never from here */ }
   }
 
-  var MAX_LINES = 6, CARD_MS = 25000, HINT_MS = 12 * 3600000, HERE_MS = 30000;
+  var MAX_LINES = 6, CARD_MS = 60000, ASKED_MS = 600000, HINT_MS = 12 * 3600000, HERE_MS = 30000;
   var SEEN_KEY = "newsSeen", PEND_KEY = "newsPending";
   var AR = "٠١٢٣٤٥٦٧٨٩";
   // Phosphor Icons (MIT, (c) 2023 Phosphor Icons), fill weight, viewBox 0 0 256 256
@@ -1033,9 +1041,8 @@
   var el = null, listEl = null, verEl = null, cardFor = null, cardTimers = [];
   function fill() {
     var d = doc(), data = cardFor, i;
-    if (!data) {   // by voice: this version's news (and the one before it, when there's room)
-      var v = current() || known()[0] || 0, prev = known().filter(function (x) { return x < v; })[0];
-      data = { to: v, lines: linesOf(prev ? [v, prev] : [v]) };
+    if (!data) {   // by voice: this version's news (build 149, he said «في آخر نسخة»: only its own)
+      var v = latest(); data = { to: v, lines: linesOf([v]) };
     }
     verEl.textContent = data.to ? "نسخة " + dg(data.to) : "";
     while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
@@ -1158,15 +1165,32 @@
   }
 
   // ---------------------------------------------------------------- her tool
+  /** the newest version with something to tell, up to the one that runs */
+  function latest() { var v = current(); return (v && WHATS_NEW[v] ? v : known().filter(function (x) { return !v || x < v; })[0]) || v || 0; }
+  /** his words ask for it: «إيه الجديد؟», «إيه آخر حاجات اتعلمتيها؟» (not the world's news, not «الجديد في وشك»: moves-say.js) */
+  var NEWS_Q = / (?:ايه|اي|وايه) (?:هو )?(?:ال)?جديد(?: (?:فيكي|عندك|معاكي|بتاعك|النهارده|يا فريده|بقي|كده|في (?:اخر )?(?:ال)?(?:نسخه|تحديث|نسختك)(?: \S+)?|في النسخه (?:دي|الجديده|الاخيره)))* $| (?:اخر|احدث) (?:ال)?(?:حاجه|حاجات|حجات|تحديثات|تحديث) (?:\S+ )?(?:اتعلمتي\S*|اتعلمتيها|نزلت|فيكي|عندك|بتاعك) | ايه (?:اللي )?(?:اتعلمتيه|اتغير|اتضاف|اتحدث|الجديد) (?:فيكي )?في (?:اخر )?(?:ال)?(?:نسخه|تحديث) | اتعلمتي ايه (?:جديد )?في (?:اخر )?(?:ال)?(?:نسخه|تحديث) | (?:قوليلي|وريني|عرفيني) (?:ايه )?(?:اخر )?(?:ال)?(?:تحديثات|تحديثاتك|جديد بتاعك) /;
+  function asked(text) {
+    var L = W.FaridaLooks, plain = L && L["flat"], t = plain ? plain(text) : " " + str(text) + " "; if (t.trim().split(" ").length > 12 || / (?:الاخبار|اخبار|العالم|الدنيا|البلد|الماتش|وشك|عينيكي|الشغل|عنده|عندها|معاه|معاها) /.test(t)) return false;
+    return NEWS_Q.test(t);
+  }
+  /** the card because he asked: this version's lines, and it stays till he closes it (the ✕, a touch) */
+  var asking = false;   // it is on its way up
+  function show() {
+    var v = latest(); if (!v || !el || (doc() && doc().body && doc().body.classList.contains("meet")) || (W.FaridaGames && W.FaridaGames.busy) || (P.silent && P.night && P.silent() && P.night())) return false;
+    cardFor = { to: v, lines: linesOf([v]) }; clearTimeout(show.t);
+    var U = W.FaridaUI; if (!U || !U.show) return P.showScreen("whatsnew", { hold: ASKED_MS }) !== false;
+    show.t = setTimeout(function () { if (P.shown() === "whatsnew") P.hideScreen(); }, 3600000);   // (an hour at most, if everybody left)
+    U.show("whatsnew", { keep: true }); asking = true; setTimeout(function () { asking = false; }, 1500); return true;
+  }
   function toolText() {
-    var v = current() || known()[0] || 0, prev = known().filter(function (x) { return x < v; })[0], a = linesOf([v]), b = prev ? linesOf([prev]) : [], i, t;
+    var v = latest(), prev = known().filter(function (x) { return x < v; })[0], a = linesOf([v]), b = prev ? linesOf([prev]) : [], i, t;
     t = "نسختي دلوقتي " + dg(v) + ". الجديد فيها:";
     for (i = 0; i < a.length; i++) t += " " + dg(i + 1) + ") " + a[i] + (i < a.length - 1 ? "؛" : ".");
     if (b.length) {
-      t += " وقبلها في نسخة " + dg(prev) + ":";
-      for (i = 0; i < b.length; i++) t += " " + b[i] + (i < b.length - 1 ? "؛" : ".");
+      t += " (ولو سأل عن اللي قبلها بس، نسخة " + dg(prev) + ":";
+      for (i = 0; i < b.length; i++) t += " " + b[i] + (i < b.length - 1 ? "؛" : ".)");
     }
-    return t + " (قوليله أهمهم بفرحة في جملة أو اتنين بكلامك إنتي؛ ولو عايز يشوفهم: show_screen بـ whatsnew.)";
+    return t + " (" + (P.shown && P.shown() === "whatsnew" || asking ? "الكارت بتاعهم ظاهر قدامه على شاشتك وهيفضل. " : "") + "قوليله دلوقتي بصوتك كل الجديد اللي في نسخة " + dg(v) + "، واحدة ورا التانية، كل واحدة في جملة قصيرة بفرحة وبكلامك إنتي، وماتسيبيش ولا واحدة: هنا الرد مسموح يطوّل.)";
   }
   function onTool() {
     var v = current() || known()[0] || 0, p = pending();
@@ -1174,6 +1198,7 @@
     if (p) setPending(null);   // he asked and hears it now: no gift after that
     try { P.dropLater("whatsnew"); } catch (e) { /* fine */ }
     note("whats_new asked");
+    if (!(P.shown && P.shown() === "whatsnew")) { try { show(); } catch (e) { report(e, "whatsnew show"); } }
     return { result: toolText() };
   }
 
@@ -1191,6 +1216,8 @@
     line: sayLine,
     heard: heard,
     toolText: toolText,
+    asked: asked,
+    show: function () { var p = pending(), v = current(); if (v) setSeen(v); if (p) setPending(null); try { P.dropLater("whatsnew"); } catch (e) { /* fine */ } return show(); },   // he hears it now: no gift after that
     blocked: blocked,
     busy: function () { return !!run || (P && typeof P.shown === "function" && P.shown() === "whatsnew"); },
     consider: function (why) { consider(why || "call"); },
@@ -1221,7 +1248,7 @@
     P.tool({
       name: "whats_new",
       description: "«إيه الجديد؟» / «اتعلمتي إيه جديد؟» / «إيه اللي اتغير فيكي؟»: الحاجات الجديدة اللي اتعلمتيها في آخر تحديث ليكي (واللي قبله). " +
-        "قوليله أهمهم بفرحة في جملة أو اتنين بكلامك إنتي، من غير ما تقري الليستة كلها. ولو عايز يشوفهم نادي show_screen بـ whatsnew.",
+        "بتفتح كارت بيهم على شاشتك، وإنتي بتقوليهم كلهم بصوتك، واحدة واحدة.",
       parameters: { type: "OBJECT", properties: {} }
     }, onTool);
     P.ui(function () { try { build(); } catch (e) { report(e, "whatsnew build"); } });

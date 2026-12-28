@@ -37,6 +37,7 @@
   function countdown() {
     const cd = overlay("countdown");
     if (!cd.querySelector("svg")) cd.innerHTML = '<svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="arc" cx="50" cy="50" r="44"/></svg><b></b>';
+    if (!cd.onclick) { cd.onclick = (e) => { e.stopPropagation(); P.cancel("touch"); }; cd.setAttribute("data-nodbl", "1"); }
     return cd;
   }
   /** Dec 22 (he said «لما تاخد صوره المفروض تطلع الصوره ف frame لمده ٣ ثواني»): the photo she just took, in a white
@@ -68,13 +69,16 @@
       const n = Math.max(1, Math.min(5, +sec || 3));
       const bigP = big().catch(() => false);
       cd.className = "on";
+      P.counting = true; P.off = "";
       for (let i = n; i >= 1; i--) {
         num.textContent = AR[i]; num.className = ""; void num.offsetWidth; num.className = "pop";
         cd.classList.remove("tick"); void cd.offsetWidth; cd.classList.add("tick");
         try { Face.set(i === 1 ? "focused" : "curious", 900); Face.blink(); Face.chirp && Face.chirp([[700, 700, .07]], .07); } catch (e) {}
-        await wait(1000);
+        for (let j = 0; j < 10 && !P.off; j++) await wait(100);
+        if (P.off) break;
       }
-      cd.className = "";
+      P.counting = false; cd.className = "";
+      if (P.off) { P.stopped = (P.stopped || 0) + 1; bigP.then((b) => { const { tr } = track(); if (b && tr) tr.applyConstraints({ width: 640, height: 480, frameRate: 15 }).catch(() => {}); }); return { ok: false, off: true, say: "اتلغت، مفيش صورة اتاخدت" }; }   // build 149
       const wasBig = await bigP;
       fl.className = "full";   // the whole screen white, full brightness: his face lit
       try { NAT && NAT.brightness && NAT.brightness(1); } catch (e) {}   // (the screen is always at 100 %: said again)
@@ -95,8 +99,10 @@
       cd.className = ""; fl.className = "";
       P.fails++; P.lastErr = "camera";
       return { ok: false, say: "الكاميرا مش شغالة دلوقتي" };
-    } finally { P.busy = false; }
+    } finally { P.busy = false; P.counting = false; }
   }
+  /** build 149 (he said «بتصورني من غير ما اطلب»): the count can be stopped: the ✕ (door.js), a touch on it, «لا / بلاش» */
+  P.cancel = (why) => { if (!P.counting || P.off) return false; P.off = why || "touch"; return true; };
   /** heartbeat `ph`: flashes . saved . failed . shown . the last failure (no pictures, no names) */
   P.hb = () => [P.flashes, P.saved, P.fails, P.shown || 0, P.lastErr || "-"].join(".");
 })();

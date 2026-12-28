@@ -286,6 +286,7 @@ async function askedHer(page) {
   for (let i = 0; i < 15 && await page.evaluate(() => !!Talk.S.turn || Talk.state !== 'open'); i++) await silenceFor(page, 200);   // (on a busy machine what is left of his word comes after her name was heard, as one more turn of his)
   const others = () => nas.posts.filter((x) => !/^farida\/(talk|mind|hear)$/.test(x.path)).length;
   const posts0 = others();
+  await page.evaluate(() => { if (Talk.S.cur) Talk.S.cur.words = 'خدي صورة لينا'; });   // (build 149: her tool takes a photo only when his words asked for one)
   await page.evaluate(() => (Talk.S.live ? Talk.S.live.ws : window.__ws.talk()).recv({ toolCall: { functionCalls: [{ id: 'p1', name: 'take_photo', args: {} }] } }));
   await page.evaluate(() => { window.__fl = []; new MutationObserver(() => { const f = document.getElementById('flash'); if (f) window.__fl.push(f.className); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
     const g = HTMLCanvasElement.prototype.toDataURL; HTMLCanvasElement.prototype.toDataURL = function () { window.__fl.push('grab:' + ((document.getElementById('flash') || {}).className || '')); return g.apply(this, arguments); }; });
@@ -308,7 +309,7 @@ async function askedHer(page) {
   check(/^1\.1\.0\.1\.-$/.test(await page.evaluate(() => Photo.hb())), 'heartbeat ph: ' + await page.evaluate(() => Photo.hb()));
   // Dec 22 (he said «مش بتاخد صور مع انها بتقول انها انحفظت»): his «صوريني» takes the photo even if her model never calls the tool
   await page.evaluate(() => { Talk.S.photoAt = 0; (Talk.S.live ? Talk.S.live.ws : window.__ws.talk()).recv({ serverContent: { inputTranscription: { text: 'ممكن تصوريني' } } }); });
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(1300);   // (build 149: 0.7 s for a «لا» after it)
   check(await page.evaluate(() => Photo.busy && document.getElementById('countdown').classList.contains('on')), 'his words alone start the photo');
   await page.evaluate(() => (Talk.S.live ? Talk.S.live.ws : window.__ws.talk()).recv({ toolCall: { functionCalls: [{ id: 'p2', name: 'take_photo', args: {} }] } }));
   await page.waitForTimeout(5200);

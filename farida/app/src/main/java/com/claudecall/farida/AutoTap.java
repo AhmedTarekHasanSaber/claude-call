@@ -36,6 +36,7 @@ import java.util.regex.Pattern;
  *    never «إلغاء», never anything else.
  * The NAS turns it on over adb with the rest of her set-up (settings secure enabled_accessibility_services, and
  * WRITE_SECURE_SETTINGS so she turns it back on herself if the tablet ever drops it, e.g. after a force-stop: keepOn).
+ * One more thing since build 149: Huawei's «Smart recovery» warning about her is closed by its CANCEL (recover()).
  * Nothing is read into a log or sent anywhere: no text of the screen leaves the tablet (when it presses nothing, her report
  * says why with the dialog's view ids and a mark per button, never its words: `shape`). A bound accessibility service
  * also lets her come back to the front by herself after an update or a restart (Android 10's background-start exemption).
@@ -97,10 +98,11 @@ public class AutoTap extends AccessibilityService {
         // switched on (by the NAS, by her keepOn, by hand) while the installer's question is already up: a dialog that
         // just sits there sends no more events, so look once now
         if (wanted()) { tries = 0; ui.removeCallbacks(look); ui.postDelayed(look, 500); }
+        covered();
     }
 
     @Override public boolean onUnbind(Intent i) {
-        connected = false; me = null; tapState = "unbound"; ui.removeCallbacks(look);
+        connected = false; me = null; tapState = "unbound"; ui.removeCallbacks(look); ui.removeCallbacks(rec);
         return super.onUnbind(i);
     }
 
@@ -111,6 +113,36 @@ public class AutoTap extends AccessibilityService {
         tries = 0;
         ui.removeCallbacks(look);
         ui.postDelayed(look, 350);
+    }
+
+    // ---- Huawei's «Smart recovery … caused by فريدة … UNINSTALL» (build 149; he said Dec 28 «المسج دي بتطلع كتير … مش عايزها تطلع تاني»): EMUI's own window about whatever home app isn't Huawei's. She closes it
+    // by its own CANCEL, never anything else, and writes down what could have brought it up. Looked for only while something that isn't hers holds the screen's focus over her face, and for a minute after her helper
+    // starts; read only for these words with her name in them. The installer's windows are never touched by it.
+    static final Pattern REC = Pattern.compile("(?i)(smart recovery|serious error|الاسترداد الذكي|الاستعاده الذكيه|خطا (خطير|فادح|جسيم))"), CANCEL = Pattern.compile("(?i)^(cancel|الغاء)$");
+    private int recN; private long recSaid;
+    static void covered() { final AutoTap a = me; if (a != null) a.ui.post(() -> { a.recN = 0; a.ui.removeCallbacks(a.rec); a.ui.postDelayed(a.rec, 350); }); }
+    private final Runnable rec = new Runnable() { @Override public void run() {
+        try { recover(); } catch (Throwable t) { Log.w(TAG, "recovery: " + t); }
+        if (MainActivity.covered || recN < 12) ui.postDelayed(this, ++recN < 12 ? 1500 + recN * 600 : 20_000);
+    } };
+    private boolean recover() {
+        List<AccessibilityWindowInfo> ws = getWindows(); if (ws == null) return false;
+        for (AccessibilityWindowInfo w : ws) {
+            AccessibilityNodeInfo root = w.getRoot(); if (root == null || root.getPackageName() == null) continue;
+            String pkg = root.getPackageName().toString(); if (pkg.equals(getPackageName()) || ours(pkg) || !namesHer(root)) continue;
+            List<AccessibilityNodeInfo> no = new ArrayList<>(); boolean it = false; ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<>(); q.add(root); int seen = 0;
+            while (!q.isEmpty() && seen++ < 200) {
+                AccessibilityNodeInfo n = q.poll(); if (n == null) continue; String t = norm(n.getText());
+                if (REC.matcher(t).find()) it = true;
+                if (CANCEL.matcher(t).matches() && n.isClickable() && n.isEnabled()) no.add(n);
+                for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo c = n.getChild(i); if (c != null) q.add(c); }
+            }
+            if (!it) continue;
+            boolean ok = no.size() == 1 && no.get(0).performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            if (System.currentTimeMillis() - recSaid > 60_000) { recSaid = System.currentTimeMillis(); Diag.add("smart recovery: " + (ok ? "closed by herself" : "NOT closed") + "; " + shape(root)); BlackBox.blamed(); }
+            return ok;
+        }
+        return false;
     }
 
     /** look at the installer's dialog; the button may still be disabled (Android enables it a moment after it shows) */

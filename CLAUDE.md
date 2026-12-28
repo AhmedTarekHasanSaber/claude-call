@@ -190,6 +190,8 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - Heba's «فريدة» app (`board-phone`, Dec 28): updates itself in the background with no tap (hourly + when she leaves it, never on her screen); every new build keeps that (AGREEMENTS «HER APP UPDATES ITSELF»).
 - Farida (the tablet), Dec 28: WHATEVER opens over her face has ONE ✕ at the very top right, and her eyes always stay on the screen (his rule, «أي حاجة تفتح … زرار فوق على اليمين خالص X …
   لازم عينيها تفضل موجودة»): `door.js` / `Door.java`, kept by `farida/tests/door_ui.js`; a new thing that opens goes in its LIST (AGREEMENTS «BUILD 148»).
+- What he tells her is wrong must ARRIVE (he said Dec 28 «ببلغها … ما بتبعتهاش», «عايز حد يراقب الحوار بتاعي معاها كل ساعة»): the house keeps his reports and reads her talks every hour;
+  whoever works on her starts with `house farida review`. No photo, word or answer of hers that nobody asked for (AGREEMENTS build 149).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
   Husky (Dec 27): on the Wi-Fi, in the cameras, its code on the NAS, but the camera refuses RTSP (port 554 closed): its local

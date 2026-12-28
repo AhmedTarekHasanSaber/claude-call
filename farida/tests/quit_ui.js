@@ -1,8 +1,5 @@
-// His hidden kill switch (build 23, he said Dec 20: «لما ادوس دوسه طويله عال version number يقفل ال app ك hidden kill
-// switch»): press and hold her build number (#ver) 1.5 s = a ring fills round it, her eyes close and FaridaNative.quit()
-// is called once; a shorter press, a slide away, a double tap on it do nothing (never her single tap / talk, never her
-// «silent» double tap); silent mode doesn't stop it. The tablet page in Chromium with the NAS, the bridge and Gemini faked
-// (the harness is wake_ui.js's).
+// Her build number (#ver), build 149 (he said Dec 28 «تنقل الفيرجن جنب العدادات، والزرار … بس بيتشيك على التحديث، مش عايز لو دوست عليه هولد … يعمل شت داون»): beside the two rings; a press of any length looks for an
+// update and nothing else: never quit, never her talk, never «silent». The tablet page in Chromium with the NAS, the bridge and Gemini faked (the harness is wake_ui.js's).
 // Run: node farida/tests/quit_ui.js   (prints «no errors»)
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -96,8 +93,6 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
 const quits = (page) => page.evaluate(() => window.__nat.filter((x) => x === 'quit').length);
 const wsN = (page) => page.evaluate(() => window.__ws.length);
 const ver = (page) => page.evaluate(() => { const r = document.getElementById('ver').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; });
-const ringState = (page) => page.evaluate(() => { const g = document.getElementById('verRing'), a = g && g.querySelector('.arc');
-  return { on: !!g && g.classList.contains('on'), done: !!g && g.classList.contains('done'), off: a ? parseFloat(getComputedStyle(a).strokeDashoffset) : NaN, P: a ? parseFloat(a.style.strokeDasharray) : NaN }; });
 async function hold(page, ms, at) { const v = at || await ver(page); await page.mouse.move(v.cx, v.cy); await page.mouse.down(); await page.waitForTimeout(ms); await page.mouse.up(); }
 
 (async () => {
@@ -105,15 +100,14 @@ async function hold(page, ms, at) { const v = at || await ver(page); await page.
   const mk = () => ({ conf: { key: KEY, voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 3 }, posts: [], out: [], hb: { t: Date.now() / 1000 }, said: '' });
   const { page, errs } = await open(b, mk());
   await page.waitForTimeout(1500);
-  await page.evaluate(() => { Talk.S.idleMs = 2500; });
+  await page.evaluate(() => { Talk.S.idleMs = 2500; window.__chk = 0; const f0 = window.fetch; window.fetch = function (u) { if (/upd=1/.test(String(u))) window.__chk++; return f0.apply(this, arguments); }; });
 
-  // 1. her number shows where it always did; a finger finds it a little around it too
-  const v = await ver(page);
-  const same = await page.evaluate(() => { const css = document.getElementById('verHoldCss'), r1 = document.getElementById('ver').getBoundingClientRect();
-    css.disabled = true; const r0 = document.getElementById('ver').getBoundingClientRect(); css.disabled = false;
-    return Math.abs(r1.left - r0.left) < .5 && Math.abs(r1.top - r0.top) < .5 && Math.abs(r1.width - r0.width) < .5 && Math.abs(r1.height - r0.height) < .5; });
-  check(v.w > 0 && same, 'the build number stays exactly where it shows: ' + JSON.stringify(v));
-  const hit = await page.evaluate(([v]) => [[v.cx, v.cy], [v.x - 8, v.cy], [v.cx, v.y - 12], [v.x + v.w + 12, v.cy]].map(([x, y]) => { const e = document.elementFromPoint(x, y); return !!(e && e.closest && e.closest('#ver')); }), [v]);
+  // 1. beside the rings, on their line; a finger finds it a little around it too
+  await page.evaluate(() => { const o = document.getElementById('officeData'); if (o) { o.classList.add('on'); FaridaRings.set(o, .4, '412', 'ميجا', ''); } }); await page.waitForTimeout(200);
+  const v = await ver(page), rings = await page.evaluate(() => [...document.querySelectorAll('#strip > .ring')].map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }).filter((r) => r.r > r.l));
+  check(v.w > 0 && rings.length >= 1 && rings.every((r) => r.r <= v.x + .5 && v.x - r.r < 80 && r.t < v.cy && r.b > v.cy) && Math.min(...rings.map((r) => v.x - r.r)) < 12, 'the build number is beside the rings, on their line: ' + JSON.stringify([v, rings]));
+  if (process.env.SHOT) await page.screenshot({ path: path.join(process.env.SHOT, 'ver.png') });
+  const hit = await page.evaluate(([v]) => [[v.cx, v.cy], [v.x - 3, v.cy], [v.cx, v.y - 12], [v.x + v.w + 12, v.cy]].map(([x, y]) => { const e = document.elementFromPoint(x, y); return !!(e && e.closest && e.closest('#ver')); }), [v]);
   check(hit.every(Boolean), 'a comfortable touch area round the number: ' + JSON.stringify(hit));
   check(await page.evaluate(() => document.getElementById('ver').getAttribute('data-nodbl') === '1'), 'the number is out of the «silent» double tap');
 
@@ -129,47 +123,15 @@ async function hold(page, ms, at) { const v = at || await ver(page); await page.
   await page.evaluate(() => { window.__faceTaps = 0; });
   const n0 = await wsN(page);
 
-  // 3. 0.5 s on her number: the ring starts, let go = nothing (no quit, no talk, eyes open, ring gone)
-  await page.mouse.move(v.cx, v.cy); await page.mouse.down(); await page.waitForTimeout(300);
-  const r0 = await ringState(page);
-  check(r0.on && r0.off > 0 && r0.off < r0.P, 'the ring fills while he holds: ' + JSON.stringify(r0));
-  await page.waitForTimeout(200); await page.mouse.up(); await page.waitForTimeout(900);
-  const r1 = await ringState(page);
-  check(await quits(page) === 0 && !r1.on, '0.5 s press: no quit, the ring goes: ' + JSON.stringify(r1));
-  check(await page.evaluate(() => !Face.shut && !FaridaUI.kill.quit), 'eyes stay open after a short press');
-
-  // 4. a quick double tap on the number: not silent, no talk; a slide away while holding: nothing
+  // 3. slid away = nothing; a double tap = not silent, no talk; held 5 s = an update looked for, nothing closed, her eyes open
+  await page.mouse.move(v.cx, v.cy); await page.mouse.down(); await page.waitForTimeout(300); await page.mouse.move(v.cx + 120, v.cy - 120, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(300);
+  check(await page.evaluate(() => window.__chk) === 0 && await quits(page) === 0, 'slid away: nothing');
+  await hold(page, 5000, v); await page.waitForTimeout(400);
+  check(await page.evaluate(() => window.__chk) === 1, 'a long press looks for an update'); check(await quits(page) === 0 && await page.evaluate(() => !Face.shut && !FaridaUI.kill.quit && !document.getElementById('verRing')), 'a long press closes nothing');
   await page.mouse.dblclick(v.cx, v.cy); await page.waitForTimeout(900);
-  check(await page.evaluate(() => !Shush.silent) && await wsN(page) === n0, 'a double tap on the number is not «silent» and opens no talk');
-  await page.mouse.move(v.cx, v.cy); await page.mouse.down(); await page.waitForTimeout(400);
-  await page.mouse.move(v.cx + 120, v.cy - 120, { steps: 4 }); await page.waitForTimeout(1400); await page.mouse.up(); await page.waitForTimeout(300);
-  check(await quits(page) === 0, 'sliding away while holding = nothing');
-
-  // 5 (22.3: it fired by accident 4 times in 4 min). 1.6 s = nothing now; 3.2 s then sliding away = nothing; 3.2 s then
-  //    resting 5 s more = nothing; 3.2 s then lifting = quit once, her eyes closed, no talk, not silent, no sleep
-  await hold(page, 1700, v); await page.waitForTimeout(400);
-  check(await quits(page) === 0, '22.3: a 1.7 s hold no longer quits');
-  await page.mouse.move(v.cx, v.cy); await page.mouse.down(); await page.waitForTimeout(3300);
-  check(await page.evaluate(() => FaridaUI.kill.armed > 0 && document.getElementById('verRing').classList.contains('done')), '22.3: 3 s = armed (white ring), not quit yet');
-  await page.mouse.move(v.cx + 120, v.cy - 120, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(400);
-  check(await quits(page) === 0 && await page.evaluate(() => !FaridaUI.kill.armed), '22.3: armed, then slid away: nothing');
-  await page.mouse.move(v.cx, v.cy); await page.mouse.down(); await page.waitForTimeout(3300 + 5300); await page.mouse.up(); await page.waitForTimeout(400);
-  check(await quits(page) === 0, '22.3: armed, then resting there 5 s more: nothing');
-  await page.mouse.move(v.cx, v.cy); await page.mouse.down(); await page.waitForTimeout(1500);
-  const rm = await ringState(page);
-  check(rm.on && rm.off > 0 && rm.off < rm.P * .75, 'the ring half full mid-hold: ' + JSON.stringify(rm));
-  await page.waitForTimeout(1800); await page.mouse.up(); await page.waitForTimeout(500);
-  const q = await page.evaluate(() => ({ shut: Face.shut, silent: Shush.silent, sleeping: Face.sleeping, state: Talk.state }));
-  check(await quits(page) === 1, '3.3 s hold then lifting calls quit() once: ' + await quits(page));
-  check(q.shut && !q.silent && !q.sleeping && q.state === 'idle' && await wsN(page) === n0, 'her eyes closed, no talk, not silent, not asleep: ' + JSON.stringify(q));
-  check(await page.evaluate(() => document.getElementById('verRing').classList.contains('done')), 'the ring full at the end');
-  await hold(page, 3400, v); await page.waitForTimeout(300);
-  check(await quits(page) === 1, 'a second hold while she closes: still one quit');
-  // the native side didn't close her (the fake): 10 s later her eyes open and he can try again
-  await page.waitForTimeout(10500);
-  check(await page.evaluate(() => !Face.shut && !FaridaUI.kill.quit), 'still here 10 s after quit(): eyes open again');
-  await hold(page, 3400, v); await page.waitForTimeout(600);
-  check(await quits(page) === 2, 'then a new hold quits again');
+  check(await page.evaluate(() => !Shush.silent) && await wsN(page) === n0 && await quits(page) === 0, 'a double tap on the number is not «silent» and opens no talk');
+  // the OFF button's way (car-controls.js) still closes her once
+  await page.evaluate(() => { FaridaUI.quitNow('test'); FaridaUI.quitNow('test'); }); await page.waitForTimeout(600); check(await quits(page) === 1, 'quitNow closes her once');
   check(await page.evaluate(() => window.__faceTaps) === 0, 'no press on the number reached her face (no single tap / talk): ' + await page.evaluate(() => window.__faceTaps));
   check(errs.length === 0, 'page errors: ' + errs.join(' | '));
   await page.close();
@@ -200,7 +162,7 @@ async function hold(page, ms, at) { const v = at || await ver(page); await page.
     await p3.close();
   }
 
-  // 6. in silent mode (restored from before a restart): the hold still quits, silent stays, nothing said
+  // 6. in silent mode (restored from before a restart): a long press closes nothing either
   const b2 = await open(b, mk(), '?noears&nohear&day&silent');
   const p2 = b2.page;
   await p2.evaluate(() => Shush.on('test')); await p2.waitForTimeout(1200);
@@ -213,7 +175,7 @@ async function hold(page, ms, at) { const v = at || await ver(page); await page.
   check(await p2.evaluate(() => !Ears.muted), 'silent never closes her mic');
   const v2 = await ver(p2);
   await hold(p2, 3400, v2); await p2.waitForTimeout(500);
-  check(await quits(p2) === 1 && await p2.evaluate(() => Shush.silent && Face.shut) && await wsN(p2) === 0, 'silent mode: the hold quits once, still silent, no talk');
+  check(await quits(p2) === 0 && await p2.evaluate(() => Shush.silent && !Face.shut) && await wsN(p2) === 0, 'silent mode: a long press closes nothing, still silent, no talk');
   await p2.evaluate(() => Shush.off('test'));
   const sb2 = await silBox();
   check(!sb2.on && sb2.w === 0, 'not silent: the circle goes: ' + JSON.stringify(sb2));

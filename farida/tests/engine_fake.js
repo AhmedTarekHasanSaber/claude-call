@@ -9,7 +9,7 @@
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const A = path.join(__dirname, "..", "app", "src", "main", "assets"), WEB = path.join(__dirname, "..", "..", "web", "app");
 const read = (p) => fs.readFileSync(p, "utf8");
-const SRC = { voices: read(path.join(A, "voices.js")), how: read(path.join(A, "how.js")), pen: read(path.join(A, "scribe.js")), looks: read(path.join(A, "looks.js")), tail: read(path.join(A, "tail.js")), sure: ["riddles-w.js", "riddles.js", "sure.js"].map((f) => read(path.join(A, f))).join("\n"), live: read(path.join(WEB, "live.js")), core: read(path.join(WEB, "voice-core.js")), tab: read(path.join(A, "voice-tablet.js")), turn: read(path.join(A, "turn.js")),
+const SRC = { voices: read(path.join(A, "voices.js")), how: read(path.join(A, "how.js")), pen: read(path.join(A, "scribe.js")), looks: read(path.join(A, "looks.js")), tail: read(path.join(A, "tail.js")), sure: ["riddles-w.js", "riddles.js", "report.js", "sure.js"].map((f) => read(path.join(A, f))).join("\n"), live: read(path.join(WEB, "live.js")), core: read(path.join(WEB, "voice-core.js")), tab: read(path.join(A, "voice-tablet.js")), turn: read(path.join(A, "turn.js")),
   talk: fs.readFileSync(process.env.TALK_JS || path.join(A, "talk.js"), "utf8") };
 const CORE = (() => { const c = vm.createContext({}); vm.runInContext(read(path.join(A, "mind.js")), c, { filename: "mind.js" }); return c.MindCore; })();
 const CONFIG = JSON.parse(read(path.join(WEB, "config.json")));
@@ -202,8 +202,8 @@ function world(o) {
     if (/farida\/hear/.test(u)) { const r = N.hear({ at: W.now, n: N.asked.filter((x) => /farida\/hear/.test(x.u)).length }); if (!r) return send({ error: "ears not up" }, 20, 503); return send(Object.assign({ v: 2, raw: r.text || "", why: "ok" }, r, r.sure === false ? { id: "hit" + (++N.hid) } : {}), N.hearMs); }
     if (/farida\/voice/.test(u)) { const b = JSON.parse(q.body); N.voices.push(Object.assign({ at: W.now }, b)); const r = N.voice ? N.voice({ at: W.now, n: N.voices.length, body: b }) : null; return r ? send(r, N.voiceMs) : send({ error: "not now" }, 20, 503); }
     if (/farida\/again/.test(u)) { const a = typeof N.again === "function" ? N.again(u) : N.again; if (!a) return send({ error: "no" }, 20, 404); return send({ v: 1, name: a.name }, a.ms); }
-    if (/farida\/out/.test(u)) return send(N.out.splice(0));
-    if (/farida\/cmd/.test(u) || /farida\/talk/.test(u) || /farida\/devices/.test(u)) { N.posts.push({ u, body: q.body ? JSON.parse(q.body) : null }); return send({ ok: 1 }); }
+    if (/farida\/out/.test(u)) { if (N.outKept) return send(N.outKept.filter((x) => x.t > +(/since=([\d.]+)/.exec(u) || [0, 0])[1])); return send(N.out.splice(0)); }   // (outKept: as the house does it: what is newer than the time she gives, again and again)
+    if (/farida\/cmd/.test(u) || /farida\/talk/.test(u) || /farida\/report/.test(u) || /farida\/devices/.test(u)) { N.posts.push({ u, body: q.body ? JSON.parse(q.body) : null }); return send({ ok: /report/.test(u) ? true : 1 }); }
     if (/farida\/hb/.test(u)) return send({ t: W.now / 1000, u: {} });
     return send({}, 15);
   });

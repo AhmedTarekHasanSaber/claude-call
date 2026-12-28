@@ -232,7 +232,7 @@
   const BDAY = / عيد (?:ال)?ميلاد(?:ي|ك|ه|ها|نا)? /, HAPPY = "غنّي بصوتك دلوقتي على طول: «سنة حلوة يا جميل، سنة حلوة يا جميل، سنة حلوة يا حلو، سنة حلوة يا جميل!»";
   let them = 0, theirs = "";   // when somebody else was spoken of last: «ماما فين», then «بتعمل إيه» is about her
   // he says her voice cuts, that she is late, that she didn't hear him, that something in her is wrong: she blamed his net and made reasons up («ده النت وحش أوي النهارده», the
-  // same minute her own page stood still, 24.51). It is her side, always; what is said to her is read and repaired (a mark in the talk's line: talk.js `gripe-…`)
+  // same minute her own page stood still, 24.51). It is her side, always; what is said to her is read and repaired (a mark in the talk's line: talk.js `gripe-…`; since build 149 it goes to the house at once too: report.js)
   const NOTHER = / (?:النت|الانترنت|الواي فاي|التلفزيون|التليفزيون|التلفون|التليفون|الموبايل|المكالمه|السماعه|السماعات|الفيلم|المسلسل|الماتش|الاغنيه|الكاميرا|الكاميرات|الميه|المايه|النور|الكهربا|الراديو|اللابتوب|العربيه|ياسمينا|هو|هي|صوته|صوتها|بابا|ماما|انا اللي) /;
   const LATE = "(?:متاخر|متاخره|ببطء|ببطئ|ببطيء|بطيء|بطيئ|بطيئه|بطئ|بطي|بعد (?:\\S+ )?(?:سنه|سنين|ساعه|ساعات|شهر|يوم|دقيقه|دقايق|قرن))";
   const GRIPES = [
@@ -252,11 +252,11 @@
   ];
   let gripeI = 0, gripeAt = -1e12;
   /** what he complains of in her: "" | fix | cut | say | odd | late | deaf */
-  const gripe = (text) => { const t = flat(text), w = t.trim().split(" "); if (w.length > 14 || OTHER.test(t)) return ""; const g = GRIPES.find((x) => x[1](t)); return g && (g[0] === "fix" || !NOTHER.test(t)) ? g[0] : ""; };
+  const gripe = (text) => { const t = flat(text), w = t.trim().split(" "), R = W.FaridaReport && W.FaridaReport.kind(t); if (R && (R !== "fix" || (!OTHER.test(t) && !NOTHER.test(t)))) return R; if (w.length > 14 || OTHER.test(t)) return ""; const g = GRIPES.find((x) => x[1](t)); return g && (g[0] === "fix" || !NOTHER.test(t)) ? g[0] : ""; };
   const DO = [
     [(t) => ORDER.test(t) && / (?:و)?(?:قوليله|قوليلها|قوليلهم) \S/.test(t) && !!(callOut(RAW), whomLine(t)), (t) => whomLine(t)],   // «نادي على كريم وقوليله الأكل جاهز» (a call alone: talk.js beside)
     [(t, w) => w.length <= 6 && ((ORDER.test(t) && / (?:عليه|عليها|عليهم) /.test(t)) || new RegExp(" " + CALLP + " ").test(t)) && !callTo.length && !/ (?:مش|ما|بلاش|ليه|لما|لو) /.test(t), () => "مش عارفة عايزينك تنادي على مين: قوليله في جملة إنه يقولك الاسم وإنتي تنادي عليه حالًا."],
-    [(t) => !!gripe(t), (t, now) => { const g = gripe(t); if (Math.abs(now - gripeAt) > 8000) gripeI++; gripeAt = +now; const l = GRIPES.find((x) => x[0] === g)[2]; return "قوليله دلوقتي زي ما هي وبس: «" + l[gripeI % l.length] + "»"; }],
+    [(t) => !!gripe(t), (t, now) => { const g = gripe(t); if (Math.abs(now - gripeAt) > 8000) gripeI++; gripeAt = +now; const R = W.FaridaReport, l = (R && R.LINES[g]) || GRIPES.find((x) => x[0] === g)[2]; return "قوليله دلوقتي زي ما هي وبس: «" + l[gripeI % l.length] + "»"; }],
     [(t, w) => w.length <= 10 && / (?:سلمي|سلميلي|سلمي لي|صبحي|مسي) (?:علي|ع) \S+ /.test(t), () => { const m = RAW.match(/(?:سلمي|سلّمي|سلميلي|صبحي|مسي)\s+(?:لي\s+)?(?:على|علي|ع)\s+(.+)$/), x = m ? m[1].replace(/\s+(?:و(?:قول|خل|هات|عرف|ادي)\S*|اللي|عشان)(?:\s.*)?$/, "") : "", h = HIM[flat(x).trim()]; return x ? (h ? h + " اللي بيكلمك" : x) + " " + HERE[sex(x)] + ". ابدئي ردّك بـ«إزيك " + (h ? DEAR[sex(x)] : "يا " + x.replace(/^ال(?=[^\s]{3})/, "")) + "» وكمّلي السلام في جملة." : "سلّمي بصوتك دلوقتي على اللي قالوا عليه، من غير أدوات."; }],
     // scores, prices, the news: she said «(مقدرش أقولك) دلوقتي» to three questions in a row (Dec 23)
     [(t, w) => w.length <= 9 && / (?:هيكسب|هيفوز|تتوقعي) /.test(t) && / (?:ماتش|الماتش|كوره|الاهلي|الزمالك|المنتخب|مصر|الدوري|الكاس|ليفربول|برشلونه|مدريد) /.test(t), () => "قوليله بهزار في جملة إنك مش بتشوفي المستقبل، وإنك هتشجعي معاه."],

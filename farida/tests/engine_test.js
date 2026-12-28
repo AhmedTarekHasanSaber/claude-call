@@ -1750,6 +1750,43 @@ it("build 112 «فكريني بعد عشر دقايق أكلم المدرسة»:
   await W.run(20000); W.stand("m"); await C.look(); await W.run(3000); same(said().length, 1, "never twice"); same(W.errors, [], "nothing failed");
 }, ["words"]);
 
+// ---- build 149 (Dec 28): what he says is wrong goes to the house, a photo only when it is asked for, the house's news once, and she stays out of what isn't hers
+const shots = (W) => { const l = []; W.win.Photo = { busy: false, counting: false, take: () => { l.push(W.now); return Promise.resolve({ ok: true, say: "اتصورت" }); }, cancel: () => true }; return l; };
+it("build 149: one piece of the house's news is told once, however often the house is asked, and the talk ends", async () => {
+  const W = await home(); call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(6000); const told = () => W.S.tl.filter((x) => /tell\.house/.test(x)).length, t = W.win.Date.now() / 1000 + .00031234;
+  W.N.outKept = []; W.N.outKept.push({ id: "", kind: "note", t, text: "الغسالة خلصت" }); await W.run(20000); same(told(), 1, "told once: " + W.S.tl.join("|"));
+  W.N.outKept.push({ id: "", kind: "note", t: W.win.Date.now() / 1000, text: "الغسالة خلصت" }); await W.run(9000); same(told(), 1, "the same words again: not told"); await W.run(90000); same(W.S.state, "idle", "over");
+});
+it("build 149: «بتصوريني من غير ما اطلب» takes no photo and goes to the house; «صوريني» takes one", async () => {
+  let W = await home(), l = shots(W); call(W, "فريدة انتي بتصوريني من غير ما اطلب منك", 2200, -30, { sure: true }); await W.run(9000); same(l.length, 0, "no photo");
+  const p = W.N.posts.filter((x) => /farida\/report/.test(x.u || x.url || "")); if (words()) { same(p.length, 1, "one report: " + W.S.tl.join("|")); ok(/ببلّغ|ببعت البلاغ/.test(W.G.turns[0].all), String(W.G.turns[0].all).slice(0, 200)); }
+  W = await home(); l = shots(W); call(W, "فريدة صوريني", 1100, -30, { sure: true }); await W.run(9000); same(l.length, 1, "one photo");
+});
+it("build 149: her tool takes no photo of the television, nor one nobody asked for", async () => {
+  if (!words()) return; const W = await home(), l = shots(W); W.G.answer = (x) => /ماتصورتش/.test(x) ? { words: "كاميرتي شايفاك إنت بس", ms: 500, sec: 2 } : { ms: 300, done: false, tools: [{ name: "take_photo", args: {} }], sec: 0 };
+  call(W, "فريدة هاتيلي صورة للتلفزيون دلوقتي", 2000, -30, { sure: true }); await W.run(9000); same(l.length, 0, "none"); ok(W.S.tl.some((x) => /no-photo/.test(x)), W.S.tl.join("|"));
+});
+it("build 149: «محدش كلمك» closes the talk without a word", async () => {
+  if (!words()) return; const W = await home(); call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(8000); const s = W.say("محدش كلمك يا بنتي", 1400, -30); await W.run(5000); same([W.S.state, W.aloud(s.to).n], ["idle", 0], W.S.tl.join("|"));
+});
+it("build 149: his wife is called by name in the middle of a talk: not hers", async () => {
+  if (!words()) return; const W = await home(); call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(8000); const n = W.G.turns.length; W.say("يا ماما هات المفتاح وانت طالع", 1900, -30); await W.run(5000); same(W.G.turns.length, n, "not asked: " + W.S.tl.join("|"));
+});
+it("build 149: he is on the phone with her: her name is his phone's; said twice, the tablet answers", async () => {
+  const W = await home(); W.N.hear = () => ({ text: "فريدة الساعة كام", name: true, sure: true, oncall: true }); W.say("فريدة الساعة كام", 1400, -30); await W.run(9000); same([W.S.state, W.aloud().n], ["idle", 0], "the phone answers: " + W.S.tl.join("|") + W.S.openWhy);
+  W.say("فريدة الساعة كام", 1400, -30); await W.run(9000); ok(W.aloud().n > 0, "called again: she is here");
+});
+it("build 149: a phone call's word that is old closes nothing", async () => {
+  const W = await home(); W.N.outKept = [{ id: "", kind: "oncall", t: W.win.Date.now() / 1000 - 300, text: "on" }]; call(W, "فريدة الساعة كام دلوقتي", 1500, -30, { sure: true }); await W.run(9000); ok(W.aloud().n > 0, "she answers: " + W.S.tl.join("|"));
+});
+it("build 149: a story with «بكلم حد» in it, said to her by name, is answered; a message to mama is no report", async () => {
+  if (!words()) return; for (const t of ["فريدة انا كنت بكلم حد عن الماتش هو الاهلي كسب", "فريدة محدش نادى عليا وانا نايم", "فريدة ابعتي رسالة لماما قوليلها ان في مشكلة في العربية", "فريدة ما تصورينيش دلوقتي"]) {
+    const W = await home(); shots(W); call(W, t, 2600, -30, { sure: true }); await W.run(10000); ok(W.G.turns.length > 0 && W.aloud().n > 0, t + ": " + W.S.tl.join("|")); same(W.N.posts.filter((x) => /farida\/report/.test(x.u || x.url || "")).length, 0, "no report: " + t); }
+});
+it("build 149: one «يا ماما …» doesn't make her strict with him", async () => {
+  if (!words()) return; const W = await home(); call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(8000); W.say("يا ماما هات المفتاح وانت طالع", 1900, -30); await W.run(5000); same(W.S.talkAt.length, 1, "counted once");
+});
+
 (async () => {
   const t0 = Date.now();
   for (const [t, f, w] of ALL) { way = w; name = "[" + w + "] " + t.split(":")[0]; const k = fails.length; try { await f(); } catch (e) { fails.push(name + ": " + (e && e.stack || e)); } if (process.argv[3] || only) console.log((fails.length === k ? "ok   " : "FAIL ") + "[" + w + "] " + t); }

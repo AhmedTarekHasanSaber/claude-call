@@ -409,7 +409,7 @@
     }
     if (dataEl.getAttribute("data-k") !== kind) { dataEl.setAttribute("data-k", kind); if (!ringed()) dataEl.innerHTML = icon(ICON[kind]) + "<span></span>"; }
     if (on && ringed()) {   // build 146: a ring: today's out of its usual day (none known yet: out of 1 GB)
-      var b = Math.max(0, usedToday(now())), w = usedText(now()).split(" "); W.FaridaRings.set(dataEl, b / (net.usual > 0 ? net.usual : 1073741824), w[0].replace(/[٠-٩]/g, function (c) { return c.charCodeAt(0) - 1632; }).replace("٫", "."), w[1] || "", tooMuch(now()) ? "warn" : "");
+      var b = Math.max(0, usedToday(now())), w = usedText(now()).split(" "); W.FaridaRings.set(dataEl, W.FaridaRings.ofGiga(b), w[0].replace(/[٠-٩]/g, function (c) { return c.charCodeAt(0) - 1632; }).replace("٫", "."), w[1] || "", tooMuch(now()) ? "warn" : "");
     } else if (on) { dataEl.lastChild.textContent = dataText(); if (!(dataEl.parentNode && dataEl.parentNode.id === "strip")) placeData(); }
     if (on) dataEl.classList.add("on"); else dataEl.classList.remove("on");
     if (tooMuch(now())) dataEl.classList.add("much"); else dataEl.classList.remove("much");

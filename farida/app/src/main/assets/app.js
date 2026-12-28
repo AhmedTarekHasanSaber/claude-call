@@ -473,96 +473,28 @@
     else if (dx > 0 && mode === "weather") go("clock");
   }, true);
 
-  // ---------------- build 23, his hidden kill switch (he said Dec 20: «لما ادوس دوسه طويله عال version number يقفل ال app ك
-  //      hidden kill switch»): press and hold her build number 1.5 s. A thin ring fills round the number while he holds
-  //      (let go earlier = nothing at all); at the end her eyes close quickly and FaridaNative.quit() closes her app until
-  //      he taps her icon, the tablet restarts or an update installs (Quit.java). It is never her single tap (wake / talk:
-  //      those live on her face's canvas, the number sits above it) nor the «silent» double tap (data-nodbl, shush.js),
-  //      and silent mode doesn't stop it. No sound (rule R23): only the ring and her eyes.
-  // build 22.3 (Dec 21 00:08-00:12 it fired 4 times in 4 min, each reopened within a minute: too easy to hit): 3 s, then
-  // the ring turns white and her eyes ask «sure?»; only lifting his finger THEN quits (sliding away, or resting there
-  // 5 s more, = nothing)
-  const KILL_MS = 3000, ARMED_MS = 5000;
-  const kill = { held: 0, quit: 0, armed: 0 };
+  // ---------------- her build number is a button for one thing: look for a new build (build 149, he said Dec 28 «الزرار نفسه لما يتداس عليه يبقى بس بيتشيك على التحديث، مش عايز لو دوست عليه هولد
+  //      يعمل شت داون، لان في زراير فوق على الشمال»; from build 23 to 148 a long hold on it closed her app). However long the press; a finger that slid away = nothing. It never reaches her face (wake / talk) nor the
+  //      «silent» double tap (data-nodbl)
+  const kill = { quit: 0 };
   UI.kill = kill;
-  (function killSwitch() {
+  (function verButton() {
     const ve = $("ver"); if (!ve) return;
     ve.setAttribute("data-nodbl", "1");
-    // the number's chip takes touches (the strip lets them through to her face); a wider invisible pad round it so a
-    // finger finds it, the chip itself stays exactly where it shows
-    const css = document.createElement("style"); css.id = "verHoldCss";
+    const css = document.createElement("style"); css.id = "verHoldCss";   // a wider invisible pad round it, so a finger finds it (not over the ring beside it)
     css.textContent = "#strip>#ver{position:relative;pointer-events:auto;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}" +
-      "#strip>#ver::after{content:'';position:absolute;left:-12px;right:-18px;top:-16px;bottom:-4px}" +
-      "#verRing{position:fixed;z-index:9;pointer-events:none;opacity:0;transition:opacity .25s;overflow:visible}#verRing.on{opacity:1}" +
-      "#verRing rect{fill:none;stroke-width:2.5;stroke-linecap:round}#verRing .trk{stroke:rgba(255,255,255,.16)}" +
-      "#verRing .arc{stroke:#3cf2e6;transition:stroke-dashoffset .25s ease-out}#verRing.done .arc{stroke:#fff}";
+      "#strip>#ver::after{content:'';position:absolute;left:-4px;right:-18px;top:-16px;bottom:-16px}";
     document.head.appendChild(css);
-    const NS = "http://www.w3.org/2000/svg";
-    const ring = document.createElementNS(NS, "svg"); ring.id = "verRing"; ring.setAttribute("aria-hidden", "true");
-    const trk = document.createElementNS(NS, "rect"); trk.setAttribute("class", "trk");
-    const arc = document.createElementNS(NS, "rect"); arc.setAttribute("class", "arc");
-    ring.appendChild(trk); ring.appendChild(arc); document.body.appendChild(ring);
-    let P = 0, timer = 0, at = null;
-    function place() {   // the ring hugs the chip, 4 px out, a pill like it
-      const r = ve.getBoundingClientRect(), m = 4, w = r.width + 2 * m, h = r.height + 2 * m, rx = h / 2;
-      ring.style.left = (r.left - m - 2) + "px"; ring.style.top = (r.top - m - 2) + "px";
-      ring.setAttribute("width", w + 4); ring.setAttribute("height", h + 4);
-      [trk, arc].forEach((el) => { el.setAttribute("x", 2); el.setAttribute("y", 2); el.setAttribute("width", w); el.setAttribute("height", h); el.setAttribute("rx", rx); });
-      P = 2 * (w + h) - 8 * rx + 2 * Math.PI * rx;
-      arc.style.strokeDasharray = P.toFixed(1) + " " + P.toFixed(1);
-    }
-    let armT = 0;
-    function start(e) {
-      if (kill.quit || timer || kill.armed || (e.button != null && e.button > 0) || e.isPrimary === false) return;
-      e.stopPropagation(); e.preventDefault();
-      at = { x: e.clientX, y: e.clientY };
-      try { ve.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
-      place();
-      ring.classList.remove("done");
-      arc.style.transition = "none"; arc.style.strokeDashoffset = P.toFixed(1);
-      void ring.getBoundingClientRect();
-      arc.style.transition = "stroke-dashoffset " + KILL_MS + "ms linear";
-      arc.style.strokeDashoffset = "0";
-      ring.classList.add("on");
-      kill.held = Date.now();
-      timer = setTimeout(fire, KILL_MS);
-    }
-    function letGo() {   // let go (or slid away) before the end: nothing happens, the ring runs back
-      if (kill.armed) { disarm(); return; }
-      if (!timer) return;
-      clearTimeout(timer); timer = 0; at = null; kill.held = 0;   // (the capture stays till his finger lifts: that lift is ours, not her face's tap)
-      arc.style.transition = "stroke-dashoffset .25s ease-out"; arc.style.strokeDashoffset = P.toFixed(1);
-      ring.classList.remove("on");
-    }
-    function fire() {   // the ring is full: armed, her eyes ask; his lift quits
-      timer = 0; kill.held = 0; kill.armed = Date.now();
-      ring.classList.add("done");
-      try { Face.set("surprised", ARMED_MS); } catch (x) { /* fine */ }
-      armT = setTimeout(disarm, ARMED_MS);
-    }
-    function disarm() {   // slid away or rested on it: nothing
-      clearTimeout(armT); armT = 0; kill.armed = 0; at = null;
-      arc.style.transition = "stroke-dashoffset .25s ease-out"; arc.style.strokeDashoffset = P.toFixed(1);
-      ring.classList.remove("on", "done");
-    }
-    function lift(e) {
-      e.stopPropagation();
-      if (!kill.armed) { const tap = !!timer && Date.now() - kill.held < 350; letGo(); if (tap) checkUpdate(); return; }
-      clearTimeout(armT); armT = 0; kill.armed = 0; at = null;
-      setTimeout(() => ring.classList.remove("on"), 600);
-      quitNow();
-    }
-    ve.addEventListener("pointerdown", start);
-    ve.addEventListener("pointermove", (e) => { if ((timer || kill.armed) && at && Math.hypot(e.clientX - at.x, e.clientY - at.y) > 40) letGo(); });
-    ve.addEventListener("pointerup", lift);
-    ve.addEventListener("pointercancel", letGo);
-    ve.addEventListener("lostpointercapture", (e) => { if (!kill.armed) letGo(); });
-    ve.addEventListener("contextmenu", (e) => e.preventDefault());
+    let at = null; const end = () => { at = null; };
+    ve.addEventListener("pointerdown", (e) => { if ((e.button != null && e.button > 0) || e.isPrimary === false) return; e.stopPropagation(); e.preventDefault(); at = { x: e.clientX, y: e.clientY }; try { ve.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } });
+    ve.addEventListener("pointermove", (e) => { if (at && Math.hypot(e.clientX - at.x, e.clientY - at.y) > 40) end(); });
+    ve.addEventListener("pointerup", (e) => { e.stopPropagation(); const t = at; end(); if (t) checkUpdate(); });
+    ve.addEventListener("pointercancel", end); ve.addEventListener("contextmenu", (e) => e.preventDefault());
     ve.addEventListener("touchstart", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });   // no text selection / long-press menu
     ve.addEventListener("click", (e) => e.stopPropagation());
   })();
-  // Dec 22, he said «خليني لما اضغط click علي ال version يروح يدور عال update»: a short tap on her build number (a
-  // hold is still the kill switch) asks the NAS to look at GitHub now (?upd=1) and takes a newer build at once
+  // Dec 22, he said «خليني لما اضغط click علي ال version يروح يدور عال update»: a tap on her build number
+  // asks the NAS to look at GitHub now (?upd=1) and takes a newer build at once
   // (FaridaNative.updateNow: no 20-min wait, the screen is on since he tapped it). Words only, no sound.
   let updAt = 0;
   async function checkUpdate() {
@@ -596,7 +528,7 @@
   function quitNow(by) {
     if (kill.quit) return;
     kill.quit = Date.now();
-    try { NAT && NAT.log && NAT.log("kill switch: " + (by || "held her build number")); } catch (e) { /* fine */ }
+    try { NAT && NAT.log && NAT.log("kill switch: " + (by || "-")); } catch (e) { /* fine */ }
     try { if (window.Talk && Talk.hush) Talk.hush(); } catch (e) { /* fine */ }
     Face.holdShut(4000);
     shutT = setInterval(() => Face.holdShut(4000), 3000);

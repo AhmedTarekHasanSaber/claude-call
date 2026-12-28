@@ -9,6 +9,7 @@
   let from = "";   // the weather opened from the clock goes back to the clock
   /** [its name, is it up, close it, does it cover her eyes], the top one first */
   const LIST = [
+    ["count", () => W.Photo && W.Photo.counting, () => W.Photo.cancel("his x")],   // build 149: a photo about to be taken
     ["stills", () => D.getElementById("stills"), () => q("#stills").close(), true, true],   // (it has the same button of its own)
     ["posters", () => W.Kids && W.Kids.open, () => W.Kids.hide(), true],
     ["photo", () => q("#screen-album.on .av.on"), () => q("#screen-album .av .cls").click()],

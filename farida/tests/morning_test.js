@@ -600,7 +600,8 @@ const noErr = (pg, what) => eq(pg.P.errors, [], what + ": plug errors");
     const d = P.decls().filter((x) => x.name === "whats_new")[0];
     ok(d && /إيه الجديد/.test(d.description) && d.parameters.type === "OBJECT", "its declaration (Egyptian, no arguments)");
     const r = await P.run({ name: "whats_new", args: {}, id: "1" });
-    ok(r && /نسختي دلوقتي ٩/.test(r.result) && r.result.indexOf(N.table[9][0]) >= 0 && r.result.indexOf(N.table[8][0]) >= 0, "whats_new: this build's list and the one before");
+    ok(r && /نسختي دلوقتي ٩/.test(r.result) && r.result.indexOf(N.table[9][0]) >= 0 && r.result.indexOf(N.table[8][0]) >= 0 && /كل الجديد/.test(r.result), "whats_new: this build's list, all of it said, and the one before if he asks");
+    ok(P.shown() === "whatsnew" || pg.shows, "whats_new: its card comes up");
     ok(!N.pending() && !pg.later("whatsnew") && N.seen() === 9, "whats_new: he heard it: nothing pending, no note, seen");
     // a talk takes the note before the gift: no note again after the gift
     const pg2 = page({ at: at(2026, 12, 19, 8, 0), ver: 9, ls: makeLS({ plugVer: "8" }) });
