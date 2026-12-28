@@ -1,0 +1,93 @@
+"""his morning bulletin (farida_news.py): made-up feeds, a made-up writer, no Google, no internet"""
+import json, os, sys, tempfile, time, unittest
+from unittest import mock
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import farida_news as N, farida_say
+
+NOW = time.mktime((2026, 12, 28, 5, 0, 0, 0, 0, -1))
+def feed(n, now=NOW, extra=""):
+    d = time.strftime("%a, %d %b %Y %H:%M:%S +0000", time.gmtime(now - 3600))
+    return ("<rss>" + "".join(f'<item><title><![CDATA[خبر {chr(0x628 + n % 20) * 3} {chr(0x628 + i) * 3} مهم للناس النهارده]]></title><description>كلام &lt;b&gt;كتير&lt;/b&gt;</description><link>https://x.test/{n}/{i}</link><pubDate>{d}</pubDate><media:thumbnail url="https://x.test/p{i}.jpg"/></item>' for i in range(4)) + extra + "</rss>").encode()
+SAY = "الحكومة أعلنت النهارده عن مشروع جديد هيوصل المية لقرى كتير في الصعيد قبل الصيف"
+
+
+class News(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory(); self.p = [mock.patch.object(N, "DIR", self.d.name), mock.patch.object(N, "_voice", lambda: ("k", "Aoede")), mock.patch.object(N, "picture", lambda x, get=None: b"\xff\xd8pic"), mock.patch.object(N, "_diag", self.log)]
+        self.said = []; [p.start() for p in self.p]; N._st.update(day=None, busy="", why="", n=0, nday="", force=False, feeds="", tries={}, pics={}, wait=0.0, later=0)
+        self.hooks = dict(N._h); N._h.update(gem=None, wx=None, house=None, name=None, busy=None)
+    def tearDown(self): [p.stop() for p in self.p]; N._h.update(self.hooks); self.d.cleanup()
+    def log(self, t): self.said.append(t)
+
+    def test_feed(self):
+        old = "<item><title>قديم</title><link>https://x.test/o</link><pubDate>Mon, 01 Jan 2024 00:00:00 GMT</pubDate></item>"
+        l = N.parse(feed(1, extra=old), "eg", "س", NOW); self.assertEqual(len(l), 4); self.assertEqual(l[0]["d"], "كلام كتير"); self.assertEqual(l[0]["pic"], "https://x.test/p0.jpg")
+        self.assertGreater(N._when("12/28/2026 6:15:15 AM"), 0); self.assertGreater(N._when("2026-12-28T06:15:15Z"), 0); self.assertEqual(N._when("x"), 0)
+
+    def test_only_public_addresses(self):
+        for u in ("http://example.com/a", "https://127.0.0.1/a", "https://10.0.0.1/", "https://localhost/", "file:///etc/passwd", "https://example.com:8080/"): self.assertFalse(N._public(u), u)
+
+    def test_shape(self):
+        st = [{"c": "eg", "src": "س", "t": f"t{i}", "d": "", "at": 1, "link": f"https://x.test/{i}", "pic": "https://x.test/p"} for i in range(9)]
+        ok = {"id": 1, "c": "eg", "h": "عنوان", "say": SAY, "more": "", "pic": True}
+        l = N.shape({"items": [dict(ok, id=2, c="sec"), ok, ok, dict(ok, id=77), dict(ok, id=3, say=SAY + " فريدة"), dict(ok, id=4, say="This is English text and it is long enough"), dict(ok, id=5, say=SAY + " https://x.y"), "x", dict(ok, id=6, c="zzz", pic=False)]}, st)
+        self.assertEqual([x["k"] for x in l], ["eg", "eg", "sec"]); self.assertEqual(l[1]["img"], "")
+
+    def test_words(self):
+        self.assertEqual([N.words(x) for x in (0, 9, 19, 21, 30, -3)], ["صفر", "تسعة", "تسعتاشر", "واحد وعشرين", "تلاتين", "تحت الصفر تلاتة"])
+        wx = {"days": [{"d": "2026-12-28", "hi": 18, "lo": 9, "pop": 70, "kind": "rain"}]}; t = N.hello(NOW, "كابتن", wx)
+        for w in ("يا كابتن", "الاتنين", "تمنتاشر", "تسعة", "شمسية"): self.assertIn(w, t)
+        self.assertNotRegex(t, r"\d|فريدة"); self.assertNotIn("الجو", N.hello(NOW, "", {"days": [{"d": "2026-12-20", "hi": 1, "lo": 1}]}))
+
+    def test_house(self):
+        self.assertEqual(N.house(None, NOW), ""); self.assertIn("هادية", N.house({"cams": [], "ev": []}, NOW)); self.assertEqual(N.house({"cams": None, "ev": []}, NOW), "")
+        t = N.house({"cams": [{"t": NOW, "who": ["سلمى"]}, {"t": NOW, "who": [], "strangers": True, "at": "الباب"}], "ev": [{"t": NOW, "k": "power"}, {"t": NOW, "k": "netdown"}, {"t": NOW, "k": "problem"}, {"t": NOW, "k": "solved"}]}, NOW)
+        for w in ("حركتين", "سلمى", "حد مش معروف مرة واحدة", "عند الباب", "النور قطع", "النت فصل", "واتحلت"): self.assertIn(w, t)
+        self.assertNotRegex(t, r"\d|[A-Za-z]"); self.assertNotIn("، ،", t)
+
+    def run_all(self, ask, voice=None):
+        seq = {"n": 0}
+        def g(u, *a): seq["n"] += 1; return feed(seq["n"])
+        with mock.patch.object(N, "_claude", ask), mock.patch.object(N, "record", voice or (lambda t, c=None: b"Ogg" + t.encode())):
+            for _ in range(200):
+                if N._load().get("done"): break
+                N.once(NOW, get=g)
+
+    def writer(self, system, user):
+        import re
+        ids = [int(x) for x in re.findall(r"^(\d+)\. \[", user, re.M)] or [int(x) for x in re.findall(r"^STORY (\d+)", user, re.M)]
+        return {"items": [{"id": i, "c": list(N.CATS)[i % 6], "h": f"عنوان {i}", "say": SAY, "more": "تفاصيل", "pic": i % 2 == 0} for i in ids[:12]]}
+
+    def test_the_night(self):
+        N._h.update(name=lambda: "كابتن", house=lambda s: {"cams": [], "ev": []}); self.run_all(self.writer)
+        with mock.patch.object(N.time, "strftime", lambda f, *a: "2026-12-28"): v = N.view()
+        self.assertTrue(v["ready"]); k = [x["k"] for x in v["items"]]; self.assertEqual(k[:2], ["hello", "house"]); self.assertEqual(k[-1], "bye"); self.assertEqual(v["items"][1]["priv"], 1); self.assertTrue(any(x["pic"] for x in v["items"]))
+        for x in v["items"]:
+            for s in x["s"]: self.assertEqual(N.blob(s + ".ogg")[1], "audio/ogg")
+        self.assertIsNone(N.blob("../day.json")); self.assertIsNone(N.blob("day.json")); self.assertEqual(oct(os.stat(N._path("day.json")).st_mode & 0o777), "0o600")
+        for l in self.said: self.assertNotRegex(l, "كابتن|عنوان")
+        self.assertNotIn("كابتن", N.cmd() + N.cmd("heads"))
+        N._st["day"] = None; self.assertTrue(N._load()["done"])   # (a restart: all is there)
+        with mock.patch.object(N.time, "strftime", lambda f, *a: "2026-12-28"): N.view("2026-12-28")
+        self.assertTrue(N._load()["told"]); self.assertIsNone(N._fresh(N._load(), NOW + 9999))
+
+    def test_fallbacks(self):
+        def no(*a): raise RuntimeError("x")
+        self.run_all(no); self.assertEqual(N._load()["by"], "headlines"); self.assertGreaterEqual(len(N._load()["items"]), 5)
+
+    def test_a_voice_that_does_not_come(self):
+        self.run_all(self.writer, voice=lambda t, c=None: b"")
+        with mock.patch.object(N.time, "strftime", lambda f, *a: "2026-12-28"): self.assertFalse(N.view()["ready"])
+
+    def test_not_at_other_hours(self):
+        with mock.patch.object(N, "feeds", side_effect=AssertionError): self.assertGreater(N.once(NOW + 12 * 3600), 60); self.assertGreater(N.once(NOW - 3600), 60)
+
+    def test_new_words_keep_the_old_until_recorded(self):
+        self.run_all(self.writer); a = N._load()["hello"]; N._h["name"] = lambda: "كابتن"
+        with mock.patch.object(N, "record", side_effect=farida_say.Later("x")): N.once(NOW + 4000)
+        self.assertEqual(N._load()["hello"], a)
+        with mock.patch.object(N, "record", lambda t, c=None: b"Ogg"): N.once(NOW + 8000)
+        self.assertIn("كابتن", N._load()["hello"])
+
+
+if __name__ == "__main__": unittest.main()
