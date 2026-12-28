@@ -38,7 +38,8 @@
     const k = Math.max(w / m.w, h / m.h) * r; g.setTransform(k, 0, 0, k, (w * r - m.w * k) / 2, (h * r - m.h * k) / 2);
     const path = (l) => { g.moveTo(l[0], l[1]); for (let i = 2; i < l.length; i += 2) g.lineTo(l[i], l[i + 1]); };
     for (const kind of AREA) { g.fillStyle = C[kind]; for (const a of m.areas) if (a[0] === kind) { g.beginPath(); for (let i = 1; i < a.length; i++) path(a[i]); g.fill("evenodd"); } }
-    g.lineCap = g.lineJoin = "round"; const wide = [0, 6, 10, 13, 17];
+    g.lineCap = g.lineJoin = "round"; const wide = m.wide || [0, 6, 10, 13, 17];   // (the house says how thin on a wide view)
+   
     for (const c of [1, 2, 3, 4]) for (const edge of [1, 0]) {
       g.strokeStyle = c === 4 ? (edge ? C.bigEdge : C.big) : edge ? C.edge : C.way; g.lineWidth = wide[c] + (edge ? 2 : 0); g.beginPath(); for (const x of m.roads) if (x[0] === c) path(x[2]); g.stroke();
     }

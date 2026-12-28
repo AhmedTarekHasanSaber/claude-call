@@ -4,7 +4,7 @@
 const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");
 const src = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/claudecall/farida/HisPlaces.java"), "utf8");
 const fn = (head) => { const i = src.indexOf(head); if (i < 0) throw new Error("no " + head); let d = 0; for (let k = src.indexOf("{", i); ; k++) { if (src[k] === "{") d++; else if (src[k] === "}" && !--d) return src.slice(i, k + 1); } };
-const body = [fn("private static long look("), fn("static String in("), fn("private static void see(")].join("\n").replace(/System\.currentTimeMillis\(\)/g, "T");
+const body = [fn("private static long look("), fn("static String in("), fn("static String near("), fn("private static void see(")].join("\n").replace(/System\.currentTimeMillis\(\)/g, "T");
 const code = `import java.util.*;
 public class PlacesDay {
   static long T = 1000000000L; static long lookAt, fixAsked, candAt, insideAt, waitAt; static String cand = "", wait = ""; static Location last; static Map<String,String> P = new HashMap<>(); static List<String> told = new ArrayList<>();
@@ -15,28 +15,34 @@ public class PlacesDay {
   static class Nas { static String via = "ts"; static long viaAt; static boolean net; static Pr prefs(Context c) { return new Pr(); } static boolean onNetOf(Context c, String s) { return net; } }
   static class CarPlace { static Map<String,double[]> M = new LinkedHashMap<>(); static List<String> ids(Context c) { return new ArrayList<>(M.keySet()); } static double[] at(Context c, String k) { return M.get(k); } static Location now(Context c) { return null; } }
   static boolean may(Context c) { return true; } static void leaveOn(Context c) {} static long age(Location l) { return l == null ? Long.MAX_VALUE : T - l.t; } static void send(Context c) { if (!wait.isEmpty()) { told.add(wait); wait = ""; } }
+  static final Map<String,double[]> WAY = new HashMap<>(); static final ArrayList<Map<String,Float>> TRAIL = new ArrayList<>(); static Location prev; static long prevAt; static float path;
+  static void drive(double to, double kmh) { for (double st = kmh / 3.6 * 30; Math.abs(to - x) > 1; ) { x += Math.signum(to - x) * Math.min(st, Math.abs(to - x)); sp = (float) (kmh / 3.6); tick(30000); look(C); } sp = 0; }   // on the road, a look each half minute
   static double x; static boolean sky = true; static float sp = 0, acc = 20; static int asks; static long pend;
   static void ask(Context c, long now) { if (now - fixAsked < 25000) return; fixAsked = now; asks++; pend = now + 8000; }   // the satellites answer 8 s later, if there is a sky
   static Context C = new Context();
   static void tick(long ms) { for (long e = T + ms; T < e; ) { T += 1000; if (pend > 0 && T >= pend) { pend = 0; if (sky) { last = new Location(); last.a = 10 + x / 111000; last.o = 20; last.t = T; last.sp = sp; last.acc = acc; } } } }
   static void awake(int min) { for (long e = T + min * 60000L; T < e; ) tick(Math.max(15000, look(C))); }              // her screen on
   static void bag(int min) { for (long e = T + min * 60000L; T < e; ) { tick(240000); look(C); tick(35000); look(C); } }  // in his bag: two looks each four minutes
-  static void fresh(String at) { P.clear(); if (!at.isEmpty()) P.put("hisAt", at); told.clear(); cand = ""; last = null; x = 5000; sky = true; sp = 0; acc = 20; Nas.via = "ts"; Nas.viaAt = 0; Nas.net = false; T += 9999999; asks = 0; Car.tab = true; }
+  static void fresh(String at) { P.clear(); if (!at.isEmpty()) P.put("hisAt", at); told.clear(); cand = ""; last = null; WAY.clear(); TRAIL.clear(); prev = null; path = 0; x = 5000; sky = true; sp = 0; acc = 20; Nas.via = "ts"; Nas.viaAt = 0; Nas.net = false; T += 9999999; asks = 0; Car.tab = true; }
   static int n, bad; static void is(String want, String what) { n++; String g = String.join(",", told); if (!g.equals(want)) { bad++; System.out.println("FAIL " + what + ": " + g + " instead of " + want); } }
   ${body}
   public static void main(String[] z) {
     CarPlace.M.put("home", new double[]{10, 20}); CarPlace.M.put("work", new double[]{10 + 10000 / 111000.0, 20}); CarPlace.M.put("p12ab", new double[]{10 + 20000 / 111000.0, 20});
-    fresh(""); x = 10050; awake(6); is("", "the first time she knows is no news"); x = 5000; sp = 15; awake(5); is("leave work", "he left his work");
+    fresh(""); x = 10050; awake(6); is("", "the first time she knows is no news"); x = 5000; sp = 15; awake(5); is("leave work,near home", "he left his work, and is 5 km from home");
     fresh("out"); x = 10050; awake(8); is("arrive work", "he reached his work"); sky = false; awake(60); is("arrive work", "indoors all day: nothing more"); sky = true; x = 10330; awake(10); is("arrive work", "a fix that wanders is not leaving"); x = 12000; awake(6); is("arrive work,leave work", "and then he left");
     fresh("out"); x = 20010; awake(6); is("arrive p12ab", "a place of his own name");
     fresh("out"); x = 10050; sp = 14; awake(2); x = 13000; awake(5); is("", "driving past");
     fresh("out"); x = 10100; tick(240000); look(C); tick(35000); look(C); x = 14000; bag(20); is("", "in his bag, slow past his work: seen once at its door is not arriving");
     fresh("out"); x = 10050; tick(240000); look(C); tick(35000); look(C); sky = false; bag(15); is("arrive work", "in his bag, he went in: no satellite indoors");
-    fresh("out"); x = 10050; bag(15); x = 5000; bag(20); is("arrive work,leave work", "in his bag, there and away");
+    fresh("out"); x = 10050; bag(15); x = 5000; bag(20); is("arrive work,leave work,near home", "in his bag, there and away");
     fresh("out"); Nas.via = "lan"; x = 40; for (int i = 0; i < 12; i++) { Nas.viaAt = T; awake(1); } is("arrive home", "the house's Wi-Fi"); int a = asks; Nas.net = true; Nas.via = ""; bag(400); if (asks != a) { bad++; System.out.println("FAIL asleep on the house's Wi-Fi she asked the satellites " + (asks - a)); } n++; is("arrive home", "a night at home");
     Nas.net = false; Nas.via = "ts"; Nas.viaAt = T; x = 4000; awake(6); is("arrive home,leave home", "he went out");
     fresh("out"); Nas.via = "lan"; Nas.net = true; x = 10050; for (int i = 0; i < 12; i++) { Nas.viaAt = T; awake(1); } is("arrive work", "his work's Wi-Fi with the house's numbers is not home");
     fresh("work"); x = 40; awake(6); is("arrive home", "straight from one place into another: only where he is");
+    fresh("work"); x = 10000; awake(4); drive(6000, 50); is("leave work", "on the road, still far from home"); drive(4000, 50); is("leave work,near home", "5 km before home"); drive(300, 50); is("leave work,near home", "said once"); x = 40; awake(6); is("leave work,near home,arrive home", "and there (the house keeps quiet then)");
+    fresh("home"); x = 40; awake(4); drive(6500, 50); is("leave home,near work", "5 km before work, not before"); drive(14900, 60); is("leave home,near work", "past his work"); drive(19000, 60); is("leave home,near work,near p12ab", "on to another place");
+    fresh("home"); x = 40; awake(4); drive(3000, 40); drive(1500, 40); is("leave home,near home", "a short errand: near again at 60 % of the way back, no other place");
+    fresh("work"); x = 10000; awake(4); drive(7000, 50); drive(9000, 50); is("leave work,near work", "he turned back"); 
     System.out.println(bad == 0 ? "no errors (" + n + " checks)" : bad + " failed"); System.exit(bad == 0 ? 0 : 1);
   }
 }`;

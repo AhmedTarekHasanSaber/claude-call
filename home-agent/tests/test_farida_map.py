@@ -36,13 +36,13 @@ def world(ids):
 
 class Map(unittest.TestCase):
     def setUp(self):
-        self.d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.d, True); m._one["k"] = None
+        self.d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.d, True); m._seen.clear()
         for k in ("BIN", "IDX", "PIN"): p = mock.patch.object(m, k, os.path.join(self.d, k)); p.start(); self.addCleanup(p.stop)
 
     def test_once_from_the_world_then_a_view_from_the_house(self):
         self.assertIsNone(m.view(LAT, LON)); x, y = (int(q) for q in m.at(LAT, LON)); ids = sorted(m.tile_id(14, x + a, y + b) for a in (-1, 0, 1) for b in (-1, 0, 1)); w = world([5] + ids + [1 << 40]); asked = []
         n, mb = m.fetch(lambda a, k: asked.append((a, k)) or w[a:a + k], out=(m.BIN, m.IDX)); self.assertEqual(n, 9); self.assertEqual(sorted(os.listdir(self.d)), ["BIN", "IDX"]); self.assertLess(len(asked), 6)
-        v = m.view(LAT, LON); self.assertTrue(v["roads"] and all(r[0] == 4 and r[1] == "طريق" for r in v["roads"])); self.assertEqual({a[0] for a in v["areas"]}, {"green"}); self.assertEqual(v["names"][0][0], "الحي")
+        v = m.view(LAT, LON, size=1100); self.assertNotIn("wide", v); f = m.view(LAT, LON); self.assertEqual(len(f["wide"]), 5); self.assertIs(m.view(LAT, LON), f); self.assertTrue(v["roads"] and all(r[0] == 4 and r[1] == "طريق" for r in v["roads"])); self.assertEqual({a[0] for a in v["areas"]}, {"green"}); self.assertEqual(v["names"][0][0], "الحي")
         X, Y = m.at(LAT, LON); r = next(r for r in v["roads"] if r[2][0] <= 640 <= r[2][2]); self.assertAlmostEqual(r[2][0], 640 + (x - X) * 1100, delta=.1); self.assertAlmostEqual(r[2][1], 400 + (y + 2000 / 4096 - Y) * 1100, delta=.1)   # the place in the middle
         json.dumps(v); self.assertIsNone(m.view(10.0, 10.0)); self.assertNotIn(str(LAT), m.state())   # (no map there; a state is sizes only)
 

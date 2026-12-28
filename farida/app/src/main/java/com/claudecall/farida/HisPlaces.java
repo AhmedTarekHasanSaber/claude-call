@@ -27,6 +27,7 @@ import android.provider.Settings;
  * He reaches one of his places, or leaves it: the house says so on the TV and on her tablet (he said Dec 28 about the tablet he carries: «لما اكون بره ويديتكت اللوكيشنز من اللوكيشن
  * المعروفة بتاعته، يعمل نفس التصرف … بابا في الشغل»، «لما امشي من الشغل يقول لهم بابا مشي من الشغل»). The same on his tablet and in his car (build 147). Only HIS places (the house's one list,
  * CarPlace.his): the word sent is the place's id, never where he is; anywhere else nothing is sent and nothing is kept but «out». At home on the house's Wi-Fi no satellite is asked.
+ * On his way in (build 151; Dec 28 «قبل ما اوصل للمكان بمثلا 5 كيلو يأناونس إن أنا مثلا داخل على المكان»): about 5 km before it, once («near»), when what he drives brings him straight nearer to it.
  * Two minutes standing inside = there; a minute outside (150 m past its edge) = left. What was so before she knew is not news.
  */
 final class HisPlaces {
@@ -104,6 +105,7 @@ final class HisPlaces {
         }
         if (fresh) {
             String k = in(c, l, at);
+            String n = near(c, l, now, "out".equals(at) && "out".equals(k) && wait.isEmpty()); if (!n.isEmpty()) { wait = "near " + n; waitAt = now; send(c); }
             if (!"out".equals(k)) insideAt = now;
             if (!"out".equals(k) && !k.equals(at) && l.hasSpeed() && l.getSpeed() > 4) { cand = ""; return 30_000; }   // passing by
             see(c, k, now, "out".equals(k) ? 60_000 : 120_000);
@@ -122,6 +124,39 @@ final class HisPlaces {
             float r = ("home".equals(k) ? 200 : 250) + (k.equals(at) ? 150 + l.getAccuracy() : 0);
             if (d[0] < r && (d[0] < bd || k.equals(at))) { best = k; bd = k.equals(at) ? 0 : d[0]; }
         }
+        return best;
+    }
+
+    /** each place: the farthest he was since he was there, where he was when she said he comes (0 = not said), when; the way he drove lately: {metres, then how far each place was} (in memory only) */
+    private static final java.util.Map<String, double[]> WAY = new java.util.HashMap<>(); private static final java.util.ArrayList<java.util.Map<String, Float>> TRAIL = new java.util.ArrayList<>(); private static Location prev; private static long prevAt; private static float path;
+    /** the place he is on his way into, once, about 5 km before it (nearer when he comes from near), or "". The house's farida_places.coming is the same */
+    static String near(Context c, Location l, long now, boolean may) {
+        float[] d = new float[1]; float step = 0; java.util.List<String> ids = CarPlace.ids(c);
+        if (prev != null) {
+            Location.distanceBetween(prev.getLatitude(), prev.getLongitude(), l.getLatitude(), l.getLongitude(), d); step = d[0];
+            if (step > 60f * Math.max(1000, now - prevAt) / 1000f + 300 || now - prevAt > 25 * 60_000) TRAIL.clear();   // (a wild fix, or a long silence: the way begins again)
+        }
+        java.util.Map<String, Float> x = new java.util.HashMap<>();
+        for (String k : ids) { double[] p = CarPlace.at(c, k); if (p == null) continue; Location.distanceBetween(l.getLatitude(), l.getLongitude(), p[0], p[1], d); x.put(k, d[0]); }
+        if (prev == null || step >= 50 || TRAIL.isEmpty()) { prev = l; prevAt = now; path += step; java.util.Map<String, Float> t = new java.util.HashMap<>(x); t.put("", path); TRAIL.add(t); }
+        while (TRAIL.size() > 2 && path - TRAIL.get(1).get("") >= 1000) TRAIL.remove(0);
+        WAY.keySet().retainAll(x.keySet());
+        for (String k : x.keySet()) {
+            double[] w = WAY.get(k); float v = x.get(k); if (w == null) WAY.put(k, w = new double[]{v, 0, 0});
+            if (v < 400) w[0] = w[1] = 0; else w[0] = Math.max(w[0], v);
+            if (w[1] > 0 && (now - w[2] > 90 * 60_000 || v > w[1] + 2500)) { w[1] = 0; w[0] = v; }   // (he went elsewhere)
+        }
+        java.util.Map<String, Float> old = TRAIL.get(0); float way = path - old.get(""); if (way < 700 || !may) return ""; for (float v : x.values()) if (v < 400) return "";   // (he is said to have left first)
+        boolean big = false; for (String k : new String[]{"home", "work"}) if (x.containsKey(k) && x.get(k) > 400 && old.containsKey(k) && old.get(k) - x.get(k) >= .6f * way) big = true;
+        String best = ""; float bs = 0;
+        for (String k : x.keySet()) {
+            double[] w = WAY.get(k); float v = x.get(k); boolean main = "home".equals(k) || "work".equals(k);
+            if (w[1] > 0) { if (now - w[2] < 20 * 60_000 && v <= w[1]) return ""; continue; }   // (one at a time)
+            float s = old.containsKey(k) ? (old.get(k) - v) / way : 0; double ring = w[0] < 1500 || big && !main ? 0 : Math.min(5000, .6 * w[0]);   // (the shop on the road home: nobody can tell he will stop there; it is said when he does)
+            boolean behind = false; for (String j : x.keySet()) if (!j.equals(k) && (!main || "home".equals(j) || "work".equals(j)) && old.containsKey(j) && (old.get(j) - x.get(j)) / way >= .6f && Math.abs(x.get(j) - v) <= 5000) behind = true;   // (another place of his on the same road: which one, nobody knows yet)
+            if (!behind && s >= .6f && v > 400 && v <= ring && s + (main ? 10 : 0) > bs) { best = k; bs = s + (main ? 10 : 0); }
+        }
+        if (!best.isEmpty()) { double[] w = WAY.get(best); w[1] = x.get(best); w[2] = now; }
         return best;
     }
 

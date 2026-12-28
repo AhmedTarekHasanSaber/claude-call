@@ -11,7 +11,7 @@ Z, BOX = 14, (21.9, 24.6, 31.8, 37.0)   # south, west, north, east: all of Egypt
 BUILDS, HOST = "https://build-metadata.protomaps.dev/builds.json", "build.protomaps.com"
 GAP, CHUNK = 64 * 1024, 4 << 20
 _lock, _get = threading.Lock(), {"on": False, "why": "", "mb": 0.0}
-_one = {"k": None, "v": None}
+_seen = {}
 
 def _varints(b):
     out, r, s = [], 0, 0
@@ -154,11 +154,14 @@ GREEN = {"park", "garden", "grass", "grassland", "forest", "wood", "golf_course"
 GREY = {"hospital", "university", "school", "college", "industrial", "commercial", "retail", "military", "aerodrome", "airfield", "railway", "kindergarten", "stadium", "zoo"}
 ROAD = {"highway": 4, "major_road": 3, "minor_road": 1}
 
-def view(lat, lon, w=1280, h=800, size=1100):
+FAR = 440   # dots a tile: the picture is about 6 km across (he said Dec 28: «عامل زوم جامد على الخريطة … المفروض يبقى الفيو أعلى من كده شوية»; it was 2.5 km, 1100)
+def view(lat, lon, w=1280, h=800, size=FAR):
     """what is drawn round a place, in the picture's own dots with the place in the middle: {areas: [[kind, ring, …]], roads: [[class, name, line]], names: [[text, x, y, kind]]}; None = no map (here)"""
     k = (round(lat, 5), round(lon, 5), w, h, size)
-    if _one["k"] == k: return _one["v"]
+    v = _seen.get(k)
+    if v: return v
     if not have(): return None
+    far = size < 900   # so wide: thin streets, no small street's name, nothing shorter than a few dots
     cx, cy = at(lat, lon); areas, roads, names, got = [], [], [], 0; pad = 40
     for ty in range(int(cy - h / 2 / size), int(cy + h / 2 / size) + 1):
         for tx in range(int(cx - w / 2 / size), int(cx + w / 2 / size) + 1):
@@ -188,12 +191,15 @@ def view(lat, lon, w=1280, h=800, size=1100):
                     if d.get(3) == 3: areas.append([cls] + flat) if cls else None
                     elif lname == "roads":
                         c = ROAD[kind]; c = 2 if kind == "major_road" and p.get("kind_detail") in ("tertiary", "tertiary_link") else c
-                        roads += [[c, nm, l] for l in flat if len(l) > 3]
+                        roads += [[c, "" if far and c == 1 else nm, l] for l in flat if len(l) > 3 and not (far and c == 1 and max(l[::2]) - min(l[::2]) + max(l[1::2]) - min(l[1::2]) < 7)]
                     elif d.get(3) == 1 and nm and (lname == "places" or kind in ("park", "hospital", "university", "school", "mall", "place_of_worship", "supermarket", "station", "stadium", "museum")):
                         x, y = ls[0][0]
                         if 0 < x < w and 0 < y < h: names.append([nm, x, y, "place" if lname == "places" else "poi"])
-    v = {"w": w, "h": h, "areas": areas, "roads": roads, "names": names[:60]} if got else None
-    _one.update(k=k, v=v); return v
+    v = {"w": w, "h": h, "areas": areas, "roads": roads, "names": names[:60], **({"wide": [0, 2, 4.5, 7, 9]} if far else {})} if got else None
+    with _lock:
+        while len(_seen) > 3: _seen.pop(next(iter(_seen)))   # (the tablet's and the TV's, of the last two)
+        _seen[k] = v
+    return v
 
 def pin(path="", box=360):
     """`house farida pin <his file on the NAS>`: his picture for the pin, once; «off» takes it away. The answer never says the path"""
