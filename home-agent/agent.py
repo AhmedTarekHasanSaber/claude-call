@@ -3622,6 +3622,8 @@ def _lvl_refresh():
             for x in th: x.start()
             for x in th: x.join(30)
             _lvl["ok"], _lvl["t"] = ok, time.time()
+            try: open("/data/camlevel_probe.txt", "a").write(time.strftime("%F %T ") + f"levelled paths that open: {', '.join(sorted(ok)) or 'none'} of {', '.join(names) or 'none listed'}\n")
+            except OSError: pass
         finally: _lvl["busy"] = False
     threading.Thread(target=go, daemon=True).start()
 
