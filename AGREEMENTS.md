@@ -1648,6 +1648,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     she learns new moves by herself: a daily step (on the NAS, with the day's digest) composes new expressions /
     animations from her own building blocks (eyes, fx, draw), checked against limits (no new sound without his OK, never
     racing eyes, brightness rules) and kept as data she can use, with the new ones listed in the phone's «فريدة» tab.
+  Dec 28 (he said «زرارين المسح و النقل بياخدوا وقت طويل جدا»): delete / move act on the phone at once and ask the house with `lite`
+  (its answer carries no pictures); a refusal brings the list back. Same day («حطلي تحت كل صوره نسبه تعرف فريده منها عالشخصيه كام
+  فالميه و رتبهم من النسب الاقل للاعلي»): each picture shows the house's `pct` (amber < 40, green ≥ 70) or «شبه <like>» when it looks
+  more like another, in the house's order (lowest first, never re-sorted on the phone); the big view's line says it in words; no pct
+  (an older house) = nothing shown. Tests: `farida_pics_ui.js`, `pics_pct_ui.js`.
 - **Build 12 (Dec 20, at his office):** she never reached the house after he left (07:39, nothing over Tailscale though
   her node said Running), and she never heard her name: every name check failed with status 0, at home too (the
   WebView's `fetch` to generativelanguage.googleapis.com; Google's CORS answer for https://farida.app is fine). Now the

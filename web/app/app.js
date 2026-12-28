@@ -3544,6 +3544,11 @@
   // so the swipe never closes the page), each with «امسح الصورة دي» (asks first). «رجوع» from the big view lands on the
   // grid, from the grid on her tab. The home Wi-Fi only, like the rest of hers. NAS / tablet side: farida_pics / farida_pic_del.
   const JPG = /^[A-Za-z0-9+/]{40,400000}={0,2}$/;
+  const pctCls = (v) => v >= 70 ? "ok" : v >= 40 ? "" : "warn";
+  const pctTag = (x) => !x || !("pct" in x) ? "" : x.like ? `<i class="fppct warn">${esc(tr("شبه"))} <span data-noi18n dir="auto">${esc(x.like)}</span></i>`
+    : x.pct == null ? "" : `<i class="fppct ${pctCls(+x.pct)}">${Math.round(+x.pct)}%</i>`;
+  const pctLine = (x) => !x || !("pct" in x) ? "" : (x.pct == null ? tr("مفيش صور تانية يتقاس عليها") : tr("فريدة بتعرفه من الصورة دي") + " " + Math.round(+x.pct) + "%")
+    + (x.like ? " · " + tr("شبه") + " " + x.like + " " + tr("أكتر: غالبا تتنقل له") : "");
   function picsSheet(p, people) {
     const nm = p.unk ? tr("غير معروف") : p.name || "";
     const m = document.createElement("div");
@@ -3556,7 +3561,11 @@
       pics = (Array.isArray(d.pics) ? d.pics : []).filter((x) => x && typeof x === "object");   // k null = an old look: shown, never deleted
       const st = m.querySelector("#fpxst"), g = m.querySelector("#fpxg"); if (!st) return;
       st.className = "wrap"; st.textContent = pics.length ? "فريدة واخدة " + pics.length + " صورة. دوس على صورة تكبّرها وتقلّب فيهم" : "مفيش صور محفوظة ليه";
-      g.innerHTML = pics.map((x, i) => `<button class="fpth" data-i="${i}">${JPG.test(x.img || "") ? `<img alt="" src="data:image/jpeg;base64,${x.img}">` : `<span>${esc(tr("من غير صورة"))}</span>`}</button>`).join("");
+      // Dec 28 (he said «حطلي تحت كل صوره نسبه تعرف فريده منها عالشخصيه كام فالميه و رتبهم من النسب الاقل للاعلي»): the house sends
+      // pct (0-100, null = no other picture to judge by) and like (someone it looks more like), already lowest first: not sorted here
+      const hasPct = pics.some((x) => "pct" in x);
+      g.innerHTML = pics.map((x, i) => `<button class="fpth" data-i="${i}">${JPG.test(x.img || "") ? `<img alt="" src="data:image/jpeg;base64,${x.img}">` : `<span>${esc(tr("من غير صورة"))}</span>`}${pctTag(x)}</button>`).join("");
+      if (hasPct && pics.length) st.textContent += ". " + tr("الرقم = فريدة بتعرفه من الصورة دي كام في المية؛ الأقل الأول، دول اللي ممكن تمسحهم أو تنقلهم");
       g.querySelectorAll(".fpth").forEach((b) => { b.onclick = () => bigView(+b.dataset.i); });
     };
     const bigView = (at) => {
@@ -3571,7 +3580,7 @@
       const strip = v.querySelector(".fpstrip");
       const cur = () => Math.max(0, Math.min(pics.length - 1, Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth))));
       const label = () => { const i = cur(), x = pics[i]; v.querySelector("#fpbn").textContent = pics.length ? (i + 1) + " من " + pics.length : "";
-        v.querySelector("#fpbw").textContent = x && x.at ? "اتصوّرت " + when(x.at) : "";
+        v.querySelector("#fpbw").textContent = [x && x.at ? "اتصوّرت " + when(x.at) : "", pctLine(x)].filter(Boolean).join(" · ");
         v.querySelector("#fpbdel").disabled = v.querySelector("#fpbmove").disabled = !x || x.k == null; };
       const go = () => { strip.scrollLeft = at * strip.clientWidth; label(); };
       go(); requestAnimationFrame(go);

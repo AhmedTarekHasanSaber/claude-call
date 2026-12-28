@@ -1098,3 +1098,5 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .clview .clstr{display:inline-flex;align-items:center;gap:3px;padding:1px 8px;border-radius:999px;background:rgba(160,107,255,.18);color:#c9b0ff;font-weight:600}
 .clview .clstr .ph{margin-inline-end:0;width:13px;height:13px}
 .fhero .fhface .fhimg{width:40px;height:40px;display:block}
+.fpth{position:relative}.fppct{position:absolute;left:6px;bottom:6px;font-style:normal;font-size:12px;font-weight:700;padding:2px 7px;border-radius:9px;background:rgba(0,0,0,.62);color:#fff}
+.fppct.ok{color:#5fe08f}.fppct.warn{color:#ffb340}
