@@ -44,7 +44,8 @@
         <!-- «بابا وصل البيت» (Dec 26, the car thread for him): the map, his pin and Farida's card for 20 s, then back -->
         <activity android:name=".ArriveActivity" android:exported="true" android:launchMode="singleTask"
             android:taskAffinity="com.claudecall.tv.arrive" android:excludeFromRecents="true" android:noHistory="true"
-            android:screenOrientation="landscape" />
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
         <!-- the stars board's announcement (Dec 27, the board thread for him): a new star / X like the tablet's, then back (farida_board_tv.py) -->
         <activity android:name=".BoardActivity" android:exported="true" android:launchMode="singleTask"
             android:taskAffinity="com.claudecall.tv.board" android:excludeFromRecents="true" android:noHistory="true"

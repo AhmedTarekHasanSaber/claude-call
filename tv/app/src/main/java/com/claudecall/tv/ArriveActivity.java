@@ -50,7 +50,13 @@ public class ArriveActivity extends Activity {
     double lat, lon;
     String say, tileUrl;
     MapView view;
-    org.json.JSONObject map;   // {"w","h","areas":[[kind,[x,y,…],…]],"roads":[[class,name,[x,y,…]]],"names":[[text,x,y,"place"|"poi"]]}
+    org.json.JSONObject map;
+    // Dec 28 (he said, through the tablet thread: «بيجيب صورتي الأول … وبعد كده بيجيب صورة الخريطة، فالمفروض الخريطة تعمل لها
+    // بريبير الأول قبل ما تخش»): nothing is drawn and nothing is said until the map, his photo and the sound are all in
+    // (READY_MS at most, then what came); till then the window is clear and what was on the TV stays seen. SECS count from then.
+    static final long READY_MS = 6000;
+    boolean shown, picDone, mapDone, soundDone, playing;
+    int secs = 20;   // {"w","h","areas":[[kind,[x,y,…],…]],"roads":[[class,name,[x,y,…]]],"names":[[text,x,y,"place"|"poi"]]}
 
     @Override
     protected void onCreate(Bundle b) {
@@ -65,36 +71,56 @@ public class ArriveActivity extends Activity {
         } catch (Exception ignored) {}
         if (say.isEmpty()) say = "بابا وصل";
         tileUrl = str("tiles", "");
-        int secs = Math.max(5, Math.min(120, getIntent().getIntExtra("secs", 20)));
+        secs = Math.max(5, Math.min(120, getIntent().getIntExtra("secs", 20)));
         view = new MapView(this);
         setContentView(view);
         load(str("pic", ""), str("audio", ""));
-        h.postDelayed(this::finish, secs * 1000L);
+        h.postDelayed(this::show, READY_MS);   // what came by then is shown
         Log.i(TAG, "arrive: " + say + " (" + secs + " s)");
+    }
+
+    /** everything in (or READY_MS gone): the card comes, her voice starts, and the seconds begin */
+    void ready() { if (picDone && mapDone && soundDone) show(); }
+
+    void show() {
+        if (shown || isFinishing()) return;
+        shown = true;
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFFF2EFE9));
+        view.invalidate();
+        if (mp != null && soundDone && !playing) { playing = true; try { mp.start(); } catch (Exception ignored) {} }
+        h.postDelayed(this::finish, secs * 1000L);
+        Log.i(TAG, "arrive shown: map " + mapDone + ", photo " + picDone + ", sound " + soundDone);
     }
 
     String str(String k, String d) { String v = getIntent().getStringExtra(k); return v == null ? d : v; }
 
     void load(final String picUrl, final String audio) {
+        soundDone = audio.isEmpty();
         if (!audio.isEmpty()) {
             try {
                 mp = new MediaPlayer();
                 mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build());
                 mp.setDataSource(audio);
-                mp.setOnPreparedListener(MediaPlayer::start);
+                mp.setOnPreparedListener(m -> {   // prepared and waiting: it plays when the card shows
+                    soundDone = true;
+                    if (shown && !playing) { playing = true; m.start(); } else ready();
+                });
+                mp.setOnErrorListener((m, a, b) -> { soundDone = true; mp = null; ready(); return true; });
                 mp.prepareAsync();
-            } catch (Exception e) { Log.w(TAG, "arrive: no sound: " + e); }
+            } catch (Exception e) { Log.w(TAG, "arrive: no sound: " + e); mp = null; soundDone = true; }
         }
+        new Thread(() -> {   // his photo (it may be empty: his wife's card) alongside the map
+            Bitmap p = picUrl.isEmpty() ? null : fetch(picUrl);
+            h.post(() -> { pic = p; picDone = true; if (shown) view.invalidate(); ready(); });
+        }).start();
         new Thread(() -> {
-            if (!picUrl.isEmpty()) {
-                Bitmap p = fetch(picUrl);
-                if (p != null) h.post(() -> { pic = p; view.invalidate(); });
-            }
-            if (tileUrl.isEmpty()) return;
+            if (tileUrl.isEmpty()) { h.post(() -> { mapDone = true; ready(); }); return; }
             if (tileUrl.contains("map.json")) {   // the house's own vector map (Dec 26, the tablet thread): drawn here
                 String js = fetchText(tileUrl);
-                if (js != null) try { final org.json.JSONObject m = new org.json.JSONObject(js); h.post(() -> { map = m; view.invalidate(); }); }
-                catch (Exception e) { Log.w(TAG, "arrive: bad map: " + e); }
+                org.json.JSONObject m = null;
+                if (js != null) try { m = new org.json.JSONObject(js); } catch (Exception e) { Log.w(TAG, "arrive: bad map: " + e); }
+                final org.json.JSONObject mm = m;
+                h.post(() -> { map = mm; mapDone = true; if (shown) view.invalidate(); ready(); });
                 return;
             }
             double[] c = px(lat, lon);
@@ -102,8 +128,9 @@ public class ArriveActivity extends Activity {
             for (int dy = -3; dy <= 3; dy++) for (int dx = -5; dx <= 5; dx++) {
                 final int x = cx + dx, y = cy + dy;
                 Bitmap t = fetch(tileUrl.replace("{z}", "" + Z).replace("{x}", "" + x).replace("{y}", "" + y));
-                if (t != null) h.post(() -> { tiles.put(x + "/" + y, t); view.invalidate(); });
+                if (t != null) h.post(() -> { tiles.put(x + "/" + y, t); if (shown) view.invalidate(); });
             }
+            h.post(() -> { mapDone = true; ready(); });
         }).start();
     }
 
@@ -159,6 +186,7 @@ public class ArriveActivity extends Activity {
 
         @Override
         protected void onDraw(Canvas cv) {
+            if (!shown) return;                        // clear till the map is in: what was on the TV stays seen
             int w = getWidth(), hh = getHeight();
             float s = hh / 720f;                       // drawn for 720p, scaled to the TV
             cv.drawColor(0xFFF2EFE9);                  // Google Maps' light ground
@@ -190,7 +218,14 @@ public class ArriveActivity extends Activity {
                 m.postTranslate(pcx - pic.getWidth() * k / 2f, pcy - pic.getHeight() * k / 2f);
                 sh.setLocalMatrix(m); p.setShader(sh);
                 cv.drawCircle(pcx, pcy, R * 0.93f, p); p.setShader(null);
-            } else { p.setColor(0xFFB0BEC5); cv.drawCircle(pcx, pcy, R * 0.93f, p); }
+            } else {   // no photo (his wife's card): a quiet person inside the pin, not an empty grey disc
+                p.setColor(0xFFE3E8EE); cv.drawCircle(pcx, pcy, R * 0.93f, p);
+                p.setColor(0xFF9AA6B2);
+                cv.drawCircle(pcx, pcy - R * 0.22f, R * 0.30f, p);
+                cv.save(); Path clip = new Path(); clip.addCircle(pcx, pcy, R * 0.93f, Path.Direction.CW); cv.clipPath(clip);
+                cv.drawOval(new RectF(pcx - R * 0.58f, pcy + R * 0.16f, pcx + R * 0.58f, pcy + R * 1.1f), p);
+                cv.restore();
+            }
             // the card: white, Farida's two cyan eyes on her dark screen, then the sentence
             float cw = Math.min(w * 0.62f, 820 * s), ch = 150 * s, cx0 = (w - cw) / 2f, cy0 = hh - ch - 48 * s;
             p.setColor(0x22000000); cv.drawRoundRect(new RectF(cx0, cy0 + 6 * s, cx0 + cw, cy0 + ch + 6 * s), 28 * s, 28 * s, p);
@@ -233,7 +268,9 @@ public class ArriveActivity extends Activity {
                 }
                 org.json.JSONArray roads = m.getJSONArray("roads");
                 q.setStyle(Paint.Style.STROKE); q.setStrokeCap(Paint.Cap.ROUND); q.setStrokeJoin(Paint.Join.ROUND);
-                int[] wide = {0, 6, 10, 13, 17};
+                float[] wide = {0, 6, 10, 13, 17};   // the map may bring its own (a wider view: thinner roads, like arrive.js)
+                org.json.JSONArray wj = m.optJSONArray("wide");
+                if (wj != null && wj.length() == 5) for (int i = 0; i < 5; i++) wide[i] = (float) wj.optDouble(i, wide[i]);
                 for (int c = 1; c <= 4; c++) for (int edge = 1; edge >= 0; edge--) {
                     q.setColor(c == 4 ? (edge == 1 ? 0xFFEEB033 : 0xFFF9C74F) : edge == 1 ? 0xFFDADCE0 : 0xFFFFFFFF);
                     q.setStrokeWidth(wide[c] + (edge == 1 ? 2 : 0));

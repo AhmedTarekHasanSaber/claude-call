@@ -34,3 +34,13 @@ class Arrive(unittest.TestCase):
         self.assertIn('tileUrl.contains("map.json")', act)
         self.assertIn("© OpenStreetMap", act)
         self.assertIn("EVEN_ODD", act)                       # the areas' rings, as arrive.js fills them
+
+    def test_the_map_is_ready_before_anything_shows(self):
+        # Dec 28 «بيجيب صورتي الأول … وبعد كده بيجيب صورة الخريطة»: nothing drawn, nothing said till map + photo + sound are in
+        act = open(os.path.join(os.path.dirname(SRC), "ArriveActivity.java"), encoding="utf-8").read()
+        self.assertIn("if (!shown) return;", act)
+        self.assertIn("READY_MS = 6000", act)
+        self.assertNotIn("setOnPreparedListener(MediaPlayer::start)", act)   # the sound waits for the card
+        self.assertIn('optJSONArray("wide")', act)                           # the wider view's road widths
+        man = open(os.path.join(os.path.dirname(SRC), "..", "..", "..", "..", "AndroidManifest.xml"), encoding="utf-8").read()
+        self.assertIn("Theme.Translucent", man.split(".ArriveActivity")[1].split("/>")[0])
