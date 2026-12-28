@@ -840,14 +840,17 @@ def _cam_jpeg(cam, maxage=2.3):
     try:
         if fresh(): return out
         tmp = out + ".tmp"; segs = _ring_segs(cam, raw=True); src = segs[-1][1] if segs else ""
-        if src:
-            subprocess.run(["nice", "-n", "12", "ffmpeg", "-v", "error", "-sseof", "-1.5", "-i", src,
-                            "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "6", "-y", tmp], capture_output=True, timeout=12)
+        # Dec 28 (the tablet thread found it): «.jpg.tmp» made ffmpeg refuse to choose a format (-f mjpeg now), and the last
+        # 1.5 s often hold no keyframe: then the piece's own start (a keyframe) is taken
+        for pre in (["-sseof", "-1.5"], []):
+            if not src or (os.path.exists(tmp) and os.path.getsize(tmp) > 0): break
+            subprocess.run(["nice", "-n", "12", "ffmpeg", "-v", "error", *pre, "-i", src,
+                            "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "6", "-f", "mjpeg", "-y", tmp], capture_output=True, timeout=12)
         if not (os.path.exists(tmp) and os.path.getsize(tmp) > 0):
             rtsp = _cam_rtsp(cam)
             if rtsp:
                 subprocess.run(["nice", "-n", "12", "ffmpeg", "-v", "error", "-rtsp_transport", "tcp", "-i", rtsp,
-                                "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "6", "-y", tmp], capture_output=True, timeout=12)
+                                "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "6", "-f", "mjpeg", "-y", tmp], capture_output=True, timeout=12)
         if os.path.exists(tmp) and os.path.getsize(tmp) > 0: os.replace(tmp, out); return out
         return out if os.path.exists(out) else None
     finally:
