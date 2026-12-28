@@ -3615,8 +3615,9 @@ def cam_level_once():
     none, the Car Cams far louder): the clips are already levelled (CAM_SOUND, loudnorm); for the live view the NAS's Claude
     adds to the relay a levelled copy of each camera (lvl_<name>: the picture as it is, the sound evened by dynaudnorm), made
     only while somebody watches. Claude TV then takes those (`_live_cams`), every camera at one loudness. Once per set of
-    cameras (a new camera = done again)."""
-    time.sleep(600)
+    cameras (a new camera = done again). Starts a minute after the agent (Dec 28: the agent restarted every ~20 min with
+    the other threads' pushes and a 10-minute wait never let the job finish)."""
+    time.sleep(60)
     try: names = sorted(json.load(open(RTSP_FILE, encoding="utf-8")) or {})
     except (OSError, ValueError): return
     key = ",".join(names)
