@@ -102,7 +102,9 @@ public class WebActivity extends Activity {
             @Override public void onPermissionRequest(PermissionRequest r) { r.deny(); }
             @Override public android.graphics.Bitmap getDefaultVideoPoster() { return android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888); }
         });
-        box.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout.LayoutParams under = new FrameLayout.LayoutParams(-1, -1);   // build 148: the ✕ and her eyes (Door.over) stand above the page, on none of its buttons; a film goes full screen under them
+        under.topMargin = Car.tablet(this) && android.provider.Settings.canDrawOverlays(this) ? Math.round((Door.OVER + 2 * Door.EDGE) * getResources().getDisplayMetrics().density) : 0;
+        box.addView(web, under);
         setContentView(box); immersive();
         CookieManager.getInstance().setAcceptCookie(true);
         strictly(() -> web.loadUrl(where(getIntent())));

@@ -312,18 +312,9 @@ public class CamsActivity extends Activity {
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) { poke(); touchAt = SystemClock.elapsedRealtime(); return super.dispatchTouchEvent(e); }
 
-    void addClose() {
-        TextView x = text("✕", 26, true);
-        x.setGravity(Gravity.CENTER);
-        x.setBackground(round(0x88000000, 0x55FFFFFF, 999));
-        int s = dp(52);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(s, s, Gravity.TOP | Gravity.RIGHT);
-        lp.topMargin = dp(16); lp.rightMargin = dp(16);
-        x.setOnClickListener(v -> finish());
-        root.addView(x, lp);
-        closeBtn = x;
-    }
-    View closeBtn;
+    /** build 148: the same ✕ and her eyes as over everything else (Door.java) */
+    void addClose() { door = Door.add(root, 0, this::finish); }
+    View[] door;
 
     void build(JSONArray a) {
         big(null);
@@ -386,7 +377,7 @@ public class CamsActivity extends Activity {
         cl.bottomMargin = dp(14);
         root.addView(bar, cl);
         h.removeCallbacks(blink); h.post(blink);
-        if (closeBtn != null) closeBtn.bringToFront();
+        if (door != null) for (View v : door) v.bringToFront();
         StringBuilder names = new StringBuilder();
         for (Tile t : tiles) names.append(t.name).append(' ');
         Log.i(TAG, "showing " + tiles.size() + " camera(s): " + names.toString().trim());

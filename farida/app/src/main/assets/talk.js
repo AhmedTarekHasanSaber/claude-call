@@ -2365,7 +2365,7 @@
     // unsure name again without the hot word and says `name` itself. Only an older NAS (no v2) keeps the old test.
     if (!called && r.local && !(+r.v >= 2) && r.why === "unsure" && nameIn(raw) && w && w.face) { called = true; S.nu++; }
     if (called) S.wakeText = text || raw;   // build 22.4: «فريدة الساعة كام» is a real ask from its first words
-    if (called && w) { w.doubt = !!(r.local && r.sure === false); w.hit = r.hit || ""; w.clear = w.doubt && !!r.clear; }   // Dec 22: heard once, quickly: the second hearing decides before she makes a sound
+    if (called && w) { w.doubt = !!(r.local && r.sure === false); w.hit = r.hit || ""; w.clear = w.doubt && !!r.clear; w.maybe = w.doubt && !!r.maybe; }   // Dec 22: heard once, quickly: the second hearing decides before she makes a sound
     S.lastHeardText = called ? "" : text;   // 22.5: his words in a written talk (the kept words only: never a hum's guess)
     S.checkErr = ""; G.errRun = 0; G.st = "ok";
     G.ms.push(ms); if (G.ms.length > 21) G.ms.shift();
@@ -2383,7 +2383,7 @@
   function wakeByName(c, w) {
     if (S.state !== "idle" || window.FaridaAsleep || window.FaridaRec) return;
     if (S.test && !(w.from >= S.test.n0)) { if (S.cand === c) S.cand = null; return; }   // selftest.js: a sound of the room from before it
-    const said = S.wakeText, from = Math.max(Ears.oldest(), c.from, w.up ? w.up - 20 : w.from - 50), how = { doubt: !!w.doubt, hit: w.hit || "", clear: !!(w.doubt && w.clear), nameOnly: !moreThanName(said), nameBare: bareName(said), nameTo: w.to }; S.wakeText = "";
+    const said = S.wakeText, from = Math.max(Ears.oldest(), c.from, w.up ? w.up - 20 : w.from - 50), how = { doubt: !!w.doubt, hit: w.hit || "", clear: !!(w.doubt && w.clear), maybe: !!(w.doubt && w.maybe), nameOnly: !moreThanName(said), nameBare: bareName(said), nameTo: w.to }; S.wakeText = "";
     if (S.hunch || mustWrite() || (how.doubt && (S.netDown || (penOk() && inWords(voices()[0]))))) return hunch(from, how, said);
     if (S.cand === c) S.cand = null;
     called(from, how, said);
@@ -2407,9 +2407,11 @@
       if (how.doubt && S.looked > from) { if (how.nameTo <= S.looked + 10) { dbtUp("no"); return log("maybe her name: that moment was looked at already"); } from = Math.min(Ears.n, Math.max(from, S.looked - 50)); }
       h = S.hunch = { at: now, from, job: penOk() ? pen.begin(from) : null, how, said, hit: "", again: "", sure: "", wAt: 0, over: 0, shown: false, toN: how.nameTo || 0 }; S.hunches++; mark("hunch");
       S.wrongAt = S.wrongAt.filter((t) => now - t < HUNCH.calmMs);
-      if ((S.wrongAt.length < 2 || how.clear) && !silentNow()) { h.shown = true; faceCall("heard"); if (!mustWrite() && (!how.clear || S.wrongAt.length < 2 || seenWithin(STRICT_MS))) warmUp(true); }   // a quiet home: her eyes answer at once; with a TV that says it all day long, once it is sure
+      // Dec 28 («بنادي عليها كتير و مش بتسمع او بتطلع علامه الودان»): two wrong ones in half an hour hid her ear from the one who really called. The NAS says now how likely her name itself is
+      // (agent.py name_score; mere copies of the hot word don't come here any more): likely = the ear at once, silent too
+      if (how.maybe || ((S.wrongAt.length < 2 || how.clear) && !silentNow())) { h.shown = true; faceCall("heard"); if (!mustWrite() && (!how.clear || S.wrongAt.length < 2 || seenWithin(STRICT_MS))) warmUp(true); }   // a quiet home: her eyes answer at once; with a TV that says it all day long, once it is sure
       log("maybe her name: heard again before anything opens"); if (h.job) pen.push(Ears.n);
-    } else { h.toN = Math.max(h.toN, how.nameTo || 0); if (how.clear && !h.shown && !silentNow()) { h.shown = true; faceCall("heard"); } h.how = Object.assign(how, { nameTo: h.how.nameTo, clear: how.clear || h.how.clear }); h.said = said || h.said; }
+    } else { h.toN = Math.max(h.toN, how.nameTo || 0); if (!h.shown && (how.maybe || (how.clear && !silentNow()))) { h.shown = true; faceCall("heard"); } h.how = Object.assign(how, { nameTo: h.how.nameTo, clear: how.clear || h.how.clear }); h.said = said || h.said; }
     if (!how.doubt) return hunchSure(h, "first");
     if (how.hit) hunchAgain(h, how.hit);
   }
@@ -2815,7 +2817,7 @@
     // away her NAS is reached over the internet (Tailscale): its answer says the line works, so a «no internet» left by
     // Google's check is over (else her eyes stayed grey while she heard fine); at home the LAN says nothing about it
     if (S.netDown && placeAway()) { S.netDown = false; mood(); }
-    return { text: r.text, raw: typeof r.raw === "string" ? r.raw : "", name: r.name === true, v: +r.v || 0, why: typeof r.why === "string" ? r.why : "", sure: typeof r.sure === "boolean" ? r.sure : undefined, hit: typeof r.id === "string" ? r.id : "", clear: r.clear === true, local: true };
+    return { text: r.text, raw: typeof r.raw === "string" ? r.raw : "", name: r.name === true, v: +r.v || 0, why: typeof r.why === "string" ? r.why : "", maybe: r.maybe === true, sure: typeof r.sure === "boolean" ? r.sure : undefined, hit: typeof r.id === "string" ? r.id : "", clear: r.clear === true, local: true };
   }
   /** what a failed farida/hear means: "busy" (the NAS is there, only slow: never deafness), "retry" (this window once
    *  more), "off" (her ears are off a while: Google's check may take this window) */

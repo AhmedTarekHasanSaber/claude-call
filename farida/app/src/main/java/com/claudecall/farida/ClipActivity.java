@@ -270,21 +270,14 @@ public class ClipActivity extends Activity {
     }
 
     void addButtons() {
-        int s = dp(52);
-        TextView x = text("✕", 26, true);   // like the cameras' ×
-        x.setGravity(Gravity.CENTER);
-        x.setBackground(CamsActivity.round(0x88000000, 0x55FFFFFF, 999));
-        x.setContentDescription("اقفل");
-        x.setOnClickListener(v -> end("closed"));
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(s, s, Gravity.TOP | Gravity.END);
-        lp.topMargin = dp(16); lp.rightMargin = dp(16);
-        root.addView(x, lp);
+        int s = dp(Door.SIZE);
+        Door.add(root, Door.SIZE + 10, () -> end("closed"));   // build 148: the same ✕ and her eyes as over everything else; the speaker between them
         speaker = new Speaker(this);
         speaker.setBackground(CamsActivity.round(0x88000000, 0x55FFFFFF, 999));
         speaker.setContentDescription("الصوت");
         speaker.setOnClickListener(v -> tapSound());
         FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(s, s, Gravity.TOP | Gravity.END);
-        sl.topMargin = dp(16); sl.rightMargin = dp(16) + s + dp(12);
+        sl.topMargin = dp(16); sl.rightMargin = dp(16) + s + dp(10);
         root.addView(speaker, sl);
     }
 

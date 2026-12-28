@@ -217,7 +217,7 @@ async function hold(page, ms, at) { const v = at || await ver(page); await page.
   await p2.evaluate(() => Shush.off('test'));
   const sb2 = await silBox();
   check(!sb2.on && sb2.w === 0, 'not silent: the circle goes: ' + JSON.stringify(sb2));
-  await p2.evaluate(() => document.getElementById('mins').click()); await p2.waitForTimeout(300);
+  await p2.evaluate(() => document.querySelector('#carctl .mic').click()); await p2.waitForTimeout(300);
   check(await p2.evaluate(() => !Shush.silent && !Face.muted && !document.getElementById('sil').classList.contains('on')), 'his mic chip closed: her sound stays (not silent)');
   check(await p2.evaluate(() => Ears.muted), 'the mic chip closed her mic');
   check(b2.errs.length === 0, 'page errors (silent): ' + b2.errs.join(' | '));

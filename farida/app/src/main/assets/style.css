@@ -358,8 +358,6 @@ body.face #note { bottom: 11.5vh; }
 /* build 23: away, the cameras as live stills (#stills, app.js stills()) */
 #stills { position: fixed; inset: 0; z-index: 20; background: #000; opacity: 0; transition: opacity .42s cubic-bezier(.22,1,.36,1); padding: 2vh; }
 #stills.on { opacity: 1; }
-#stills .shut { position: absolute; top: 2vh; right: 2vh; height: 8vh; min-width: 8vh; padding: 0 2.4vh 0 1.6vh; display: flex; align-items: center; gap: 1vh; border: 2px solid rgba(255,255,255,.75); border-radius: 4vh; background: rgba(10,14,20,.86); color: #fff; font: 700 2.8vh/1 Manrope, sans-serif; z-index: 5; direction: ltr; }
-#stills .shut svg { width: 5vh; height: 5vh; fill: currentColor; }
 #stills .st { position: absolute; left: 0; right: 0; top: 50%; margin-top: -1.6vh; text-align: center; font: 500 2.4vh/1.3 Manrope, sans-serif; color: rgba(255,255,255,.75); direction: rtl; }
 #stills img.ok + .st { top: auto; bottom: 1.4vh; left: auto; right: 1.4vh; font-size: 1.9vh; color: #f0aa3c; }
 #stills figure.big { position: absolute; inset: 2vh; z-index: 3; background: #000; } #stills figure.big img { object-fit: contain; }

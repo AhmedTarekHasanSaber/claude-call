@@ -227,7 +227,7 @@
     b.querySelector(".x").addEventListener("click", () => D.padOff("closed"));
     b.querySelector(".clr").addEventListener("click", () => { fit(); pad.strokes = 0; pad.dirty = false; const f = F(); f && f.set("surprised", 600); });
     dots.addEventListener("click", (e) => { const c = e.target && e.target.getAttribute && e.target.getAttribute("data-c"); if (!c) return; pad.color = c; Array.from(dots.children).forEach((d) => d.classList.toggle("on", d === e.target)); });
-    slide(true, -.62);
+    if (window.FaridaDoor) { slide(false); const f = F(); if (f) f.look(.65, 0, 2500); } else slide(true, -.62);   // (build 148: door.js sets her eyes beside the pad, whole)
     const f = F(); f && f.set("excited", 1500);
     pad.idle = setInterval(() => { if (pad && Date.now() - pad.lastAt > 180000) D.padOff("3 min with no drawing"); }, 5000);
     note("pad on");
@@ -348,6 +348,7 @@
     if (!quick && !cur && !pad && !peek) slide(false);
     return true;
   }
+  D.endGame = endGame;   // (door.js)
   D.game = () => (game ? { c: game.c.slice(), turn: game.turn, over: game.over ? game.over.who : "" } : null);
   D.tap = hisMove;   // tests
 

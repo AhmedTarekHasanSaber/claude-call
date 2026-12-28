@@ -278,8 +278,18 @@
     const at = Math.floor(Date.now() / 1000);
     for (const e of p.emb.slice(-n)) S.picQ.push({ id: p.id, k: C.lookKey(e), at, img });
     if (S.picQ.length > 40) S.picQ.splice(0, S.picQ.length - 40);
-    picFlush();
+    picSave(); picFlush();
   }
+  // build 148 (Dec 28, his phone showed «من غير صورة» on all four of a new face: «سعات الصور مش بتبقي ظاهره»): the ones that wait to go home are kept over a restart too (an update, away from home), 12 at the most,
+  // and a refusal that isn't about the picture itself (not paired this minute, the house busy) no longer throws it away
+  const PICW = "faridaPicW";
+  function picSave() { const l = S.picQ.slice(-12); try { if (l.length) localStorage.setItem(PICW, JSON.stringify(l)); else localStorage.removeItem(PICW); } catch (e) { try { localStorage.removeItem(PICW); } catch (e2) {} } }
+  function picWait() {
+    let l = []; try { l = JSON.parse(localStorage.getItem(PICW) || "[]"); } catch (e) {}
+    if (!Array.isArray(l) || !l.length) return;
+    S.picQ = l.filter((x) => x && x.id && x.k && x.img && !S.picQ.some((y) => y.k === x.k)).concat(S.picQ).slice(-40); picFlush();
+  }
+  setTimeout(picWait, 20000);
   async function picFlush() {
     if (S.picBusy || !S.picQ.length || !(window.Talk && Talk.nasPost)) return;
     S.picBusy = true;
@@ -287,8 +297,8 @@
       while (S.picQ.length) {
         const x = S.picQ[0];
         try { await Talk.nasPost("farida/pic", x, 20000); S.picsSent++; picHas(x.k, true); }
-        catch (e) { if (!(e && e.code >= 400 && e.code < 500)) { setTimeout(picFlush, 120000); return; } }   // a refused one is dropped
-        S.picQ.shift();
+        catch (e) { if (!(e && (e.code === 400 || e.code === 413))) { setTimeout(picFlush, 120000); return; } }   // a refused one is dropped
+        S.picQ.shift(); picSave();
       }
     } finally { S.picBusy = false; }
   }
@@ -333,7 +343,7 @@
     fa[p.id] = now; S.picsFilled = (S.picsFilled || 0) + 1;
     S.picQ.push({ id: p.id, k: best, at: Math.floor(now / 1000), img });
     if (S.picQ.length > 40) S.picQ.splice(0, S.picQ.length - 40);
-    picFlush();
+    picSave(); picFlush();
     return true;
   }
   /** 24.17 (Dec 21 «اعمل move لصوره من شخص لشخص تاني صح»): looks his phone moved to the right person (`got` [{k, e}])

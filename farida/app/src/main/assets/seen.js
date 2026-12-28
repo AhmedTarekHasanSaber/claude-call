@@ -1184,7 +1184,7 @@
   }
   // her other screens' looks (style.css's dark and cyan; no flex gap / inset / aspect-ratio: Chrome 61)
   var CSS = [
-    "#screen-seen .snhead{position:absolute;right:4vw;top:3.2vh;height:8vh;display:flex;flex-direction:row;align-items:center;direction:rtl}",
+    "#screen-seen .snhead{position:absolute;right:9vw;top:3.2vh;height:8vh;display:flex;flex-direction:row;align-items:center;direction:rtl}",
     "#screen-seen .snic{flex:none;display:block;width:6.4vh;height:6.4vh;margin-left:2vh}",
     "#screen-seen .snic svg{display:block;width:100%;height:100%;fill:#3cf2e6;filter:drop-shadow(0 0 1.2vh rgba(60,242,230,.55))}",
     "#screen-seen .snt{font:700 5vh/1.2 Manrope,system-ui,sans-serif;color:#fff;text-shadow:0 0 3vh rgba(60,242,230,.55);white-space:nowrap}",

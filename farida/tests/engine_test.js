@@ -92,6 +92,12 @@ it("a TV that goes on and isn't her name: the turn is forced to an end and close
 }, ["sound"]);
 /** how often her eyes said «I heard», and how many times her microphone's way was turned over to a talk */
 const eyes = (o) => { const c = { heard: 0, talk: 0 }; return [c, Object.assign({ before: (win) => { const f = { talk() {}, heard() { c.heard++; }, MOODS: [], moods: () => [], names: [], mode: "" }; win.Face = new Proxy(f, { get: (t, k) => (k in t ? t[k] : () => undefined) }); } }, o || {})]; };
+it("build 148 («مش بتسمع او بتطلع علامه الودان»): after a TV's many wrong ones, a likely name shows her ear at once, silent too; an unlikely one nothing; a sure one opens with no second hearing", async () => {
+  const [c, o] = eyes(), W = await home(o); W.N.again = { name: false, ms: 900 }; W.N.hear = () => ({ text: "يا فريدة", name: true, sure: false }); for (let i = 0; i < 4; i++) { W.say("خبر رقم " + i + " من القاهرة", 2400, -34); await W.run(6000); }
+  const n = c.heard; W.N.hear = () => ({ text: "يا فريدة", name: true, sure: false, maybe: true }); W.say("فرصة سعيدة", 900, -22); await W.run(2200); same(c.heard, n + 1, "her ear, at once"); await W.run(9000); same(W.S.openedAt, 0, "not her name after all: nothing opens");
+  W.N.hear = () => ({ text: "فريدة", name: true, sure: true }); W.G.answer = () => ({ words: "أيوه", ms: 500, sec: 1 }); const s = W.say("فريدة", 900, -18); await W.run(6000); ok(W.S.openedAt && W.aloud(s.to).n > 0 && W.S.hunches === 5, "sure: she answers, no hunch of it: " + W.S.hunches);
+  const [d, p] = eyes(), Z = await home(p); Z.win.Shush = { silent: true, on() {}, off() {} }; Z.T.hush(); Z.N.again = { name: false, ms: 900 }; Z.N.hear = () => ({ text: "فريدة", name: true, sure: false, maybe: true }); Z.say("فرصة", 900, -22); await Z.run(2200); same([d.heard, Z.aloud().n], [1, 0], "silent: the ear, no sound");
+}, ["words"]);
 it("a TV that says something like her name all day long (Dec 23: 122 of 124): nothing opens, her eyes stay, and who really calls her in the middle of it is answered", async () => {
   const [c, o] = eyes(), W = await home(o); W.N.again = { name: false, ms: 900 }; W.N.hear = () => ({ text: "يا فريدة", name: true, sure: false });
   for (let i = 0; i < 12; i++) { W.say("خبر رقم " + i + " من القاهرة", 2400, -34); await W.run(6000); ok(W.S.state === "idle", "nothing opens"); }

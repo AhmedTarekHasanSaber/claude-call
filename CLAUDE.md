@@ -187,6 +187,8 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - His car's box has ONE app, «فريدة كار» (Dec 26, he approved it to the tablet thread, debugging part included): the same Farida built with `-Pcar`. After every tablet build, before the «shipped» commit,
   run `farida/ship-car.sh <N> "<notes>"` with the same number: the box updates itself from `dist/farida-car*` only.
 - Heba's «فريدة» app (`board-phone`, Dec 28): updates itself in the background with no tap (hourly + when she leaves it, never on her screen); every new build keeps that (AGREEMENTS «HER APP UPDATES ITSELF»).
+- Farida (the tablet), Dec 28: WHATEVER opens over her face has ONE ✕ at the very top right, and her eyes always stay on the screen (his rule, «أي حاجة تفتح … زرار فوق على اليمين خالص X …
+  لازم عينيها تفضل موجودة»): `door.js` / `Door.java`, kept by `farida/tests/door_ui.js`; a new thing that opens goes in its LIST (AGREEMENTS «BUILD 148»).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
   Husky (Dec 27): on the Wi-Fi, in the cameras, its code on the NAS, but the camera refuses RTSP (port 554 closed): its local

@@ -80,7 +80,7 @@ const ONLY = process.argv[2] || '';
   const w = await page.evaluate(() => ({ on: document.getElementById('weather').classList.contains('on'), tiles: document.querySelectorAll('#wl .tile').length,
     chart: !!document.querySelector('#chart path'), days: document.querySelectorAll('.days .day').length }));
   check(w.on && w.tiles === 6 && w.chart && w.days === 7, 'weather page: ' + JSON.stringify(w));
-  await page.click('#wBack'); await page.waitForTimeout(700);
+  await page.click('#door'); await page.waitForTimeout(700);
   check(await page.evaluate(() => document.getElementById('clock').classList.contains('on')), '× goes back to the clock');
   // 5. her face from the small eyes, the clock from the chip; cameras open natively
   await page.click('#spotClock'); await page.waitForTimeout(900);

@@ -70,7 +70,7 @@ final class Away {
         start(c, Nas.prefs(c).getString("away_id", "other"));
     }
     private static void start(Context c, String w) {
-        app = c.getApplicationContext(); id = w; aliveAt = SystemClock.elapsedRealtime(); H.removeCallbacks(end); left = 0; focus(false);
+        app = c.getApplicationContext(); id = w; aliveAt = SystemClock.elapsedRealtime(); H.removeCallbacks(end); left = 0; focus(false); if (again != null) H.removeCallbacks(again);
         Nas.prefs(app).edit().putString("away_id", w).apply();
         if (!"other".equals(w)) volume(app, true);
         MainActivity.page("window.onAway&&onAway(" + org.json.JSONObject.quote(w) + ")");
@@ -81,8 +81,10 @@ final class Away {
     static void back(Context c) {
         if (SystemClock.elapsedRealtime() - nextAt > 3000) next = "";   // (the cameras closing for an app she opens now bring her up for a blink)
         if (!on()) { volume(c, false); return; }   // (also when her process fell under a film: hers comes back whatever happened)
+        Door.over(c, false, null);   // (her own face is here: before the film under it has stopped)
         if (left == 0) end.run();
     }
+    private static Runnable again;   // (an app he opens in those 4 s isn't hers to come over: start() takes it back)
     private static int left;   // how far it had to go: 1 the sound's focus, 2 «pause», 3 its window closed
     /** nothing plays and no little window = she is back at once; else 2.5 s at the very most */
     private static final Runnable end = new Runnable() { @Override public void run() {
@@ -125,7 +127,8 @@ final class Away {
         Diag.add("back to her face: " + why);
         final Context a = c.getApplicationContext();
         H.post(() -> Keep.open(a, false));
-        H.postDelayed(() -> { if (on() && MainActivity.interactive(a)) Keep.open(a, true); }, 4000);   // (still under it: once more, by her name)
+        if (again != null) H.removeCallbacks(again);
+        H.postDelayed(again = () -> { if (on() && MainActivity.interactive(a)) Keep.open(a, true); }, 4000);   // (still under it: once more, by her name)
     }
 
     private static final Runnable tick = new Runnable() { @Override public void run() {
@@ -151,10 +154,11 @@ final class Away {
         Context c = app; if (c == null) return;
         try {
             WindowManager wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
+            if (on) Door.over(c, true, () -> home(c, "his ✕")); else Door.over(c, false, null);   // build 148: the way out and her eyes over whatever it is
             if (!on) { View v = dot; dot = null; if (v != null) wm.removeView(v); return; }
             if (dot != null || Build.VERSION.SDK_INT < 26 || !Settings.canDrawOverlays(c)) return;   // (leave given by the NAS's setup over adb)
             View v = new View(c);
-            v.setOnTouchListener((x, e) -> { aliveAt = SystemClock.elapsedRealtime(); return false; });
+            v.setOnTouchListener((x, e) -> { aliveAt = SystemClock.elapsedRealtime(); Door.touched(); return false; });
             WindowManager.LayoutParams p = new WindowManager.LayoutParams(1, 1, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
                     PixelFormat.TRANSLUCENT);

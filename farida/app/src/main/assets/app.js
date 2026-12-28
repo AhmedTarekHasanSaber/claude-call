@@ -370,10 +370,12 @@
     /** the weather now (fx.js: rain / snow / sun / hot / cold), from the NAS or the tablet's last copy */
     get weather() { return home && home.weather && home.weather.now ? home.weather : null; } };
 
+  let corner = null;   // build 148 (door.js): something covers her: her eyes small beside its ✕
+  UI.corner = (el) => { corner = el || null; placeFace(); };
   function placeFace() {   // the one canvas of her eyes: full screen for her face, else shrunk onto the page's spot
     const box = $("faceBox");
-    if (mode === "face") { box.style.transform = "translate(0px, 0px) scale(1)"; return; }
-    const spot = spotEl(mode).getBoundingClientRect();
+    if (mode === "face" && !corner) { box.style.transform = "translate(0px, 0px) scale(1)"; return; }
+    const spot = (corner || spotEl(mode)).getBoundingClientRect();
     const m = Face.metrics();
     const s = Math.min(spot.width / m.w, spot.height / m.h);
     const tx = spot.left + spot.width / 2 - m.cx * s, ty = spot.top + spot.height / 2 - m.cy * s;
@@ -423,7 +425,7 @@
     // build 147 (Dec 28, he said at work «مفيش صور بتاعه الكاميرات بتظهر، وكمان مفيش زرار الاكس»): each picture used to be fetched twice, and again every 4 s whether the one before had come or not: on a slow
     // line none ever finished. Now one at a time for each camera, fetched once; the next only after it; what is missing says why; a tap makes one big and small again; ✕ is a button that can't be missed
     box = document.createElement("div"); box.id = "stills";
-    box.innerHTML = `<button class="shut" aria-label="Close">${ph("x-circle")}<span>اقفل</span></button><div class="grid${list.length > 4 ? " many" : ""}">` +
+    box.innerHTML = `<button class="shut" aria-label="Close">${ph("x-mark")}</button><div class="grid${list.length > 4 ? " many" : ""}">` +
       list.slice(0, 6).map((c) => `<figure data-n="${encodeURIComponent(c.n)}"><img alt=""><i class="st">بتوصل…</i><figcaption>${(c.l || c.n).replace(/[<>&]/g, "")}</figcaption></figure>`).join("") + (list.length === 3 || list.length === 5 ? `<div class="spare">كاميرا جديدة</div>` : "") + "</div>";   // build 144: the free place, where the next camera will go
     document.body.appendChild(box);
     requestAnimationFrame(() => box.classList.add("on"));
