@@ -130,12 +130,16 @@ def regroup(people=(), cluster=None, log=print):
     them), or the person Farida knows it looks like (`auto`). → the groups shown, or None when the eyes don't answer"""
     cluster = cluster or (lambda es: cam_eyes.cluster(es, GROUP_TH))
     _load()
-    with LOCK: faces = sorted(S["faces"], key=lambda f: (-f[2], f[0]))
+    with LOCK:
+        fresh = S.get("gv") != GROUP_V
+        if fresh: _drop_mixed(log)
+        faces = sorted(S["faces"], key=lambda f: (-f[2], f[0]))
     labels = cluster([f[8] for f in faces]) if faces else []
     if labels is None or len(labels) != len(faces): return None
     by = {}
     for f, l in zip(faces, labels): by.setdefault(l, []).append(f)
     by = _merge(by)
+    if fresh: _drop_split(by, log)
     groups = []
     with LOCK:
         lab, hide = S["lab"], set(S["hide"])
@@ -147,6 +151,7 @@ def regroup(people=(), cluster=None, log=print):
             for x in fids:
                 if x in lab: votes[lab[x]] = votes.get(lab[x], 0) + 1
             pid = max(votes, key=votes.get) if votes else ""
+            if pid and votes[pid] < NAME_SHARE * len(fids): pid = ""   # a few old names don't name a whole group
             auto = ""
             if not pid:
                 mid = _middle([cam_eyes.dq8(f[8]) for f in mem[:40]])
@@ -167,27 +172,85 @@ def regroup(people=(), cluster=None, log=print):
     return groups
 
 
-GROUP_V = 2        # the way of grouping (2: split groups put together, Dec 24); a new one regroups once
+GROUP_V = 3        # the way of grouping (2: split groups put together, Dec 24; 3: by the joined group's own middle, Dec 28); a new one regroups once
 MERGE_TH = 0.55   # two groups whose middles are this alike are one person (Dec 24: the first night gave 286 groups)
+TIGHT = 0.55      # a face this alike to its group's middle belongs to it; a group with fewer than half such is a mix
+NAME_SHARE = 0.3  # a new group takes a name when at least this share of its faces had it
+MIX_SAMPLE = 200  # faces of a group read to tell a mix (the newest)
 
 
 def _merge(by):
     """groups of the same person, split by the one-pass grouping (a face's look changed with the years), put together:
-    each group's middle against the others', the most alike first, until none is ≥ MERGE_TH"""
+    the two most alike groups first, their joined middle made again after each join and compared afresh, until no two
+    are ≥ MERGE_TH. Dec 28 (the tablet's thread found it): joining by pairs alone chained relatives one after another
+    into one group of 8013 faces, the whole family; a joined group now answers by its own middle."""
+    import heapq
     keys = sorted((k for k, v in by.items() if len(v) >= 2), key=lambda k: -len(by[k]))[:700]   # (pure Python: ≤ 700 middles)
-    mids = {k: _middle([cam_eyes.dq8(f[8]) for f in by[k][:60]]) for k in keys}
-    pairs = sorted(((sum(x * y for x, y in zip(mids[a], mids[b])), a, b) for i, a in enumerate(keys) for b in keys[i + 1:]), reverse=True)
-    root = {k: k for k in by}
+    sm, mid, n = {}, {}, {}
+    for k in keys:
+        es = [cam_eyes.dq8(f[8]) for f in by[k][:60]]
+        sm[k] = [sum(c) / len(es) * len(by[k]) for c in zip(*es)]; mid[k] = _middle(es); n[k] = len(by[k])   # a group weighs by all its faces
+    dot = lambda a, b: sum(x * y for x, y in zip(a, b))
+    ver = {k: 0 for k in keys}   # a group's middle changes when it joins: what was weighed before that is old
+    heap = [(-dot(mid[a], mid[b]), a, b, 0, 0) for i, a in enumerate(keys) for b in keys[i + 1:]]
+    heap = [h for h in heap if -h[0] >= MERGE_TH]; heapq.heapify(heap)
+    alive, into = set(keys), {}
+    while heap:
+        c, a, b, va, vb = heapq.heappop(heap)
+        if a not in alive or b not in alive or ver[a] != va or ver[b] != vb: continue
+        ver[a] += 1
+        sm[a] = [x + y for x, y in zip(sm[a], sm[b])]; n[a] += n[b]
+        t = sum(v * v for v in sm[a]) ** 0.5 or 1.0; mid[a] = [v / t for v in sm[a]]
+        alive.discard(b); into[b] = a
+        for k in alive:
+            if k != a:
+                d = dot(mid[a], mid[k])
+                if d >= MERGE_TH: heapq.heappush(heap, (-d, a, k, ver[a], ver[k]))
     def top(k):
-        while root[k] != k: k = root[k]
+        while k in into: k = into[k]
         return k
-    for c, a, b in pairs:
-        if c < MERGE_TH: break
-        ra, rb = top(a), top(b)
-        if ra != rb: root[rb] = ra
     out = {}
     for k, v in by.items(): out.setdefault(top(k), []).extend(v)
     return out
+
+
+def _tight(mem):
+    """(the group's middle, the share of its faces close to it) from its newest faces"""
+    es = [cam_eyes.dq8(f[8]) for f in sorted(mem, key=lambda f: -f[2])[:MIX_SAMPLE]]
+    if not es: return None, 0.0
+    m = _middle(es)
+    return m, sum(1 for e in es if sum(x * y for x, y in zip(m, e)) >= TIGHT) / len(es)   # (dq8 faces are unit long)
+
+
+def _drop_split(by, log=print):
+    """after a new way of grouping: a named group whose faces went to several new groups (none holding 80% of them) was
+    more than one person: its name is taken off them all, he names the new groups again (Dec 28). Counts only."""
+    where = {f[0]: k for k, mem in by.items() for f in mem}; dropped = 0
+    with LOCK:
+        for g in S["groups"]:
+            if not g.get("id"): continue
+            parts = {}
+            for x in g["fids"]:
+                if x in where: parts[where[x]] = parts.get(where[x], 0) + 1
+            if parts and max(parts.values()) < 0.8 * sum(parts.values()):
+                for x in g["fids"]:
+                    if S["lab"].get(x) == g["id"]: S["lab"].pop(x, None)
+                dropped += 1
+    if dropped: log(f"album faces: {dropped} named group(s) came apart into several people: their name taken off, to be named again")
+
+
+def _drop_mixed(log=print):
+    """before a new way of grouping: a name he gave a group that was a mix of people is taken off its faces (else every
+    part of it would keep that name); he names the new groups again. Counts only."""
+    fx = {f[0]: f for f in S["faces"]}; dropped = 0
+    for g in S["groups"]:
+        if not g.get("id"): continue
+        _, share = _tight([fx[x] for x in g["fids"] if x in fx])
+        if share < 0.5:
+            for x in g["fids"]:
+                if S["lab"].get(x) == g["id"]: S["lab"].pop(x, None)
+            dropped += 1
+    if dropped: log(f"album faces: {dropped} named group(s) were a mix of people: their name taken off, to be named again")
 
 
 def _middle(es):
@@ -248,8 +311,12 @@ def extra():
         out = {}
         for g in S["groups"]:
             if not g.get("id") or g.get("hidden"): continue
-            mem = sorted((fx[x] for x in g["fids"] if x in fx), key=lambda f: -f[2])[:PER_PERSON]
-            out.setdefault(g["id"], []).extend(cam_eyes.dq8(f[8]) for f in mem)
+            mem = [fx[x] for x in g["fids"] if x in fx]
+            m, share = _tight(mem)
+            if m is None or share < 0.5: continue   # a mix of people lends the cameras nothing (Dec 28)
+            near = [f for f in sorted(mem, key=lambda f: -f[2])[:MIX_SAMPLE]
+                    if sum(x * y for x, y in zip(m, cam_eyes.dq8(f[8]))) >= TIGHT]
+            out.setdefault(g["id"], []).extend(cam_eyes.dq8(f[8]) for f in near[:PER_PERSON])
         S["extra"] = out
         return out
 

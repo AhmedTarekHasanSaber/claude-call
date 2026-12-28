@@ -85,6 +85,34 @@ class AlbumFaces(unittest.TestCase):
         g = A.regroup([], cluster=split, log=lambda s: None)
         self.assertEqual(sorted(x["n"] for x in g), [3, 4])
 
+    def test_relatives_alike_one_by_one_are_not_chained_into_one(self):
+        """Dec 28 (the tablet's thread): A like B, B like C, A not like C: joining by pairs alone made one group of the
+        whole family; the joined A+B answers by its own middle, so C stays apart"""
+        mix = [(a + b) / 2 ** 0.5 for a, b in zip(BASE[0], BASE[1])]
+        face = lambda k, e, i: [f"{k}{i}", f"p{k}{i}", 1000 + i, 0.9, 0, 0, 80, 80, cam_eyes.q8(e)]
+        by = {"A": [face("A", BASE[0], i) for i in range(5)], "B": [face("B", mix, i) for i in range(5)], "C": [face("C", BASE[1], i) for i in range(5)]}
+        self.assertEqual(sorted(len(v) for v in A._merge(by).values()), [5, 10])
+
+    def test_a_mix_of_people_lends_the_cameras_nothing_and_loses_its_name(self):
+        A.S["faces"] = [[f"f{i}", f"p{i}", 1000 + i, 0.9, 0, 0, 80, 80, cam_eyes.q8(BASE[i % 6])] for i in range(12)]
+        A.S["groups"] = [{"k": "g", "fids": [f"f{i}" for i in range(12)], "id": "kid", "hidden": False}]
+        A.S["lab"] = {f"f{i}": "kid" for i in range(12)}; A.S["loaded"] = True
+        self.assertEqual(A.extra(), {})
+        logs = []; A._drop_mixed(logs.append)
+        self.assertEqual(A.S["lab"], {}); self.assertTrue(logs)
+        A.S["faces"] = [[f"f{i}", f"p{i}", 1000 + i, 0.9, 0, 0, 80, 80, cam_eyes.q8(vec(0, 5 + i % 3))] for i in range(12)]
+        A.S["extra"] = None
+        self.assertEqual(len(A.extra()["kid"]), 12)
+
+    def test_a_named_group_that_comes_apart_loses_its_name(self):
+        A.S["groups"] = [{"k": "old", "fids": [f"f{i}" for i in range(10)], "id": "kid"}]
+        A.S["lab"] = {f"f{i}": "kid" for i in range(10)}
+        logs = []; A._drop_split({"x": [[f"f{i}"] for i in range(5)], "y": [[f"f{i}"] for i in range(5, 10)]}, logs.append)
+        self.assertEqual(A.S["lab"], {}); self.assertTrue(logs)
+        A.S["lab"] = {f"f{i}": "kid" for i in range(10)}
+        A._drop_split({"x": [[f"f{i}"] for i in range(9)], "y": [["f9"]]}, logs.append)
+        self.assertEqual(len(A.S["lab"]), 10)
+
     def test_the_eyes_down_stops_and_nothing_is_lost(self):
         n = A.run(self.photos, lambda p: b"x", time.time() + 60, look=lambda j: None, log=lambda s: None)
         self.assertEqual(n, 0); self.assertEqual(A.S["done"], {})
