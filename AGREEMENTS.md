@@ -3034,7 +3034,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       voice (`farida_say.phrase`) and played by the TV with the map (`/arrive/<key>/say.ogg`); a TV that is off is never woken. His phone: op `farida_places` ({} | {set: {id?, name?, link | la+lo, on?}} | {del: id}; home
       Wi-Fi / Tailscale only; no point in the answer). `house farida arrive test <place> [go]`, `arrive shot`. Tests: `test_farida_car.py`, `places_test.js`.
       CAMERAS AWAY FROM HOME (he said «مفيش صور بتاعه الكاميرات بتظهر، وكمان مفيش زرار الاكس»): one picture at a time for each camera, fetched once (it was twice, every 4 s, whether the last had come or not); what is
-      missing says why; a touch makes one big; the close button is big, on top. `house farida stills` = does the house have the pictures. Test: `camkey_ui.js` C.
+      missing says why; a touch makes one big; the close button is big, on top. Why it was black: the house never made a picture (ffmpeg refuses a file
+      named .tmp, and the last second of a piece has no keyframe) while the tests handed a made-up one over: `farida_still` + `FaridaStillReal`, a test with a real ffmpeg. `house farida stills` = does the house have the pictures. Test: `camkey_ui.js` C.
     BUILD 146, HER VOICE OFF AND ON BY VOICE, TWO RINGS (Dec 28). He said «عايز التابلت يستجيب لأوامر الصوت بالميوت والانميوت … تقول له اتكلم او انميوت يعمل انميوت لنفسه»: «فريدة ميوت» = the silence of his
       two taps (orange eyes, she writes); «انميوت» (no name needed), «فريدة اتكلمي», «رجعي صوتك» bring her voice back (`voiceSwitch` in talk.js: the whole sentence must be that, heard by the house's ears, Google
       isn't asked). The two taps stay. A MIC closed by hand hears nothing, so only a finger or his phone opens it. He said «عايزِك تشيلي الميكروفون اللي موجود تحت على الشمال … تحوّلي عدد دقايق الكلام

@@ -2533,6 +2533,20 @@ class Farida2(unittest.TestCase):
         self.assertFalse(agent._farida_tune().get("namem"))                                             # off until he turns it on
         fn.S.update(model=None)
 
+class FaridaStillReal(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("ffmpeg"), "no ffmpeg here")
+    def test_a_still_is_really_made(self):
+        """Dec 28, at work: every camera was black. The other tests hand a made-up picture over; here ffmpeg makes one of a piece as the cameras send it (a keyframe each 4 s), and of a piece still being written"""
+        import subprocess
+        d = tempfile.mkdtemp(); c = os.path.join(d, "Cam2"); os.makedirs(c); now = int(time.time()); self.addCleanup(shutil.rmtree, d, True); a, b = os.path.join(c, f"{now - 12}.ts"), os.path.join(c, f"{now - 2}.ts")
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=1280x720:r=15", "-t", "10", "-g", "60", "-pix_fmt", "yuv420p", "-y", a], check=True)
+        with open(b, "wb") as fh: fh.write(b"G" * 188)
+        with mock.patch.object(agent, "RING_DIR", d), mock.patch.object(agent, "_off_cams", return_value=set()), mock.patch.object(agent, "_cam_rtsp", return_value=""), mock.patch.object(agent, "_portal_cams", return_value=[{"name": "Cam2", "label": "x"}, {"name": "Cam3", "label": "y"}]):
+            agent._fstill.clear(); j = agent.farida_still("Cam2"); self.assertTrue(j, "none"); self.assertTrue(j[:3] == b"\xff\xd8\xff" and j.endswith(b"\xff\xd9") and j.count(b"\xff\xd8\xff") == 1 and len(j) > 5000)
+            self.assertEqual(sorted(os.listdir(d)), ["Cam2"]); self.assertIsNone(agent.farida_still("Cam3")); r = agent.farida_cmd("stills"); self.assertRegex(r, r"Cam2: \d+ KB, \d+ ms; Cam3: none, 0 pieces")
+        agent._fstill.clear()
+
+
 class FaridaEvents(unittest.TestCase):
     """Build 22 (Dec 20, he said «وانا بره البيت لو تم رصد شخص فريده توريني صوره من الكاميرا عالشاشه للحظه اللي فيها
     الشخص / ولو جوه البيت تعرضلي الفيديو»): the cameras' person events for her screen. A still of the moment comes over the
@@ -2664,10 +2678,8 @@ class FaridaEvents(unittest.TestCase):
     def test_cams_stills_away(self):
         """build 23: away, her «Cameras» = each camera as a still (Wi-Fi AND Tailscale; cams.json stays home only); an
         unknown camera 404; a stranger's key 403"""
-        jp = os.path.join(self.tmp if hasattr(self, "tmp") else os.path.dirname(self.clips), "snap_Cam2.jpg")
-        with open(jp, "wb") as fh: fh.write(self.JPG)
         with mock.patch.object(agent, "_portal_cams", return_value=[{"name": "Cam2", "label": "البوابة"}]), \
-             mock.patch.object(agent, "_cam_jpeg", return_value=jp), mock.patch.object(agent, "_via_of", return_value="ts"):
+             mock.patch.object(agent, "farida_still", return_value=self.JPG), mock.patch.object(agent, "_via_of", return_value="ts"):
             code, h, b = self.get("/farida/stills.json")
             self.assertEqual((code, json.loads(b)), (200, {"cams": [{"n": "Cam2", "l": "البوابة"}], "every": agent.FARIDA_STILL_EVERY}))
             self.assertEqual(self.get("/farida/still/Cam2.jpg")[::2], (200, self.JPG))

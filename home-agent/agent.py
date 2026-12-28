@@ -817,12 +817,37 @@ def _still_none(cam):
     """Farida away asked for a camera's picture and there was none: said once in 10 min (Dec 28: he saw empty squares and nothing here told of it)"""
     if time.time() - _still_said.get(cam, 0) > 600: _still_said[cam] = time.time(); diag(f"farida stills: no picture of {cam}")
 
+_fstill = {}
+def _last_jpeg(cmd, timeout):
+    """the last picture a run of ffmpeg gives (its keyframes, down a pipe: nothing on any disk), or b"""""
+    try: b = subprocess.run(["nice", "-n", "12", "ffmpeg", "-v", "error"] + cmd + ["-vf", "scale=640:-2", "-r", "2", "-q:v", "6", "-f", "mjpeg", "pipe:1"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout).stdout
+    except (subprocess.TimeoutExpired, OSError): return b""
+    i = b.rfind(b"\xff\xd8\xff"); return b[i:] if i >= 0 and b.endswith(b"\xff\xd9") else b""
+
+def farida_still(cam, maxage=2.3):
+    """One camera's newest picture for Farida away from home, or None (Dec 28, he said at work «مفيش صور بتاعه الكاميرات بتظهر … المفروض يجيب لي صوره من كل كاميرا من الكرنت سيتويشن بتاعها»).
+    It used `_cam_jpeg`, which never gave one: ffmpeg refuses a file named .tmp, and the last second and a half of a piece mostly has no keyframe. Here: the last keyframe of the newest
+    pieces in RAM, else the camera itself; kept in memory only, one at a time for each camera."""
+    if not cam or cam in _off_cams(): return None
+    lk = _SNAP_LOCKS.setdefault("f:" + cam, threading.Lock())
+    if not lk.acquire(timeout=8): return None
+    try:
+        t, b = _fstill.get(cam, (0, b""))
+        if b and time.time() - t < maxage: return b
+        b = b""
+        for t0, f in reversed(_ring_segs(cam, raw=True)[-2:]):
+            if time.time() - t0 < 60 and not b: b = _last_jpeg(["-skip_frame", "nokey", "-i", f], 6)
+        if not b and (u := _cam_rtsp(cam)): b = _last_jpeg(["-rtsp_transport", "tcp", "-i", u, "-frames:v", "1"], 10)
+        if b: _fstill[cam] = (time.time(), b)
+        return b or None
+    finally: lk.release()
+
 def farida_stills_try():
     """`house farida stills`: each camera's picture as the tablet gets it away: KB and ms, nothing of what is in it"""
     out = []
     for c in _portal_cams():
-        t0 = time.time(); fp = _cam_jpeg(c["name"], maxage=0); ok = bool(fp and time.time() - os.path.getmtime(fp) < 30)
-        out.append(f"{c['name']}: " + (f"{os.path.getsize(fp) // 1024} KB, {round((time.time() - t0) * 1000)} ms" + ("" if ok else " (old)") if fp else "none"))
+        t0 = time.time(); b = farida_still(c["name"], maxage=0)
+        out.append(f"{c['name']}: " + (f"{len(b) // 1024} KB, {round((time.time() - t0) * 1000)} ms" if b else f"none, {len(_ring_segs(c['name'], raw=True))} pieces in memory"))
     return "; ".join(out) or "no cameras"
 
 def _cam_jpeg(cam, maxage=2.3):
@@ -1148,12 +1173,9 @@ def serve_clips(outside=False):
                 if not sm: return self._send(200, {"cams": [{"n": _cam_id(c["name"]), "l": c["label"]} for c in sorted(_portal_cams(), key=lambda c: _cam_key(c["name"]))], "every": FARIDA_STILL_EVERY})
                 cn = next((c["name"] for c in _portal_cams() if _cam_id(c["name"]) == sm.group(1)), "")
                 if not cn: return self._send(404, {"error": "no such camera"})
-                fp = _cam_jpeg(cn, maxage=FARIDA_STILL_EVERY - .5)
-                if not fp: _still_none(cn)
-                if not fp: return self._send(503, {"error": "no picture now"})
-                try:
-                    with open(fp, "rb") as fh: return self._send(200, fh.read(), "image/jpeg")
-                except OSError: return self._send(503, {"error": "no picture now"})
+                b = farida_still(cn, maxage=FARIDA_STILL_EVERY - .5)
+                if not b: _still_none(cn); return self._send(503, {"error": "no picture now"})
+                return self._send(200, b, "image/jpeg")
             fl = re.fullmatch(r"/farida/film/([0-9a-f]{32})", p)
             if fl:   # Dec 23: the TV fetches the film a child chose: one-off link, home Wi-Fi only
                 to = _film_to(fl.group(1)) if _via_of(ip) == "lan" else ""
@@ -10570,7 +10592,7 @@ def _farida_ping():
 # = FEV_OFF, the kill switch (off = nothing collected, nothing served).
 FEV_OFF = "/data/farida_ev_off"
 # build 23 (Dec 20 «لما ادوس عالكاميرات من بره البيت يجيبلي مكان الفيديوهات صوره بدل فيديو و تكون لحظيه عشان نوفر ال
-# bandwidth»): away, her «Cameras» shows each camera as a still refreshed every few seconds (`_cam_jpeg`, 640 px, RAM only)
+# bandwidth»): away, her «Cameras» shows each camera as a still refreshed every few seconds (`farida_still`, 640 px, RAM only)
 FARIDA_STILL_EVERY = 4
 FEV_KEEP, FEV_MAX, FEV_FEED, FEV_DUP, FEV_JPG_MAX = 6 * 3600, 40, 20, 45, 1000 * 1000
 _fev = {"q": collections.deque(maxlen=FEV_MAX), "asked": 0.0, "via": "", "add": 0, "dup": 0, "old": 0, "err": 0,
