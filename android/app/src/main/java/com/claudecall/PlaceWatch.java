@@ -25,6 +25,14 @@ public class PlaceWatch {
     private static final Handler H = new Handler(Looper.getMainLooper());
     private static int retry = 0;
     private static Context app;
+    // Dec 28 night (he says «Allow all the time» is on but his arrival came from the tablet): what it did, no place in it
+    static volatile long gotAt, sentAt, okAt; static volatile int fails; static volatile String lastErr = "";
+    static org.json.JSONObject stats() {
+        org.json.JSONObject j = new org.json.JSONObject(); long n = System.currentTimeMillis();
+        try { j.put("on", lis != null).put("got", gotAt > 0 ? (n - gotAt) / 1000 : -1).put("sent", sentAt > 0 ? (n - sentAt) / 1000 : -1)
+                .put("ok", okAt > 0 ? (n - okAt) / 1000 : -1).put("fails", fails).put("err", lastErr); } catch (Exception ignored) { }
+        return j;
+    }
 
     static boolean ok(Context c) {
         if (c.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
@@ -37,7 +45,7 @@ public class PlaceWatch {
         try {
             app = c.getApplicationContext();
             stop(app);
-            if (!Prefs.enabled(app) || !Prefs.placeShare(app) || !ok(app)) return;
+            if (!Prefs.enabled(app) || !Prefs.placeShare(app) || !ok(app)) { lastErr = !Prefs.enabled(app) ? "app off" : !Prefs.placeShare(app) ? "his switch off" : "no all-the-time permission"; return; }
             LocationManager lm = app.getSystemService(LocationManager.class);
             if (lm == null) return;
             final LocationListener l = new LocationListener() {
@@ -87,6 +95,7 @@ public class PlaceWatch {
     }
 
     private static void got(Location f) {
+        if (f != null) gotAt = System.currentTimeMillis();
         if (f == null || f.getAccuracy() > 1000 || !fresh(f)) return;   // (a tower fix is coarse: the NAS judges by acc)
         long now = System.currentTimeMillis();
         Location p = lastFix;
@@ -103,9 +112,9 @@ public class PlaceWatch {
             PowerManager.WakeLock wl = null;
             try { wl = c.getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "cc:place"); wl.acquire(15_000L); } catch (Throwable ignored) { }
             boolean ok = false;
-            try { ok = send(c, f); } catch (Throwable ignored) { }
+            try { ok = send(c, f); } catch (Throwable e) { lastErr = e.getClass().getSimpleName(); }
             finally { try { if (wl != null && wl.isHeld()) wl.release(); } catch (Throwable ignored) { } }
-            final boolean sent = ok;
+            final boolean sent = ok; sentAt = System.currentTimeMillis(); if (ok) { okAt = sentAt; fails = 0; lastErr = ""; } else fails++;
             H.post(() -> {
                 if (sent) { if (pending == f) pending = null; retry = 0; return; }
                 pending = f; long d = Math.min(480_000L, 30_000L << Math.min(retry, 4)); retry++;
@@ -120,13 +129,16 @@ public class PlaceWatch {
         // the home Wi-Fi only while the house answers there; else Tailscale straight (never a private address on another Wi-Fi),
         // and without telling Ts it failed (a missed fix must not restart Tailscale)
         String base = ListenService.lanUp && !lan.isEmpty() ? lan : !ts.isEmpty() ? Ts.base(ts) : "";
-        if (base.isEmpty()) return false;
+        if (base.isEmpty()) { lastErr = "no way to the house"; return false; }
         JSONObject cmd = new JSONObject().put("op", "farida_fix").put("src", "phone")
+            .put("vc", Updater.currentVersion(c)).put("inst", Updater.installer(c))   // the house knows which build runs (no place in these)
             .put("la", l.getLatitude()).put("lo", l.getLongitude()).put("acc", Math.round(l.getAccuracy()))
             .put("age", Math.max(0, (SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos()) / 1_000_000_000L));
         String id = "c-dev-" + Long.toString(System.currentTimeMillis(), 36) + "pw";
         long t = System.currentTimeMillis(); String text = cmd.toString();
         JSONObject o = new JSONObject().put("id", id).put("kind", "devices").put("command", text).put("ts", t).put("sig", Lan.sign(secret, id, t, text));
-        return "200".equals(Lan.fetch1(base + "/cc/in/cmd", o.toString(), 8000)[0]);
+        String code = Lan.fetch1(base + "/cc/in/cmd", o.toString(), 8000)[0];
+        if (!"200".equals(code)) lastErr = "house answered " + code + (base.equals(lan) ? " (Wi-Fi)" : " (Tailscale)");
+        return "200".equals(code);
     }
 }

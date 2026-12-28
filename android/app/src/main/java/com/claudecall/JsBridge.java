@@ -115,6 +115,7 @@ public class JsBridge {
             j.put("placeOk", placeOk());
             j.put("placeAlways", placeOk() && placeAlways());
             j.put("placeShare", Prefs.placeShare(a));
+            j.put("placeWatch", PlaceWatch.stats());
             boolean fs = true;
             if (Build.VERSION.SDK_INT >= 34) fs = a.getSystemService(android.app.NotificationManager.class).canUseFullScreenIntent();
             j.put("fullScreenOk", fs);

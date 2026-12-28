@@ -6,7 +6,7 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
-  const cmds = [], posted = [], outs = [], places = [];
+  const cmds = [], posted = [], outs = [], places = []; let window_her = true; const herSt = { on: true, ago: 12 };
   let pl = [{ id: 'home', name: 'البيت', have: true, on: true, own: true, in: 'بابا وصل البيت', out: 'بابا مشي من البيت',
       arrive: { on: true, text: '', auto: 'بابا وصل البيت' }, leave: { on: false, text: 'بابا خرج', auto: 'بابا مشي من البيت' } },
     { id: 'work', name: 'الشغل', have: false, on: false, own: true, in: '', out: '' },
@@ -35,7 +35,10 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
           for (const k of ['arrive', 'leave']) { if (!x[k]) x[k] = { on: x.on, text: '', auto: k === 'arrive' ? x.in : x.out };
             if ((k + '_on') in lc.set) x[k].on = lc.set[k + '_on']; if ((k + '_text') in lc.set) x[k].text = lc.set[k + '_text']; } }
         if (lc.del) pl = pl.filter((y) => y.id !== lc.del);
-        m = { id: last.id, kind: 'devices', farida_places: pl, ...(lc.set || lc.del ? { result: '✓ اتحفظ' } : {}) }; }
+        if (lc.her) herSt.on = lc.her.on;
+        if (lc.set && lc.set.id) { const x = pl.find((y) => y.id === lc.set.id); if (x) { x.her = x.her || { arrive: { on: false, text: '', auto: 'ماما وصلت' }, leave: { on: false, text: '', auto: 'ماما مشيت' } };
+          for (const k of ['arrive', 'leave']) { if (('her_' + k + '_on') in lc.set) x.her[k].on = lc.set['her_' + k + '_on']; if (('her_' + k + '_text') in lc.set) x.her[k].text = lc.set['her_' + k + '_text']; } } }
+        m = { id: last.id, kind: 'devices', farida_places: pl, ...(window_her ? { farida_her: herSt } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
       if (lc.op === 'farida_people') m = { id: last.id, kind: 'devices', farida_people: people };
       if (lc.op === 'farida_learn') { if (lc.name) people.push({ id: 'p9', name: lc.name, role: lc.role, pics: 0, notes: 0, who: lc.who, how: lc.how });
         m = { id: last.id, kind: 'devices', result: '✓ فريدة مستنية ' + (lc.name || 'ليان تجربة') + ' يقف قدامها (٣ دقايق)', farida_people: people }; }
@@ -53,7 +56,7 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
     window.fetch = (u, o) => { u = String(u); if (u.includes('ntfy.sh')) { if (o && o.method === 'POST') window.ntfyPost(u, String(o.body || '')); return Promise.resolve(new Response('')); }
       if (u.includes('generativelanguage')) return Promise.resolve(new Response('{"models":[]}')); return of(u, o); };
     window.Native = new Proxy({}, { get: (_, k) => k === 'lanFetch' ? (id, url, body) => window.nasLan(url, body).then(([c, t]) => window.__lanCb(id, c, t))
-      : k === 'getState' ? () => JSON.stringify({ server: 'https://ntfy.sh', channel: 'cc-test1234567890abcd', enabled: true, status: 'متصل ✅', placeAlways: false, placeShare: true, versionCode: 49, uiVersion: 1, queue: 0, hasGeminiKey: true })
+      : k === 'getState' ? () => JSON.stringify({ server: 'https://ntfy.sh', channel: 'cc-test1234567890abcd', enabled: true, status: 'متصل ✅', placeAlways: !!window.__always, placeShare: true, placeWatch: { on: true, got: 30, sent: 30, ok: 30, fails: 0, err: '' }, versionCode: 51, uiVersion: 1, queue: 0, hasGeminiKey: true })
       : k === 'getGeminiKey' ? () => '' : k === 'getLanBase' ? () => ''
       : k === 'getCallers' || k === 'getRules' ? () => '{}' : k === 'takeBlocked' ? () => '[]' : k === 'getWaiting' ? () => '' : k === 'isAirplane' ? () => false
       : k === 'askPlaceAlways' ? () => { window.__askedAlways = 1; } : k === 'setPlaceShare' ? (v) => { window.__share = v; }
@@ -67,15 +70,18 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   if ((await p.$$('.fplaces .fplrow')).length !== 3) errs.push('rows: ' + (await p.$$('.fplaces .fplrow')).length);
   if (await p.$('.fplrow[data-id=home] [data-a=del]')) errs.push('home can be deleted');
   // two switches each, with their own words; an older house (no arrive / leave) shows its one switch as both
-  const sws = await p.$$eval('.fplrow[data-id=home] .fplleg .sw', (e) => e.map((x) => x.classList.contains('on')));
+  const sws = await p.$$eval('.fplrow[data-id=home] > .fplleg .sw', (e) => e.map((x) => x.classList.contains('on')));
   if (sws.join() !== 'true,false') errs.push('home switches: ' + sws);
   if (await p.$eval('.fplrow[data-id=home] input[data-t=leave]', (e) => e.value) !== 'بابا خرج') errs.push('his own words are not in the box');
   if (!/أوتوماتيك: بابا وصل البيت/.test(await p.$eval('.fplrow[data-id=home] input[data-t=arrive]', (e) => e.placeholder))) errs.push('the automatic words are not shown');
   if ((await p.$$('.fplrow[data-id=p1ab] .fplleg .sw.on')).length !== 2) errs.push('an older house: its one switch is not both');
   if (!(await p.$eval('.fplrow[data-id=work] .fplleg .sw', (e) => e.disabled))) errs.push('a place with no point can be switched on');
+  if (!(await p.$eval('.fplrow[data-id=work] .sw[data-a=her_arrive]', (e) => e.disabled))) errs.push('her switch on a place with no point');
   // the phone itself: «Allow all the time» first
   if (!(await p.$('#fplallow'))) errs.push('no «اسمح» for the phone telling the house');
   await p.click('#fplallow'); if (!(await p.evaluate(() => window.__askedAlways))) errs.push('«اسمح» did not ask Android');
+  await p.evaluate(() => { window.__always = 1; }); await p.waitForTimeout(6500);
+  if (!/البيت استلم مكانك/.test(await p.$eval('#fplpw', (e) => e.textContent).catch(() => ''))) errs.push('what the phone did is not shown');
   await p.waitForTimeout(400); await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places.png'), fullPage: true });
   await p.click('.fplrow[data-id=home] .fplleg .sw[data-a=leave]'); await p.waitForTimeout(1500);
   if (!lp().set || lp().set.id !== 'home' || lp().set.leave_on !== true) errs.push('leave switch: ' + JSON.stringify(lp()));
@@ -97,5 +103,14 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   if (lp().del) errs.push('a cancelled delete still went');
   p.once('dialog', (d) => d.accept()); await p.click('.fplrow[data-id=p1ab] [data-a=del]'); await p.waitForTimeout(1500);
   if (lp().del !== 'p1ab' || await p.$('.fplrow[data-id=p1ab]')) errs.push('delete: ' + JSON.stringify(lp()));
+  // Dec 28 night: his wife's phone: its switch, when it last spoke to the house, and her two switches per place
+  if (!/12 دقيقة/.test(await p.$eval('#fplher', (e) => e.textContent).catch(() => ''))) errs.push('her phone row: ' + await p.$eval('#fplher', (e) => e.textContent).catch(() => 'none'));
+  await p.click('#fplhersw'); await p.waitForTimeout(1500);
+  if (!lp().her || lp().her.on !== false) errs.push('her phone switch: ' + JSON.stringify(lp()));
+  await p.click('.fplrow[data-id=home] .sw[data-a=her_arrive]'); await p.waitForTimeout(1500);
+  if (!lp().set || lp().set.her_arrive_on !== true || lp().set.id !== 'home') errs.push('her arrive switch: ' + JSON.stringify(lp()));
+  await p.fill('.fplrow[data-id=home] input[data-t=her_leave]', 'ماما خرجت'); await p.dispatchEvent('.fplrow[data-id=home] input[data-t=her_leave]', 'change'); await p.waitForTimeout(1500);
+  if (!lp().set || lp().set.her_leave_text !== 'ماما خرجت') errs.push('her leave words: ' + JSON.stringify(lp()));
+  await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places-her.png'), fullPage: true });
   console.log(errs.join('\n') || 'no errors'); await b.close();
 })();

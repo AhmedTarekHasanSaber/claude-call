@@ -1110,3 +1110,4 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .ftkpill.tkno{color:#a3a9ae;background:rgba(163,169,174,.14)}.ftkpill.tkback{color:#ff8a8a;background:rgba(255,138,138,.14)}
 .ftickets .ftkrow{padding:12px 14px;border-bottom:1px solid #2a2e31}.ftickets .ftkrow:last-child{border-bottom:0}.ftickets .ftkhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ftickets .ftkt{margin:6px 0 4px;font-size:15px;line-height:1.45}.ftickets .ftkhow{color:#9fd8b4}
+.fplaces .fplherlegs .fqh{display:block;padding:8px 14px 0}

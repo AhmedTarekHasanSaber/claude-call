@@ -3400,7 +3400,7 @@
     // Dec 21 (he asked: «فريده سعات بتتعرف عالناس غلط فخلي في option اعمل move لصوره من شخص لشخص تاني صح»)
     async picMove(id, k, to) { const b = await this.lan({ op: "farida_pic_move", id, k, to, lite: 1 }, this.PPL_OFF); return [b.result || "✓ الصورة اتنقلت، وفريدة هتعرفه صح", b.farida_pics || {}]; },
     // Dec 28 «أماكني» (he said «عايز السيتنج بتاع الاماكن ديت موجوده عندي على فريده موبايل»): the NAS keeps the points, the answer never has one
-    async places(q) { const b = await this.lan({ op: "farida_places", ...(q || {}) }, this.PPL_OFF); return [b.result || "", Array.isArray(b.farida_places) ? b.farida_places : []]; },
+    async places(q) { const b = await this.lan({ op: "farida_places", ...(q || {}) }, this.PPL_OFF); return [b.result || "", Array.isArray(b.farida_places) ? b.farida_places : [], b.farida_her]; },
     async picDel(id, k) { const b = await this.lan({ op: "farida_pic_del", id, k, lite: 1 }, this.PPL_OFF); return [b.result || "✓ فريدة شالت الصورة دي", b.farida_pics || {}]; },
     async mind() { return (await this.lan({ op: "farida_mind" }, this.PPL_OFF)).farida_mind || {}; },
     async mindDel(what, fact) { const b = await this.lan({ op: "farida_mind_del", what, fact }, this.PPL_OFF); return [b.result || "✓ فريدة نسيت دي", b.farida_mind || {}]; },
@@ -3993,7 +3993,7 @@
     const placesOpen = () => {
       const m = document.createElement("div");
       m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fplaces"><div><h3>أماكني</h3><small class="wrap fhst" id="fplst">بجيبها من الـ NAS…</small>
-        <div class="card fcard" id="fplshare"></div><div class="card fcard" id="fpll"></div>
+        <div class="card fcard" id="fplshare"></div><div class="card fcard" id="fplher" hidden></div><div class="card fcard" id="fpll"></div>
         <div class="sec" id="fplh">ضيف مكان</div><div class="card fcard fpladd">
           <div class="fbin"><input id="fplname" maxlength="30" dir="auto" placeholder="اسمه (مثلا: النادي)"></div>
           <div class="fbin"><input id="fpllink" maxlength="300" dir="ltr" placeholder="لينك المكان من خرايط جوجل"></div>
@@ -4007,27 +4007,38 @@
       // … automatic … أو custom»): per place two switches, each with its own words (empty = hers), and its own link. An older house
       // (no arrive / leave) shows its one switch as both.
       const side = (x, k) => x[k] && typeof x[k] === "object" ? x[k] : { on: !!x.on, text: "", auto: (k === "arrive" ? x.in : x.out) || "" };
-      const leg = (x, k, title) => { const o = side(x, k);
-        return `<div class="fplleg"><button class="sw ${o.on ? "on" : ""}" data-a="${k}"${x.have ? "" : " disabled"} aria-label="${esc(tr(title))}"></button><b>${esc(tr(title))}</b>
-          <div class="fbin"><input data-t="${k}" maxlength="120" dir="auto" value="${esc(o.text || "")}" placeholder="${esc(o.auto ? tr("أوتوماتيك:") + " " + o.auto : tr("أوتوماتيك"))}"></div></div>`; };
+      const leg = (x, k, title, pre) => { const o = side(x, k); pre = pre || ""; const dis = !x.have;
+        return `<div class="fplleg"><button class="sw ${o.on ? "on" : ""}" data-a="${pre + k}"${dis ? " disabled" : ""} aria-label="${esc(tr(title))}"></button><b>${esc(tr(title))}</b>
+          <div class="fbin"><input data-t="${pre + k}" maxlength="120" dir="auto" value="${esc(o.text || "")}" placeholder="${esc(o.auto ? tr("أوتوماتيك:") + " " + o.auto : tr("أوتوماتيك"))}"></div></div>`; };
+      // Dec 28 night (he said the announcements are for his wife too, from her app, «التحكم الكامل من farida mobile app»): her phone's
+      // switch and when it last spoke to the house, and per place her two switches and words beside his; an older house: nothing of hers
+      let her = null;
+      const herDraw = () => { const e = m.querySelector("#fplher"); if (!e) return; e.hidden = !her; if (!her) return;
+        const ago = her.ago == null ? tr("لسه ماكلّمش البيت") : tr("آخر مرة كلّم البيت") + " " + FI.ago(+her.ago * 60);
+        e.innerHTML = `<div class="row"><div class="ri"><b>${esc(tr("مكان موبايل هبة"))}</b><small class="wrap">${esc(ago)}</small></div>
+          <button class="sw ${her.on ? "on" : ""}" id="fplhersw" aria-label="${esc(tr("مكان موبايل هبة"))}"></button></div>`;
+        const sw = e.querySelector("#fplhersw"); sw.onclick = async () => { const on = !sw.classList.contains("on"); sw.classList.toggle("on", on);
+          if (!(await send({ her: { on } }))) sw.classList.toggle("on", !on); }; };
       const draw = () => {
+        herDraw();
         const box = m.querySelector("#fpll"); if (!box) return;
         box.innerHTML = list.length ? list.map((x) => `<div class="fplrow" data-id="${esc(x.id)}"><div class="row"><div class="ic pro" style="--c1:#e0763f;--c2:color-mix(in srgb,#e0763f 62%,#000)">${x.own ? P.home : P.pin}</div>
           <div class="ri"><b${x.own ? "" : " data-noi18n"} dir="auto">${esc(x.name || "")}</b>
           <small class="wrap ${x.have ? "" : "warn"}">${esc(tr(x.have ? "مكانه محفوظ في البيت" : "لسه مالوش مكان: حط لينكه تحت"))}</small>
           ${x.own ? "" : `<div class="chips"><button class="chip" data-a="name">${esc(tr("غيّر اسمه"))}</button><button class="chip" data-a="del">${esc(tr("امسحه"))}</button></div>`}</div></div>
           ${leg(x, "arrive", "أبلّغ لما أوصل")}${leg(x, "leave", "أبلّغ لما أمشي")}
+          ${her ? `<div class="fplherlegs"><small class="fqh">${esc(tr("موبايل هبة"))}</small>${leg(Object.assign({ have: x.have }, x.her || {}), "arrive", "أبلّغ لما توصل", "her_")}${leg(Object.assign({ have: x.have }, x.her || {}), "leave", "أبلّغ لما تمشي", "her_")}</div>` : ""}
           <div class="fpllink"><div class="fbin"><input data-t="link" maxlength="300" dir="ltr" placeholder="${esc(tr(x.have ? "لينك جديد من خرايط جوجل" : "لينك المكان من خرايط جوجل"))}"></div>
           <div class="chips"><button class="chip" data-a="link">${esc(tr("احفظ اللينك"))}</button><button class="chip" data-a="here">${P.pin} ${esc(tr("أنا هنا دلوقتي"))}</button></div></div></div>`).join("")
           : `<small class="wrap">${esc(tr("مفيش أماكن لسه"))}</small>`;
         box.querySelectorAll(".fplrow").forEach((r) => { const x = list.find((y) => y.id === r.dataset.id); if (!x) return;
           r.querySelectorAll("[data-a]").forEach((b) => { b.onclick = () => act(x, b.dataset.a, b, r); });
-          r.querySelectorAll("input[data-t=arrive],input[data-t=leave]").forEach((t) => { t.onchange = () => {
-            const k = t.dataset.t, v = t.value.trim().slice(0, 120); if (v === (side(x, k).text || "")) return;
+          r.querySelectorAll("input[data-t=arrive],input[data-t=leave],input[data-t=her_arrive],input[data-t=her_leave]").forEach((t) => { t.onchange = () => {
+            const k = t.dataset.t, hk = k.replace(/^her_/, ""), v = t.value.trim().slice(0, 120); if (v === (side(k === hk ? x : (x.her || {}), hk).text || "")) return;
             send({ set: { id: x.id, [k + "_text"]: v } }); }; }); });
       };
       const send = async (q, done) => {
-        try { const [res, l] = await FaridaTab.places(q); list = l; draw(); st(res || (list.length ? tr("دي أماكنك") : tr("مفيش أماكن لسه")), /^✓/.test(res) ? "ok" : ""); if (done) done(); return true; }
+        try { const [res, l, h] = await FaridaTab.places(q); list = l; her = h && typeof h === "object" ? h : null; draw(); st(res || (list.length ? tr("دي أماكنك") : tr("مفيش أماكن لسه")), /^✓/.test(res) ? "ok" : ""); if (done) done(); return true; }
         catch (er) { st(why(er), "warn"); toast(why(er)); return false; }
       };
       const fixNow = async () => {   // the phone's own fix, straight to the house: not kept, not logged
@@ -4039,7 +4050,7 @@
         return { la: f.la, lo: f.lo };
       };
       const act = async (x, a, b, r) => {
-        if (a === "arrive" || a === "leave") { const on = !b.classList.contains("on"); b.classList.toggle("on", on);
+        if (/^(her_)?(arrive|leave)$/.test(a)) { const on = !b.classList.contains("on"); b.classList.toggle("on", on);
           if (!(await send({ set: { id: x.id, [a + "_on"]: on } }))) b.classList.toggle("on", !on); return; }
         if (a === "link") { const link = r.querySelector("input[data-t=link]").value.trim();
           if (!/^https?:\/\/\S+$/i.test(link)) { toast(tr("حط لينك المكان من خرايط جوجل (شارك ← انسخ اللينك)")); return; }
@@ -4061,11 +4072,18 @@
         try { const f = await fixNow(); if (f) await send({ set: Object.assign({ name }, f) }, fresh); } finally { b.disabled = false; }
       };
       // the phone itself tells the house where he is (PlaceWatch, APK 49): needs «Allow all the time»; his switch turns it off
+      // APK 51: what the phone itself did (no place): the last fix, the last send to the house and why it failed
+      const pwLine = (w) => { const ago = (x) => FI.ago(+x);
+        const ok = +w.ok >= 0 && +w.ok < 30 * 60, txt = !w.on ? tr("مش شغال على الموبايل") + (w.err ? ": " + w.err : "")
+          : +w.ok >= 0 ? tr("آخر مرة البيت استلم مكانك") + " " + ago(w.ok) + (+w.fails ? " · " + tr("فشل") + " " + w.fails + (w.err ? " (" + w.err + ")" : "") : "")
+          : +w.sent >= 0 ? tr("لسه البيت مااستلمش مكانك") + (w.err ? ": " + w.err : "") : +w.got >= 0 ? tr("الموبايل عرف مكانه وهيبعته") : tr("لسه الموبايل ماعرفش مكانه");
+        return `<small class="wrap ${ok ? "ok" : "warn"}" id="fplpw" data-noi18n>${esc(txt)}</small>`; };
       const share = () => { const e = m.querySelector("#fplshare"); if (!e) return; let g = {}; try { g = JSON.parse(native.getState() || "{}"); } catch (er) {}
         if (!("placeAlways" in g)) { e.remove(); return; }
         const was = always; always = !!g.placeAlways; if (was === false && always) { try { native.placeWatchAgain(); } catch (er) {} }
         e.innerHTML = `<div class="row"><div class="ri"><b>${esc(tr("الموبايل يقول للبيت إنت فين"))}</b><small class="wrap ${g.placeAlways ? "" : "warn"}">${esc(tr(g.placeAlways
           ? "هو أصدق حاجة: لو مش معاك، التابلت أو فريدة كار" : "محتاج «السماح طول الوقت» للمكان: دوس «اسمح» واختارها من الإعدادات"))}</small>
+          ${g.placeAlways && g.placeWatch ? pwLine(g.placeWatch) : ""}
           ${g.placeAlways ? "" : `<div class="chips"><button class="chip" id="fplallow">${esc(tr("اسمح"))}</button></div>`}</div>
           ${g.placeAlways ? `<button class="sw ${g.placeShare ? "on" : ""}" id="fplsw" aria-label="${esc(tr("الموبايل يقول للبيت إنت فين"))}"></button>` : ""}</div>`;
         const sw = e.querySelector("#fplsw"); if (sw) sw.onclick = () => { const on = !sw.classList.contains("on"); sw.classList.toggle("on", on); try { native.setPlaceShare(on); } catch (er) {} };

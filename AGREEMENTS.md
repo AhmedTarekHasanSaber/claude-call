@@ -3718,6 +3718,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   مع الموبايل»): `ticketsOpen`, ops of the tablet thread (`farida_tickets`, `farida_ticket_add` {text, k fix|new, rid one per
   press}, `farida_ticket_back` {n}); home Wi-Fi / Tailscale only; the counts with the house's words, blue / amber / green /
   grey, «رجع تاني» light red, always with the word; his words shown, never logged. Test `web/tests/tickets_ui.js`.
+- Dec 28 night «أماكني» for his wife too (he said «التحكم الكامل من farida mobile app»; her phone controls nothing of it): a
+  switch «مكان موبايل هبة» with when her phone last spoke to the house, and per place her own arrive / leave switches and
+  words beside his (`farida_her`, `her_arrive_on` … of the house); an older house without `farida_her` shows nothing.
+  APK 51: the page says what HIS phone itself did (last location sent to the house, failures and why; no place shown),
+  `getState.placeWatch`, and `farida_fix` carries `vc` / `inst` so the house knows which build runs. Test `places_ui.js`.
 
 ## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)
 He said (by voice): «عايزك تعملي لي board على التابلت بتاع فريدة … لوحة كمان، تبقى بعد اللوحتين اللي موجودين بتوع الطقس والساعة … لما بتعمل حاجة صح
