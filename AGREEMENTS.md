@@ -3633,6 +3633,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - Away from home she reaches the NAS through Tailscale inside her (as on the tablet). Her pairing today is ONE tablet
   (TOFU in `/data/farida.json`): a second device needs its own key, asked for in the tablet thread.
 - No locations, home coordinates, names or plates in git or logs. No new sound without his OK.
+- Dec 28 «أماكني» on his phone (he said «عايز السيتنج بتاع الاماكن ديت موجوده عندي على فريده موبايل»): her settings card
+  has the page (`placesOpen`, op `farida_places` of the tablet thread's `farida_places.py`): the list with her two lines, an on / off
+  switch each (off with no point), add by a Google Maps link or «أنا هنا دلوقتي» (the phone's fix, < 150 m, < 10 min, goes straight
+  to the house and is kept nowhere on the page), set the point of home / work / shop, rename and delete (asks first) only his own.
+  Test: `web/tests/places_ui.js` (also checks no point stays on the page). The phone telling the house it arrived: later.
 
 ## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)
 He said (by voice): «عايزك تعملي لي board على التابلت بتاع فريدة … لوحة كمان، تبقى بعد اللوحتين اللي موجودين بتوع الطقس والساعة … لما بتعمل حاجة صح

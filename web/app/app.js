@@ -102,6 +102,7 @@
   };
   // small icons inside text and cards (instead of emoji, which look different on every phone)
   const P = {
+    pin: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,16a88.1,88.1,0,0,0-88,88c0,75.3,80,132.17,83.41,134.55a8,8,0,0,0,9.18,0C136,236.17,216,179.3,216,104A88.1,88.1,0,0,0,128,16Zm0,56a32,32,0,1,1-32,32A32,32,0,0,1,128,72Z"/></svg>',
     plus: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.13,104.13,0,0,0,128,24Zm40,112H136v32a8,8,0,0,1-16,0V136H88a8,8,0,0,1,0-16h32V88a8,8,0,0,1,16,0v32h32a8,8,0,0,1,0,16Z"/></svg>',
     sun: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm8,24a64,64,0,1,0,64,64A64.07,64.07,0,0,0,128,64ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></svg>',
     moon: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M235.54,150.21a104.84,104.84,0,0,1-37,52.91A104,104,0,0,1,32,120,103.09,103.09,0,0,1,52.88,57.48a104.84,104.84,0,0,1,52.91-37,8,8,0,0,1,10,10,88.08,88.08,0,0,0,109.8,109.8,8,8,0,0,1,10,10Z"/></svg>',
@@ -3388,6 +3389,8 @@
     async pics(id) { return (await this.lan({ op: "farida_pics", id }, this.PPL_OFF)).farida_pics || {}; },
     // Dec 21 (he asked: «فريده سعات بتتعرف عالناس غلط فخلي في option اعمل move لصوره من شخص لشخص تاني صح»)
     async picMove(id, k, to) { const b = await this.lan({ op: "farida_pic_move", id, k, to, lite: 1 }, this.PPL_OFF); return [b.result || "✓ الصورة اتنقلت، وفريدة هتعرفه صح", b.farida_pics || {}]; },
+    // Dec 28 «أماكني» (he said «عايز السيتنج بتاع الاماكن ديت موجوده عندي على فريده موبايل»): the NAS keeps the points, the answer never has one
+    async places(q) { const b = await this.lan({ op: "farida_places", ...(q || {}) }, this.PPL_OFF); return [b.result || "", Array.isArray(b.farida_places) ? b.farida_places : []]; },
     async picDel(id, k) { const b = await this.lan({ op: "farida_pic_del", id, k, lite: 1 }, this.PPL_OFF); return [b.result || "✓ فريدة شالت الصورة دي", b.farida_pics || {}]; },
     async mind() { return (await this.lan({ op: "farida_mind" }, this.PPL_OFF)).farida_mind || {}; },
     async mindDel(what, fact) { const b = await this.lan({ op: "farida_mind_del", what, fact }, this.PPL_OFF); return [b.result || "✓ فريدة نسيت دي", b.farida_mind || {}]; },
@@ -3749,7 +3752,9 @@
       : [N(mt.today) && +mt.today ? "النهارده " + mt.today + " (" + Math.round(+mt.today_mins || 0) + " دقيقة)" : "", ml && ml.title ? "آخر واحد: " + ml.title : ""].filter(Boolean).join(" · ");
     const mtile = `<button class="row" id="fmeetsopen"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${I.people}</div>
       <div class="ri"><b>الاجتماعات</b><small class="wrap ${mon ? "ok" : +mt.wait ? "warn" : ""}">${esc(msum || "لسه مفيش اجتماعات")}</small>${+mt.wait ? `<small class="wrap warn">${esc("فيه " + mt.wait + " حتة لسه على التابلت ما اتكتبتش")}</small>` : ""}</div></button>`;
-    return sec("play", "العبي معاهم", play) + sec("meets", "الاجتماعات", mtile) + sec("today", "النهارده", ttile) + sec("learn", "بتتعلم", learn) + sec("tune", "إعداداتها", tune);
+    const pltile = `<button class="row" id="fplacesopen"><div class="ic pro" style="--c1:#e0763f;--c2:color-mix(in srgb,#e0763f 62%,#000)">${P.pin}</div>
+      <div class="ri"><b>أماكني</b><small class="wrap">البيت والشغل وأي مكان تضيفه: فريدة بتقول لما توصل أو تمشي</small></div></button>`;
+    return sec("play", "العبي معاهم", play) + sec("meets", "الاجتماعات", mtile) + sec("today", "النهارده", ttile) + sec("learn", "بتتعلم", learn) + sec("tune", "إعداداتها", pltile + tune);
   }
   function bindFarida(root) {
     if (!root) return;
@@ -3969,6 +3974,69 @@
       const m = document.createElement("div");
       m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fprobs"><div><h3>مشاكل فريدة</h3><div id="fprl">${faridaProbs(fins || {})}</div></div></div>`;
       document.body.appendChild(m); bindActs(m);
+    };
+    // Dec 28: «أماكني», his places for Farida (the tablet, the car, the phone): the list, add by a Google Maps link or «أنا هنا دلوقتي»,
+    // rename, on / off, delete (asks first). The home three are fixed: their place changes and their words go off, never deleted.
+    // A point goes straight from the phone's fix to the NAS (home Wi-Fi / Tailscale) and is kept nowhere here, logged nowhere.
+    const placesOpen = () => {
+      const m = document.createElement("div");
+      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fplaces"><div><h3>أماكني</h3><small class="wrap fhst" id="fplst">بجيبها من الـ NAS…</small>
+        <div class="card fcard" id="fpll"></div>
+        <div class="sec" id="fplh">ضيف مكان</div><div class="card fcard fpladd">
+          <div class="fbin"><input id="fplname" maxlength="30" dir="auto" placeholder="اسمه (مثلا: النادي)"></div>
+          <div class="fbin"><input id="fpllink" maxlength="300" dir="ltr" placeholder="لينك المكان من خرايط جوجل"></div>
+          <div class="fbadd"><button class="opt" id="fplbylink">ضيفه باللينك</button><button class="opt" id="fplhere">${P.pin} أنا هنا دلوقتي</button></div>
+          <small class="wrap" id="fplwhy">فريدة بتقول «بابا وصل…» و«بابا مشي من…» لما توصل المكان أو تمشي منه. المكان نفسه بيفضل في البيت بس.</small></div></div></div>`;
+      document.body.appendChild(m);
+      let list = [], target = "";
+      const st = (t, cls) => { const e = m.querySelector("#fplst"); if (e) { e.className = "wrap fhst " + (cls || ""); e.textContent = t; } };
+      const why = (er) => /[\u0600-\u06FF]/.test(er.message) ? er.message : /home door/.test(er.message) ? tr("أماكنك بتتظبط من واي فاي البيت أو Tailscale بس") : tr("الـ NAS مقبلش التغيير ده");
+      const draw = () => {
+        const box = m.querySelector("#fpll"); if (!box) return;
+        box.innerHTML = list.length ? list.map((x) => `<div class="row fplrow" data-id="${esc(x.id)}"><div class="ic pro" style="--c1:#e0763f;--c2:color-mix(in srgb,#e0763f 62%,#000)">${x.own ? P.home : P.pin}</div>
+          <div class="ri"><b${x.own ? "" : " data-noi18n"} dir="auto">${esc(x.name || "")}</b>
+          <small class="wrap ${x.have ? "" : "warn"}">${x.have ? (x.on ? `<span data-noi18n dir="auto">«${esc(x.in || "")}» · «${esc(x.out || "")}»</span>` : esc(tr("فريدة ساكتة عن المكان ده"))) : esc(tr("لسه مالوش مكان: حطه من تحت"))}</small>
+          <div class="chips"><button class="chip" data-a="at">${esc(tr(x.have ? "غيّر مكانه" : "حط مكانه"))}</button>${x.own ? "" : `<button class="chip" data-a="name">${esc(tr("غيّر اسمه"))}</button><button class="chip" data-a="del">${esc(tr("امسحه"))}</button>`}</div></div>
+          <button class="sw ${x.on ? "on" : ""}" data-a="on" aria-label="${esc(tr("فريدة تقول ولا لأ"))}"${x.have ? "" : " disabled"}></button></div>`).join("") : `<small class="wrap">${esc(tr("مفيش أماكن لسه"))}</small>`;
+        box.querySelectorAll(".fplrow").forEach((r) => { const x = list.find((y) => y.id === r.dataset.id); if (!x) return;
+          r.querySelectorAll("[data-a]").forEach((b) => { b.onclick = () => act(x, b.dataset.a, b); }); });
+      };
+      const send = async (q, done) => {
+        try { const [res, l] = await FaridaTab.places(q); list = l; draw(); st(res || (list.length ? tr("دي أماكنك") : tr("مفيش أماكن لسه")), /^✓/.test(res) ? "ok" : ""); if (done) done(); return true; }
+        catch (er) { st(why(er), "warn"); toast(why(er)); return false; }
+      };
+      const aim = (x) => { target = x ? x.id : ""; m.querySelector("#fplh").textContent = x ? tr("مكان") + " «" + (x.name || "") + "»" : tr("ضيف مكان");
+        m.querySelector("#fplname").parentNode.hidden = !!x; if (x) m.querySelector("#fpllink").focus(); };
+      const act = (x, a, b) => {
+        if (a === "on") { const on = !b.classList.contains("on"); b.classList.toggle("on", on); send({ set: { id: x.id, on } }).then((ok) => { if (!ok) b.classList.toggle("on", !on); }); return; }
+        if (a === "at") { aim(x); m.querySelector(".fpladd").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+        if (a === "name") { const n = (prompt(tr("الاسم الجديد"), x.name || "") || "").trim(); if (n && n !== x.name) send({ set: { id: x.id, name: n.slice(0, 30) } }); return; }
+        if (a === "del" && confirm(tr("فريدة هتنسى المكان ده خالص. أمسحه؟"))) send({ del: x.id }, () => { if (target === x.id) aim(null); });
+      };
+      const fresh = () => { const nm = m.querySelector("#fplname"), ln = m.querySelector("#fpllink"); nm.value = ""; ln.value = ""; aim(null); };
+      const one = (extra) => {
+        const name = m.querySelector("#fplname").value.trim();
+        if (!target && !name) { toast(tr("اكتب اسم المكان الأول")); m.querySelector("#fplname").focus(); return null; }
+        return Object.assign(target ? { id: target } : { name: name.slice(0, 30) }, extra);
+      };
+      m.querySelector("#fplbylink").onclick = () => {
+        const link = m.querySelector("#fpllink").value.trim();
+        if (!/^https?:\/\/\S+$/i.test(link)) { toast(tr("حط لينك المكان من خرايط جوجل (شارك ← انسخ اللينك)")); return; }
+        const q = one({ link }); if (q) { st(tr("بسأل الـ NAS…")); send({ set: q }, fresh); }
+      };
+      m.querySelector("#fplhere").onclick = async (e) => {
+        const N = window.Native; if (!N || !N.lastPlace) { toast(tr("التليفون ده مش بيقول مكانه")); return; }
+        const q0 = one({}); if (!q0) return;
+        const b = e.currentTarget; b.disabled = true; st(tr("بشوف إنت فين…"));
+        try {
+          try { N.placeNow(); } catch (er) {}
+          await new Promise((r) => setTimeout(r, 3000));
+          let f = null; try { f = JSON.parse(N.lastPlace() || "null"); } catch (er) {}
+          if (!f || !(f.age < 10 * 60) || !(f.acc < 150)) { st(tr("التليفون مش عارف مكانه بالظبط دلوقتي: افتح الـ GPS وجرب تاني، أو حط اللينك"), "warn"); return; }
+          await send({ set: Object.assign(q0, { la: f.la, lo: f.lo }) }, fresh);   // straight to the house: not kept, not logged
+        } finally { b.disabled = false; }
+      };
+      send({});
     };
     const todayOpen = () => {
       const m = document.createElement("div");
@@ -4190,6 +4258,7 @@
     function bindCards(box) {
       bindActs(box);
       const to = box.querySelector("#ftodayopen"); if (to) to.onclick = () => { if (!editing()) todayOpen(); };
+      const plo = box.querySelector("#fplacesopen"); if (plo) plo.onclick = () => { if (!editing()) placesOpen(); };
       const mo = box.querySelector("#fmeetsopen"); if (mo) mo.onclick = () => { if (!editing()) meetsOpen(); };
       box.querySelectorAll(".fmodes .chip[data-mode]").forEach((c) => { c.onclick = () => {
         if (editing() || c.classList.contains("on") || !fins) return;

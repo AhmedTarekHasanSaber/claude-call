@@ -1079,7 +1079,7 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fboard .fbtot .s{color:#ffc940}.fboard .fbtot .s svg{fill:#ffc940}
 .fboard .fbtot .x{color:#ff8a7a}.fboard .fbtot .x svg{fill:#ff8a7a}
 .fboard .fbtot small{flex-basis:100%}
-.fboard .fbin input{width:100%;box-sizing:border-box;min-height:50px;padding:0 14px;border-radius:14px;border:1px solid #2c3134;background:#101314;color:inherit;font:600 17px/1.2 inherit}
+.fboard .fbin input,.fplaces .fbin input{width:100%;box-sizing:border-box;min-height:50px;padding:0 14px;border-radius:14px;border:1px solid #2c3134;background:#101314;color:inherit;font:600 17px/1.2 inherit}
 .fboard .fbadd{display:flex;gap:10px;margin:10px 0}
 .fboard .fbbtn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border:0;border-radius:16px;font:800 18px/1 inherit;color:#111}
 .fboard .fbbtn svg{width:24px;height:24px;fill:currentColor}
@@ -1100,3 +1100,5 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fhero .fhface .fhimg{width:40px;height:40px;display:block}
 .fpth{position:relative}.fppct{position:absolute;left:6px;bottom:6px;font-style:normal;font-size:12px;font-weight:700;padding:2px 7px;border-radius:9px;background:rgba(0,0,0,.62);color:#fff}
 .fppct.ok{color:#5fe08f}.fppct.warn{color:#ffb340}
+.fplaces .fplrow{align-items:flex-start}.fplaces .fplrow .chips{margin-top:6px}.fplaces .fpladd{display:flex;flex-direction:column;gap:8px;padding:12px}
+.fplaces .fpladd input{width:100%;box-sizing:border-box}
