@@ -3764,7 +3764,9 @@
       <div class="ri"><b>الاجتماعات</b><small class="wrap ${mon ? "ok" : +mt.wait ? "warn" : ""}">${esc(msum || "لسه مفيش اجتماعات")}</small>${+mt.wait ? `<small class="wrap warn">${esc("فيه " + mt.wait + " حتة لسه على التابلت ما اتكتبتش")}</small>` : ""}</div></button>`;
     const pltile = `<button class="row" id="fplacesopen"><div class="ic pro" style="--c1:#e0763f;--c2:color-mix(in srgb,#e0763f 62%,#000)">${P.pin}</div>
       <div class="ri"><b>أماكني</b><small class="wrap">البيت والشغل وأي مكان تضيفه: فريدة بتقول لما توصل أو تمشي</small></div></button>`;
-    return sec("play", "العبي معاهم", play) + sec("meets", "الاجتماعات", mtile) + sec("today", "النهارده", ttile) + sec("learn", "بتتعلم", learn) + sec("tune", "إعداداتها", pltile + tune);
+    const tktile = `<button class="row" id="ftktopen"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${P.doc || I.doc || P.book}</div>
+      <div class="ri"><b>البلاغات</b><small class="wrap">كل حاجة تقولها لفريدة ليها رقم: إيه خلص وإيه لسه</small></div></button>`;
+    return sec("play", "العبي معاهم", play) + sec("meets", "الاجتماعات", mtile) + sec("today", "النهارده", ttile) + sec("tickets", "البلاغات", tktile) + sec("learn", "بتتعلم", learn) + sec("tune", "إعداداتها", pltile + tune);
   }
   function bindFarida(root) {
     if (!root) return;
@@ -4074,6 +4076,51 @@
       share(); document.addEventListener("visibilitychange", back);
       send({});
     };
+    // Dec 28 (he said: everything he tells her gets a number, and a table of what is done and what isn't, «integrated مع الموبايل»):
+    // the house keeps them (farida_tickets, home Wi-Fi / Tailscale only, never ntfy); his words in them are his: shown, never logged
+    const TK = { new: ["tknew", "وصل"], doing: ["tkdoing", "بيتصلّح"], done: ["tkdone", "خلص"], no: ["tkno", "مش هيتعمل"] };
+    const ticketsOpen = () => {
+      const m = document.createElement("div");
+      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet ftickets"><div><h3>البلاغات</h3><small class="wrap fhst" id="ftkst">بجيبها من الـ NAS…</small>
+        <div class="chips ftkn" id="ftkn"></div>
+        <div class="card fcard ftkadd"><div class="fbin"><textarea id="ftktext" maxlength="600" dir="auto" rows="3" placeholder="قول لفريدة إيه الغلط أو إيه الفكرة"></textarea></div>
+          <div class="fbadd"><button class="opt" id="ftkfix">${P.warn} حاجة غلط</button><button class="opt" id="ftknew">${P.spark} فكرة جديدة</button></div></div>
+        <div class="card fcard" id="ftkl"></div></div></div>`;
+      document.body.appendChild(m);
+      const st = (t, cls) => { const e = m.querySelector("#ftkst"); if (e) { e.className = "wrap fhst " + (cls || ""); e.textContent = t; } };
+      const why = (er) => /[\u0600-\u06FF]/.test(er.message) ? er.message : tr("الـ NAS مارَدّش: البلاغات من واي فاي البيت أو Tailscale بس");
+      const draw = (d) => {
+        d = d || {}; const l = Array.isArray(d.l) ? d.l : [], n = d.n || {}, w = Object.assign({}, ...Object.keys(TK).map((k) => ({ [k]: TK[k][1] })), d.words || {});
+        m.querySelector("#ftkn").innerHTML = Object.keys(TK).map((k) => `<span class="chip ftkpill ${TK[k][0]}">${esc(w[k])} ${+n[k] || 0}</span>`).join("");
+        m.querySelector("#ftkl").innerHTML = l.length ? l.map((x) => { const k = TK[x.st] ? x.st : "new";
+          return `<div class="ftkrow" data-n="${+x.n}"><div class="ftkhead"><b>#${+x.n}</b><span class="ftkpill ${TK[k][0]}">${esc(w[k])}</span>
+            <small>${esc(tr(x.k === "new" ? "فكرة" : "غلط"))}</small>${+x.back ? `<span class="ftkpill tkback">${esc(tr("رجع تاني"))} ${+x.back}</span>` : ""}${+x.times > 1 ? `<small>${esc(tr("اتقال"))} ${+x.times}×</small>` : ""}</div>
+            <div class="ftkt" data-noi18n dir="auto">${esc(x.t || "")}</div>
+            <small class="wrap">${esc([x.upd || x.at ? FI.ago(Date.now() / 1000 - (+x.upd || +x.at)) : "", x.v ? tr("في نسخة") + " " + x.v : ""].filter(Boolean).join(" · "))}</small>
+            ${x.how ? `<small class="wrap ftkhow" data-noi18n dir="auto">${esc(x.how)}</small>` : ""}
+            ${k === "done" ? `<div class="chips"><button class="chip" data-back="${+x.n}">${esc(tr("لسه ما اتصلحش"))}</button></div>` : ""}</div>`; }).join("")
+          : `<small class="wrap">${esc(tr("مفيش بلاغات لسه"))}</small>`;
+        m.querySelectorAll("[data-back]").forEach((b) => { b.onclick = () => {
+          if (!confirm(tr("أفتحه تاني إنه لسه ما اتصلحش؟"))) return;
+          go({ op: "farida_ticket_back", n: +b.dataset.back }); }; });
+      };
+      const go = async (q, done) => {
+        try { const b = await FaridaTab.lan(q, tr("الـ NAS مارَدّش: البلاغات من واي فاي البيت أو Tailscale بس"));
+          draw(b.farida_tickets); st(b.result || tr("المفتوح الأول"), /^✓/.test(b.result || "") ? "ok" : ""); if (done) done(b); return true; }
+        catch (er) { st(why(er), "warn"); if (q.op !== "farida_tickets") toast(why(er)); return false; }
+      };
+      let rid = "";
+      const add = (k, b) => {
+        const t = m.querySelector("#ftktext").value.trim(); if (!t) { toast(tr("اكتب الكلام الأول")); m.querySelector("#ftktext").focus(); return; }
+        if (!rid) rid = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);   // the same press sent twice = the same number
+        b.disabled = true; st(tr("ببعته للبيت…"));
+        go({ op: "farida_ticket_add", text: t.slice(0, 600), k, rid }, () => { m.querySelector("#ftktext").value = ""; rid = ""; }).finally(() => { b.disabled = false; });
+      };
+      m.querySelector("#ftkfix").onclick = (e) => add("fix", e.currentTarget);
+      m.querySelector("#ftknew").onclick = (e) => add("new", e.currentTarget);
+      m.querySelector("#ftktext").oninput = () => { rid = ""; };
+      go({ op: "farida_tickets" });
+    };
     const todayOpen = () => {
       const m = document.createElement("div");
       m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet ftodays"><div><h3>إحصائيات النهارده</h3><div class="card fcard">${FaridaTab.todayHtml || ""}</div></div></div>`;
@@ -4294,6 +4341,7 @@
     function bindCards(box) {
       bindActs(box);
       const to = box.querySelector("#ftodayopen"); if (to) to.onclick = () => { if (!editing()) todayOpen(); };
+      const tko = box.querySelector("#ftktopen"); if (tko) tko.onclick = () => { if (!editing()) ticketsOpen(); };
       const plo = box.querySelector("#fplacesopen"); if (plo) plo.onclick = () => { if (!editing()) placesOpen(); };
       const mo = box.querySelector("#fmeetsopen"); if (mo) mo.onclick = () => { if (!editing()) meetsOpen(); };
       box.querySelectorAll(".fmodes .chip[data-mode]").forEach((c) => { c.onclick = () => {
