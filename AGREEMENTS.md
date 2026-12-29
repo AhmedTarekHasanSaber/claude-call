@@ -3717,6 +3717,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - Dec 29 (he said the pushed updates still ask him to install): the phone app tells the house, once each opening (at most
   each 10 min), its build, UI, who installed it and a version waiting for his tap (`phone_app`, memory only); the house's -diag says
   «phone app: vN, installed by X = updates itself / Android asks him at each update». Test `tickets_ui.js`.
+- Dec 29: the prompt on each pushed update is Google's Play Protect scan (he told it). Agreed «قلل»: few phone APKs (web UI
+  first; native changes gathered into one APK every few days; urgent only on his word); the rule is in CLAUDE.md «Shipping a new APK».
 - Dec 28 «البلاغات» in Farida's tab (his ask: everything he tells her gets a number and a table of what is done, «integrated
   مع الموبايل»): `ticketsOpen`, ops of the tablet thread (`farida_tickets`, `farida_ticket_add` {text, k fix|new, rid one per
   press}, `farida_ticket_back` {n}); home Wi-Fi / Tailscale only; the counts with the house's words, blue / amber / green /

@@ -90,6 +90,10 @@ applications فريدة كل شوية يبعت إن هو عايز يinstall new 
   app (hourly, no tap), the TVs (`photos_tv_loop`). Build with a HIGHER versionCode, update its dist files, push; the
   app does the rest. Check it arrived (its version in the NAS's state / -diag), never ask him to install.
 - An app that can't yet install itself: fix its updater first (a build he installs ONCE by himself, said in words, not sent).
+- FEW APKs (he said Dec 29 «خلاص تمام قلل»): every new APK of the phone app brings him Google's Play Protect «scan» card (an
+  app not from the store; the app can't skip it, and we never try to). So: whatever can be done in the web UI is done there (it
+  reaches him silently); native changes are gathered into ONE APK every few days, not one per change; an urgent one only when
+  he says «مستعجل» or after telling him. A new APK adds broad native abilities at once, so the next asks need no APK.
 
 Prefer web UI changes (`web/` + `./release-ui.sh`): they reach the phone by themselves.
 Only build an APK when the change needs native code.
