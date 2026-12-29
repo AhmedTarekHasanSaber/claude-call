@@ -10045,6 +10045,14 @@ def phone_app_op(req):
     o = {"vc": int(req.get("vc") or 0), "inst": re.sub(r"[^\w.:-]", "", str(req.get("inst") or ""))[:60], "wait": bool(req.get("wait")), "ui": int(req.get("ui") or 0)}
     if o != {k: PHONE_APP.get(k) for k in o}:
         diag(f"phone app: v{o['vc']} (UI {o['ui']}), installed by {o['inst'] or 'unknown'}{' = updates itself' if o['inst'] == 'self' else ' = Android asks him at each update'}{', a version waits for his tap' if o['wait'] else ''}")
+    pl = req.get("pl") if isinstance(req.get("pl"), dict) else None   # Dec 29: what its PlaceWatch did (seconds and a reason, never a place)
+    if pl is not None:
+        n = lambda k: int(pl.get(k)) if isinstance(pl.get(k), (int, float)) else -1
+        w = (bool(pl.get("always")), bool(pl.get("share")), bool(pl.get("on")), bool(pl.get("fg")), n("fails"), re.sub(r"[^\w ().:-]", "", str(pl.get("err") or ""))[:60])
+        if w != PHONE_APP.get("pl"):
+            ago = lambda k: "never" if n(k) < 0 else f"{n(k)}s ago"
+            diag(f"phone place: allowed all the time {int(w[0])}, his switch {int(w[1])}, watching {int(w[2])}, location service {int(w[3])}; got a fix {ago('got')}, sent {ago('sent')}, the house took it {ago('ok')}, fails {w[4]}{', why: ' + w[5] if w[5] else ''}")
+        PHONE_APP["pl"] = w
     PHONE_APP.update(o, t=int(time.time()))
     return "✓"
 

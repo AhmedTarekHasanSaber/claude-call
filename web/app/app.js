@@ -3391,7 +3391,9 @@
     async appWord() { if (Date.now() - (this._aw || 0) < 10 * 60e3) return; this._aw = Date.now();
       let g = {}; try { g = JSON.parse(native.getState() || "{}"); } catch (e) { return; }
       if (!g.versionCode) return;
-      try { await this.lan({ op: "phone_app", vc: g.versionCode, inst: g.installer || "", wait: !!g.updWaiting, ui: +(g.uiVersion || 0) }); } catch (e) { this._aw = 0; } },
+      try { await this.lan({ op: "phone_app", vc: g.versionCode, inst: g.installer || "", wait: !!g.updWaiting, ui: +(g.uiVersion || 0),
+        pl: { always: !!g.placeAlways, share: g.placeShare !== false, ...(g.placeWatch || {}) } });   // (what PlaceWatch did: seconds and a reason, never a place)
+      } catch (e) { this._aw = 0; } },
     async tell(cmd) {
       if (Conn.mode() !== "home") return;
       const id = "c-dev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -4050,7 +4052,7 @@
       const tests = (x, who) => x.have ? `<div class="chips fpltest"><small>${esc(tr("جرّب"))}</small>${[["near", "داخل عليه"], ["arrive", "وصل"], ["leave", "مشي"]]
         .map(([k, t]) => `<button class="chip" data-test="${k}" data-who="${who}">${esc(tr(t))}</button>`).join("")}</div>` : "";
       let testAt = 0;
-      const tryIt = async (x, b) => { const left = 30 - Math.round((Date.now() - testAt) / 1000);
+      const tryIt = async (x, b) => { const left = 75 - Math.round((Date.now() - testAt) / 1000);
         if (left > 0) { toast(tr("استنى") + " " + left + " " + tr("ثانية")); return; }
         testAt = Date.now(); b.disabled = true; st(tr("ببعت التجربة للبيت…"));
         try { const r = await FaridaTab.lan({ op: "farida_place_test", place: x.id, kind: b.dataset.test, who: b.dataset.who }, tr("الـ NAS مارَدّش: التجربة من واي فاي البيت أو Tailscale بس"));
