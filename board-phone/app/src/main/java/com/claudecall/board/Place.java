@@ -168,7 +168,7 @@ public class Place extends Service {
         long now = System.currentTimeMillis();
         Location p = lastFix;
         boolean moved = p == null || p.distanceTo(f) >= 100;
-        if (now - lastSent < (moved ? 55_000L : 900_000L - 30_000L)   // (Dec 29: the house says arrive / leave after 2 min, so a fix under a minute while she moves)) return;
+        if (now - lastSent < (moved ? 55_000L : 900_000L - 30_000L)) return;   // (Dec 29: the house says arrive / leave after 2 min, so a fix under a minute while she moves)
         lastSent = now; lastFix = f;
         h.removeCallbacks(again); retry = 0;
         go(f);
