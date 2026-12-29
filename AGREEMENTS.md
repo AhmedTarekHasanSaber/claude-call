@@ -3877,6 +3877,7 @@ He said (to the main chat): «… وستريك جديدة تانية منفصل�
   حد كبير، ونفس الشخصية اللي على التابلت البروفايل بتاعها»): Farida herself on her phone, hers alone, talking and joking with her as a grown-up, the same
   Farida and the same profile of her as on the tablet, what she learns of her going to the one brain in the house; and her place. Asked of the tablet thread
   (a Farida build for her phone, like «فريدة كار»), not built yet.
+- The name «كوكي» stays in git as it is (folder, package, dist): he said Dec 29 «سيب كوكي زي ما هو», asked because the repo is public; her real name never goes there.
 - Tests: `koky-phone/tests/page_ui.js`, `home-agent/tests/test_farida_kid.py`.
 
 ## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)
