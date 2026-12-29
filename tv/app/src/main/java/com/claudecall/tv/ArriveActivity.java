@@ -63,7 +63,8 @@ public class ArriveActivity extends Activity {
     // Dec 29 (he said, through the tablet thread: «يظهر دايمًا location البيت فين بالنسبة للمكان بتاعه … الأولاد يبقوا عارفين
     // بُعدي عن البيت … وينفع كمان يكتب ETA»): from TV 33 the house's map.json may carry at [x,y] (the pin, in the map's own
     // units), home [x,y] (the house; none when the place IS home), color (the person's, the pin's ring) and eta (a ready line)
-    float pinX = -1, pinY = -1, homeX = -1, homeY = -1;   // {"w","h","areas":[[kind,[x,y,…],…]],"roads":[[class,name,[x,y,…]]],"names":[[text,x,y,"place"|"poi"]]}
+    float pinX = -1, pinY = -1, homeX = -1, homeY = -1;
+    float mapTx, mapTy, mapK = 0;   // the map's units -> the screen (for way: the real road from at to home, Dec 29)   // {"w","h","areas":[[kind,[x,y,…],…]],"roads":[[class,name,[x,y,…]]],"names":[[text,x,y,"place"|"poi"]]}
 
     @Override
     protected void onCreate(Bundle b) {
@@ -203,7 +204,7 @@ public class ArriveActivity extends Activity {
             float s = hh / 720f;                       // drawn for 720p, scaled to the TV
             cv.drawColor(0xFFF2EFE9);                  // Google Maps' light ground
             double[] c = px(lat, lon);
-            pinX = w / 2f; pinY = hh * 0.42f; homeX = -1;
+            pinX = w / 2f; pinY = hh * 0.42f; homeX = -1; mapK = 0;
             if (map != null) drawMap(cv, w, hh, s);
             int pinCol = 0xFFEA4335;
             String eta = "";
@@ -223,7 +224,20 @@ public class ArriveActivity extends Activity {
                 Paint d = new Paint(Paint.ANTI_ALIAS_FLAG); d.setStyle(Paint.Style.STROKE); d.setStrokeCap(Paint.Cap.ROUND);
                 d.setStrokeWidth(5 * s); d.setColor(0x99707780);
                 d.setPathEffect(new android.graphics.DashPathEffect(new float[]{2 * s, 14 * s}, 0));
-                cv.drawLine(homeX, homeY, pinX, pinY, d);
+                // he said Dec 29 «متعملش خط مستقيم … لكن ارسم path حقيقي»: the house's own road (way), else the dotted line
+                org.json.JSONArray way = map == null ? null : map.optJSONArray("way");
+                if (way != null && way.length() >= 4 && mapK > 0) {
+                    Path wp = new Path();
+                    for (int i = 0; i + 1 < way.length(); i += 2) {
+                        float x = mapTx + (float) way.optDouble(i) * mapK, y = mapTy + (float) way.optDouble(i + 1) * mapK;
+                        if (i == 0) wp.moveTo(x, y); else wp.lineTo(x, y);
+                    }
+                    Paint r = new Paint(Paint.ANTI_ALIAS_FLAG); r.setStyle(Paint.Style.STROKE);
+                    r.setStrokeCap(Paint.Cap.ROUND); r.setStrokeJoin(Paint.Join.ROUND);
+                    float u = mapK;   // its widths are in the map's own units (its 1280×720 frame)
+                    r.setColor(0xFF0B57D0); r.setStrokeWidth(13 * u); cv.drawPath(wp, r);
+                    r.setColor(0xFF4C8DF6); r.setStrokeWidth(8 * u); cv.drawPath(wp, r);
+                } else cv.drawLine(homeX, homeY, pinX, pinY, d);
                 float hr = hh * 0.035f;
                 p.setShader(null); p.setStyle(Paint.Style.FILL);
                 p.setColor(0x33000000); cv.drawCircle(homeX, homeY + 3 * s, hr * 1.08f, p);
@@ -325,6 +339,7 @@ public class ArriveActivity extends Activity {
                 if (atJ != null && atJ.length() == 2) {   // TV 33: the house framed both places; the whole map fills the screen
                     k = Math.max(w / mw, hh / mh); tx = (w - mw * k) / 2f; ty = (hh - mh * k) / 2f;
                     pinX = tx + (float) atJ.getDouble(0) * k; pinY = ty + (float) atJ.getDouble(1) * k;
+                    mapTx = tx; mapTy = ty; mapK = k;
                     if (home != null && home.length() == 2) { homeX = tx + (float) home.getDouble(0) * k; homeY = ty + (float) home.getDouble(1) * k; }
                 }
                 cv.save(); cv.translate(tx, ty); cv.scale(k, k);

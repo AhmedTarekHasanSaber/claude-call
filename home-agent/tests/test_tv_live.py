@@ -56,3 +56,9 @@ class Arrive(unittest.TestCase):
         act = open(os.path.join(os.path.dirname(SRC), "ArriveActivity.java"), encoding="utf-8").read()
         for k in ('optBoolean("logo"', 'optBoolean("hlogo"', '"place.jpg"', '"home.jpg"', "circlePic(cv, hlogo"):
             self.assertIn(k, act)
+
+    def test_the_real_road_not_a_straight_line(self):
+        # Dec 29 «متعملش خط مستقيم بين 2 locations … ارسم path حقيقي»: map.json way, else the dotted line
+        act = open(os.path.join(os.path.dirname(SRC), "ArriveActivity.java"), encoding="utf-8").read()
+        for k in ('optJSONArray("way")', "0xFF0B57D0", "0xFF4C8DF6", "DashPathEffect"):
+            self.assertIn(k, act)
