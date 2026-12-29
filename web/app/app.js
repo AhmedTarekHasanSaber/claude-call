@@ -299,6 +299,7 @@
     function save(b) {
       const key = b.dataset.arr, ids = items(b).map((e) => e.dataset.arrId), at = Date.now();
       all[key] = { ids, at }; store();
+      document.querySelectorAll(`[data-arr="${key}"]`).forEach((o) => { if (o !== b) apply(o); });   // another box of the same order on the page follows (the cameras' board and their list, Dec 29)
       nasDevices({ op: "set", order: { key, ids, at } }).catch(() => {});   // the NAS keeps it too (quietly: it comes back with the state)
     }
     function merge(ord) {   // from the NAS (state / heartbeat): the newer of each wins
@@ -1166,10 +1167,8 @@
           <div class="ri"><b>الكليبات</b><small class="wrap">${clips.length ? clips.length + " حدث في الأسبوع ده · دوس على أي واحد يشتغل" : "كل حدث بوقته، دوس يشتغل على التلفزيون"}</small></div></button>
         <button class="row" id="cm_album">${disc("#a06bff", I.people)}
           <div class="ri"><b>وشوش من الألبوم</b><small class="wrap">الكاميرات بتتعلم الناس من صورك، سمّيهم بلمسة</small></div></button>
-        ${cams.length > 1 ? `<button class="row" id="cm_board">${disc("#5aa9ff", I.screen)}
-          <div class="ri"><b>ترتيب الكاميرات على الشاشة</b><small class="wrap">مربعات زي التلفزيون بصورة من كل كاميرا، اسحب أي واحدة لمكانها</small></div></button>` : ""}
         <button class="row" id="cm_list">${disc(cams.length && okN === cams.length ? "#1fbf62" : "#ff9f0a", svg(DEV_ICONS.camOn))}
-          <div class="ri"><b>الكاميرات وأساميها</b><small class="${cams.length && okN === cams.length ? "ok" : "warn"}">${cams.length ? (okN === cams.length ? cams.length + " شغالين" : okN + " من " + cams.length + " شغالين") : "لسه مفيش بيانات من الـ NAS"}</small></div></button>
+          <div class="ri"><b>ترتيب الكاميرات وأساميها</b><small class="${cams.length && okN === cams.length ? "ok" : "warn"}">${cams.length ? (okN === cams.length ? cams.length + " شغالين" : okN + " من " + cams.length + " شغالين") : "لسه مفيش بيانات من الـ NAS"}</small></div></button>
       </div></div>
       <div data-c="panel"><div class="sec">التحكم</div>
       <div class="card campanel">
@@ -1196,31 +1195,6 @@
   }
   // Dec 22 (he chose «ابدأ بصور الألبوم»): the faces the NAS found in his album, one group per person; he names a group
   // (someone Farida knows, or a new name), says yes to the NAS's guess, or hides it. Names and faces: the home Wi-Fi only.
-  // Dec 29 (he asked twice): the cameras' order on a board shaped like the TV's screen, a still in each box, the empty
-  // boxes of the last row for the cameras to come; long press + drag = the order the TV, the tablet and the clips follow
-  function camBoard() {
-    const m = document.createElement("div"); document.body.appendChild(m);
-    const d = camsState() || {}, cams = (d.cams || []).filter((c) => !c.off);
-    let stills = {}, err = "", busy = true;
-    const close = () => m.remove();
-    const title = (c) => c.label && c.label.includes(c.name) ? c.label : c.label ? c.name + " · " + c.label : c.name;
-    const draw = () => {
-      if (Arrange.hold(m, draw)) return;
-      const n = cams.length, cols = n <= 1 ? 1 : n <= 4 ? 2 : 3, spare = (cols - n % cols) % cols;
-      m.innerHTML = `<div class="sheet-bg show" id="cbbg"></div><div class="sheet show alwsheet cbview"><div><h3>ترتيب الكاميرات على الشاشة</h3>
-        <small class="rhint">دوسة طويلة على أي كاميرا واسحبها لمكانها: ده شكلها على التلفزيون والتابلت.</small>
-        ${err ? `<div class="dold">${esc(err)}</div>` : busy ? `<div class="dold">بجيب صورة من كل كاميرا…</div>` : ""}
-        <div class="cbgrid" dir="ltr" style="grid-template-columns:repeat(${cols},1fr)"><div class="cbin" id="cbord" style="display:contents">${cams.map((c) => `<div class="cbtile" data-cn="${esc(c.name)}">${stills[c.name] ? `<img alt="" src="data:image/jpeg;base64,${stills[c.name]}">` : ""}<span><bdi>${esc(title(c))}</bdi></span></div>`).join("")}</div>${
-          Array.from({ length: spare }, () => `<div class="cbtile cbspare"><span>كاميرا جديدة</span></div>`).join("")}</div>
-        <button class="opt" id="cbx">تمام</button></div></div>`;
-      Arrange.on(m.querySelector("#cbord"), "camorder", (e) => e.dataset.cn);
-      m.querySelector("#cbbg").onclick = m.querySelector("#cbx").onclick = close;
-    };
-    draw();
-    nasDevices({ op: "cam_stills" }).then((b) => { stills = b.stills || {}; busy = false; if (m.isConnected) draw(); })
-      .catch((e) => { busy = false; err = `الصور مجتش (${e.message})، الترتيب شغال برضه`; if (m.isConnected) draw(); });
-  }
-
   function albumFacesView() {
     const m = document.createElement("div"); document.body.appendChild(m);
     let v = null, err = "", open = "", ppl = [], busy = false, more = false;
@@ -1314,7 +1288,6 @@
     on("cm_clips", () => devicesSheet("clips"));
     on("cm_list", () => devicesSheet("camlist"));
     on("cm_album", () => albumFacesView());
-    on("cm_board", () => camBoard());
     on("cs_tv", () => { native.vibrate(15); const v = !(camsState() || {}).cams_tv; local((d) => d.cams_tv = v);
       act({ op: "set", cams_tv: v }).then(() => toast(v ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع")); });
     on("cs_evlive", () => { native.vibrate(15); const cs = Object.assign({}, CAMSET_DEF, (camsState() || {}).camset || {}), v = !cs.event_live;
@@ -2704,6 +2677,7 @@
     const tagsOn = () => d.speaker === false ? 0 : d.tags.filter((t) => !t.off.includes("*")).length;
     let tsheet = null;   // the tags open in their own sheet over this one (back closes it)
     let csheet = null;   // the cameras too
+    let cstills = null;   // a still of each camera for the board at its top (Dec 29), fetched once a time the page opens
     const camsOk = () => d.cams.filter((c) => c.ok || c.off).length;
     const yasOn = () => d.yasmina ? !!d.yasmina.playing : !!d.speaker;
     const yasSub = () => d.yasmina && d.yasmina.playing ? (d.yasmina.title ? esc(d.yasmina.title.slice(0, 22)) : "شغالة") + " · دوس تسكّتها" : "ساكتة · دوس للاختيارات";
@@ -2758,7 +2732,7 @@
         if (t === "net") { netView(); return; }
         if (t === "netq") { powerView("net"); return; }
         if (t === "usage") { usageView(); return; }   // his office desk, drawn: it rises and falls as the real one moves
-        if (t === "camlist") { csheet = document.createElement("div"); csheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(csheet); draw(); return; }
+        if (t === "camlist") { cstills = null; csheet = document.createElement("div"); csheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(csheet); draw(); return; }
         if (t === "tags") { tsheet = document.createElement("div"); tsheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(tsheet); draw(); return; }
         if (t.startsWith("h:")) { hostMenu(t.slice(2), d.hosts[t.slice(2)]); return; }
         if (pend) return; native.vibrate(15);
@@ -2838,6 +2812,15 @@
         run({ op: "act", what: b.dataset.act }, null, b.dataset.act === "tv_on" ? "بفتح التلفزيون… ممكن ياخد دقيقة" : b.dataset.act === "live_on" ? "بفتح البث على التلفزيون… ممكن ياخد دقيقة" : b.dataset.act === "nas_update" ? "بحدّث الـ NAS…" : "لحظة…"));
       drawTags(tags); drawCams();
     };
+    // Dec 29 (he asked twice, then «إدماج … في شاشة واحدة»): the cameras' order on a board shaped like the TV's screen, a
+    // still in each box, the empty boxes of the last row for the cameras to come, above the list of the cameras
+    const camGrid = () => {
+      const cams = d.cams.filter((c) => !c.off), n = cams.length, cols = n <= 1 ? 1 : n <= 4 ? 2 : 3, spare = (cols - n % cols) % cols;
+      const title = (c) => c.label && c.label.includes(c.name) ? c.label : c.label ? c.name + " · " + c.label : c.name, st = cstills || {};
+      return `<div class="cbgrid" dir="ltr" style="grid-template-columns:repeat(${cols},1fr)"><div id="cbord" style="display:contents">${cams.map((c) =>
+        `<div class="cbtile" data-cn="${esc(c.name)}">${st[c.name] ? `<img alt="" src="data:image/jpeg;base64,${st[c.name]}">` : ""}<span><bdi>${esc(title(c))}</bdi></span></div>`).join("")}</div>${
+        Array.from({ length: spare }, () => `<div class="cbtile cbspare"><span>كاميرا جديدة</span></div>`).join("")}</div>`;
+    };
     const drawCams = () => {   // every camera: is it recording, and its name (shown with the camera everywhere)
       if (!csheet || !csheet.isConnected || !d) return;
       if (Arrange.hold(csheet, drawCams)) return;   // he is ordering the cameras: after «تم»
@@ -2846,7 +2829,7 @@
         <h3>الكاميرات</h3>${old || stale ? `<div class="dold">${esc(stale ? "بجيب الجديد من الـ NAS… دي آخر نسخة محفوظة" : oldNote())}</div>` : ""}
         <button class="opt camtv ${d.cams_tv ? "onn" : ""}" id="cmclips" aria-pressed="${!!d.cams_tv}">${d.cams_tv ? "كليبات الحركة على التلفزيون: شغالة ✓ (دوس تقفلها)" : "كليبات الحركة على التلفزيون: مقفولة (دوس تشغّلها)"}</button>
         <small class="rhint">القفل بيوقف استخدام البيت للكاميرا بس، والتسجيل جوه برنامج المراقبة مكمّل.</small>
-        ${d.cams.length > 1 ? `<small class="rhint">دوسة طويلة على كاميرا واسحبها: ده ترتيبها على التلفزيون والتابلت.</small>` : ""}
+        ${d.cams.length > 1 ? `<small class="rhint">دوسة طويلة على أي كاميرا واسحبها لمكانها: ده شكلها على التلفزيون والتابلت، والقايمة تحت بتمشي معاها.</small>${camGrid()}` : ""}
         <div id="camord">${d.cams.length ? d.cams.map((c, i) => `<div class="dtag" data-cn="${esc(c.name)}"><div class="dhead"><span><bdi>${esc(c.name)}</bdi>${c.label ? ` · <b><bdi>${esc(c.label)}</bdi></b>` : ""}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "مقفولة" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>
           <button class="opt camtv camsw ${c.off ? "" : "onn"}" data-camsw="${i}" aria-pressed="${!c.off}">${c.off ? "الكاميرا مقفولة (دوس تشغّلها)" : "الكاميرا شغالة ✓ (دوس تقفلها)"}</button>
           <label class="dname">اسمها: <input data-camlabel="${i}" value="${esc(c.label || "")}" placeholder="زي البوابة"></label>
@@ -2854,8 +2837,11 @@
           <small class="${c.code ? "ok" : "rhint"} camnote">${c.code ? "✓ محفوظ على الـ NAS (بيتبعت على واي فاي البيت بس)" : "بيتبعت للـ NAS على واي فاي البيت بس، عشان البث يبقى من الكاميرا على طول"}</small></div>`).join("") : `<div class="empty">مفيش كاميرات</div>`}</div>
         <button class="opt" id="cmdone">تمام</button></div></div>`;
       Arrange.on(csheet.querySelector("#camord"), "camorder", (e) => e.dataset.cn);   // his order of the cameras (Dec 27): the TV and the tablet follow it
+      Arrange.on(csheet.querySelector("#cbord"), "camorder", (e) => e.dataset.cn);    // the board above: the same order, one page (he said Dec 29)
+      if (cstills === null && d.cams.length > 1) { cstills = {};
+        nasDevices({ op: "cam_stills" }).then((b) => { cstills = b.stills || {}; drawCams(); }).catch(() => { cstills = {}; }); }
       csheet.querySelector(".devsheet").scrollTop = top;
-      csheet.querySelector("#cmbg").onclick = csheet.querySelector("#cmdone").onclick = () => csheet.remove();
+      csheet.querySelector("#cmbg").onclick = csheet.querySelector("#cmdone").onclick = () => { cstills = null; csheet.remove(); };
       // moved here from the TV's menu (Dec 15: nothing of the cameras in the TV's menu)
       csheet.querySelector("#cmclips").onclick = () => { d.cams_tv = !d.cams_tv; native.vibrate(15); drawCams(); run({ op: "set", cams_tv: d.cams_tv }, d.cams_tv ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع"); };
       csheet.querySelectorAll("[data-camsw]").forEach((btn) => btn.onclick = () => {
@@ -3098,7 +3084,7 @@
       else if (then === "power") powerView();
       else if (then === "netq") { if (d.netq && d.netq.at) powerView("net"); else toast("لسه مفيش أرقام لخط النت من الراوتر"); }
       else if (then === "clips") clipsView();
-      else if (then === "camlist") { csheet = document.createElement("div"); csheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(csheet); draw(); }
+      else if (then === "camlist") { cstills = null; csheet = document.createElement("div"); csheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(csheet); draw(); }
       // opened straight from a button (home «الكهربا», «النت النهارده»…): «رجوع» goes back to where he tapped, not to «الأجهزة»
       // (he said Dec 12: back has to return to the point it was opened from). «الأجهزة» was only the way in: it closes with it.
       const sub = document.body.lastElementChild; if (then && sub && sub !== sheet && sub.querySelector(":scope > .sheet-bg")) { sub._carrier = sheet; sheet.classList.add("carrier"); }
