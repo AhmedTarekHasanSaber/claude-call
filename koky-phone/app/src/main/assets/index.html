@@ -49,9 +49,13 @@
   .pair .btn{width:100%;margin-top:12px;background:var(--star)}
   .ver{color:#5c5d62;font-size:12px;text-align:center;margin-top:24px}
   .in{animation:in .42s cubic-bezier(.22,1,.36,1)}@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  main{position:relative;z-index:1}
+  #face[hidden],#pal[hidden]{display:none!important}
 </style>
+<link rel="stylesheet" href="pal/pal.css">
 </head>
 <body>
+<canvas id="face" hidden></canvas><div id="pal" hidden></div>
 <main>
   <section id="pair" class="pair" hidden>
     <h1>فريدة</h1>
@@ -80,6 +84,7 @@
   </div></div>
 <div class="toast" id="toast"></div>
 <script src="vendor/qrcode.js"></script>
+<script src="pal/face.js"></script><script src="pal/live.js"></script><script src="pal/pal.js"></script>
 <script>
 (function () {
   "use strict";
@@ -90,7 +95,7 @@
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let v = null, busy = false, seq = 0;
   const waits = {};
-  window.__nas = (id, code, text, via) => { const w = waits[id]; if (!w) return; delete waits[id]; let j = null; try { j = JSON.parse(text || "null"); } catch (e) { /* not json */ } w({ code, j, via }); };
+  window.__nas = (id, code, text, via) => { const w = waits[id]; if (!w) return; delete waits[id]; let j = null; try { j = JSON.parse(text || "null"); } catch (e) { /* not json */ } w({ code, j, via, text: text || "" }); };
   /** the NAS through the app (its key added there; only /board/pair passes); {code, j, via}: code 0 = the house didn't answer */
   function nas(method, path, body) {
     if (!N) return Promise.resolve({ code: 0, j: null, via: "none" });
@@ -106,8 +111,21 @@
   function ping() { if (N && N.paired && !N.paired()) pairShow("الموبايل ده اتفصل من البيت: بابا يطلّع كود جديد من «أماكني»"); }
 
   // ---- let in once, with the code of HER row in his «أماكني» page (the app adds kid:1: a stars-board code never lets it in)
-  function pairShow(why) { $("home").hidden = true; $("only").hidden = true; $("tscard").hidden = true; $("onlycard").hidden = true; $("pair").hidden = false; $("pair").classList.add("in"); if (N && N.setPaired) N.setPaired(false); $("pairst").className = "st" + (why ? " warn" : ""); $("pairst").textContent = why || ""; }
-  function homeShow() { $("pair").hidden = true; $("home").hidden = false; $("only").hidden = false; $("only").classList.add("in"); placeDraw(); tsDraw(); }
+  function pairShow(why) { palOff(); $("home").hidden = true; $("only").hidden = true; $("tscard").hidden = true; $("onlycard").hidden = true; $("pair").hidden = false; $("pair").classList.add("in"); if (N && N.setPaired) N.setPaired(false); $("pairst").className = "st" + (why ? " warn" : ""); $("pairst").textContent = why || ""; }
+  function homeShow() { $("pair").hidden = true; $("home").hidden = true; $("only").hidden = false; $("only").classList.add("in"); palOn(); placeDraw(); tsDraw(); }
+
+  // ---- Farida herself, talking with her (build 5, his yes of Dec 29; farida/pal/, the tablet thread's part): her eyes over the whole screen, the mic by her tap alone,
+  // the same Farida and the same memory as at home; started only once the phone is linked
+  let palUp = false;
+  const linked = () => $("pair").hidden && !!(N && N.paired && N.paired());
+  function palOn() {
+    if (palUp || !window.Pal) return; palUp = true;
+    $("face").hidden = false; $("pal").hidden = false;
+    try {
+      Pal.start({ root: $("pal"), awake: (on) => { if (N && N.awake) N.awake(!!on); }, nas: (method, path, body) => nas(method, path, body ? JSON.parse(body) : null).then((r) => ({ code: r.code, text: r.text || "" })) });
+    } catch (e) { palUp = false; }
+  }
+  function palOff() { if (palUp && window.Pal) { try { Pal.stop(); } catch (e) { } } palUp = false; $("face").hidden = true; $("pal").hidden = true; }
   $("code").oninput = () => { $("code").value = $("code").value.replace(/[^0-9٠-٩]/g, "").replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).slice(0, 6); };
   $("pairgo").onclick = async () => {
     const code = $("code").value; if (code.length !== 6) { $("pairst").className = "st warn"; $("pairst").textContent = "الكود ٦ أرقام"; return; }
@@ -132,8 +150,9 @@
   function placeDraw() {
     if (!N || !N.place || !$("pair").hidden) { $("onlycard").hidden = true; return; }   // (nothing asked before it is linked)
     const w = N.place();
+    $("only").hidden = $("pair").hidden === false || (palUp && (w === "on" || w === "fg"));   // (with her face up: the place's card only when it needs something)
     $("onlyst").textContent = ONLY[w] || ONLY.ask; $("onlyst").className = "pp " + (w === "on" || w === "fg" ? "ok" : w === "perm" ? "warn" : "");
-    $("onlycard").hidden = !(w === "ask" || w === "perm") || placeLater || $("only").hidden;
+    $("onlycard").hidden = !(w === "ask" || w === "perm") || placeLater || !linked();
     $("onlyyes").hidden = w !== "ask"; $("onlyperm").hidden = w !== "perm";
   }
   $("onlyyes").onclick = () => { if (N && N.agree) { if (N.mapSet) N.mapSet(true); N.agree(); setTimeout(placeDraw, 300); } };   // (the one yes: the place and the map)
@@ -151,7 +170,7 @@
       NeedsLogin: ["عشان التطبيق يوصل للبيت وانتي بره: بابا يمسح الكود ده من موبايله، مرة واحدة بس.", "warn"],
       Broken: ["مش شغال على الموبايل ده" + (t.err ? ": " + String(t.err).slice(0, 80) : "") + ". جوه البيت كل حاجة شغالة.", "warn"],
     }[w] || ["بيبدأ…", ""];
-    $("tscard").hidden = $("only").hidden; $("tsst").textContent = say[0]; $("tsst").className = "pp " + say[1];
+    $("tscard").hidden = !$("pair").hidden || (palUp && w === "Running"); $("tsst").textContent = say[0]; $("tsst").className = "pp " + say[1];
     const u = w === "NeedsLogin" && typeof t.url === "string" && /^https:\/\/[^\s"<>]{6,300}$/.test(t.url) ? t.url : "";
     if (w === "NeedsLogin" && !u) $("tsst").textContent = "بيجهّز كود Tailscale…";
     if (u && u !== tsUrl) { try { $("tsqr").innerHTML = qrSvg(u); } catch (e) { return; } }
@@ -164,8 +183,8 @@
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
     return `<svg viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" shape-rendering="crispEdges" aria-label="QR"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
   }
-  setInterval(() => { if (!document.hidden && !$("only").hidden) tsDraw(); }, 5000);
-  window.onResume = () => { if (!$("only").hidden) { placeDraw(); ping(); } };
+  setInterval(() => { if (!document.hidden && linked()) { tsDraw(); placeDraw(); } }, 5000);
+  window.onResume = () => { if ($("pair").hidden) { placeDraw(); ping(); } };   // (paired() is asked inside ping: a link the house dropped goes back to pairing)
   window.onBack = () => false;
   try { $("ver").textContent = "نسخة " + AR(N && N.version ? N.version() : 0); } catch (e) { /* fine */ }
   // a tap on the build number (as every Farida app): is it the latest? a newer one is fetched and installed
