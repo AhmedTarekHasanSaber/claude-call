@@ -93,7 +93,6 @@
       <b class="pt">خريطة طارق</b>
       <p class="pp">طارق عايز يشوف مكانك على خريطة البيت في برنامجه، ومعاه آخر مرة وصل فيها. بيتحفظ آخر مكان بس، في البيت، ويومين بالكتير. لو قلتي لأ، إعلانات البيت والشغل تفضل زي ما هي.</p>
       <div class="add"><button class="btn ok" id="mapyes">موافقة</button><button class="chip" id="mapno">لأ</button></div>
-      <p class="pp">ترجعي فيها في أي وقت من زرار «وقّفي الخريطة» في إشعار الأماكن.</p>
   </div></div>
 <div class="toast" id="toast"></div>
 <script src="vendor/qrcode.js"></script>
@@ -254,6 +253,16 @@
   window.onResume = () => { if (!$("board").hidden) run({}, true); };
   window.onBack = () => false;
   try { $("ver").textContent = "نسخة " + AR(N && N.version ? N.version() : 0); } catch (e) { /* fine */ }
+  // a tap on the build number (he asked Dec 29): is it the latest? a newer one is fetched and installed
+  let upBusy = false;
+  $("ver").onclick = () => { if (upBusy || !N || !N.upNow) return; upBusy = true; toast("بشوف فيه نسخة أحدث…"); N.upNow(); };
+  window.onUp = (r) => {
+    upBusy = false; r = String(r || "");
+    if (r === "same") toast("دي آخر نسخة ✓");
+    else if (r.startsWith("new ")) toast("بنزّل نسخة " + AR(+r.slice(4) || 0) + "، هتتركّب دلوقتي");
+    else if (r === "busy") toast("التحديث شغال دلوقتي، استني شوية");
+    else toast("مقدرتش أشوف التحديثات، جرّبي تاني");
+  };
   if (N && N.paired && N.paired()) { boardShow(); run({}); } else pairShow("");
   setInterval(() => { if (!document.hidden && !$("board").hidden && !busy) run({}, true); }, 20000);
 })();

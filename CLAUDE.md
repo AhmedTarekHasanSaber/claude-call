@@ -192,7 +192,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - His car's box has ONE app, «فريدة كار» (Dec 26, he approved it to the tablet thread, debugging part included): the same Farida built with `-Pcar`. After every tablet build, before the «shipped» commit,
   run `farida/ship-car.sh <N> "<notes>"` with the same number: the box updates itself from `dist/farida-car*` only.
 - Heba's «فريدة» app (`board-phone`, Dec 28): updates itself in the background with no tap (hourly + when she leaves it, never on her screen); every new build keeps that (AGREEMENTS «HER APP UPDATES ITSELF»).
-  NO OPTION OF MY OWN IN IT (he said Dec 29 «ما تضيفش option من دماغك غير لمّا أقول لك عليه»): no line, switch, button or card on her app's screen unless he asked for it; a one-time question he asked for is the most (build 12 took away the map line).
+  NO OPTION OF MY OWN IN IT (he said Dec 29 «ما تضيفش option من دماغك غير لمّا أقول لك عليه»): no line, switch, button or card on her app's screen unless he asked for it; a one-time question he asked for is the most (build 12 took away the map line, build 13 the notice's «وقّفي الخريطة» button).
 - Farida (the tablet), Dec 28: WHATEVER opens over her face has ONE ✕ at the very top right, and her eyes always stay on the screen (his rule, «أي حاجة تفتح … زرار فوق على اليمين خالص X …
   لازم عينيها تفضل موجودة»): `door.js` / `Door.java`, kept by `farida/tests/door_ui.js`; a new thing that opens goes in its LIST (AGREEMENTS «BUILD 148»).
 - What he tells her is wrong must ARRIVE (he said Dec 28 «ببلغها … ما بتبعتهاش», «عايز حد يراقب الحوار بتاعي معاها كل ساعة»): the house keeps his reports and reads her talks every hour;

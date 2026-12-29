@@ -59,10 +59,7 @@ public class Place extends Service {
             }
         }).start();
     }
-    /** the notice's «وقّفي الخريطة»: her map yes taken back, the places' news stay */
-    public static class MapOff extends android.content.BroadcastReceiver {
-        @Override public void onReceive(Context c, Intent i) { mapTo(c, false); }
-    }
+
 
     /** the house said on / off: kept, and the service follows at once (`seen`: the app is on her screen) */
     static void house(Context c, boolean on, boolean seen) {
@@ -152,8 +149,6 @@ public class Place extends Service {
                       : "لما تقربي من البيت أو الشغل أو تخرجي منهم. الإذن بيتقفل من إعدادات أندرويد.";
         b.setSmallIcon(R.drawable.ic_board).setContentTitle(m ? "البيت عارف أماكنك، ومكانك على خريطة طارق" : "البيت عارف أماكنك")
             .setContentText(tx).setOngoing(true).setContentIntent(open).setStyle(new Notification.BigTextStyle().bigText(tx));
-        if (m) b.addAction(new Notification.Action.Builder(null, "وقّفي الخريطة",
-            PendingIntent.getBroadcast(c, 1, new Intent(c, MapOff.class), PendingIntent.FLAG_IMMUTABLE)).build());
         return b.build();
     }
 
