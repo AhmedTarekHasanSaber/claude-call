@@ -3723,7 +3723,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   words beside his (`farida_her`, `her_arrive_on` … of the house); an older house without `farida_her` shows nothing.
   APK 51: the page says what HIS phone itself did (last location sent to the house, failures and why; no place shown),
   `getState.placeWatch`, and `farida_fix` carries `vc` / `inst` so the house knows which build runs. Test `places_ui.js`.
-- APK 52 (Dec 28 night, the tablet thread: «بابا داخل على …» needs a fix every 2 minutes while he drives): ListenService also
+- APK 52 (Dec 28 night, the tablet thread: «بابا داخل على …» needs a fix every 2 minutes while he drives; APK 54, Dec 29: every 55 s moving, a fix asked each 30 s, since the house says «وصل» after 2 minutes): ListenService also
   takes the `location` FGS type (FOREGROUND_SERVICE_LOCATION) only with his switch and «Allow all the time» (`withPlace`,
   re-checked on the main thread when he allows it / opens the app); any refusal leaves it specialUse, so the calls never hang
   on it. With it PlaceWatch asks a fix a minute (balanced). Fable read it: nothing breaks the calls; its note that the

@@ -14,7 +14,7 @@ import android.os.SystemClock;
 import org.json.JSONObject;
 
 /** Dec 28 (he said «اكتر حاجة صادقة في المكان هو الموبايل بتاعي»): the phone tells the house where he is, by itself, in the
- *  background: a fix when he has moved ~100 m (at most one every 2 minutes), and the same place again every 15 minutes, signed,
+ *  background: a fix when he has moved ~100 m (at most one every 55 s), and the same place again every 15 minutes, signed,
  *  to the NAS on the home Wi-Fi (only while the house answers there) or over Tailscale (never ntfy, never the outside door, never
  *  a private address on someone else's Wi-Fi). The NAS turns it into arrive / leave; the phone keeps nothing but the last fix
  *  in memory. Off when he turns it off («الموبايل يقول للبيت إنت فين»), the app is off, or there is no «Allow all the time». */
@@ -61,12 +61,12 @@ public class PlaceWatch {
             // with the location service (APK 52): an explicit request of a fix a minute, balanced (Wi-Fi / towers, GPS when it is cheap);
             // measured by placeWatch.got before / after (Fable: the throttling may be Doze and the quality, not the service's type)
             if (Build.VERSION.SDK_INT >= 31 && ListenService.placeFg) {
-                try { lm.requestLocationUpdates(pr, new android.location.LocationRequest.Builder(60_000L).setQuality(android.location.LocationRequest.QUALITY_BALANCED_POWER_ACCURACY)
-                        .setMinUpdateIntervalMillis(30_000L).build(), app.getMainExecutor(), l); ok++; pr = null; } catch (Throwable ignored) { }
+                try { lm.requestLocationUpdates(pr, new android.location.LocationRequest.Builder(30_000L).setQuality(android.location.LocationRequest.QUALITY_BALANCED_POWER_ACCURACY)
+                        .setMinUpdateIntervalMillis(20_000L).build(), app.getMainExecutor(), l); ok++; pr = null; } catch (Throwable ignored) { }
             }
             for (String p : new String[] { pr, "passive" }) {
                 if (p == null) continue;
-                try { lm.requestLocationUpdates(p, "passive".equals(p) || ListenService.placeFg ? 60_000L : 120_000L, 0f, l, Looper.getMainLooper()); ok++; } catch (Throwable ignored) { }
+                try { lm.requestLocationUpdates(p, "passive".equals(p) ? 30_000L : ListenService.placeFg ? 60_000L : 120_000L, 0f, l, Looper.getMainLooper()); ok++; } catch (Throwable ignored) { }
             }
             if (ok == 0) { lis = null; return; }
             H.postDelayed(TICK, 900_000L);
@@ -107,7 +107,8 @@ public class PlaceWatch {
         long now = System.currentTimeMillis();
         Location p = lastFix;
         boolean moved = p == null || p.distanceTo(f) >= 100;
-        if (now - lastSent < (moved ? 120_000L : 900_000L - 30_000L)) return;
+        // Dec 29 (the house says «وصل» after 2 minutes now: a drive past a place must be corrected by the next fix in time): 55 s moving
+        if (now - lastSent < (moved ? 55_000L : 900_000L - 30_000L)) return;
         lastSent = now; lastFix = f;
         H.removeCallbacks(RETRY); retry = 0;
         go(f);
