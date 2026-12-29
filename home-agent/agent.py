@@ -7252,6 +7252,24 @@ def lines_seed_1216():
         diag(f"lines seed 1216: {v['unit']} factor {f}, left {left} GB (router counted {raw_used:.2f} this month)")
     except Exception as e: diag(f"lines seed 1216 failed: {e}")
 
+def lines_seed_1229():
+    """Dec 29 he sent both lines' apps: the 225 GB line has 40.62 GB left (and an unused one-time 5 GB extra besides),
+    the 140 GB line 139.99 GB (just renewed / recharged). Once: his readings as the lines' anchors."""
+    mark = "/data/lines_seed_1229"
+    if os.path.exists(mark) or time.strftime("%Y-%m-%d") > "2026-12-30": return
+    time.sleep(60)
+    try:
+        done = []
+        for gb, left in ((225, 40.62), (140, 139.99)):
+            v = next((x for x in _lines_view() if str(gb) in x["name"] or x.get("gb") == gb), None)
+            if not v: diag(f"lines seed 1229: no {gb} line"); continue
+            _set_line(v["unit"], {"left": left}); done.append(f"{v['unit']} ({gb}) left {left}")
+        if done:
+            open(mark, "w").write(time.ctime())
+            house_event("net", "اتسجّل الفاضل من أبلكيشن الخطوط: خط الـ 225 فاضل فيه 40.62 جيجا، وخط الـ 140 فاضل فيه 139.99 جيجا")
+        diag("lines seed 1229: " + "; ".join(done))
+    except Exception as e: diag(f"lines seed 1229 failed: {e}")
+
 def lines_seed_1219():
     """Dec 19 he sent the 225 GB line's app again: 157.55 GB left of 225 (renews Jan 15; an unused one-time 5 GB extra
     besides). Once: his reading as the line's anchor (_set_line also learns the factor from it)."""
@@ -16282,6 +16300,7 @@ if __name__ == "__main__":
     threading.Thread(target=cam_audio_probe_once, daemon=True).start()   # Dec 15: the clips have no sound
     threading.Thread(target=lines_seed_once, daemon=True).start()
     threading.Thread(target=nasnet_probe_once, daemon=True).start()   # Dec 16: what on the NAS pulls from Microsoft / Google
+    threading.Thread(target=lines_seed_1229, daemon=True).start()   # Dec 29: 225 line 40.62 GB, 140 line 139.99 GB
     threading.Thread(target=lines_seed_1219, daemon=True).start()   # Dec 19: 225 line has 157.55 GB
     threading.Thread(target=lines_seed_1216, daemon=True).start()   # Dec 16: the 225 line's app vs the router   # Dec 13: 140 finished, 225 has 14.81 GB
     threading.Thread(target=topup_seed_once, daemon=True).start()   # Dec 12: 20 GB recharged till the 15th   # the app's copy for the house without internet   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
