@@ -1,5 +1,5 @@
-// «فريدة» on Koky's phone (Dec 29, thread «Farida Koky»): let in by the code of HER row in his «أماكني» page (only=place), then her own stars
-// read only (nothing of another child's board), one yes for the place and the map, its Tailscale as a QR, a tap on the build number looks for an update.
+// «فريدة» on Koky's phone (Dec 29, thread «Farida Koky»): let in by the code of HER row in his «أماكني» page (only=place); NO stars and no games
+// (he said Dec 29: not hers), one yes for the place and the map, its Tailscale as a QR, a tap on the build number looks for an update.
 // A fake window.Nas answers like the NAS's /board/* routes. Run: node koky-phone/tests/page_ui.js  → «no errors»
 const { chromium } = require('playwright');
 const path = require('path');
@@ -28,7 +28,7 @@ const path = require('path');
   });
   const vis = (s) => p.$eval(s, (e) => !e.hidden && getComputedStyle(e).display !== 'none');
   await p.goto('file://' + path.join(__dirname, '../app/src/main/assets/index.html')); await p.evaluate(() => localStorage.removeItem('fake'));
-  if (!(await vis('#pair')) || await vis('#board') || await vis('#only')) errs.push('first: the pairing screen alone');
+  if (!(await vis('#pair')) || await vis('#only')) errs.push('first: the pairing screen alone');
   if (!/أماكني/.test(await p.textContent('#pair'))) errs.push('pairing: says where the code comes from («أماكني»)');
   if (await vis('#onlycard')) errs.push('nothing asked before it is linked');
   await p.fill('#code', '111111'); await p.click('#pairgo'); await p.waitForTimeout(250);
@@ -36,9 +36,8 @@ const path = require('path');
   await p.fill('#code', '٤٨٢٩١٣'); if ((await p.inputValue('#code')) !== '482913') errs.push('Arabic digits become the code');
   await p.click('#pairgo'); await p.waitForTimeout(500);
   if (!(await p.evaluate(() => __S.paired)) || !(await vis('#only')) || await vis('#pair')) errs.push('paired: kept, its home screen');
-  // her stars: read only
-  if (!(await vis('#board')) || !/٢/.test(await p.textContent('#tot')) || (await p.$$('#list .row')).length !== 3) errs.push('her stars of the week shown');
-  if (!/ذاكرت/.test(await p.textContent('#list .row'))) errs.push('newest first');
+  // no stars, no games on her phone (he said Dec 29)
+  if (await p.$('#board') || await p.$('#tot') || /نجوم/.test(await p.textContent('body'))) errs.push('no stars on her phone');
   if (await p.$('#star') || await p.$('#x') || await p.$('#why') || await p.$('.del') || await p.$('#clear') || await p.$('#name')) errs.push('a child phone: no way to change the board');
   // one yes, the place and the map together, in words
   if (!(await vis('#onlycard')) || !/خريطته/.test(await p.textContent('#onlycard')) || !/إشعار ظاهر/.test(await p.textContent('#onlycard'))) errs.push('one yes asked: the place, the map, the notice, in words');
@@ -55,17 +54,14 @@ const path = require('path');
   if (await p.evaluate(() => __S.ups) !== 1 || !/آخر نسخة/.test(await p.textContent('#toast'))) errs.push('ver: a tap looks, «the latest» said');
   await p.evaluate(() => { __S.upRes = 'new 2'; }); await p.click('#ver'); await p.waitForTimeout(150);
   if (!/بنزّل نسخة/.test(await p.textContent('#toast'))) errs.push('ver: a newer one fetched, said');
-  // another child's board: nothing of it
-  await p.evaluate(() => { __S.mine = false; onResume(); }); await p.waitForTimeout(300);
-  if (await vis('#board')) errs.push('not her board: nothing of it shown');
   // reopened: straight home, never a board op
   await p.reload(); await p.waitForTimeout(500);
   if (!(await vis('#only')) || await vis('#pair')) errs.push('reopened: its home screen');
   const paths = await p.evaluate(() => __S.paths);
-  if (paths.some((x) => x !== 'POST /board/pair' && x !== 'GET /board/v.json')) errs.push('only pairing and reading: ' + paths.join(','));
-  // unlinked on the NAS: back to pairing in words
-  await p.evaluate(() => { __S.deny = true; onResume(); }); await p.waitForTimeout(300);
-  if (!(await vis('#pair')) || !/اتفصل/.test(await p.textContent('#pairst')) || await p.evaluate(() => __S.paired)) errs.push('unlinked: back to pairing, in words');
+  if (paths.some((x) => x !== 'POST /board/pair')) errs.push('only pairing: ' + paths.join(','));
+  // unlinked on the NAS (her place got a 403: the app forgot it is paired): back to pairing in words
+  await p.evaluate(() => { __S.paired = false; onResume(); }); await p.waitForTimeout(300);
+  if (!(await vis('#pair')) || !/اتفصل/.test(await p.textContent('#pairst')) || false) errs.push('unlinked: back to pairing, in words');
   await b.close();
   console.log(errs.length ? 'FAILS:\n' + errs.join('\n') : 'no errors'); process.exit(errs.length ? 1 : 0);
 })();

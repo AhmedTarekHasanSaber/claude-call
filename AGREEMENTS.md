@@ -3870,9 +3870,13 @@ He said (to the main chat): «… وستريك جديدة تانية منفصل�
   first on the home Wi-Fi; its login is a QR he scans from his own phone.
 - Let in by the code of HER row in his «أماكني» page (`farida_places.more_pair`, only=place); the app sends `kid: 1`, so a stars-board code never lets
   it in (`_board_post` refuses). The page reaches only `/board/pair` and the GET of `/board/v.json` (MainActivity's bridge refuses the rest).
-- What she sees: her own stars of the week, READ ONLY (no star, X, name or clear on a child's phone): `/board/v.json` with a «أماكني» key answers the board
-  only when its name is hers (`farida_board._same`, the house's own match: its first word, ة/ه, أ/ا, ى/ي alike), else `{mine: false}` and nothing of it shows. Her place after ONE yes for the place and his
-  map together, in words, made with her father (as the house's young ones, `only`); on / off is his. Her name on the board and in «أماكني» and her reasons are never in git, a test or a log.
+- NO STARS AND NO GAMES ON HER PHONE (Dec 29, he said «مش هيبقى عليه العاب او نجوم … الحاجات دي للولي بس مش لكوكي»): build 2 took the stars away; her page
+  reaches `/board/pair` alone. Her place after ONE yes for the place and his map together, in words, made with her father; on / off is his. A 403 on her
+  place (unlinked at the house) forgets the link and stops it. (`_board_get` still answers a young one's key with her own board only, for Layan's app.)
+- WHAT IT IS FOR (Dec 29, he said «بيتكلم معاها وبيهزر معاها … هيبقى خاص بيها هي … كلكم مربوطين … الداتا دي كلها بتصب في مكان واحد … تتكلم معاها بشخصية
+  حد كبير، ونفس الشخصية اللي على التابلت البروفايل بتاعها»): Farida herself on her phone, hers alone, talking and joking with her as a grown-up, the same
+  Farida and the same profile of her as on the tablet, what she learns of her going to the one brain in the house; and her place. Asked of the tablet thread
+  (a Farida build for her phone, like «فريدة كار»), not built yet.
 - Tests: `koky-phone/tests/page_ui.js`, `home-agent/tests/test_farida_kid.py`.
 
 ## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)

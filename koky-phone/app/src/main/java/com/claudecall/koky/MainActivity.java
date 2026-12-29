@@ -19,7 +19,7 @@ import android.webkit.WebViewClient;
 import org.json.JSONObject;
 
 /** «فريدة» on Koky's phone (Dec 29, thread «Farida Koky», built like Heba's app): let in with the code of HER row in his «أماكني» page;
- *  her own stars of the week (read only, never a change), her place after one yes, its own Tailscale, its own updates. The key never reaches the page. */
+ *  her place after one yes, its own Tailscale, its own updates. The key never reaches the page. */
 public class MainActivity extends Activity {
     private WebView web;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void req(final String id, final String method, final String path, final String body) {
             new Thread(() -> {
                 Nas.Res r;
-                if (!"/board/pair".equals(path) && !("/board/v.json".equals(path) && "GET".equals(method))) { r = new Nas.Res(); r.code = 400; }   // (a child's phone: let in, and her stars read; never a board op)
+                if (!"/board/pair".equals(path)) { r = new Nas.Res(); r.code = 400; }   // (her phone: let in only; no stars on it, he said Dec 29)
                 else {
                     String bd = body == null ? "" : body;
                     if ("/board/pair".equals(path)) {   // its own key goes in here, never through the page

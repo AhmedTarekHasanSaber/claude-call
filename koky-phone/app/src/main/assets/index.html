@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>فريدة</title>
 <!-- «فريدة» on Koky's phone (Dec 29, thread «Farida Koky», built like Heba's app): let in by the code of HER row in his «أماكني» page (her own key, never
-     the house's secret); her own stars of the week, read only (the house sends them only when the board's name is hers); her place after one yes made with
-     her father; its own Tailscale; its own updates. Nothing of the board is kept on the phone. -->
+     the house's secret); no stars and no games (he said Dec 29: they are not hers); her place after one yes made with
+     her father; its own Tailscale; its own updates. No stars or games on it (he said Dec 29). -->
 <style>
   :root{--bg:#141517;--card:#1c1d20;--chip:#2c2d30;--fg:#f2f2f2;--dim:#a3a3a8;--star:#ffc940;--x:#ff8a7a;--ok:#5fd38a;--warn:#f0a63c}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -63,13 +63,6 @@
     </div>
   </section>
   <h1 id="home" hidden>فريدة</h1>
-  <section id="board" hidden>
-    <div class="sec">نجومي</div>
-    <small class="st" id="st">بجيبها من البيت…</small>
-    <div class="card"><div class="tot" id="tot"></div></div>
-    <div class="sec">الأسبوع ده</div>
-    <div class="card" id="list"></div>
-  </section>
   <section id="only" hidden>
     <div class="card"><b class="pt">المكان</b><p class="pp" id="onlyst"></p></div>
   </section>
@@ -98,7 +91,7 @@
   let v = null, busy = false, seq = 0;
   const waits = {};
   window.__nas = (id, code, text, via) => { const w = waits[id]; if (!w) return; delete waits[id]; let j = null; try { j = JSON.parse(text || "null"); } catch (e) { /* not json */ } w({ code, j, via }); };
-  /** the NAS through the app (its key added there; only /board/pair and the GET of /board/v.json pass); {code, j, via}: code 0 = the house didn't answer */
+  /** the NAS through the app (its key added there; only /board/pair passes); {code, j, via}: code 0 = the house didn't answer */
   function nas(method, path, body) {
     if (!N) return Promise.resolve({ code: 0, j: null, via: "none" });
     const id = "r" + (++seq);
@@ -109,31 +102,12 @@
   function st(c, t) { const e = $("st"); e.className = "st " + c; e.textContent = t; }
   const away = "مش لاقية البيت: لازم واي فاي البيت (أو Tailscale شغال)";
 
-  // ---- her own stars of the week: read only (a child's phone never changes the board); the house sends them only when the board is hers
-  function draw(b) {
-    if (!b) return;
-    if (b.mine === false) { v = null; $("board").hidden = true; return; }   // (another child's board, or none: nothing of it here)
-    if (v && b.ver < v.ver && b.week === v.week) return; v = b; $("board").hidden = false;
-    const mood = v.star > v.x ? ["ok", "النجوم كسبانة · أسبوع حلو، برافو!"] : v.x > v.star ? ["warn", "الـ X أكتر من النجوم · لسه فيه وقت تكسبي نجوم"] : ["", "النجوم والـ X قد بعض"];
-    st("", "بتفضى لوحدها كل سبت الساعة ٨ بالليل" + (v.last ? " · الأسبوع اللي فات: " + AR(v.last.star) + " نجوم و" + AR(v.last.x) + " X" : ""));
-    $("tot").innerHTML = `<span class="s">${STAR}${AR(v.star)}</span><span class="x">${X}${AR(v.x)}</span><small class="${mood[0]}">${esc(mood[1])}</small>`;
-    const items = (v.items || []).slice().reverse();
-    $("list").innerHTML = items.length ? items.map((x) => `<div class="row"><div class="k ${x.k === "star" ? "s" : "x"}">${x.k === "star" ? STAR : X}</div>
-        <div class="ri"><b dir="auto">${esc(x.why)}</b><small>${esc(new Date(x.at * 1000).toLocaleString("ar-EG", { weekday: "long", hour: "numeric", minute: "2-digit" }))}</small></div></div>`).join("") : `<small class="empty">لسه مفيش حاجة الأسبوع ده</small>`;
-  }
-  async function read(quiet) {
-    if (busy) return; busy = true;
-    try {
-      const r = await nas("GET", "/board/v.json");
-      if (r.code === 403 && r.j && r.j.error === "not paired") { pairShow("الموبايل ده اتفصل من البيت: بابا يطلّع كود جديد من «أماكني»"); return; }
-      if (r.code !== 200 || !r.j) { if (!quiet && v) st("warn", r.code ? "حصلت مشكلة" : away); return; }
-      draw(r.j);
-    } finally { busy = false; }
-  }
+  /** unlinked at the house (Place saw a 403 on /board/fix): back to the code, in words */
+  function ping() { if (N && N.paired && !N.paired()) pairShow("الموبايل ده اتفصل من البيت: بابا يطلّع كود جديد من «أماكني»"); }
 
   // ---- let in once, with the code of HER row in his «أماكني» page (the app adds kid:1: a stars-board code never lets it in)
-  function pairShow(why) { $("home").hidden = true; $("board").hidden = true; $("only").hidden = true; $("tscard").hidden = true; $("onlycard").hidden = true; $("pair").hidden = false; $("pair").classList.add("in"); if (N && N.setPaired) N.setPaired(false); $("pairst").className = "st" + (why ? " warn" : ""); $("pairst").textContent = why || ""; }
-  function homeShow() { $("pair").hidden = true; $("home").hidden = false; $("only").hidden = false; $("only").classList.add("in"); placeDraw(); tsDraw(); read(); }
+  function pairShow(why) { $("home").hidden = true; $("only").hidden = true; $("tscard").hidden = true; $("onlycard").hidden = true; $("pair").hidden = false; $("pair").classList.add("in"); if (N && N.setPaired) N.setPaired(false); $("pairst").className = "st" + (why ? " warn" : ""); $("pairst").textContent = why || ""; }
+  function homeShow() { $("pair").hidden = true; $("home").hidden = false; $("only").hidden = false; $("only").classList.add("in"); placeDraw(); tsDraw(); }
   $("code").oninput = () => { $("code").value = $("code").value.replace(/[^0-9٠-٩]/g, "").replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).slice(0, 6); };
   $("pairgo").onclick = async () => {
     const code = $("code").value; if (code.length !== 6) { $("pairst").className = "st warn"; $("pairst").textContent = "الكود ٦ أرقام"; return; }
@@ -191,7 +165,7 @@
     return `<svg viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" shape-rendering="crispEdges" aria-label="QR"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
   }
   setInterval(() => { if (!document.hidden && !$("only").hidden) tsDraw(); }, 5000);
-  window.onResume = () => { if (!$("only").hidden) { placeDraw(); read(true); } };
+  window.onResume = () => { if (!$("only").hidden) { placeDraw(); ping(); } };
   window.onBack = () => false;
   try { $("ver").textContent = "نسخة " + AR(N && N.version ? N.version() : 0); } catch (e) { /* fine */ }
   // a tap on the build number (as every Farida app): is it the latest? a newer one is fetched and installed
@@ -205,7 +179,6 @@
     else toast("مقدرتش أشوف التحديثات، جرّبي تاني");
   };
   if (N && N.paired && N.paired()) homeShow(); else pairShow("");
-  setInterval(() => { if (!document.hidden && !$("only").hidden) read(true); }, 30000);
 })();
 </script>
 </body>
