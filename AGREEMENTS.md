@@ -3954,6 +3954,12 @@ He said (through the main chat): «اعمل لي ستريك جديدة منفص�
   father, the notice always shows) and HER STARS OF THE WEEK, READ ONLY (counts, the sun / the cloud, the week's reasons, newest first): the app's bridge lets
   only GET /board/v.json and POST /board/pair through, never a change. The stars show only when the house gives them to her key (a NAS change asked in «Farida
   Heba»: read only, and only when the board is hers); a 403 hides them and never unlinks her. No name kept on the phone, in git or a log. Test: `layan-phone/tests/page_ui.js`.
+- HER COMPANION (he said Dec 29: «عايز ازود على التطبيق بتاع ليان الموديول اللي بيقعد يلعب مع ليان … التعليم والحروف والارقام … والنكت والهزار … كومبانيون او رفيق ليها
+  … اللوكيشن بتاعها يبقى مدمج مع الموبايل بتاعي … تقدر تحصل على نجوم … من الابليكيشن بتاعها»; asked, he said «أيوه نفس مفتاح Gemini بتاع التابلت»): a copy of the tablet's
+  play / teach / jokes part on her phone, her voice talk with THE SAME GEMINI KEY as the tablet (from the house, never in git). Asked of «فريدة · التابلت» as a `-Pkid`
+  build of the same Farida (com.claudecall.layan, over this app, no house things: cameras, news, internet, TV, meeting). A star won in her reading game goes through
+  `/board/earn` (made by this thread when the build is ready: her place-only key, her name from the house never the body, `farida_board.earn`'s 5 a day and name match).
+  Her place on his map: already (her one yes). Koky's app gets none of it (he said so to «Farida Koky»).
 - Built here with a Gradle init script that puts Google's mirror of Maven Central first (Maven Central answered 429), the SDK in the scratchpad.
 
 ## Breakthroughs (things that took long to find; don't search again)
