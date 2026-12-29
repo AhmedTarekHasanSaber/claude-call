@@ -1358,6 +1358,7 @@ def serve_clips(outside=False):
                 try: obj = json.loads(self.rfile.read(n) or b"{}")
                 except ValueError: obj = None
                 if not isinstance(obj, dict): return self._send(400, {"error": "not json"})
+                if self.headers.get("X-Board-App", "") in ("layan", "koky"): obj["kid"] = 1   # (a young one's own app says so in its header too: never a board key)
                 return self._send(*_board_post(self.path.split("?")[0], self.client_address[0], self.headers.get("X-Board-Key", ""), obj, self.headers.get("X-Board-V", "") + "|" + self.headers.get("X-Board-P", "")))
             if not self.path.startswith("/cc/in/"): return self._send(404, {"error": "no"})
             try:
@@ -11074,9 +11075,9 @@ def _board_post(p, ip, key, obj, build=""):
         try: farida_board.pair(obj.get("code"), obj.get("key"))
         except ValueError as e: _board_no(ip, "pairing"); return 403, {"error": str(e)}
         diag(f"board phone: a phone let in at .{str(ip).rsplit('.', 1)[-1]}"); return 200, {"ok": True, "farida_board": farida_board.get()}
-    who = "" if farida_board.key_ok(key) else farida_places.more_who(key)   # Dec 29: one of the house he added: its place and nothing else
+    who = farida_places.more_who(key)   # Dec 29: one of the house he added: its place and nothing else (asked first: a key that holds both is never taken for hers)
     if not who and not farida_board.key_ok(key) or who and p != "/board/fix": return _board_no(ip, "op")
-    farida_board.phone_seen(key, build)
+    if not who: farida_board.phone_seen(key, build)   # (a young one's phone is no board phone in `house farida board`)
     if p == "/board/fix":   # her place (Dec 28, after HER yes in her app; on / off is his, from his app): the house's news for her; no diag, no point kept or answered
         if obj.get("ask"): f = None   # («is it on?», with no place in it, while his switch has it off)
         else:

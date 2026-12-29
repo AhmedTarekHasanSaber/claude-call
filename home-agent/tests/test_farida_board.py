@@ -122,3 +122,15 @@ class OtherPhone(unittest.TestCase):
             src = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
             self.assertEqual(src.count('self.headers.get("X-Board-V", "") + "|" + self.headers.get("X-Board-P", "")'), 2)
         finally: b._seen.clear(); b._seen.update(was)
+
+    def test_place_only_keys_first(self):
+        # Dec 29: a key that is a place-only phone's is that person's place, even if it is also a board key; it is no board phone
+        import agent as A
+        from unittest import mock
+        with mock.patch.object(A.farida_board, "key_ok", return_value=True), mock.patch.object(A.farida_places, "more_who", return_value="k1"), \
+             mock.patch.object(A.farida_board, "phone_seen") as seen, mock.patch.object(A, "farida_fix_her", return_value=True) as fx, mock.patch.object(A, "_via_of", return_value="lan"):
+            self.assertEqual(A._board_post("/board/fix", "10.0.0.9", "ab" * 20, {"ask": 1}), (200, {"ok": True, "on": True}))
+            self.assertEqual(fx.call_args[0][2], "k1"); seen.assert_not_called()
+            self.assertEqual(A._board_post("/board/op", "10.0.0.9", "ab" * 20, {"op": "farida_board"})[0], 403)
+        src = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
+        self.assertIn('if self.headers.get("X-Board-App", "") in ("layan", "koky"): obj["kid"] = 1', src)
