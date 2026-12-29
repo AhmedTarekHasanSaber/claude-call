@@ -62,6 +62,13 @@ class Route(unittest.TestCase):
     def test_an_end_in_a_pocket_that_leads_nowhere(self):
         a, b = u(H), u(W); pocket = [(a[0] + round(20 * math.cos(i / 6)), a[1] + round(20 * math.sin(i / 6))) for i in range(80)]
         self.assertIsNotNone(self.go([(pocket, 10, 0, False), ([(a[0], a[1] + 300), b], 40, 0, False)]))
+    def test_a_far_place_has_its_way_too(self):   # Dec 29: two of his places had none: every place past ~100 km was refused
+        a, b = (30.0, 31.2), (31.0, 29.9); p, q = u(a), u(b); seen = []
+        def roads(tx, ty, kinds): seen.append((tx, ty, len(list(kinds)))); return [([p, q], 60, 0, False)] if len(seen) == 1 else []
+        with mock.patch.object(R, "_roads", roads): o = R.find(a, b)
+        self.assertTrue(o and 150 < o["km"] < 190, o); self.assertLess(len(seen), 12000); near = [n for x, y, n in seen if max(abs(x + .5 - p[0] / R.U), abs(y + .5 - p[1] / R.U)) < 1]; self.assertEqual(set(near), {len(R.SPEED)}); self.assertIn(3, {n for *_, n in seen})
+    def test_a_place_with_no_street_near_it(self):
+        a, b = u(H), u(W); self.assertIsNotNone(self.go([([(a[0] + 3000, a[1]), b], 40, 0, False)])); self.assertIsNone(self.go([([(a[0] + 60 * R.U, a[1]), (b[0] + 60 * R.U, b[1])], 40, 0, False)]))
     def test_a_process_of_its_own(self):
         import subprocess; r = subprocess.run([sys.executable, R.__file__], input=json.dumps([H, W, "/none", "/none"]), capture_output=True, text=True); self.assertEqual((r.returncode, r.stdout.strip()), (0, "null"))
 if __name__ == "__main__": unittest.main()

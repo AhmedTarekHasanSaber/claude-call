@@ -11,7 +11,7 @@ SPEED = {"motorway": 80, "trunk": 62, "primary": 42, "secondary": 35, "tertiary"
 BIG = ("motorway", "trunk", "primary", "secondary", "tertiary")
 NEAR, ROOM = 1.0, 2   # the small streets are looked at this near (tiles) to either end only; tiles of room round the two
 
-def _roads(tx, ty, small):
+def _roads(tx, ty, kinds):
     """the streets of one tile, cut at its border: [(line in the country's units, km/h, one way 1 | -1 | 0, over or under others)]"""
     out = []
     for f, lay in M._fields(M._tile(tx, ty)):
@@ -25,7 +25,7 @@ def _roads(tx, ty, small):
         if name != "roads": continue
         for ft in feats:
             d = dict(M._fields(ft)); tg = M._varints(d.get(2, b"")); p = {keys[tg[i]]: vals[tg[i + 1]] for i in range(0, len(tg) - 1, 2)}; k = str(p.get("kind_detail") or ""); link = k.endswith("_link"); k = k[:-5] if link else k
-            if p.get("kind") not in M.ROAD or k not in SPEED or not small and k not in BIG: continue
+            if p.get("kind") not in M.ROAD or k not in SPEED or k not in kinds: continue
             one = {"yes": 1, "1": 1, "-1": -1, "reverse": -1}.get(str(p.get("oneway") or ""), 1 if k == "motorway" and not link else 0); v = min(SPEED[k], 35) if link else SPEED[k]
             for l in M._lines(M._varints(d.get(4, b""))):
                 for c in _cut(l): out.append(([(tx * U + x, ty * U + y) for x, y in c], v, one, bool(p.get("is_bridge") or p.get("is_tunnel"))))
@@ -99,19 +99,31 @@ def _net(roads):
     return net
 
 def find(a, b, small=NEAR):
+    km = M.away(a, b)
+    if km > 250: return _find(a, b, small, BIG[:2]) or _find(a, b, small, BIG[:3])   # (the length of the country: its highways, less memory)
+    return _find(a, b, small, BIG[:3]) or _find(a, b, small, BIG)   # (a town the big roads alone don't reach: the smaller ones too)
+def _find(a, b, small, mid):
     """(lat, lon) → (lat, lon): {"pts": [x, y, …] on the grid of tiles (zoom 14), "km", "min": on a quiet hour} or None"""
     p, q = M.at(*a), M.at(*b); x0, x1 = sorted((int(p[0]), int(q[0]))); y0, y1 = sorted((int(p[1]), int(q[1]))); room = ROOM + (max(x1 - x0, y1 - y0) // 5)
-    if (x1 - x0 + 2 * room + 1) * (y1 - y0 + 2 * room + 1) > 3000: return None   # (another end of the country)
-    roads = []
+    dx, dy = q[0] - p[0], q[1] - p[1]; far = math.hypot(dx, dy); wide = far / 3; room = room if far <= 30 else int(wide) + 1; roads, n = [], 0   # (a long way, Alexandria or the coast: only a wide band along it (the desert road swings far off the line), and far from both ends only the big roads)
     for ty in range(y0 - room, y1 + room + 1):
-        for tx in range(x0 - room, x1 + room + 1): roads += _roads(tx, ty, any(max(abs(tx + .5 - e[0]), abs(ty + .5 - e[1])) <= small + .5 for e in (p, q)))
+        for tx in range(x0 - room, x1 + room + 1):
+            cx, cy = tx + .5, ty + .5; end = min(max(abs(cx - e[0]), abs(cy - e[1])) for e in (p, q))
+            if far > 30:
+                t = min(1, max(0, ((cx - p[0]) * dx + (cy - p[1]) * dy) / far ** 2))
+                if math.hypot(cx - p[0] - t * dx, cy - p[1] - t * dy) > wide: continue
+            n += 1
+            if n > 120000: return None   # (another end of the world)
+            roads += _roads(tx, ty, SPEED if end <= small + .5 else BIG if far <= 30 or end <= 6 else mid)
     net = _net(roads)
     if not net: return None
     m = 40075016.686 * math.cos(math.radians((a[0] + b[0]) / 2)) / (1 << M.Z) / U   # metres in a unit here
     ends = [(e[0] * U, e[1] * U) for e in (p, q)]
     # the ends' streets: the few points nearest, each with the walk to it (a compound's inside may hang on nothing: the way itself picks one that leads somewhere)
     def by(e):
-        l = sorted((math.hypot(k[0] - e[0], k[1] - e[1]), k) for k in net if abs(k[0] - e[0]) < 900 and abs(k[1] - e[1]) < 900); return {k: d / 4 for d, k in l}
+        l = sorted((math.hypot(k[0] - e[0], k[1] - e[1]), k) for k in net if abs(k[0] - e[0]) < 900 and abs(k[1] - e[1]) < 900)
+        if not l: l = [x for x in heapq.nsmallest(40, ((math.hypot(k[0] - e[0], k[1] - e[1]), k) for k in net)) if x[0] < 8 * U]   # (a place with no street in the map near it: the nearest road there is)
+        return {k: d / 4 for d, k in l}
     st, en = by(ends[0]), by(ends[1])
     if not st or not en: return None
     ex, ey = ends[1]; top = max(SPEED.values()); best, frm, done, heap = {}, {}, set(), []
@@ -200,7 +212,7 @@ def trip(go, place, point, who, now=None):
     except OSError: return None
     return d["n"]
 
-def state(): return {"ways": sum(1 for _, o in _ways.values() if o), "without": sum(1 for _, o in _ways.values() if not o), "trips": _learnt()["n"]}
+def state(): return {"ways": sum(1 for _, o in _ways.values() if o), "without": sum(1 for _, o in _ways.values() if not o), "without_far": sum(1 for k, (_, o) in _ways.items() if not o and M.away(k[:2], k[2:]) > 100), "trips": _learnt()["n"]}
 
 if __name__ == "__main__":
     os.nice(15); a, b, M.BIN, M.IDX = json.load(sys.stdin); print(json.dumps(find(a, b)))
