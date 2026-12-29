@@ -745,6 +745,7 @@ I18N.add({
 "التليفون لسه بيرن": "The phone is still ringing",
 "التليفون مش عارف مكانه بالظبط دلوقتي: افتح الـ GPS وجرب تاني، أو حط اللينك": "The phone doesn't know exactly where it is right now: turn on GPS and try again, or paste the link",
 "الجديد في البرنامج": "What's new in the app",
+"الجنية فريدة": "Farida the genie",
 "الجهاز": "Device",
 "الجهاز ده بيسأل DNS خاص بيه": "This device uses its own DNS",
 "الجهاز ده مالوش عنوان واضح": "This device has no clear address",
