@@ -7,7 +7,7 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
 const WHERE = (q) => ({ map: { w: q.w, h: q.h, areas: [['green', [100, 100, 300, 100, 300, 300, 100, 300]], ['water', [500, 400, 700, 400, 700, 560, 500, 560]]],
     roads: [[4, 'الطريق الدائري', [0, 300, q.w, 320]], [2, 'شارع النصر', [400, 0, 420, q.h]]], names: [['مدينة نصر', 200, 200, 'place']] },
   home: [q.w * .3, q.h * .6], places: [{ id: 'work', at: [q.w * .6, q.h * .5] }], people: [
-    { who: 'him', at: [q.w * .75, q.h * .25], home: false, t: Date.now() / 1000 - 2 * 3600, src: 'phone', place: '', eta: 'حوالي 12 كيلو من البيت، يعني تقريبًا 20 دقيقة بالعربية' },
+    { who: 'him', at: [q.w * .75, q.h * .25], way: [q.w * .75, q.h * .25, q.w * .75, q.h * .6, q.w * .3, q.h * .6], home: false, t: Date.now() / 1000 - 2 * 3600, src: 'phone', place: '', eta: 'حوالي 12 كيلو من البيت، يعني تقريبًا 20 دقيقة بالعربية' },
     { who: 'her', at: null, home: true, t: Date.now() / 1000 - 300, src: 'phone', place: 'البيت', eta: '', why: herWhy }] });
 let herWhy = '', noWhere = false;
 (async () => {
@@ -93,6 +93,11 @@ let herWhy = '', noWhere = false;
     if (!(pos.him[0] > pos.home[0] + .2 && pos.him[1] < pos.home[1] - .15)) errs.push('him not up-right of the home: ' + JSON.stringify(pos));
     if (Math.hypot(pos.her[0] - pos.home[0], (pos.her[1] - pos.home[1]) * .6) > .15) errs.push('her not by the home: ' + JSON.stringify(pos));
     if (!places.some((c) => c.where && c.where.w > 0)) errs.push('no where asked');
+    // Dec 29 («ارسم path حقيقي»): the road, not a straight line: his colour down the corner of the way, nothing on the straight middle
+    { const px = await p.$eval('#fplmap canvas', (cv) => { const g = cv.getContext('2d'), W = cv.width, H = cv.height, k = Math.min(W / 800, H / 600), ox = (W - 800 * k) / 2, oy = (H - 600 * k) / 2;
+        const at = (x, y) => { const d = g.getImageData(Math.round(ox + x * k), Math.round(oy + y * k), 1, 1).data; return Math.abs(d[0] - 90) + Math.abs(d[1] - 169) + Math.abs(d[2] - 255) < 60; };
+        return [at(600, 270), at(420, 255)]; });
+      if (!px[0]) errs.push('no road drawn'); if (px[1]) errs.push('a straight line is still drawn'); }
     herWhy = 'ask'; await p.click('#fplmap .pmrf'); await p.waitForTimeout(2500);
     { const t2 = await p.$eval('#fplmap', (e) => e.textContent.replace(/\s+/g, ' '));
       if (!/هبة · مستنية موافقة هبة على موبايلها/.test(t2) || await p.$('#fplmap .pmap .pmpin[data-who=her]')) errs.push('her waiting for her OK: ' + t2); }

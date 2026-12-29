@@ -4154,8 +4154,12 @@
         box.querySelectorAll(".pmplace").forEach((e) => { const x = (wr.places || []).find((y) => y.id === e.dataset.pid); if (x) put(e, x.at); });   // (each place's logo where it is)
         let i = 0; box.querySelectorAll(".pmpin").forEach((e) => { const p = people(wr).find((x) => x.who === e.dataset.who);
           if (!p) return; if (p.at && !p.home) put(e, p.at); else { put(e, wr.home, (i++ ? -1 : 1) * 26); e.classList.add("athome"); } });
-        if (wr.home && wr.map) { const g = cv.getContext("2d"), r = Math.min(2, window.devicePixelRatio || 1); g.setTransform(r, 0, 0, r, 0, 0); g.setLineDash([3, 9]); g.lineWidth = 3;
-          for (const p of people(wr)) if (p.at && !p.home) { const a = on(wr.home), b = on(p.at); g.strokeStyle = COL[p.who]; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } }
+        // Dec 29 (he said «متعملش خط مستقيم بين 2 locations عالخريطة، لكن ارسم path حقيقي»): the road the house found on its own map
+        // (way: x,y,… in the picture's dots, from him to home), a solid round line in his colour under the pins; no way = no line
+        if (wr.map) { const g = cv.getContext("2d"), r = Math.min(2, window.devicePixelRatio || 1); g.setTransform(r, 0, 0, r, 0, 0); g.lineCap = g.lineJoin = "round";
+          for (const p of people(wr)) { const w = Array.isArray(p.way) ? p.way.map(Number) : []; if (!p.at || p.home || w.length < 4 || w.some((v) => !isFinite(v))) continue;
+            for (const [cl, lw] of [["rgba(0,0,0,.35)", 9], [COL[p.who], 5.5]]) { g.strokeStyle = cl; g.lineWidth = lw; g.beginPath();
+              for (let i = 0; i + 1 < w.length; i += 2) { const q = on([w[i], w[i + 1]]); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); } g.stroke(); } } }
       }
       async function big(get, pics) {
         const m = document.createElement("div");
