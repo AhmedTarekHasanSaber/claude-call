@@ -3644,6 +3644,16 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     the picture is as near as the two let it (`farida_map.both`), the pin with a ring in the person's colour (him #5aa9ff, her #b48cff, as in «أماكني»), a green house with «البيت», a dotted line between them, and
     under the sentence «حوالي 13 كيلو من البيت، يعني تقريبًا 30 دقيقة بالعربية»: a guess from the distance and the hour, made at home, no service asked. Coming home = the pin is where he is now. Farther than about 80 km = the place alone and the words. The wide
     picture has its own small map (`house farida map get` once, 6 MB).
+  · MORE OF THE HOUSE IN «أماكني» (Dec 29; he said «ضيفلي شخصين كمان للاماكن», both with an Android phone): up to four people he adds from HIS app by a name he types (kept at home only, `farida_more.json`, mode 600; never in
+    git or a log), each with his own switches for every place, said by name. Their phone is let in by a code from his page and reaches `/board/fix` ALONE: never the stars board or the house; the phone shows all the time that it sends.
+    Tests: `test_farida_more.py`.
+  · HIS PICTURES OF THE PEOPLE AND THE PLACES ON THE SCREENS (Dec 29, build 154; he said «الصور اللي برفعها للشخصيات والاماكن مش بتظهر عالشاشه»: they stayed on his phone alone): his app sends each one home (op
+    `farida_places` `pic`, the answer's `farida_pl_pics` says which are here, so old ones go by themselves), kept mode 600, at home only; the arrival card on the TV and the tablet draws whose it is in the pin, the place's logo on
+    the card and the home's on its mark. A person or place he deletes takes its picture along. Tests: `test_farida_more.py`, `arrive_ui.js`.
+  · THE GENIE GAME (Dec 29, build 154; he said «انسخ نفس طريقه الموقع ده … بس بطريقه فريده بحيث تلعب مع اللي فالبيت و تخمن الشخصيات … و خلي الشاشه تتحول زي جني طالع من مصباح سحري علي شكل فريده … و طلعلهم
+    صور الشخصيات فالاخر»): `game-genie.js` (the guessing), `game-genie-w.js` (our own book: 344 characters, 149 questions), `genie-view.js` (the lamp, the genie with her REAL eyes, the card, the picture). Our own words and
+    drawings, nothing of the site's. Never a prophet or a companion. What the house teaches her stays at home (`farida_genie.py`, mode 600, counts only in logs); a name of the family is never looked for outside. Pictures: Wikipedia,
+    fetched once by the house, never in git. The ✕, the build number and the rings stay on the screen. Tests: `genie_test.js`, `genie_ui.js`, `test_farida_genie.py`; `house farida genie`.
   · HER VOICE CUT BADLY (Dec 29, build 153; he said «فريده صوتها بيقطع جامد مؤخرا عالتابلت»): the sound kept for «بتسمع اللي حواليها» (nobody writes it down since Dec 23) had filled its
     300 MB, and the page had every one of those files listed and measured each 10 s and at each heartbeat, in the middle of her talk too: the page stood still 2.35 s (`stall-2352.listen-109`)
     and her voice ran dry (14 holes, 14 stalls that day). KEEP: nothing the page calls may walk through files; `Hear` counts once, on its own thread, and keeps the sum; `listen.js` does nothing in

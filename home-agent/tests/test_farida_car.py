@@ -358,7 +358,7 @@ class FaridaCar(unittest.TestCase):
 
     def test_her_card_has_not_his_picture(self):
         self._pl(); calls = []; tv = lambda *a, **k: calls.append(a) or ("32" if a[0] == "appver" else "on" if a[0] == "status" else "arrive shown"); order = []
-        with mock.patch.object(agent, "tv", side_effect=tv), mock.patch.object(agent, "_clips_url", return_value="http://10.0.0.5:8973"), mock.patch.object(agent.os.path, "exists", return_value=True), mock.patch.object(agent.farida_say, "phrase", return_value=b""), mock.patch.object(agent.farida_map, "view", side_effect=lambda *a: order.append((len(calls), a[4])) or {}):
+        with mock.patch.object(agent, "tv", side_effect=tv), mock.patch.object(agent, "_clips_url", return_value="http://10.0.0.5:8973"), mock.patch.object(agent.farida_map, "pin_jpg", return_value=b"J"), mock.patch.object(agent.farida_say, "phrase", return_value=b""), mock.patch.object(agent.farida_map, "view", side_effect=lambda *a: order.append((len(calls), a[4])) or {}):
             car.TOLD.clear(); car.msg_in({"kind": "near", "place": "work", "_src": "phone", "_who": "her"}); agent.farida_tv_arrive(); self.assertEqual(calls[-1][5], ""); self.assertEqual(order, [(2, agent.farida_map.FAR)])   # (the map is ready before the TV hears of it)
             car.msg_in({"kind": "near", "place": "work", "_src": "phone"}); agent.farida_tv_arrive(); self.assertTrue(calls[-1][5].endswith("/pin.jpg"))
         car.ARRIVE.update(who="her"); self.assertFalse(self.ask("/farida/carplace.json", TAB)[1].get("pin"))

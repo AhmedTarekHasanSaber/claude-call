@@ -9,7 +9,8 @@ import farida_news
 KEEP = os.environ.get("FARIDA_GENIE", "/data/farida_genie.json"); PICS = os.path.join(os.path.dirname(KEEP), "farida_genie_pics")
 MOST, MOST_PICS = 400, 900
 _lock, _plock, _no = threading.Lock(), threading.Lock(), {}
-HOLY = re.compile(r"(?:^| )(?:النبي|الرسول|رسول|سيدنا|ربنا|المسيح|جبريل|الصحابي|الصحابة|ابو بكر الصديق|أبو بكر الصديق|عمر بن الخطاب|عثمان بن عفان|علي بن (?:أبي|ابي) طالب|خالد بن الوليد|عليه السلام|رضي الله)(?: |$)|^الله$")
+HOLY = re.compile(r" (?:النبي|نبي|الانبياء|الرسول|رسول|سيدنا|ستنا|ربنا|المسيح|العذراء|جبريل|الصحابي|صحابي|الصحابه|الخلفاء|الخليفه|الامام|صلي الله|صلعم|ابو بكر|عمر (?:بن|ابن) الخطاب|الفاروق|عثمان (?:بن|ابن) عفان|علي (?:بن|ابن) (?:ابي|ابو) طالب|(?:عمرو|عمر) (?:بن|ابن) العاص|(?:الحسن|الحسين) (?:بن|ابن) علي|خالد (?:بن|ابن) الوليد|بلال (?:بن|ابن) رباح|السيده (?:عايشه|عائشه|خديجه|فاطمه|مريم|زينب)|عليه السلام|رضي الله عنه\S?) |^ (?:الله|محمد رسول الله) $")
+def flat(s): return " " + " ".join(re.sub(r"[^\w ]", " ", re.sub("[\u064b-\u0652\u0640]", "", str(s or ""))).translate(str.maketrans("أإآٱىةؤ", "اااايهو")).split()) + " "
 KIND = re.compile(r"شخصي|ممثل|مغن|مطرب|لاعب|كرتون|رسوم|أنمي|مسلسل|فيلم|كاتب|شاعر|مخترع|عالم|ملك|رئيس|مذيع|بطل|لعبة|موسيقي|رسام|مخرج|فنان|يوتيوب|رياضي|مدرب|قائد|فرعون|سياسي")
 _ID, _KEY = re.compile(r"[a-z0-9]{2,16}"), re.compile(r"[a-z0-9]{1,10}")
 
@@ -27,8 +28,11 @@ def view():
 def counts():
     d = view(); return f"genie: {len(d['l'])} learnt, {sum(d['c'].values())} games kept, {len(os.listdir(PICS)) if os.path.isdir(PICS) else 0} pictures"
 
+def ours(n, people):
+    """a name of somebody this house knows (whatever the child answered to «من العيلة؟»): it is never looked for outside"""
+    w = flat(n).split(); return any(p and (w[:1] == p[:1] or w == p) for p in (flat(x).split() for x in people))
 def _clean(n): return " ".join(re.sub(r"[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>{}|#«»\"]", " ", str(n or "")).split())[:40]
-def post(o):
+def post(o, people=()):
     """{op: played, id, a, won} = a game is over: whom, and what was answered · {op: learn, id, n, a, fam} = a new one"""
     i, op = str(o.get("id") or ""), o.get("op")
     a = {k: round(min(1.0, max(0.0, float(v))), 2) for k, v in (o.get("a") or {}).items() if _KEY.fullmatch(str(k)) and isinstance(v, (int, float))} if isinstance(o.get("a"), dict) else {}
@@ -37,8 +41,8 @@ def post(o):
         d = _read()
         if op == "learn":
             n = _clean(o.get("n"))
-            if not n or HOLY.search(n): raise ValueError("n")
-            if not any(x.get("id") == i for x in d["l"]): d["l"] = (d["l"] + [{"id": i, "n": n, "a": a, "fam": 1 if o.get("fam") else 0}])[-MOST:]
+            if not n or HOLY.search(flat(n)): raise ValueError("n")
+            if not any(x.get("id") == i for x in d["l"]): d["l"] = (d["l"] + [{"id": i, "n": n, "a": a, "fam": 1 if o.get("fam") or ours(n, people) else 0}])[-MOST:]
         else:
             x = next((x for x in d["l"] if x.get("id") == i), None)
             if x is not None:   # one of theirs: the answers of every game together
@@ -61,7 +65,7 @@ def drop(n):
 # ---- the pictures
 def _file(i): return os.path.join(PICS, i + ".jpg")
 def _api(lang, q, get): return json.loads(get(f"https://{lang}.wikipedia.org/w/api.php?" + urllib.parse.urlencode(dict(q, action="query", format="json", redirects=1)), 400_000)).get("query") or {}
-_IMG = {"prop": "pageimages|description", "piprop": "thumbnail", "pithumbsize": 640, "pilicense": "any"}
+_IMG = {"prop": "pageimages|description", "piprop": "thumbnail", "pithumbsize": 500, "pilicense": "any"}
 def _links(wiki, name, own, get):
     """the picture's address: the book's own article; else (or for one they taught her) the Arabic one of that very name"""
     if wiki:
@@ -85,7 +89,7 @@ def pic(i, wiki="", name="", get=None, jpeg=None, now=None):
     if own: wiki, name = "", x["n"]
     elif i.startswith("u") and not wiki: return None   # (one of theirs that isn't here: maybe of the family)
     wiki, name = str(wiki or "")[:90], _clean(name)
-    if (own and x.get("fam")) or HOLY.search(name) or not name or now - _no.get(i, 0) < 3600: return None
+    if (own and x.get("fam")) or HOLY.search(flat(name)) or not name or now - _no.get(i, 0) < 3600: return None
     with _plock:
         try:
             with open(_file(i), "rb") as fh: return fh.read()   # (another asked for it a moment ago)
@@ -108,18 +112,23 @@ def pic(i, wiki="", name="", get=None, jpeg=None, now=None):
 _got = {"on": False, "ok": 0, "no": []}
 def cmd(w, get=None, jpeg=None, sleep=time.sleep):
     if w.startswith("del "): return f"{drop(w[4:])} taken away"
-    if w.startswith("get "):
-        l = [(x.split("|") + ["", ""])[:3] for x in w[4:].split(";;") if x.strip()]
+    if w == "book" or w.startswith("get "):   # (the whole book: our own file, as the tablet has it)
+        l = book((get or farida_news._get)(BOOK, 400_000).decode("utf8")) if w == "book" else [(x.split("|") + ["", ""])[:3] for x in w[4:].split(";;") if x.strip()]
         if _got["on"]: return "still at the last ones: " + _said()
         def go():
             try:
                 for i, wiki, name in l:
                     if os.path.exists(_file(i)): _got["ok"] += 1; continue
-                    _no.pop(i, None)
-                    if pic(i, wiki, name, get, jpeg): _got["ok"] += 1
+                    for wait in (90, 300, 900, 0):   # («too many requests»: a guest waits)
+                        _no.pop(i, None); _no.pop("why", None); b = pic(i, wiki, name, get, jpeg)
+                        if b or "429" not in str(_no.get("why")) or not wait: break
+                        sleep(wait)
+                    if b: _got["ok"] += 1
                     else: _got["no"].append(i)
-                    sleep(1.5)   # (a guest there: slowly)
+                    sleep(5)   # (slowly)
             finally: _got["on"] = False
-        _got.update(on=True, ok=0, no=[]); threading.Thread(target=go, daemon=True, name="genie-pics").start(); return f"{len(l)} pictures asked for"
+        _got.update(on=True, ok=0, no=[]); threading.Thread(target=go, daemon=True, name="genie-pics").start(); return f"{len(l)} pictures asked for"   # (kept for good: about 60 KB each, once)
     return counts() + " · " + _said()
+BOOK = "https://raw.githubusercontent.com/ahmedtarekhasansaber/claude-call/main/farida/app/src/main/assets/game-genie-w.js"
+def book(js): return [[m[1], m[3], m[2]] for m in re.finditer(r"^([a-z0-9]{2,16})\|([^|\n]+)\|([^|\n]+)\|[A-Za-z?]", js, re.M)]
 def _said(): return f"last: {_got['ok']} here, without: {' '.join(_got['no']) or '-'}" + (" (still at it)" if _got["on"] else "") + (f" · {_no['why']}" if _no.get("why") else "")

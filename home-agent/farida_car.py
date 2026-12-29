@@ -197,7 +197,7 @@ def msg_in(obj, now=None):
         say = "طارق في العربية، " + ("قرّب خالص من البيت" if km < 0.5 else f"على بعد {km:g} كيلو من البيت") + (f"، وهيوصل كمان حوالي {mins} دقيقة" if 0 < mins < 600 else "") + (". " + text if text else "")
     elif kind in ("arrive", "leave", "near"):   # he said Dec 26: «لما اوصل لاي مكان يتفتح خريطه علي ال TV و ال Tablet فيها Pin بصورتي و فريده تتكلم تقولهم … بابا فالبيت»: here his place IS kept (RAM, ARRIVE_KEEP), for the map; Dec 28 «لما امشي من الشغل يقول لهم بابا مشي من الشغل»: leaving too, from the car or the tablet
         import farida_places
-        go, place, who = kind == "leave", str(obj.get("place") or ""), "her" if obj.get("_who") == "her" else "him"; at = farida_places.point(place)
+        go, place, who = kind == "leave", str(obj.get("place") or ""), obj.get("_who") if obj.get("_who") in farida_places.WHO else "him"; at = farida_places.point(place)
         if place not in farida_places.BASE and not at: place = "other"
         if kind != "arrive" and place == "other": return 400, {"error": "place"}, "", None
         if kind == "near" and place == "home" and obj.get("_src") == "phone" and isinstance(obj.get("_at"), tuple): at = obj["_at"]   # (on his way home: the picture shows where he is now, and the home)

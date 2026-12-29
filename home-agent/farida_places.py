@@ -1,7 +1,7 @@
 """His places by name, for every app of hers (he said Dec 28: «يبعت على السكرين بتاعة البيت … اللوكيشن بتاعي موجود فين، ويقول لهم مثلا بابا في الشغل … لما امشي من الشغل يقول لهم بابا مشي من الشغل، لما اوصل لكل مكان
 من الاماكن اللي انا عارفها … وعايز السيتنج بتاع الاماكن ديت موجوده عندي على فريده موبايل»; AGREEMENTS «His places»). One copy, farida_car.PLACES (mode 600): {id: {p, at, name?, off?}}: home, work, shop, and the ones
 he adds himself (p + 4 letters). What each one says when he arrives and when he leaves, a Google Maps link → its point, and the phone's list. A point is in no answer, no log, no error here."""
-import json, math, os, re, threading, time, urllib.parse, urllib.request, uuid
+import base64, hashlib, hmac, json, math, os, re, secrets, threading, time, urllib.parse, urllib.request, uuid
 
 import farida_car
 import farida_map
@@ -28,10 +28,11 @@ def point(k):
 LEG = {False: ("noin", "tin"), True: ("noout", "tout")}   # arriving, leaving: his switch, his own words (Dec 28: «كل مكان … أبلّغ عند الوصول … أبلّغ عند المغادرة … automatic أو أكتب أنا custom»)
 LEGS = {"him": LEG, "her": {go: tuple("h" + x for x in y) for go, y in LEG.items()}}   # hers in the same page of HIS app (Dec 28: «التحكم الكامل من farida mobile app»)
 def _on(v, go, who="him"): return not (who == "him" and v.get("off")) and not v.get(LEGS[who][bool(go)][0])
-def told(k, go=False, who="him"): return _on(raw().get(k) or {}, go, who) and (who == "him" or her_on())   # his switch: this one is said at home
+def on(who): return True if who == "him" else her_on() if who == "her" else bool((_more.get(who) or {}).get("on", True)) and who in _more   # (his switch for that whole phone)
+def told(k, go=False, who="him"): return _on(raw().get(k) or {}, go, who) and on(who)   # his switch: this one is said at home
 
 NEAR = "near"   # Dec 28: «قبل ما اوصل للمكان بمثلا 5 كيلو يأناونس إن أنا مثلا داخل على المكان أو خارج منه … كده الأناونسمنت بيطلع بعد ما بكون وصلت»
-WHO = ("him", "her")   # Dec 28: «وعايز نفس الابديت … على الابلكيشن اللي على موبايل» his wife's: the same places, her own words («ماما داخلة على …»)
+WHO = ["him", "her"]   # (and whom he adds: k1 … k4, «more» below) Dec 28: «وعايز نفس الابديت … على الابلكيشن اللي على موبايل» his wife's: the same places, her own words («ماما داخلة على …»)
 
 def say(k, go=False, v=None, who="him"):
     """the line for the house: arrived, NEAR = on his way in, True = on his way out: his own words when he wrote some, for him or for her (what is said before he is there is always the house's)"""
@@ -39,6 +40,11 @@ def say(k, go=False, v=None, who="him"):
     return own if own and go != NEAR else auto(k, go, name(k, v), who)
 
 def auto(k, go, n, who="him"):
+    if who in _more:   # Dec 29: one of the house he added, by the name he typed
+        w, f = _more[who]["name"], _more[who].get("g") == 1
+        if go == NEAR: return f"{w} {'داخلة' if f else 'داخل'} على {n}"
+        if k == "home" and go: return f"{w} {'نزلت' if f else 'نزل'} من البيت"
+        return f"{w} {'خارجة' if f else 'خارج'} من {n}" if go else f"{w} {'وصلت' if f else 'وصل'} {n}"
     m = who != "her"
     if k == "shop" and n == BASE["shop"]:
         if go == NEAR: return "بابا رايح يشتري الطلبات" if m else "ماما رايحة تشتري الطلبات"
@@ -60,10 +66,118 @@ def her_set(on):
     os.replace(_her() + ".tmp", _her())
     if not on:
         seen_drop("her")
-        with _phl: _st["her"].update(at="", cand="", since=0.0, need=0, t=0.0, was=0.0, near={}); _way["her"].update(last=None, trail=[], far={}, near={}); _kept()
+        _forget("her")
     return "✓ مكان موبايلها شغال" if on else "✓ مكان موبايلها اتقفل"
 def her():   # for his page: his switch, and how long ago her phone spoke (minutes; None = never)
     t = _st["her"]["t"]; return {"on": her_on(), "ago": int((time.time() - t) / 60) if t else None}
+
+def _forget(who):
+    seen_drop(who)
+    with _phl:
+        if who in _st: _st[who].update(_new()); _way[who].update(last=None, trail=[], far={}, near={}); _kept()
+
+# ---- whom else of the house he adds (Dec 29: «ضيفلي شخصين كمان للاماكن», both with an Android phone). {id: {name, g: 1 girl / 0 boy, on, h: the hash of that phone's key}}, mode 600 beside the places;
+# a name is in no log and not in git. That phone is let in by a code of his own page (6 digits, 10 min, 5 tries, on the home Wi-Fi) and reaches /board/fix ALONE: never the stars board, never the house.
+MORE_IDS, _more, _codes = ("k1", "k2", "k3", "k4"), {}, {}
+def _more_file(): return os.path.join(os.path.dirname(farida_car.PLACES), "farida_more.json")
+def _more_read():
+    try:
+        with open(_more_file(), encoding="utf8") as fh: d = json.load(fh)
+        _more.clear(); _more.update({k: v for k, v in d.items() if k in MORE_IDS and isinstance(v, dict) and v.get("name")})
+    except (OSError, ValueError, AttributeError): _more.clear()
+    _more_all()
+def _more_all():
+    WHO[2:] = [k for k in MORE_IDS if k in _more]
+    for k in WHO[2:]:
+        LEGS.setdefault(k, {go: tuple(k + x for x in y) for go, y in LEG.items()}); _st.setdefault(k, _new()); _way.setdefault(k, {"last": None, "path": 0.0, "trail": [], "far": {}, "near": {}})
+def _more_write():
+    fd = os.open(_more_file() + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf8") as fh: json.dump(_more, fh, ensure_ascii=False)
+    os.replace(_more_file() + ".tmp", _more_file()); _more_all()
+def more(now=None):
+    """for his page: [{id, name, g, on, linked, ago (minutes since that phone spoke; None = never)}]"""
+    now = now or time.time(); return [{"id": k, "name": _more[k]["name"], "g": _more[k].get("g", 0), "on": on(k), "linked": bool(_more[k].get("h")), "ago": int((now - _st[k]["t"]) / 60) if _st[k]["t"] else None} for k in WHO[2:]]
+def more_op(o, now=None):
+    """his page: {set: {id?, name?, g?, on?}} | {del: id} | {code: id} → (what to tell him, the code or "")"""
+    now = now or time.time()
+    with farida_car._lock:
+        if isinstance(o.get("set"), dict):
+            s = o["set"]; k = str(s.get("id") or ""); n = " ".join(re.sub(r"[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>«»\"]", " ", str(s.get("name") or "")).split())[:20]
+            if k and k not in _more: raise ValueError("الشخص ده مش موجود")
+            if not k:
+                if not n: raise ValueError("اكتب الاسم")
+                k = next((x for x in MORE_IDS if x not in _more), "")
+                if not k: raise ValueError("كفاية كده أشخاص، امسح واحد الأول")
+                _more[k] = {"name": n, "g": 0, "on": True}
+            if n: _more[k]["name"] = n
+            if "g" in s: _more[k]["g"] = 1 if s["g"] else 0
+            if "on" in s: _more[k]["on"] = bool(s["on"])
+            _more_write(); off = not _more[k]["on"]
+        else:
+            k = str(o.get("del") or o.get("code") or "")
+            if k not in _more: raise ValueError("الشخص ده مش موجود")
+            if o.get("code"):
+                _codes[k] = {"c": "%06d" % secrets.randbelow(1000000), "at": now, "tries": 0}; return "", _codes[k]["c"]
+            _pic_off(k); _more.pop(k); _codes.pop(k, None); d = raw(); off = True
+            for v in d.values():
+                for no, t in LEGS[k].values(): v.pop(no, None); v.pop(t, None)
+            _more_write(); write(d)
+    if off: _forget(k)
+    return "✓ اتمسح" if o.get("del") else "✓ اتحفظ", ""
+def _hash(key): return hashlib.sha256(str(key).encode()).hexdigest()
+def more_pair(code, key, now=None):
+    """a phone on the home Wi-Fi with a code of one of them → True: it is that one's phone now (the one before it is out) | False: not a code of theirs"""
+    now = now or time.time(); code = re.sub(r"[^0-9]", "", str(code or "")); key = str(key or "")
+    if not re.fullmatch(r"[0-9a-f]{32,128}", key) or len(code) != 6: return False
+    with farida_car._lock:
+        for k, c in list(_codes.items()):
+            if now - c["at"] > 600 or c["tries"] >= 5 or k not in _more: _codes.pop(k); continue
+            if hmac.compare_digest(c["c"].encode(), code.encode()):
+                for v in _more.values():
+                    if v.get("h") == _hash(key): v.pop("h")   # (one phone is one person)
+                _more[k]["h"] = _hash(key); _codes.pop(k); _more_write(); return True
+            c["tries"] += 1
+    return False
+def more_who(key):
+    """whose phone this key is, "" = nobody's"""
+    if not re.fullmatch(r"[0-9a-f]{32,128}", str(key or "")): return ""
+    h = _hash(key); return next((k for k, v in list(_more.items()) if v.get("h") and hmac.compare_digest(str(v["h"]), h)), "")
+
+# ---- the pictures he puts in «أماكني» (Dec 29: «الصور اللي برفعها للشخصيات والأماكن مش بتظهر على الشاشة»: they stayed on his phone alone). One small JPEG a person or a place, mode 600, at home only:
+# the TV and her tablet draw them on the arrival card. Never in a log, never outside. {key: the stamp of the bytes}: his phone sends whatever isn't here.
+def _pic_dir(): return os.path.join(os.path.dirname(farida_car.PLACES), "farida_places_pics")
+def _pic_key(k):
+    k = "him" if k == "me" else str(k or "")
+    return k if k in WHO else k[3:] if re.fullmatch(r"pl:[a-z0-9]{1,16}", k) and (k[3:] in BASE or k[3:] in raw()) else ""
+def _pic_file(k): return os.path.join(_pic_dir(), ("who-" if k in WHO else "at-") + k + ".jpg")
+def pic_jpg(k):
+    """a person's (him, her, k1 …) or a place's (home, work, p…) picture, b"" = none"""
+    if not re.fullmatch(r"[a-z0-9]{1,16}", str(k or "")): return b""
+    try:
+        with open(_pic_file(k), "rb") as fh: return fh.read()
+    except OSError: return b""
+def pics():
+    """as his phone names them → the stamp of each one the house has"""
+    ks = [(x, x) for x in WHO] + [("pl:" + x, x) for x in dict.fromkeys([*BASE, *raw()])]
+    return {n: hashlib.sha256(b).hexdigest()[:8] for n, x in ks for b in [pic_jpg(x)] if b}
+def pic_put(o):
+    """{k: him | me | her | k1… | pl:<place>, jpg: base64 (or a data: URL), "" = taken away} → what to tell him"""
+    k = _pic_key(o.get("k"))
+    if not k: raise ValueError("مش عارفة الصورة دي لمين")
+    t = str(o.get("jpg") or "")
+    if not t: _pic_off(k); return "✓ الصورة اتشالت"
+    try: b = base64.b64decode(t.split(",", 1)[-1], validate=True) if len(t) < 300_000 else b""
+    except ValueError: b = b""
+    if not (b[:3] == b"\xff\xd8\xff" and b[-2:] == b"\xff\xd9" and len(b) <= 200_000): raise ValueError("الصورة دي مش بتفتح")
+    if b == pic_jpg(k): return "✓ الصورة وصلت البيت"   # (nothing is written twice)
+    with farida_car._lock:
+        os.makedirs(_pic_dir(), mode=0o700, exist_ok=True); f = _pic_file(k)
+        with os.fdopen(os.open(f + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as fh: fh.write(b)
+        os.replace(f + ".tmp", f)
+    return "✓ الصورة وصلت البيت"
+def _pic_off(k):
+    try: os.remove(_pic_file(k))
+    except OSError: pass
 
 def wrote(k, who="him"): return bool((raw().get(k) or {}).get(LEGS[who][False][1]))   # (his own words for arriving are said when he arrives, whatever was said before)
 
@@ -112,7 +226,7 @@ def find(text, step=None):
 def listed():
     d = raw(); ks = list(BASE) + sorted((k for k in d if k not in BASE and d[k].get("p")), key=lambda k: d[k].get("at", 0))
     def leg(k, v, go, w="him"): return {"on": _on(v, go, w), "text": str(v.get(LEGS[w][go][1]) or ""), "auto": auto(k, go or NEAR, name(k, v), w)}
-    return [{"id": k, "name": name(k, v), "have": bool(v.get("p")), "on": _on(v, False) or _on(v, True), "own": k in BASE, "in": str(v.get("tin") or "") or say(k, NEAR, v), "out": say(k, True, v), "arrive": leg(k, v, False), "leave": leg(k, v, True), "her": {"arrive": leg(k, v, False, "her"), "leave": leg(k, v, True, "her")}} for k in ks for v in [d.get(k) or {}]]
+    return [{"id": k, "name": name(k, v), "have": bool(v.get("p")), "on": _on(v, False) or _on(v, True), "own": k in BASE, "in": str(v.get("tin") or "") or say(k, NEAR, v), "out": say(k, True, v), "arrive": leg(k, v, False), "leave": leg(k, v, True), "her": {"arrive": leg(k, v, False, "her"), "leave": leg(k, v, True, "her")}, "more": {w: {"arrive": leg(k, v, False, w), "leave": leg(k, v, True, w)} for w in WHO[2:]}} for k in ks for v in [d.get(k) or {}]]
 
 def save(o, step=None, now=None):
     """{id?, name?, link? | la+lo?, on?, arrive_on?, leave_on?, arrive_text?, leave_text? ("" = automatic), the same with her_ before it: his wife's} → what to tell him"""
@@ -140,7 +254,7 @@ def save(o, step=None, now=None):
         if "on" in o:
             for x in ("off", "noin", "noout"): v.pop(x, None)
             if not o["on"]: v["off"] = 1
-        for who, go, w in ((x, g, p + y) for x, p in (("him", ""), ("her", "her_")) for g, y in ((False, "arrive"), (True, "leave"))):
+        for who, go, w in ((x, g, p + y) for x, p in [("him", "")] + [(x, x + "_") for x in WHO[1:]] for g, y in ((False, "arrive"), (True, "leave"))):
             no, t = LEGS[who][go]
             if w + "_on" in o:
                 if who == "him" and v.pop("off", None): v.update(noin=1, noout=1)   # (the one old switch was both)
@@ -155,7 +269,7 @@ def drop(k, now=None):
     with farida_car._lock:
         d = raw()
         if not (d.get(k) or {}).get("p"): raise ValueError("المكان ده مش موجود")
-        d[k] = {"p": "", "at": int((now or time.time()) * 1000)}   # (kept empty: her apps take it away too)
+        _pic_off(k); d[k] = {"p": "", "at": int((now or time.time()) * 1000)}   # (kept empty: her apps take it away too)
         for x in sorted((x for x in d if not d[x].get("p")), key=lambda x: d[x].get("at", 0))[:-20]: d.pop(x)
         write(d)
     return "✓ اتمسح"
@@ -167,7 +281,8 @@ def drop(k, now=None):
 # (Dec 28 later: «خارج منه» is said as he goes: one good fix 800 m away is enough.)
 R, HOLD, HOLD_OUT, LATE, HOLD_CLEAR, HOLD_LAN, FRESH = {"home": 200}, 120, 120, 60, 3, 20, 20 * 60
 KEEP = "/dev/shm/farida-phone-at.json"   # RAM: the words and the times only, so an update of the agent in the middle of a move loses nothing
-_st = {w: {"at": "", "cand": "", "since": 0.0, "need": 0, "t": 0.0, "was": 0.0, "near": {}} for w in WHO}; _phl = threading.Lock(); _ph = _st["him"]   # (near: said to be on his way into it, and when)
+def _new(): return {"at": "", "cand": "", "since": 0.0, "need": 0, "t": 0.0, "was": 0.0, "near": {}}
+_st = {w: _new() for w in WHO}; _phl = threading.Lock(); _ph = _st["him"]   # (near: said to be on his way into it, and when)
 
 def _kept(read=False):
     try:
@@ -207,7 +322,7 @@ def seen_old(now=None):
         if old: _seen_file()
 def seen(o, lan=False, who="him", src="phone", now=None):
     """a fix → the last place of him / her"""
-    if who == "her" and not o.get("map"): return seen_drop("her")   # (not yes, or no longer: whatever the fix is worth)
+    if who != "him" and not o.get("map"): return seen_drop(who)   # (not yes, or no longer: whatever the fix is worth)
     f = _read(o)
     if not f or who not in WHO: return
     with _phl: _seen[who] = {"la": f[0][0], "lo": f[0][1], "t": (now or time.time()) - float(o.get("age") or 0), "lan": bool(lan), "src": src}; _seen_file()
@@ -216,7 +331,7 @@ def where(w=1000, h=900, now=None):
     now = now or time.time(); H = point("home"); people, pts = [], []; seen_old(now)
     for who in WHO:
         with _phl: x = dict(_seen[who]) if who in _seen else None
-        o = {"who": who, "at": None, "home": False, "t": 0, "src": "", "place": "", "eta": "", "why": "off" if who == "her" and not her_on() else "" if x else "ask" if who == "her" and _st["her"]["t"] else "never"}; people.append(o)
+        o = {"who": who, "at": None, "home": False, "t": 0, "src": "", "place": "", "eta": "", "why": "off" if not on(who) else "" if x else "ask" if who != "him" and _st[who]["t"] else "never", **({"name": _more[who]["name"], "g": _more[who].get("g", 0)} if who in _more else {})}; people.append(o)
         if x and not o["why"]:
             p = (x["la"], x["lo"]); d = {k: _dist(p, q) for k in known() for q in [point(k)] if q}; k = min(d, key=d.get) if d else ""; k = k if k and d[k] < R.get(k, 250) + 150 else ""
             home = bool(H) and (x["lan"] or k == "home"); p = H if home else p; km = farida_map.away(p, H) if H else 0
@@ -315,4 +430,4 @@ def settle(now=None, who="him"):
         if now - _ph["since"] > 1800: return None   # (old news: the agent was down)
         return ("leave", cur) if c == "out" else ("arrive", c)
 
-_kept(True); _seen_file(True); seen_old()
+_more_read(); _kept(True); _seen_file(True); seen_old()

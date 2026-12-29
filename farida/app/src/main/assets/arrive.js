@@ -22,17 +22,19 @@
 #screen-arrive .eyespot{position:absolute;left:auto;right:calc(3vw + 4.6vh);top:auto;bottom:11.2vh;margin:0;width:16.8vh;height:9.6vh}
 #screen-arrive .home{position:absolute;width:7vh;height:7vh;margin:-3.5vh 0 0 -3.5vh;border-radius:50%;box-sizing:border-box;border:.5vh solid #fff;background:#1e8e5a;box-shadow:0 .4vh 1.4vh rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;opacity:0;transform:scale(.6);transition:transform .32s cubic-bezier(.5,0,.75,0),opacity .32s}#screen-arrive .home[hidden]{display:none}#screen-arrive.go .home{opacity:1;transform:none;transition:transform .42s cubic-bezier(.22,1,.36,1) .2s,opacity .2s .2s}#screen-arrive .home svg{width:4.2vh;height:4.2vh;fill:#fff}
 #screen-arrive .home span{position:absolute;top:7vh;left:50%;transform:translateX(-50%);font:700 2.8vh/1.2 Manrope,system-ui,sans-serif;color:#1e6b46;white-space:nowrap;text-shadow:0 0 .5vh #fff,0 0 .5vh #fff,0 0 .8vh #fff}
+#screen-arrive .alogo{position:absolute;left:3.5vh;top:3.5vh;width:14vh;height:14vh;border-radius:2.6vh;background:#eef1f4 center/cover no-repeat}#screen-arrive .alogo[hidden]{display:none}#screen-arrive.logo .acard b{left:20vh}#screen-arrive.logo .acard small{left:20vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#screen-arrive .home.pic{background-position:center;background-size:cover}#screen-arrive .home.pic svg{display:none}
 #screen-arrive .osm{position:absolute;left:1.2vw;top:1.6vh;font:500 1.8vh/1 Manrope,system-ui,sans-serif;color:#70757a;direction:ltr}`;
 
   function build() {
     const st = D.createElement("style"); st.textContent = CSS; (D.head || D.documentElement).appendChild(st);
     el = D.createElement("section"); el.setAttribute("aria-label", "Arrival map"); el.setAttribute("data-nodbl", "1");
-    el.innerHTML = '<canvas></canvas><div class="dot"></div><div class="home" hidden>' + HOUSE + '<span>البيت</span></div><div class="pin"><i></i></div><div class="acard"><div class="box"></div><b></b><small></small></div><div class="eyespot"></div><div class="osm"></div>';
+    el.innerHTML = '<canvas></canvas><div class="dot"></div><div class="home" hidden>' + HOUSE + '<span>البيت</span></div><div class="pin"><i></i></div><div class="acard"><div class="box"></div><b></b><small></small><i class="alogo" hidden></i></div><div class="eyespot"></div><div class="osm"></div>';
     cv = el.querySelector("canvas");
     P.screen("arrive", { el, from: [0, .8], hold: HOLD, onShow: () => { clearTimeout(tone); el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); }, onHide: () => { el.classList.remove("go"); tone = setTimeout(wipe, 1500); } });
   }
   /** nothing of the place stays in the page */
-  function wipe() { if (P.shown() === "arrive") return; cv.width = cv.height = 1; el.querySelector(".pin i").style.backgroundImage = ""; el.querySelector("b").textContent = el.querySelector("small").textContent = ""; S.last = null; el.querySelector(".home").hidden = true; for (const q of [".pin", ".dot", ".home"]) el.querySelector(q).style.left = el.querySelector(q).style.top = ""; }
+  function wipe() { if (P.shown() === "arrive") return; cv.width = cv.height = 1; el.querySelector(".pin i").style.backgroundImage = ""; el.querySelector("b").textContent = el.querySelector("small").textContent = ""; S.last = null; el.querySelector(".home").hidden = true; el.classList.remove("logo"); el.querySelector(".alogo").hidden = true; el.querySelector(".alogo").style.backgroundImage = el.querySelector(".home").style.backgroundImage = ""; el.querySelector(".home").classList.remove("pic"); for (const q of [".pin", ".dot", ".home"]) el.querySelector(q).style.left = el.querySelector(q).style.top = ""; }
 
   const AREA = ["land", "grey", "green", "water"];
   function draw(m) {
@@ -91,7 +93,11 @@
     let m = null; try { m = await json("carmap.json?v=2"); if (!m || !m.roads) m = null; } catch (e) { m = null; }   // (no map at the house yet: the card and the pin all the same)
     w = S.not(); if (w) return no(w); clearTimeout(tone);
     const i = el.querySelector(".pin i"); i.innerHTML = '<svg viewBox="0 0 256 256"><path d="M230.93,220a8,8,0,0,1-6.93,4H32a8,8,0,0,1-6.92-12c15.23-26.33,38.7-45.21,66.09-54.16a72,72,0,1,1,73.66,0c27.39,8.95,50.86,27.83,66.09,54.16A8,8,0,0,1,230.93,220Z"/></svg>'; i.style.backgroundImage = "";
-    if (a.pin) await new Promise((ok) => { const p = new Image(), t = setTimeout(ok, 3000); p.onload = () => { clearTimeout(t); i.innerHTML = ""; i.style.backgroundImage = "url(" + p.src + ")"; ok(); }; p.onerror = () => { clearTimeout(t); ok(); }; p.src = "nas/farida/carpin.jpg?t=" + Math.round(a.t); });
+    // (Dec 29: the pictures he puts in «أماكني»: whose it is in the pin, the place's logo on the card, the home's on its mark)
+    const pic = (of, put) => new Promise((ok) => { const p = new Image(), t = setTimeout(() => { p.onload = null; ok(false); }, 3000); p.onload = () => { clearTimeout(t); put("url(" + p.src + ")"); ok(true); }; p.onerror = () => { clearTimeout(t); ok(false); }; p.src = "nas/farida/carpin.jpg?t=" + Math.round(a.t) + of; });
+    const lg = el.querySelector(".alogo"), hm = el.querySelector(".home"); lg.hidden = true; el.classList.remove("logo"); hm.classList.remove("pic"); hm.style.backgroundImage = "";
+    await Promise.all([a.pin && pic("", (u) => { i.innerHTML = ""; i.style.backgroundImage = u; }), a.logo && pic("&of=place", (u) => { lg.style.backgroundImage = u; lg.hidden = false; el.classList.add("logo"); }),
+      a.hlogo && pic("&of=home", (u) => { hm.style.backgroundImage = u; hm.classList.add("pic"); })]);
     el.querySelector("b").textContent = a.say; el.querySelector("small").textContent = (m && m.eta ? m.eta + " · " : "") + ago(a.t); el.querySelector(".osm").textContent = m ? "© OpenStreetMap" : "";
     put(m); S.words = draw(m); S.last = { map: !!m }; S.n++; S.why = "";
     if (P.shown() === "arrive") { clearTimeout(tone); } else await Promise.resolve(W.FaridaUI && FaridaUI.show ? FaridaUI.show("arrive") : P.showScreen("arrive"));

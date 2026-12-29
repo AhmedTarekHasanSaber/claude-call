@@ -24,7 +24,7 @@ const WALK = [
   await page.route('https://farida.app/**', (route) => {
     const p = decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\//, '') || 'index.html', json = (v) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(v) });
     if (p === 'nas/farida/home.json') return json(WEATHER);
-    if (p === 'nas/farida/news.json') return json({ day: '2026-12-28', ready: true, items: [{ id: 'a1', t: 'خبر', s: 'تفاصيل الخبر الأول', say: 'الخبر الأول', img: '' }, { id: 'a2', t: 'خبر تاني', s: 'تفاصيل', say: 'الخبر التاني', img: '' }] });
+    if (p === 'nas/farida/news.json') return json({ day: new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10), ready: true, items: [{ id: 'a1', t: 'خبر', s: 'تفاصيل الخبر الأول', say: 'الخبر الأول', img: '' }, { id: 'a2', t: 'خبر تاني', s: 'تفاصيل', say: 'الخبر التاني', img: '' }] });
     if (p === 'nas/farida/stills.json') return json({ cams: [{ n: 'Cam1', l: 'البوابة' }, { n: 'Cam2', l: 'الجنينة' }], every: 2 });
     if (/\.jpg$/.test(p)) return route.fulfill({ status: 200, contentType: 'image/jpeg', body: PIC });
     if (p.startsWith('nas/')) return route.fulfill({ status: 404, body: '' });

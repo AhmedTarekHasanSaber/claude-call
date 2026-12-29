@@ -37,7 +37,7 @@
     good: ["برافو {عليكي|عليك|عليكم}!", "{شاطرة|شاطر|شاطرين} أوي!", "أيوه بقى، صح كده!", "يا سلام {عليكي|عليك|عليكم}!", "هييه، صح!", "الله {عليكي|عليك|عليكم}، هي دي!"],
     again: ["كمان مرة ولا نلعب لعبة تانية؟", "نلعبها تاني ولا {عايزة|عايز|عايزين} لعبة غيرها؟"],
     bye: ["ماشي {يا قمر|يا بطل|يا حلوين}! لعبنا حلو أوي النهارده!", "طيب {يا حبيبتي|يا حبيبي|يا حبايبي}! اتبسطت أوي وأنا بلعب {معاكي|معاك|معاكم}!"],
-    which: ["عندي ألعاب كتير! اختلافات بين صورتين، واستغماية، وفوازير، وصوت مين، وخمّن وشي، وحجرة ورقة مقص! {تحبي|تحب|تحبوا} نلعب إيه؟", "بعرف ألعب فوازير، واستغماية، واختلافات بين صورتين، ومين اللي اختفى! {تختاري|تختار|تختاروا} إيه؟"],
+    which: ["عندي ألعاب كتير! الجنية اللي بتقرا أفكار{ك|ك|كم}، واختلافات بين صورتين، واستغماية، وفوازير، وصوت مين، وخمّن وشي، وحجرة ورقة مقص! {تحبي|تحب|تحبوا} نلعب إيه؟", "بعرف ألعب فوازير، واستغماية، واختلافات بين صورتين، ومين اللي اختفى! {تختاري|تختار|تختاروا} إيه؟"],
     bored: ["{زهقانة|زهقان|زهقانين}؟ طب يلا نلعب! اختلافات بين صورتين، ولا استغماية، ولا فوازير؟", "لأ مفيش زهق وأنا هنا! {تحبي|تحب|تحبوا} فزورة، ولا استغماية، ولا اختلافات بين صورتين؟"],
     quiet: ["شكل{ك|ك|كم} {مشغولة|مشغول|مشغولين}! لما {تحبي تلعبي|تحب تلعب|تحبوا تلعبوا} تاني {ناديني|ناديني|نادوني}!"],
     spot: ["{بصي|بص|بصوا} في عينيا! في كل عين صورة، والاتنين شبه بعض إلا تلات حاجات! {قوليلي|قولي|قولولي} إيه اللي مختلف؟",
@@ -132,6 +132,7 @@
   function asksFor(t, w, near) { const id = asksFor0(t, w, near); return id === "hunt" && BOUGHT.test(t) ? "" : id; }
   function asksFor0(t, w, near) {
     if (W.FaridaRead && W.FaridaRead.wish(t, near)) return "read";   // (build 103, game-read.js: letters, words, numbers)
+    if (W.FaridaGenie && W.FaridaGenie.wish(t)) return "genie";   // (build 154, game-genie.js: «لعبة الجني», «خمّني أنا بفكر في مين»)
     if (W.FaridaSaga && W.FaridaSaga.wish(t)) return "saga";   // (build 111, game-saga.js: «احكيلي حدوتة», «كملي الحدوتة»)
     if (NOTNOW.test(t)) return ""; const c = CALLED.find((x) => x[1].test(t)); if (c && w.length <= 10) return c[0]; if (near && w.length <= 6) { const n = NAME.find((x) => x[1].test(t)); if (n) return n[0]; }
     const s = SURE.find((x) => x[1].test(t)); if (!s) return ""; const far = s[0] === "hide" && upto(t) > 0, rest = t.replace(s[1], " ").replace(new RegExp(WISH.source, "g"), " ").replace(new RegExp(WISH.source, "g"), " ").trim().split(" ").filter((x) => x && !PLAIN.test(x) && !(far && (/^(?:و?ت?عدي?|لحد|لغايه|لغايت|لحديت|حد)$/.test(x) || numb(x) > 0))); return rest.length <= (WISH.test(t) && s[0] !== "gone" ? 1 : 0) ? s[0] : "";
@@ -516,13 +517,13 @@
   const quit = () => { const l = say("bye"); end("enough"); return l; };
   function again() { const g = GAMES[G.id]; G.ask = false; g.fresh(); G.cue = null; const l = g.ask(false); draw(); return l; }
   function inGame(t) {
-    const g = GAMES[G.id], w = bare(t), by = W.FaridaRead && W.FaridaRead.wish(t) ? ["read"] : W.FaridaSaga && W.FaridaSaga.wish(t) ? ["saga"] : NAME.find((x) => x[1].test(t)), good = G.good, idle = G.idle, n = G.notes || 0; G.idle = 0; G.notes = 0; G.at = now(); G.g = sex();
+    const g = GAMES[G.id], w = bare(t), by = W.FaridaRead && W.FaridaRead.wish(t) ? ["read"] : W.FaridaSaga && W.FaridaSaga.wish(t) ? ["saga"] : W.FaridaGenie && W.FaridaGenie.wish(t) ? ["genie"] : NAME.find((x) => x[1].test(t)), good = G.good, idle = G.idle, n = G.notes || 0; G.idle = 0; G.notes = 0; G.at = now(); G.g = sex();
     /** talk of something else: a friend's answer and back to the game; the fourth in a row: nobody plays any more */
     const note = (asked) => { G.idle = idle; G.notes = n + 1; if (G.notes > 3) { end("talk of other things"); return null; } return back(asked); };
     if (g.first && !G.ask && !(G.cue && G.cue.q) && g.first(t)) { const a = g.answer(t); if (a) { G.good = now(); return a; } }   // (a feeling's name is an answer here, before it is a trouble)
     if (BYE.test(t) || (HURT.test(t) && !(g.calm && g.calm(t))) || (g.trouble && g.trouble(t))) { end("something else"); return null; }
     if (STOP.test(t) && !/ يا (?!(?:فريده|حبيبتي|قمر|روحي|عسل) )\S/.test(t) && !(G.id === "hide" && /^(?:hide|count|call)$/.test(G.q.st) && !G.q.quit)) return quit();
-    if (by && by[0] !== G.id && !(by[0] === "feel" && / حاسه ب/.test(t)) && (/^(?:read|saga)$/.test(by[0]) || WISH.test(t)) && GAMES[by[0]].can()) return start(by[0]); G.good = now();
+    if (by && by[0] !== G.id && !(by[0] === "feel" && / حاسه ب/.test(t)) && (/^(?:read|saga|genie)$/.test(by[0]) || WISH.test(t)) && GAMES[by[0]].can()) return start(by[0]); G.good = now();
     if (OTHER.test(t) || (G.ask && w.length <= 4 && / (?:تانيه|غيرها|جديده) /.test(t) && !/ (?:صوره|فزوره|مره|واحده) /.test(t))) return start(next()) || quit();
     if (G.ask) {
       if (yesTo(t) || (by && by[0] === G.id)) return again();
@@ -605,7 +606,7 @@
   }
 
   /** which game a few words name, whoever wrote them (Google's own `play`: voice-tablet.js gameOf): «لعبة الحروف», «الاختلافات» */
-  const named1 = (s) => { const t = flat(s), n = (x) => { const w = x.trim().split(" ").length; return w > 12 ? "" : asksFor(x, x.trim().split(" "), true); }; const m = NAME.find((x) => x[1].test(t)); if (m) return m[0]; if (W.FaridaRead && (W.FaridaRead.wish(s, true) || W.FaridaRead.wish("نلعب " + s, true))) return "read"; return n(t) || n(" نلعب" + t) || (/ (?:نرسم|رسم|الرسم) /.test(t) ? "draw" : ""); };
+  const named1 = (s) => { const t = flat(s), n = (x) => { const w = x.trim().split(" ").length; return w > 12 ? "" : asksFor(x, x.trim().split(" "), true); }; const m = NAME.find((x) => x[1].test(t)); if (m) return m[0]; if (W.FaridaRead && (W.FaridaRead.wish(s, true) || W.FaridaRead.wish("نلعب " + s, true))) return "read"; if (W.FaridaGenie && (W.FaridaGenie.wish(s) || W.FaridaGenie.wish("نلعب " + s))) return "genie"; return n(t) || n(" نلعب" + t) || (/ (?:نرسم|رسم|الرسم) /.test(t) ? "draw" : ""); };
   const X = W.FaridaGames = { S, LINES, named1, GAMES, ORDER, RIDDLES, PLACES, asksFor: (t) => asksFor(flat(t), flat(t).trim().split(" ")), echo, fits, own: (t, whole, toHer, near) => (G && GAMES[G.id].own ? GAMES[G.id].own(t, whole, toHer, near) : own1(t, whole, toHer)), upto: (t) => upto(flat(t)), hear, start, next, end, tap, tick, draw, flat, named, talk: null, now: null,
     /** what a game in a file of its own needs of this one (game-read.js). out: these words end the game or leave it; yes: «كمان» */
     kit: { asks: (t) => asksFor(t, t.trim().split(" "), false), common, own, join, then, say, tell, yesTo, right, wrong, shuffle, int, rnd, sex, said: () => said, fire: () => { fired++; }, out: (t) => BYE.test(t) || HURT.test(t) || OTHER.test(t) || (STOP.test(t) && !/ يا (?!(?:فريده|حبيبتي|قمر|روحي|عسل) )\S/.test(t)), yes: (t) => { const a = asksFor(t, t.trim().split(" "), true); return (MORE.test(t) || YES.test(t)) && !NO.test(t) && !OTHER.test(t) && (!a || a === "read"); } },

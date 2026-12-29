@@ -167,7 +167,7 @@ def view(lat, lon, w=1280, h=800, size=FAR):
     return _draw(*at(lat, lon), w, h, size)
 
 UP, DOWN, SIDE, NEAREST, FARTHEST = .30, .66, .12, 880, 11   # the pin's room above, the card's below, the sides; dots a tile (of zoom 14) at the closest and at the widest: 60 km or so on the picture
-COLOR = {"him": "#5aa9ff", "her": "#b48cff"}   # as in his «أماكني»
+COLOR = {"him": "#5aa9ff", "her": "#b48cff", "k1": "#ff8fd0", "k2": "#4fd6d2", "k3": "#ffd166", "k4": "#c7d2e8"}   # as in his «أماكني»
 def both(a, home, w=1280, h=800, now=None):
     """Dec 29 («يظهر دايمًا location البيت فين بالنسبة للمكان بتاعه … بحيث الأولاد يبقوا عارفين بُعدي عن البيت»): the place and the home on one picture, as big as the two let it, with where each is on it, whose it is, and how far it is by car; home = (lat, lon) or None"""
     p = at(a["lat"], a["lon"]); q = at(*home) if home else p; km = away((a["lat"], a["lon"]), home) if home else 0; o = {"color": COLOR.get(a.get("who"), COLOR["him"])}
