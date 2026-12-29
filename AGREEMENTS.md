@@ -52,7 +52,7 @@ Rules for whoever changes this project (a person or Claude):
   17:44 and no thread owned it; his rule «never live_tv as a test»): the house tool refuses `live_tv` («ممنوع: البث على
   التلفزيون مش للتجربة…»); he opens it from his app or the TV. Test: `LiveTvNeverFromClaude`.
 - **The cameras' order on a board like the TV's screen** (Dec 28, again Dec 29 «مربعات … سامبل صوره في كل مربع»): «الكاميرات» →
-  «ترتيب الكاميرات على الشاشة»: the TV's columns (1 / 2 / 3), a still in each box (`cam_stills`, home Wi-Fi / Tailscale
+  «ترتيب الكاميرات وأساميها» (the board above the list, one page; he said Dec 29): the TV's columns (1 / 2 / 3), a still in each box (`cam_stills`, home Wi-Fi / Tailscale
   only), empty «كاميرا جديدة» boxes fill the last row; long press + drag = `camorder` (TV, tablet, clips). Test: `camboard_ui.js`.
 - **«متزعجنيش» = the TV's MUTE key BEFORE the picture** (Dec 29: «استعمل زرار mute … اسرع من انك تخفض الصوت … هياخر عرض
   الفيديو»): an event's live view or clip under it presses mute first (`_dnd_mute_first`, `tv.sh mute on|off`, read
