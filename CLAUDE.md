@@ -201,6 +201,12 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   7. NOTHING he didn't ask for is added to an app (his example: a button to stop sharing the GPS); an idea of ours is asked first, never shipped on its own.
   8. A tap on the version number checks for an update AT ONCE in EVERY app (he said Dec 29 «سيبها زي تطبيق هبة …», then «ال برامج كلها لو ضغطت علي رقم النسخه يدور علي اخر اصدار»): «دي آخر نسخة ✓», or the newer one is downloaded and installed then and there (Heba's `Updater.res` / `upNow`).
   9. Every app that shows Farida's FACE has the same buttons as the tablet in the same places (he said Dec 29 «يبقي فيها نفس الزراير اللي موجوده ففريده تابلت فوق شمال و تحت شمال»): top left the mic button (`Ears.muted`), bottom left the two rings (her minutes and the internet), working the same way.
+  10. NIGHTLY GROWTH, 23:00-06:00 Cairo, every night, across ALL the apps (he said Dec 29, settling rule 7 against the Dec 23 nightly rule), each app inside its own role:
+     - «فريدة موبايل» is THE main app with every power: it may grow freely, new features included.
+     - «فريدة تابلت» and «فريدة عربية» may grow almost like the phone, but within the same functions they have.
+     - «فريدة TV»: its functions are known; making those same functions better is good, nothing new.
+     - Heba's, Layan's and Malika's (Koky's) apps have no full control: only polish what they already do; never add controls or features to them without him.
+     Rule 7 still holds in the daytime and in the three people's apps: nothing unasked outside this nightly growth.
   The car box's and Farida TV's labels are «فريدة» too (he said Dec 29; the car's lock stays two taps, his OK).
 - Heba's «فريدة» app (`board-phone`, Dec 28): updates itself in the background with no tap (hourly + when she leaves it, never on her screen); every new build keeps that (AGREEMENTS «HER APP UPDATES ITSELF»).
   NO OPTION OF MY OWN IN IT (he said Dec 29 «ما تضيفش option من دماغك غير لمّا أقول لك عليه»): no line, switch, button or card on her app's screen unless he asked for it; a one-time question he asked for is the most (build 12 took away the map line, build 13 the notice's «وقّفي الخريطة» button).
