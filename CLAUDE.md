@@ -205,6 +205,10 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
      - «فريدة موبايل» is THE main app with every power: it may grow freely, new features included.
      - «فريدة تابلت» and «فريدة عربية» may grow almost like the phone, but within the same functions they have.
      - «فريدة TV»: its functions are known; making those same functions better is good, nothing new.
+       Its functions (he said Dec 29): it opens on the cameras; on stand-by the screensaver of the house's photos and whatever is
+       sent to it (the arrival, the stars board …); always a background service so his orders reach the TV and control it.
+       It has NO face and NO eyes and does not talk to people («ما تحطلهاش عيون والكلام ده، هي مش دي الوظيفة بتاعتها»):
+       rule 9 does not apply to it.
      - Heba's, Layan's and Malika's (Koky's) apps have no full control: only polish what they already do; never add controls or features to them without him.
      Rule 7 still holds in the daytime and in the three people's apps: nothing unasked outside this nightly growth.
   The car box's and Farida TV's labels are «فريدة» too (he said Dec 29; the car's lock stays two taps, his OK).
