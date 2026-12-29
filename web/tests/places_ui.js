@@ -39,6 +39,7 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
         if (lc.set && lc.set.id) { const x = pl.find((y) => y.id === lc.set.id); if (x) { x.her = x.her || { arrive: { on: false, text: '', auto: 'ماما وصلت' }, leave: { on: false, text: '', auto: 'ماما مشيت' } };
           for (const k of ['arrive', 'leave']) { if (('her_' + k + '_on') in lc.set) x.her[k].on = lc.set['her_' + k + '_on']; if (('her_' + k + '_text') in lc.set) x.her[k].text = lc.set['her_' + k + '_text']; } } }
         m = { id: last.id, kind: 'devices', farida_places: pl, ...(window_her ? { farida_her: herSt } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
+      if (lc.op === 'farida_place_test') { places.push(lc); m = { id: last.id, kind: 'devices', result: '✓ ظهر على التلفزيون: «بابا وصل الشغل»' }; }
       if (lc.op === 'farida_people') m = { id: last.id, kind: 'devices', farida_people: people };
       if (lc.op === 'farida_learn') { if (lc.name) people.push({ id: 'p9', name: lc.name, role: lc.role, pics: 0, notes: 0, who: lc.who, how: lc.how });
         m = { id: last.id, kind: 'devices', result: '✓ فريدة مستنية ' + (lc.name || 'ليان تجربة') + ' يقف قدامها (٣ دقايق)', farida_people: people }; }
@@ -123,6 +124,13 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   if (await p.$('.fplrow[data-id=home] .chip[data-a=del]')) errs.push('home can be deleted');
   p.once('dialog', (d) => d.accept('بيت العيلة')); await p.click('.fplrow[data-id=home] .chip[data-a=name]'); await p.waitForTimeout(1500);
   if (!lp().set || lp().set.name !== 'بيت العيلة' || lp().set.id !== 'home') errs.push('home rename: ' + JSON.stringify(lp()));
+  // Dec 29: «جرّب» sends the house's test of the same news, and a second try within 30 s waits
+  await p.click('.fplrow[data-id=home] .fplme [data-test=arrive]'); await p.waitForTimeout(1800);
+  const t1 = places.filter((x) => x.op === 'farida_place_test');
+  if (t1.length !== 1 || t1[0].place !== 'home' || t1[0].kind !== 'arrive' || t1[0].who !== 'him') errs.push('test try: ' + JSON.stringify(t1));
+  if (!/ظهر على التلفزيون/.test(await p.$eval('#fplst', (e) => e.textContent))) errs.push('test answer not shown');
+  await p.click('.fplrow[data-id=home] .fplherlegs [data-test=leave]'); await p.waitForTimeout(800);
+  if (places.filter((x) => x.op === 'farida_place_test').length !== 1) errs.push('a second try within 30 s was sent');
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places-her.png'), fullPage: true });
   console.log(errs.join('\n') || 'no errors'); await b.close();
 })();

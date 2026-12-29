@@ -4008,6 +4008,18 @@
       // … automatic … أو custom»): per place two switches, each with its own words (empty = hers), and its own link. An older house
       // (no arrive / leave) shows its one switch as both.
       const side = (x, k) => x[k] && typeof x[k] === "object" ? x[k] : { on: !!x.on, text: "", auto: (k === "arrive" ? x.in : x.out) || "" };
+      // Dec 29 (his fake GPS from home could not show it: the house trusts its own Wi-Fi): «جرّب» shows the same news on the TV and
+      // the tablet without moving; the house's answer said as it is; one try each 30 s (the house's limit)
+      const tests = (x, who) => x.have ? `<div class="chips fpltest"><small>${esc(tr("جرّب"))}</small>${[["near", "داخل عليه"], ["arrive", "وصل"], ["leave", "مشي"]]
+        .map(([k, t]) => `<button class="chip" data-test="${k}" data-who="${who}">${esc(tr(t))}</button>`).join("")}</div>` : "";
+      let testAt = 0;
+      const tryIt = async (x, b) => { const left = 30 - Math.round((Date.now() - testAt) / 1000);
+        if (left > 0) { toast(tr("استنى") + " " + left + " " + tr("ثانية")); return; }
+        testAt = Date.now(); b.disabled = true; st(tr("ببعت التجربة للبيت…"));
+        try { const r = await FaridaTab.lan({ op: "farida_place_test", place: x.id, kind: b.dataset.test, who: b.dataset.who }, tr("الـ NAS مارَدّش: التجربة من واي فاي البيت أو Tailscale بس"));
+          const t = r.result || tr("البيت ماردّش"); st(t, /^✓/.test(t) ? "ok" : "warn"); toast(t);
+        } catch (e) { st(String(e.message || e), "warn"); toast(String(e.message || e)); }
+        b.disabled = false; };
       const leg = (x, k, title, pre) => { const o = side(x, k); pre = pre || ""; const dis = !x.have;
         return `<div class="fplleg"><button class="sw ${o.on ? "on" : ""}" data-a="${pre + k}"${dis ? " disabled" : ""} aria-label="${esc(tr(title))}"></button><b>${esc(tr(title))}</b>
           <div class="fbin"><input data-t="${pre + k}" maxlength="120" dir="auto" value="${esc(o.text || "")}" placeholder="${esc(o.auto ? tr("أوتوماتيك:") + " " + o.auto : tr("أوتوماتيك"))}"></div></div>`; };
@@ -4045,14 +4057,15 @@
           <div class="ri"><b${x.own ? "" : " data-noi18n"} dir="auto">${esc(x.name || "")}</b>
           <small class="wrap ${x.have ? "" : "warn"}">${esc(tr(x.have ? "مكانه محفوظ في البيت" : "لسه مالوش مكان: حط لينكه تحت"))}</small>
           <div class="chips"><button class="chip" data-a="name">${esc(tr("غيّر اسمه"))}</button>${x.own ? "" : `<button class="chip" data-a="del">${esc(tr("امسحه"))}</button>`}</div></div></div>
-          <div class="fplwho fplme"><small class="fqh">${face("me")}${esc(tr("موبايلي"))}</small>${leg(x, "arrive", "أبلّغ لما أوصل")}${leg(x, "leave", "أبلّغ لما أمشي")}</div>
-          ${her ? `<div class="fplwho fplherlegs"><small class="fqh">${face("her")}${esc(tr("موبايل هبة"))}</small>${leg(Object.assign({ have: x.have }, x.her || {}), "arrive", "أبلّغ لما توصل", "her_")}${leg(Object.assign({ have: x.have }, x.her || {}), "leave", "أبلّغ لما تمشي", "her_")}</div>` : ""}
+          <div class="fplwho fplme"><small class="fqh">${face("me")}${esc(tr("موبايلي"))}</small>${leg(x, "arrive", "أبلّغ لما أوصل")}${leg(x, "leave", "أبلّغ لما أمشي")}${tests(x, "him")}</div>
+          ${her ? `<div class="fplwho fplherlegs"><small class="fqh">${face("her")}${esc(tr("موبايل هبة"))}</small>${leg(Object.assign({ have: x.have }, x.her || {}), "arrive", "أبلّغ لما توصل", "her_")}${leg(Object.assign({ have: x.have }, x.her || {}), "leave", "أبلّغ لما تمشي", "her_")}${tests(x, "her")}</div>` : ""}
           <div class="fpllink"><div class="fbin"><input data-t="link" maxlength="300" dir="ltr" placeholder="${esc(tr(x.have ? "لينك جديد من خرايط جوجل" : "لينك المكان من خرايط جوجل"))}"></div>
           <div class="chips"><button class="chip" data-a="link">${esc(tr("احفظ اللينك"))}</button><button class="chip" data-a="here">${P.pin} ${esc(tr("أنا هنا دلوقتي"))}</button></div></div></div>`).join("")
           : `<small class="wrap">${esc(tr("مفيش أماكن لسه"))}</small>`;
         wireFaces(box);
         box.querySelectorAll(".fplrow").forEach((r) => { const x = list.find((y) => y.id === r.dataset.id); if (!x) return;
           r.querySelectorAll("[data-a]").forEach((b) => { b.onclick = () => act(x, b.dataset.a, b, r); });
+          r.querySelectorAll("[data-test]").forEach((b) => { b.onclick = () => tryIt(x, b); });
           r.querySelectorAll("input[data-t=arrive],input[data-t=leave],input[data-t=her_arrive],input[data-t=her_leave]").forEach((t) => { t.onchange = () => {
             const k = t.dataset.t, hk = k.replace(/^her_/, ""), v = t.value.trim().slice(0, 120); if (v === (side(k === hk ? x : (x.her || {}), hk).text || "")) return;
             send({ set: { id: x.id, [k + "_text"]: v } }); }; }); });
