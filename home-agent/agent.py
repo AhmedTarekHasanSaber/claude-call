@@ -1826,12 +1826,15 @@ def _play_one(name, bpkg, wait=12, last=lambda: False):
     if same:
         alt = _tv_next_player(pk)
         if alt: cam_log(f"{pk} holds what he was watching: the clip plays in {alt}"); pk, same = alt, False
+    _dnd_mute_first(bool(TVQ.get("auto")))   # Dec 29: the clips too, the mute key before the clip (not the volume walk after)
     tv("clipwith", pk, url); cam_log(f"face clip on TV: {name} ({pk})")
     # the clip's volume from its own loudness, set while the player comes up (not before: it held the picture back)
     lv = {}
     def _lv():
         _tv_vol0()   # his volume noted first (a TV we woke says it only once on)
-        if TVQ.get("auto") and dnd_now(): lv["v"], lv["lufs"] = 0, None; _loud_why[0] = "do not disturb (sound off)"; return 0
+        if TVQ.get("auto") and dnd_now():
+            if TV_ORIGIN.get("muted") is not None: return None   # muted by its key already: no volume walk
+            lv["v"], lv["lufs"] = 0, None; _loud_why[0] = "do not disturb (sound off)"; return 0
         lv["v"], lv["lufs"] = clip_volume(os.path.join(CLIPS, name)); return lv["v"]
     _vol_after(_lv, lambda v: f"clip sound {round(lv['lufs'], 1)} LUFS -> TV volume {v}" if lv.get("lufs") is not None else f"clip sound: {_loud_why[0]} -> TV volume {v} (his 20)")
     TV_ORIGIN.pop("vol_back", None)
@@ -3390,15 +3393,16 @@ def _tv_vol0():
     if TV_ORIGIN and not TV_ORIGIN.get("vol0"):
         m = re.search(r"(\d+)", tv("vol")); TV_ORIGIN["vol0"] = m.group(1) if m else ""; _tvo_save()
 
-def _dnd_mute_first():
+def _dnd_mute_first(auto=None):
     """«متزعجنيش» holds the sound and an event opens the cameras: the TV is silenced BEFORE the picture (Dec 29 he heard
     the cameras at 06:46 with it on: the volume was set after the picture, and the first seconds played aloud)."""
-    if not (EVLIVE.get("on") and dnd_now()): return
+    if not ((EVLIVE.get("on") if auto is None else auto) and dnd_now()): return
     try:   # the mute key: at once (he said Dec 29: bringing a high volume down takes time and holds the video back)
         r = tv("mute", "on") if TV_ORIGIN else ""   # (the mute is lifted with the rest of what we took: none taken, the volume way)
         if "muted" in r and "not muted" not in r:
             if TV_ORIGIN.get("muted") is None: TV_ORIGIN["muted"] = "already" not in r; _tvo_save()
-            cam_log("live view sound: TV muted before the picture (do not disturb)"); return
+            cam_log("TV sound: muted before the picture (do not disturb)"); return
+        if r: cam_log(f"TV sound: the mute key didn't do it ({r.strip()[-60:]}), the volume instead")
         _tv_vol0()
         with _tv_vol_lock: tv("vol", "0")
     except Exception as e: diag(f"do not disturb: couldn't silence the TV first: {e}")

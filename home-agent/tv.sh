@@ -153,8 +153,12 @@ case "$cmd" in
     # mute on / off (Dec 29 he said: the mute key is faster than bringing a high volume down, which held the video back);
     # the key is a toggle, so the TV's own state is read first; plain «mute» = the key as before
     muted() { a shell dumpsys audio 2>/dev/null | tr -d '\r' | grep -A3 -m1 -- '- STREAM_MUSIC:' | grep -q 'Muted: true'; }
+    readable() { a shell dumpsys audio 2>/dev/null | tr -d '\r' | grep -A3 -m1 -- '- STREAM_MUSIC:' | grep -q 'Muted:'; }
     case "$1" in
-      on) if muted; then echo "muted already"; else key KEYCODE_VOLUME_MUTE; sleep 1; muted && echo "muted" || echo "mute key sent, not muted"; fi ;;
+      on|off) readable || { echo "can't read mute"; exit 0; } ;;   # a toggle we can't read is never pressed
+    esac
+    case "$1" in
+      on) if muted; then echo "muted already"; else key KEYCODE_VOLUME_MUTE; sleep 1; muted && echo "muted" || { key KEYCODE_VOLUME_MUTE; echo "mute key didn't take, pressed back"; }; fi ;;
       off) if muted; then key KEYCODE_VOLUME_MUTE; sleep 1; muted && echo "still muted" || echo "unmuted"; else echo "not muted"; fi ;;
       *) key KEYCODE_VOLUME_MUTE ;;
     esac ;;
