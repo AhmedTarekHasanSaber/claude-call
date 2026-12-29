@@ -48,7 +48,7 @@ dependencies { implementation files('../../android/app/libs/tsn.aar') }
 def palOut = layout.buildDirectory.dir('generated/pal-assets')
 tasks.register('copyPal', Copy) {
     from(file('../../farida/pal')) { include 'pal.js', 'pal.css' }
-    from(file('../../farida/app/src/main/assets')) { include 'face.js' }
+    from(file('../../farida/app/src/main/assets')) { include 'face.js', 'rings.js', 'car-controls.js' }
     from(file('../../web/app')) { include 'live.js' }
     into(palOut.map { it.dir('pal') })
 }

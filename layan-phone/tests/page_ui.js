@@ -9,7 +9,7 @@ const path = require('path'), fs = require('fs');
   p.on('pageerror', (e) => errs.push(e.message));
   // the app serves its page under https://farida.app/ from its assets; pal/ is copied in at build time from farida/pal, face.js and the calls' live.js
   const ROOT = path.join(__dirname, '..', '..'), A = path.join(__dirname, '../app/src/main/assets');
-  const PAL = { 'pal/pal.js': 'farida/pal/pal.js', 'pal/pal.css': 'farida/pal/pal.css', 'pal/face.js': 'farida/app/src/main/assets/face.js', 'pal/live.js': 'web/app/live.js' };
+  const PAL = { 'pal/pal.js': 'farida/pal/pal.js', 'pal/pal.css': 'farida/pal/pal.css', 'pal/face.js': 'farida/app/src/main/assets/face.js', 'pal/rings.js': 'farida/app/src/main/assets/rings.js', 'pal/car-controls.js': 'farida/app/src/main/assets/car-controls.js', 'pal/live.js': 'web/app/live.js' };
   await p.route('https://farida.app/**', (r) => {
     const u = new URL(r.request().url()).pathname.slice(1) || 'index.html', f = PAL[u] ? path.join(ROOT, PAL[u]) : path.join(A, u);
     if (u.includes('..') || !fs.existsSync(f)) return r.fulfill({ status: 404, body: '{}' });
@@ -31,6 +31,7 @@ const path = require('path'), fs = require('fs');
       upNow: () => { S.ups = (S.ups || 0) + 1; setTimeout(() => onUp(S.upRes || 'same'), 30); },
       map: () => (S.maps.length ? (S.maps[S.maps.length - 1] ? 'yes' : 'no') : ''), mapSet: (y) => { S.maps.push(y); },
       agree: () => { S.agreed++; S.place = 'on'; },
+      net: () => '3145728', quit: () => { S.quits = (S.quits || 0) + 1; },
       awake: (on) => { (S.awake = S.awake || []).push(on); },
       req(id, method, path, body) {
         const o = body ? JSON.parse(body) : {}; S.reqs.push(method + ' ' + path); let code = 200, r;

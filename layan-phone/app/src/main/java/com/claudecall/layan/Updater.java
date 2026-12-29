@@ -63,7 +63,8 @@ final class Updater {
                 }
                 JSONObject j = new JSONObject(src == null ? hrText : new String(get(src, 64 * 1024), "UTF-8"));
                 int v = j.optInt("versionCode", 0), mine = (int) (Build.VERSION.SDK_INT >= 28 ? c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode() : c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode);
-                if ((shown && !evenShown) || talking) return;   // on the screen: asked again when she leaves it (upAt not written)
+                if (talking) { res = "busy"; return; }   // (never under her talk; a tap on the number hears «busy»)
+                if (shown && !evenShown) return;   // on the screen: asked again when she leaves it (upAt not written)
                 Nas.prefs(c).edit().putLong("upAt", now).apply();
                 if (v <= mine) { res = "same"; return; }
                 if (!evenShown && v == Nas.prefs(c).getInt("stuck", 0)) { Nas.prefs(c).edit().putBoolean("needTap", true).apply(); return; }

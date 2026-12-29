@@ -103,7 +103,7 @@
 </div></div>
 <div class="toast" id="toast"></div>
 <script src="vendor/qrcode.js"></script>
-<script src="pal/face.js"></script><script src="pal/live.js"></script><script src="pal/pal.js"></script>
+<script src="pal/face.js"></script><script src="pal/rings.js"></script><script src="pal/car-controls.js"></script><script src="pal/live.js"></script><script src="pal/pal.js"></script>
 <script>
 (function () {
   "use strict";
@@ -164,7 +164,7 @@
     if (palUp || !window.Pal) return; palUp = true;
     $("face").hidden = false; $("pal").hidden = false; document.body.classList.add("face");
     try {
-      Pal.start({ root: $("pal"), awake: (on) => { if (N && N.awake) N.awake(!!on); }, nas: (method, path, body) => nas(method, path, body ? JSON.parse(body) : null).then((r) => ({ code: r.code, text: r.text || "" })) });
+      Pal.start({ root: $("pal"), awake: (on) => { if (N && N.awake) N.awake(!!on); }, net: () => +(N && N.net ? N.net() : 0) || 0, quit: () => { if (N && N.quit) N.quit(); }, nas: (method, path, body) => nas(method, path, body ? JSON.parse(body) : null).then((r) => ({ code: r.code, text: r.text || "" })) });
     } catch (e) { palUp = false; }
   }
   function palOff() { if (palUp && window.Pal) { try { Pal.stop(); } catch (e) { } } palUp = false; $("face").hidden = true; $("pal").hidden = true; document.body.classList.remove("face"); }

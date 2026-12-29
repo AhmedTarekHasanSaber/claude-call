@@ -68,7 +68,8 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient() {
             /** the mic alone, to its own page alone, after Android's RECORD_AUDIO from her hand; anything else refused */
             @Override public void onPermissionRequest(PermissionRequest r) {
-                boolean mine = r.getOrigin() != null && ORIGIN.startsWith(r.getOrigin().toString().replaceAll("/?$", "/"));
+                String o = String.valueOf(r.getOrigin()); if (!o.endsWith("/")) o += "/";   // (not replaceAll("/?$", "/"): on «…app/» that gives «…app//», and the mic was always refused)
+                boolean mine = ORIGIN.equals(o);
                 boolean onlyMic = r.getResources().length == 1 && PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r.getResources()[0]);
                 if (!mine || !onlyMic) { r.deny(); return; }
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) { r.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE }); return; }
@@ -143,6 +144,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String ts() { new Thread(Ts::state).start(); return Ts.last; }
         /** a stars-board code was typed: the house let THIS key in as a board phone, so it is thrown away; a new one for her place */
         @JavascriptInterface public void newKey() { Nas.prefs(MainActivity.this).edit().remove("key").apply(); }
+        /** his rule 9 (the tablet's bottom-left rings): what this app used of the internet today, bytes (its uid's counter, a baseline per local day) */
+        @JavascriptInterface public String net() {
+            try {
+                int uid = android.os.Process.myUid();
+                long rx = android.net.TrafficStats.getUidRxBytes(uid), tx = android.net.TrafficStats.getUidTxBytes(uid);
+                return rx < 0 || tx < 0 ? "0" : String.valueOf(today(rx + tx));
+            } catch (Throwable t) { return "0"; }
+        }
+        /** the off button's second tap (his rule 9, as on the tablet): the app closes */
+        @JavascriptInterface public void quit() { ui.post(() -> finishAndRemoveTask()); }
         /** while Farida talks with her: the screen stays on, and no update goes in under the talk */
         @JavascriptInterface public void awake(final boolean on) {
             Updater.talking = on;
@@ -153,6 +164,18 @@ public class MainActivity extends Activity {
     }
 
     private static final int ASK_LOC = 41, ASK_BG = 42, ASK_MIC = 43;
+
+    /** a since-boot counter → today's part (a baseline per local day; a restart mid-day keeps what was counted), as the tablet's Diag.today */
+    synchronized long today(long cur) {
+        android.content.SharedPreferences p = Nas.prefs(this);
+        String day = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date());
+        long base = p.getLong("net_base", -1), last = p.getLong("net_last", -1), acc = p.getLong("net_acc", 0);
+        boolean newDay = !day.equals(p.getString("net_day", ""));
+        if (newDay || base < 0) { base = cur; last = cur; acc = 0; }
+        else if (cur < last) { acc += Math.max(0, last - base); base = 0; }
+        if (cur != last || newDay) p.edit().putString("net_day", day).putLong("net_base", base).putLong("net_last", cur).putLong("net_acc", acc).apply();
+        return acc + Math.max(0, cur - base);
+    }
 
     static WebResourceResponse none() {
         Map<String, String> h = new HashMap<>(); h.put("Cache-Control", "no-store");
