@@ -145,8 +145,8 @@ public class PlaceWatch {
         String id = "c-dev-" + Long.toString(System.currentTimeMillis(), 36) + "pw";
         long t = System.currentTimeMillis(); String text = cmd.toString();
         JSONObject o = new JSONObject().put("id", id).put("kind", "devices").put("command", text).put("ts", t).put("sig", Lan.sign(secret, id, t, text));
-        String code = Lan.fetch1(base + "/cc/in/cmd", o.toString(), 8000)[0];
-        if (!"200".equals(code)) lastErr = "house answered " + code + (base.equals(lan) ? " (Wi-Fi)" : " (Tailscale)");
+        String[] r = Lan.fetch1(base + "/cc/in/cmd", o.toString(), 8000); String code = r[0];
+        if (!"200".equals(code)) lastErr = "house answered " + code + (base.equals(lan) ? " (Wi-Fi)" : " (Tailscale)") + (r.length > 2 ? " " + r[2].substring(0, Math.min(120, r[2].length())) : "");
         return "200".equals(code);
     }
 }

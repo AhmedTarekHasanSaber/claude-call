@@ -64,7 +64,7 @@ public class Lan {
             if (in != null) { byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) b.write(buf, 0, n); in.close(); }
             return new String[]{String.valueOf(code), b.toString("UTF-8")};
         } catch (Exception e) {
-            return new String[]{"0", ""};
+            return new String[]{"0", "", e.getClass().getSimpleName() + (e.getMessage() != null ? ": " + e.getMessage().replaceAll("[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+", "<ip>") : "")};   // (Dec 29: why, for PlaceWatch's line; no address)
         } finally { if (h != null) h.disconnect(); }
     }
 
