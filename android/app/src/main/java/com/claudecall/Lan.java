@@ -64,7 +64,32 @@ public class Lan {
             if (in != null) { byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) b.write(buf, 0, n); in.close(); }
             return new String[]{String.valueOf(code), b.toString("UTF-8")};
         } catch (Exception e) {
-            return new String[]{"0", "", e.getClass().getSimpleName() + (e.getMessage() != null ? ": " + e.getMessage().replaceAll("[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+", "<ip>") : "")};   // (Dec 29: why, for PlaceWatch's line; no address)
+            return new String[]{"0", "", e.getClass().getSimpleName() + (e.getMessage() != null ? ": " + e.getMessage().replaceAll("[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+", "<ip>").replaceAll("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+", "<host>") : "")};   // (Dec 29: why, for PlaceWatch's line; no address)
+        } finally { if (h != null) h.disconnect(); }
+    }
+
+    /** Dec 29 (his phone's place in the background: «house answered 0 (Wi-Fi)» for hours while the page itself reached the house):
+     *  the same request opened on the Wi-Fi network itself, whatever the process is bound to (a VPN, the mobile data). */
+    static String[] fetchOnWifi(android.content.Context c, String url, String body, int timeoutMs) {
+        if (c == null || !allowed(url)) return new String[]{"0", "", "no context"};
+        HttpURLConnection h = null;
+        try {
+            android.net.ConnectivityManager cm = c.getSystemService(android.net.ConnectivityManager.class);
+            android.net.Network net = null;
+            for (android.net.Network n : cm.getAllNetworks()) { android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+                if (nc != null && nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) { net = n; break; } }
+            if (net == null) return new String[]{"0", "", "no Wi-Fi network"};
+            h = (HttpURLConnection) net.openConnection(new URL(url));
+            h.setConnectTimeout(timeoutMs); h.setReadTimeout(timeoutMs);
+            if (body != null && !body.isEmpty()) { h.setRequestMethod("POST"); h.setDoOutput(true); h.setRequestProperty("Content-Type", "application/json");
+                try (OutputStream os = h.getOutputStream()) { os.write(body.getBytes(StandardCharsets.UTF_8)); } }
+            int code = h.getResponseCode();
+            InputStream in = code < 400 ? h.getInputStream() : h.getErrorStream();
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            if (in != null) { byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) b.write(buf, 0, n); in.close(); }
+            return new String[]{String.valueOf(code), b.toString("UTF-8")};
+        } catch (Exception e) {
+            return new String[]{"0", "", e.getClass().getSimpleName() + (e.getMessage() != null ? ": " + e.getMessage().replaceAll("[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+", "<ip>").replaceAll("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+", "<host>") : "")};
         } finally { if (h != null) h.disconnect(); }
     }
 
