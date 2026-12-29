@@ -4124,6 +4124,7 @@
       const pin = (p, pics) => { const u = pics[PIC[p.who]]; return `<i class="pmpin${stale(p.t) ? " old" : ""}" data-who="${p.who}" style="--who:${COL[p.who] || COL.him}">${u ? `<img alt="" src="${esc(u)}">` : `<b>${esc(tr(NAME[p.who] || "").slice(0, 1))}</b>`}</i>`; };
       const people = (wr) => (wr.people || []).filter((p) => p && COL[p.who]);
       const html = (wr, pics, none) => `<div class="pmap">${wr.map ? "<canvas></canvas>" : `<div class="pmnone">${esc(tr(none || "خريطة البيت لسه مش جاهزة"))}</div>`}
+          ${(wr.places || []).filter((x) => x && x.id !== "home" && Array.isArray(x.at) && pics["pl:" + x.id]).map((x) => `<i class="pmplace" data-pid="${esc(x.id)}"><img alt="" src="${esc(pics["pl:" + x.id])}"></i>`).join("")}
           ${wr.home ? `<i class="pmhome${pics["pl:home"] ? " has" : ""}">${pics["pl:home"] ? `<img alt="" src="${esc(pics["pl:home"])}">` : P.home}</i>` : ""}${people(wr).filter((p) => !WHY[p.why] && (p.at || (p.home && wr.home))).map((p) => pin(p, pics)).join("")}
           <button class="pmrf" aria-label="${esc(tr("حدّث"))}">${I.repeat}</button><small class="pmosm" dir="ltr">© OpenStreetMap</small></div>
         <div class="pmwho">${people(wr).map((p) => `<div class="pmrow" style="--who:${COL[p.who]}"><button class="pmface" data-face="${PIC[p.who]}" aria-label="${esc(tr("غيّر الصورة"))}">${pin(p, pics)}<span>${P.cam}</span></button><div class="pmtx">${(() => { const u = p.home ? pics["pl:home"] : p.place ? pics["@" + p.place] : ""; return u ? `<img class="pmplogo" alt="" src="${esc(u)}">` : ""; })()}<b>${esc(tr(NAME[p.who]))} · ${esc(where(p))}</b>
@@ -4147,6 +4148,7 @@
         const on = cv && wr.map ? draw(cv, wr.map) : (pt) => [pt[0] * k, pt[1] * k];
         const put = (e, pt, dx) => { const [x, y] = on(pt); e.style.left = x + (dx || 0) + "px"; e.style.top = y + "px"; };
         const hm = box.querySelector(".pmhome"); if (hm) put(hm, wr.home);
+        box.querySelectorAll(".pmplace").forEach((e) => { const x = (wr.places || []).find((y) => y.id === e.dataset.pid); if (x) put(e, x.at); });   // (each place's logo where it is)
         let i = 0; box.querySelectorAll(".pmpin").forEach((e) => { const p = people(wr).find((x) => x.who === e.dataset.who);
           if (!p) return; if (p.at && !p.home) put(e, p.at); else { put(e, wr.home, (i++ ? -1 : 1) * 26); e.classList.add("athome"); } });
         if (wr.home && wr.map) { const g = cv.getContext("2d"), r = Math.min(2, window.devicePixelRatio || 1); g.setTransform(r, 0, 0, r, 0, 0); g.setLineDash([3, 9]); g.lineWidth = 3;

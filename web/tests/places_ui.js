@@ -6,7 +6,7 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
 // Dec 29: the house's own map, him away (blue line to the home), Heba at home; a picture in its own dots, never a lat/lon
 const WHERE = (q) => ({ map: { w: q.w, h: q.h, areas: [['green', [100, 100, 300, 100, 300, 300, 100, 300]], ['water', [500, 400, 700, 400, 700, 560, 500, 560]]],
     roads: [[4, 'الطريق الدائري', [0, 300, q.w, 320]], [2, 'شارع النصر', [400, 0, 420, q.h]]], names: [['مدينة نصر', 200, 200, 'place']] },
-  home: [q.w * .3, q.h * .6], people: [
+  home: [q.w * .3, q.h * .6], places: [{ id: 'work', at: [q.w * .6, q.h * .5] }], people: [
     { who: 'him', at: [q.w * .75, q.h * .25], home: false, t: Date.now() / 1000 - 2 * 3600, src: 'phone', place: '', eta: 'حوالي 12 كيلو من البيت، يعني تقريبًا 20 دقيقة بالعربية' },
     { who: 'her', at: null, home: true, t: Date.now() / 1000 - 300, src: 'phone', place: 'البيت', eta: '', why: herWhy }] });
 let herWhy = '', noWhere = false;
@@ -162,6 +162,7 @@ let herWhy = '', noWhere = false;
   { const [f3] = await Promise.all([p.waitForEvent('filechooser'), p.click('.fplrow[data-id=work] .fpllogo')]); await f3.setFiles({ name: 'work.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(800);
     if (!(await p.$('.fplrow[data-id=work] .fpllogo.has img'))) errs.push('the place logo not shown');
     const k = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('cc_pplpic') || '{}')).sort().join(',')); if (!/pl:work/.test(k)) errs.push('logo not kept: ' + k); }
+  if (!(await p.$('#fplmap .pmap .pmplace[data-pid=work] img'))) errs.push('the work logo not on the map');
   { const [f4] = await Promise.all([p.waitForEvent('filechooser'), p.click('.fplrow[data-id=home] .fpllogo')]); await f4.setFiles({ name: 'home.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(800); }
   if (JSON.stringify(cmds).includes('data:image') || posted.some((x) => x.includes('data:image'))) errs.push('a photo went to the house');
   if (!(await p.$('.fplrow[data-id=home] .chip[data-a=name]'))) errs.push('no rename for home');
