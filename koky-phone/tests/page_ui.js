@@ -8,7 +8,7 @@ const path = require('path'), fs = require('fs');
   p.on('pageerror', (e) => errs.push(e.message));
   // the app serves its page under https://farida.app/ from its assets (build 5); pal/ is copied in at build time from farida/pal, face.js and the calls' live.js
   const ROOT = path.join(__dirname, '..', '..'), A = path.join(__dirname, '../app/src/main/assets');
-  const PAL = { 'pal/pal.js': 'farida/pal/pal.js', 'pal/pal.css': 'farida/pal/pal.css', 'pal/face.js': 'farida/app/src/main/assets/face.js', 'pal/live.js': 'web/app/live.js' };
+  const PAL = { 'pal/pal.js': 'farida/pal/pal.js', 'pal/pal.css': 'farida/pal/pal.css', 'pal/face.js': 'farida/app/src/main/assets/face.js', 'pal/rings.js': 'farida/app/src/main/assets/rings.js', 'pal/car-controls.js': 'farida/app/src/main/assets/car-controls.js', 'pal/live.js': 'web/app/live.js' };
   await p.route('https://farida.app/**', (r) => {
     const u = new URL(r.request().url()).pathname.slice(1) || 'index.html', f = PAL[u] ? path.join(ROOT, PAL[u]) : path.join(A, u);
     if (u.includes('..') || !fs.existsSync(f)) return r.fulfill({ status: 404, body: '{}' });
@@ -26,6 +26,7 @@ const path = require('path'), fs = require('fs');
     S.ME = { key: 'K', voice: 'Kore', models: ['m1'], name: 'Kid', girl: true, small: false, known: true, facts: [], bond: [], ask: [] };
     window.Nas = {
       awake: (on) => { (S.awake = S.awake || []).push(on); },
+      net: () => String(3 * 1024 * 1024), quit: () => { S.quit = (S.quit || 0) + 1; },
       version: () => 1, paired: () => S.paired, setPaired: (v) => { S.paired = v; keep(); },
       ts: () => JSON.stringify(S.ts === 'NeedsLogin' ? { state: S.ts, url: 'https://login.tailscale.com/a/abc123def' } : { state: S.ts }),
       place: () => S.place, upNow: () => { S.ups++; setTimeout(() => onUp(S.upRes || 'same'), 30); },
@@ -69,6 +70,19 @@ const path = require('path'), fs = require('fs');
   if ((await p.evaluate(() => __S.awake || [])).slice(-1)[0] !== true) errs.push('the screen stays on while she talks ' + JSON.stringify(await p.evaluate(() => __S.awake)));
   await p.click('.pal-b'); await p.waitForTimeout(300);
   if ((await p.evaluate(() => __S.awake)).slice(-1)[0] !== false) errs.push('a second tap ends it');
+  // his rule 9: the tablet's buttons in the same places: top left (off, mic, sound), the two rings bottom left; nothing of the app's own in those corners
+  const corners = await p.evaluate(() => {
+    const W = innerWidth, H = innerHeight, vis = (e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' ? r : null; };
+    const mine = [...document.querySelectorAll('main *')].map(vis).filter(Boolean);
+    const inTL = (r) => r.left < W * 0.3 && r.top < H * 0.15, inBL = (r) => r.left < W * 0.3 && r.bottom > H * 0.85;
+    const pal = [...document.querySelectorAll('body *')].filter((e) => !e.closest('main')).map(vis).filter(Boolean);
+    const hers = [...document.querySelectorAll('body *')].filter((e) => !e.closest('main') && !e.closest('#face')).map(vis).filter((r) => r && (inTL(r) || inBL(r)) && r.width < W * 0.5);
+    const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    return { tl: hers.some(inTL), bl: hers.some(inBL), clash: [...document.querySelectorAll('main *')].filter((e) => { const r = vis(e); return r && hers.some((h) => hit(r, h)); }).map((e) => e.id || e.className || e.tagName) };
+  });
+  if (!corners.tl || !corners.bl) errs.push('rule 9: her buttons top left and her rings bottom left ' + JSON.stringify(corners));
+  if (corners.clash.length) errs.push('rule 9: the app leaves those two corners free ' + JSON.stringify(corners));
+  await p.screenshot({ path: require('os').tmpdir() + '/cc-koky-face.png' });
   // its Tailscale: a QR for her father's phone, no sign-in button
   if (!(await vis('#tsqr svg')) || !/بابا يمسح الكود/.test(await p.textContent('#tsst'))) errs.push('ts: the login is a QR for his phone, in words');
   await p.screenshot({ path: require('os').tmpdir() + '/cc-koky.png' });

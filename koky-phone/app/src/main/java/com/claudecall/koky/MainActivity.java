@@ -149,11 +149,33 @@ public class MainActivity extends Activity {
             Updater.talking = on;
             ui.post(() -> { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); });
         }
+        /** the bytes this app used today, Wi-Fi + mobile (the internet ring bottom left, his rule 9) */
+        @JavascriptInterface public String net() { return String.valueOf(today(MainActivity.this)); }
+        /** the off button, two taps (his rule 9: the tablet's buttons in the same places) */
+        @JavascriptInterface public void quit() { ui.post(() -> finishAndRemoveTask()); }
         @JavascriptInterface public boolean paired() { return prefs().getBoolean("paired", false); }
         @JavascriptInterface public void setPaired(boolean on) { prefs().edit().putBoolean("paired", on).apply(); }
     }
 
     private static final int ASK_LOC = 41, ASK_BG = 42, ASK_MIC = 43;
+
+    /** today's bytes of this app (Android's since-boot counter of its uid, a baseline per local day; a restart mid-day keeps what was counted: farida/app Diag.today) */
+    static synchronized long today(Context c) {
+        try {
+            int uid = android.os.Process.myUid();
+            long rx = android.net.TrafficStats.getUidRxBytes(uid), tx = android.net.TrafficStats.getUidTxBytes(uid);
+            if (rx < 0 || tx < 0) return -1;
+            long cur = rx + tx;
+            android.content.SharedPreferences p = Nas.prefs(c);
+            String day = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date());
+            long base = p.getLong("all_base", -1), last = p.getLong("all_last", -1), acc = p.getLong("all_acc", 0);
+            boolean newDay = !day.equals(p.getString("all_day", ""));
+            if (newDay || base < 0) { base = cur; last = cur; acc = 0; }
+            else if (cur < last) { acc += Math.max(0, last - base); base = 0; }
+            if (cur != last || newDay) p.edit().putString("all_day", day).putLong("all_base", base).putLong("all_last", cur).putLong("all_acc", acc).apply();
+            return acc + Math.max(0, cur - base);
+        } catch (Throwable t) { return -1; }
+    }
 
     static WebResourceResponse none() {
         Map<String, String> h = new HashMap<>(); h.put("Cache-Control", "no-store");
