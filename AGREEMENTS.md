@@ -51,6 +51,13 @@ Rules for whoever changes this project (a person or Claude):
 - **The live view on the TV is never opened by Claude** (Dec 27, after a live_tv «test» popped the cameras on his TV at
   17:44 and no thread owned it; his rule «never live_tv as a test»): the house tool refuses `live_tv` («ممنوع: البث على
   التلفزيون مش للتجربة…»); he opens it from his app or the TV. Test: `LiveTvNeverFromClaude`.
+- **The cameras' order on a board like the TV's screen** (Dec 28, again Dec 29 «مربعات … سامبل صوره في كل مربع»): «الكاميرات» →
+  «ترتيب الكاميرات على الشاشة»: the TV's columns (1 / 2 / 3), a still in each box (`cam_stills`, home Wi-Fi / Tailscale
+  only), empty «كاميرا جديدة» boxes fill the last row; long press + drag = `camorder` (TV, tablet, clips). Test: `camboard_ui.js`.
+- **«متزعجنيش» = the TV's MUTE key BEFORE the picture** (Dec 29: «استعمل زرار mute … اسرع من انك تخفض الصوت … هياخر عرض
+  الفيديو»): an event's live view or clip under it presses mute first (`_dnd_mute_first`, `tv.sh mute on|off`, read
+  before pressing: a toggle), never the slow volume walk; the mute we pressed is lifted when the TV goes back, his own
+  stays; a TV that can't say its mute state gets the volume way. Test: `DoNotDisturbSilencesFirst`.
 - **A switch per camera, on / off** (he asked by voice, Dec 22): «الكاميرات» → «الكاميرات وأساميها», «الكاميرا شغالة /
   مقفولة», saved as `off` in cameras.json (op `set`; only what the request carries changes). Off = the NAS doesn't use it:
   no check / fix / call, no memory copy, no new clips or TV, not in the live view (one already on: the next time), the
