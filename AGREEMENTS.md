@@ -3610,8 +3610,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   orders are open to the car since build 129 (below).
 - **THE MEMORY AND THE ORDERS, FROM THE CAR** (he was told on the phone, Dec 26, that no camera there can tell it is him, and that whoever sits in the car can ask her what she remembers or order the
   house; he answered «الذاكرة والأوامر»; build 129, 25.8). The lock is on the NAS (`farida_car.allow`), never only in her page:
-  - Memory: she READS it (names, what she knows of each, birthdays, the house, herself: `farida_car.mind`), in RAM only on the box; nothing said in the car is written into it, and no picture, voice or
-    star goes there. What is private about somebody is told only when asked for.
+  - Memory: READ AND WRITE since build 156 (asked whether the car may write too, he said Dec 29: «اه فريده العربيه ليها full access . read and write»; before it only read). She reads all the tablet reads
+    (`farida_car.mind`), in RAM only on the box. Her talks there go home like the tablet's (`/farida/talk`, filed under him, place "car": the digest is told no camera sees who speaks, so a passenger's
+    words aren't taken for his), and `car_remember` keeps or forgets one thing or a birthday at once (`/farida/mind`, `_farida_car_mind` finds whose it is). What the house couldn't take waits on the box
+    and goes by itself. No picture, voice or star goes there; what is only heard around her there is never kept. What is private about somebody is told only when asked for.
   - Orders: `send_command`, `device_internet`, `desk`. What cuts, deletes, sends or moves something is answered 409 by the house till he says yes to «أكيد؟» (`FaridaCar.ask` / `yes`: his own next
     short words, for that same order, within 90 s). THE CAMERAS STAY CLOSED from the car, on the TV too.
   - The answer of an order from the car goes to the car (`origin="car"`), never to the tablet; if she stopped listening there it rings his phone.
@@ -3670,6 +3672,12 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     brief aren't cut. Tests: `test_what_was_on_goes_on`, `arrive_ui.js`.
   · AI BREACHES IN THE BULLETIN (Dec 29; he sent a piece of news, «انا مهتم جدا بالاخبار اللي م النوع ده ضمها للنشره», then made it clear: «انا اقصد الحوادث المتعلقه باختراقات ال ai», not flights): a kind of its own,
     `aisec`, right after the AI news: AI companies and models broken into, agents tricked or doing harm, attacks and frauds done with AI; incidents, not opinions (`farida_news.py`). Test: `test_farida_news.py`.
+    BANKS AND ATTACKS TOO (the same evening, two stories he sent: Egypt's banks limiting their apps abroad, «النوع ده م الاخبار بيهمني», and AI-driven attacks on companies in China, «اخبار بتهمني»; build 156):
+    `sec` begins with the banks and people's money, Egypt first, up to 4; `aisec` has the AI-driven attacks. No site has a feed of just these, so Bing News' search feeds are asked with fixed words (never his).
+  · «المزيد» ON EVERY STORY OF THE BULLETIN (the same evening: «عايز اي خبر فنشره الصباح يبقي فيه زرار "المزيد" ولو دوست عليه يديني تفتصيل الخبر بالكامل من كل وكالات الاخبار و يحلله و يشرح كامل تفاصيله و
+    قصته»; build 156, `farida_newsmore.py`, `news.js` more): a touch, or «المزيد» said, stops the bulletin; the house looks for the story in other papers (up to 9 pages read, twelve days back), writes it whole
+    (what happened, its story from the start, who says what and where they differ, what it means, the analysis told as analysis, what is next), each part with its papers' names, to read and in her voice part by
+    part. ✕ goes back to the bulletin, at the next story. Made only when he asks, once a story, gone with its day. Tests: `test_farida_newsmore.py`, `news_ui.js` C.
   · THE REAL WAY, NOT A STRAIGHT LINE (Dec 29, build 155; he said «متعملش خط مستقيم بين 2 locations عالخريطه لكن ارسم path حقيقي بالوقت الحقيقي»): `farida_route.py` finds the quickest way on the streets of the house's own
     map (their kinds and one-way directions), in a process of its own; nobody outside is asked. It is on the TV, the tablet (`carmap.json` / `map.json` `way`) and his «أماكني» (`farida_where` people's `way`); km and minutes are the
     way's own, times the hour's crowd and what his real trips took (`farida_trips.json`, two numbers). It is not live traffic and never says so. A far place (Alexandria, the coast) has its way too: a wide band along the line, and far from both ends only the big roads; past 80 km the card shows the
@@ -3777,7 +3785,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   `car forget` = out. `pair` (the tablet's) closes that window and the car never becomes the tablet. She may ask for her settings, the house's state and reports,
   her name's second hearing, an answer from the house; everything else is 403. **Orders to the house (cmd / devices) are still refused in this build**: «the car is the key»
   above opens them in the next one, once he has said it to this thread too (anybody who rides in the car could give them). Nothing of hers touches the tablet's place, numbers, problems or reports; nothing said in
-  the car goes to the memory or to the voices. An unknown Farida gets the weather and no more, and is never taken for the tablet.
+  the car goes to the voices (to the memory: since build 156). An unknown Farida gets the weather and no more, and is never taken for the tablet.
 - The app: home.json's `role: "car"` (now asked with her key) is kept by `Car.java`; from then the page gets only the parts in `Car.KEEP` (a new part is out of the
   car until its name is put there): eyes, ears, voice, 800x480, no buttons, the whole screen = one tap to call her, the box's own brightness (never forced to
   full: he drives at night), no camera asked for, no wallpaper, awake at night too. Her words: `carRules()` in `voice-tablet.js` (talk only, one short

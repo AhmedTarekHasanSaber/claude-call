@@ -114,6 +114,19 @@
        parameters: { type: "OBJECT", properties: {} } },
      function () { var c = CC(); if (!(c && W.FaridaNative && FaridaNative.quit)) return { result: "it did NOT happen: say so in a few words" }; setTimeout(function () { c.off(); }, 2500); return { result: "you close in two seconds: say only «حاضر، مع السلامة»" }; }]
   );
+  // build 156 (he said Dec 29: «فريده العربيه ليها full access . read and write»): her memory at home, written from the car too
+  TOOLS.push(
+    [{ name: "car_remember", description: "Your memory at home: keep = «افتكري إن …», something important he tells you about himself, his people or the house, or a birthday (whose, the day, the month, the year); forget = «انسي …».",
+       parameters: { type: "OBJECT", properties: { do: S(["keep", "forget"]), fact: S(null, "one short sentence in Egyptian Arabic, with the name of whom it is about"), about: S(null, "the name of whom it is about, as he said it; house = about the house; empty = about him") } } },
+     function (a) {
+       var f = String(a && a.fact || "").trim(), off = !!(a && a.do === "forget"), M = W.Mind;
+       if (!f) return { result: "ask him in a few words what to " + (off ? "forget" : "keep") }; if (!(M && M.car)) return { result: "it did NOT happen: say so in a few words" };
+       return M.car(off ? "forget" : "add", f, String(a && a.about || "")).then(function (r) {
+         if (!r) return { result: "the house doesn't answer now: it is kept on the box and goes home by itself when the house answers. Say so in a few words" };
+         return { result: r.result ? r.result + " (say it in your own words, one short sentence)" : off ? (r.changed ? "forgotten" : "nothing like that is in your memory: say so in a few words") : r.changed === false ? "you knew that already" : "kept in your memory at home" };
+       }, function () { return { result: "it did NOT happen: say so in a few words" }; });
+     }]
+  );
   W.FaridaCarTools = { names: TOOLS.map(function (t) { return t[0].name; }) };
   function start() {
     var P = W.FaridaPlug; if (!P || P.stub || !(W.FaridaCar && FaridaCar.on)) return;

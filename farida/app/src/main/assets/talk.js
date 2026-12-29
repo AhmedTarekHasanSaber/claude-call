@@ -2346,7 +2346,7 @@
     if (r && !S.test && S.state === "idle" && !window.FaridaAsleep) {   // build 146: «انميوت» / «فريدة اتكلمي» / «فريدة ميوت»: done at once, nobody is asked
       const sw = voiceSwitch((called && !nameIn(r.text) ? "فريدة " : "") + String(r.text || "")); if (sw === "off" || (sw === "on" && called)) { S.wakeText = ""; if (S.cand === c) S.cand = null; log("by voice: silent " + sw); if (sw === "off") voiceBack(); else { S.hushMute = true; hushFor(); } if (perk) faceCall("perk", false); return kick(); }
     }
-    if (r && !called && newsOn()) { const q = FaridaNews.asked(String(r.text || "")); if (q && (q.stop || q.next)) FaridaNews.act(q); } else if (r && !called && singing()) { const q = FaridaSongs.asked(String(r.text || "")); if (q && q.stop) FaridaSongs.stop("said"); }   // build 91: «كفاية» over a song needs no name
+    if (r && !called && newsOn()) { const q = FaridaNews.asked(String(r.text || "")); if (q && (q.stop || q.next || q.more)) FaridaNews.act(q); } else if (r && !called && singing()) { const q = FaridaSongs.asked(String(r.text || "")); if (q && q.stop) FaridaSongs.stop("said"); }   // build 91: «كفاية» over a song needs no name
     if (r && window.Spot) { try { if (!called && Spot.nearNext) Spot.nearNext(!!w.near); Spot.label(cut.from, w.to, called); } catch (e) {} }   // build 24: her own ears learn from it
     if (perk && !called) faceCall("perk", false);
     if (called) wakeByName(c, w);

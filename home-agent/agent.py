@@ -1145,6 +1145,8 @@ def serve_clips(outside=False):
                 no = _farida_gate("/farida/news", ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
                 if p == "/farida/news.json": return self._send(200, farida_news.view(qs.get("told", "")))
+                if re.fullmatch(r"/farida/news/[0-9a-f]{16}\.more", p):   # build 156, «المزيد»: the whole story from the other papers, begun by his finger
+                    v = farida_news.farida_newsmore.view(p[13:29]); return self._send(200, v) if v else self._send(404, {"error": "not today's"})
                 b = farida_news.blob(p[13:]); return self._send(200, *b) if b else self._send(404, {"error": "not ready"})
             if p == "/farida/tickets.json":   # build 150: the table of what he told her to have put right (the paired tablet)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
@@ -1320,7 +1322,9 @@ def serve_clips(outside=False):
                 if no: diag(f"farida car: an order {'waits for his yes' if no[0] == 409 else 'refused'}"); return self._send(*no)
                 if p == "/farida/cmd": obj = {"id": obj.get("id"), "text": obj.get("text"), "said": obj.get("said"), "sure": obj.get("sure") is True, "_car": True}
             elif isinstance(obj, dict): obj.pop("_car", None)
-            if car and p == "/farida/hear" and isinstance(obj, dict): obj.pop("keep", None); obj.pop("who", None); obj["_car"] = True   # (nothing said in the car goes to her memory)
+            if car and p == "/farida/hear" and isinstance(obj, dict): obj.pop("keep", None); obj.pop("who", None); obj["_car"] = True   # (what is heard around her there isn't kept: only her talks)
+            if car and p == "/farida/talk" and isinstance(obj, dict): obj = {**{k: obj.get(k) for k in ("lines", "mins", "log")}, "_car": True}   # Dec 29 (he said «فريده العربيه ليها full access . read and write»)
+            if car and p == "/farida/mind": return self._send(*_farida_car_mind(obj))
             if p == "/farida/hear" and isinstance(obj, dict): obj["_lan"] = _via_of(ip) == "lan" and not car; obj["_car"] = car   # (Dec 25: her name's call is looked at as a voice at home only)
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
                                "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in,
@@ -13788,10 +13792,12 @@ def farida_talk_in(obj):
     log (Dec 22): the talk's timeline, codes and numbers only (`_talk_log`): why it opened, each turn's times, why it ended."""
     if not isinstance(obj, dict): return 400, {"error": "not json"}
     lines, by = [], _mind_people_names()
+    if obj.get("_car"): obj = {**obj, "who": [k for k, i in by.items() if i["role"] == "owner"][:1]}   # his car: no camera there, so it is his (the digest is told so)
+    at_ = "car" if obj.get("_car") else "office" if obj.get("place") == "office" else "home"
     for l in (obj.get("lines") if isinstance(obj.get("lines"), list) else [])[:240]:
         if not isinstance(l, dict) or l.get("r") not in ("he", "she"): continue
         t = _mind_txt(l.get("t"), 600)
-        if t: lines.append({"r": l["r"], "t": t, **({"w": l["w"]} if l["r"] == "he" and isinstance(l.get("w"), str) and l["w"] in by else {})})
+        if t: lines.append({"r": l["r"], "t": t, **({"w": l["w"]} if l["r"] == "he" and isinstance(l.get("w"), str) and l["w"] in by and not obj.get("_car") else {})})
     try: mins = max(0.0, min(60.0, float(obj.get("mins") or 0)))
     except (TypeError, ValueError): mins = 0.0
     now = time.time()
@@ -13800,13 +13806,13 @@ def farida_talk_in(obj):
             with _mind["lock"]:
                 bare = [x for x in _mind["past"] if x.get("bare")]
                 _mind["past"] = [x for x in _mind["past"] if not (len(bare) >= MIND_BARE_N and x is bare[0])] + [{
-                    "at": now, "who": _mind_ids(obj.get("who"), _mind_people_names()), "place": "office" if obj.get("place") == "office" else "home",
+                    "at": now, "who": _mind_ids(obj.get("who"), _mind_people_names()), "place": at_,
                     "lines": lines, "mins": round(mins, 1), "log": _talk_log(obj.get("log")), "bare": 1}]
         return 200, {"ok": True, "kept": False}
     with _mind["lock"]:
         known = _mind_people_names()
         who = _mind_ids(obj.get("who"), known)
-        place = "office" if obj.get("place") == "office" else "home"
+        place = at_
         log = _talk_log(obj.get("log"))
         _mind["talks"].append({"at": now, "who": who, "place": place, "lines": lines, "mins": round(mins, 1), **({"log": log} if log else {}), **({"pal": 1} if obj.get("pal") and len(who) == 1 else {})})
         _mind["talks"] = [x for x in _mind["talks"] if now - x["at"] < 86400][-60:]
@@ -13934,6 +13940,29 @@ def farida_mind_in(obj):
         if n or act == "forget": s["at"] = int(time.time()); _mind_save()
     diag(f"farida mind: {'a fact kept' if act == 'add' else 'a fact forgotten'} by her tool")
     return 200, {"ok": True, "changed": bool(n)}
+
+def _farida_car_mind(obj):
+    """POST /farida/mind from his car {add | forget: {fact, about: a name as he says it | "house"}} (Dec 29): the box knows no ids. A birthday goes to the birthdays; a thing about
+    somebody she knows to that one, the rest to him. Forget: where the thing really is. → {ok, changed, result?}"""
+    if not isinstance(obj, dict): return 400, {"error": "not json"}
+    act = "add" if isinstance(obj.get("add"), dict) else "forget" if isinstance(obj.get("forget"), dict) else ""
+    fact = _mind_txt(obj[act].get("fact")) if act else ""; about = _mind_txt(obj[act].get("about")) if act else ""
+    if not fact or (act == "forget" and len(fact.split()) < 2): return 400, {"error": "add or forget, and a fact"}   # (one word would take away every line that has it)
+    b = _farida_bday(fact, force=True, off=act == "forget")
+    if b: return 200, {"ok": True, "changed": True, "result": b}
+    fl = farida_car._flat; names = _mind_people_names(); own = next((k for k, i in names.items() if i["role"] == "owner"), "")
+    with _mind["lock"]:
+        s = _mind_store(); nicks = _nicks(s, names)
+        called = lambda t: [k for k, i in names.items() if k != own and any(len(fl(n)) > 3 and fl(n) in fl(t) for n in (i["name"], nicks.get(k, "")) if n)]
+        l = called(about) or (["house"] if fl(about) in (" house ", " البيت ") else []) or ([] if about else called(fact)); pid = l[0] if len(l) == 1 else own
+        if act == "forget":
+            has = lambda k: _mind_drop([dict(f) for f in (s[k] if k in ("house", "self") else (s["people"].get(k) or {}).get("facts") or [])], fact) or any(_mind_same(n, fact) for n in (names.get(k) or {}).get("notes") or [])
+            pid = next((k for k in (l or [own, "house"]) if k and has(k)), "")
+            if not pid: return 200, {"ok": True, "changed": False}
+    if not pid: return 409, {"error": "no owner"}
+    code, body = farida_mind_in({act: {"pid": pid, "fact": fact}})
+    if act == "forget" and code == 200: body = {**body, "changed": True}
+    return code, body
 
 def _farida_mind_view():
     """GET /farida/mind.json for the tablet: what she knows per person id, the house, herself, and what was removed."""
@@ -14291,6 +14320,7 @@ MIND_SCHEMA = {"type": "OBJECT", "properties": {
     "lessons": {"type": "OBJECT", "properties": {"add": {"type": "ARRAY", "items": {"type": "STRING"}}, "drop": {"type": "ARRAY", "items": {"type": "STRING"}}}}},
     "required": ["people"]}
 
+CAR_TALK = "in his car: no camera there, so «هو» is most likely him, but a passenger may be the one speaking. Keep a thing under the one it is really about, and nothing when that isn't clear"
 def _mind_prompt(talks, heard):
     names = _mind_people_names(); s = _mind_store(); now = time.time(); nicks = _nicks(s, names)
     role = {"owner": "صاحب البيت", "family": "من البيت", "guest": "ضيف"}
@@ -14311,7 +14341,7 @@ def _mind_prompt(talks, heard):
     hm = lambda t: time.strftime("%a %H:%M", time.localtime(t))
     mat = []
     for x in talks:
-        mat.append(f"[talk {hm(x['at'])} · in front: {nm(x['who'])} · {'at work' if x['place'] == 'office' else 'at home'}]\n"
+        mat.append(f"[talk {hm(x['at'])} · in front: {nm(x['who'])} · {'at work' if x['place'] == 'office' else CAR_TALK if x['place'] == 'car' else 'at home'}]\n"
                    + "\n".join((f"{names[l['w']]['name']} (voice): " if l.get("w") in names else "هو: " if l["r"] == "he" else "فريدة: ") + l["t"] for l in x["lines"]))
     for x in heard:
         mat.append(f"[heard at home {hm(x['at'])} · in front: {nm(x['who'])}] {x['t']}")

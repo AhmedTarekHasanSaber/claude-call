@@ -49,15 +49,27 @@ class FaridaCar(unittest.TestCase):
         for p in ("/farida/cams.json", "/farida/people", "/farida/events", "/farida/stills.json", "/farida/board.json", "/farida/apps.json", "/farida/moves.json", "/farida/name", "/farida/selftest", "/farida/event/0123456789ab.jpg", "/farida/meet/x"):
             self.assertEqual(self.ask(p)[0], 403, p)
         with mock.patch.object(agent, "handle", side_effect=AssertionError("ran")), mock.patch.object(agent, "devices", side_effect=AssertionError("ran")):
-            for p in ("/farida/star", "/farida/voice", "/farida/people", "/farida/talk", "/farida/mind", "/farida/heard", "/farida/meet"):
+            for p in ("/farida/star", "/farida/voice", "/farida/people", "/farida/heard", "/farida/meet"):
                 self.assertEqual(self.ask(p, obj={"id": "1", "text": "x"})[0], 403, p)
         self.assertEqual(self.ask("/farida/hb")[0], 200)
 
-    def test_her_memory_is_read_and_never_written(self):
+    def test_her_memory_is_read_and_written(self):   # Dec 29: «فريده العربيه ليها full access . read and write»
         self.let_in(); view = {"people": {"p1": {"facts": ["بتحب الرسم"], "bond": ["x"], "ask": ["y"], "talks": 3}, "gone1": {"facts": ["z"]}}, "house": ["h"], "self": ["s"], "lessons": [], "kids": {"p1": [1, 1, 0]}, "bd": {"p1": "2020-05-01"}, "gone": ["g"], "at": 5}
         with mock.patch.object(agent, "_farida_mind_view", return_value=view), mock.patch.object(agent, "_mind_people_names", return_value={"p1": {"name": "سلمى", "role": "family", "notes": ["n"], "who": "w"}}): c, m = self.ask("/farida/mind.json")
-        self.assertEqual((c, m["people"], m["names"], m["house"]), (200, {"p1": {"facts": ["بتحب الرسم"]}}, {"p1": ["سلمى", "family"]}, ["h"])); self.assertNotIn("bond", json.dumps(m))
-        self.assertEqual(self.ask("/farida/mind", obj={"x": 1})[0], 403); self.assertEqual(self.ask("/farida/mind.json", THIRD)[0], 403)
+        self.assertEqual((c, m["people"], m["names"], m["house"]), (200, {"p1": {"facts": ["بتحب الرسم"], "bond": ["x"], "ask": ["y"]}}, {"p1": ["سلمى", "family"]}, ["h"]))
+        who = {"o1": {"name": "كريم", "role": "owner", "notes": [], "who": "", "how": "", "seen_at": 0}, "p1": {"name": "سلمى", "role": "family", "notes": [], "who": "", "how": "", "seen_at": 0}}
+        store = {"people": {}, "house": [], "self": [], "lessons": [], "gone": [], "at": 0}; mem = {**agent._mind, "talks": [], "past": []}
+        facts = lambda k: [f["t"] for f in (store["people"].get(k) or {}).get("facts") or []]
+        with mock.patch.object(agent, "_mind_people_names", return_value=who), mock.patch.object(agent, "_mind_store", return_value=store), mock.patch.object(agent, "_mind_save", lambda *a, **k: None), mock.patch.dict(agent._mind, mem), mock.patch.object(agent, "_farida_bday", lambda t, **k: "حفظت عيد ميلادها" if "ميلاد" in t else None):
+            put = lambda act, fact, about="": self.ask("/farida/mind", obj={act: {"fact": fact, "about": about}})
+            self.assertEqual(put("add", "بيحب القهوة من غير سكر")[0], 200); self.assertEqual(put("add", "عندها تمرين سباحة يوم التلات", "سلمى")[0], 200); self.assertEqual(put("add", "السخان بيتصلح بكرة", "house")[0], 200); self.assertEqual(put("add", "سلمى بتخاف من الضلمة")[0], 200)
+            self.assertEqual((facts("o1"), facts("p1"), [f["t"] for f in store["house"]]), (["بيحب القهوة من غير سكر"], ["عندها تمرين سباحة يوم التلات", "سلمى بتخاف من الضلمة"], ["السخان بيتصلح بكرة"]))
+            self.assertIn("حفظت", put("add", "عيد ميلاد سلمى ٥ مارس")[1]["result"]); self.assertEqual(facts("p1")[2:], [])
+            self.assertFalse(put("forget", "بيلعب شطرنج كل يوم")[1]["changed"]); self.assertEqual(store["gone"], []); self.assertTrue(put("forget", "سلمى بتخاف من الضلمة")[1]["changed"]); self.assertEqual(facts("p1"), ["عندها تمرين سباحة يوم التلات"])
+            self.assertEqual(put("forget", "القهوة")[0], 400); self.assertEqual(self.ask("/farida/mind", obj={"x": 1})[0], 400)
+            c, b = self.ask("/farida/talk", obj={"lines": [{"r": "he", "t": "أنا تعبان النهارده", "w": "p1"}, {"r": "she", "t": "سلامتك"}], "who": ["p1"], "pal": 1, "place": "home", "mins": 2}); self.assertEqual((c, b["kept"]), (200, True))
+            t = agent._mind["talks"][-1]; self.assertEqual((t["who"], t["place"]), (["o1"], "car")); self.assertNotIn("pal", t); self.assertNotIn("w", t["lines"][0]); self.assertIn(agent.CAR_TALK, agent._mind_prompt([t], []))
+        self.assertEqual(self.ask("/farida/talk", THIRD, obj={"lines": []})[0], 403); self.assertEqual(self.ask("/farida/mind.json", THIRD)[0], 403)
 
     def test_his_words_voice_and_distance_go_to_the_house(self):   # Dec 26: «سجّلي رسالة ابعتيها لي اللي في البيت»، «تبعت مكاني»
         import base64

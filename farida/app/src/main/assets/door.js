@@ -17,6 +17,7 @@
     ["look", () => q("#peekbig.on"), () => W.Draw.unpoint()],
     ["picture", () => q("#drawing.on:not(.out)"), () => W.Draw.clear()],
     ["ttt", () => q("#ttt.on"), () => W.Draw.endGame()],
+    ["news", () => W.FaridaNews && W.FaridaNews.open && P().shown && P().shown() === "news", () => W.FaridaNews.leave()],   // (build 156: ✕ ended the page only, and the bulletin came back by itself; from «المزيد» it is one step back)
     ["screen", () => P().shown && P().shown(), face],
     ["weather", () => W.FaridaUI && W.FaridaUI.mode === "weather", () => (from === "clock" ? W.FaridaUI.go("clock") : face())],
     ["clock", () => W.FaridaUI && W.FaridaUI.mode === "clock", face],

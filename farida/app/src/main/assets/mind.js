@@ -112,7 +112,7 @@
       var N = (m && m.names) || {}, out = [], n = 0;
       for (var k in N) if (N.hasOwnProperty(k) && N[k] && N[k][0]) {
         var p = (m.people || {})[k], f = arr(p && p.facts), g = m.kids && m.kids[k] && m.kids[k][1], a = Core.ageLine(N[k][0], m.bd && m.bd[k], g, now);
-        var t = N[k][0] + (N[k][1] === "owner" ? " (صاحب البيت، وهو اللي سايق غالبًا)" : "") + ": " + [a].concat(f).filter(Boolean).join("؛ "); if (!a && !f.length) continue;
+        var t = N[k][0] + (N[k][1] === "owner" ? " (صاحب البيت، وهو اللي سايق غالبًا)" : "") + ": " + [a].concat(f, N[k][1] === "owner" ? arr(p && p.bond) : []).filter(Boolean).join("؛ "); if (!a && !f.length) continue;
         if (n + t.length > 6000) break; n += t.length; out.push(t);
       }
       var d = Core.days(m && m.bd, function (id) { return N[id] ? N[id][0] : ""; }, now); d.forEach(function (x) { x.g = m.kids && m.kids[x.id] ? m.kids[x.id][1] : null; });
@@ -138,13 +138,12 @@
   W.MindCore = Core;
   if (typeof document === "undefined") return;
 
-  var CAR = !!(W.FaridaCar && W.FaridaCar.on);   // build 129: in his car she reads it (with the names: the box knows no faces), keeps it in RAM only and writes nothing into it
+  var CAR = !!(W.FaridaCar && W.FaridaCar.on);   // build 129: in his car she reads it (with the names: the box knows no faces) and keeps it in RAM only. Since Dec 29 («full access . read and write») her talks there go into it too; what the house couldn't take waits on the box till it does
   var S = { mind: null, at: 0, err: "", q: [], sent: 0, failed: 0, gone: 0 };
   function ls() { try { return W.localStorage || null; } catch (e) { return null; } }
   function load() {
     var l = ls(); if (!l) return;
-    if (CAR) { try { l.removeItem(KEY); l.removeItem(QKEY); } catch (e0) {} return; }
-    try { S.mind = JSON.parse(l.getItem(KEY) || "null"); } catch (e) { S.mind = null; }
+    if (CAR) { try { l.removeItem(KEY); } catch (e0) {} } else try { S.mind = JSON.parse(l.getItem(KEY) || "null"); } catch (e) { S.mind = null; }
     try { S.q = arr(JSON.parse(l.getItem(QKEY) || "[]")); } catch (e2) { S.q = []; }
   }
   function saveQ() { var l = ls(); if (l) try { l.setItem(QKEY, JSON.stringify(S.q)); } catch (e) {} }
@@ -198,7 +197,6 @@
     sync: sync,
     /** talk.js: a talk ended (she was awake): its transcript to the NAS (queued when the NAS can't take it now) */
     talked: function (t) {
-      if (CAR) return false;
       if (!t || (!arr(t.lines).some(function (x) { return x.r === "he"; }) && !arr(t.log).length)) return false;   // (Dec 23: no word of his written down: its times still go, for the reader of the talks)
       var o = { lines: arr(t.lines).map(function (x) { var l = { r: x.r, t: str(x.t).trim().slice(0, 600) }; if (x.r === "he" && x.w && x.w !== "?") l.w = str(x.w).slice(0, 40); return l; }).filter(function (x) { return x.t; }), who: arr(t.who).slice(0, 6),
         place: t.place === "office" ? "office" : "home", mins: Math.round((+t.mins || 0) * 10) / 10 };
@@ -207,11 +205,13 @@
         function () { S.failed++; queue("farida/talk", o); });
       return true;
     },
+    /** car-tools.js, build 156: one thing kept / forgotten at once from his car; the house finds whose it is. → what the house said, or null: it waits here till the house answers */
+    car: function (what, fact, about) { var o = {}; o[what] = { fact: str(fact), about: str(about) }; return post("farida/mind", o).then(function (r) { clearTimeout(sync.t); sync.t = setTimeout(sync, 3000); return r || {}; }, function (e) { if (e && e.code >= 400 && e.code < 500 && e.code !== 403) throw e; queue("farida/mind", o); return null; }); },
     /** her remember / forget tools (faces.js): also into her memory on the NAS */
     remember: function (pid, fact) { if (!CAR && pid && fact) post("farida/mind", { add: { pid: pid, fact: str(fact) } }).then(null, function () { queue("farida/mind", { add: { pid: pid, fact: str(fact) } }); }); },
     forget: function (pid, fact) { if (!CAR && pid && fact) post("farida/mind", { forget: { pid: pid, fact: str(fact) } }).then(null, function () { queue("farida/mind", { forget: { pid: pid, fact: str(fact) } }); }); },
     /** talk.js: keep what her ears hear now for her memory? (at home, not at night, not silent) */
-    keepHeard: function () { return Core.keep({ home: !away(), silent: !!(W.Shush && W.Shush.silent), night: night() }); },
+    keepHeard: function () { return !CAR && Core.keep({ home: !away(), silent: !!(W.Shush && W.Shush.silent), night: night() }); },
     /** pals.js: a child of the house? (mind.json `kids`: the NAS knows it from his own words about each person) → null or {g: 1 a girl | 0 a boy | null nobody said} */
     kid: function (pid) { var k = S.mind && S.mind.kids && S.mind.kids[pid]; return k && k[0] ? { g: k[1] === 1 ? 1 : k[1] === 0 ? 0 : null, nick: this.nick(pid), kg: k[2] === 1 || k[2] === 2 ? k[2] : 0, big: k[2] === 3 || (!(k[2] === 1 || k[2] === 2) && this.bigAge(pid)) ? 1 : 0 } : null; },
     /** build 126: her birthday says 10 or more (and a KG year wasn't told): a big one too */

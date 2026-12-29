@@ -63,6 +63,11 @@ class News(unittest.TestCase):
         x = N.usd(NOW, g(NOW, gone=range(1, 40))); self.assertEqual((x["p"], x["dir"]), (54.0, "")); self.assertNotIn("الاتجاه", N.usd_say(x)[1]); self.assertEqual(N.usd(NOW, g(NOW, gone=(0, -1)))["p"], 54.05)
         r = N.rows({"hello": "صباح", "house": "البيت", "usd": u, "items": [{"k": "eg", "h": "ع", "say": SAY, "id": "a"}]}); self.assertEqual([y["k"] for y in r], ["hello", "house", "usd", "eg", "bye"])
 
+    def test_the_banks(self):   # Dec 29, a story of the banks and the cyber attacks: «النوع ده م الاخبار بيهمني»
+        when = __import__("email.utils").utils.formatdate(NOW - 60); it = lambda l: f"<item><title>3 بنوك تقيّد تطبيقاتها</title><link>{l}</link><description>خوف من هجمات</description><pubDate>{when}</pubDate><News:Source>جريدة كذا</News:Source><News:Image>http://a.example/th?id=1&amp;pid=News</News:Image></item>".encode()
+        s = N.parse(it("http://www.bing.com/news/apiclick.aspx?ref=x&amp;url=https%3a%2f%2fpaper.example%2fa%3fb%3d1&amp;c=9"), "sec", "البنوك", NOW)[0]; self.assertEqual((s["link"], s["src"], s["pic"]), ("https://paper.example/a?b=1", "جريدة كذا", "https://a.example/th?id=1&pid=News"))
+        self.assertEqual(N.parse(it("http://www.bing.com/news/apiclick.aspx?ref=x"), "sec", "البنوك", NOW), []); self.assertGreaterEqual(sum(1 for f in N.FEEDS if "bing.com/news/search" in f[2]), 4); self.assertLess(list(N.CATS).index("sec"), list(N.CATS).index("ea"))
+
     def test_what_was_told_is_not_told_again(self):
         self.assertEqual(set(N.INTRO), set(N.CATS)); self.assertGreaterEqual(sum(1 for f in N.FEEDS if f[0] == "ea"), 6); self.assertGreaterEqual(sum(1 for f in N.FEEDS if f[0] == "aisec"), 6)
         x = lambda t: (f"<item><title>{t}</title><link>https://a.example/{len(t)}</link><pubDate>{__import__('email.utils').utils.formatdate(NOW - 60)}</pubDate></item>").encode()   # of the security sites only what is about AI (Dec 29)

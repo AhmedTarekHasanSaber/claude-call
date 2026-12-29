@@ -6,13 +6,13 @@ import farida_pal as P, farida_board as B
 NAMES = {"o1": {"name": "كريم", "role": "owner"}, "a1": {"name": "سلمى", "role": "family"}, "b2": {"name": "هدى", "role": "family"}}
 VIEW = {"people": {"a1": {"facts": ["بتحب الرسم"], "bond": ["بتضحك معايا"], "ask": []}, "b2": {"facts": ["سر هدى"], "bond": [], "ask": []}, "o1": {"facts": ["سر كريم"]}},
         "nicks": {"a1": "سوسو", "b2": "دودو"}, "bd": {"a1": "2014-05-01", "b2": "2020-01-01"}, "kids": {"a1": [1, 1, 3], "b2": [1, 1, 2]}, "house": ["سر البيت"], "gone": [{"pid": "b2", "t": "راح"}, {"pid": "a1", "t": "قديم"}]}
-CONF = {"key": "K", "voice": "Kore", "talk": {"models": ["m"]}, "call": "يا باشا", "places": {"home": 1}}
+CONF = {"key": "K", "voice": "Kore", "talk": {"models": ["m"], "min": 60}, "call": "يا باشا", "places": {"home": 1}}
 
 class Pal(unittest.TestCase):
     def test_hers_alone(self):
         m = P.me({"name": "سلمى", "g": 1}, CONF, NAMES, VIEW, B._same); t = str(m)
         self.assertEqual((m["facts"], m["nick"], m["girl"], m["small"], m["known"]), (["بتحب الرسم"], "سوسو", True, False, True))
-        self.assertNotIn("gone", m); self.assertTrue(P.me({"name": "هدى", "g": 1}, CONF, NAMES, VIEW, B._same)["small"])   # (KG: still little)
+        self.assertEqual(m["min"], 60); self.assertNotIn("gone", m); self.assertTrue(P.me({"name": "هدى", "g": 1}, CONF, NAMES, VIEW, B._same)["small"])   # (KG: still little)
         for x in ("هدى", "سر", "دودو", "2020", "باشا", "places"): self.assertNotIn(x, t)
     def test_somebody_she_does_not_know(self):
         m = P.me({"name": "ليلى", "g": 1}, CONF, NAMES, VIEW, B._same); self.assertEqual((m["known"], m["facts"], m["key"]), (False, [], "K"))

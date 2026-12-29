@@ -49,7 +49,7 @@ const WALK = [
   const tapX = async (s) => { if (s.x) await page.touchscreen.tap((s.x[0] + s.x[2]) / 2, (s.x[1] + s.x[3]) / 2); };
   check(await page.evaluate(() => FaridaUI.mode === 'face' && !document.querySelector('#door.on')), 'her own face: no ✕');
   const parts = await page.evaluate(() => FaridaPlug.screens()); check(parts.length >= 8, 'her parts\' screens: ' + parts);
-  const known = await page.evaluate(() => FaridaDoor.list); const walked = WALK.map((x) => x[0]).concat('screen', 'photo', 'song', 'look', 'picture', 'count'); check(known.every((x) => walked.includes(x)), 'each thing door.js knows is walked: ' + known.filter((x) => !walked.includes(x)));
+  const known = await page.evaluate(() => FaridaDoor.list); const walked = WALK.map((x) => x[0]).concat('screen', 'photo', 'song', 'look', 'picture', 'count', 'news'); check(known.every((x) => walked.includes(x)), 'each thing door.js knows is walked: ' + known.filter((x) => !walked.includes(x)));   // news: news_ui.js C
   for (const [name, open, up] of WALK.concat(parts.map((p) => [p, null, null]))) {
     if (open) await page.evaluate(open); else await page.evaluate((p) => { FaridaUI.show(p, { keep: true }); }, name);
     const isUp = up || ((p) => FaridaPlug.shown() === p);
