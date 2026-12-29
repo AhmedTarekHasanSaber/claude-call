@@ -129,6 +129,8 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   watchdog). `home-agent/agent.py` is shared: a thread edits only its project's functions there and runs the whole NAS
   suite before pushing; it never pushes a half-done change to main (a branch until it ships).
 
+- Obscura (the headless browser he gave Claude, Dec 29: «أنا مدّيه لك أنت عشان يساعدك»): it lives in the CLOUD sessions only (the Default environment's setup script installs v0.3.0, pinned, sha256-checked): use `obscura fetch <url>` (or `obscura mcp`) to read or check a web page. NOT on the NAS: the NAS's Claude does house jobs that need no browsing, and a one-person binary with pre-allowed tools plus 160 MB on the NVMe isn't worth it there.
+
 ## Saving tokens (he said Dec 20: «البروجيكت ده بيسحب tokens اسرع م الطبيعي», AGREEMENTS «Saving tokens»)
 - A new session per task (not one session for days); long history lives in files, not in the chat.
 - This file holds only rules. How each part works today is in `STATUS.md` (grep the part you touch, don't read it all);
