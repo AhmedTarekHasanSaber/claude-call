@@ -422,7 +422,8 @@ Rules for whoever changes this project (a person or Claude):
   minute it is restarted (the VPN is never dropped). Logbook «بدّلت الخطين: … بقى الشغال». Only his hold swaps: nothing flips by
   itself. After a router reboot line 0 (the 140) is the active one again, with fo kept. Fable read it (14 points, all done). Tests
   `web/tests/lnswap_ui.js`, `home-agent/tests/test_wanswap.py` (busybox, fake router).
-  HIS FIRST SWAP (Dec 29 15:34, to the 225 line) WENT BACK («جربت … وما اشتغلتش»): the 225 line is a COLD standby (`wans_standby=0`,
+  HIS SWAPS (Dec 29 15:34, 15:47, 16:29, to the 140 line = unit 1: his names are by unit, `quota.json`) WENT BACK («جربت … وما اشتغلتش»); the third cut the
+  whole house 3 min (so the line carried nothing for anyone, not only the check's ping). The 140 line is a COLD standby (`wans_standby=0`,
   not connected until needed: state 0), it connected only after the 90 s, and the VPN wasn't checked on the way back (`vpn=0`).
   Fixed (Fable read it, 7 points done): a line that was down gets 3 minutes BY THE CLOCK (one that was up keeps 90 s; its state is
   read before anything restarts); the VPN is checked on EVERY way out (done, back, noswitch) and restarted, then once more a minute

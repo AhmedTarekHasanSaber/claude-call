@@ -4537,7 +4537,15 @@ nvram get custom_clientlist | tr '<' '\n' | grep -i -E 'AC:A2:13:7C:1B:BD|E0:AA:
         ("run", "sh /jffs/scripts/cc-flows.sh tick; sleep 30; sh /jffs/scripts/cc-flows.sh tick; echo acc: $(wc -l < /tmp/ccflows.acc); sort -k3 -nr /tmp/ccflows.acc | head -5; "
                 "echo map: $(wc -l < /tmp/ccdns.map); tail -3 /tmp/ccdns.map; sh /jffs/scripts/cc-wu.sh resolve; sh /jffs/scripts/cc-wu.sh ensure; iptables -nL FORWARD --line-numbers | head -4"),
     ]),
-    ("r29-swapwhy", [   # read-only (Dec 29, his first swap to the 225 line went back «noinet» with the VPN not up): what the
+    ("r30-swaplog", [   # read-only (Dec 29): his three swaps to the 140 line (wan1, cold, DHCP on a LAN port) all went back and the third
+        # cut the whole house 3 min: the router's own lines of 15:30-16:40 without the VPN's chatter, and its routes now (addresses cut)
+        ("wan", "cat /jffs/syslog.log-1 /jffs/syslog.log 2>/dev/null | grep -E 'Dec 29 1(5:[3-5]|6:[0-4])' | grep -v -E 'ovpn-client|openvpn|dnsmasq|kernel: (DROP|ACCEPT)' "
+                "| grep -i -E 'wan|dhcp|udhcpc|link|port|vlan|wanduck|dualwan|rc_service|restart|reboot|killswitch|start|stop' "
+                "| sed -E 's/([0-9]{1,3}\\.){3}[0-9]{1,3}/x.x.x.x/g; s/([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}/xx:xx/g' | tail -120"),
+        ("route", "ip route | sed -E 's/([0-9]{1,3}\\.){3}[0-9]{1,3}/x.x.x.x/g' | head -15; echo --rules; ip rule | head -15; "
+                  "for k in wan0_ifname wan0_gw_ifname wan0_proto wans_lanport wandog_interval wandog_maxfail vpn_client1_rgw vpn_client1_enforce; do echo $k=$(nvram get $k); done"),
+    ]),
+    ("r29-swapwhy", [   # read-only (Dec 29, his first swap to the 140 line (unit 1) went back «noinet» with the VPN not up): what the
         # router did, minute by minute, and the VPN now. Addresses are cut out of the log (its answer stays on the NAS anyway)
         ("res", "cat /tmp/ccwanswap.res /tmp/ccwanswap.out 2>&1 | tail -20"),
         ("now", "for k in wans_mode wan_primary wan_unit wans_standby wandog_enable wan0_state_t wan1_state_t wan1_sbstate_t wan1_auxstate_t wan1_proto wan1_ifname wan1_gw_ifname vpn_clientx_eas vpn_client1_state vpn_client1_errno; do echo $k=$(nvram get $k); done; "
@@ -4747,7 +4755,7 @@ def router_steps():
             try: out["ta"] = _ta_today()
             except Exception as e: out["ta"] = "FAIL " + str(e)[:200]
         print("router step", name, json.dumps(out, ensure_ascii=False)[:2000], flush=True)
-        if name.startswith(("r27", "r28", "r29")):   # the whole answer for `house_look diag probe=<name>`
+        if name.startswith(("r27", "r28", "r29", "r30")):   # the whole answer for `house_look diag probe=<name>`
             try: open("/data/" + name.replace("-", "_") + "_probe.txt", "w").write(json.dumps(out, ensure_ascii=False, indent=1))
             except OSError: pass
             ntfy.publish("diag", f"router step {name}: kept on the NAS")   # the router's settings stay home
@@ -10154,7 +10162,7 @@ if [ "$old" = "$to" ]; then say "done primary=$to vpn=$(vok && echo 1 || echo 0)
 say "doing step=switch"
 nvram set wans_mode=fo; nvram set wan_unit=$to
 service "restart_wan_if $to"
-# Dec 29, his first swap: the 225 line is a cold standby (wans_standby=0: not connected until it is needed) and it all went
+# Dec 29, his swaps: the 140 line (unit 1, his name for it) is a cold standby (wans_standby=0: not connected until it is needed) and it all went
 # back at 90 s. A line that was down gets 3 minutes by the clock (the count of turns is only a cap); the timeline (every
 # ~15 s: seconds, primary, the line's state, its internet) goes in the answer so a failure says why.
 [ "$ws" = 2 ] && { lim=90; cap=18; } || { lim=180; cap=36; }
