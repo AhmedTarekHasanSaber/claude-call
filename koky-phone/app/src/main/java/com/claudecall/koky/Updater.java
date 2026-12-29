@@ -56,9 +56,10 @@ final class Updater {
                 if (!src.isEmpty()) { try { j = new JSONObject(new String(get(src + "koky-version.json?t=" + now / 60000, 64 * 1024), "UTF-8")); } catch (Throwable e) { src = ""; } }
                 if (j == null) { src = RAW; j = new JSONObject(new String(get(RAW + "koky-version.json?t=" + now / 60000, 64 * 1024), "UTF-8")); }
                 int v = j.optInt("versionCode", 0), mine = (int) (Build.VERSION.SDK_INT >= 28 ? c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode() : c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode);
-                if ((shown && !evenShown) || talking) return;   // on the screen: asked again when she leaves it (upAt not written)
+                if (shown && !evenShown) return;   // on the screen: asked again when she leaves it (upAt not written)
+                if (v <= mine) { Nas.prefs(c).edit().putLong("upAt", now).apply(); res = "same"; return; }
+                if (talking) { res = "busy"; return; }   // a newer one, but Farida is talking with her: never under the talk (asked again after it; upAt not written)
                 Nas.prefs(c).edit().putLong("upAt", now).apply();
-                if (v <= mine) { res = "same"; return; }
                 if (!evenShown && v == Nas.prefs(c).getInt("stuck", 0)) { Nas.prefs(c).edit().putBoolean("needTap", true).apply(); return; }
                 byte[] apk = get(src + "koky.apk?v=" + v, 40 * 1024 * 1024);
                 MessageDigest md = MessageDigest.getInstance("SHA-256"); StringBuilder s = new StringBuilder();
@@ -72,7 +73,7 @@ final class Updater {
                 int id = pi.createSession(p);
                 try (PackageInstaller.Session ss = pi.openSession(id)) {
                     try (OutputStream o = ss.openWrite("koky.apk", 0, apk.length)) { o.write(apk); ss.fsync(o); }
-                    if ((shown && !evenShown) || talking) { ss.abandon(); return; }   // she came back while it downloaded: not under her finger
+                    if ((shown && !evenShown) || talking) { if (talking) res = "busy"; ss.abandon(); return; }   // she came back while it downloaded: not under her finger
                     Intent i = new Intent(c, Installed.class).putExtra("v", v);
                     int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                     ss.commit(PendingIntent.getBroadcast(c, id, i, fl).getIntentSender());

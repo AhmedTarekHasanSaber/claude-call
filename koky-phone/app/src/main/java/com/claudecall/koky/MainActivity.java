@@ -68,7 +68,8 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient() {
             /** the mic alone, to its own page alone, after Android's RECORD_AUDIO from her hand; anything else refused */
             @Override public void onPermissionRequest(PermissionRequest r) {
-                boolean mine = r.getOrigin() != null && ORIGIN.startsWith(r.getOrigin().toString().replaceAll("/?$", "/"));
+                String o = String.valueOf(r.getOrigin()); if (!o.endsWith("/")) o += "/";
+                boolean mine = ORIGIN.equals(o);   // (not a regex: "/?$" made «https://farida.app//» and every mic was refused; found by the Layan thread)
                 boolean onlyMic = r.getResources().length == 1 && PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r.getResources()[0]);
                 if (!mine || !onlyMic) { r.deny(); return; }
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) { r.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE }); return; }
