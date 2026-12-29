@@ -3878,6 +3878,7 @@ He said (to the main chat): «… وستريك جديدة تانية منفصل�
   Farida and the same profile of her as on the tablet, what she learns of her going to the one brain in the house; and her place. Asked of the tablet thread
   (a Farida build for her phone, like «فريدة كار»), not built yet.
 - A TAP ON THE BUILD NUMBER LOOKS FOR AN UPDATE, as in Heba's app (he said Dec 29 «سيبها زي تطبيق هبة», and asked it told to the main chat for every app with Farida's face): `upNow`, test `page_ui.js` «ver».
+- ITS UPDATES COME FROM THE HOUSE AT HOME (Dec 29, rule 1 of every Farida app): build 3, `Updater.house`: on the home Wi-Fi (the /24 the house was found on) `/dist/koky-version.json` + `/dist/koky.apk` from the LAN door first; GitHub only away or when the house doesn't answer.
 - The name «كوكي» stays in git as it is (folder, package, dist): he said Dec 29 «سيب كوكي زي ما هو», asked because the repo is public; her real name never goes there.
 - Tests: `koky-phone/tests/page_ui.js`, `home-agent/tests/test_farida_kid.py`.
 

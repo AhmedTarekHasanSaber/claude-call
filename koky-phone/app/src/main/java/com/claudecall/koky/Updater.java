@@ -51,13 +51,15 @@ final class Updater {
         if (evenShown) Nas.prefs(c).edit().putBoolean("needTap", false).apply();
         new Thread(() -> {
             try {
-                JSONObject j = new JSONObject(new String(get(RAW + "koky-version.json?t=" + now / 60000, 64 * 1024), "UTF-8"));
+                String src = house(c); JSONObject j = null;   // (Dec 29, every Farida app: the house's own copy on the home Wi-Fi first, GitHub only away or when it doesn't answer)
+                if (!src.isEmpty()) { try { j = new JSONObject(new String(get(src + "koky-version.json?t=" + now / 60000, 64 * 1024), "UTF-8")); } catch (Throwable e) { src = ""; } }
+                if (j == null) { src = RAW; j = new JSONObject(new String(get(RAW + "koky-version.json?t=" + now / 60000, 64 * 1024), "UTF-8")); }
                 int v = j.optInt("versionCode", 0), mine = (int) (Build.VERSION.SDK_INT >= 28 ? c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode() : c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode);
                 if (shown && !evenShown) return;   // on the screen: asked again when she leaves it (upAt not written)
                 Nas.prefs(c).edit().putLong("upAt", now).apply();
                 if (v <= mine) { res = "same"; return; }
                 if (!evenShown && v == Nas.prefs(c).getInt("stuck", 0)) { Nas.prefs(c).edit().putBoolean("needTap", true).apply(); return; }
-                byte[] apk = get(RAW + "koky.apk?v=" + v, 40 * 1024 * 1024);
+                byte[] apk = get(src + "koky.apk?v=" + v, 40 * 1024 * 1024);
                 MessageDigest md = MessageDigest.getInstance("SHA-256"); StringBuilder s = new StringBuilder();
                 for (byte x : md.digest(apk)) s.append(String.format("%02x", x & 0xff));
                 if (!s.toString().equals(j.optString("sha256", "").toLowerCase())) return;
@@ -80,9 +82,15 @@ final class Updater {
         }).start();
     }
 
+    /** "http://<the house's LAN door>/dist/" while the phone is on the home Wi-Fi (the /24 it was found on), else "" */
+    static String house(Context c) {
+        String lan = Nas.prefs(c).getString("nas", ""), pre = Nas.local24();
+        return !lan.isEmpty() && pre != null && lan.startsWith("http://" + pre) ? lan + "/dist/" : "";
+    }
+
     static byte[] get(String url, int max) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-        h.setConnectTimeout(15000); h.setReadTimeout(60000);
+        h.setConnectTimeout(url.startsWith("http://") ? 3000 : 15000); h.setReadTimeout(60000);
         try (InputStream in = h.getInputStream()) {
             ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[65536]; int n;
             while ((n = in.read(b)) > 0) { o.write(b, 0, n); if (o.size() > max) throw new Exception("too big"); }
