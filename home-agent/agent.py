@@ -10042,16 +10042,54 @@ def farida_car_msg_out(it):
 TV_MAP_FIRST = 32   # the Claude TV that shows the card only when its map is in, and draws thin streets («wide»)
 TV_MAP_BOTH = 33   # … and the pin, the home and how far (at, home, color, eta: farida_map.both)
 _tvarr = {"key": "", "till": 0.0, "a": {}, "z": 700}   # his last arrival for the TV: a key made for it alone, 5 minutes
-def farida_tv_arrive(a=None):
-    """he arrived (Dec 26 «يتفتح خريطه علي ال TV»): Claude TV's `tv arrive` with the house's map and his picture; it shows only on a TV that is on (tv.sh), 20 s, then what was there"""
+_tvarr_lock = threading.Lock()   # one look at the TV's state (and one wake) at a time
+_tvarr_off = {"woke": False, "till": 0.0, "waking": False}   # we woke the TV for a card: it goes back to sleep after the last one
+TV_ARR_S, TV_ARR_WAIT = 32, 1800   # the card's 20 s and what its map takes to come; how long a camera clip / the stars board that came meanwhile is waited for
+def _tv_arrive_wake(real=True):
+    """Dec 29, he said «المفروض تشغل التلفزيون لو مطفي», «في التجربة والحقيقي»: a TV that is off is woken for the card → "" it is on (or the photos are on it) | why not. A real one keeps to «متزعجنيش», his own switch; his try doesn't"""
+    with _tvarr_lock:
+        if tv("status").startswith("on"): return ""
+        if "wake=Dreaming" in tv("dreamstate"): tv("key", "KEYCODE_WAKEUP"); time.sleep(3); return ""   # (the photos on the screen: the TV is on, and stays)
+        if real and dnd_now(): return "the TV is off, and he asked not to be disturbed"
+        _tvarr_off["waking"] = True
+        try: r = tv("on", t=100)
+        finally: _tvarr_off["waking"] = False
+        if "TV is on" not in r: return "the TV wouldn't wake"
+        _tvarr_off["till"] = time.time() + 60; first, _tvarr_off["woke"] = not _tvarr_off["woke"], True
+        if first: threading.Thread(target=_tv_arrive_back, daemon=True, name="tv-arrive-off").start()
+        tv("key", "KEYCODE_WAKEUP"); time.sleep(8); return ""   # (like the clips: the first screen right after a wake doesn't come up)
+def _tv_arrive_back():
+    """the TV we woke goes back to sleep once the card is over; not over a clip, the cameras or the stars board (it waits for them), and not when somebody has started using it"""
+    out, end = "", time.time() + TV_ARR_WAIT
+    try:
+        while time.time() < end:
+            if time.time() < _tvarr_off["till"]: time.sleep(2); continue
+            with _tvarr_lock:
+                if time.time() < _tvarr_off["till"]: continue   # (another card meanwhile)
+                f = tv("focus"); ours = "ArriveActivity" in f and time.time() < _tvarr_off["till"] + 30   # (still on the screen: its map came late)
+                if not (ours or TV_ORIGIN or "ClipsActivity" in f or "LiveActivity" in f or "BoardActivity" in f):
+                    if not tv("status").startswith("on"): out = "it is off already"
+                    elif f and "launcher" not in f.lower() and "claudecall" not in f: out = "somebody opened something: left on"
+                    elif _watching(): out = "somebody is watching: left on"
+                    else: out = "off again: " + tv("off")
+                    _tvarr_off["woke"] = False; return
+            time.sleep(3 if ours else 10)
+        out = "left on (it was busy too long)"
+    except Exception as e: out = "failed " + type(e).__name__
+    finally: _tvarr_off["woke"] = False; diag("farida car: the TV woken for the arrival: " + out[:80])
+def farida_tv_arrive(a=None, real=True):
+    """he arrived (Dec 26 «يتفتح خريطه علي ال TV»): Claude TV's `tv arrive` with the house's map and his picture, 20 s, then what was there; a TV that is off is woken for it and put back (Dec 29)"""
     a = a or farida_car.arrive()
     if not a: return ""
     try:
+        why = _tv_arrive_wake(real)
+        if why: diag("farida car: the arrival on the TV: " + why); return why
         try: v = int(re.sub(r"\D", "", tv("appver", TV_APP).split("\n")[-1]) or 0)
         except (ValueError, IndexError): v = 0
         base = _clips_url(); k = uuid.uuid4().hex; z = farida_map.FAR if v >= TV_MAP_FIRST else 700; _tvarr.update(key=k, till=time.time() + 300, a=a, z=z); u = f"{base}/arrive/{k}/"
         _tvarr["both"] = v >= TV_MAP_BOTH; _tv_map()   # (Dec 28: «الخريطة تعمل لها بريبير الأول قبل ما تخش»: drawn and waiting before the TV is told)
         out = tv("arrive", str(a["lat"]), str(a["lon"]), base64.b64encode(a["say"].encode()).decode(), u + "map.json" if v >= 24 and farida_map.have() else "", u + "pin.jpg" if os.path.exists(farida_map.PIN) and a.get("who") != "her" else "", u + "say.ogg" if farida_say.phrase(a["say"]) else "")
+        _tvarr_off["till"] = time.time() + (TV_ARR_S if "arrive shown" in out else 0)
         out = "shown" if "arrive shown" in out else "the TV is off" if "TV off" in out else "the TV didn't take it"
     except Exception as e: out = "failed " + type(e).__name__
     diag("farida car: the arrival on the TV: " + out); return out   # (never where)
@@ -10066,7 +10104,7 @@ def farida_arrive_test(w):
     at = farida_places.point(m[1])
     if not at: return "no point"
     a = dict(id=uuid.uuid4().hex[:12], t=time.time(), kind="arrive", lat=round(at[0], 5), lon=round(at[1], 5), place=m[1], name="", say=farida_places.say(m[1], {" go": True, " near": farida_places.NEAR}.get(m[2], False)))   # (a real arrival meanwhile stays what it is)
-    voice = bool(farida_say.phrase(a["say"])); out = farida_tv_arrive(a)
+    voice = bool(farida_say.phrase(a["say"])); out = farida_tv_arrive(a, False)
     if out != "shown": return out
     time.sleep(7); f = f"/tmp/arr{uuid.uuid4().hex[:8]}.png"
     try:
@@ -10107,8 +10145,8 @@ def farida_place_test(place, kind, who):
     t0, tab = time.time(), ""; _pshown["ev"].clear(); _pshown.update(id=a["id"], no="", q=False)
     try: farida_act("map", a["id"])
     except Exception as e: tab = "والتابلت ماستلمش"; diag("farida places: a try: the tablet: " + type(e).__name__)
-    out = farida_tv_arrive(a)
-    tv_said = {"shown": "✓ ظهر على التلفزيون" + ("" if voice else " من غير صوتها (لسه بيتجهز)"), "the TV is off": "التلفزيون مقفول، فماظهرش عليه"}.get(out, "التلفزيون ماخدهوش")
+    got = []; th = threading.Thread(target=lambda: got.append(farida_tv_arrive(a, False)), daemon=True, name="tv-arrive-try"); th.start(); th.join(max(0, t0 + PLACE_WAIT - time.time())); out = got[0] if got else "waking" if _tvarr_off["waking"] or _tvarr_off["woke"] else "late"
+    tv_said = {"late": "التلفزيون لسه ماردّش", "waking": "التلفزيون كان مقفول وبيتفتح دلوقتي، والخريطة هتظهر عليه أول ما ينوّر وبعدها يتقفل تاني", "the TV wouldn't wake": "التلفزيون مقفول ومارضيش يتفتح", "shown": "✓ ظهر على التلفزيون" + ("" if voice else " من غير صوتها (لسه بيتجهز)"), "the TV is off": "التلفزيون مقفول، فماظهرش عليه"}.get(out, "التلفزيون ماخدهوش")
     tab = tab or _place_tablet(t0); _pshown["id"] = ""
     if "✓" in tab: return f"{tab}، {tv_said}: «{a['say']}»"   # (what he can see comes first)
     return f"{tv_said}، {tab}: «{a['say']}»"

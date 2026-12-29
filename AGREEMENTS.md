@@ -3648,6 +3648,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     300 MB, and the page had every one of those files listed and measured each 10 s and at each heartbeat, in the middle of her talk too: the page stood still 2.35 s (`stall-2352.listen-109`)
     and her voice ran dry (14 holes, 14 stalls that day). KEEP: nothing the page calls may walk through files; `Hear` counts once, on its own thread, and keeps the sum; `listen.js` does nothing in
     a talk. A hole in her sound is marked in the talk's line: `hole-<ms>[.<what held the page>]` (no name = the internet). Tests: `hear_java_test.js`, `listen_test.js` 7b, `engine_test.js`.
+  · A TV THAT IS OFF IS WOKEN FOR THE MAP (Dec 29; he said «المفروض تشغل التلفزيون لو مطفي», and asked for which: «في التجربة والحقيقي»): الوصول / المشي / قبلها بـ 5 كيلو / «جرّب»: the TV
+    wakes, shows the card, and goes back to sleep after it; left on when somebody opened something or watches meanwhile; a clip, the cameras or the stars board on it are waited for; the
+    photo screensaver = the TV is on, and stays. In «متزعجنيش» (his switch) a real one leaves it off, his try doesn't. `_tv_arrive_wake`, `_tv_arrive_back`. Test: `test_farida_car.py`.
   · HIS TRY SAYS THE TRUTH (Dec 29, build 153; he said «تجربه الاماكن مش شغاله»: the tablet had shown it, the TV was off, and nothing told him which): the tablet tells the house that the
     map is on its screen or why not (`carplace.json?on=<id>&no=<why>`), and «جرّب» answers with that, waited for 12 s; no word from it = «مش مؤكد». Tests: `arrive_ui.js`, `test_farida_car.py`.
   · WHERE THE TWO OF THEM ARE (Dec 29; he said «في التاب بتاع اماكني … شاشة بتوضح الخريطة والشخصيتين موجودين فين على الخريطة بالنسبة للبيت، وتجيب الكرنت لوكيشن

@@ -75,7 +75,7 @@ class FaridaCar(unittest.TestCase):
 
     def test_his_arrival_on_the_tv_by_a_key_of_its_own_for_five_minutes(self):   # Dec 26: «يتفتح خريطه علي ال TV … Pin بصورتي»
         self.let_in(); calls, said = [], []; v = ["24"]
-        def tv(*a, **k): calls.append(a); return v[0] if a[0] == "appver" else "arrive shown"
+        def tv(*a, **k): calls.append(a); return v[0] if a[0] == "appver" else "on" if a[0] == "status" else "arrive shown"
         with mock.patch.object(agent, "farida_act"), mock.patch.object(agent, "farida_tv_arrive"): self.ask("/farida/carmsg", obj={"kind": "arrive", "place": "home", "lat": 30.1, "lon": 31.2})
         with mock.patch.object(agent, "tv", tv), mock.patch.object(agent, "diag", said.append), mock.patch.object(agent.farida_map, "have", return_value=True), mock.patch.object(agent.farida_map, "view", return_value={"roads": []}):
             self.assertEqual(agent.farida_tv_arrive(), "shown"); c = calls[-1]; self.assertEqual(c[:3], ("arrive", "30.1", "31.2")); self.assertTrue(c[4].endswith("/map.json"))
@@ -297,11 +297,17 @@ class FaridaCar(unittest.TestCase):
             def __init__(s, sec, f, a=()): timers.append(f)
             def start(s): pass
         words = [""]; tab = lambda i: words[0] and agent.farida_place_shown("/farida/carplace.json?on=" + words[0].replace("ID", i))
-        tv = lambda a: seen.append((a["say"], car.arrive()["id"] == a["id"])) or tv.out
+        tv = lambda a, real=True: seen.append((a["say"], car.arrive()["id"] == a["id"])) or tv.out
         with mock.patch.object(agent, "PLACE_WAIT", .05), mock.patch.object(agent, "farida_act", side_effect=lambda *a: (acts.append(a[0]), tab(a[1]))), mock.patch.object(agent, "farida_tv_arrive", side_effect=tv), mock.patch.object(agent.threading, "Timer", T), mock.patch.object(agent.farida_say, "phrase", return_value=b"x"), mock.patch.object(agent, "diag") as log:
             tv.out = "shown"; r = agent.farida_place_test("work", "near", "him"); self.assertIn("✓ ظهر على التلفزيون", r); self.assertEqual((acts, seen), (["map"], [("بابا داخل على الشغل", True)]))
             with self.assertRaises(ValueError): agent.farida_place_test("work", "near", "him")   # (one at a time)
             timers.pop()(); self.assertEqual(car.ARRIVE["id"], "real")
+            hold = agent.threading.Event()   # the TV takes long to wake: he is told so, no ✓ of the TV
+            for waking, has in ((True, "بيتفتح دلوقتي"), (False, "لسه ماردّش")):
+                agent._tvarr_off.update(waking=waking, woke=False)
+                with mock.patch.object(agent, "farida_tv_arrive", side_effect=lambda *a: hold.wait(5)): r = agent.farida_place_test("work", "arrive", "him")
+                timers.pop()(); self.assertIn(has, r); self.assertNotIn("✓", r)
+            hold.set(); agent._tvarr_off.update(waking=False)
             tv.out = "the TV is off"; r = agent.farida_place_test("work", "leave", "her"); self.assertIn("مقفول", r); self.assertNotIn("✓", r); self.assertIn("ماما خارجة من الشغل", r); car.ARRIVE.update(id="new"); timers.pop()(); self.assertEqual(car.ARRIVE["id"], "new")   # (a real one meanwhile stays)
             for w, has in (("", "ماردّش"), ("ID", "✓ ظهرت على التابلت"), ("ID&q=1", "ساكتة"), ("ID&no=asleep", "نايمة"), ("ID&no=%3Cb%3E", "حصلت مشكلة"), ("0123456789ab", "ماردّش")):   # build 153: the tablet's own word
                 words[0] = w; r = agent.farida_place_test("work", "arrive", "him"); timers.pop()(); self.assertIn(has, r); self.assertEqual("✓" in r, "✓" in has or "ساكتة" in has); self.assertNotIn("<", r)
@@ -312,10 +318,48 @@ class FaridaCar(unittest.TestCase):
             timers.pop()()
         self.assertEqual((json.dumps(P._st), car.TOLD), (st0, told)); self.assertNotIn("الشغل", str(log.mock_calls)); car.ARRIVE.clear()
 
+    def test_a_tv_that_is_off_is_woken_for_the_card_and_put_back(self):   # Dec 29: «المفروض تشغل التلفزيون لو مطفي», «في التجربة والحقيقي»
+        self._pl(); A = agent; clock = [1000.0]; st = {}; calls = []; threads = []
+        def tv(*a, **k):
+            calls.append(a[0]); c = a[0]
+            if c == "status": return "on" if st["on"] else "asleep"
+            if c == "dreamstate": return "wake=" + ("Dreaming" if st.get("dream") else "Asleep") + " dream=0 top=?"
+            if c == "on": st["on"] = st["wakes"]; return "TV is on" if st["on"] else "TV still asleep"
+            if c == "key" and st.get("dream"): st["on"] = True
+            if c == "off": st["on"] = False; return "TV is off (sleep)"
+            if c == "appver": return "33"
+            if c == "arrive": st["shown"] = clock[0]; return "arrive shown" if st["on"] else "TV off: not shown"
+            if c == "focus": return "com.claudecall.tv/.ArriveActivity" if clock[0] - st.get("shown", 0) < st.get("card", 22) else st["focus"]
+            return st.get("playing", "") if c == "playing" else ""
+        def sleep(n):
+            clock[0] += n
+            if st.get("each"): st["each"](clock[0])
+        class Th:
+            def __init__(s, target=None, **k): s.f = target
+            def start(s): threads.append(s.f)
+        def go(real=True, **k):
+            st.clear(); st.update(on=False, wakes=True, focus="com.google.android.apps.tv.launcherx/.Home"); st.update(k); del calls[:], threads[:]; A._tvarr_off.update(woke=False, till=0.0, waking=False)
+            car.ARRIVE.clear(); car.ARRIVE.update(id="a", t=time.time(), kind="arrive", lat=30.1, lon=31.2, place="work", say="x"); r = A.farida_tv_arrive(dict(car.ARRIVE), real)
+            for f in list(threads): f()
+            return r, st["on"], calls.count("on"), calls.count("off")
+        with mock.patch.object(A, "tv", side_effect=tv), mock.patch.object(A, "_clips_url", return_value="http://10.0.0.5:8973"), mock.patch.object(A.farida_say, "phrase", return_value=b""), mock.patch.object(A, "_tv_map"), mock.patch.object(A.time, "sleep", side_effect=sleep), \
+             mock.patch.object(A.time, "time", side_effect=lambda: clock[0]), mock.patch.object(A.threading, "Thread", Th), mock.patch.object(A, "diag") as log, mock.patch.object(A, "dnd_now", return_value=None) as dnd:
+            self.assertEqual(go(), ("shown", False, 1, 1)); self.assertGreaterEqual(clock[0] - st["shown"], 24)   # woken, shown, asleep again and never before the card is over
+            self.assertEqual(go(on=True), ("shown", True, 0, 0)); self.assertEqual(threads, [])   # a TV that was on: only the card
+            self.assertEqual(go(dream=True), ("shown", True, 0, 0))   # the photos were on it: on, and left on
+            self.assertEqual(go(wakes=False), ("the TV wouldn't wake", False, 1, 0)); self.assertNotIn("arrive", calls)
+            self.assertEqual(go(card=50)[1:], (False, 1, 1)); self.assertGreaterEqual(clock[0] - st["shown"], 50)   # its map came late: not cut
+            self.assertEqual(go(focus="com.plexapp.android/.Main")[1:], (True, 1, 0)); self.assertEqual(go(playing="com.netflix.ninja")[1:], (True, 1, 0))   # somebody started using it
+            def clip(t):   # a camera clip came meanwhile: it is waited for, then the TV goes off
+                A.TV_ORIGIN.clear(); (t - st.get("shown", t) < 90) and A.TV_ORIGIN.update(was_on=True, t=t); st["seen"] = bool(A.TV_ORIGIN) and calls.count("off") > 0 or st.get("seen", False)
+            self.assertEqual(go(each=clip)[1:], (False, 1, 1)); self.assertFalse(st["seen"]); A.TV_ORIGIN.clear()
+            dnd.return_value = "sound"; self.assertEqual(go()[1:], (False, 0, 0)); self.assertEqual(go(False)[0], "shown")   # «متزعجنيش»: a real one leaves it off; his own try doesn't
+            self.assertNotIn("30.1", str(log.mock_calls)); A._tvarr_off.update(woke=False)
+
     def test_her_card_has_not_his_picture(self):
-        self._pl(); calls = []; tv = lambda *a, **k: calls.append(a) or ("32" if a[0] == "appver" else "arrive shown"); order = []
+        self._pl(); calls = []; tv = lambda *a, **k: calls.append(a) or ("32" if a[0] == "appver" else "on" if a[0] == "status" else "arrive shown"); order = []
         with mock.patch.object(agent, "tv", side_effect=tv), mock.patch.object(agent, "_clips_url", return_value="http://10.0.0.5:8973"), mock.patch.object(agent.os.path, "exists", return_value=True), mock.patch.object(agent.farida_say, "phrase", return_value=b""), mock.patch.object(agent.farida_map, "view", side_effect=lambda *a: order.append((len(calls), a[4])) or {}):
-            car.TOLD.clear(); car.msg_in({"kind": "near", "place": "work", "_src": "phone", "_who": "her"}); agent.farida_tv_arrive(); self.assertEqual(calls[-1][5], ""); self.assertEqual(order, [(1, agent.farida_map.FAR)])   # (the map is ready before the TV hears of it)
+            car.TOLD.clear(); car.msg_in({"kind": "near", "place": "work", "_src": "phone", "_who": "her"}); agent.farida_tv_arrive(); self.assertEqual(calls[-1][5], ""); self.assertEqual(order, [(2, agent.farida_map.FAR)])   # (the map is ready before the TV hears of it)
             car.msg_in({"kind": "near", "place": "work", "_src": "phone"}); agent.farida_tv_arrive(); self.assertTrue(calls[-1][5].endswith("/pin.jpg"))
         car.ARRIVE.update(who="her"); self.assertFalse(self.ask("/farida/carplace.json", TAB)[1].get("pin"))
 
@@ -330,7 +374,7 @@ class FaridaCar(unittest.TestCase):
         self.assertEqual(P.find("https://maps.app.goo.gl/abc?g_st=a", step=lambda u: "https://maps.google.com/?q=12.345678,23.456789&z=1"), (12.345678, 23.456789)); self.assertIsNone(P.find("https://maps.app.goo.gl/abc", step=lambda u: "https://10.0.0.1/?q=12.345678,23.456789"))
 
     def test_her_voice_goes_to_the_tv_with_the_map(self):
-        self._pl(); calls = []; tv = lambda *a, **k: calls.append(a) or ("24" if a[0] == "appver" else "arrive shown"); snd = {"b": None}
+        self._pl(); calls = []; tv = lambda *a, **k: calls.append(a) or ("24" if a[0] == "appver" else "on" if a[0] == "status" else "arrive shown"); snd = {"b": None}
         with mock.patch.object(agent, "tv", side_effect=tv), mock.patch.object(agent, "_clips_url", return_value="http://10.0.0.5:8973"), mock.patch.object(agent.farida_say, "phrase", side_effect=lambda t: snd["b"]), mock.patch.object(agent, "farida_act"):
             car.msg_in({"kind": "arrive", "place": "work"}); agent.farida_tv_arrive(); self.assertEqual(calls[-1][6], ""); snd["b"] = b"OggS"; agent.farida_tv_arrive(); u = calls[-1][6]; self.assertTrue(u.endswith("/say.ogg"))
             self.assertEqual(agent._tv_arrive_get("/arrive/" + u.split("/arrive/")[1]), (200, b"OggS", "audio/ogg")); was = car.arrive()["id"]
