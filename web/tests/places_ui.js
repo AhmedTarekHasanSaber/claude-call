@@ -8,7 +8,8 @@ const WHERE = (q) => ({ map: { w: q.w, h: q.h, areas: [['green', [100, 100, 300,
     roads: [[4, 'الطريق الدائري', [0, 300, q.w, 320]], [2, 'شارع النصر', [400, 0, 420, q.h]]], names: [['مدينة نصر', 200, 200, 'place']] },
   home: [q.w * .3, q.h * .6], people: [
     { who: 'him', at: [q.w * .75, q.h * .25], home: false, t: Date.now() / 1000 - 2 * 3600, src: 'phone', place: '', eta: 'حوالي 12 كيلو من البيت، يعني تقريبًا 20 دقيقة بالعربية' },
-    { who: 'her', at: null, home: true, t: Date.now() / 1000 - 300, src: 'phone', place: '', eta: '' }] });
+    { who: 'her', at: null, home: true, t: Date.now() / 1000 - 300, src: 'phone', place: 'البيت', eta: '', why: herWhy }] });
+let herWhy = '';
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
@@ -83,6 +84,10 @@ const WHERE = (q) => ({ map: { w: q.w, h: q.h, areas: [['green', [100, 100, 300,
     if (!(pos.him[0] > pos.home[0] + .2 && pos.him[1] < pos.home[1] - .15)) errs.push('him not up-right of the home: ' + JSON.stringify(pos));
     if (Math.hypot(pos.her[0] - pos.home[0], (pos.her[1] - pos.home[1]) * .6) > .15) errs.push('her not by the home: ' + JSON.stringify(pos));
     if (!places.some((c) => c.where && c.where.w > 0)) errs.push('no where asked');
+    herWhy = 'ask'; await p.click('#fplmap .pmrf'); await p.waitForTimeout(2500);
+    { const t2 = await p.$eval('#fplmap', (e) => e.textContent.replace(/\s+/g, ' '));
+      if (!/هبة · مستنية موافقة هبة على موبايلها/.test(t2) || await p.$('#fplmap .pmap .pmpin[data-who=her]')) errs.push('her waiting for her OK: ' + t2); }
+    herWhy = ''; await p.click('#fplmap .pmrf'); await p.waitForTimeout(2500);
     await p.$eval('#fplmap', (e) => e.scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);
     await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-pmap.png') });
     await p.click('#fplmap .pmap'); await p.waitForSelector('#fmapbig canvas', { timeout: 15000 }).catch(() => errs.push('the big map did not open'));

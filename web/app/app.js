@@ -4118,14 +4118,16 @@
         const [v, u] = m < 60 ? [n(m), en ? "min" : "دقيقة"] : m < 48 * 60 ? [m < 90 ? "1" : n(m / 60), en ? "h" : "ساعة"] : [n(m / 1440), en ? "days" : "يوم"];
         return m < 1 ? (en ? "just now" : "دلوقتي") : en ? v + " " + u + " ago" : "من " + v + " " + u; };
       const stale = (t) => !t || Date.now() / 1000 - t > 3 * 3600;
-      const where = (p) => !p.t ? tr("مش معروف") : p.home ? tr("في البيت") : p.place ? (I18.en() ? "at " : "في ") + p.place : p.eta || tr("برّه البيت");
+      // (the house's why: never / off / ask / far / map; Dec 29 from the tablet thread)
+      const WHY = { never: "ماجاش مكان لسه", off: "مكانها مقفول من عندك", ask: "مستنية موافقة هبة على موبايلها" };
+      const where = (p) => WHY[p.why] ? tr(WHY[p.why]) : !p.t ? tr("مش معروف") : p.home ? tr("في البيت") : p.place ? (I18.en() ? "at " : "في ") + p.place : p.eta || tr("برّه البيت");
       const pin = (p, pics) => { const u = pics[PIC[p.who]]; return `<i class="pmpin${stale(p.t) ? " old" : ""}" data-who="${p.who}" style="--who:${COL[p.who] || COL.him}">${u ? `<img alt="" src="${esc(u)}">` : `<b>${esc(tr(NAME[p.who] || "").slice(0, 1))}</b>`}</i>`; };
       const people = (wr) => (wr.people || []).filter((p) => p && COL[p.who]);
       const html = (wr, pics) => `<div class="pmap">${wr.map ? "<canvas></canvas>" : `<div class="pmnone">${esc(tr("خريطة البيت لسه مش جاهزة"))}</div>`}
-          ${wr.home ? `<i class="pmhome">${P.home}</i>` : ""}${people(wr).filter((p) => p.at || (p.home && wr.home)).map((p) => pin(p, pics)).join("")}
+          ${wr.home ? `<i class="pmhome">${P.home}</i>` : ""}${people(wr).filter((p) => !WHY[p.why] && (p.at || (p.home && wr.home))).map((p) => pin(p, pics)).join("")}
           <button class="pmrf" aria-label="${esc(tr("حدّث"))}">${I.repeat}</button><small class="pmosm" dir="ltr">© OpenStreetMap</small></div>
         <div class="pmwho">${people(wr).map((p) => `<div class="pmrow" style="--who:${COL[p.who]}">${pin(p, pics)}<div><b>${esc(tr(NAME[p.who]))} · ${esc(where(p))}</b>
-          <small class="${stale(p.t) ? "warn" : ""}">${esc(tr("آخر مكان"))} ${esc(ago(p.t))}${p.src && SRC[p.src] ? " · " + esc(tr(SRC[p.src])) : ""}</small></div></div>`).join("")}</div>`;
+          ${p.t && !WHY[p.why] ? `<small class="${stale(p.t) ? "warn" : ""}">${esc(tr("آخر مكان"))} ${esc(ago(p.t))}${p.src && SRC[p.src] ? " · " + esc(tr(SRC[p.src])) : ""}${p.why === "far" ? " · " + esc(tr("برّه الخريطة")) : ""}</small>` : ""}</div></div>`).join("")}</div>`;
       function draw(cv, m) {
         const box = cv.parentElement, w = box.clientWidth, h = box.clientHeight, r = Math.min(2, window.devicePixelRatio || 1); cv.width = w * r; cv.height = h * r;
         const g = cv.getContext("2d"); g.fillStyle = C.land; g.fillRect(0, 0, cv.width, cv.height);

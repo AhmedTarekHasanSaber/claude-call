@@ -146,6 +146,11 @@ public class PlaceWatch {
         long t = System.currentTimeMillis(); String text = cmd.toString();
         JSONObject o = new JSONObject().put("id", id).put("kind", "devices").put("command", text).put("ts", t).put("sig", Lan.sign(secret, id, t, text));
         String[] r = Lan.fetch1(base + "/cc/in/cmd", o.toString(), 8000); String code = r[0];
+        if ("0".equals(code) && base.equals(lan) && !ts.isEmpty()) {   // (Dec 29: the Wi-Fi didn't answer: Tailscale once, the old way only knew one door)
+            String[] r2 = Lan.fetch1(Ts.base(ts) + "/cc/in/cmd", o.toString(), 8000);
+            if ("200".equals(r2[0])) return true;
+            if (r.length > 2) r = new String[]{r[0], r[1], r[2] + " / Tailscale " + r2[0] + (r2.length > 2 ? " " + r2[2] : "")};
+        }
         if (!"200".equals(code)) lastErr = "house answered " + code + (base.equals(lan) ? " (Wi-Fi)" : " (Tailscale)") + (r.length > 2 ? " " + r[2].substring(0, Math.min(120, r[2].length())) : "");
         return "200".equals(code);
     }
