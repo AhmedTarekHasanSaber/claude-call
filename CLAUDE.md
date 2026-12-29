@@ -199,6 +199,8 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   5. Each person's app (Heba, Layan, Koky …) has its own special things, chosen by him.
   6. All the apps share ONE memory and ONE personality: the house's Farida (no app keeps a memory or a character of its own).
   7. NOTHING he didn't ask for is added to an app (his example: a button to stop sharing the GPS); an idea of ours is asked first, never shipped on its own.
+  8. A tap on the version number checks for an update AT ONCE in every app with Farida's face (he said Dec 29 «سيبها زي تطبيق هبة … فكل التطبيقات اللي فيها وش فريده»): «دي آخر نسخة ✓», or the newer one is downloaded and installed then and there (Heba's `Updater.res` / `upNow`).
+  The car box's label is «فريدة» too (he said Dec 29; its lock stays two taps, his OK).
 - Heba's «فريدة» app (`board-phone`, Dec 28): updates itself in the background with no tap (hourly + when she leaves it, never on her screen); every new build keeps that (AGREEMENTS «HER APP UPDATES ITSELF»).
   NO OPTION OF MY OWN IN IT (he said Dec 29 «ما تضيفش option من دماغك غير لمّا أقول لك عليه»): no line, switch, button or card on her app's screen unless he asked for it; a one-time question he asked for is the most (build 12 took away the map line, build 13 the notice's «وقّفي الخريطة» button).
 - Farida (the tablet), Dec 28: WHATEVER opens over her face has ONE ✕ at the very top right, and her eyes always stay on the screen (his rule, «أي حاجة تفتح … زرار فوق على اليمين خالص X …
