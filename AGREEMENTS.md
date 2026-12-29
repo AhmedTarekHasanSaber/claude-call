@@ -3774,6 +3774,14 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   ones moved into the page while it is open (their buttons keep working, a refresh shows inside it, they go back when it closes).
   A new thing in her tab goes INTO one of these pages, never a new row on the tab. «جرّب» shows only on a place with a saved link
   (the page says so). Fable read it (4 points, all done). Tests `farida_tab_ui.js` (+ `ftile.js` for the others).
+- Dec 29 WHERE HE AND HEBA ARE, ON A MAP (he said «في التاب بتاع اماكني عايز يبقى فيه شاشة بتوضح الخريطة والشخصيتين بابا وهبة
+  موجودين فين على الخريطة بالنسبة للبيت، وتجيب الكرنت لوكيشن بتاعهم واخر مرة جاب اللوكيشن من كام ساعة»): at the top of «أماكني» a map
+  card (`#fplmap`, `PlaceMap`): the house's own map (its tiles, drawn like the tablet's arrival map), the home, «بابا» blue and «هبة»
+  violet with their photos (`cc_pplpic`), a dotted line to the home from whoever is away; under it a line each: where (في البيت / في
+  <place> / how far and how long by car) and «آخر مكان من … · من الموبايل/التابلت/العربية» (amber and grey pin after 3 h). A tap opens it
+  full screen; ↻ and every minute while open. The house answers `farida_places {where: {w, h}}` with `farida_where {map, home, people}`
+  in the PICTURE'S DOTS ONLY: no lat/lon ever reaches the phone (the house side is the tablet thread's: farida_places / farida_map).
+  An older house sends nothing and the card stays hidden. Test: `places_ui.js`.
 
 ## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)
 He said (by voice): «عايزك تعملي لي board على التابلت بتاع فريدة … لوحة كمان، تبقى بعد اللوحتين اللي موجودين بتوع الطقس والساعة … لما بتعمل حاجة صح

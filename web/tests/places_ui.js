@@ -3,6 +3,12 @@
 const { chromium } = require('playwright'); const F = require('./ftile.js'); const crypto = require('crypto');
 const KEY = 'cd'.repeat(24);
 const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
+// Dec 29: the house's own map, him away (blue line to the home), Heba at home; a picture in its own dots, never a lat/lon
+const WHERE = (q) => ({ map: { w: q.w, h: q.h, areas: [['green', [100, 100, 300, 100, 300, 300, 100, 300]], ['water', [500, 400, 700, 400, 700, 560, 500, 560]]],
+    roads: [[4, 'الطريق الدائري', [0, 300, q.w, 320]], [2, 'شارع النصر', [400, 0, 420, q.h]]], names: [['مدينة نصر', 200, 200, 'place']] },
+  home: [q.w * .3, q.h * .6], people: [
+    { who: 'him', at: [q.w * .75, q.h * .25], home: false, t: Date.now() / 1000 - 2 * 3600, src: 'phone', place: '', eta: 'حوالي 12 كيلو من البيت، يعني تقريبًا 20 دقيقة بالعربية' },
+    { who: 'her', at: null, home: true, t: Date.now() / 1000 - 300, src: 'phone', place: '', eta: '' }] });
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
@@ -38,7 +44,7 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
         if (lc.her) herSt.on = lc.her.on;
         if (lc.set && lc.set.id) { const x = pl.find((y) => y.id === lc.set.id); if (x) { x.her = x.her || { arrive: { on: false, text: '', auto: 'ماما وصلت' }, leave: { on: false, text: '', auto: 'ماما مشيت' } };
           for (const k of ['arrive', 'leave']) { if (('her_' + k + '_on') in lc.set) x.her[k].on = lc.set['her_' + k + '_on']; if (('her_' + k + '_text') in lc.set) x.her[k].text = lc.set['her_' + k + '_text']; } } }
-        m = { id: last.id, kind: 'devices', farida_places: pl, ...(window_her ? { farida_her: herSt } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
+        m = { id: last.id, kind: 'devices', farida_places: pl, ...(window_her ? { farida_her: herSt } : {}), ...(lc.where ? { farida_where: WHERE(lc.where) } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
       if (lc.op === 'farida_place_test') { places.push(lc); m = { id: last.id, kind: 'devices', result: '✓ ظهر على التلفزيون: «بابا وصل الشغل»' }; }
       if (lc.op === 'farida_people') m = { id: last.id, kind: 'devices', farida_people: people };
       if (lc.op === 'farida_learn') { if (lc.name) people.push({ id: 'p9', name: lc.name, role: lc.role, pics: 0, notes: 0, who: lc.who, how: lc.how });
@@ -67,6 +73,22 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800);
   const last = () => { const f = cmds.map((c) => JSON.parse(c.command)).filter((c) => /^farida_/.test(c.op || '')); return f[f.length - 1] || {}; };
   await p.click('.ftile[data-t=places]'); await p.waitForSelector('.fplaces .fplrow', { timeout: 20000 }).catch(() => {});
+  // Dec 29 («شاشة بتوضح الخريطة والشخصيتين بابا وهبة … واخر مرة جاب اللوكيشن من كام ساعة»)
+  await p.waitForSelector('#fplmap:not([hidden]) canvas', { timeout: 20000 }).catch(() => errs.push('no map in «أماكني»'));
+  { const t = await p.$eval('#fplmap', (e) => e.textContent.replace(/\s+/g, ' '));
+    if (!/بابا · حوالي 12 كيلو من البيت/.test(t) || !/آخر مكان من 2 ساعة · من الموبايل/.test(t)) errs.push('him on the map: ' + t);
+    if (!/هبة · في البيت/.test(t) || !/آخر مكان من 5 دقيقة/.test(t)) errs.push('her on the map: ' + t);
+    const pos = await p.evaluate(() => { const b = document.querySelector('#fplmap .pmap').getBoundingClientRect(), r = (q) => { const x = document.querySelector('#fplmap .pmap ' + q).getBoundingClientRect(); return [(x.left + x.width / 2 - b.left) / b.width, (x.top + x.height / 2 - b.top) / b.height]; };
+      return { home: r('.pmhome'), him: r('.pmpin[data-who=him]'), her: r('.pmpin[data-who=her]') }; });
+    if (!(pos.him[0] > pos.home[0] + .2 && pos.him[1] < pos.home[1] - .15)) errs.push('him not up-right of the home: ' + JSON.stringify(pos));
+    if (Math.hypot(pos.her[0] - pos.home[0], (pos.her[1] - pos.home[1]) * .6) > .15) errs.push('her not by the home: ' + JSON.stringify(pos));
+    if (!places.some((c) => c.where && c.where.w > 0)) errs.push('no where asked');
+    await p.$eval('#fplmap', (e) => e.scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);
+    await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-pmap.png') });
+    await p.click('#fplmap .pmap'); await p.waitForSelector('#fmapbig canvas', { timeout: 15000 }).catch(() => errs.push('the big map did not open'));
+    await p.waitForTimeout(900); await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-pmapbig.png') });
+    await p.click('.fmapbig [data-x]'); await p.waitForTimeout(600);
+    if (await p.$('.fmapbig')) errs.push('the big map did not close'); }
   const lp = () => places[places.length - 1] || {};
   if ((await p.$$('.fplaces .fplrow')).length !== 3) errs.push('rows: ' + (await p.$$('.fplaces .fplrow')).length);
   if (await p.$('.fplrow[data-id=home] [data-a=del]')) errs.push('home can be deleted');

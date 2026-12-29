@@ -3483,7 +3483,7 @@
     // Dec 21 (he asked: «فريده سعات بتتعرف عالناس غلط فخلي في option اعمل move لصوره من شخص لشخص تاني صح»)
     async picMove(id, k, to) { const b = await this.lan({ op: "farida_pic_move", id, k, to, lite: 1 }, this.PPL_OFF); return [b.result || "✓ الصورة اتنقلت، وفريدة هتعرفه صح", b.farida_pics || {}]; },
     // Dec 28 «أماكني» (he said «عايز السيتنج بتاع الاماكن ديت موجوده عندي على فريده موبايل»): the NAS keeps the points, the answer never has one
-    async places(q) { const b = await this.lan({ op: "farida_places", ...(q || {}) }, this.PPL_OFF); return [b.result || "", Array.isArray(b.farida_places) ? b.farida_places : [], b.farida_her]; },
+    async places(q) { const b = await this.lan({ op: "farida_places", ...(q || {}) }, this.PPL_OFF); return [b.result || "", Array.isArray(b.farida_places) ? b.farida_places : [], b.farida_her, b.farida_where]; },
     async picDel(id, k) { const b = await this.lan({ op: "farida_pic_del", id, k, lite: 1 }, this.PPL_OFF); return [b.result || "✓ فريدة شالت الصورة دي", b.farida_pics || {}]; },
     async mind() { return (await this.lan({ op: "farida_mind" }, this.PPL_OFF)).farida_mind || {}; },
     async mindDel(what, fact) { const b = await this.lan({ op: "farida_mind_del", what, fact }, this.PPL_OFF); return [b.result || "✓ فريدة نسيت دي", b.farida_mind || {}]; },
@@ -4092,12 +4092,65 @@
       m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fprobs"><div><h3>مشاكل فريدة</h3><div id="fprl">${faridaProbs(fins || {})}</div></div></div>`;
       document.body.appendChild(m); bindActs(m);
     };
+    // Dec 29: where he and Heba are now, against the home, on the house's own map (drawn like the tablet's arrival map)
+    const PlaceMap = (() => {
+      const C = { land: "#f4f3ef", green: "#c8e6c9", grey: "#e8eaed", water: "#aadaff", way: "#ffffff", edge: "#dadce0", big: "#f9c74f", bigEdge: "#eeb033", word: "#5f6368" };
+      const COL = { him: "#5aa9ff", her: "#b48cff" }, NAME = { him: "بابا", her: "هبة" }, PIC = { him: "me", her: "her" }, SRC = { phone: "من الموبايل", tablet: "من التابلت", car: "من العربية" };
+      const n = (v) => String(Math.round(v));
+      const ago = (t) => { if (!t) return tr("ماجاش مكان لسه"); const m = Math.max(0, Date.now() / 1000 - t) / 60, en = I18.en();
+        const [v, u] = m < 60 ? [n(m), en ? "min" : "دقيقة"] : m < 48 * 60 ? [m < 90 ? "1" : n(m / 60), en ? "h" : "ساعة"] : [n(m / 1440), en ? "days" : "يوم"];
+        return m < 1 ? (en ? "just now" : "دلوقتي") : en ? v + " " + u + " ago" : "من " + v + " " + u; };
+      const stale = (t) => !t || Date.now() / 1000 - t > 3 * 3600;
+      const where = (p) => !p.t ? tr("مش معروف") : p.home ? tr("في البيت") : p.place ? (I18.en() ? "at " : "في ") + p.place : p.eta || tr("برّه البيت");
+      const pin = (p, pics) => { const u = pics[PIC[p.who]]; return `<i class="pmpin${stale(p.t) ? " old" : ""}" data-who="${p.who}" style="--who:${COL[p.who] || COL.him}">${u ? `<img alt="" src="${esc(u)}">` : `<b>${esc(tr(NAME[p.who] || "").slice(0, 1))}</b>`}</i>`; };
+      const people = (wr) => (wr.people || []).filter((p) => p && COL[p.who]);
+      const html = (wr, pics) => `<div class="pmap">${wr.map ? "<canvas></canvas>" : `<div class="pmnone">${esc(tr("خريطة البيت لسه مش جاهزة"))}</div>`}
+          ${wr.home ? `<i class="pmhome">${P.home}</i>` : ""}${people(wr).filter((p) => p.at || (p.home && wr.home)).map((p) => pin(p, pics)).join("")}
+          <button class="pmrf" aria-label="${esc(tr("حدّث"))}">${I.repeat}</button><small class="pmosm" dir="ltr">© OpenStreetMap</small></div>
+        <div class="pmwho">${people(wr).map((p) => `<div class="pmrow" style="--who:${COL[p.who]}">${pin(p, pics)}<div><b>${esc(tr(NAME[p.who]))} · ${esc(where(p))}</b>
+          <small class="${stale(p.t) ? "warn" : ""}">${esc(tr("آخر مكان"))} ${esc(ago(p.t))}${p.src && SRC[p.src] ? " · " + esc(tr(SRC[p.src])) : ""}</small></div></div>`).join("")}</div>`;
+      function draw(cv, m) {
+        const box = cv.parentElement, w = box.clientWidth, h = box.clientHeight, r = Math.min(2, window.devicePixelRatio || 1); cv.width = w * r; cv.height = h * r;
+        const g = cv.getContext("2d"); g.fillStyle = C.land; g.fillRect(0, 0, cv.width, cv.height);
+        const k = Math.min(w / m.w, h / m.h) * r, ox = (w * r - m.w * k) / 2, oy = (h * r - m.h * k) / 2; g.setTransform(k, 0, 0, k, ox, oy);
+        const path = (l) => { g.moveTo(l[0], l[1]); for (let i = 2; i < l.length; i += 2) g.lineTo(l[i], l[i + 1]); };
+        for (const kind of ["land", "grey", "green", "water"]) { g.fillStyle = C[kind]; for (const a of m.areas || []) if (a[0] === kind) { g.beginPath(); for (let i = 1; i < a.length; i++) path(a[i]); g.fill("evenodd"); } }
+        g.lineCap = g.lineJoin = "round"; const wide = m.wide || [0, 6, 10, 13, 17];
+        for (const c of [1, 2, 3, 4]) for (const edge of [1, 0]) { g.strokeStyle = c === 4 ? (edge ? C.bigEdge : C.big) : edge ? C.edge : C.way; g.lineWidth = wide[c] + (edge ? 2 : 0); g.beginPath(); for (const x of m.roads || []) if (x[0] === c) path(x[2]); g.stroke(); }
+        g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = 4; g.strokeStyle = "rgba(255,255,255,.92)"; g.font = "600 20px system-ui, sans-serif";
+        for (const p of (m.names || []).filter((p) => p[3] === "place").slice(0, 14)) { g.strokeText(p[0], p[1], p[2]); g.fillStyle = "#3c4043"; g.fillText(p[0], p[1], p[2]); }
+        return (pt) => [(ox + pt[0] * k) / r, (oy + pt[1] * k) / r];
+      }
+      function paint(c, wr) {
+        const box = c.querySelector(".pmap"), cv = box.querySelector("canvas");
+        const k = Math.min(box.clientWidth / ((wr.map || {}).w || 800), box.clientHeight / ((wr.map || {}).h || 600));
+        const on = cv && wr.map ? draw(cv, wr.map) : (pt) => [pt[0] * k, pt[1] * k];
+        const put = (e, pt, dx) => { const [x, y] = on(pt); e.style.left = x + (dx || 0) + "px"; e.style.top = y + "px"; };
+        const hm = box.querySelector(".pmhome"); if (hm) put(hm, wr.home);
+        let i = 0; box.querySelectorAll(".pmpin").forEach((e) => { const p = people(wr).find((x) => x.who === e.dataset.who);
+          if (!p) return; if (p.at && !p.home) put(e, p.at); else { put(e, wr.home, (i++ ? -1 : 1) * 26); e.classList.add("athome"); } });
+        if (wr.home && wr.map) { const g = cv.getContext("2d"), r = Math.min(2, window.devicePixelRatio || 1); g.setTransform(r, 0, 0, r, 0, 0); g.setLineDash([3, 9]); g.lineWidth = 3;
+          for (const p of people(wr)) if (p.at && !p.home) { const a = on(wr.home), b = on(p.at); g.strokeStyle = COL[p.who]; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } }
+      }
+      async function big(get, pics) {
+        const m = document.createElement("div");
+        m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show fmapbig"><div class="fplmap" id="fmapbig"><div class="pmnone">${esc(tr("بجيب الخريطة…"))}</div></div>
+          <button class="opt ghost" data-x="1">${esc(tr("رجوع"))}</button></div>`;
+        document.body.appendChild(m);
+        m.querySelector(".sheet-bg").onclick = m.querySelector("[data-x]").onclick = () => m.remove();
+        const wr = await get(true); const c = m.querySelector("#fmapbig"); if (!m.isConnected) return;
+        if (!wr) { c.innerHTML = `<div class="pmnone">${esc(tr("البيت ماردّش بالخريطة"))}</div>`; return; }
+        c.innerHTML = html(wr, pics); paint(c, wr); const rf = c.querySelector(".pmrf"); if (rf) rf.remove();
+      }
+      return { html, paint, big, ago };
+    })();
     // Dec 28: «أماكني», his places for Farida (the tablet, the car, the phone): the list, add by a Google Maps link or «أنا هنا دلوقتي»,
     // rename, on / off, delete (asks first). The home three are fixed: their place changes and their words go off, never deleted.
     // A point goes straight from the phone's fix to the NAS (home Wi-Fi / Tailscale) and is kept nowhere here, logged nowhere.
     const placesOpen = () => {
       const m = document.createElement("div");
       m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fplaces"><div><h3>أماكني</h3><small class="wrap fhst" id="fplst">بجيبها من الـ NAS…</small>
+        <div class="card fcard fplmap" id="fplmap" hidden></div>
         <div class="card fcard" id="fplshare"></div><div class="card fcard" id="fplher" hidden></div><div class="card fcard" id="fpll"></div>
         <div class="sec" id="fplh">ضيف مكان</div><div class="card fcard fpladd">
           <div class="fbin"><input id="fplname" maxlength="30" dir="auto" placeholder="اسمه (مثلا: النادي)"></div>
@@ -4174,6 +4227,18 @@
             const k = t.dataset.t, hk = k.replace(/^her_/, ""), v = t.value.trim().slice(0, 120); if (v === (side(k === hk ? x : (x.her || {}), hk).text || "")) return;
             send({ set: { id: x.id, [k + "_text"]: v } }); }; }); });
       };
+      // Dec 29 («شاشة بتوضح الخريطة والشخصيتين بابا وهبة موجودين فين على الخريطة بالنسبة للبيت … واخر مرة جاب اللوكيشن من كام ساعة»):
+      // the house draws the map itself (its own tiles, no address leaves it) and says where each one is in the picture's dots
+      const whereGet = async (big) => {
+        const W = big ? Math.min(1280, Math.round(innerWidth * 1.6)) : 800, H = big ? Math.round(W * innerHeight / innerWidth) : 600;
+        try { const r = await FaridaTab.places({ where: { w: W, h: H } }); return r[3] && typeof r[3] === "object" ? r[3] : null; } catch (e) { return null; }
+      };
+      const whereShow = (wr) => { const c = m.querySelector("#fplmap"); if (!c || !wr) return; c.hidden = false;
+        c.innerHTML = PlaceMap.html(wr, pics()); PlaceMap.paint(c, wr, pics());
+        c.querySelector(".pmap").onclick = () => PlaceMap.big(whereGet, pics());
+        const rf = c.querySelector(".pmrf"); if (rf) rf.onclick = async (ev) => { ev.stopPropagation(); rf.disabled = true; whereShow(await whereGet()); }; };
+      whereGet().then(whereShow);
+      const whereT = setInterval(() => { if (!m.isConnected) { clearInterval(whereT); return; } if (!document.hidden) whereGet().then(whereShow); }, 60000);
       const send = async (q, done) => {
         try { const [res, l, h] = await FaridaTab.places(q); list = l; her = h && typeof h === "object" ? h : null; draw(); st(res || (list.length ? tr("دي أماكنك") : tr("مفيش أماكن لسه")), /^✓/.test(res) ? "ok" : ""); if (done) done(); return true; }
         catch (er) { st(why(er), "warn"); toast(why(er)); return false; }
