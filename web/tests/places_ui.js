@@ -174,6 +174,11 @@ let herWhy = '', noWhere = false;
   const t1 = places.filter((x) => x.op === 'farida_place_test');
   if (t1.length !== 1 || t1[0].place !== 'home' || t1[0].kind !== 'arrive' || t1[0].who !== 'him') errs.push('test try: ' + JSON.stringify(t1));
   if (!/ظهر على التلفزيون/.test(await p.$eval('#fplst', (e) => e.textContent))) errs.push('test answer not shown');
+  // Dec 29 («تجربه الاماكن مش شغاله»): the try is drawn on the phone too
+  { const t = await p.$eval('.fmaptry', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => 'none');
+    if (!/بابا وصل الشغل/.test(t) || !(await p.$('.fmaptry .pmap .pmpin[data-who=him]'))) errs.push('no try on the phone: ' + t);
+    await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-pmaptry.png') });
+    await p.click('.fmaptry [data-x]'); await p.waitForTimeout(700); if (await p.$('.fmaptry')) errs.push('the try did not close'); }
   await p.click('.fplrow[data-id=home] .fplherlegs [data-test=leave]'); await p.waitForTimeout(800);
   if (places.filter((x) => x.op === 'farida_place_test').length !== 1) errs.push('a second try within 30 s was sent');
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places-her.png'), fullPage: true });

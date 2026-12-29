@@ -4164,7 +4164,25 @@
         if (!wr) { c.innerHTML = `<div class="pmnone">${esc(tr("البيت ماردّش بالخريطة"))}</div>`; return; }
         c.innerHTML = html(wr, pics); paint(c, wr); const rf = c.querySelector(".pmrf"); if (rf) rf.remove();
       }
-      return { html, paint, big, ago };
+      // Dec 29 (he said «تجربه الاماكن مش شغاله»: the TV was off and her screen busy, so he saw nothing): the try is drawn on the phone too,
+      // the same map with the person at the place and the words she says, whatever the TV and the tablet did
+      function preview(wr, pics, o) {
+        const dot = o.place === "home" ? null : ((wr && wr.places) || []).find((x) => x.id === o.place), leave = o.kind === "leave";
+        const p = { who: o.who, t: Date.now() / 1000, src: "phone", home: o.place === "home" && !leave, place: leave ? "" : o.name, at: leave ? null : dot ? dot.at : null,
+          eta: leave ? tr("مشي من") + " " + o.name : !dot && o.place !== "home" ? tr("برّه الخريطة") : "" };
+        const w2 = Object.assign({}, wr || {}, { people: [p] });
+        const m = document.createElement("div");
+        m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show fmapbig fmaptry"><div class="pmsay" style="--who:${COL[o.who] || COL.him}">${P.speaker || P.chat || ""}<b dir="auto">${esc(o.say || "")}</b></div>
+          <div class="fplmap" id="fmaptry"></div><small class="wrap fhst ${o.ok ? "ok" : "warn"}">${esc(o.res || "")}</small>
+          <button class="opt ghost" data-x="1">${esc(tr("رجوع"))}</button></div>`;
+        document.body.appendChild(m);
+        m.querySelector(".sheet-bg").onclick = m.querySelector("[data-x]").onclick = () => m.remove();
+        const c = m.querySelector("#fmaptry"); c.innerHTML = html(w2, pics, wr ? "" : "الخريطة هتظهر هنا أول ما البيت ياخد التحديث بتاعها");
+        const rf = c.querySelector(".pmrf"); if (rf) rf.remove(); c.querySelectorAll(".pmpic").forEach((b) => b.remove());
+        requestAnimationFrame(() => paint(c, w2));
+        return m;
+      }
+      return { html, paint, big, ago, preview };
     })();
     // Dec 28: «أماكني», his places for Farida (the tablet, the car, the phone): the list, add by a Google Maps link or «أنا هنا دلوقتي»,
     // rename, on / off, delete (asks first). The home three are fixed: their place changes and their words go off, never deleted.
@@ -4196,7 +4214,10 @@
         if (left > 0) { toast(tr("استنى") + " " + left + " " + tr("ثانية")); return; }
         testAt = Date.now(); b.disabled = true; st(tr("ببعت التجربة للبيت…"));
         try { const r = await FaridaTab.lan({ op: "farida_place_test", place: x.id, kind: b.dataset.test, who: b.dataset.who }, tr("الـ NAS مارَدّش: التجربة من واي فاي البيت أو Tailscale بس"));
-          const t = r.result || tr("البيت ماردّش"); st(t, /^✓/.test(t) ? "ok" : "warn"); toast(t);
+          const t = r.result || tr("البيت ماردّش"); st(t, /^✓/.test(t) ? "ok" : "warn");
+          const said = (/«([^«»]+)»\s*$/.exec(t) || [])[1] || "";
+          const pk = Object.assign({}, pics()); for (const y of list) if (pk["pl:" + y.id]) pk["@" + y.name] = pk["pl:" + y.id];
+          PlaceMap.preview(lastWr, pk, { who: b.dataset.who, place: x.id, name: x.own ? tr(x.name || "") : x.name || "", kind: b.dataset.test, say: said, res: t.replace(/:\s*«[^«»]+»\s*$/, ""), ok: /✓/.test(t) });
         } catch (e) { st(String(e.message || e), "warn"); toast(String(e.message || e)); }
         b.disabled = false; };
       const leg = (x, k, title, pre) => { const o = side(x, k); pre = pre || ""; const dis = !x.have;
