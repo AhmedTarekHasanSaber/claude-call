@@ -544,6 +544,7 @@ Done (commits on main):
 - Recording folders (he asked Dec 25): `/volume1/Surveillance1` = where Surveillance Center records now (160 G, mounted as /rec in cam-live), KEPT. `/volume2/Surveillance` = old, from Nov 23-28, 200 MB, 339 files, nothing new since Nov 28. He said «امسحه» on the phone Dec 26 09:10, and it was emptied (b281479; `/data/surv_clean.txt`). Recording was checked right after: 74 new files in 10 min. The empty shared folder itself goes from UGREEN: Control Panel → Shared Folders → Surveillance → Delete (his admin login).
 Open:
 - UGREEN Photos «People» import: NOT possible without the NAS password. Photos keeps the people in its own Postgres (sockets 0700 postgres, no passwordless sudo). The probe was stopped (`people_probe_once` commented out). Replaced by album faces.
+  Dec 29 (he approved «قراية بس»): a throw-away container as the socket's own user was refused too: pg_hba lets only the «ugreen» user in, with a password (md5, local and 127.0.0.1); no peer / trust. Not tried further (that password is a secret).
 - Album: 395 groups is many. Next: show the biggest first / hide groups under N faces in the phone page; maybe MERGE_TH 0.5. «album faces: looked at 0 photos» is logged every 10 min at night when there's nothing new: log only when n > 0.
 - The person gate (alert only with a person): proposal waiting for his OK.
 - The tablet using the album faces: ask the farida-tablet thread. A name in phone Farida's call context: farida-mobile thread.

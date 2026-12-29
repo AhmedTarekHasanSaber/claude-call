@@ -16278,7 +16278,7 @@ if __name__ == "__main__":
     threading.Thread(target=share_probe_log, daemon=True).start()
     threading.Thread(target=share_probe3_once, daemon=True).start()   # Dec 27: how storage_serv removes a share (read-only)
     threading.Thread(target=surv_probe_once, daemon=True).start()   # Dec 25: the two recording folders, read-only, once
-    threading.Thread(target=people_probe2_once, daemon=True).start()   # Dec 29 («موافق قراية بس»): UGREEN Photos' people tables, read-only, schema and counts only
+    # (people_probe2_once: done Dec 29: Photos' Postgres takes only its «ugreen» user with a password (md5), no peer / trust: not read; not run any more)
     # (people_probe_once: done Dec 22: Photos keeps its people in a Postgres only the NAS password opens; not run any more)
     threading.Thread(target=photos_probe_once, daemon=True).start()   # Dec 18: find the UGREEN Photos album path for the local screensaver (`house diag photos`)
     threading.Thread(target=photos_loop, daemon=True).start()          # Dec 18: keep the photo-album manifest fresh for the TV screensaver
