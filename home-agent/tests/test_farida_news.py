@@ -64,7 +64,9 @@ class News(unittest.TestCase):
         r = N.rows({"hello": "صباح", "house": "البيت", "usd": u, "items": [{"k": "eg", "h": "ع", "say": SAY, "id": "a"}]}); self.assertEqual([y["k"] for y in r], ["hello", "house", "usd", "eg", "bye"])
 
     def test_what_was_told_is_not_told_again(self):
-        self.assertEqual(set(N.INTRO), set(N.CATS)); self.assertGreaterEqual(sum(1 for f in N.FEEDS if f[0] == "ea"), 6); self.assertTrue(all(c in N.SYSTEM for c in N.CATS))
+        self.assertEqual(set(N.INTRO), set(N.CATS)); self.assertGreaterEqual(sum(1 for f in N.FEEDS if f[0] == "ea"), 6); self.assertGreaterEqual(sum(1 for f in N.FEEDS if f[0] == "aisec"), 6)
+        x = lambda t: (f"<item><title>{t}</title><link>https://a.example/{len(t)}</link><pubDate>{__import__('email.utils').utils.formatdate(NOW - 60)}</pubDate></item>").encode()   # of the security sites only what is about AI (Dec 29)
+        got = N.feeds(NOW, get=lambda u: x("Hackers stole Gemini code") if "cyberscoop" in u else x("A bank was hacked yesterday") if "csoonline" in u else b""); self.assertEqual([(s["c"], s["t"]) for s in got], [("aisec", "Hackers stole Gemini code")]); self.assertTrue(all(c in N.SYSTEM for c in N.CATS))
         self.run_all(self.writer); a = {x["id"] for x in N._load()["items"]}; self.assertEqual({x[0] for x in N._load()["seen"]}, a); offered = []
         def ask(system, user): offered.append(user); return self.writer(system, user)
         seq = {"n": 0}

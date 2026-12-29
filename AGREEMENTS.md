@@ -3650,6 +3650,15 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   · HIS PICTURES OF THE PEOPLE AND THE PLACES ON THE SCREENS (Dec 29, build 154; he said «الصور اللي برفعها للشخصيات والاماكن مش بتظهر عالشاشه»: they stayed on his phone alone): his app sends each one home (op
     `farida_places` `pic`, the answer's `farida_pl_pics` says which are here, so old ones go by themselves), kept mode 600, at home only; the arrival card on the TV and the tablet draws whose it is in the pin, the place's logo on
     the card and the home's on its mark. A person or place he deletes takes its picture along. Tests: `test_farida_more.py`, `arrive_ui.js`.
+  · WHAT WAS ON GOES ON AFTER THE CARD (Dec 29, build 155; he said «لما بيتم التبليغ عن مكان علي الشاشه لو في حاجه شغاله مش بترجع تشتغل تاني»): the arrival card on the TV notes what plays, pauses it, and
+    plays it again when the card is over (checked, up to three times); what he had paused himself stays paused, and nothing is touched when he opened something else. The card never covers a camera clip, the live cameras or
+    the stars board: it waits, 3 minutes at most; a clip that comes over the card takes the film over and resumes it itself. On the tablet the page that was on comes back, and the cameras, the bulletin and the morning's
+    brief aren't cut. Tests: `test_what_was_on_goes_on`, `arrive_ui.js`.
+  · AI BREACHES IN THE BULLETIN (Dec 29; he sent a piece of news, «انا مهتم جدا بالاخبار اللي م النوع ده ضمها للنشره», then made it clear: «انا اقصد الحوادث المتعلقه باختراقات ال ai», not flights): a kind of its own,
+    `aisec`, right after the AI news: AI companies and models broken into, agents tricked or doing harm, attacks and frauds done with AI; incidents, not opinions (`farida_news.py`). Test: `test_farida_news.py`.
+  · THE REAL WAY, NOT A STRAIGHT LINE (Dec 29, build 155; he said «متعملش خط مستقيم بين 2 locations عالخريطه لكن ارسم path حقيقي بالوقت الحقيقي»): `farida_route.py` finds the quickest way on the streets of the house's own
+    map (their kinds and one-way directions), in a process of its own; nobody outside is asked. It is on the TV, the tablet (`carmap.json` / `map.json` `way`) and his «أماكني» (`farida_where` people's `way`); km and minutes are the
+    way's own, times the hour's crowd and what his real trips took (`farida_trips.json`, two numbers). It is not live traffic and never says so. Tests: `test_farida_route.py`, `arrive_ui.js`.
   · THE GENIE GAME (Dec 29, build 154; he said «انسخ نفس طريقه الموقع ده … بس بطريقه فريده بحيث تلعب مع اللي فالبيت و تخمن الشخصيات … و خلي الشاشه تتحول زي جني طالع من مصباح سحري علي شكل فريده … و طلعلهم
     صور الشخصيات فالاخر»): `game-genie.js` (the guessing), `game-genie-w.js` (our own book: 344 characters, 149 questions), `genie-view.js` (the lamp, the genie with her REAL eyes, the card, the picture). Our own words and
     drawings, nothing of the site's. Never a prophet or a companion. What the house teaches her stays at home (`farida_genie.py`, mode 600, counts only in logs); a name of the family is never looked for outside. Pictures: Wikipedia,

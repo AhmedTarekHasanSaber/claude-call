@@ -5,6 +5,7 @@ import base64, hashlib, hmac, json, math, os, re, secrets, threading, time, urll
 
 import farida_car
 import farida_map
+import farida_route
 
 BASE = {"home": "البيت", "work": "الشغل", "shop": "محل طلبات البيت"}
 MAX = 20
@@ -326,20 +327,30 @@ def seen(o, lan=False, who="him", src="phone", now=None):
     f = _read(o)
     if not f or who not in WHO: return
     with _phl: _seen[who] = {"la": f[0][0], "lo": f[0][1], "t": (now or time.time()) - float(o.get("age") or 0), "lan": bool(lan), "src": src}; _seen_file()
+def way(p, now=None, wait=0, live=False):
+    """the real way from a point to the home: {pts, km, mins} or None (farida_route; its minutes for this hour)"""
+    H = point("home"); r = H and p and farida_route.way(tuple(p), tuple(H), wait, live); return {**r, "mins": farida_route.minutes(r, now)} if r else None
+def ways_ready():
+    """the ways of the places he saved, made before they are asked for"""
+    for k in known():
+        if k != "home" and point(k): way(point(k))
 def where(w=1000, h=900, now=None):
     """his page's map: {map, home, people}: dots on the picture, never a point"""
-    now = now or time.time(); H = point("home"); people, pts = [], []; seen_old(now)
+    now = now or time.time(); H = point("home"); people, pts = [], []; seen_old(now); till = time.time() + 10   # (what all the ways together may take)
     for who in WHO:
         with _phl: x = dict(_seen[who]) if who in _seen else None
         o = {"who": who, "at": None, "home": False, "t": 0, "src": "", "place": "", "eta": "", "why": "off" if not on(who) else "" if x else "ask" if who != "him" and _st[who]["t"] else "never", **({"name": _more[who]["name"], "g": _more[who].get("g", 0)} if who in _more else {})}; people.append(o)
         if x and not o["why"]:
             p = (x["la"], x["lo"]); d = {k: _dist(p, q) for k in known() for q in [point(k)] if q}; k = min(d, key=d.get) if d else ""; k = k if k and d[k] < R.get(k, 250) + 150 else ""
             home = bool(H) and (x["lan"] or k == "home"); p = H if home else p; km = farida_map.away(p, H) if H else 0
-            o.update(home=home, t=round(x["t"]), src=x["src"], place="البيت" if home else name(k) if k else "", eta="" if home or not H else farida_map.by_car(km, now)); pts.append((o, p, km))
-    v = farida_map.many([p for _, p, _ in pts], H, w, h)
-    for o, p, km in pts:
+            o.update(home=home, t=round(x["t"]), src=x["src"], place="البيت" if home else name(k) if k else "", eta="" if home or not H else farida_map.by_car(km, now)); r = None if home or not H else way(point(k) if k else p, now=now, wait=max(0, min(6, till - time.time())), live=not k)
+            if r: o["eta"] = farida_map._told(r["km"], r["mins"])
+            pts.append((o, p, km, r))
+    v = farida_map.many([p for _, p, _, _ in pts], H, w, h)
+    for o, p, km, r in pts:
         o["at"] = v["on"](p) if v else None
         if not o["at"]: o["why"] = "far" if v else "map"
+        elif r: o["way"] = v["dots"]([p, *zip(r["pts"][::2], r["pts"][1::2]), H])   # (the real way to the home, on the streets: [x, y, …])
     return {"map": v and v["map"], "home": v["on"](H) if v and H else None, "people": people,
             "places": [{"id": k, "at": a} for k in (known() if v else ()) if k != "home" for q in [point(k)] if q for a in [v["on"](q)] if a]}   # (Dec 29 «كل مكان يبقى ليه لوجو»: those on the picture)
 

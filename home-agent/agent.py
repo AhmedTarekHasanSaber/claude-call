@@ -1153,7 +1153,7 @@ def serve_clips(outside=False):
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
                 if p.endswith("jpg"): b = _arr_pic("place" if "of=place" in self.path else "home" if "of=home" in self.path else "who"); return self._send(200, b, "image/jpeg") if b else self._send(404, {"error": "no picture"})
-                a = farida_car.arrive(); return self._send(200, (a and (farida_map.both(a, farida_places.point("home")) if "v=2" in self.path else farida_map.view(a["lat"], a["lon"]))) or {})   # (v=2: her tablet from build 152)
+                a = farida_car.arrive(); return self._send(200, (a and (farida_map.both(a, farida_places.point("home"), way=farida_places.way((a["lat"], a["lon"]), wait=8)) if "v=2" in self.path else farida_map.view(a["lat"], a["lon"]))) or {})   # (v=2: her tablet from build 152)
             cmm = re.fullmatch(r"/farida/carmsg/([0-9a-f]{12})", p)
             if cmm:   # Dec 26: his voice from the car, for the paired tablet to play (the car itself is refused by its own list)
                 no = _farida_gate("/farida/carmsg/", ip, self.headers.get("X-Farida-Key", ""))
@@ -3383,6 +3383,7 @@ def _tv_take(why):
     with farida_board_tv.GATE:   # Dec 27: the stars board's announcement never starts in the middle of this
         before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
         before, playing = farida_board_tv.under(before, playing)   # (it on the TV: the TV as it was under it, the film the clip's to resume)
+        before, playing = _tv_arr_took(before, playing)   # (the same for the arrival card)
         bh = farida_board_tv.handed()   # (and its volume before, and whether it was the board that woke the TV: then it goes back off)
     if bh.get("woke"): was_on = False
     if playing: tv("key", "KEYCODE_MEDIA_PAUSE")   # a film on Plex etc. waits
@@ -10083,6 +10084,47 @@ def _tv_arrive_back():
         out = "left on (it was busy too long)"
     except Exception as e: out = "failed " + type(e).__name__
     finally: _tvarr_off["woke"] = False; diag("farida car: the TV woken for the arrival: " + out[:80])
+# Dec 29, he said «لما بيتم التبليغ عن مكان على الشاشة لو في حاجة شغالة مش بترجع تشتغل تاني»: the card came over a film and nobody told the film to go on. Now what was on is noted first,
+# the film waits under the card and goes on when the card is over; a camera clip, the live cameras or the stars board are never covered: the card waits for them.
+_tvarr_under, _TV_OURS = {}, ("ClipsActivity", "LiveActivity", "BoardActivity")
+def _tv_arr_wait(end):
+    """the TV is free of our own clips / cameras / stars board → True; still not at the end → False"""
+    while TV_ORIGIN and time.time() - TV_ORIGIN.get("t", 0) < 1800 or any(x in tv("focus") for x in _TV_OURS):
+        if time.time() >= end: return False
+        time.sleep(5)
+    return True
+def _tv_arr_pause():
+    """before the card: what is on the TV is noted and the film paused"""
+    if _tvarr_under: return   # (a second card over the first: the film is noted already)
+    f = tv("focus"); p = tv("playing").strip()
+    if not re.fullmatch(r"[a-zA-Z]\w*(\.\w+)+", p) or p.startswith("com.claudecall"): return
+    tv("key", "KEYCODE_MEDIA_PAUSE"); _tvarr_under.update(focus=f, playing=p, at0=_film_pos(p))
+def _tv_arr_took(before, playing):
+    """for a camera clip that starts while the card is on (`_tv_take`): the TV as it was under the card, the film the clip's to resume"""
+    u = dict(_tvarr_under); _tvarr_under.clear()
+    return (u["focus"], u["playing"]) if u else (before, playing)
+def _tv_arr_back(limit=300):
+    """after the card: the film goes on"""
+    t0, gone, out = time.time(), 0, ""
+    try:
+        while _tvarr_under and time.time() - t0 < limit:
+            time.sleep(3); f = tv("focus"); on = not f or "ArriveActivity" in f or any(x in f for x in _TV_OURS)
+            gone = 0 if on else gone + 1
+            if "ArriveActivity" in f and time.time() - t0 > 90: tv("key", "KEYCODE_BACK")   # (never left by itself)
+            if gone >= (2 if time.time() - t0 < 20 else 1): break
+        with farida_board_tv.GATE:
+            u = dict(_tvarr_under); _tvarr_under.clear()
+            if not u: return   # (a camera clip took the film over)
+            now, was = tv("focus").split("/")[0], u["focus"].split("/")[0]; home = "launcher" in now.lower() or now.startswith("com.claudecall") or not now
+            if now != was and not home: out = "he opened something else: left as it is"; return
+            if now != was: tv("back-to", u["focus"], "play"); time.sleep(3)
+            for _ in range(3):
+                if tv("playing").strip() == u["playing"]: out = "the film goes on"; break
+                tv("key", "KEYCODE_MEDIA_PLAY"); time.sleep(3)
+            else: out = "the film goes on" if tv("playing").strip() == u["playing"] else "the film didn't start again"
+        _film_check(u["playing"], u.get("at0"))
+    except Exception as e: out = "failed " + type(e).__name__
+    finally: out and diag("farida car: after the arrival on the TV: " + out)
 def farida_tv_arrive(a=None, real=True):
     """he arrived (Dec 26 «يتفتح خريطه علي ال TV»): Claude TV's `tv arrive` with the house's map and his picture, 20 s, then what was there; a TV that is off is woken for it and put back (Dec 29)"""
     a = a or farida_car.arrive()
@@ -10094,7 +10136,12 @@ def farida_tv_arrive(a=None, real=True):
         except (ValueError, IndexError): v = 0
         base = _clips_url(); k = uuid.uuid4().hex; z = farida_map.FAR if v >= TV_MAP_FIRST else 700; _tvarr.update(key=k, till=time.time() + 300, a=a, z=z); u = f"{base}/arrive/{k}/"
         _tvarr["both"] = v >= TV_MAP_BOTH; _tv_map()   # (Dec 28: «الخريطة تعمل لها بريبير الأول قبل ما تخش»: drawn and waiting before the TV is told)
-        out = tv("arrive", str(a["lat"]), str(a["lon"]), base64.b64encode(a["say"].encode()).decode(), u + "map.json" if v >= 24 and farida_map.have() else "", u + "pin.jpg" if _arr_pic("who", a) else "", u + "say.ogg" if farida_say.phrase(a["say"]) else "")
+        if not _tv_arr_wait(time.time() + 180): out = "the cameras held the TV"; diag("farida car: the arrival on the TV: " + out); return out
+        with farida_board_tv.GATE:   # (a clip or the board never starts in the middle of this)
+            _tv_arr_pause()
+            try: out = tv("arrive", str(a["lat"]), str(a["lon"]), base64.b64encode(a["say"].encode()).decode(), u + "map.json" if v >= 24 and farida_map.have() else "", u + "pin.jpg" if _arr_pic("who", a) else "", u + "say.ogg" if farida_say.phrase(a["say"]) else "")
+            finally:   # (shown or not: the film goes on)
+                if _tvarr_under and not _tvarr_under.get("back"): _tvarr_under["back"] = True; threading.Thread(target=_tv_arr_back, daemon=True, name="tv-arrive-film").start()
         _tvarr_off["till"] = time.time() + (TV_ARR_S if "arrive shown" in out else 0)
         out = "shown" if "arrive shown" in out else "the TV is off" if "TV off" in out else "the TV didn't take it"
     except Exception as e: out = "failed " + type(e).__name__
@@ -10163,6 +10210,8 @@ def farida_places_loop():
     while True:
         try: farida_say.phrases(farida_places.lines())
         except Exception as e: diag("farida places: her voice: " + type(e).__name__)
+        try: farida_places.ways_ready()   # (the way of each of his places to the home, made once, kept in RAM)
+        except Exception as e: diag("farida places: the ways: " + type(e).__name__)
         _places_kick.wait(900); _places_kick.clear(); farida_places.seen_old()
 _places_kick = threading.Event()
 
@@ -10182,6 +10231,7 @@ def farida_fix_her(obj, lan=False, who="her"):
 def _farida_place_news(kind, place, who, at=None):
     it = farida_car.msg_in({"kind": kind, "place": place, "_src": "phone", "_who": who, "_at": at})[3]
     if it: farida_car_msg_out(it)
+    if kind in ("arrive", "leave"): threading.Thread(target=farida_places.farida_route.trip, args=(kind == "leave", place, farida_places.point(place), who, at), daemon=True, name="farida-trip").start()   # (how long the way really took him: the next guess)
 def farida_fix_settle(who=None):
     for w in (who,) if who else farida_places.WHO:
         try:
@@ -10338,7 +10388,7 @@ def _arr_pic(what, a=None):
     return farida_places.pic_jpg("home" if what == "home" else a.get("place"))
 
 def _tv_map():
-    a = _tvarr["a"]; return farida_map.both(a, farida_places.point("home"), 1280, 720) if _tvarr.get("both") else farida_map.view(a["lat"], a["lon"], 1280, 900, _tvarr["z"])
+    a = _tvarr["a"]; return farida_map.both(a, farida_places.point("home"), 1280, 720, way=farida_places.way((a["lat"], a["lon"]), wait=12)) if _tvarr.get("both") else farida_map.view(a["lat"], a["lon"], 1280, 900, _tvarr["z"])
 
 def _tv_arrive_get(p, now=None):
     """/arrive/<key>/map.json | pin.jpg for the TV on the home Wi-Fi: only his last arrival, only for 5 minutes"""
@@ -12241,7 +12291,7 @@ def farida_cmd(what):
     if what == "place" or what.startswith("place "): return farida_car.place(what[6:])
     if what == "stills": return farida_stills_try()
     if what == "arrive" or what.startswith("arrive "): return farida_arrive_test(what[7:])
-    if what in ("map", "map get"): return farida_map.get() if what == "map get" else farida_map.state()
+    if what in ("map", "map get"): return farida_map.get() if what == "map get" else farida_map.state() + "\n" + json.dumps(farida_places.farida_route.state())
     if what == "pin" or what.startswith("pin "): return farida_map.pin(what[4:])
     if what in ("car", "car forget"): return farida_car.forget() if what == "car forget" else farida_car.view()
     if what == "genie" or what.startswith("genie "): return farida_genie.cmd(what[6:])   # Dec 29: «الجنية فريدة»: counts; "genie get id|article|name;;…" = these pictures now; "genie del <name>"

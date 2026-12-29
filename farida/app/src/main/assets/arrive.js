@@ -31,7 +31,7 @@
     el = D.createElement("section"); el.setAttribute("aria-label", "Arrival map"); el.setAttribute("data-nodbl", "1");
     el.innerHTML = '<canvas></canvas><div class="dot"></div><div class="home" hidden>' + HOUSE + '<span>البيت</span></div><div class="pin"><i></i></div><div class="acard"><div class="box"></div><b></b><small></small><i class="alogo" hidden></i></div><div class="eyespot"></div><div class="osm"></div>';
     cv = el.querySelector("canvas");
-    P.screen("arrive", { el, from: [0, .8], hold: HOLD, onShow: () => { clearTimeout(tone); el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); }, onHide: () => { el.classList.remove("go"); tone = setTimeout(wipe, 1500); } });
+    P.screen("arrive", { el, from: [0, .8], hold: HOLD, onShow: () => { clearTimeout(tone); el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); }, onHide: () => { back(); el.classList.remove("go"); tone = setTimeout(wipe, 1500); } });
   }
   /** nothing of the place stays in the page */
   function wipe() { if (P.shown() === "arrive") return; cv.width = cv.height = 1; el.querySelector(".pin i").style.backgroundImage = ""; el.querySelector("b").textContent = el.querySelector("small").textContent = ""; S.last = null; el.querySelector(".home").hidden = true; el.classList.remove("logo"); el.querySelector(".alogo").hidden = true; el.querySelector(".alogo").style.backgroundImage = el.querySelector(".home").style.backgroundImage = ""; el.querySelector(".home").classList.remove("pic"); for (const q of [".pin", ".dot", ".home"]) el.querySelector(q).style.left = el.querySelector(q).style.top = ""; }
@@ -48,7 +48,8 @@
     for (const c of [1, 2, 3, 4]) for (const edge of [1, 0]) {
       g.strokeStyle = c === 4 ? (edge ? C.bigEdge : C.big) : edge ? C.edge : C.way; g.lineWidth = wide[c] + (edge ? 2 : 0); g.beginPath(); for (const x of m.roads) if (x[0] === c) path(x[2]); g.stroke();
     }
-    if (m.home && m.at) { g.setLineDash([3, 13]); g.lineWidth = 6; g.strokeStyle = "rgba(60,64,67,.55)"; g.beginPath(); path([...m.home, ...m.at]); g.stroke(); g.setLineDash([]); }   // (how far, not the way he drives)
+    if (m.way && m.way.length > 3) { for (const [c, t] of [["#0b57d0", 13], ["#4c8df6", 8]]) { g.strokeStyle = c; g.lineWidth = t; g.beginPath(); path(m.way); g.stroke(); } }   // (Dec 29 «ارسم path حقيقي»: the way on the streets, from the house)
+    else if (m.home && m.at) { g.setLineDash([3, 13]); g.lineWidth = 6; g.strokeStyle = "rgba(60,64,67,.55)"; g.beginPath(); path([...m.home, ...m.at]); g.stroke(); g.setLineDash([]); }   // (how far, not the way he drives)
     return words(g, m);
   }
   /** the streets' names along them and the places' names, none over another, none under the pin or the card */
@@ -82,12 +83,18 @@
   const no = (why) => { S.why = why; return false; };
   /** why it isn't shown now, "" = it may be */
   S.not = () => { const T = W.Talk, O = W.Office; return W.FaridaAsleep || (T && T.S && T.S.asleep) ? "asleep" : W.FaridaMeet && FaridaMeet.on ? "meeting" : O && O.place && O.place() === "away" ? "away" : W.FaridaGames && FaridaGames.on ? "a game" : ""; };
+  // Dec 29, he said «لو في حاجة شغالة مش بترجع تشتغل تاني»: the cameras, another app over her, the news or the morning's brief aren't cut: the card waits for them (3 min); a page of hers that was on comes back after it
+  let over = false; if (P.on) { P.on("pause", () => { over = true; }); P.on("resume", () => { over = false; }); }
+  const mode = () => (W.FaridaUI && FaridaUI.mode) || "face", busy = () => over || D.getElementById("stills") || ["news", "morning"].includes(mode());
+  async function free() { const end = Date.now() + 180000; while (busy() && Date.now() < end) await new Promise((ok) => setTimeout(ok, 1000)); return !busy(); }
+  let prev = "", kept = false; const back = () => { const p = prev; prev = ""; if (p) setTimeout(() => { if (mode() === "face" && !S.not()) FaridaUI.show(p, { keep: kept }); }, 900); };
   /** the house's «map»: → true when it is on her screen; line(text) says it */
   S.show = async function (id, line) { let ok = false; S.why = ""; try { ok = await show(id, line); } catch (e) { S.why = "error"; throw e; } finally { S.tell(id, ok ? "" : S.why || "error"); } return ok; };
   /** build 153 (he tried a place and couldn't tell if it had come up): the house hears that it is on her screen, or why not */
   S.tell = (id, why) => { if (/^[0-9a-f]{12}$/.test(id || "")) fetch("nas/farida/carplace.json?on=" + id + (why ? "&no=" + encodeURIComponent(why) : "") + (W.Shush && Shush.silent ? "&q=1" : ""), { cache: "no-store" }).catch(() => {}); };
   async function show(id, line) {
     let w = S.not(); if (w) return no(w); if (!el) return no("not built");
+    if (busy() && !await free()) return no("busy"); w = S.not(); if (w) return no(w);
     let a; try { a = await json("carplace.json"); } catch (e) { return no("no place"); }
     if (!a || !a.say || (id && a.id && a.id !== id) || Date.now() / 1000 - a.t > 1200) return no("old");
     let m = null; try { m = await json("carmap.json?v=2"); if (!m || !m.roads) m = null; } catch (e) { m = null; }   // (no map at the house yet: the card and the pin all the same)
@@ -100,6 +107,8 @@
       a.hlogo && pic("&of=home", (u) => { hm.style.backgroundImage = u; hm.classList.add("pic"); })]);
     el.querySelector("b").textContent = a.say; el.querySelector("small").textContent = (m && m.eta ? m.eta + " · " : "") + ago(a.t); el.querySelector(".osm").textContent = m ? "© OpenStreetMap" : "";
     put(m); S.words = draw(m); S.last = { map: !!m }; S.n++; S.why = "";
+    if (busy() && !await free()) return no("busy");
+    const m0 = mode(); if (m0 !== "arrive") { prev = ["clock", "weather", "album", "prayer", "tickets", "summary", "apps", "board"].includes(m0) ? m0 : ""; kept = !!prev && FaridaUI.kept === m0; }
     if (P.shown() === "arrive") { clearTimeout(tone); } else await Promise.resolve(W.FaridaUI && FaridaUI.show ? FaridaUI.show("arrive") : P.showScreen("arrive"));
     if (line && !(W.Shush && Shush.silent)) line(a.say); return true;
   }

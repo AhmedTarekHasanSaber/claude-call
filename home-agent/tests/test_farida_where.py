@@ -8,7 +8,7 @@ def fix(la, lo, **k): return {"la": la, "lo": lo, "acc": 20, "age": 0, **k}
 class Where(unittest.TestCase):
     def setUp(self):
         d = tempfile.mkdtemp(); j = lambda n: os.path.join(d, n)
-        for o, k, v in ((farida_car, "PLACES", j("p.json")), (P, "SEEN", j("seen.json")), (P, "KEEP", j("at.json")), (farida_map, "have", lambda z: True), (farida_map, "_draw", lambda *a: {"w": a[2], "h": a[3], "areas": [], "roads": [], "names": []}), (agent, "diag", mock.Mock())):
+        for o, k, v in ((farida_car, "PLACES", j("p.json")), (P, "SEEN", j("seen.json")), (P, "KEEP", j("at.json")), (farida_map, "have", lambda z=14: True), (P.farida_route, "way", lambda *a: None), (farida_map, "_draw", lambda *a: {"w": a[2], "h": a[3], "areas": [], "roads": [], "names": []}), (agent, "diag", mock.Mock())):
             m = mock.patch.object(o, k, v); m.start(); self.addCleanup(m.stop)
         P._seen.clear(); self.addCleanup(P._seen.clear); [P._st[w].update(at="", cand="", t=0.0, near={}) for w in P.WHO]
         P.save({"id": "home", "la": 12.1, "lo": 23.1}); P.save({"id": "work", "la": 12.2, "lo": 23.2})
@@ -22,6 +22,10 @@ class Where(unittest.TestCase):
     def test_his_places_that_are_on_the_picture(self):
         P.seen(fix(12.2, 23.2)); r = P.where(); self.assertEqual(r["places"], [{"id": "work", "at": r["people"][0]["at"]}])
         P.seen(fix(12.1, 23.1)); r = P.where(); self.assertEqual(r["places"], []); self.assertTrue(r["home"])   # (off the picture: it doesn't grow for them)
+    def test_the_real_way_home(self):   # Dec 29 «ارسم path حقيقي بالوقت الحقيقي»
+        P.seen(fix(12.2, 23.2)); a, h = farida_map.at(12.2, 23.2), farida_map.at(12.1, 23.1); w = {"pts": [*a, a[0], h[1], *h], "km": 21.0, "min": 30.0}
+        with mock.patch.object(P.farida_route, "way", return_value=w), mock.patch.object(P.farida_route, "minutes", return_value=41.0): r = P.where(1000, 900); him = r["people"][0]
+        self.assertEqual(him["way"][:2], him["at"]); self.assertEqual(him["way"][-2:], r["home"]); self.assertEqual(him["eta"], "حوالي 21 كيلو من البيت، يعني تقريبًا 40 دقيقة بالعربية"); self.assertNotIn("way", r["people"][1]); self.assertNotRegex(json.dumps(r), r"12\.[012]\d*|23\.[012]\d*")
     def test_the_home_wifi_is_home(self):
         P.seen(fix(12.2, 23.2), True); h = self.who("him"); self.assertTrue(h["home"]); self.assertEqual((h["place"], h["eta"]), ("البيت", "")); self.assertEqual(h["at"], P.where()["home"])
     def test_her_only_after_her_own_yes_and_with_his_switch(self):

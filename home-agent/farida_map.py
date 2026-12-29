@@ -168,18 +168,20 @@ def view(lat, lon, w=1280, h=800, size=FAR):
 
 UP, DOWN, SIDE, NEAREST, FARTHEST = .30, .66, .12, 880, 11   # the pin's room above, the card's below, the sides; dots a tile (of zoom 14) at the closest and at the widest: 60 km or so on the picture
 COLOR = {"him": "#5aa9ff", "her": "#b48cff", "k1": "#ff8fd0", "k2": "#4fd6d2", "k3": "#ffd166", "k4": "#c7d2e8"}   # as in his «أماكني»
-def both(a, home, w=1280, h=800, now=None):
-    """Dec 29 («يظهر دايمًا location البيت فين بالنسبة للمكان بتاعه … بحيث الأولاد يبقوا عارفين بُعدي عن البيت»): the place and the home on one picture, as big as the two let it, with where each is on it, whose it is, and how far it is by car; home = (lat, lon) or None"""
+def both(a, home, w=1280, h=800, now=None, way=None):
+    """Dec 29 («يظهر دايمًا location البيت فين بالنسبة للمكان بتاعه … بحيث الأولاد يبقوا عارفين بُعدي عن البيت»): the place and the home on one picture, as big as the two let it, with where each is on it, whose it is, and how far it is by car; home = (lat, lon) or None; way = the real one on the streets (farida_route: {pts, km, mins}), drawn and told instead of the straight guess (Dec 29 «متعملش خط مستقيم … ارسم path حقيقي بالوقت الحقيقي»)"""
     p = at(a["lat"], a["lon"]); q = at(*home) if home else p; km = away((a["lat"], a["lon"]), home) if home else 0; o = {"color": COLOR.get(a.get("who"), COLOR["him"])}
     if km < .25: q, size, two = p, FAR, False
-    else: size = min(NEAREST, w * (1 - 2 * SIDE) / max(1e-9, abs(p[0] - q[0])), h * (DOWN - UP) / max(1e-9, abs(p[1] - q[1]))); two = True; o["eta"] = by_car(km, now)
+    else:
+        t = [p, *zip(way["pts"][::2], way["pts"][1::2]), q] if way else [p, q]; X, Y = [x for x, _ in t], [y for _, y in t]; bx, by = (min(X) + max(X)) / 2, (min(Y) + max(Y)) / 2
+        size = min(NEAREST, w * (1 - 2 * SIDE) / max(1e-9, max(X) - min(X)), h * (DOWN - UP) / max(1e-9, max(Y) - min(Y))); two = True; o["eta"] = _told(way["km"], way["mins"]) if way else by_car(km, now)
     if two and abs(p[0] - q[0]) * size < 115 and -50 < (p[1] - q[1]) * size < 240: two = False; size = FAR; q = p   # (its home would be under the pin: next door, the words say it)
     if two and (km > 80 or size < (FARTHEST if have(W) else 200)): q, size, two = p, FAR, False   # (another town, or no wide map here yet: the place alone, and the words say how far)
     z = W if two and size < 200 and have(W) else Z; s = size * (1 << Z - z); f = 1 << Z - z
-    cx, cy = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + (h / 2 - h * (UP + DOWN) / 2) / size if two else p[1]; v = _draw(cx / f, cy / f, w, h, s, z)
+    cx, cy = (bx, by + (h / 2 - h * (UP + DOWN) / 2) / size) if two else p; v = _draw(cx / f, cy / f, w, h, s, z)
     if not v: return None
     on = lambda t: [round(w / 2 + (t[0] - cx) * size, 1), round(h / 2 + (t[1] - cy) * size, 1)]
-    return {**v, **o, "at": on(p), **({"home": on(q)} if two else {})}
+    return {**v, **o, "at": on(p), **({"home": on(q)} if two else {}), **({"way": [c for x in t for c in on(x)]} if two and way else {})}
 
 def many(pts, home, w=1000, h=900):
     """the home and everybody on one picture (his page in «أماكني») → {map, on(point) → its dots, or None when it is off the picture}; whoever is over 80 km away stays off it and the words say it"""
@@ -192,7 +194,9 @@ def many(pts, home, w=1000, h=900):
     v = _draw(cx / f, cy / f, w, h, size * f, z)
     def on(p):
         t = at(*p); x, y = round(w / 2 + (t[0] - cx) * size, 1), round(h / 2 + (t[1] - cy) * size, 1); return [x, y] if 0 <= x <= w and 0 <= y <= h else None
-    return {"map": v, "on": on} if v else None
+    def dots(l):   # (a line; its ends are places, the rest is on the grid already)
+        out = [at(*l[0]), *l[1:-1], at(*l[-1])]; return [round(c, 1) for t in out for c in (w / 2 + (t[0] - cx) * size, h / 2 + (t[1] - cy) * size)]
+    return {"map": v, "on": on, "dots": dots} if v else None
 
 def away(a, b):
     """km between two places, as the crow flies"""
@@ -201,7 +205,10 @@ def away(a, b):
 def by_car(km, now=None):
     """a guess in words («ETA أو توقع وقت الوصول»), from the distance and the hour alone: nobody outside is asked; streets are about a third longer than the straight line, slower near and in the rush"""
     road = km * 1.35; t = time.localtime(now); rush = t.tm_wday not in (4, 5) and (7 <= t.tm_hour < 10 or 14 <= t.tm_hour < 20)
-    m = 60 * (min(road, 5) / 20 + max(0, min(road, 20) - 5) / 35 + max(0, road - 20) / 60) * (1.35 if rush else 1); m = max(2, round(m)) if m < 8 else 5 * round(m / 5)
+    return _told(road, 60 * (min(road, 5) / 20 + max(0, min(road, 20) - 5) / 35 + max(0, road - 20) / 60) * (1.35 if rush else 1))
+def _told(road, m):
+    """«حوالي 13 كيلو من البيت، يعني تقريبًا 30 دقيقة بالعربية»"""
+    m = max(2, round(m)) if m < 8 else 5 * round(m / 5)
     k = f"{road:.0f} كيلو" if road >= 1.5 else "كيلو" if road >= .75 else "أقل من كيلو"; hh, mm = divmod(m, 60)
     mins = "دقيقتين" if m == 2 else f"{m} دقايق" if m <= 10 else f"{m} دقيقة"
     if hh: mins = ("ساعة" if hh == 1 else "ساعتين" if hh == 2 else f"{hh} ساعات") + (f" و{mm} دقيقة" if mm > 10 else f" و{mm} دقايق" if mm else "")

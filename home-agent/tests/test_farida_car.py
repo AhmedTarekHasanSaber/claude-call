@@ -351,11 +351,37 @@ class FaridaCar(unittest.TestCase):
             self.assertEqual(go(card=50)[1:], (False, 1, 1)); self.assertGreaterEqual(clock[0] - st["shown"], 50)   # its map came late: not cut
             self.assertEqual(go(focus="com.plexapp.android/.Main")[1:], (True, 1, 0)); self.assertEqual(go(playing="com.netflix.ninja")[1:], (True, 1, 0))   # somebody started using it
             def clip(t):   # a camera clip came meanwhile: it is waited for, then the TV goes off
-                A.TV_ORIGIN.clear(); (t - st.get("shown", t) < 90) and A.TV_ORIGIN.update(was_on=True, t=t); st["seen"] = bool(A.TV_ORIGIN) and calls.count("off") > 0 or st.get("seen", False)
+                A.TV_ORIGIN.clear(); ("shown" in st and t - st["shown"] < 90) and A.TV_ORIGIN.update(was_on=True, t=t); st["seen"] = bool(A.TV_ORIGIN) and calls.count("off") > 0 or st.get("seen", False)
             self.assertEqual(go(each=clip)[1:], (False, 1, 1)); self.assertFalse(st["seen"]); A.TV_ORIGIN.clear()
             dnd.return_value = "sound"; self.assertEqual(go()[1:], (False, 0, 0)); self.assertEqual(go(False)[0], "shown")   # «متزعجنيش»: a real one leaves it off; his own try doesn't
             self.assertNotIn("30.1", str(log.mock_calls)); A._tvarr_off.update(woke=False)
 
+    def test_what_was_on_goes_on(self):   # Dec 29 «لو في حاجة شغالة مش بترجع تشتغل تاني»
+        A = agent; PLEX = "com.plexapp.android/.Main"; clock = [1000.0]; st = {}; calls = []
+        def sleep(s): clock[0] += s
+        def focus(): return st["over"] if st.get("over") else "com.claudecall.tv/.ArriveActivity" if st.get("card") and clock[0] - st["card"] < st.get("long", 20) else st["focus"]
+        def tv(*a, **k):
+            calls.append(" ".join(a[:2]) if a[0] in ("key", "back-to") else a[0])
+            if a[0] == "key" and a[1] == "KEYCODE_MEDIA_PAUSE": st["playing"] = ""
+            if a[0] == "key" and a[1] == "KEYCODE_MEDIA_PLAY" and not st.get("card", 0) > clock[0] - st.get("long", 20): st["plays"] = st.get("plays", 0) + 1; st["playing"] = st["app"] if st["plays"] > st.get("deaf", 0) else ""
+            if a[0] == "back-to": st["focus"] = a[1]
+            if a[0] == "arrive": st["card"] = clock[0]
+            return {"status": "on", "appver": "33", "focus": focus(), "playing": st["playing"], "arrive": "arrive shown", "pos": "50"}.get(a[0], "")
+        class T:   # (the thread runs at once)
+            def __init__(s, target=None, **k): s.t = target
+            def start(s): later.append(s.t)
+        later = []
+        def go(**k):
+            calls.clear(); st.clear(); st.update(app="com.plexapp.android", focus=PLEX, playing="com.plexapp.android"); st.update(k); A._tvarr_under.clear(); r = A.farida_tv_arrive({"lat": 30.1, "lon": 31.2, "say": "x", "who": "him"}); [later.pop(0)() for _ in list(later)]; return r, st["playing"]
+        with mock.patch.object(A, "tv", side_effect=tv), mock.patch.object(A.time, "sleep", side_effect=sleep), mock.patch.object(A.time, "time", side_effect=lambda: clock[0]), mock.patch.object(A.threading, "Thread", T), mock.patch.object(A, "_tv_map"), mock.patch.object(A, "_clips_url", return_value="http://x"), \
+             mock.patch.object(A.farida_say, "phrase", return_value=b""), mock.patch.object(A, "cam_log"), mock.patch.object(A, "diag") as log, mock.patch.dict(A.TV_ORIGIN, clear=True):
+            self.assertEqual(go(), ("shown", "com.plexapp.android")); self.assertLess(calls.index("key KEYCODE_MEDIA_PAUSE"), calls.index("arrive")); self.assertIn("goes on", str(log.mock_calls)); self.assertFalse(A._tvarr_under)
+            self.assertEqual(go(deaf=1), ("shown", "com.plexapp.android"))   # it didn't hear the first «play»
+            self.assertEqual(go(playing=""), ("shown", "")); self.assertNotIn("key KEYCODE_MEDIA_PLAY", calls)   # he had paused it himself: stays paused
+            A.TV_ORIGIN.update(was_on=True, t=clock[0]); r = go(); self.assertEqual(r, ("the cameras held the TV", "com.plexapp.android")); self.assertNotIn("arrive", calls); A.TV_ORIGIN.clear()   # never over the cameras
+            A._tvarr_under.update(focus=PLEX, playing="com.plexapp.android"); self.assertEqual(A._tv_arr_took("com.claudecall.tv/.ArriveActivity", ""), (PLEX, "com.plexapp.android")); self.assertEqual(A._tv_arr_took("a", "b"), ("a", "b"))   # a clip meanwhile: its film to resume
+            A._tvarr_under.update(focus=PLEX, playing="com.plexapp.android"); st.update(focus="com.netflix.ninja/.Main", card=0, playing=""); calls.clear(); A._tv_arr_back(); self.assertNotIn("key KEYCODE_MEDIA_PLAY", calls)   # he opened something else
+            A._tvarr_under.update(focus=PLEX, playing="com.plexapp.android"); st.update(focus="com.google.android.apps.tv.launcherx/.Home", card=0, playing=""); calls.clear(); A._tv_arr_back(); self.assertIn("back-to " + PLEX, calls); self.assertEqual(st["playing"], "com.plexapp.android")
     def test_her_card_has_not_his_picture(self):
         self._pl(); calls = []; tv = lambda *a, **k: calls.append(a) or ("32" if a[0] == "appver" else "on" if a[0] == "status" else "arrive shown"); order = []
         with mock.patch.object(agent, "tv", side_effect=tv), mock.patch.object(agent, "_clips_url", return_value="http://10.0.0.5:8973"), mock.patch.object(agent.farida_map, "pin_jpg", return_value=b"J"), mock.patch.object(agent.farida_say, "phrase", return_value=b""), mock.patch.object(agent.farida_map, "view", side_effect=lambda *a: order.append((len(calls), a[4])) or {}):
