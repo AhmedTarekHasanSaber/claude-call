@@ -46,6 +46,7 @@ public class Place extends Service {
     static boolean wanted(Context c) { return agreed(c) && houseOn(c); }
     /** Dec 29: HER second yes, apart from the first: Tarek sees her place on his map (the house keeps the last one, two days at
      *  most). Unasked = "", her «لأ» = "no"; set only by her own tap here or the notice's button, never from afar */
+    static boolean only(Context c) { return Nas.prefs(c).getBoolean("only", false); }
     static String map(Context c) { return Nas.prefs(c).getString("mapOk", ""); }
     static boolean onMap(Context c) { return "yes".equals(map(c)); }
     static void mapTo(Context c, boolean yes) {
@@ -145,6 +146,13 @@ public class Place extends Service {
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH) : new Notification.Builder(c);
         boolean m = onMap(c);
+        if (only(c)) {   // (a young one's phone, its place only)
+            String t2 = m ? "البيت بيعرف لما توصل أو تمشي من أماكنه، وطارق شايف آخر مكان على خريطته. الإذن بيتقفل من إعدادات أندرويد."
+                          : "البيت بيعرف لما توصل أو تمشي من أماكنه. الإذن بيتقفل من إعدادات أندرويد.";
+            b.setSmallIcon(R.drawable.ic_board).setContentTitle("مكانك بيتبعت للبيت").setContentText(t2).setOngoing(true)
+                .setContentIntent(open).setStyle(new Notification.BigTextStyle().bigText(t2));
+            return b.build();
+        }
         String tx = m ? "لما تقربي من البيت أو الشغل أو تخرجي منهم، وطارق شايف آخر مكان ليكي على خريطته. الإذن بيتقفل من إعدادات أندرويد."
                       : "لما تقربي من البيت أو الشغل أو تخرجي منهم. الإذن بيتقفل من إعدادات أندرويد.";
         b.setSmallIcon(R.drawable.ic_board).setContentTitle(m ? "البيت عارف أماكنك، ومكانك على خريطة طارق" : "البيت عارف أماكنك")

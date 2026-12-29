@@ -108,6 +108,9 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public boolean paired() { return prefs().getBoolean("paired", false); }
         @JavascriptInterface public void setPaired(boolean on) { prefs().edit().putBoolean("paired", on).apply(); }
+        /** a phone for its place only (the house's pairing answer only=place, Dec 29): no board on it */
+        @JavascriptInterface public boolean only() { return Place.only(MainActivity.this); }
+        @JavascriptInterface public void setOnly(boolean on) { prefs().edit().putBoolean("only", on).apply(); }
     }
 
     private static final int ASK_LOC = 41, ASK_BG = 42;

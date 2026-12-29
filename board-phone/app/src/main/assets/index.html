@@ -53,9 +53,9 @@
 <body>
 <main>
   <section id="pair" class="pair" hidden>
-    <h1>لوحة النجوم</h1>
+    <h1>فريدة</h1>
     <div class="card">
-      <p>افتح موبايل طارق: «فريدة» ← «لوحة النجوم» ← «اربط موبايل تاني»، واكتب الكود اللي هيظهر هنا. لازم الموبايل يكون على واي فاي البيت.</p>
+      <p>اكتب هنا الكود اللي هيظهر على موبايل طارق لما يربط الموبايل ده. لازم الموبايل يكون على واي فاي البيت.</p>
       <input id="code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••">
       <button class="btn" id="pairgo">اربط</button>
       <small class="st" id="pairst"></small>
@@ -75,13 +75,16 @@
     <div class="card" id="list"></div>
     <div class="card"><div class="row"><div class="ri"><b>اسمها على اللوحة</b><input id="name" maxlength="20" dir="auto" placeholder="الاسم اللي فريدة تعرفها بيه"></div></div></div>
     <div class="chips"><button class="chip" id="clear">فضّي اللوحة دلوقتي</button></div>
+  </section>
+  <section id="only" hidden>
+    <h1>مكانك بيتبعت للبيت</h1>
+    <div class="card"><p class="pp" id="onlyst"></p></div>
+  </section>
     <div class="card" id="tscard" hidden>
       <b class="pt">من بره البيت</b>
       <p class="pp" id="tsst"></p>
       <div id="tsqr" hidden></div>
     </div>
-
-  </section>
   <div class="ver" id="ver"></div>
 </main>
   <div class="sheet" id="placecard" hidden><div class="card">
@@ -93,6 +96,11 @@
       <b class="pt">خريطة طارق</b>
       <p class="pp">طارق عايز يشوف مكانك على خريطة البيت في برنامجه، ومعاه آخر مرة وصل فيها. بيتحفظ آخر مكان بس، في البيت، ويومين بالكتير. لو قلتي لأ، إعلانات البيت والشغل تفضل زي ما هي.</p>
       <div class="add"><button class="btn ok" id="mapyes">موافقة</button><button class="chip" id="mapno">لأ</button></div>
+  </div></div>
+  <div class="sheet" id="onlycard" hidden><div class="card">
+      <b class="pt">المكان</b>
+      <p class="pp">الموبايل ده هيبعت مكانه للبيت: البيت يعلن لما توصل أو تمشي من أماكن البيت، وطارق يشوف آخر مكان على خريطته في برنامجه. بيتحفظ آخر مكان بس، في البيت، ويومين بالكتير. وطول ما هو شغال فيه إشعار ظاهر، والإذن بيتقفل من إعدادات أندرويد.</p>
+      <div class="add"><button class="btn ok" id="onlyyes">موافقة</button><button class="btn ok" id="onlyperm" hidden>اسمح بالإذن</button><button class="chip" id="onlyno">مش دلوقتي</button></div>
   </div></div>
 <div class="toast" id="toast"></div>
 <script src="vendor/qrcode.js"></script>
@@ -179,15 +187,27 @@
   $("clear").onclick = () => { if (confirm("اللوحة هتفضى خالص دلوقتي. أكمّل؟")) run({ op: "farida_board_clear" }); };
 
   // ---- let in once, with his code
-  function pairShow(why) { $("board").hidden = true; $("pair").hidden = false; $("pair").classList.add("in"); if (N && N.setPaired) N.setPaired(false); $("pairst").className = "st" + (why ? " warn" : ""); $("pairst").textContent = why || ""; }
-  function boardShow() { $("pair").hidden = true; $("board").hidden = false; $("board").classList.add("in"); }
+  function pairShow(why) { $("board").hidden = true; $("only").hidden = true; $("tscard").hidden = true; ["placecard", "mapcard", "onlycard"].forEach((k) => { const e = $(k); if (e) e.hidden = true; }); $("pair").hidden = false; $("pair").classList.add("in"); if (N && N.setPaired) N.setPaired(false); $("pairst").className = "st" + (why ? " warn" : ""); $("pairst").textContent = why || ""; }
+  function boardShow() { $("pair").hidden = true; $("only").hidden = true; $("board").hidden = false; $("board").classList.add("in"); if (window.onPlace) setTimeout(window.onPlace, 0); }
+  // a phone for its place only (Dec 29, his «ضيفلي شخصين كمان للاماكن»: two of the house's young ones): no board, no star; one screen, and ONE yes for the place
+  // and the map together, made with their father on the phone
+  const isOnly = () => !!(N && N.only && N.only());
+  function onlyShow() { $("pair").hidden = true; $("board").hidden = true; $("only").hidden = false; $("only").classList.add("in"); placeDraw(); }
+  const ONLY = {
+    ask: "لسه مفيش موافقة، ومفيش حاجة بتتبعت.",
+    perm: "محتاج إذن الموقع والإشعارات من الموبايل.",
+    paused: "طارق موقّفه من برنامجه دلوقتي، ومفيش حاجة بتتبعت.",
+    fg: "شغال. هيقف لو الموبايل اتقفل واتفتح لحد ما التطبيق يتفتح، إلا لو إذن الموقع «طول الوقت».",
+    on: "شغال: البيت بيعرف لما توصل أو تمشي من أماكنه، وطارق شايف آخر مكان على خريطته.",
+  };
   $("code").oninput = () => { $("code").value = $("code").value.replace(/[^0-9٠-٩]/g, "").replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).slice(0, 6); };
   $("pairgo").onclick = async () => {
     const code = $("code").value; if (code.length !== 6) { $("pairst").className = "st warn"; $("pairst").textContent = "الكود ٦ أرقام"; return; }
     $("pairgo").disabled = true; $("pairst").className = "st"; $("pairst").textContent = "بدوّر على البيت…";
     try {
       const r = await nas("POST", "/board/pair", { code });
-      if (r.code === 200 && r.j && r.j.ok) { if (N && N.setPaired) N.setPaired(true); $("code").value = ""; boardShow(); draw(r.j.farida_board); toast("✓ اتربط: اللوحة بقت معاكي"); return; }
+      if (r.code === 200 && r.j && r.j.ok && r.j.only === "place") { if (N && N.setOnly) N.setOnly(true); if (N && N.setPaired) N.setPaired(true); $("code").value = ""; onlyShow(); toast("✓ اتربط مع البيت"); return; }
+      if (r.code === 200 && r.j && r.j.ok) { if (N && N.setOnly) N.setOnly(false); if (N && N.setPaired) N.setPaired(true); $("code").value = ""; boardShow(); draw(r.j.farida_board); toast("✓ اتربط: اللوحة بقت معاكي"); return; }
       $("pairst").className = "st warn"; $("pairst").textContent = r.code ? ((r.j && r.j.error) || "حصلت مشكلة") : away;
     } finally { $("pairgo").disabled = false; }
   };
@@ -206,6 +226,14 @@
   function placeDraw() {
     if (!N || !N.place) return;
     const v = N.place(), t = PLACE[v] || PLACE.ask;
+    if (!$("pair").hidden) { $("placecard").hidden = $("mapcard").hidden = $("onlycard").hidden = true; return; }   // (nothing asked before it is linked)
+    if (isOnly()) {
+      $("placecard").hidden = true; $("mapcard").hidden = true;
+      $("onlyst").textContent = ONLY[v] || ONLY.ask; $("onlyst").className = "pp " + (v === "on" || v === "fg" ? "ok" : v === "perm" ? "warn" : "");
+      $("onlycard").hidden = !(v === "ask" || v === "perm") || placeLater || $("only").hidden;
+      $("onlyyes").hidden = v !== "ask"; $("onlyperm").hidden = v !== "perm";
+      return;
+    }
     // Dec 29 (he said «شيل المربع اللي فال app تحت بتاع اماكني»): no card on the board; her yes is asked once in a sheet over it,
     // gone once she answered; while on, Android's own notice says it (and how to take it back)
     $("placecard").hidden = !(v === "ask" || v === "perm") || placeLater;
@@ -216,9 +244,13 @@
   $("placeyes").onclick = () => { if (N && N.agree) { N.agree(); setTimeout(placeDraw, 300); } };
   $("placeperm").onclick = () => { if (N && N.agree) { N.agree(); setTimeout(placeDraw, 300); } };
   $("placeno").onclick = () => { placeLater = true; placeDraw(); };
+  $("onlyyes").onclick = () => { if (N && N.agree) { if (N.mapSet) N.mapSet(true); N.agree(); setTimeout(placeDraw, 300); } };   // (the one yes: the place and the map)
+  $("onlyperm").onclick = () => { if (N && N.agree) { N.agree(); setTimeout(placeDraw, 300); } };
+  $("onlyno").onclick = () => { placeLater = true; placeDraw(); };
   window.onPlace = placeDraw;
   // her map (Dec 29): a second yes of her own, asked once she has the places on; «لأ» keeps the places' news as they are
   function mapDraw() {
+    if (isOnly()) { $("mapcard").hidden = true; return; }
     const v = N && N.map ? N.map() : "";
     $("mapcard").hidden = v !== "ask" || !$("placecard").hidden;
   }
@@ -234,7 +266,7 @@
       NeedsLogin: ["عشان التطبيق يوصل للبيت وانتي بره: طارق يمسح الكود ده من موبايله، مرة واحدة بس.", "warn"],
       Broken: ["مش شغال على الموبايل ده" + (t.err ? ": " + String(t.err).slice(0, 80) : "") + ". جوه البيت كل حاجة شغالة.", "warn"],
     }[w] || ["بيبدأ…", ""];
-    $("tscard").hidden = false; $("tsst").textContent = say[0]; $("tsst").className = "pp " + say[1];
+    $("tscard").hidden = $("board").hidden && $("only").hidden; $("tsst").textContent = say[0]; $("tsst").className = "pp " + say[1];
     // Dec 29 (he said «يطلع كيو ار كود اسكانه من موبايلي … زي العربية بالظبط»): her login page as a QR, scanned from HIS phone; nothing to sign in on hers
     const u = w === "NeedsLogin" && typeof t.url === "string" && /^https:\/\/[^\s"<>]{6,300}$/.test(t.url) ? t.url : "";
     if (w === "NeedsLogin" && !u) $("tsst").textContent = "بيجهّز كود Tailscale…";
@@ -248,9 +280,9 @@
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
     return `<svg viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" shape-rendering="crispEdges" aria-label="QR"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
   }
-  tsDraw(); setInterval(() => { if (!document.hidden && !$("board").hidden) tsDraw(); }, 5000);
+  tsDraw(); setInterval(() => { if (!document.hidden && (!$("board").hidden || !$("only").hidden)) tsDraw(); }, 5000);
   placeDraw();
-  window.onResume = () => { if (!$("board").hidden) run({}, true); };
+  window.onResume = () => { if (!$("board").hidden) run({}, true); else if (!$("only").hidden) placeDraw(); };
   window.onBack = () => false;
   try { $("ver").textContent = "نسخة " + AR(N && N.version ? N.version() : 0); } catch (e) { /* fine */ }
   // a tap on the build number (he asked Dec 29): is it the latest? a newer one is fetched and installed
@@ -263,7 +295,7 @@
     else if (r === "busy") toast("التحديث شغال دلوقتي، استني شوية");
     else toast("مقدرتش أشوف التحديثات، جرّبي تاني");
   };
-  if (N && N.paired && N.paired()) { boardShow(); run({}); } else pairShow("");
+  if (N && N.paired && N.paired()) { if (isOnly()) onlyShow(); else { boardShow(); run({}); } } else pairShow("");
   setInterval(() => { if (!document.hidden && !$("board").hidden && !busy) run({}, true); }, 20000);
 })();
 </script>
