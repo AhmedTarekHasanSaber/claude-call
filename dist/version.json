@@ -1,5 +1,6 @@
 {
  "versionCode": 55,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "التحديث بيتثبّت من جوه التطبيق لوحده"
+ "notes": "التحديث بيتثبّت من جوه التطبيق لوحده",
+ "sha256": "80ff9d02616c358fe4769806fd6b40e8e1ff1be307bbb494b77c33b52e64ae7b"
 }

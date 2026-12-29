@@ -45,14 +45,19 @@ public class Updater {
         new Thread(() -> {
             try {
                 Prefs.setLastUpdateCheck(c, System.currentTimeMillis());
-                HttpURLConnection h = (HttpURLConnection) new URL(VERSION_URL + "?t=" + System.currentTimeMillis()).openConnection();
-                h.setUseCaches(false);
-                JSONObject v;
-                try (InputStream in = h.getInputStream()) { v = new JSONObject(new String(in.readAllBytes(), "UTF-8")); }
+                // Dec 29 (his rule 1, «local at home»): on the house Wi-Fi the house's own copy first (/dist/ on its LAN door), GitHub
+                // only away or when the house doesn't answer; the APK's sha256 is checked when the json has it
+                String lan = ListenService.lanUp ? Prefs.lanBase(c) : "", from = "";
+                JSONObject v = null;
+                if (!lan.isEmpty()) { try { v = json(lan + "/dist/version.json?t=" + System.currentTimeMillis(), 5000); from = lan + "/dist/"; } catch (Exception ignored) { } }
+                if (v == null) { v = json(VERSION_URL + "?t=" + System.currentTimeMillis(), 20000); from = WebSync.RAW + "dist/"; }
                 if (v.getLong("versionCode") <= currentVersion(c)) { if (manual) toast(ctx, Prefs.t("عندك آخر نسخة ✅", "You have the latest version ✅")); return; }
                 if (ListenService.callActive || !ListenService.queue.isEmpty()) return;   // never during a call
                 if (manual) toast(ctx, Prefs.t("بنزّل النسخة الجديدة…", "Downloading the new version…"));
-                File apk = download(c, WebSync.RAW + "dist/claude-call.apk?t=" + System.currentTimeMillis());
+                String sha = v.optString("sha256", "");
+                File apk;
+                try { apk = download(c, from + "claude-call.apk?t=" + System.currentTimeMillis(), sha); }
+                catch (Exception e) { if (from.startsWith(WebSync.RAW)) throw e; apk = download(c, WebSync.RAW + "dist/claude-call.apk?t=" + System.currentTimeMillis(), sha); }
                 install(c, apk, v.optLong("versionCode"));
             } catch (Exception e) {
                 if (manual) toast(ctx, Prefs.t("مقدرتش أحدّث: ", "Couldn't update: ") + e.getMessage());
@@ -60,7 +65,13 @@ public class Updater {
         }).start();
     }
 
-    private static File download(Context c, String url) throws Exception {
+    private static JSONObject json(String url, int ms) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        h.setUseCaches(false); h.setConnectTimeout(ms); h.setReadTimeout(ms);
+        try (InputStream in = h.getInputStream()) { return new JSONObject(new String(in.readAllBytes(), "UTF-8")); } finally { h.disconnect(); }
+    }
+
+    private static File download(Context c, String url, String sha) throws Exception {
         File f = new File(c.getCacheDir(), "update.apk");
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setUseCaches(false);
@@ -70,6 +81,12 @@ public class Updater {
             while ((n = in.read(b)) > 0) out.write(b, 0, n);
         }
         if (f.length() < 10_000) throw new Exception(Prefs.t("الملف ناقص", "The file is incomplete"));
+        if (sha != null && sha.length() == 64) {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            try (InputStream in = new java.io.FileInputStream(f)) { byte[] b = new byte[64 * 1024]; int n; while ((n = in.read(b)) > 0) md.update(b, 0, n); }
+            StringBuilder hx = new StringBuilder(); for (byte x : md.digest()) hx.append(String.format("%02x", x));
+            if (!hx.toString().equalsIgnoreCase(sha)) { f.delete(); throw new Exception(Prefs.t("الملف مش سليم", "The file doesn't match")); }
+        }
         return f;
     }
 
