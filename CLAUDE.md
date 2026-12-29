@@ -191,7 +191,14 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - From the car (he said Dec 26 «الذاكرة والأوامر»): she reads her memory and gives the house orders, the risky ones after «أكيد؟»; NEVER the cameras; the lock is `farida_car.allow` on the NAS (AGREEMENTS «فريدة in the car»).
 - His car's box has ONE app, «فريدة كار» (Dec 26, he approved it to the tablet thread, debugging part included): the same Farida built with `-Pcar`. After every tablet build, before the «shipped» commit,
   run `farida/ship-car.sh <N> "<notes>"` with the same number: the box updates itself from `dist/farida-car*` only.
-- EVERY Farida app is built the same way (he said Dec 29, making «Farida Layan» and «Farida Koky»: «نفس شكل الايكون، نفس الاسم فريده، نفس البوشنج ابديتس … التيلي سكيل يبقى امبيدد، استعمل معاهم نفس اللي احنا بنستعمله في كل الابس التانية»): the glossy Farida icon, the label «فريدة», updates itself from inside with no tap, Tailscale inside the app. A new app's first APK is the only one ever sent (once, in its own thread's chat, because he asks for it); after that it updates itself.
+- EVERY Farida app follows the same general rules (he said Dec 29: «اتاكد ان القواعد العامه بتطبق علي اي apk»), the phone, the tablet, the car box, the TVs, Heba's, Layan's, Koky's and every new one:
+  1. On the house Wi-Fi it talks to the house LOCALLY (the NAS's LAN door), nothing out to the internet.
+  2. Away from home it uses the Tailscale BUILT INTO the app; linking it is by a QR code.
+  3. Updates in the background as far as Android allows, never a «new update» prompt that brings Google's Play Protect card; a new app's first APK is the only one ever sent (once, in its own thread's chat); after that it updates itself.
+  4. The same glossy Farida icon and the same name «فريدة» on every app.
+  5. Each person's app (Heba, Layan, Koky …) has its own special things, chosen by him.
+  6. All the apps share ONE memory and ONE personality: the house's Farida (no app keeps a memory or a character of its own).
+  7. NOTHING he didn't ask for is added to an app (his example: a button to stop sharing the GPS); an idea of ours is asked first, never shipped on its own.
 - Heba's «فريدة» app (`board-phone`, Dec 28): updates itself in the background with no tap (hourly + when she leaves it, never on her screen); every new build keeps that (AGREEMENTS «HER APP UPDATES ITSELF»).
   NO OPTION OF MY OWN IN IT (he said Dec 29 «ما تضيفش option من دماغك غير لمّا أقول لك عليه»): no line, switch, button or card on her app's screen unless he asked for it; a one-time question he asked for is the most (build 12 took away the map line, build 13 the notice's «وقّفي الخريطة» button).
 - Farida (the tablet), Dec 28: WHATEVER opens over her face has ONE ✕ at the very top right, and her eyes always stay on the screen (his rule, «أي حاجة تفتح … زرار فوق على اليمين خالص X …
