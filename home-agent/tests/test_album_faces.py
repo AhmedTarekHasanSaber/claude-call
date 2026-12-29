@@ -35,7 +35,7 @@ class AlbumFaces(unittest.TestCase):
         self.d = tempfile.mkdtemp()
         self.p = mock.patch.object(A, "PATH", os.path.join(self.d, "af.json")); self.p.start()
         self.p2 = mock.patch.object(A, "GROUP_MIN_FACES", 3); self.p2.start()
-        A.S.update(loaded=False, on=True, done={}, faces=[], lab={}, hide=[], groups=[], icons={}, at=0, ran=0, busy=False, last="", extra=None)
+        A.S.update(loaded=False, on=True, done={}, faces=[], lab={}, hide=[], groups=[], icons={}, at=0, ran=0, busy=False, last="", extra=None, notauto={})
         # 4 photos of person 0 (two old, two new), 3 of person 1, 1 of person 2 (too few: not shown)
         self.photos = {f"a{i}": f"/x/20{10 + i:02d}-01-01 trip/p{i}.jpg" for i in range(4)}
         self.photos.update({f"b{i}": f"/x/2019-05 party/q{i}.jpg" for i in range(3)})
@@ -122,6 +122,18 @@ class AlbumFaces(unittest.TestCase):
         self.assertEqual(sorted(len(v) for v in out.values()), [6, 6]); self.assertTrue(logs)
         one = A._split_known({"g": [face("a", vec(0, 5 + i % 3), i) for i in range(12)]}, ppl, logs.append)
         self.assertEqual([len(v) for v in one.values()], [12])
+
+    def test_a_group_sure_of_someone_farida_knows_names_itself_and_he_can_take_it_off(self):
+        """Dec 29 «ما تضطرش تخليني اقولك اسم هو مين»"""
+        A.run(self.photos, lambda p: next(k for k, v in self.photos.items() if v == p).encode(), time.time() + 60, look=self.look, log=lambda s: None)
+        ppl = [{"id": "p0", "emb": [BASE[0]]}, {"id": "p1", "emb": [BASE[3]]}]
+        g = A.regroup(ppl, cluster=groups_by_direction, log=lambda s: None)
+        g0 = next(x for x in g if x["n"] == 4)
+        self.assertEqual((g0["id"], g0["self"]), ("p0", True))
+        self.assertFalse(next(x for x in g if x["n"] == 3)["id"])   # person 1 is nobody Farida knows
+        A.name(g0["k"], "")
+        g = A.regroup(ppl, cluster=groups_by_direction, log=lambda s: None)
+        self.assertEqual(next(x for x in g if x["n"] == 4)["id"], "")
 
     def test_the_eyes_down_stops_and_nothing_is_lost(self):
         n = A.run(self.photos, lambda p: b"x", time.time() + 60, look=lambda j: None, log=lambda s: None)
