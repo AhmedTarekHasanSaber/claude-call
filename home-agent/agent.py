@@ -1061,8 +1061,6 @@ def serve_clips(outside=False):
                     return self._farida(p)
                 if p.startswith("/arrive/"): st, b, ct = _tv_arrive_get(p); return self._send(st, b, ct)   # Dec 27: his arrival's map for the TV
                 if p.startswith("/boardtv/"): st, b, ct = farida_board_tv.serve(p); return self._send(st, b, ct)   # Dec 27: a new star on the TV (its key, 5 min)
-                if p in ("/board/up.json", "/board/up.apk"):   # Dec 29 (his rule 1): her app's new build from the house, never the internet on the home Wi-Fi
-                    st, b, ct = _board_app_serve(p); return self._send(st, b, ct)
                 if p == "/pal/me.json": return self._send(*_pal(p, self.client_address[0], self.headers.get("X-Board-Key", "")))   # Dec 29: Farida on a young one's own phone (farida_pal.py)
                 if p == "/board/v.json":   # Dec 25: the stars board for another phone's app (his wife's), its own key, never the house's secret (farida_board.py)
                     return self._send(*_board_get(self.client_address[0], self.headers.get("X-Board-Key", ""), self.headers.get("X-Board-V", "") + "|" + self.headers.get("X-Board-P", "")))
@@ -11123,31 +11121,6 @@ def _board_get(ip, key, build=""):
         return 200, (dict(b, mine=True) if b.get("name") and mine and farida_board._same(b.get("name"), mine) else {"mine": False})   # (the house's own name match, as `earn`)
     farida_board.phone_seen(key, build)
     return 200, farida_board.get()
-
-_board_app = {"v": 0, "sha": "", "apk": b"", "at": 0.0, "busy": False}
-_board_app_lock = threading.Lock()
-def _board_app_fresh():
-    """the newest «board-phone» build from GitHub's dist/, kept in RAM only (no disk: the NVMe first), looked at every 10 min at most"""
-    a = _board_app
-    if time.time() - a["at"] < 600 or not _board_app_lock.acquire(blocking=False): return
-    a["busy"] = True
-    try:
-        j = json.loads(urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/main/dist/board-version.json?t={int(time.time())}", timeout=20).read())
-        v, sha = int(j.get("versionCode") or 0), str(j.get("sha256") or "").lower()
-        if v > a["v"] and re.fullmatch(r"[0-9a-f]{64}", sha):
-            data = bytes(_gh_whole(f"https://raw.githubusercontent.com/{REPO}/main/dist/board.apk?v={v}"))
-            if hashlib.sha256(data).hexdigest() == sha: a.update(v=v, sha=sha, apk=data); diag(f"board app: build {v} kept for the phones ({len(data) >> 20} MB, in RAM)")
-            else: diag(f"board app: GitHub's build {v} is not what its sha256 says: not kept")
-        a["at"] = time.time()
-    except Exception as e: a["at"] = time.time() - 480; diag("board app: GitHub's copy: " + type(e).__name__)   # (again in 2 min)
-    finally: a["busy"] = False; _board_app_lock.release()
-def _board_app_kick():
-    if time.time() - _board_app["at"] >= 600 and not _board_app["busy"]: threading.Thread(target=_board_app_fresh, daemon=True).start()
-def _board_app_serve(p):
-    a = _board_app; _board_app_kick()
-    if not a["v"]: return 503, {"error": "not yet"}, "application/json; charset=utf-8"
-    if p == "/board/up.json": return 200, {"versionCode": a["v"], "sha256": a["sha"]}, "application/json; charset=utf-8"
-    return 200, a["apk"], "application/vnd.android.package-archive"
 
 def _pal(p, ip, key, obj=None):
     """Farida on a young one's own phone (farida_pal.py): the key of a row in «أماكني», home Wi-Fi / Tailscale; hers alone, whatever is asked"""
