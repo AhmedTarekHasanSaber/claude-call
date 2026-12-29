@@ -51,13 +51,22 @@ final class Updater {
         if (evenShown) Nas.prefs(c).edit().putBoolean("needTap", false).apply();
         new Thread(() -> {
             try {
-                JSONObject j = new JSONObject(new String(get(RAW + "layan-version.json?t=" + now / 60000, 64 * 1024), "UTF-8"));
+                // Dec 29 (his rule 1: at home nothing goes out): the house's copy first on the home Wi-Fi (/board/app.json, the NAS keeps
+                // dist/layan* like the tablet's), GitHub only when the house has no such door (404) or away from home
+                String src = RAW + "layan-version.json?t=" + now / 60000, apkAt = RAW + "layan.apk?v=";
+                String home = Nas.prefs(c).getString("nas", ""), pre = Nas.local24();
+                if (!home.isEmpty() && pre != null && home.startsWith("http://" + pre)) {
+                    Nas.Res hr = Nas.http(c, home + "/board/app.json?a=layan", "GET", null, 2500);
+                    if (hr.code == 200) { src = null; apkAt = home + "/board/app.apk?a=layan&v="; }
+                    else if (hr.code != 404) return;   // (the house is there but busy: asked again later, nothing fetched from outside)
+                }
+                JSONObject j = new JSONObject(src == null ? Nas.http(c, home + "/board/app.json?a=layan", "GET", null, 2500).text : new String(get(src, 64 * 1024), "UTF-8"));
                 int v = j.optInt("versionCode", 0), mine = (int) (Build.VERSION.SDK_INT >= 28 ? c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode() : c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode);
                 if (shown && !evenShown) return;   // on the screen: asked again when she leaves it (upAt not written)
                 Nas.prefs(c).edit().putLong("upAt", now).apply();
                 if (v <= mine) { res = "same"; return; }
                 if (!evenShown && v == Nas.prefs(c).getInt("stuck", 0)) { Nas.prefs(c).edit().putBoolean("needTap", true).apply(); return; }
-                byte[] apk = get(RAW + "layan.apk?v=" + v, 40 * 1024 * 1024);
+                byte[] apk = get(apkAt + v, 40 * 1024 * 1024);
                 MessageDigest md = MessageDigest.getInstance("SHA-256"); StringBuilder s = new StringBuilder();
                 for (byte x : md.digest(apk)) s.append(String.format("%02x", x & 0xff));
                 if (!s.toString().equals(j.optString("sha256", "").toLowerCase())) return;

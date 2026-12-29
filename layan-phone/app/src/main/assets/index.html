@@ -69,7 +69,6 @@
       </div>
       <div class="sec">نجومك الأسبوع ده</div>
       <div class="card" id="list"></div>
-      <small class="st" id="st"></small>
     </section>
     <div class="card"><b class="pt">مكانك</b><p class="pp" id="onlyst"></p></div>
   </section>
@@ -122,7 +121,6 @@
     const items = (v.items || []).slice().reverse();
     $("list").innerHTML = items.length ? items.map((x) => `<div class="row"><div class="k ${x.k === "star" ? "s" : "x"}">${x.k === "star" ? STAR : X}</div>
         <div class="ri"><b dir="auto">${esc(x.why)}</b><small>${esc(new Date(x.at * 1000).toLocaleString("ar-EG", { weekday: "long", hour: "numeric", minute: "2-digit" }))}</small></div></div>`).join("") : `<small class="empty">لسه مفيش حاجة الأسبوع ده</small>`;
-    $("st").textContent = "اللوحة بتفضى لوحدها كل سبت الساعة ٨ بالليل" + (v.last ? " · الأسبوع اللي فات: " + AR(v.last.star) + " نجوم" : "");
   }
   let reading = false;
   async function read() {
@@ -201,17 +199,8 @@
   window.onResume = () => { if (!$("home").hidden) { if (N && N.paired && !N.paired()) { pairShow("الموبايل ده اتفصل من البيت: اربطه تاني بكود جديد من «أماكني»"); return; } placeDraw(); read(); } };
   window.onBack = () => false;
 
-  // ---- the build number: a tap looks for a newer one (the app updates itself anyway, hourly and when she leaves it)
+  // ---- its build number shows (as every Farida app); no tap of it (Dec 29, his rule 7: nothing he didn't ask for on her app)
   try { $("ver").textContent = "نسخة " + AR(N && N.version ? N.version() : 0); } catch (e) { /* fine */ }
-  let upBusy = false;
-  $("ver").onclick = () => { if (upBusy || !N || !N.upNow) return; upBusy = true; toast("بشوف فيه نسخة أحدث…"); N.upNow(); };
-  window.onUp = (r) => {
-    upBusy = false; r = String(r || "");
-    if (r === "same") toast("دي آخر نسخة ✓");
-    else if (r.startsWith("new ")) toast("بنزّل نسخة " + AR(+r.slice(4) || 0) + "، هتتركّب دلوقتي");
-    else if (r === "busy") toast("التحديث شغال دلوقتي، استني شوية");
-    else toast("مقدرتش أشوف التحديثات، جرّبي تاني");
-  };
   if (N && N.paired && N.paired()) homeShow(); else pairShow("");
 })();
 </script>

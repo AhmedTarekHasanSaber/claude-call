@@ -62,11 +62,11 @@ const path = require('path');
   if (!(await vis('#tsqr svg')) || !/يمسح الكود/.test(await p.textContent('#tsst'))) errs.push('ts: the login is a QR for his phone');
   await p.evaluate(() => { __S.ts = 'Running'; }); await p.waitForTimeout(5400);
   if (await vis('#tsqr') || !/شغال/.test(await p.textContent('#tsst'))) errs.push('ts: running, said, no QR');
-  // the build number
+  // the build number shows; a tap does nothing (his rule 7, Dec 29: nothing he didn't ask for)
+  if (!/نسخة/.test(await p.textContent('#ver'))) errs.push('ver: shown');
   await p.click('#ver'); await p.waitForTimeout(150);
-  if (await p.evaluate(() => __S.ups) !== 1 || !/آخر نسخة/.test(await p.textContent('#toast'))) errs.push('ver: a tap looks, «the latest» said');
-  await p.evaluate(() => { __S.upRes = 'new 2'; }); await p.click('#ver'); await p.waitForTimeout(150);
-  if (!/بنزّل نسخة/.test(await p.textContent('#toast'))) errs.push('ver: a newer one said');
+  if (await p.evaluate(() => __S.ups)) errs.push('ver: no tap-to-update on her app');
+  if (await p.$('#st')) errs.push('no extra line under her stars');
   // her row gone on the NAS (Place got 403): back to linking, in words
   await p.evaluate(() => { __S.paired = false; onResume(); }); await p.waitForTimeout(100);
   if (!(await vis('#pair')) || !/اتفصل/.test(await p.textContent('#pairst'))) errs.push('unlinked by the house: the linking screen, in words');
