@@ -3,7 +3,7 @@
 // farida_tune (only what changed, batched), one-shot commands as farida_act {cmd, arg}; the home Wi-Fi only (a signed
 // devices command), nothing to ntfy. Colours: a low battery not charging is red, 3 missed calls red, with words.
 // Fields may be null: the cards still draw. A command shows «عملتها ✓» once the tablet marks it done.
-const { chromium } = require('playwright'); const crypto = require('crypto');
+const { chromium } = require('playwright'); const F = require('./ftile.js'); const crypto = require('crypto');
 const KEY = 'cd'.repeat(24);
 const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: false, net: 'wifi', screen: 'on', silent: 0, asleep: 0, mode: 'idle' },
   today: { talks: 261, real_talks: 7, names: { sure: 9, not_hers: 4, unsure: 1 }, reply_ms: 1800, of_talks: 120, minutes: 70, of_minutes: 90, opened: { name: 4, tap: 2, greet: 1, other: 0 }, name_ok: 5, name_no: 1, spot_hits: 3,
@@ -47,6 +47,7 @@ const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'ال
   await p.exposeFunction('ntfyPost', (u, body) => { posted.push(u + ' ' + body); });
   await p.addInitScript(([KEY]) => {
     localStorage.setItem('homeSecret', KEY); localStorage.setItem('lanBase', 'http://10.0.0.5:8973');
+    window.__noAppWord = 1;   // (the fake answers only the last command: the phone's own word would take an act's answer)
     const of = window.fetch.bind(window);
     window.fetch = (u, o) => { u = String(u); if (u.includes('ntfy.sh')) { if (o && o.method === 'POST') window.ntfyPost(u, String(o.body || '')); return Promise.resolve(new Response('')); }
       if (u.includes('generativelanguage')) return Promise.resolve(new Response('{"models":[]}')); return of(u, o); };
@@ -56,7 +57,7 @@ const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'ال
       : k === 'getCallers' || k === 'getRules' ? () => '{}' : k === 'takeBlocked' ? () => '[]' : k === 'getWaiting' ? () => '' : k === 'isAirplane' ? () => false
       : k === 'getQuestion' ? () => '' : k === 'tagWatchAllowed' ? () => true : () => undefined });
   }, [KEY]);
-  await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500);
+  await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500); F.auto(p);
   await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800);
   const last = () => { const f = cmds.map((c) => JSON.parse(c.command)).filter((c) => /^farida_/.test(c.op || '') && c.op !== 'farida_insights'); return f[f.length - 1] || {}; };
   // Dec 23: her state loads by itself on the surface (no tap)
@@ -103,7 +104,7 @@ const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'ال
   if (!/بترد بعد كلامك في 1.8 ثانية/.test(tday)) errs.push('reply_ms not used');
   if (/صح 5/.test(tday)) errs.push('the old name counters still shown');
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-today.png') });
-  const txt = await p.$eval('#farr', (e) => e.innerText) + (await p.$eval('#fins', (e) => e.innerText)) + tday;
+  const txt = await p.evaluate(() => [...document.querySelectorAll('#fhold, .ffolder')].map((e) => e.textContent).join(' ')) + (await p.$eval('#fins', (e) => e.innerText)) + tday;   // (Dec 29: her cards live behind the tiles)
   const todayTxt = tday, todayBad = await p.$('.ftodays small.bad');
   await p.evaluate(() => document.querySelectorAll('.ftodays').forEach((e) => e.parentElement.remove()));
   for (const w of ['نسخة 36', 'في البيت', 'البطارية 15٪', 'اتكلمت 7 مرة (الحد 120)', '70 من 90 دقيقة كلام النهارده', 'ناديتها ومارديتش', 'بتلقطه 82٪', 'اتعلمت 6 حركة', 'نطة الفرحة', 'بتسمع اللي حواليها', 'كتبت 12', 'بعتت 11', 'تعرف 3', 'بتسمع اللي حواليها', 'كتبت 12', 'بعتت 11'])

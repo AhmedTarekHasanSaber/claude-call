@@ -2,7 +2,7 @@
 // منهم عشان لو في صور مش مناسبه»): a tap on a face in «الناس اللي فريدة تعرفهم» asks farida_pics {id} (home Wi-Fi, signed),
 // shows them in a grid; a tap opens them big, swiped sideways one by one; «امسح الصورة دي» asks first, then sends
 // farida_pic_del {id, k} and the picture leaves the grid and the big view; «رجوع» from the big view lands on the grid.
-const { chromium } = require('playwright'); const crypto = require('crypto');
+const { chromium } = require('playwright'); const F = require('./ftile.js'); const crypto = require('crypto');
 const KEY = 'cd'.repeat(24);
 const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
 (async () => {
@@ -52,7 +52,7 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500);
   await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800);
   const last = () => { const f = cmds.map((c) => JSON.parse(c.command)).filter((c) => /^farida_/.test(c.op || '')); return f[f.length - 1] || {}; };
-  await p.click('#fpplopen'); await p.waitForTimeout(1500);
+  await p.click('.ftile[data-t=people]'); await p.waitForTimeout(1500);
   await p.click('#fppl .fpface[data-fid=p1]'); await p.waitForSelector('.fpics .fpth', { timeout: 20000 }).catch(() => {});
   if (last().op !== 'farida_pics' || last().id !== 'p1') errs.push('no farida_pics asked: ' + JSON.stringify(last()));
   if ((await p.$$('.fpics .fpth')).length !== 3) errs.push('the grid has ' + (await p.$$('.fpics .fpth')).length + ' pictures');

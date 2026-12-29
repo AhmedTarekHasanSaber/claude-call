@@ -9,7 +9,7 @@
 // Phase 2: «عرّفها عليّا» sends the same conf + enroll (now, epoch s) on the Wi-Fi only and says «بص للتابلت دلوقتي»;
 // «الناس اللي فريدة تعرفهم» lists her people (devices op farida_people) and forgets one (farida_forget {id}) after a
 // confirm; a cancelled confirm sends nothing; names are not translated (data-noi18n); off the Wi-Fi: refused, nothing sent.
-const { chromium } = require('playwright'); const crypto = require('crypto');
+const { chromium } = require('playwright'); const F = require('./ftile.js'); const crypto = require('crypto');
 const KEY = 'cd'.repeat(24), GKEY = 'AIzaTest_key-1234567890';
 async function run(b, mode) {
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
@@ -86,7 +86,7 @@ async function run(b, mode) {
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500);
   await p.click('.nav [data-t=farida]'); await p.waitForTimeout(3000);
   if (!(await p.$('#fboard'))) { errs.push(mode + ': no «لوحة النجوم» row'); await p.close(); return errs; }
-  await p.click('#fboard'); await p.waitForTimeout(mode === 'away' ? 12000 : 1500);
+  await p.click('.ftile[data-t=stars]'); await p.waitForTimeout(mode === 'away' ? 12000 : 1500);
   if (mode === 'away') {
     if (!/مش لاقي|Tailscale/.test(await p.textContent('#fbst'))) errs.push(mode + ': no clear refusal: ' + await p.textContent('#fbst'));
   if (posted.some((x) => /farida_board/.test(x))) errs.push(mode + ': the board went to ntfy');

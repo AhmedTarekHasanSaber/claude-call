@@ -3483,18 +3483,23 @@
           <button class="fhref" id="finsget" aria-label="حدّث حالتها">${I.repeat}</button></div>
         <div class="fstats" id="fstats"></div><small class="wrap fhst" id="finsst"></small></div>
       <div class="sec">تحكم سريع</div><div class="card fqcard"><div class="fqgrid" id="fquick">${faridaQuick({})}</div><small class="wrap fhst warn" id="fqoff" hidden>شاشتها مقفولة من زرارها</small><small class="wrap fhst" id="factst"></small></div>
+      <div class="sec">قولي حاجة بصوتها</div><div class="card fqcard"><div class="fsay"><input id="fsaytxt" maxlength="200" dir="auto" placeholder="اكتب اللي تقوله بصوتها"><button class="chip" id="fsaygo">قولي</button></div>
+        <div class="chips fsays" id="fsays"></div></div>
+      <div class="ftiles" id="ftiles">${faridaTiles()}</div>
+      <div id="fhold" hidden>
+      <div data-fs="stars">
       <div class="sec">لوحة النجوم</div><div class="card">
         <button class="row" id="fboard"><div class="ic pro" style="--c1:#f2b230;--c2:color-mix(in srgb,#f2b230 62%,#000)"><svg viewBox="0 0 256 256">${BOARD_STAR}</svg></div>
           <div class="ri"><b>لوحة النجوم</b><small class="wrap" id="fboardst">نجمة لما تعمل حاجة صح، X لما تغلط، والسبب تقوله فريدة</small></div></button></div>
-      <div class="sec">قولي حاجة بصوتها</div><div class="card fqcard"><div class="fsay"><input id="fsaytxt" maxlength="200" dir="auto" placeholder="اكتب اللي تقوله بصوتها"><button class="chip" id="fsaygo">قولي</button></div>
-        <div class="chips fsays" id="fsays"></div></div>
-      <div class="arrbox" id="farr"></div>
+      </div><div data-fs="people">
       <div class="sec">الناس اللي فريدة تعرفهم</div><div class="card">
         <button class="row" id="fpplopen"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${I.people}</div>
           <div class="ri"><b>الناس اللي فريدة تعرفهم</b><small class="wrap" id="fppltab">دوس عشان تشوفهم</small></div></button></div>
+      </div><div data-fs="mind">
       <div class="sec">شخصية فريدة وذاكرتها</div><div class="card" id="fmind">
         <button class="row" id="fmindget"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.spark}</div>
           <div class="ri"><b>شخصيتها واللي اتعلمته</b><small class="wrap" id="fmindst">دوس تشوف شخصيتها اللي اتكونت من كلامها معاكم واللي تعرفه عن البيت</small></div></button></div>
+      </div><div data-fs="setup">
       <div class="sec">تجهيزها</div><div class="card">
         <div class="row"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${I.people}</div>
           <div class="ri"><b>تحب تتنده بإيه</b><input id="fcall" maxlength="40" placeholder="مثلاً: يا باشا" value="${esc(FaridaTab.call())}"></div></div>
@@ -3503,7 +3508,19 @@
         <button class="row" id="fenroll"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${P.scan}</div>
           <div class="ri"><b>عرّفها عليّا</b><small class="wrap" id="fenrollst">فريدة تحفظ وشّك إنك صاحبها (على واي فاي البيت بس)</small></div></button>
         <button class="row" id="fname"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${I.mic}</div>
-          <div class="ri"><b>علّمها اسمها</b><small class="wrap">قول «فريدة» كام مرة بصوتك عشان تصحى على اسمها أسرع وماتتلخبطش</small></div></button></div>`;
+          <div class="ri"><b>علّمها اسمها</b><small class="wrap">قول «فريدة» كام مرة بصوتك عشان تصحى على اسمها أسرع وماتتلخبطش</small></div></button></div></div>
+      <div class="arrbox" id="farr"></div></div>`;
+  }
+  // Dec 29 (he said «الزرار بتاع فريده … بقى مليان حاجات كتيره قوي … عايزك تعمل له ريفامب … الحاجات اللي فيها ستاتستيك او تقارير …
+  // تدخل في زرار واحد»): under her state, the quick controls and «قولي حاجة بصوتها», big tiles, two a row, each opening its page;
+  // all the numbers in one «التقارير»; her settings and setup in one «إعداداتها»; he arranges the tiles (long press)
+  const FTILES = [["stars", "لوحة النجوم", "#f2b230", () => `<svg viewBox="0 0 256 256">${BOARD_STAR}</svg>`, "نجوم وإكسات بأسبابها"],
+    ["play", "العبي معاهم", "#34c759", () => P.game, "ألعاب وبرامج التابلت"], ["people", "الناس اللي تعرفهم", "#2fb3c6", () => I.people, "وشوشهم وصورهم"],
+    ["places", "أماكني", "#e0763f", () => P.pin, "الوصول والمغادرة وجرّب"], ["tickets", "البلاغات", "#3e91ff", () => P.doc || I.doc || P.book || P.warn, "اللي قلتهولها وإيه اتعمل"],
+    ["reports", "التقارير", "#6d5ce8", () => P.chart, "النهارده، الاجتماعات، بتتعلم، ذاكرتها"], ["setup", "إعداداتها", "#8e8e93", () => I.gear, "أوضاعها، صوتها، التابلت، تعرّفها عليك"]];
+  function faridaTiles() {
+    return FTILES.map(([k, t, c, ic, sub]) => `<button class="ftile" data-t="${k}" style="--c1:${c};--c2:color-mix(in srgb,${c} 62%,#000)">
+      <span class="ic pro">${ic()}</span><b>${esc(t)}</b><small>${esc(sub)}</small></button>`).join("");
   }
   // the quick grid: one tap each; the two toggles follow her state; he arranges it his way (long press)
   function faridaQuick(d) {
@@ -3796,7 +3813,7 @@
   }
   function bindFarida(root) {
     if (!root) return;
-    const q = (id) => root.querySelector("#" + id) || document.querySelector(".fpplsheet #" + id), on = (id, ev, f) => { const e = q(id); if (e) e[ev] = f; };
+    const q = (id) => root.querySelector("#" + id) || document.querySelector(".fpplsheet #" + id) || document.querySelector(".ffolder #" + id), on = (id, ev, f) => { const e = q(id); if (e) e[ev] = f; };
     const ftDraw = (l) => { const e = q("ftabst"); if (!e) return; l = l || FaridaTab.line(); e.className = "wrap " + l.cls; e.textContent = l.txt; };
     ftDraw();
     on("fcall", "onchange", () => { localStorage.setItem("faridaCall", q("fcall").value.trim().slice(0, 40)); toast("اتحفظ ✓"); ftDraw(); });
@@ -4006,6 +4023,8 @@
       Arrange.on(box, "farida", (e) => e.dataset.fc || null);   // he arranges her cards his way (long press)
       finsSt("", "اتحدّث " + new Date(FaridaTab.last.at).toLocaleTimeString(LOC(), { hour: "numeric", minute: "2-digit" }));
       actDraw(); bindCards(box);
+      // Dec 29 (Fable): a page open over the tab shows the fresh parts too (the old ones leave it, so no id is twice)
+      document.querySelectorAll(".ffolder .ffbody > [data-fc]").forEach((old) => { const n = box.querySelector(`[data-fc="${old.dataset.fc}"]`); if (n) old.replaceWith(n); });
     };
     FaridaTab.draw = (d) => finsDraw(d); FaridaTab.drawAct = () => actDraw();
     const probsOpen = () => {
@@ -4035,7 +4054,7 @@
       const side = (x, k) => x[k] && typeof x[k] === "object" ? x[k] : { on: !!x.on, text: "", auto: (k === "arrive" ? x.in : x.out) || "" };
       // Dec 29 (his fake GPS from home could not show it: the house trusts its own Wi-Fi): «جرّب» shows the same news on the TV and
       // the tablet without moving; the house's answer said as it is; one try each 30 s (the house's limit)
-      const tests = (x, who) => x.have ? `<div class="chips fpltest"><small>${esc(tr("جرّب"))}</small>${[["near", "داخل عليه"], ["arrive", "وصل"], ["leave", "مشي"]]
+      const tests = (x, who) => !x.have ? `<small class="wrap fpltest">${esc(tr("«جرّب» بيظهر لما المكان يبقى له لينك محفوظ"))}</small>` : x.have ? `<div class="chips fpltest"><small>${esc(tr("جرّب"))}</small>${[["near", "داخل عليه"], ["arrive", "وصل"], ["leave", "مشي"]]
         .map(([k, t]) => `<button class="chip" data-test="${k}" data-who="${who}">${esc(tr(t))}</button>`).join("")}</div>` : "";
       let testAt = 0;
       const tryIt = async (x, b) => { const left = 75 - Math.round((Date.now() - testAt) / 1000);
@@ -4333,7 +4352,7 @@
         if (tunePrev && fins && fins.tune) d.tune = fins.tune;   // a setting still on its way: keep what he chose
         // a quiet refresh never redraws under his finger (typing, a slider)
         if (!root.isConnected) { FaridaTab.last = { d, at: Date.now() }; if (FaridaTab.draw) FaridaTab.draw(d); }   // the tab was redrawn meanwhile
-        else if (quiet && f && root.contains(f) && /INPUT|TEXTAREA/.test(f.tagName)) { fins = d; FaridaTab.last = { d, at: Date.now() }; heroDraw(d); }
+        else if (quiet && f && (root.contains(f) || f.closest(".ffolder")) && /INPUT|TEXTAREA/.test(f.tagName)) { fins = d; FaridaTab.last = { d, at: Date.now() }; heroDraw(d); }
         else finsDraw(d);
       } catch (e) {
         if (fins) finsSt("warn", "آخر حاجة عرفتها " + FI.ago((Date.now() - FaridaTab.last.at) / 1000) + " · " + e.message);
@@ -4385,7 +4404,8 @@
         if (editing() || b.disabled) return;
         if (b.classList.contains("fqb")) {   // Dec 23: the grid answers at once; the next state of hers corrects it
           const p = b.dataset.cmd === "show" ? { show: b.dataset.arg } : OPT[b.dataset.cmd];
-          if (p) { FaridaTab.optNow = { p, until: Date.now() + 4000 }; if (fins) heroDraw(fins); else { b.classList.toggle("on"); } }
+          if (p) { FaridaTab.optNow = { p, until: Date.now() + 4000 }; if (fins) heroDraw(fins); else { b.classList.toggle("on"); }
+            clearTimeout(FaridaTab.optT); FaridaTab.optT = setTimeout(() => { if (fins && root.isConnected) heroDraw(fins); }, 4100); }   // (Dec 29: the real state once the 4 s are over, not a minute later)
         }
         if (b.dataset.cmd === "restart" && !confirm(tr("فريدة هتقفل وتفتح من الأول (حوالي دقيقة). أكمّل؟"))) return;
         runAct(b.dataset.cmd, b.dataset.arg || "");
@@ -4405,14 +4425,39 @@
     function rememberSay(t) { t = String(t || "").trim(); if (!t || t.length > 60) return; const a = says().filter((x) => x !== t); a.unshift(t); localStorage.setItem(SAYK, JSON.stringify(a.slice(0, 10))); saysDraw(); }
     const sayGo = () => { const i = q("fsaytxt"), v = (i ? i.value : "").trim().slice(0, 200); if (!v) { toast("اكتب اللي تقوله الأول"); return; } runAct("say", v); };
     on("fsaygo", "onclick", sayGo);
-    on("fboard", "onclick", () => boardOpen());   // Dec 24: the stars board
+    on("fboard", "onclick", () => boardOpen());
+    // Dec 29: the tiles. A page of its own opens by its own button (kept in #fhold); a folder takes the sections it holds into a
+    // page while it is open (their buttons keep working) and gives them back when it closes
+    const folder = (k, title, sels) => {
+      if (document.querySelector(`.ffolder[data-k="${k}"]`)) return;   // (two quick taps: one page)
+      const box = q("farr"), hold = q("fhold"); if (!hold) return;
+      const nodes = sels.map((x) => root.querySelector(x)).filter(Boolean);
+      const m = document.createElement("div");
+      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet ffolder" data-k="${k}"><div><h3>${esc(tr(title))}</h3><div class="ffbody"></div></div></div>`;
+      const body = m.querySelector(".ffbody");
+      if (!nodes.length) body.innerHTML = `<small class="wrap fhst warn">${esc(tr(FaridaTab.PPL_OFF))}</small>`;
+      nodes.forEach((n) => body.appendChild(n));
+      document.body.appendChild(m);
+      Arrange.on(body, "ffold-" + k, (e) => e.dataset.fc || e.dataset.fs || null);   // (he arranges a page's parts too)
+      const mo = new MutationObserver(() => { if (m.isConnected) return; mo.disconnect();
+        [...body.children].filter((n) => n.dataset.fc || n.dataset.fs).forEach((n) => { const fc = n.dataset.fc; if (fc && (!box || box.querySelector(`[data-fc="${fc}"]`))) return; (fc ? box : hold).appendChild(n); }); });
+      mo.observe(document.body, { childList: true });
+    };
+    const tapIn = (id) => { const b = q(id); if (b) b.click(); else toast(tr(FaridaTab.PPL_OFF)); };
+    const TILE = { stars: () => tapIn("fboard"), people: () => tapIn("fpplopen"), places: () => tapIn("fplacesopen"), tickets: () => tapIn("ftktopen"),
+      play: () => folder("play", "العبي معاهم", ['[data-fc="play"]']),
+      reports: () => folder("reports", "التقارير", ['[data-fc="today"]', '[data-fc="meets"]', '[data-fc="learn"]', '[data-fs="mind"]']),
+      setup: () => folder("setup", "إعداداتها", ['[data-fc="tune"]', '[data-fs="setup"]']) };
+    const tl = q("ftiles");
+    if (tl) { tl.querySelectorAll(".ftile").forEach((b) => { b.onclick = () => { if (!(Arrange.editing && Arrange.editing())) (TILE[b.dataset.t] || (() => {}))(); }; });
+      Arrange.on(tl, "ftiles", (e) => e.dataset.t || null); }   // Dec 24: the stars board
     setTimeout(() => { if (root.isConnected && Conn.mode() === "home") FaridaTab.board({}).then(([, b]) => FaridaTab.boardSeen(b)).catch(() => {}); }, 900);
     { const e = q("fboardst"), c = localStorage.getItem("fbCount"); if (e && c) e.textContent = c; }   // the count he saw last (no name, no reason); the sheet asks the NAS
     { const i = q("fsaytxt"); if (i) i.onkeydown = (e) => { if (e.key === "Enter") sayGo(); }; }
     saysDraw();
     const setTune = (box, k, v) => {   // a hand change: keep it and light the mode that matches (or none)
       if (!fins) return; sendTune({ [k]: v }); fins.tune = Object.assign({}, FI.TUNE, fins.tune || {}, { [k]: v });
-      box.querySelectorAll(".fmodes .chip[data-mode]").forEach((c) => { const m = FI.MODES[c.dataset.mode][1]; c.classList.toggle("on", Object.keys(m).every((x) => fins.tune[x] === m[x])); });
+      document.querySelectorAll(".fmodes .chip[data-mode]").forEach((c) => { const m = FI.MODES[c.dataset.mode][1]; c.classList.toggle("on", Object.keys(m).every((x) => fins.tune[x] === m[x])); });
     };
     function bindCards(box) {
       bindActs(box);

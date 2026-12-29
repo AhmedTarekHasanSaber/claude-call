@@ -1,6 +1,6 @@
 // Dec 28 («حطلي تحت كل صوره نسبه تعرف فريده منها عالشخصيه كام فالميه و رتبهم من النسب الاقل للاعلي»): pct under each picture, «شبه فلان»
 // when it looks more like someone else, the house's order kept (lowest first), a line in the big view; none without pct (farida_pics_ui.js)
-const { chromium } = require('playwright'); const crypto = require('crypto');
+const { chromium } = require('playwright'); const F = require('./ftile.js'); const crypto = require('crypto');
 const KEY = 'cd'.repeat(24);
 const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
 (async () => {
@@ -50,7 +50,7 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500);
   await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800);
   const last = () => { const f = cmds.map((c) => JSON.parse(c.command)).filter((c) => /^farida_/.test(c.op || '')); return f[f.length - 1] || {}; };
-  await p.click('#fpplopen'); await p.waitForTimeout(1500);
+  await p.click('.ftile[data-t=people]'); await p.waitForTimeout(1500);
   await p.click('#fppl .fpface[data-fid=p1]'); await p.waitForSelector('.fpics .fpth', { timeout: 20000 }).catch(() => {});
   const tags = await p.$$eval('.fpics .fpth', (bs) => bs.map((b) => (b.querySelector('.fppct') || {}).textContent || ''));
   if (tags.join('|') !== 'شبه سامي تجربة|35%|92%|') errs.push('tags: ' + tags.join('|'));

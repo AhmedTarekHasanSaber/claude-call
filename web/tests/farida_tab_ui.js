@@ -7,7 +7,7 @@
 // Phase 2: «عرّفها عليّا» sends the same conf + enroll (now, epoch s) on the Wi-Fi only and says «بص للتابلت دلوقتي»;
 // «الناس اللي فريدة تعرفهم» lists her people (devices op farida_people) and forgets one (farida_forget {id}) after a
 // confirm; a cancelled confirm sends nothing; names are not translated (data-noi18n); off the Wi-Fi: refused, nothing sent.
-const { chromium } = require('playwright'); const crypto = require('crypto');
+const { chromium } = require('playwright'); const F = require('./ftile.js'); const crypto = require('crypto');
 const KEY = 'cd'.repeat(24), GKEY = 'AIzaTest_key-1234567890';
 async function run(b, mode) {
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
@@ -76,7 +76,7 @@ async function run(b, mode) {
   await p.click('#cnx'); await p.waitForTimeout(500);
   const navOrder = await p.$$eval('.nav button', (bs) => bs.map((b) => b.dataset.t));
   if (navOrder.indexOf('farida') !== navOrder.indexOf('devs') + 1) errs.push(mode + ': «فريدة» is not next to «الأجهزة» in the menu: ' + navOrder);
-  await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800);
+  await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800); await F.open(p, 'setup');
   if (!(await p.$('#fcall')) || !(await p.$('#ftab'))) { errs.push(mode + ': no «فريدة على التابلت» row in her tab'); await p.close(); return errs; }
   const before = await p.textContent('#ftabst');
   if (!/نفس مفتاح Gemini بتاع المكالمات/.test(before)) errs.push(mode + ': the row should say it is the same Gemini key, sent by itself: ' + before);
@@ -119,8 +119,8 @@ async function run(b, mode) {
       if (ec.length) errs.push(mode + ': enroll sent off the home Wi-Fi');
       if (!/مش لاقي الـ NAS/.test(est)) errs.push(mode + ': enroll: no clear refusal: ' + est);
     }
-    cmds.length = 0;
-    await p.click('#fpplopen'); await p.waitForTimeout(mode !== 'away' ? 2500 : 9000);
+    cmds.length = 0; await F.close(p);
+    await p.click('.ftile[data-t=people]'); await p.waitForTimeout(mode !== 'away' ? 2500 : 9000);
     const rows = await p.$$eval('#fppl .fprow', (rs) => rs.map((r) => [r.querySelector('b').textContent, r.querySelector('small').textContent, r.querySelector('b').hasAttribute('data-noi18n')]));
     if (mode !== 'away') {
       if (cmds.filter((c) => JSON.parse(c.command).op === 'farida_people').length !== 1) errs.push(mode + ': farida_people not asked once: ' + cmds.map((c) => c.command).join(', '));
@@ -216,6 +216,7 @@ async function run(b, mode) {
     // build 20: «شخصية فريدة وذاكرتها»: how her learning goes, her personality and the house's facts, each removable
     // Dec 24: her people are a page of their own: «رجوع» back to the tab
     { if (!(await p.$('.fpplsheet'))) errs.push(mode + ': her people did not open on a page of their own'); await p.click('.sheetback button'); await p.waitForTimeout(700); if (await p.$('.fpplsheet')) errs.push(mode + ': «رجوع» did not close her people'); }
+    await F.open(p, 'reports');
     if (!(await p.$('#fmindget'))) errs.push(mode + ': no «شخصية فريدة وذاكرتها» row');
     else {
       cmds.length = 0;
@@ -240,6 +241,25 @@ async function run(b, mode) {
     }
     if (posted.some((x) => /farida_(people|forget|conf|facts|fact_del|mind)/.test(x))) errs.push(mode + ': farida went to ntfy');
   }
+  // Dec 29 («بقى مليان حاجات كتيره قوي … الحاجات اللي فيها ستاتستيك او تقارير … تدخل في زرار واحد»): seven tiles, his order, each a page
+  await F.close(p);
+  { const t = await p.$$eval('#ftiles .ftile', (bs) => bs.map((b) => b.dataset.t).join(','));
+    if (t !== 'stars,play,people,places,tickets,reports,setup') errs.push(mode + ': the tiles: ' + t);
+    if ((await p.$eval('#ftiles', (e) => e.dataset.arr)) !== 'ftiles') errs.push(mode + ': the tiles are not arrangeable');
+    if (await p.$eval('#fhold', (e) => e.offsetParent !== null)) errs.push(mode + ': the old rows still show on the tab');
+    if (mode !== 'away') {
+      await F.open(p, 'reports');
+      const inR = await p.$$eval('.ffolder[data-k=reports] .ffbody > [data-fc], .ffolder[data-k=reports] .ffbody > [data-fs]', (ns) => ns.map((n) => n.dataset.fc || n.dataset.fs).join(','));
+      if (inR !== 'today,meets,learn,mind') errs.push(mode + ': «التقارير» holds ' + inR);
+      await p.click('.sheetback button'); await p.waitForTimeout(800);
+      if (!(await p.$('#farr [data-fc=today]')) || !(await p.$('#fhold [data-fs=mind]'))) errs.push(mode + ': a closed page did not give its parts back');
+      await F.open(p, 'reports'); if (!(await p.$('.ffolder #ftodayopen'))) errs.push(mode + ': «التقارير» opens empty the second time');
+      await p.evaluate(() => document.querySelector('#finsget').click()); await p.waitForTimeout(2500);   // a refresh while the page is open
+      if ((await p.$$('#ftodayopen')).length !== 1 || !(await p.$('.ffolder #ftodayopen'))) errs.push(mode + ': after a refresh the page lost its part or it is twice');
+      await F.close(p);
+    }
+    await p.evaluate(() => { document.querySelector('.home, #app, body').scrollTop = 0; window.scrollTo(0, 0); });
+    await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-tiles-' + mode + '.png') }); }
   await p.evaluate(() => { const e = document.querySelector('#fenroll'); if (e) e.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(300);
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-tab-' + mode + '.png') });
   await p.close();

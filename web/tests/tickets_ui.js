@@ -1,6 +1,6 @@
 // Dec 28 «البلاغات»: everything he tells her gets a number (farida_tickets): the counts with their words and colours, the list, a new one
 // (fix / new, one rid per press), «لسه ما اتصلحش» on a done one (asks first)
-const { chromium } = require('playwright'); const crypto = require('crypto');
+const { chromium } = require('playwright'); const F = require('./ftile.js'); const crypto = require('crypto');
 const KEY = 'cd'.repeat(24);
 const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
 (async () => {
@@ -70,7 +70,7 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800);
   const last = () => { const f = cmds.map((c) => JSON.parse(c.command)).filter((c) => /^farida_/.test(c.op || '')); return f[f.length - 1] || {}; };
   await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800);
-  await p.click('#ftktopen'); await p.waitForSelector('.ftickets .ftkrow', { timeout: 20000 }).catch(() => {});
+  await p.click('.ftile[data-t=tickets]'); await p.waitForSelector('.ftickets .ftkrow', { timeout: 20000 }).catch(() => {});
   if ((await p.$$('.ftickets .ftkrow')).length !== 2) errs.push('rows: ' + (await p.$$('.ftickets .ftkrow')).length);
   const pills = await p.$$eval('#ftkn .ftkpill', (e) => e.map((x) => x.textContent.trim()));
   if (pills.join('|') !== 'وصل 0|بيتصلّح 1|خلص 1|مش هيتعمل 0') errs.push('counts: ' + pills.join('|'));

@@ -3755,6 +3755,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - Dec 29 «جرّب» in «أماكني» (his fake GPS from home could not show the news: the house trusts its own Wi-Fi): under each person,
   «داخل عليه / وصل / مشي» sends `farida_place_test {place, kind, who}` (the tablet thread's op): the same news on the TV and the
   tablet without moving; the house's answer shown as it is; one try each 75 s (the house's limit). Test `places_ui.js`.
+- Dec 29 FARIDA'S TAB TIDIED (he said «الكنترول بانل … بقى مليان حاجات كتيره قوي … محتاجه ترتيب … الحاجات اللي فيها ستاتستيك او
+  تقارير … تدخل في زرار واحد … شكله الطف»): on the tab only her state, the quick grid, «قولي حاجة بصوتها», then SEVEN TILES two a row
+  (`#ftiles`, arrangeable): لوحة النجوم · العبي معاهم · الناس اللي تعرفهم · أماكني · البلاغات · التقارير (النهارده + الاجتماعات +
+  بتتعلم + شخصيتها وذاكرتها) · إعداداتها (أوضاعها والإعدادات + تجهيزها). A tile opens its page; the parts behind it are the old
+  ones moved into the page while it is open (their buttons keep working, a refresh shows inside it, they go back when it closes).
+  A new thing in her tab goes INTO one of these pages, never a new row on the tab. «جرّب» shows only on a place with a saved link
+  (the page says so). Fable read it (4 points, all done). Tests `farida_tab_ui.js` (+ `ftile.js` for the others).
 
 ## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)
 He said (by voice): «عايزك تعملي لي board على التابلت بتاع فريدة … لوحة كمان، تبقى بعد اللوحتين اللي موجودين بتوع الطقس والساعة … لما بتعمل حاجة صح

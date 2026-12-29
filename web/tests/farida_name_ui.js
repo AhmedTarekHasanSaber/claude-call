@@ -2,7 +2,7 @@
 // (best) or the phone's; a session shows a ring «N من 40», the step to say, the takes done (a tap = redo it) and «وقّف»;
 // the phone's own takes go as mu-law straight to the NAS (a signed devices command on the home Wi-Fi / Tailscale), never
 // ntfy; the model's numbers and, only once its shadow numbers are good, the switch «تصحى على اسمها من التابلت» (tune namem).
-const { chromium } = require('playwright'); const crypto = require('crypto');
+const { chromium } = require('playwright'); const F = require('./ftile.js'); const crypto = require('crypto');
 const KEY = 'cd'.repeat(24);
 const FULL0 = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: false, net: 'wifi', screen: 'on', silent: 0, asleep: 0, mode: 'idle' },
   today: { talks: 7, of_talks: 120, minutes: 70, of_minutes: 90, opened: { name: 4, tap: 2, greet: 1, other: 0 }, name_ok: 5, name_no: 1, spot_hits: 3,
@@ -61,7 +61,7 @@ const FULL0 = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fa
   await p.addInitScript(() => {   // the phone's mic faked: a tone
     navigator.mediaDevices.getUserMedia = async () => { const ac = new AudioContext(); const o = ac.createOscillator(); const d = ac.createMediaStreamDestination(); o.connect(d); o.start(); return d.stream; };
   });
-  await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500);
+  await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500); F.auto(p);
   await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800);
   if (!(await p.$('#fname'))) errs.push('no «علّمها اسمها» row');
   await p.click('#fname'); await p.waitForTimeout(1500);
