@@ -139,6 +139,7 @@ def regroup(people=(), cluster=None, log=print):
     by = {}
     for f, l in zip(faces, labels): by.setdefault(l, []).append(f)
     by = _merge(by)
+    by = _split_known(by, people, log)
     if fresh: _drop_split(by, log)
     groups = []
     with LOCK:
@@ -172,7 +173,7 @@ def regroup(people=(), cluster=None, log=print):
     return groups
 
 
-GROUP_V = 3        # the way of grouping (2: split groups put together, Dec 24; 3: by the joined group's own middle, Dec 28); a new one regroups once
+GROUP_V = 4        # the way of grouping (2: split groups put together, Dec 24; 3: by the joined group's own middle, Dec 28; 4: a group of two relatives split by the people Farida knows, Dec 29); a new one regroups once
 MERGE_TH = 0.55   # two groups whose middles are this alike are one person (Dec 24: the first night gave 286 groups)
 TIGHT = 0.55      # a face this alike to its group's middle belongs to it; a group with fewer than half such is a mix
 NAME_SHARE = 0.3  # a new group takes a name when at least this share of its faces had it
@@ -211,6 +212,47 @@ def _merge(by):
         return k
     out = {}
     for k, v in by.items(): out.setdefault(top(k), []).extend(v)
+    return out
+
+
+SPLIT_TH, SPLIT_GAP = 0.45, 0.06   # a face is sure of a person Farida knows when this alike, and this much more than the next one
+SPLIT_SHARE = 0.15                  # a person's part of a group must hold this share of its sure faces to stand alone
+
+
+def _people_mids(people):
+    out = {}
+    for p in people or []:
+        es = [e for e in ((p.get("emb") or [])[:60] if isinstance(p, dict) else []) if isinstance(e, list) and len(e) == 128]
+        if es and p.get("id"): out[str(p["id"])] = _middle(es)
+    return out
+
+
+def _split_known(by, people, log=print):
+    """Dec 29 he said «صلّح المجموعة اللي لامّة القرايب»: a group whose faces are sure of two or more people Farida knows
+    (relatives alike enough to be put together) is cut into one part each; the faces sure of nobody go to the part whose
+    middle is nearest. A part smaller than SPLIT_SHARE of the sure faces stays with the others. Counts only in the log."""
+    mids = _people_mids(people)
+    if len(mids) < 2: return by
+    dot = lambda a, b: sum(x * y for x, y in zip(a, b))
+    out, cut = {}, 0
+    for k, mem in by.items():
+        if len(mem) < 2 * GROUP_MIN_FACES: out[k] = mem; continue
+        who = []
+        for f in mem:
+            e = cam_eyes.dq8(f[8]); sims = sorted(((dot(e, m), pid) for pid, m in mids.items()), reverse=True)
+            who.append(sims[0][1] if sims[0][0] >= SPLIT_TH and sims[0][0] - sims[1][0] >= SPLIT_GAP else "")
+        sure = [w for w in who if w]; cnt = {}
+        for w in sure: cnt[w] = cnt.get(w, 0) + 1
+        big = [w for w, c in cnt.items() if c >= max(GROUP_MIN_FACES, SPLIT_SHARE * len(sure))]
+        if len(big) < 2: out[k] = mem; continue
+        parts = {w: [f for f, x in zip(mem, who) if x == w] for w in big}
+        pm = {w: _middle([cam_eyes.dq8(f[8]) for f in v[:200]]) for w, v in parts.items()}
+        for f, x in zip(mem, who):
+            if x in parts: continue
+            e = cam_eyes.dq8(f[8]); parts[max(pm, key=lambda w: dot(e, pm[w]))].append(f)
+        for w, v in parts.items(): out[f"{k}~{w}"] = v
+        cut += 1
+    if cut: log(f"album faces: {cut} group(s) held relatives: cut by the people Farida knows")
     return out
 
 

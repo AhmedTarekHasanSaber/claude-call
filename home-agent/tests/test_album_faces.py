@@ -113,6 +113,16 @@ class AlbumFaces(unittest.TestCase):
         A._drop_split({"x": [[f"f{i}"] for i in range(9)], "y": [["f9"]]}, logs.append)
         self.assertEqual(len(A.S["lab"]), 10)
 
+    def test_a_group_of_two_relatives_is_cut_by_the_people_farida_knows(self):
+        """Dec 29 «صلّح المجموعة اللي لامّة القرايب»"""
+        face = lambda k, e, i: [f"{k}{i}", f"p{k}{i}", 1000 + i, 0.9, 0, 0, 80, 80, cam_eyes.q8(e)]
+        mem = [face("a", vec(0, 5), i) for i in range(6)] + [face("b", vec(1, 6), i) for i in range(6)]
+        ppl = [{"id": "p0", "emb": [BASE[0]]}, {"id": "p1", "emb": [BASE[1]]}]
+        logs = []; out = A._split_known({"g": mem}, ppl, logs.append)
+        self.assertEqual(sorted(len(v) for v in out.values()), [6, 6]); self.assertTrue(logs)
+        one = A._split_known({"g": [face("a", vec(0, 5 + i % 3), i) for i in range(12)]}, ppl, logs.append)
+        self.assertEqual([len(v) for v in one.values()], [12])
+
     def test_the_eyes_down_stops_and_nothing_is_lost(self):
         n = A.run(self.photos, lambda p: b"x", time.time() + 60, look=lambda j: None, log=lambda s: None)
         self.assertEqual(n, 0); self.assertEqual(A.S["done"], {})
