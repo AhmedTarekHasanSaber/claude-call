@@ -3714,6 +3714,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   the app is its own installer of record (getState `installer` = "self"); until then Android's ONE tap is shown when he opens
   the app (`confirmIfPending`, also at once if the app is in front), never as a pop-up over his work; the «new version» card
   calls `checkUpdate`, never a link (`apk_upd_ui.js`).
+- Dec 29 (he said the pushed updates still ask him to install): the phone app tells the house, once each opening (at most
+  each 10 min), its build, UI, who installed it and a version waiting for his tap (`phone_app`, memory only); the house's -diag says
+  «phone app: vN, installed by X = updates itself / Android asks him at each update». Test `tickets_ui.js`.
 - Dec 28 «البلاغات» in Farida's tab (his ask: everything he tells her gets a number and a table of what is done, «integrated
   مع الموبايل»): `ticketsOpen`, ops of the tablet thread (`farida_tickets`, `farida_ticket_add` {text, k fix|new, rid one per
   press}, `farida_ticket_back` {n}); home Wi-Fi / Tailscale only; the counts with the house's words, blue / amber / green /

@@ -60,7 +60,7 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
     window.fetch = (u, o) => { u = String(u); if (u.includes('ntfy.sh')) { if (o && o.method === 'POST') window.ntfyPost(u, String(o.body || '')); return Promise.resolve(new Response('')); }
       if (u.includes('generativelanguage')) return Promise.resolve(new Response('{"models":[]}')); return of(u, o); };
     window.Native = new Proxy({}, { get: (_, k) => k === 'lanFetch' ? (id, url, body) => window.nasLan(url, body).then(([c, t]) => window.__lanCb(id, c, t))
-      : k === 'getState' ? () => JSON.stringify({ server: 'https://ntfy.sh', channel: 'cc-test1234567890abcd', enabled: true, status: 'متصل ✅', placeAlways: false, placeShare: true, versionCode: 49, uiVersion: 1, queue: 0, hasGeminiKey: true })
+      : k === 'getState' ? () => JSON.stringify({ server: 'https://ntfy.sh', channel: 'cc-test1234567890abcd', enabled: true, status: 'متصل ✅', placeAlways: false, placeShare: true, installer: 'com.android.vending', versionCode: 49, uiVersion: 1, queue: 0, hasGeminiKey: true })
       : k === 'getGeminiKey' ? () => '' : k === 'getLanBase' ? () => ''
       : k === 'getCallers' || k === 'getRules' ? () => '{}' : k === 'takeBlocked' ? () => '[]' : k === 'getWaiting' ? () => '' : k === 'isAirplane' ? () => false
       : k === 'askPlaceAlways' ? () => { window.__askedAlways = 1; } : k === 'setPlaceShare' ? (v) => { window.__share = v; }
@@ -95,5 +95,9 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
     yes: FV.reportResult("✓ رقم 12"), none: FV.reportResult("✓ وصل"), off: FV.reportResult(false) }; });
   if (!r.tool) errs.push('no farida_report tool in the call');
   if (!/12/.test(r.yes) || /\d/.test(r.none) || /\d/.test(r.off)) errs.push('report answers: ' + JSON.stringify(r));
+  // Dec 29: the phone tells the house its build and who installed it, once an opening
+  await p.waitForTimeout(3000);
+  const aw = cmds.map((o) => JSON.parse(o.command)).filter((c) => c.op === 'phone_app');
+  if (aw.length !== 1 || !aw[0].vc || aw[0].inst !== 'com.android.vending') errs.push('phone_app: ' + JSON.stringify(aw));
   console.log(errs.join('\n') || 'no errors'); await b.close();
 })();

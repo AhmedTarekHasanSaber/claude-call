@@ -1414,7 +1414,7 @@ def lan_post(kind, obj, outside=False, via=""):
     if kind == "cmd":
         if isinstance(obj, dict): obj["_lan"] = True; obj["_door"] = "out" if outside else "in"; obj["_via"] = via   # came over the home Wi-Fi / Tailscale, not ntfy (a camera code only this way); _door: the outside one is plain HTTP over the internet
         if on_cmd(obj) is False: return 403, {"error": "not signed"}
-        if not re.search(r"farida_voice_phone|farida_where|farida_place_go|farida_call|farida_fix", str(obj.get("command"))[:99]): diag(f"lan cmd {obj.get('kind') or 'text'} {obj.get('id')}")   # (up to eight of those after each call: ntfy's day is 250 posts)
+        if not re.search(r"farida_voice_phone|farida_where|farida_place_go|farida_call|farida_fix|phone_app", str(obj.get("command"))[:99]): diag(f"lan cmd {obj.get('kind') or 'text'} {obj.get('id')}")   # (up to eight of those after each call: ntfy's day is 250 posts)
         return 200, {"ok": True}
     if kind == "a":
         if not signing.sign(str(obj.get("id")), int(obj.get("ts") or 0), str(obj.get("answer", ""))) == obj.get("sig"):
@@ -10001,6 +10001,15 @@ def farida_fix_settle(who=None):
             if x: _farida_place_news(*x, w)
         except Exception as e: diag("farida places: a phone's news: " + type(e).__name__)
 
+PHONE_APP = {}
+def phone_app_op(req):
+    """his phone app's own word on its updates: {vc, inst ("self" = it updates itself silently), wait (a version waiting for a tap), ui}"""
+    o = {"vc": int(req.get("vc") or 0), "inst": re.sub(r"[^\w.:-]", "", str(req.get("inst") or ""))[:60], "wait": bool(req.get("wait")), "ui": int(req.get("ui") or 0)}
+    if o != {k: PHONE_APP.get(k) for k in o}:
+        diag(f"phone app: v{o['vc']} (UI {o['ui']}), installed by {o['inst'] or 'unknown'}{' = updates itself' if o['inst'] == 'self' else ' = Android asks him at each update'}{', a version waits for his tap' if o['wait'] else ''}")
+    PHONE_APP.update(o, t=int(time.time()))
+    return "✓"
+
 def farida_places_op(req):
     """his phone's «أماكني»: {} = the list; {set: {id?, name?, link | la+lo, on?}}; {del: id}; {her: {on}} (never a point in the answer)"""
     res = ""
@@ -15503,6 +15512,9 @@ def devices(msg, out=None):
                 if op == "farida_meet_del": ntfy.forget(str(req.get("mid")))
                 st({"id": rid, "kind": "devices", **ans}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+        if op == "phone_app":   # Dec 29 (he said the updates still ask him to install): his phone's build, who installed it, a version waiting for a tap (memory only; a diag line when it changes)
+            if msg.get("_farida") or msg.get("_door") != "in": st({"id": rid, "kind": "devices", "error": "من التليفون بس"}); return
+            st({"id": rid, "kind": "devices", "result": phone_app_op(req)}); return
         if op == "farida_call":   # Dec 28: he is on the phone with فريدة: the tablet leaves her name to the phone (the home Wi-Fi only)
             if msg.get("_farida") or msg.get("_door") != "in" or msg.get("_via") != "lan": st({"id": rid, "kind": "devices", "error": "من واي فاي البيت بس"}); return   # (away over Tailscale he is no reason for her to leave the children at home without an answer)
             st({"id": rid, "kind": "devices", "result": farida_call_op(req.get("on") is not False)}); return

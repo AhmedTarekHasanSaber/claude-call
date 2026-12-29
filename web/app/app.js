@@ -3358,6 +3358,12 @@
     },
     // one signed devices command straight to the NAS on the Wi-Fi: no ntfy fallback here (Home.publish has one)
     // Dec 28 (tablet thread; he said «ساعات بتتدخل في الحديث وانا بكلم حد»): a command with no answer awaited (home Wi-Fi only)
+    // Dec 29 (he said the updates still ask him to install): the phone tells the house its build, who installed it and a version
+    // waiting for his tap, once an opening (home Wi-Fi or Tailscale), so the house's -diag shows why Android asks
+    async appWord() { if (Date.now() - (this._aw || 0) < 10 * 60e3) return; this._aw = Date.now();
+      let g = {}; try { g = JSON.parse(native.getState() || "{}"); } catch (e) { return; }
+      if (!g.versionCode) return;
+      try { await this.lan({ op: "phone_app", vc: g.versionCode, inst: g.installer || "", wait: !!g.updWaiting, ui: +(g.uiVersion || 0) }); } catch (e) { this._aw = 0; } },
     async tell(cmd) {
       if (Conn.mode() !== "home") return;
       const id = "c-dev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -3440,6 +3446,9 @@
       return this.changed() ? { cls: "warn", txt: "اتغيّرت حاجة من آخر مرة (" + when + "): هتتبعت لوحدها أول ما الـ NAS يرد" } : { cls: "ok", txt: "وصلت لفريدة ✓ " + when };
     },
   };
+  if (!window.__noAppWord) { setTimeout(() => FaridaTab.appWord(), 8000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => FaridaTab.appWord(), 3000); }); }
+
   // «فريدة» tab (he asked Dec 20: «اعمل لفريده زرار جديد فالمنيو اللي تحت جنب الاجهزه و انقل فيه الزراير بتاعتها … هيبقي فيه
   // حجات كتير»): everything of hers lives here (moved out of «الاتصال ومساعد البيت»); her next things go here too.
   const BOARD_STAR = '<path d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"/>';   // Phosphor star (fill)
