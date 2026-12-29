@@ -3673,7 +3673,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   · THE REAL WAY, NOT A STRAIGHT LINE (Dec 29, build 155; he said «متعملش خط مستقيم بين 2 locations عالخريطه لكن ارسم path حقيقي بالوقت الحقيقي»): `farida_route.py` finds the quickest way on the streets of the house's own
     map (their kinds and one-way directions), in a process of its own; nobody outside is asked. It is on the TV, the tablet (`carmap.json` / `map.json` `way`) and his «أماكني» (`farida_where` people's `way`); km and minutes are the
     way's own, times the hour's crowd and what his real trips took (`farida_trips.json`, two numbers). It is not live traffic and never says so. A far place (Alexandria, the coast) has its way too: a wide band along the line, and far from both ends only the big roads; past 80 km the card shows the
-    place alone and the words tell the road's km and time. Tests: `test_farida_route.py`, `arrive_ui.js`.
+    place alone and the words tell the road's km and time.
+    THE CARD IS NEVER SILENT FOR SOMEBODY NEW (Dec 29, his try of one he had just added showed with no sound): everybody's lines are made ahead in her voice, whether their phone has spoken yet
+    or not, and a line that is missing is made while the map is drawn (12 s at most); a card that still goes silent says so in the diag. Tests: `test_farida_route.py`, `arrive_ui.js`.
   · THE GENIE GAME (Dec 29, build 154; he said «انسخ نفس طريقه الموقع ده … بس بطريقه فريده بحيث تلعب مع اللي فالبيت و تخمن الشخصيات … و خلي الشاشه تتحول زي جني طالع من مصباح سحري علي شكل فريده … و طلعلهم
     صور الشخصيات فالاخر»): `game-genie.js` (the guessing), `game-genie-w.js` (our own book: 344 characters, 149 questions), `genie-view.js` (the lamp, the genie with her REAL eyes, the card, the picture). Our own words and
     drawings, nothing of the site's. Never a prophet or a companion. What the house teaches her stays at home (`farida_genie.py`, mode 600, counts only in logs); a name of the family is never looked for outside. Pictures: Wikipedia,

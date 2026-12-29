@@ -1,5 +1,6 @@
 # The stars board's sentences in Farida's voice, ready before a star is touched (Dec 24, AGREEMENTS 24.77: «لما بنضغط عالنجوم او الاكس فالتابلت تبقي اسرع فشرح السبب»)
 import array, base64, json, math, os, shutil, sys, tempfile, unittest
+from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import farida_board as B, farida_say as Y
 
@@ -47,6 +48,11 @@ class Say(unittest.TestCase):
         for _ in range(times):
             w = Y.once(g, now)
             if w is None or w > Y.GAP: return w
+
+    def test_a_line_made_just_in_time(self):   # Dec 29: a card on the TV whose sentence wasn't there yet
+        with mock.patch.object(Y, "_voice", return_value=("k", "Kore")), mock.patch.object(Y, "make", return_value=b"x" * 2000) as mk:
+            Y._st.update(ptries={}, day="", n=0, busy=None); self.assertTrue(Y.phrase_soon("مريم وصلت البيت")); self.assertTrue(Y.phrase_soon("مريم وصلت البيت")); self.assertEqual(mk.call_count, 1)
+            mk.return_value = b""; self.assertFalse(Y.phrase_soon("مريم وصلت الشغل")); self.assertFalse(any(n.endswith(".new") for n in os.listdir(os.path.join(Y.DIR, "p"))))
 
     def test_the_reason_comes_first_and_the_name_last(self):
         L = Y.line

@@ -183,8 +183,8 @@ def _pic_off(k):
 def wrote(k, who="him"): return bool((raw().get(k) or {}).get(LEGS[who][False][1]))   # (his own words for arriving are said when he arrives, whatever was said before)
 
 def lines():
-    """every line that may be said (hers once her phone has spoken), for her voice to be ready"""
-    return [say(k, g, None, w) for w in WHO if w == "him" or _st[w]["t"] for k in known() for g in (NEAR, True, False) if told(k, g is True, w)]
+    """every line that may be said, for her voice to be ready: his first, then hers and everybody's he added, whether their phone has spoken yet or not (Dec 29: his try of a new one's place came up on the TV with no sound)"""
+    return [say(k, g, None, w) for w in WHO if on(w) for k in known() for g in (NEAR, True, False) if told(k, g is True, w)]
 
 def conf():
     """for her own apps' settings (the tablet's and the car's): the points and when each was given; an empty one = he took it away"""

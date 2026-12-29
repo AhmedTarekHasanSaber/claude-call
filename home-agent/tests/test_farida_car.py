@@ -342,7 +342,7 @@ class FaridaCar(unittest.TestCase):
             car.ARRIVE.clear(); car.ARRIVE.update(id="a", t=time.time(), kind="arrive", lat=30.1, lon=31.2, place="work", say="x"); r = A.farida_tv_arrive(dict(car.ARRIVE), real)
             for f in list(threads): f()
             return r, st["on"], calls.count("on"), calls.count("off")
-        with mock.patch.object(A, "tv", side_effect=tv), mock.patch.object(A, "_clips_url", return_value="http://10.0.0.5:8973"), mock.patch.object(A.farida_say, "phrase", return_value=b""), mock.patch.object(A, "_tv_map"), mock.patch.object(A.time, "sleep", side_effect=sleep), \
+        with mock.patch.object(A, "tv", side_effect=tv), mock.patch.object(A, "_clips_url", return_value="http://10.0.0.5:8973"), mock.patch.object(A.farida_say, "phrase", return_value=b""), mock.patch.object(A.farida_say, "phrase_soon", return_value=False), mock.patch.object(A, "_tv_map"), mock.patch.object(A.time, "sleep", side_effect=sleep), \
              mock.patch.object(A.time, "time", side_effect=lambda: clock[0]), mock.patch.object(A.threading, "Thread", Th), mock.patch.object(A, "diag") as log, mock.patch.object(A, "dnd_now", return_value=None) as dnd:
             self.assertEqual(go(), ("shown", False, 1, 1)); self.assertGreaterEqual(clock[0] - st["shown"], 24)   # woken, shown, asleep again and never before the card is over
             self.assertEqual(go(on=True), ("shown", True, 0, 0)); self.assertEqual(threads, [])   # a TV that was on: only the card
@@ -374,7 +374,7 @@ class FaridaCar(unittest.TestCase):
         def go(**k):
             calls.clear(); st.clear(); st.update(app="com.plexapp.android", focus=PLEX, playing="com.plexapp.android"); st.update(k); A._tvarr_under.clear(); r = A.farida_tv_arrive({"lat": 30.1, "lon": 31.2, "say": "x", "who": "him"}); [later.pop(0)() for _ in list(later)]; return r, st["playing"]
         with mock.patch.object(A, "tv", side_effect=tv), mock.patch.object(A.time, "sleep", side_effect=sleep), mock.patch.object(A.time, "time", side_effect=lambda: clock[0]), mock.patch.object(A.threading, "Thread", T), mock.patch.object(A, "_tv_map"), mock.patch.object(A, "_clips_url", return_value="http://x"), \
-             mock.patch.object(A.farida_say, "phrase", return_value=b""), mock.patch.object(A, "cam_log"), mock.patch.object(A, "diag") as log, mock.patch.dict(A.TV_ORIGIN, clear=True):
+             mock.patch.object(A.farida_say, "phrase", return_value=b""), mock.patch.object(A.farida_say, "phrase_soon", return_value=False), mock.patch.object(A, "cam_log"), mock.patch.object(A, "diag") as log, mock.patch.dict(A.TV_ORIGIN, clear=True):
             self.assertEqual(go(), ("shown", "com.plexapp.android")); self.assertLess(calls.index("key KEYCODE_MEDIA_PAUSE"), calls.index("arrive")); self.assertIn("goes on", str(log.mock_calls)); self.assertFalse(A._tvarr_under)
             self.assertEqual(go(deaf=1), ("shown", "com.plexapp.android"))   # it didn't hear the first «play»
             self.assertEqual(go(playing=""), ("shown", "")); self.assertNotIn("key KEYCODE_MEDIA_PLAY", calls)   # he had paused it himself: stays paused
@@ -393,7 +393,7 @@ class FaridaCar(unittest.TestCase):
         P = self._pl(); r = agent.farida_places_op({}); self.assertEqual([(x["id"], x["have"], x["on"]) for x in r["farida_places"]], [("home", True, True), ("work", True, True), ("shop", False, True)])
         r = agent.farida_places_op({"set": {"name": "النادي", "link": "https://www.google.com/maps/place/X/@12.9,23.9,17z/data=!3m1!4b1!4m5!3m4!1s0!8m2!3d12.333333!4d23.333333"}}); x = r["farida_places"][-1]
         self.assertEqual((x["name"], x["in"], x["out"]), ("النادي", "بابا داخل على النادي", "بابا خارج من النادي")); self.assertNotIn("12.3", json.dumps(r)); self.assertEqual(P.point(x["id"]), (12.333333, 23.333333))
-        self.assertEqual(P.say("shop"), "بابا بيشتري الطلبات"); self.assertEqual(P.say("home", True), "بابا نزل من البيت"); self.assertEqual(len(P.lines()), 9)
+        self.assertEqual(P.say("shop"), "بابا بيشتري الطلبات"); self.assertEqual(P.say("home", True), "بابا نزل من البيت"); self.assertEqual(len(P.lines()), 18); self.assertTrue(P.lines()[0].startswith("بابا"))   # (his and hers, whoever's phone has spoken)
         agent.farida_places_op({"set": {"id": x["id"], "name": "الجيم"}}); self.assertEqual(P.name(x["id"]), "الجيم"); self.assertNotIn(x["id"], car.places())
         agent.farida_places_op({"del": x["id"]}); self.assertEqual(P.conf()[x["id"]]["p"], ""); self.assertEqual(len(P.listed()), 3)
         for bad in ({"name": "س"}, {"link": "https://maps.app.goo.gl/x"}, {"name": "س", "link": "https://evil.com/@12.1234,23.1234"}, {"name": "س", "link": "http://www.google.com/maps/@12.1234,23.1234"}, {"id": "pzzzz", "name": "س"}): self.assertRaises(ValueError, P.save, bad, step=lambda u: "")

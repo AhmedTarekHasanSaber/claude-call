@@ -10180,6 +10180,7 @@ def farida_tv_arrive(a=None, real=True):
         except (ValueError, IndexError): v = 0
         base = _clips_url(); k = uuid.uuid4().hex; z = farida_map.FAR if v >= TV_MAP_FIRST else 700; _tvarr.update(key=k, till=time.time() + 300, a=a, z=z); u = f"{base}/arrive/{k}/"
         _tvarr["both"] = v >= TV_MAP_BOTH; _tv_map()   # (Dec 28: «الخريطة تعمل لها بريبير الأول قبل ما تخش»: drawn and waiting before the TV is told)
+        if not farida_say.phrase_soon(a["say"]): diag("farida car: the arrival on the TV: her voice isn't ready, the card is silent")
         if not _tv_arr_wait(time.time() + 180): out = "the cameras held the TV"; diag("farida car: the arrival on the TV: " + out); return out
         with farida_board_tv.GATE:   # (a clip or the board never starts in the middle of this)
             _tv_arr_pause()
@@ -10252,7 +10253,7 @@ def farida_places_loop():
     """her voice for each of his places, ready before he is there (Dec 28)"""
     time.sleep(120); farida_fix_settle()   # (what was waiting when the agent was updated)
     while True:
-        try: farida_say.phrases(farida_places.lines())
+        try: farida_say.phrases(farida_places.lines(), gap=farida_say.GAP)
         except Exception as e: diag("farida places: her voice: " + type(e).__name__)
         try: farida_places.ways_ready()   # (the way of each of his places to the home, made once, kept in RAM)
         except Exception as e: diag("farida places: the ways: " + type(e).__name__)

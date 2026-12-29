@@ -223,8 +223,8 @@ def phrase(text):
     except OSError: return None
 
 
-def phrases(texts, connect=None, now=None):
-    """makes those that are missing, → how many are still missing"""
+def phrases(texts, connect=None, now=None, gap=0):
+    """makes those that are missing (gap: seconds of rest after each, for her ears at home), → how many are still missing"""
     now = time.time() if now is None else now; gk, voice = _voice(); left = 0; day = time.strftime("%F", time.localtime(now))
     if _st["day"] != day: _st["day"], _st["n"] = day, 0
     for t in dict.fromkeys(texts):
@@ -236,9 +236,17 @@ def phrases(texts, connect=None, now=None):
         except Later: b = b""
         if not b: _st["ptries"][t] = (n + 1, now + LATER[min(n, len(LATER) - 1)]); continue
         d = os.path.join(DIR, "p"); os.makedirs(d, mode=0o700, exist_ok=True); f = os.path.join(d, key(t, voice))
-        with os.fdopen(os.open(f + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as h: h.write(b)
-        os.replace(f + ".new", f + ".ogg"); _st["ptries"].pop(t, None); left -= 1
+        tmp = f"{f}.{threading.get_ident()}.new"   # (the loop and a card may make the same one at once)
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as h: h.write(b)
+        os.replace(tmp, f + ".ogg"); _st["ptries"].pop(t, None); left -= 1
+        if gap: time.sleep(gap)
     return left
+
+def phrase_soon(text, wait=12):
+    """its sound, made now if it isn't there and waited for a little (a card that is about to show) → is it there"""
+    if not phrase(text):
+        t = threading.Thread(target=lambda: phrases([text]), daemon=True, name="say-soon"); t.start(); t.join(wait)
+    return bool(phrase(text))
 
 
 _kicks = []   # Dec 27: who else hears of a changed board (farida_board_tv: the TV's announcement)
