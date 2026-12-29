@@ -4281,7 +4281,9 @@
         c.innerHTML = PlaceMap.html(wr, pk, none); PlaceMap.paint(c, wr, pk); wireFaces(c);
         c.querySelector(".pmap").onclick = () => { if (lastWr) PlaceMap.big(whereGet, pk); };
         const rf = c.querySelector(".pmrf"); if (rf) rf.onclick = async (ev) => { ev.stopPropagation(); rf.disabled = true; whereShow(await whereGet()); }; };
-      FaridaTab.fixWord(true).catch(() => false).then((sent) => new Promise((r) => setTimeout(r, sent ? 1500 : 0))).then(() => whereGet()).then(whereShow);
+      // (Dec 29: the house keeps places in RAM only, so after its restart the first answer can say «never» till the page's fix lands: ask once more)
+      FaridaTab.fixWord(true).catch(() => false).then((sent) => new Promise((r) => setTimeout(r, sent ? 1500 : 0)).then(() => whereGet()).then((wr) => { whereShow(wr);
+        if (sent && wr && (wr.people || []).some((p) => p.who === "him" && p.why === "never")) setTimeout(() => whereGet().then((w2) => { if (w2) whereShow(w2); }), 4000); }));
       const whereT = setInterval(() => { if (!m.isConnected) { clearInterval(whereT); return; } if (!document.hidden) FaridaTab.fixWord().catch(() => {}).then(() => whereGet()).then(whereShow); }, 60000);
       const send = async (q, done) => {
         try { const [res, l, h] = await FaridaTab.places(q); list = l; her = h && typeof h === "object" ? h : null; draw(); st(res || (list.length ? tr("دي أماكنك") : tr("مفيش أماكن لسه")), /^✓/.test(res) ? "ok" : ""); if (done) done(); return true; }
