@@ -7,11 +7,11 @@ const path = require('path');
   const errs = [], b = await chromium.launch(), p = await b.newPage({ viewport: { width: 400, height: 860 } });
   p.on('pageerror', (e) => errs.push(e.message));
   await p.addInitScript(() => {
-    const kept = JSON.parse(localStorage.getItem('fake') || '{}');
+    const kept = JSON.parse((window.name || '').startsWith('{') ? window.name : '{}');   // (window.name lives over a reload; a file:// page's localStorage did not always)
     const S = window.__S = { paired: !!kept.paired, code: '482913', paths: [], bodies: [], place: kept.paired ? 'on' : 'ask', agreed: 0, maps: [], ts: 'NeedsLogin', mine: true, deny: false, ups: 0 };
     const B = { name: 'Kid', ver: 2, week: 1, star: 2, x: 1, last: { star: 4, x: 0 }, items: [
       { id: 'i1', k: 'star', why: 'رتبت أوضتها', at: Date.now() / 1000 - 7200 }, { id: 'i2', k: 'x', why: 'زعقت', at: Date.now() / 1000 - 3600 }, { id: 'i3', k: 'star', why: 'ذاكرت', at: Date.now() / 1000 - 60 }] };
-    const keep = () => localStorage.setItem('fake', JSON.stringify({ paired: S.paired }));
+    const keep = () => { window.name = JSON.stringify({ paired: S.paired }); };
     window.Nas = {
       version: () => 1, paired: () => S.paired, setPaired: (v) => { S.paired = v; keep(); },
       ts: () => JSON.stringify(S.ts === 'NeedsLogin' ? { state: S.ts, url: 'https://login.tailscale.com/a/abc123def' } : { state: S.ts }),
@@ -27,7 +27,7 @@ const path = require('path');
     };
   });
   const vis = (s) => p.$eval(s, (e) => !e.hidden && getComputedStyle(e).display !== 'none');
-  await p.goto('file://' + path.join(__dirname, '../app/src/main/assets/index.html')); await p.evaluate(() => localStorage.removeItem('fake'));
+  await p.goto('file://' + path.join(__dirname, '../app/src/main/assets/index.html')); await p.evaluate(() => { window.name = ''; });
   if (!(await vis('#pair')) || await vis('#only')) errs.push('first: the pairing screen alone');
   if (!/أماكني/.test(await p.textContent('#pair'))) errs.push('pairing: says where the code comes from («أماكني»)');
   if (await vis('#onlycard')) errs.push('nothing asked before it is linked');
