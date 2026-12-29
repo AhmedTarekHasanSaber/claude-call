@@ -25,6 +25,7 @@ final class Updater {
     private static volatile boolean busy;
 
     static volatile boolean shown;   // the board is on her screen (MainActivity onStart / onStop)
+    static volatile boolean talking;   // build 6: Farida is talking with her (the page's Pal.on): never an install under it
     /** the last look's answer, for a tap on the build number (Dec 29): "same" | "new <v>" | "fail" | "busy" */
     static volatile String res = "";
 
@@ -62,7 +63,7 @@ final class Updater {
                 }
                 JSONObject j = new JSONObject(src == null ? hrText : new String(get(src, 64 * 1024), "UTF-8"));
                 int v = j.optInt("versionCode", 0), mine = (int) (Build.VERSION.SDK_INT >= 28 ? c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode() : c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode);
-                if (shown && !evenShown) return;   // on the screen: asked again when she leaves it (upAt not written)
+                if ((shown && !evenShown) || talking) return;   // on the screen: asked again when she leaves it (upAt not written)
                 Nas.prefs(c).edit().putLong("upAt", now).apply();
                 if (v <= mine) { res = "same"; return; }
                 if (!evenShown && v == Nas.prefs(c).getInt("stuck", 0)) { Nas.prefs(c).edit().putBoolean("needTap", true).apply(); return; }
@@ -78,7 +79,7 @@ final class Updater {
                 int id = pi.createSession(p);
                 try (PackageInstaller.Session ss = pi.openSession(id)) {
                     try (OutputStream o = ss.openWrite("layan.apk", 0, apk.length)) { o.write(apk); ss.fsync(o); }
-                    if (shown && !evenShown) { ss.abandon(); return; }   // she came back while it downloaded: not under her finger
+                    if ((shown && !evenShown) || talking) { ss.abandon(); return; }   // she came back while it downloaded: not under her finger
                     Intent i = new Intent(c, Installed.class).putExtra("v", v);
                     int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                     ss.commit(PendingIntent.getBroadcast(c, id, i, fl).getIntentSender());

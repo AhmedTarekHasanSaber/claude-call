@@ -8,6 +8,7 @@
      What she sees: her own stars of the week (READ ONLY: this page never sends a change; the app's bridge lets only GET /board/v.json and
      /board/pair through), her place for the house (ONE yes, made with her father, the same as the place-only phones), its own Tailscale
      (his QR), its build number (a tap looks for an update). Linked once with the code of her row in his «أماكني». No name is kept here. -->
+<link rel="stylesheet" href="pal/pal.css">
 <style>
   :root{--bg:#141517;--card:#1c1d20;--chip:#2c2d30;--fg:#f2f2f2;--dim:#a3a3a8;--star:#ffc940;--x:#ff8a7a;--ok:#5fd38a;--warn:#f0a63c}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -45,10 +46,25 @@
   .pair input{text-align:center;letter-spacing:10px;font-size:28px;direction:ltr}
   .pair .btn{width:100%;margin-top:12px;background:var(--star)}
   .ver{color:#5c5d62;font-size:12px;text-align:center;margin-top:24px}
+  main{position:relative;z-index:1}
+  #face[hidden],#pal[hidden]{display:none!important}
+  /* her stars over her face: a small chip at the top right (the tablet's buttons are at the left, his rule 9); a tap opens them */
+  .sc{position:fixed;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:3;display:flex;align-items:center;gap:10px;border:0;border-radius:22px;padding:10px 14px;background:rgba(28,29,32,.86);color:var(--fg);font:800 20px/1 inherit}
+  .sc svg{width:24px;height:24px}.sc .s{color:var(--star);display:flex;gap:4px;align-items:center}.sc .s svg{fill:var(--star)}.sc .x{color:var(--x);display:flex;gap:4px;align-items:center}.sc .x svg{fill:var(--x)}
+  .sc:active{transform:scale(.96)}
+  body.open .sc,body.open #pal,body.open #face{visibility:hidden}   /* (her stars open: the page's own layer is under the chip and her button) */
+  #home.over{position:fixed;inset:0;z-index:4;overflow:auto;background:var(--bg);padding:22px 16px 40px}
+  #home.over>*{max-width:560px;margin-left:auto;margin-right:auto}
+  #home.over h1{padding-right:60px;min-height:48px;line-height:48px;margin-top:0}
+  body.face main{padding-top:calc(72px + env(safe-area-inset-top))}   /* (over her face: below the stars chip) */
+  .shut{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:48px;height:48px;border:0;border-radius:50%;background:var(--chip);color:var(--fg);display:grid;place-items:center}
+  .shut svg{width:22px;height:22px;fill:currentColor}
   .in{animation:in .42s cubic-bezier(.22,1,.36,1)}@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
+<canvas id="face" hidden></canvas><div id="pal" hidden></div>
+<button class="sc" id="sc" type="button" hidden aria-label="نجومك"></button>
 <main>
   <section id="pair" class="pair" hidden>
     <h1>فريدة</h1>
@@ -60,7 +76,8 @@
     </div>
   </section>
   <section id="home" hidden>
-    <h1>فريدة</h1>
+    <button class="shut" id="shut" type="button" aria-label="اقفل"><svg viewBox="0 0 256 256"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg></button>
+    <h1>نجومك</h1>
     <section id="stars" hidden>
       <div class="card">
         <div id="sky"></div>
@@ -86,6 +103,7 @@
 </div></div>
 <div class="toast" id="toast"></div>
 <script src="vendor/qrcode.js"></script>
+<script src="pal/face.js"></script><script src="pal/live.js"></script><script src="pal/pal.js"></script>
 <script>
 (function () {
   "use strict";
@@ -98,7 +116,7 @@
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let seq = 0, v = null;
   const waits = {};
-  window.__nas = (id, code, text, via) => { const w = waits[id]; if (!w) return; delete waits[id]; let j = null; try { j = JSON.parse(text || "null"); } catch (e) { /* not json */ } w({ code, j, via }); };
+  window.__nas = (id, code, text, via) => { const w = waits[id]; if (!w) return; delete waits[id]; let j = null; try { j = JSON.parse(text || "null"); } catch (e) { /* not json */ } w({ code, j, via, text: text || "" }); };
   /** the NAS through the app (its key added there); {code, j, via}: code 0 = the house didn't answer */
   function nas(method, path, body) {
     if (!N) return Promise.resolve({ code: 0, j: null, via: "none" });
@@ -113,6 +131,7 @@
   function draw(b) {
     if (!b || typeof b.star !== "number" || (v && b.ver < v.ver && b.week === v.week)) return; v = b;
     $("stars").hidden = false;
+    $("sc").innerHTML = `<span class="s">${STAR}${AR(v.star)}</span><span class="x">${X}${AR(v.x)}</span>`; $("sc").setAttribute("aria-label", `نجومك: ${AR(v.star)} نجوم و${AR(v.x)} X`); $("sc").hidden = !linked();
     const up = v.star > v.x, down = v.x > v.star;
     $("sky").innerHTML = up || !down ? SUN : CLOUD;
     $("tot").innerHTML = `<span class="s">${STAR}${AR(v.star)}<small>نجوم</small></span><span class="x">${X}${AR(v.x)}<small>X</small></span>`;
@@ -124,18 +143,35 @@
   }
   let reading = false;
   async function read() {
-    if (reading || $("home").hidden) return; reading = true;
+    if (reading || !linked()) return; reading = true;
     try {
       const r = await nas("GET", "/board/v.json");
-      if (r.code === 200 && r.j && r.j.mine === false) { v = null; $("stars").hidden = true; }   // (the house: this board is another child's)
+      if (r.code === 200 && r.j && r.j.mine === false) { v = null; $("stars").hidden = true; $("sc").hidden = true; }   // (the house: this board is another child's)
       else if (r.code === 200 && r.j) draw(r.j);
-      else if (r.code === 403) { v = null; $("stars").hidden = true; }   // (not hers, or the house doesn't show it yet)
+      else if (r.code === 403) { v = null; $("stars").hidden = true; $("sc").hidden = true; }   // (not hers, or the house doesn't show it yet)
     } finally { reading = false; }
   }
 
   // ---- linked once, with the code of her row in his «أماكني»
-  function pairShow(why) { $("home").hidden = true; $("tscard").hidden = true; $("onlycard").hidden = true; $("pair").hidden = false; $("pair").classList.add("in"); if (N && N.setPaired) N.setPaired(false); $("pairst").className = "st" + (why ? " warn" : ""); $("pairst").textContent = why || ""; }
-  function homeShow() { $("pair").hidden = true; $("home").hidden = false; $("home").classList.add("in"); placeDraw(); tsDraw(); read(); }
+  function pairShow(why) { palOff(); document.body.classList.remove("open"); $("sc").hidden = true; $("home").hidden = true; $("tscard").hidden = true; $("onlycard").hidden = true; $("pair").hidden = false; $("pair").classList.add("in"); if (N && N.setPaired) N.setPaired(false); $("pairst").className = "st" + (why ? " warn" : ""); $("pairst").textContent = why || ""; }
+  function homeShow() { $("pair").hidden = true; $("home").hidden = true; $("home").classList.add("over"); palOn(); $("shut").hidden = !palUp; placeDraw(); tsDraw(); read(); }
+
+  // ---- Farida herself, her companion (he asked Dec 29; farida/pal/, the tablet thread's part, the same Gemini key as the tablet): her eyes over the
+  //      whole screen, the mic by her tap alone, the same Farida and the same memory as at home; started only once the phone is linked
+  let palUp = false;
+  const linked = () => $("pair").hidden && !!(N && N.paired && N.paired());
+  function palOn() {
+    if (palUp || !window.Pal) return; palUp = true;
+    $("face").hidden = false; $("pal").hidden = false; document.body.classList.add("face");
+    try {
+      Pal.start({ root: $("pal"), awake: (on) => { if (N && N.awake) N.awake(!!on); }, nas: (method, path, body) => nas(method, path, body ? JSON.parse(body) : null).then((r) => ({ code: r.code, text: r.text || "" })) });
+    } catch (e) { palUp = false; }
+  }
+  function palOff() { if (palUp && window.Pal) { try { Pal.stop(); } catch (e) { } } palUp = false; $("face").hidden = true; $("pal").hidden = true; document.body.classList.remove("face"); }
+  // her stars: the chip opens them over her face, the ✕ (or back) closes them; without her face (no pal part) they stay open
+  function starsOpen() { $("home").hidden = false; $("home").classList.remove("in"); void $("home").offsetWidth; $("home").classList.add("in"); document.body.classList.add("open"); placeDraw(); }
+  function starsShut() { if (!palUp) return false; if ($("home").hidden) return false; $("home").hidden = true; document.body.classList.remove("open"); return true; }
+  $("sc").onclick = starsOpen; $("shut").onclick = starsShut;
   $("code").oninput = () => { $("code").value = $("code").value.replace(/[^0-9٠-٩]/g, "").replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).slice(0, 6); };
   const away = "مش لاقي البيت: لازم واي فاي البيت";
   $("pairgo").onclick = async () => {
@@ -144,7 +180,7 @@
     try {
       const r = await nas("POST", "/board/pair", { code, kid: 1 })   /* (kid: the house refuses a board code before keeping any key) */;
       if (r.code === 200 && r.j && r.j.ok && r.j.only !== "place") { if (N && N.newKey) N.newKey(); $("pairst").className = "st warn"; $("pairst").textContent = "ده كود لوحة النجوم. الكود الصح من «أماكني» على موبايل طارق، في صفّها"; return; }   // (a board code would make this a board phone: never on hers)
-      if (r.code === 200 && r.j && r.j.ok) { if (N && N.setPaired) N.setPaired(true); $("code").value = ""; homeShow(); toast("✓ اتربط مع البيت"); return; }
+      if (r.code === 200 && r.j && r.j.ok) { if (N && N.setPaired) N.setPaired(true); $("code").value = ""; homeShow(); if (!palUp) $("home").hidden = false; toast("✓ اتربط مع البيت"); return; }
       $("pairst").className = "st warn"; $("pairst").textContent = r.code ? ((r.j && r.j.error) || "حصلت مشكلة") : away;
     } finally { $("pairgo").disabled = false; }
   };
@@ -160,7 +196,7 @@
   let placeLater = false;
   function placeDraw() {
     if (!N || !N.place) return;
-    if ($("home").hidden) { $("onlycard").hidden = true; return; }   // (nothing asked before it is linked)
+    if (!linked()) { $("onlycard").hidden = true; return; }   // (nothing asked before it is linked)
     const p = N.place();
     $("onlyst").textContent = ONLY[p] || ONLY.ask; $("onlyst").className = "pp " + (p === "on" || p === "fg" ? "ok" : p === "perm" ? "warn" : "");
     $("onlycard").hidden = !(p === "ask" || p === "perm") || placeLater;
@@ -182,7 +218,7 @@
       NeedsLogin: ["عشان التطبيق يوصل للبيت وانتي بره: طارق يمسح الكود ده من موبايله، مرة واحدة بس.", "warn"],
       Broken: ["مش شغال على الموبايل ده" + (t.err ? ": " + String(t.err).slice(0, 80) : "") + ". جوه البيت كل حاجة شغالة.", "warn"],
     }[w] || ["بيبدأ…", ""];
-    $("tscard").hidden = $("home").hidden; $("tsst").textContent = say[0]; $("tsst").className = "pp " + say[1];
+    $("tscard").hidden = !linked() || (palUp && w === "Running"); $("tsst").textContent = say[0]; $("tsst").className = "pp " + say[1];   // (over her face: only while it needs his QR)
     const u = w === "NeedsLogin" && typeof t.url === "string" && /^https:\/\/[^\s"<>]{6,300}$/.test(t.url) ? t.url : "";
     if (w === "NeedsLogin" && !u) $("tsst").textContent = "بيجهّز كود Tailscale…";
     if (u && u !== tsUrl) { try { $("tsqr").innerHTML = qrSvg(u); } catch (e) { return; } }
@@ -194,10 +230,10 @@
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
     return `<svg viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" shape-rendering="crispEdges" aria-label="QR"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
   }
-  setInterval(() => { if (!document.hidden && !$("home").hidden) tsDraw(); }, 5000);
+  setInterval(() => { if (!document.hidden && linked()) tsDraw(); }, 5000);
   setInterval(() => { if (!document.hidden) read(); }, 60000);
-  window.onResume = () => { if (!$("home").hidden) { if (N && N.paired && !N.paired()) { pairShow("الموبايل ده اتفصل من البيت: اربطه تاني بكود جديد من «أماكني»"); return; } placeDraw(); read(); } };
-  window.onBack = () => false;
+  window.onResume = () => { if ($("pair").hidden) { if (N && N.paired && !N.paired()) { pairShow("الموبايل ده اتفصل من البيت: اربطه تاني بكود جديد من «أماكني»"); return; } placeDraw(); read(); } };
+  window.onBack = () => starsShut();
 
   // ---- its build number: a tap looks for an update at once (his rule 8, Dec 29, «زي تطبيق هبة»)
   try { $("ver").textContent = "نسخة " + AR(N && N.version ? N.version() : 0); } catch (e) { /* fine */ }
@@ -210,7 +246,7 @@
     else if (r === "busy") toast("التحديث شغال دلوقتي، استني شوية");
     else toast("مقدرتش أشوف التحديثات، جرّبي تاني");
   };
-  if (N && N.paired && N.paired()) homeShow(); else pairShow("");
+  if (N && N.paired && N.paired()) { homeShow(); if (!palUp) $("home").hidden = false; } else pairShow("");
 })();
 </script>
 </body>

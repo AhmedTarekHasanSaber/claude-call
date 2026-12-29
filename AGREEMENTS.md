@@ -3981,6 +3981,11 @@ He said (through the main chat): «اعمل لي ستريك جديدة منفص�
   Her place on his map: already (her one yes). Koky's app gets none of it (he said so to «Farida Koky»).
 - Built here with a Gradle init script that puts Google's mirror of Maven Central first (Maven Central answered 429), the SDK in the scratchpad.
 
+- HER COMPANION, wired (Dec 29, not shipped yet: held until the tablet thread puts his rule 9 in `farida/pal/`): the page is served
+  under `https://farida.app/` from the assets (never file://, the voice's sound module is refused there); `farida/pal/` + face.js +
+  live.js copied in at build time; the mic to its own page only, after Android's RECORD_AUDIO; GET `/pal/me.json`, POST `/pal/talk`,
+  `/pal/note` with her key; no update installs while she talks. Once linked her face fills the screen; her stars are a chip at the
+  top right (the tablet's buttons are at the left), a tap opens them, ✕ or back closes. Test: `layan-phone/tests/page_ui.js`.
 ## Breakthroughs (things that took long to find; don't search again)
 - A Farida page test that depends on the time of day must set `FaridaPlug.clock`: the real clock can fall inside a
   prayer's 3 calm minutes (build 9's gift test failed at 05:13 Cairo, just after Fajr) (Dec 20).

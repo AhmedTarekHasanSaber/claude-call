@@ -15,6 +15,14 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.PermissionRequest;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.view.WindowManager;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
 
 import org.json.JSONObject;
 
@@ -22,6 +30,9 @@ import org.json.JSONObject;
  *  A child's app: the bridge lets only READS of the board (GET /board/v.json) and the one pairing through, never a change. */
 public class MainActivity extends Activity {
     private WebView web;
+    /** build 6 (farida/pal/README.md): the page is served from the app's assets under this address, never file:// (there the voice's sound module is refused) */
+    static final String ORIGIN = "https://farida.app/";
+    private PermissionRequest micAsk;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -36,10 +47,36 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(true);
         s.setTextZoom(100);
-        web.setWebViewClient(new WebViewClient());
-        web.setWebChromeClient(new WebChromeClient());
+        s.setMediaPlaybackRequiresUserGesture(false);
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !r.getUrl().toString().startsWith(ORIGIN); }   // (it never leaves its own page)
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                String u = r.getUrl().toString();
+                if (!u.startsWith(ORIGIN)) return null;
+                String path = u.substring(ORIGIN.length());
+                int q = path.indexOf('?'); if (q >= 0) path = path.substring(0, q);
+                if (path.isEmpty()) path = "index.html";
+                if (path.contains("..")) return none();
+                try {
+                    InputStream in = getAssets().open(path);
+                    WebResourceResponse res = new WebResourceResponse(mime(path), "utf-8", in);
+                    Map<String, String> h = new HashMap<>(); h.put("Cache-Control", "no-store"); res.setResponseHeaders(h);
+                    return res;
+                } catch (Exception e) { return none(); }   // never null: farida.app must never reach the internet
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            /** the mic alone, to its own page alone, after Android's RECORD_AUDIO from her hand; anything else refused */
+            @Override public void onPermissionRequest(PermissionRequest r) {
+                boolean mine = r.getOrigin() != null && ORIGIN.startsWith(r.getOrigin().toString().replaceAll("/?$", "/"));
+                boolean onlyMic = r.getResources().length == 1 && PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r.getResources()[0]);
+                if (!mine || !onlyMic) { r.deny(); return; }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) { r.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE }); return; }
+                micAsk = r; requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, ASK_MIC);
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "Nas");
-        web.loadUrl("file:///android_asset/index.html");
+        web.loadUrl(ORIGIN + "index.html");
         setContentView(web);
         Ts.start(this);   // build 6: its own Tailscale, the way home from outside
     }
@@ -56,7 +93,7 @@ public class MainActivity extends Activity {
     @Override protected void onStart() { super.onStart(); Updater.shown = true; UpJob.plan(this); }
 
     /** she left the board: the moment a newer build may go in without closing it under her finger */
-    @Override protected void onStop() { super.onStop(); Updater.shown = false; Updater.onLeave(getApplicationContext()); }
+    @Override protected void onStop() { super.onStop(); if (web != null) web.evaluateJavascript("window.Pal&&Pal.stop()", null); Updater.talking = false; Updater.shown = false; Updater.onLeave(getApplicationContext()); }
 
     @Override public void onBackPressed() {
         if (web != null) web.evaluateJavascript("window.onBack?onBack():false", (r) -> { if (!"true".equals(r)) MainActivity.super.onBackPressed(); });
@@ -68,7 +105,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void req(final String id, final String method, final String path, final String body) {
             new Thread(() -> {
                 Nas.Res r;
-                boolean ok = ("GET".equals(method) && "/board/v.json".equals(path)) || ("POST".equals(method) && "/board/pair".equals(path));
+                boolean ok = ("GET".equals(method) && ("/board/v.json".equals(path) || "/pal/me.json".equals(path))) || ("POST".equals(method) && ("/board/pair".equals(path) || "/pal/talk".equals(path) || "/pal/note".equals(path)));
                 if (!ok) { r = new Nas.Res(); r.code = 400; }   // (her stars are read here, never changed: no /board/op from this app)
                 else {
                     String bd = body == null ? "" : body;
@@ -106,11 +143,32 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String ts() { new Thread(Ts::state).start(); return Ts.last; }
         /** a stars-board code was typed: the house let THIS key in as a board phone, so it is thrown away; a new one for her place */
         @JavascriptInterface public void newKey() { Nas.prefs(MainActivity.this).edit().remove("key").apply(); }
+        /** while Farida talks with her: the screen stays on, and no update goes in under the talk */
+        @JavascriptInterface public void awake(final boolean on) {
+            Updater.talking = on;
+            ui.post(() -> { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); });
+        }
         @JavascriptInterface public boolean paired() { return prefs().getBoolean("paired", false); }
         @JavascriptInterface public void setPaired(boolean on) { prefs().edit().putBoolean("paired", on).apply(); }
     }
 
-    private static final int ASK_LOC = 41, ASK_BG = 42;
+    private static final int ASK_LOC = 41, ASK_BG = 42, ASK_MIC = 43;
+
+    static WebResourceResponse none() {
+        Map<String, String> h = new HashMap<>(); h.put("Cache-Control", "no-store");
+        return new WebResourceResponse("application/json", "utf-8", 404, "Not Found", h, new ByteArrayInputStream("{}".getBytes()));
+    }
+
+    static String mime(String p) {
+        if (p.endsWith(".html")) return "text/html";
+        if (p.endsWith(".js") || p.endsWith(".mjs")) return "application/javascript";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".json")) return "application/json";
+        if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".ogg")) return "audio/ogg";
+        return "application/octet-stream";
+    }
 
     void placeTo(boolean on) {
         Nas.prefs(this).edit().putBoolean("placeOk", on).apply();
@@ -131,6 +189,11 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
         super.onRequestPermissionsResult(code, p, r);
+        if (code == ASK_MIC) {   // (her answer to Android's mic question, then the page's request answered)
+            PermissionRequest m = micAsk; micAsk = null;
+            if (m != null) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) m.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE }); else m.deny(); }
+            return;
+        }
         if (code == ASK_LOC && Place.agreed(this) && Place.allowed(this) && !Place.always(this)) {   // then «all the time», so it lives past a restart
             requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, ASK_BG); placeDone(); return;
         }
