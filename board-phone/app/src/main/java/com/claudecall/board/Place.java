@@ -118,7 +118,7 @@ public class Place extends Service {
             String pr = Build.VERSION.SDK_INT >= 31 && lm.hasProvider("fused") ? "fused" : "network";
             int ok = 0;
             for (String p : new String[] { pr, "passive" }) {
-                try { lm.requestLocationUpdates(p, "passive".equals(p) ? 60_000L : 120_000L, 0f, lis, Looper.getMainLooper()); ok++; } catch (Throwable ignored) { }
+                try { lm.requestLocationUpdates(p, "passive".equals(p) ? 30_000L : 55_000L, 0f, lis, Looper.getMainLooper()); ok++; } catch (Throwable ignored) { }
             }
             if (ok == 0) { note(this, "noprovider"); lis = null; stopSelf(); return; }
             h.postDelayed(tick, 900_000L);
@@ -168,7 +168,7 @@ public class Place extends Service {
         long now = System.currentTimeMillis();
         Location p = lastFix;
         boolean moved = p == null || p.distanceTo(f) >= 100;
-        if (now - lastSent < (moved ? 120_000L : 900_000L - 30_000L)) return;
+        if (now - lastSent < (moved ? 55_000L : 900_000L - 30_000L)   // (Dec 29: the house says arrive / leave after 2 min, so a fix under a minute while she moves)) return;
         lastSent = now; lastFix = f;
         h.removeCallbacks(again); retry = 0;
         go(f);
