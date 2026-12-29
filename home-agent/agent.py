@@ -3390,6 +3390,15 @@ def _tv_vol0():
     if TV_ORIGIN and not TV_ORIGIN.get("vol0"):
         m = re.search(r"(\d+)", tv("vol")); TV_ORIGIN["vol0"] = m.group(1) if m else ""; _tvo_save()
 
+def _dnd_mute_first():
+    """«متزعجنيش» holds the sound and an event opens the cameras: the TV is silenced BEFORE the picture (Dec 29 he heard
+    the cameras at 06:46 with it on: the volume was set after the picture, and the first seconds played aloud)."""
+    if not (EVLIVE.get("on") and dnd_now()): return
+    try:
+        _tv_vol0()
+        with _tv_vol_lock: tv("vol", "0")
+    except Exception as e: diag(f"do not disturb: couldn't silence the TV first: {e}")
+
 def _tv_release(why=""):
     """He took the TV over (another app, back): only his volume back, the rest is his."""
     o = dict(TV_ORIGIN); _tvo_drop()
@@ -3729,6 +3738,7 @@ def _live_app(urls, labels):
     up, out = "", ""
     for k in range(2):   # it must really be in front: else once more from scratch
         if k: tv("close", TV_APP); time.sleep(2)
+        if not k: _dnd_mute_first()
         out = tv("live", b64)
         for _ in range(6):
             time.sleep(2); up = tv("focus")
@@ -3930,6 +3940,7 @@ def _live_start(on_tv):
     up = ""
     for k in range(2):   # it must really be on the screen: the player in front, else open it once more
         if k: tv("close", "org.videolan.vlc"); time.sleep(2)
+        if not k: _dnd_mute_first()
         out = tv("clip", url)
         for _ in range(8):
             time.sleep(2); up = tv("focus")

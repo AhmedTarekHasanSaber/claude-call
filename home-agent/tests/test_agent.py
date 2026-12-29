@@ -3642,3 +3642,26 @@ class CamerasSoundAlikeAndInStep(unittest.TestCase):
             self.assertEqual(agent.cam_wait("Husky"), 0)
         finally:
             agent.CAM_LOUD.clear(); agent.CAM_LOUD.update(old_l); agent.RING_LAG.clear(); agent.RING_LAG.update(old_g)
+
+
+class DoNotDisturbSilencesFirst(unittest.TestCase):
+    """Dec 29: «صوت الكاميرات اشتغل عالتلفزيون… مع اني عامل عدم ازعاج»: an event under «متزعجنيش» silences the TV before
+    the picture, not after it."""
+    def test_volume_zero_before_the_picture(self):
+        calls = []
+        with mock.patch.object(agent, "tv", side_effect=lambda *a, **k: calls.append(a) or ""), \
+             mock.patch.object(agent, "dnd_now", return_value="sound"), \
+             mock.patch.dict(agent.EVLIVE, {"on": 1}), mock.patch.dict(agent.TV_ORIGIN, {"vol0": "12"}, clear=True):
+            agent._dnd_mute_first()
+        self.assertIn(("vol", "0"), calls)
+
+    def test_nothing_without_it(self):
+        calls = []
+        with mock.patch.object(agent, "tv", side_effect=lambda *a, **k: calls.append(a) or ""), \
+             mock.patch.object(agent, "dnd_now", return_value=None), mock.patch.dict(agent.EVLIVE, {"on": 1}):
+            agent._dnd_mute_first()
+        self.assertEqual(calls, [])
+        with mock.patch.object(agent, "tv", side_effect=lambda *a, **k: calls.append(a) or ""), \
+             mock.patch.object(agent, "dnd_now", return_value="sound"), mock.patch.dict(agent.EVLIVE, {"on": 0}):
+            agent._dnd_mute_first()   # he opened it himself: it plays as usual
+        self.assertEqual(calls, [])
