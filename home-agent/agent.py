@@ -1062,6 +1062,11 @@ def serve_clips(outside=False):
                 if p.startswith("/boardtv/"): st, b, ct = farida_board_tv.serve(p); return self._send(st, b, ct)   # Dec 27: a new star on the TV (its key, 5 min)
                 if p == "/board/v.json":   # Dec 25: the stars board for another phone's app (his wife's), its own key, never the house's secret (farida_board.py)
                     return self._send(*_board_get(self.client_address[0], self.headers.get("X-Board-Key", ""), self.headers.get("X-Board-V", "") + "|" + self.headers.get("X-Board-P", "")))
+                if p.startswith("/dist/") and not outside:   # Dec 29 rule 1: the apps take their updates from the house at home
+                    df = dist_file(p[len("/dist/"):])
+                    if not df: return self._send(404, {"error": "no such file"})
+                    if df[0].endswith(".json"): return self._send(200, open(df[0], "rb").read(), df[1])
+                    return self._send_file_range(df[0], df[1])
                 if p in ("/f", "/f/", "/farida.apk"):   # her app for a browser on the tablet (the first install without a cable)
                     return self._farida("/farida/app.apk", name="Farida.apk")
                 if p == "/photos/list.json":   # the TV photo screensaver's album list (ids + folder captions)
@@ -10891,6 +10896,52 @@ def _farida_apk_sync():
         cam_log("farida: couldn't take her new build: " + str(e)[:120])
         return have
 
+# ---- every Farida app's updates from the house when it is at home (he said Dec 29, rule 1: «لو لقط واي فاي البيت يتعامل local») ----
+DIST_DIR = "/data/dist"
+DIST_APPS = {"version.json": "claude-call.apk", "board-version.json": "board.apk", "layan-version.json": "layan.apk",
+             "koky-version.json": "koky.apk", "farida-car-version.json": "farida-car.apk"}   # (the tablet has /farida/app.apk, the TV its own push)
+
+def _dist_held(vj):
+    try: return json.load(open(os.path.join(DIST_DIR, vj)))
+    except (OSError, ValueError): return {}
+
+def dist_sync_once():
+    """Each app's newest version from GitHub's dist/, kept on the NAS for the LAN door's /dist/: only a new versionCode is
+    downloaded (whole, sha256 checked when given), so the disk is written once per new build. Returns what was taken."""
+    took = []
+    os.makedirs(DIST_DIR, exist_ok=True)
+    for vj, apk in DIST_APPS.items():
+        try:
+            want = json.loads(urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/main/dist/{vj}?t={int(time.time())}", timeout=20).read())
+            if int(want.get("versionCode") or 0) <= int(_dist_held(vj).get("versionCode") or 0) and os.path.exists(os.path.join(DIST_DIR, apk)): continue
+            data = _gh_whole(f"https://raw.githubusercontent.com/{REPO}/main/dist/{apk}?t={int(time.time())}")
+            if not data.startswith(b"PK"): raise ValueError("not an apk")
+            sha = str(want.get("sha256") or "").lower()
+            if sha and hashlib.sha256(data).hexdigest() != sha: raise ValueError("sha256 mismatch (GitHub's cache still old?)")
+            fp = os.path.join(DIST_DIR, apk)
+            with open(fp + ".tmp", "wb") as f: f.write(data)
+            os.replace(fp + ".tmp", fp)
+            with open(os.path.join(DIST_DIR, vj + ".tmp"), "w") as f: json.dump(want, f, ensure_ascii=False)
+            os.replace(os.path.join(DIST_DIR, vj + ".tmp"), os.path.join(DIST_DIR, vj))   # the version last: never one whose file isn't here
+            took.append(f"{apk} v{want.get('versionCode')}")
+        except Exception as e: diag(f"dist {apk}: {str(e)[:120]}")
+    if took: diag("dist: the house holds " + ", ".join(took))
+    return took
+
+def dist_loop():
+    time.sleep(120)
+    while True:
+        try: dist_sync_once()
+        except Exception as e: diag(f"dist loop: {e}")
+        time.sleep(1800)
+
+def dist_file(name):
+    """(path, content type) of a file the LAN door may give at /dist/<name>, or None."""
+    if name in DIST_APPS or name in DIST_APPS.values():
+        fp = os.path.join(DIST_DIR, name)
+        if os.path.exists(fp): return fp, ("application/json; charset=utf-8" if name.endswith(".json") else "application/vnd.android.package-archive")
+    return None
+
 def _news_wx(): _wx_refresh(); return _wx["data"]
 
 def _news_house(since):
@@ -16709,6 +16760,7 @@ if __name__ == "__main__":
     threading.Thread(target=cam_audio_probe_once, daemon=True).start()   # Dec 15: the clips have no sound
     threading.Thread(target=lines_seed_once, daemon=True).start()
     threading.Thread(target=nasnet_probe_once, daemon=True).start()   # Dec 16: what on the NAS pulls from Microsoft / Google
+    threading.Thread(target=dist_loop, daemon=True).start()   # Dec 29: every app's update kept in the house (LAN door /dist/)
     threading.Thread(target=lines_seed_1229, daemon=True).start()   # Dec 29: 225 line 40.62 GB, 140 line 139.99 GB
     threading.Thread(target=lines_seed_1219, daemon=True).start()   # Dec 19: 225 line has 157.55 GB
     threading.Thread(target=lines_seed_1216, daemon=True).start()   # Dec 16: the 225 line's app vs the router   # Dec 13: 140 finished, 225 has 14.81 GB
