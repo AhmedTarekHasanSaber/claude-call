@@ -4537,6 +4537,14 @@ nvram get custom_clientlist | tr '<' '\n' | grep -i -E 'AC:A2:13:7C:1B:BD|E0:AA:
         ("run", "sh /jffs/scripts/cc-flows.sh tick; sleep 30; sh /jffs/scripts/cc-flows.sh tick; echo acc: $(wc -l < /tmp/ccflows.acc); sort -k3 -nr /tmp/ccflows.acc | head -5; "
                 "echo map: $(wc -l < /tmp/ccdns.map); tail -3 /tmp/ccdns.map; sh /jffs/scripts/cc-wu.sh resolve; sh /jffs/scripts/cc-wu.sh ensure; iptables -nL FORWARD --line-numbers | head -4"),
     ]),
+    ("r29-swapwhy", [   # read-only (Dec 29, his first swap to the 225 line went back «noinet» with the VPN not up): what the
+        # router did, minute by minute, and the VPN now. Addresses are cut out of the log (its answer stays on the NAS anyway)
+        ("res", "cat /tmp/ccwanswap.res /tmp/ccwanswap.out 2>&1 | tail -20"),
+        ("now", "for k in wans_mode wan_primary wan_unit wans_standby wandog_enable wan0_state_t wan1_state_t wan1_sbstate_t wan1_auxstate_t wan1_proto wan1_ifname wan1_gw_ifname vpn_clientx_eas vpn_client1_state vpn_client1_errno; do echo $k=$(nvram get $k); done; "
+                "ping -c1 -W3 -I tun11 8.8.8.8 >/dev/null 2>&1 && echo tun11 ping ok || echo tun11 ping FAILED; uptime"),
+        ("log", "cat /jffs/syslog.log-1 /jffs/syslog.log 2>/dev/null | grep -i -E 'wan|dualwan|wanduck|dhcp|ppp|vpn|openvpn|ovpn' | grep -v -E 'dnsmasq.*(query|reply|forwarded|cached)' "
+                "| sed -E 's/([0-9]{1,3}\\.){3}[0-9]{1,3}/x.x.x.x/g; s/([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}/xx:xx/g' | tail -70"),
+    ]),
     ("r28-wanline", [   # read-only: how the router's own pages switch the active line (restart_wan_line) and what fo / fb mean here
         ("asp", "grep -n -E 'wan_line|restart_wan_if|wans_mode|ailback' /www/device-map/internet.asp /www/index.asp /www/state.js /www/general.js 2>/dev/null | head -40"),
         ("modes", "grep -n -E 'appendModeOption|wans_mode_option|action_script|ailback|ailover' /www/Advanced_WANPort_Content.asp 2>/dev/null | head -30"),
@@ -4739,7 +4747,7 @@ def router_steps():
             try: out["ta"] = _ta_today()
             except Exception as e: out["ta"] = "FAIL " + str(e)[:200]
         print("router step", name, json.dumps(out, ensure_ascii=False)[:2000], flush=True)
-        if name.startswith(("r27", "r28")):   # the whole answer for `house_look diag probe=<name>`
+        if name.startswith(("r27", "r28", "r29")):   # the whole answer for `house_look diag probe=<name>`
             try: open("/data/" + name.replace("-", "_") + "_probe.txt", "w").write(json.dumps(out, ensure_ascii=False, indent=1))
             except OSError: pass
             ntfy.publish("diag", f"router step {name}: kept on the NAS")   # the router's settings stay home
@@ -10123,8 +10131,9 @@ PHONE_APP = {}
 # hold starts it: nothing here flips on its own.
 WANSWAP_SH = r"""#!/bin/sh
 to=$1; R=/tmp/ccwanswap.res; K=/tmp/ccwanswap.lock; old=$(nvram get wan_primary); om=$(nvram get wans_mode); ou=$(nvram get wan_unit)
+ws=$(nvram get wan${to}_state_t)   # (read BEFORE anything restarts: a line that was up keeps 90 s)
 say() { echo "$*" > $R.t; mv $R.t $R; }
-mkdir $K 2>/dev/null || { [ -n "$(find $K -mmin +8 2>/dev/null)" ] && rm -rf $K && mkdir $K; } || { say "failed why=busy"; exit 0; }
+mkdir $K 2>/dev/null || { [ -n "$(find $K -mmin +20 2>/dev/null)" ] && rm -rf $K && mkdir $K; } || { say "failed why=busy"; exit 0; }
 trap 'rmdir $K 2>/dev/null' EXIT
 case "$om" in fo|fb) ;; *) say "failed why=mode:$om"; exit 0 ;; esac
 case "$to" in 0|1) ;; *) say "failed why=unit"; exit 0 ;; esac
@@ -10134,27 +10143,41 @@ vok() { for u in $(vpn); do [ "$(nvram get vpn_client${u}_state)" = 2 ] && ping 
 ifn() { i=$(nvram get wan$1_gw_ifname); [ -n "$i" ] || i=$(nvram get wan$1_ifname); echo $i; }
 up() { i=$(ifn $1); [ "$(nvram get wan$1_state_t)" = 2 ] && [ -n "$i" ] && { ping -c1 -W3 -I $i 8.8.8.8 >/dev/null 2>&1 || ping -c1 -W3 -I $i 1.1.1.1 >/dev/null 2>&1; }; }
 net() { [ "$(nvram get wan_primary)" = "$1" ] && up $1; }
+t0=$(date +%s); el() { echo $(($(date +%s) - t0)); }
+# the VPN is never left down: waited for, then restarted, then once more a minute later (vfix2)
+vfix() { say "doing step=vpn"; sleep 5; sleep 5; sleep 5; sleep 5
+  k=0; while [ $k -lt 12 ]; do vok && return 0; sleep 5; k=$((k + 1)); done
+  for u in $(vpn); do [ "$(nvram get vpn_client${u}_state)" = 2 ] && ping -c1 -W3 -I tun1$u 8.8.8.8 >/dev/null 2>&1 || service "restart_vpnclient$u"; done
+  k=0; while [ $k -lt 12 ]; do sleep 5; k=$((k + 1)); vok && return 0; done; return 1; }
+vfix2() { vok && return 0; vfix && return 0; sleep 30; sleep 30; vfix; }
 if [ "$old" = "$to" ]; then say "done primary=$to vpn=$(vok && echo 1 || echo 0) same=1"; exit 0; fi
 say "doing step=switch"
 nvram set wans_mode=fo; nvram set wan_unit=$to
 service "restart_wan_if $to"
-n=0; while [ $n -lt 18 ]; do sleep 5; n=$((n + 1)); net $to && break
-  [ $n = 8 ] && [ "$(nvram get wan_primary)" = "$old" ] && up $old && { nvram set wans_mode=$om; nvram set wan_unit=$ou; say "failed why=noswitch back=1 vpn=$(vok && echo 1 || echo 0)"; exit 0; }
+# Dec 29, his first swap: the 225 line is a cold standby (wans_standby=0: not connected until it is needed) and it all went
+# back at 90 s. A line that was down gets 3 minutes by the clock (the count of turns is only a cap); the timeline (every
+# ~15 s: seconds, primary, the line's state, its internet) goes in the answer so a failure says why.
+[ "$ws" = 2 ] && { lim=90; cap=18; } || { lim=180; cap=36; }
+tl=""; n=0; ok=0
+while [ $n -lt $cap ] && [ $(el) -lt $lim ]; do sleep 5; n=$((n + 1))
+  net $to && { ok=1; break; }
+  [ $((n % 3)) = 0 ] && tl="$tl$(el)s:p$(nvram get wan_primary)s$(nvram get wan${to}_state_t),"
+  [ "$ws" = 2 ] && [ $n = 8 ] && [ "$(nvram get wan_primary)" = "$old" ] && up $old && {
+    nvram set wans_mode=$om; nvram set wan_unit=$ou; vfix2; say "failed why=noswitch back=1 vpn=$(vok && echo 1 || echo 0) it=$n tl=$tl"; exit 0; }
 done
-if ! net $to; then
+if [ $ok = 0 ]; then
   say "doing step=back"
   nvram set wans_mode=$om; nvram set wan_unit=$ou
-  if ! net $old; then service "restart_wan_if $old"; n=0; while [ $n -lt 18 ]; do sleep 5; n=$((n + 1)); net $old && break; done; fi
+  why=noinet; [ "$(nvram get wan_primary)" = "$old" ] && [ "$(nvram get wan${to}_state_t)" != 2 ] && why=noswitch
+  if ! net $old; then service "restart_wan_if $old"; k=0; t1=$(date +%s); while [ $k -lt 24 ] && [ $(($(date +%s) - t1)) -lt 120 ]; do sleep 5; k=$((k + 1)); net $old && break; done; fi
   net $old && b=1 || b=0
-  say "failed why=noinet back=$b vpn=$(vok && echo 1 || echo 0)"; exit 0
+  nvram commit
+  v=0; [ $b = 1 ] && vfix2 && v=1
+  say "failed why=$why back=$b vpn=$v it=$n tl=$tl"; exit 0
 fi
 nvram commit
-say "doing step=vpn"
-sleep 5; sleep 5; sleep 5; sleep 5
-n=0; while [ $n -lt 12 ]; do vok && break; sleep 5; n=$((n + 1)); done
-if ! vok; then for u in $(vpn); do [ "$(nvram get vpn_client${u}_state)" = 2 ] && ping -c1 -W3 -I tun1$u 8.8.8.8 >/dev/null 2>&1 || service "restart_vpnclient$u"; done
-  n=0; while [ $n -lt 12 ]; do sleep 5; n=$((n + 1)); vok && break; done; fi
-say "done primary=$to vpn=$(vok && echo 1 || echo 0)"
+took=$(el); vfix2 && v=1 || v=0
+say "done primary=$to vpn=$v took=${took}s tl=$tl"
 """
 WAN_SWAP = {}   # what the phone reads while it waits: {state doing|done|failed, to, at, say, why, roles}
 
@@ -10165,7 +10188,7 @@ def _wan_swap_run(to):
                             f"(nohup sh /tmp/ccwanswap.sh {to} </dev/null >/tmp/ccwanswap.out 2>&1 &); echo started"], capture_output=True, text=True, timeout=40)
         if "started" not in r.stdout: raise RuntimeError("الراوتر ماردّش")
         res, t0 = "", time.time()
-        while time.time() - t0 < 330:
+        while time.time() - t0 < 960:
             time.sleep(5)
             try: res = subprocess.run(["ssh", "router", "cat /tmp/ccwanswap.res 2>/dev/null"], capture_output=True, text=True, timeout=20).stdout.strip()
             except Exception: continue   # the router is busy with its lines: ask again
@@ -10178,16 +10201,19 @@ def _wan_swap_run(to):
             say = f"{nm} بقى الشغال" + ("" if kv.get("vpn") == "1" else "، بس الـ VPN لسه مارجعش")
             WAN_SWAP.update(state="done", say=say, roles=roles)
             if not kv.get("same"): house_event("net", f"بدّلت الخطين: {nm} بقى الشغال (من التليفون)")
-            diag(f"wan swap: line {to} active, vpn {'up' if kv.get('vpn') == '1' else 'NOT up'}")
+            diag(f"wan swap: line {to} active, vpn {'up' if kv.get('vpn') == '1' else 'NOT up'} ({res[:300]})")
         else:
-            why = {"noinet": f"النت مارجعش على {nm} في دقيقة ونص، فرجّعت الراوتر زي ما كان",
+            why = {"noinet": (f"النت ماجاش على {nm} في الوقت، فرجّعت الراوتر زي ما كان" if kv.get("back") == "1" else f"النت ماجاش على {nm}، والخط القديم لسه بيرجع") + ("" if kv.get("vpn") == "1" else "، والـ VPN لسه مارجعش"),
                    "single": "الراوتر مش شايف غير خط واحد", "unit": "خط مش معروف", "busy": "فيه تبديل لسه شغال على الراوتر",
                    "noswitch": f"الراوتر مارضيش يقلب على {nm}، وفضل على الخط الشغال من غير ما يقطع"}.get(kv.get("why", ""), "")
             if not why and kv.get("why", "").startswith("mode"): why = "الراوتر على وضع توزيع الحمل على الخطين، مش خط شغال وخط احتياطي"
-            if not res: why = "الراوتر ماقالش التبديل خلص في خمس دقايق"
+            if not res: why = "الراوتر ماقالش التبديل خلص في ربع ساعة"
             WAN_SWAP.update(state="failed", why=why or "التبديل ماخلصش", roles=roles)
             house_event("net", f"حاولت أبدّل الخطين لـ {nm} ومانفعش: {why or res}")
             diag(f"wan swap to line {to} failed: {res or 'no answer'} (back {kv.get('back', '?')}, vpn {kv.get('vpn', '?')})")
+        if kv.get("vpn") == "1": problem_ok("wan_swap_vpn", "الـ VPN رجع بعد تبديل الخطين", "السكريبت بيستنى الـ VPN ويعمله ريستارت مرتين لو مارجعش")
+        if kv.get("vpn") == "0":   # the VPN is never left down: tried twice on the router; now it is his to see in «المشاكل»
+            problem("wan_swap_vpn", "الـ VPN مارجعش بعد تبديل الخطين", res[:300])
     except subprocess.TimeoutExpired:   # (its text holds the whole script: never in diag)
         WAN_SWAP.update(state="failed", why="الراوتر ماردّش في الوقت"); diag(f"wan swap to line {to}: the router didn't answer in time")
     except Exception as e:
@@ -10200,7 +10226,7 @@ def wan_swap_op(req):
         try: res = subprocess.run(["ssh", "router", "cat /tmp/ccwanswap.res 2>/dev/null"], capture_output=True, text=True, timeout=20).stdout.strip()   # the NAS restarted meanwhile
         except Exception: res = ""
         return {"state": "doing" if res.startswith("doing") else "none", "roles": {x["unit"]: x["role"] for x in _lines_view()}}
-    if WAN_SWAP.get("state") == "doing" and time.time() - WAN_SWAP.get("at", 0) < 400: return dict(WAN_SWAP)
+    if WAN_SWAP.get("state") == "doing" and time.time() - WAN_SWAP.get("at", 0) < 1000: return dict(WAN_SWAP)
     to = str(req.get("to", ""))
     if to not in ("0", "1"): raise ValueError("خط مش معروف")
     WAN_SWAP.clear(); WAN_SWAP.update(state="doing", to=to, at=time.time())

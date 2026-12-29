@@ -9,7 +9,7 @@ BB = shutil.which("busybox")
 
 FAKE = {
     # nvram get/set/commit over files; service restart_wan_if N makes N primary (and up when $DIR/up.N exists)
-    "nvram": '#!/bin/sh\nD=$FAKEDIR/nv; mkdir -p $D\ncase "$1" in get) cat $D/$2 2>/dev/null ;; set) k=${2%%=*}; echo "${2#*=}" > $D/$k; echo "$2" >> $FAKEDIR/sets ;; commit) echo commit >> $FAKEDIR/sets ;; esac\n',
+    "nvram": '#!/bin/sh\nD=$FAKEDIR/nv; mkdir -p $D\ncase "$1" in get) if [ "$2" = wan1_state_t ] && [ -f $FAKEDIR/slow ]; then c=$(($(cat $FAKEDIR/cnt 2>/dev/null || echo 0) + 1)); echo $c > $FAKEDIR/cnt; [ $c -gt $(cat $FAKEDIR/slow) ] && cat $D/$2 || echo 0; else cat $D/$2 2>/dev/null; fi ;; set) k=${2%%=*}; echo "${2#*=}" > $D/$k; echo "$2" >> $FAKEDIR/sets ;; commit) echo commit >> $FAKEDIR/sets ;; esac\n',
     "service": '#!/bin/sh\necho "$1" >> $FAKEDIR/svc\nD=$FAKEDIR/nv\ncase "$1" in restart_wan_if*) u=${1##* }; echo $u > $D/wan_primary; for x in 0 1; do echo 0 > $D/wan${x}_state_t; done; [ -f $FAKEDIR/up.$u ] && echo 2 > $D/wan${u}_state_t ;;\n restart_vpnclient*) n=${1#restart_vpnclient}; echo 2 > $D/vpn_client${n}_state ;; esac\n',
     # ping -I <if>: a tunnel answers while its client is up; a line's interface while that line has internet
     "ping": '#!/bin/sh\ni=""; while [ $# -gt 0 ]; do [ "$1" = -I ] && i=$2; shift; done\ncase "$i" in tun1*) [ "$(cat $FAKEDIR/nv/vpn_client${i#tun1}_state)" = 2 ] ;; vlan2) [ -f $FAKEDIR/up.0 ] && [ "$(cat $FAKEDIR/nv/wan0_state_t)" = 2 ] ;; vlan3) [ -f $FAKEDIR/up.1 ] && [ "$(cat $FAKEDIR/nv/wan1_state_t)" = 2 ] ;; *) exit 1 ;; esac\n',
@@ -18,19 +18,20 @@ FAKE = {
 
 @unittest.skipUnless(BB, "busybox")
 class WanSwap(unittest.TestCase):
-    def run_sh(self, to, up, vpn="2", mode="fb", vpn_after_swap=None, stuck=False):
+    def run_sh(self, to, up, vpn="2", mode="fb", vpn_after_swap=None, stuck=False, slow=None, ws="0"):
         d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d)
         b = os.path.join(d, "bin"); os.makedirs(b)
         for n, t in FAKE.items():
             open(os.path.join(b, n), "w").write(t); os.chmod(os.path.join(b, n), 0o755)
-        for n in ("cat", "mkdir", "mv", "wc", "echo", "rmdir", "rm", "find"):
+        for n in ("cat", "mkdir", "mv", "wc", "echo", "rmdir", "rm", "find", "date"):
             os.symlink(BB, os.path.join(b, n))
         nv = os.path.join(d, "nv"); os.makedirs(nv)
-        for k, v in {"wans_mode": mode, "wan_primary": "0", "wan0_state_t": "2", "wan1_state_t": "0", "wans_dualwan": "wan lan",
+        for k, v in {"wans_mode": mode, "wan_primary": "0", "wan0_state_t": "2", "wan1_state_t": ws, "wans_dualwan": "wan lan",
                      "vpn_clientx_eas": "1,", "vpn_client1_state": vpn, "wan_unit": "0",
                      "wan0_ifname": "vlan2", "wan1_ifname": "vlan3"}.items():
             open(os.path.join(nv, k), "w").write(v + "\n")
         for u in up: open(os.path.join(d, "up." + u), "w").close()
+        if slow: open(os.path.join(d, "slow"), "w").write(str(slow))   # the 225 line, a cold standby: no internet for its first pings
         if stuck:   # a router whose restart_wan_if doesn't move the primary (Fable's doubt): nothing may be cut
             open(os.path.join(b, "service"), "w").write('#!/bin/sh\necho "$1" >> $FAKEDIR/svc\n')
         if vpn_after_swap is not None:   # the VPN drops when the line changes
@@ -43,7 +44,7 @@ class WanSwap(unittest.TestCase):
 
     def test_swaps_the_routers_own_way_and_keeps_his_choice(self):
         res, mode, prim, svc = self.run_sh("1", up=["0", "1"])
-        self.assertEqual(res, "done primary=1 vpn=1")
+        self.assertTrue(res.startswith("done primary=1 vpn=1 took="), res)
         self.assertEqual((mode, prim), ("fo", "1"))   # failover without failback: the line he chose stays
         self.assertIn("restart_wan_if 1", svc)
 
@@ -55,13 +56,37 @@ class WanSwap(unittest.TestCase):
 
     def test_a_dead_new_line_never_cuts_the_old_one_when_the_router_stayed_on_it(self):
         res, mode, prim, svc = self.run_sh("1", up=["0"], stuck=True)
-        self.assertEqual(res, "failed why=noswitch back=1 vpn=1")
+        self.assertTrue(res.startswith("failed why=noswitch back=1 vpn=1 it="), res)
         self.assertEqual((mode, prim, svc.split()), ("fb", "0", ["restart_wan_if", "1"]))   # the old line was never restarted
 
     def test_the_vpn_comes_back(self):
         res, *_, svc = self.run_sh("1", up=["0", "1"], vpn_after_swap="0")
-        self.assertEqual(res, "done primary=1 vpn=1")
+        self.assertTrue(res.startswith("done primary=1 vpn=1"), res)
         self.assertIn("restart_vpnclient1", svc)
+
+    def test_a_cold_line_gets_three_minutes(self):   # Dec 29: his first swap went back at 90 s while the 225 line was still coming up
+        res, mode, prim, svc = self.run_sh("1", up=["0", "1"], slow=40)   # connected only after ~24 turns: past the old 18
+        self.assertTrue(res.startswith("done primary=1 vpn=1"), res)
+        self.assertEqual((mode, prim), ("fo", "1"))
+
+    def test_a_line_that_never_comes_says_its_timeline(self):
+        res, *_ = self.run_sh("1", up=["0"])
+        self.assertRegex(res, r"tl=(\d+s:p1s0,)+$")   # primary moved, the line never connected
+
+    def test_the_vpn_comes_back_after_a_rollback_too(self):   # Dec 29: «back=1 vpn=0» after his first swap
+        res, mode, prim, svc = self.run_sh("1", up=["0"], vpn_after_swap="0")
+        self.assertTrue(res.startswith("failed why=noinet back=1 vpn=1"), res)
+        self.assertIn("restart_vpnclient1", svc)
+
+    def test_90_s_for_a_line_that_was_up_3_min_for_a_cold_one(self):   # (read before the restart: Fable)
+        res, *_ = self.run_sh("1", up=["0"], ws="2")
+        self.assertIn(" it=18 ", res)
+        res, *_ = self.run_sh("1", up=["0"])
+        self.assertIn(" it=36 ", res)
+
+    def test_the_vpn_is_tried_again_a_minute_later(self):
+        res, *_, svc = self.run_sh("1", up=["0", "1"], vpn_after_swap="0")
+        self.assertEqual(svc.count("restart_vpnclient1"), 1)   # it came back at the first restart: not again
 
     def test_one_swap_at_a_time(self):
         d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d)

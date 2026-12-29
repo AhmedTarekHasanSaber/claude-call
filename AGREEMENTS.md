@@ -422,6 +422,14 @@ Rules for whoever changes this project (a person or Claude):
   minute it is restarted (the VPN is never dropped). Logbook «بدّلت الخطين: … بقى الشغال». Only his hold swaps: nothing flips by
   itself. After a router reboot line 0 (the 140) is the active one again, with fo kept. Fable read it (14 points, all done). Tests
   `web/tests/lnswap_ui.js`, `home-agent/tests/test_wanswap.py` (busybox, fake router).
+  HIS FIRST SWAP (Dec 29 15:34, to the 225 line) WENT BACK («جربت … وما اشتغلتش»): the 225 line is a COLD standby (`wans_standby=0`,
+  not connected until needed: state 0), it connected only after the 90 s, and the VPN wasn't checked on the way back (`vpn=0`).
+  Fixed (Fable read it, 7 points done): a line that was down gets 3 minutes BY THE CLOCK (one that was up keeps 90 s; its state is
+  read before anything restarts); the VPN is checked on EVERY way out (done, back, noswitch) and restarted, then once more a minute
+  later (`vfix2`); still down = «الـ VPN مارجعش بعد تبديل الخطين» in «المشاكل» (`wan_swap_vpn`); the answer carries a timeline
+  (`tl=`: seconds, primary, the line's state) so a failure says why; the way back commits the old settings; the lock is stale only
+  after 20 min; the NAS waits 16 min, the phone 17. Probe `r29-swapwhy` (read-only, addresses cut) reads what the router did. Tests
+  `test_a_cold_line_gets_three_minutes`, `test_the_vpn_comes_back_after_a_rollback_too`.
 
 ## The app
 - **He arranges the app his way, and it stays** (Dec 15 «لما ادوس عالايكونات دي hold تتهز زي iphone و اعرف اعدل اماكنهم

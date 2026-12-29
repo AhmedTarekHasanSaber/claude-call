@@ -1220,7 +1220,7 @@ I18N.add({
 "بيبدأ": "Starting",
 "بيبدأ بعد {} ث": "Starts after {} s",
 "بيبدأ…": "Starting…",
-"بيبدّل الخطين… الراوتر بياخد دقيقة": "Swapping the lines… the router takes a minute",
+"بيبدّل الخطين… الراوتر بياخد من دقيقة لكام دقيقة": "Swapping the lines… the router takes a minute or a few",
 "بيبدّل…": "Swapping…",
 "بيبعت للسيرفر…": "Sending to server…",
 "بيتبعت للتلفزيون…": "Sending to the TV…",

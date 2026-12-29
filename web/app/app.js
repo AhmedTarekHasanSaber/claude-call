@@ -1963,10 +1963,10 @@
       if (!doing && !ro) e.className = "lnrole"; });
     const rolesOf = (ls) => Object.fromEntries((ls || []).map((x) => [String(x.unit), x.role]));
     async function run(to) {
-      const old = rolesOf(lines()); doing = Date.now(); paint(old); toast(tr("بيبدّل الخطين… الراوتر بياخد دقيقة"));
+      const old = rolesOf(lines()); doing = Date.now(); paint(old); toast(tr("بيبدّل الخطين… الراوتر بياخد من دقيقة لكام دقيقة"));
       try {
         let b = await nasDevices({ op: "wan_swap", to }), sw = b.swap || {};
-        for (let i = 0; i < 60 && sw.state === "doing"; i++) {
+        for (let i = 0; i < 170 && sw.state === "doing"; i++) {   // (a cold line gets 3 min, the way back and the VPN twice: up to ~16 min, Dec 29)
           await new Promise((r) => setTimeout(r, 6000));
           try { b = await nasDevices({ op: "wan_swap", look: 1 }); sw = b.swap || {}; } catch (e) {}   // the house can be slow while the line changes
         }
@@ -2003,7 +2003,7 @@
     document.addEventListener("pointerup", up, true); document.addEventListener("pointercancel", up, true);
     document.addEventListener("click", (ev) => { if (Date.now() - eat < 300) { ev.preventDefault(); ev.stopPropagation(); } }, true);   // the tap that ends the hold opens nothing
     document.addEventListener("contextmenu", (ev) => { if (ev.target.closest && ev.target.closest('[data-hold="line"]')) ev.preventDefault(); }, true);
-    return { busy: () => !!doing && Date.now() - doing < 300000, ask };
+    return { busy: () => !!doing && Date.now() - doing < 1020000, ask };
   })();
   // Dec 29 (he asked: one line active, the other stand by, a hold swaps them): the role from the router's own state
   const lineRole = (x) => LineSwap.busy() ? ` · <em class="lnrole doing">${esc(tr("بيبدّل…"))}</em>` : !x.on && x.role !== "standby" ? " · واقف"
