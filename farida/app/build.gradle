@@ -14,7 +14,7 @@ android {
     compileSdk 34
     defaultConfig {
         applicationId car ? 'com.claudecall.faridacar' : 'com.claudecall.farida'
-        manifestPlaceholders = [appLabel: car ? 'فريدة كار' : 'فريدة']
+        manifestPlaceholders = [appLabel: 'فريدة']   // (one name on every app, the car's too: he said Dec 29 «والاسم فريدة»)
         minSdk 24
         targetSdk 28   // never higher while her tablet is Android 10 (build 80): Android 10 lets an app switch the Wi-Fi on only when it is made for 9 or older, its owner app too (tried: «setWifiEnabled not allowed» at 34)
         versionCode vc

@@ -3675,7 +3675,12 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     way's own, times the hour's crowd and what his real trips took (`farida_trips.json`, two numbers). It is not live traffic and never says so. A far place (Alexandria, the coast) has its way too: a wide band along the line, and far from both ends only the big roads; past 80 km the card shows the
     place alone and the words tell the road's km and time.
     THE CARD IS NEVER SILENT FOR SOMEBODY NEW (Dec 29, his try of one he had just added showed with no sound): everybody's lines are made ahead in her voice, whether their phone has spoken yet
-    or not, and a line that is missing is made while the map is drawn (12 s at most); a card that still goes silent says so in the diag. Tests: `test_farida_route.py`, `arrive_ui.js`.
+    or not, and a line that is missing is made while the map is drawn (12 s at most); a card that still goes silent says so in the diag.
+  · FARIDA TALKS ON THE YOUNG ONES' OWN PHONES (Dec 29, his words to their thread: «هيبقى خاص بيها هي … تتكلم معاها بشخصية حد كبير، ونفس الشخصية اللي على التابلت … الداتا دي كلها بتصب في مكان واحد …
+    مش هيبقى عليه العاب او نجوم»; his yes on the phone the same evening): `farida/pal/` (one part for every such app; its README says what a shell adds) and `home-agent/farida_pal.py`. Each phone reads and
+    writes the memory of its own one alone; no camera, no order to the house, no news, no internet info; the mic by a tap; she never hides that what they talk about is kept in the family's memory.
+    Test: `farida/pal/tests/pal_ui.js`, `test_farida_pal.py`.
+  · THE CAR'S APP IS CALLED «فريدة» TOO, AND ITS POWER BUTTON KEEPS ITS TWO TAPS (Dec 29, his answer in the car's thread: «دوستين يفضلوا، والاسم فريدة»). «فريدة كار» stays only as the project's word. Tests: `test_farida_route.py`, `arrive_ui.js`.
   · THE GENIE GAME (Dec 29, build 154; he said «انسخ نفس طريقه الموقع ده … بس بطريقه فريده بحيث تلعب مع اللي فالبيت و تخمن الشخصيات … و خلي الشاشه تتحول زي جني طالع من مصباح سحري علي شكل فريده … و طلعلهم
     صور الشخصيات فالاخر»): `game-genie.js` (the guessing), `game-genie-w.js` (our own book: 344 characters, 149 questions), `genie-view.js` (the lamp, the genie with her REAL eyes, the card, the picture). Our own words and
     drawings, nothing of the site's. Never a prophet or a companion. What the house teaches her stays at home (`farida_genie.py`, mode 600, counts only in logs); a name of the family is never looked for outside. Pictures: Wikipedia,

@@ -57,7 +57,7 @@
     st.textContent = BOTH + (car ? CAR : TAB);
     D.head.appendChild(st);
     var b = D.createElement("div"); b.id = "carctl"; if (!car) { b.className = "tab"; b.setAttribute("data-nodbl", "1"); }
-    b.innerHTML = '<button class="pwr" aria-label="' + (car ? "اقفلي فريدة كار" : "اقفلي فريدة") + '">' + svg("power") + '</button><button class="mic"></button><button class="snd"></button><span class="tip"></span>';
+    b.innerHTML = '<button class="pwr" aria-label="' + "اقفلي فريدة" + '">' + svg("power") + '</button><button class="mic"></button><button class="snd"></button><span class="tip"></span>';
     b.addEventListener("pointerdown", function (e) { e.stopPropagation(); }, true);   // her buttons are no touch on her face
     var by = car ? "his car button" : "his button";
     b.querySelector(".snd").onclick = function (e) { e.stopPropagation(); C.setSilent(!C.silent(), by); };

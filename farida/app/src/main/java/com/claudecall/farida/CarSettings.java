@@ -22,7 +22,7 @@ public class CarSettings extends Activity {
         super.onCreate(b);
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL); l.setPadding(48, 32, 48, 32); l.setBackgroundColor(Color.rgb(16, 18, 24));
-        TextView t = new TextView(this); t.setText("إعدادات فريدة كار"); t.setTextSize(26); t.setTextColor(Color.WHITE); t.setGravity(Gravity.END);
+        TextView t = new TextView(this); t.setText("إعدادات فريدة"); t.setTextSize(26); t.setTextColor(Color.WHITE); t.setGravity(Gravity.END);
         l.addView(t);
         l.addView(sw("USB debugging مع كل تشغيل", CarDebug.usb(this), (v, on) -> CarDebug.choose(this, on, CarDebug.wifi(this))));
         l.addView(sw("Wireless debugging مع كل تشغيل", CarDebug.wifi(this), (v, on) -> CarDebug.choose(this, CarDebug.usb(this), on)));

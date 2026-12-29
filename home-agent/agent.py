@@ -16,6 +16,7 @@ import farida_name   # Dec 22: her own model for «فريدة», trained on his 
 import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
 import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
 import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
+import farida_pal   # Dec 29: Farida on a young one's own phone
 import farida_places   # Dec 28: his places by name: what is said when he arrives and leaves, his phone's list
 import farida_map   # Dec 26: the house's own map of Egypt and his pin, for «بابا وصل البيت» (farida-tablet)
 import farida_car   # Dec 26: her app in his car, a second device with a key and a role of its own (asked for by farida-car)
@@ -1062,6 +1063,7 @@ def serve_clips(outside=False):
                 if p.startswith("/boardtv/"): st, b, ct = farida_board_tv.serve(p); return self._send(st, b, ct)   # Dec 27: a new star on the TV (its key, 5 min)
                 if p in ("/board/up.json", "/board/up.apk"):   # Dec 29 (his rule 1): her app's new build from the house, never the internet on the home Wi-Fi
                     st, b, ct = _board_app_serve(p); return self._send(st, b, ct)
+                if p == "/pal/me.json": return self._send(*_pal(p, self.client_address[0], self.headers.get("X-Board-Key", "")))   # Dec 29: Farida on a young one's own phone (farida_pal.py)
                 if p == "/board/v.json":   # Dec 25: the stars board for another phone's app (his wife's), its own key, never the house's secret (farida_board.py)
                     return self._send(*_board_get(self.client_address[0], self.headers.get("X-Board-Key", ""), self.headers.get("X-Board-V", "") + "|" + self.headers.get("X-Board-P", "")))
                 if p.startswith("/dist/") and not outside:   # Dec 29 rule 1: the apps take their updates from the house at home
@@ -1358,6 +1360,14 @@ def serve_clips(outside=False):
                 _tv_hub.start(); _tv_hub.set_view(qs.get("v", "grid"), qs.get("cam", ""))
                 return self._send(200, {"ok": True})
             if not outside and self.path.startswith("/farida/"): return self._farida_post(self.path.split("?")[0])
+            if not outside and self.path.split("?")[0] in farida_pal.MAX:
+                p = self.path.split("?")[0]
+                try: n = int(self.headers.get("Content-Length") or 0)
+                except ValueError: n = -1
+                if n < 0 or n > farida_pal.MAX[p]: return self._send(413, {"error": "too big"})
+                try: obj = json.loads(self.rfile.read(n) or b"{}")
+                except (ValueError, RecursionError): return self._send(400, {"error": "not json"})
+                return self._send(*_pal(p, self.client_address[0], self.headers.get("X-Board-Key", ""), obj))
             if not outside and self.path.split("?")[0] in ("/board/pair", "/board/op", "/board/fix"):   # Dec 25: another phone's stars board (home Wi-Fi / Tailscale; the outside door never)
                 try: n = int(self.headers.get("Content-Length") or 0)
                 except ValueError: n = -1
@@ -11139,6 +11149,16 @@ def _board_app_serve(p):
     if p == "/board/up.json": return 200, {"versionCode": a["v"], "sha256": a["sha"]}, "application/json; charset=utf-8"
     return 200, a["apk"], "application/vnd.android.package-archive"
 
+def _pal(p, ip, key, obj=None):
+    """Farida on a young one's own phone (farida_pal.py): the key of a row in «أماكني», home Wi-Fi / Tailscale; hers alone, whatever is asked"""
+    who = farida_places.more_who(key)
+    if not who: return _board_no(ip, "her talk")
+    more, names = dict(farida_places._more.get(who) or {}), _mind_people_names()
+    if p == "/pal/me.json": return 200, farida_pal.me(more, _farida_conf_out(), names, _farida_mind_view(), farida_board._same)
+    view = _farida_mind_view(); pid = farida_pal.pid_of(more.get("name"), names, farida_board._same, view["kids"])
+    r = farida_pal.talk(obj, pid, farida_talk_in) if p == "/pal/talk" else farida_pal.note(obj, pid, farida_mind_in, (view["people"].get(pid) or {}).get("facts") or [], _mind_same)
+    diag(farida_pal.counts()); return r
+
 def _board_no(ip, what):
     k = (ip, what)
     if time.time() - _board_said.get(k, 0) > 600: _board_said[k] = time.time(); diag(f"board phone: refused {what} to .{str(ip).rsplit('.', 1)[-1]} (not let in)")
@@ -13815,7 +13835,7 @@ def farida_talk_in(obj):
         who = _mind_ids(obj.get("who"), known)
         place = "office" if obj.get("place") == "office" else "home"
         log = _talk_log(obj.get("log"))
-        _mind["talks"].append({"at": now, "who": who, "place": place, "lines": lines, "mins": round(mins, 1), **({"log": log} if log else {})})
+        _mind["talks"].append({"at": now, "who": who, "place": place, "lines": lines, "mins": round(mins, 1), **({"log": log} if log else {}), **({"pal": 1} if obj.get("pal") and len(who) == 1 else {})})
         _mind["talks"] = [x for x in _mind["talks"] if now - x["at"] < 86400][-60:]
         _mind["talk_end"] = now
         s = _mind_store()
@@ -14377,8 +14397,8 @@ def _gem_day_reset(now=None):
     t = (int(now) // 86400) * 86400 + 8 * 3600
     return (t if t > now else t + 86400) + 120
 
-def _mind_apply(res, now=None):
-    """the digest's answer into the mind. → counts"""
+def _mind_apply(res, now=None, only=""):
+    """the digest's answer into the mind. only = a talk on a young one's own phone (Dec 29): it teaches her about that one, never about another, the house or herself. → counts"""
     now = now or time.time()
     s = _mind_store(); names = _mind_people_names(); c = {"facts": 0, "drop": 0, "bond": 0, "ask": 0, "house": 0, "self": 0, "lessons": 0, "people": 0}
     s.setdefault("lessons", [])
@@ -14386,7 +14406,7 @@ def _mind_apply(res, now=None):
     strs = lambda v, n: [_mind_txt(x) for x in (v if isinstance(v, list) else []) if isinstance(x, str) and _mind_txt(x)][:n]
     new = lambda v, n: [t for t in strs(v, n) if not _mind_stale(t)]   # (build 100)
     for e in res.get("people") if isinstance(res.get("people"), list) else []:
-        if not isinstance(e, dict) or e.get("id") not in names: continue
+        if not isinstance(e, dict) or e.get("id") not in names or (only and e["id"] != only): continue
         _age_put(s, e, names)
         p = _mind_person(s, e["id"]); touched = False
         for t in strs(e.get("drop"), 10): n = _mind_drop(p["facts"], t); c["drop"] += n; touched |= bool(n)
@@ -14400,7 +14420,7 @@ def _mind_apply(res, now=None):
             p["ask"] = [a for a in p["ask"] if a.get("until", 0) > now and not _mind_same(a.get("t"), t)]
             p["ask"].append({"t": t, "until": int(now + 3 * 86400)}); p["ask"] = p["ask"][-MIND_ASK_N:]; c["ask"] += 1; touched = True
         c["people"] += touched
-    for k, cap, lim in (("house", MIND_HOUSE_N, 5), ("self", MIND_SELF_N, 3), ("lessons", MIND_LESSONS_N, 4)):
+    for k, cap, lim in (("house", MIND_HOUSE_N, 5), ("self", MIND_SELF_N, 3), ("lessons", MIND_LESSONS_N, 4)) if not only else ():
         e = res.get(k) if isinstance(res.get(k), dict) else {}
         for t in strs(e.get("drop"), 10): c["drop"] += _mind_drop(s[k], t)
         for t in new(e.get("add"), lim):
@@ -14414,6 +14434,9 @@ def mind_digest(force=False):
     with _mind["lock"]:
         talks, heard = list(_mind["talks"]), list(_mind["heard"])
         if not talks and not heard: return "nothing waiting"
+        only = next((x["who"][0] for x in talks if x.get("pal")), "") if not any(not x.get("pal") for x in talks) else ""   # the phones' talks: one young one at a time, never mixed with the house's
+        talks = [x for x in talks if (x.get("pal") and x["who"] == [only] if only else not x.get("pal"))]
+        if only: heard = []
         day = time.strftime("%F")
         if _mind["day"] != day: _mind["day"], _mind["n_day"] = day, 0
         if not force and _mind["n_day"] >= MIND_DAY_MAX: return "today's digests are used"
@@ -14430,7 +14453,7 @@ def mind_digest(force=False):
         diag(f"farida mind: digest failed ({msg}); {len(talks)} talks + {len(heard)} heard lines wait")
         return "failed: " + msg
     with _mind["lock"]:
-        c = _mind_apply(res)
+        c = _mind_apply(res, only=only)
         took_t, took_h = {id(x) for x in talks}, {id(x) for x in heard}
         _mind_past_add(talks)
         _mind["talks"] = [x for x in _mind["talks"] if id(x) not in took_t]
@@ -14546,12 +14569,13 @@ def farida_tickets_op(req):
 
 def farida_review_now():
     with _mind["lock"]: l, mask = [dict(x) for x in _mind["past"]] + [dict(x) for x in _mind["talks"]], _mind_masker()
+    l = [x for x in l if not x.get("pal")]   # (a young one's talk on her own phone is no complaint of his, and the tablet's faults aren't there)
     r = farida_review.hour(l, mask, _gem_json, _write600)
     if r: diag("farida review: " + r)
     return r
 def farida_review_tick():
     """once an hour, only when there was a talk"""
-    with _mind["lock"]: l = [{"at": x.get("at", 0)} for x in _mind["past"] + _mind["talks"]]
+    with _mind["lock"]: l = [{"at": x.get("at", 0)} for x in _mind["past"] + _mind["talks"] if not x.get("pal")]
     if farida_review.due(l): threading.Thread(target=farida_review_now, daemon=True).start()
 
 # his phone says when he is in a call with فريدة there (devices op farida_call, every 20 s while it lasts): her name is said to the phone then, not to the tablet
