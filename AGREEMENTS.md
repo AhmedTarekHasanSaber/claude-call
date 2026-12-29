@@ -40,6 +40,7 @@ Rules for whoever changes this project (a person or Claude):
 - «فريدة» on the tablet
 - فريدة's stars board
 - فريدة on Layan's phone
+- فريدة on Koky's phone
 - فريدة in the car
 - Breakthroughs
 - Saving tokens
@@ -3857,6 +3858,22 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   for the TV and the tablet (`{pic:{k, jpg}}`, through the home door / Tailscale only, never ntfy; 360×360 JPEG): what the house
   lacks (`farida_pl_pics`) goes one by one when «أماكني» opens, a change or removal at once («ظهرت على الشاشات» only on the house's
   result), a failed one waits in `cc_pplpic_dirty`; an older house gets nothing.
+
+## فريدة on Koky's phone (he asked Dec 29, thread «Farida Koky»)
+He said (to the main chat): «… وستريك جديدة تانية منفصلة اسمها فريدة كوكي … جهز لي الاي بي كي فايل اللي هيروح لموبايلاتهم», and «خليه بيفولو نفس
+الانستراكشن اللي بتستعملها في بقيه الابلكيشن كلها … نفس شكل الايكون، نفس الاسم فريده، نفس البوشنج ابديتس … التيلي سكيل يبقى امبيدد».
+- Its own app `koky-phone/` (com.claudecall.koky, built from Heba's `board-phone` as the template, never changing it): the glossy Farida icon (the master
+  ic_launcher), the label «فريدة», the same signing key; dist/koky.apk + dist/koky-version.json (a HIGHER versionCode + sha256). It UPDATES ITSELF like
+  Heba's: `UpJob` hourly with the app closed + when she leaves it, USER_ACTION_NOT_REQUIRED, never over her screen; a tap on its build number looks now.
+  Build 1 was the one file sent in the chat (he asked for it); never again an APK in the chat.
+- Its own Tailscale (`tsn.aar` referenced, `TsService` in ":ts", node «farida-koky», control port 47249; Heba 47239, «Farida Layan» 47259); the house
+  first on the home Wi-Fi; its login is a QR he scans from his own phone.
+- Let in by the code of HER row in his «أماكني» page (`farida_places.more_pair`, only=place); the app sends `kid: 1`, so a stars-board code never lets
+  it in (`_board_post` refuses). The page reaches only `/board/pair` and the GET of `/board/v.json` (MainActivity's bridge refuses the rest).
+- What she sees: her own stars of the week, READ ONLY (no star, X, name or clear on a child's phone): `/board/v.json` with a «أماكني» key answers the board
+  only when its name is hers (`farida_board._same`, the house's own match: its first word, ة/ه, أ/ا, ى/ي alike), else `{mine: false}` and nothing of it shows. Her place after ONE yes for the place and his
+  map together, in words, made with her father (as the house's young ones, `only`); on / off is his. Her name on the board and in «أماكني» and her reasons are never in git, a test or a log.
+- Tests: `koky-phone/tests/page_ui.js`, `home-agent/tests/test_farida_kid.py`.
 
 ## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)
 He said (by voice): «عايزك تعملي لي board على التابلت بتاع فريدة … لوحة كمان، تبقى بعد اللوحتين اللي موجودين بتوع الطقس والساعة … لما بتعمل حاجة صح

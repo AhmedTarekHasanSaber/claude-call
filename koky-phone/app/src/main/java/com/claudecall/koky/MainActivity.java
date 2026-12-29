@@ -1,0 +1,142 @@
+package com.claudecall.koky;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.Manifest;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import org.json.JSONObject;
+
+/** «فريدة» on Koky's phone (Dec 29, thread «Farida Koky», built like Heba's app): let in with the code of HER row in his «أماكني» page;
+ *  her own stars of the week (read only, never a change), her place after one yes, its own Tailscale, its own updates. The key never reaches the page. */
+public class MainActivity extends Activity {
+    private WebView web;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().setStatusBarColor(Color.parseColor("#141517"));
+        getWindow().setNavigationBarColor(Color.parseColor("#141517"));
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#141517"));
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setTextZoom(100);
+        web.setWebViewClient(new WebViewClient());
+        web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(new Bridge(), "Nas");
+        web.loadUrl("file:///android_asset/index.html");
+        setContentView(web);
+        Ts.start(this);   // build 6: its own Tailscale, the way home from outside
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (web != null) web.evaluateJavascript("window.onResume&&onResume()", null);
+        Updater.onOpen(getApplicationContext());
+        final Context ac = getApplicationContext();
+        new Thread(() -> { Place.ask(ac, false); ui.post(() -> { Place.sync(MainActivity.this, true); if (web != null) web.evaluateJavascript("window.onPlace&&onPlace()", null); }); }).start();   // (opened: the house's on asked; a permission taken back stops it)
+        if (web != null) web.evaluateJavascript("window.onPlace&&onPlace()", null);
+    }
+
+    @Override protected void onStart() { super.onStart(); Updater.shown = true; UpJob.plan(this); }
+
+    /** she left the board: the moment a newer build may go in without closing it under her finger */
+    @Override protected void onStop() { super.onStop(); Updater.shown = false; Updater.onLeave(getApplicationContext()); }
+
+    @Override public void onBackPressed() {
+        if (web != null) web.evaluateJavascript("window.onBack?onBack():false", (r) -> { if (!"true".equals(r)) MainActivity.super.onBackPressed(); });
+        else super.onBackPressed();
+    }
+
+    final class Bridge {
+        /** the page's request: method, a /board/ path, a JSON body; the answer comes to window.__nas(id, code, text) */
+        @JavascriptInterface public void req(final String id, final String method, final String path, final String body) {
+            new Thread(() -> {
+                Nas.Res r;
+                if (!"/board/pair".equals(path) && !("/board/v.json".equals(path) && "GET".equals(method))) { r = new Nas.Res(); r.code = 400; }   // (a child's phone: let in, and her stars read; never a board op)
+                else {
+                    String bd = body == null ? "" : body;
+                    if ("/board/pair".equals(path)) {   // its own key goes in here, never through the page
+                        try { JSONObject o = new JSONObject(bd.isEmpty() ? "{}" : bd); o.put("key", Nas.key(MainActivity.this)); o.put("kid", 1); bd = o.toString(); } catch (Exception e) { bd = "{}"; }
+                    }
+                    r = Nas.call(MainActivity.this, method, path, bd);
+                }
+                final String js = "window.__nas&&__nas(" + JSONObject.quote(id) + "," + r.code + "," + JSONObject.quote(r.text) + "," + JSONObject.quote(r.via) + ")";
+                ui.post(() -> { if (web != null) web.evaluateJavascript(js, null); });
+            }).start();
+        }
+        @JavascriptInterface public int version() { try { return (int) (Build.VERSION.SDK_INT >= 28 ? getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode() : getPackageManager().getPackageInfo(getPackageName(), 0).versionCode); } catch (Exception e) { return 0; } }
+        /** her places: "ask" (she hasn't said yes), "perm" (yes, but Android's permission not given), "paused" (the house has it off),
+         *  "fg" (on, only till the phone restarts or the app updates: no «all the time»), "on" */
+        @JavascriptInterface public String place() {
+            String w = Place.word(MainActivity.this); int i = w.indexOf(' ');
+            return i < 0 ? w : w.substring(0, i);
+        }
+        /** her own yes on the consent screen (the only way it is ever set); then Android's permission, from her hand */
+        @JavascriptInterface public void agree() { ui.post(() -> placeTo(true)); }
+        /** a tap on the build number (he asked Dec 29): look now, and the newer build is installed at once (her own tap) */
+        @JavascriptInterface public void upNow() {
+            final Context c = MainActivity.this;
+            Updater.check(c, () -> ui.post(() -> { if (web != null) web.evaluateJavascript("window.onUp&&onUp(" + org.json.JSONObject.quote(Updater.res) + ")", null); }), true, true);
+        }
+        /** her map question (Dec 29): "ask" while her places run and she hasn't answered it; else "yes" / "no" / "" */
+        @JavascriptInterface public String map() {
+            Context c = MainActivity.this; String m = Place.map(c);
+            return m.isEmpty() && Place.wanted(c) && Place.allowed(c) ? "ask" : m;
+        }
+        /** her own tap on that question, nothing else sets it */
+        @JavascriptInterface public void mapSet(boolean yes) { Place.mapTo(MainActivity.this, yes); }
+        /** its own Tailscale for the page: {state, url?, err?} (refreshed off the page's thread) */
+        @JavascriptInterface public String ts() { new Thread(Ts::state).start(); return Ts.last; }
+        /** the login page of its node, in the phone's browser: HE signs in with his Tailscale account, once */
+        @JavascriptInterface public void tsLogin() {
+            new Thread(() -> { String u = Ts.loginUrl(); if (u.startsWith("https://")) ui.post(() -> { try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u))); } catch (Throwable ignored) { } }); }).start();
+        }
+        @JavascriptInterface public boolean paired() { return prefs().getBoolean("paired", false); }
+        @JavascriptInterface public void setPaired(boolean on) { prefs().edit().putBoolean("paired", on).apply(); }
+    }
+
+    private static final int ASK_LOC = 41, ASK_BG = 42;
+
+    void placeTo(boolean on) {
+        Nas.prefs(this).edit().putBoolean("placeOk", on).apply();
+        if (on && !Place.allowed(this)) {
+            String[] ask = Build.VERSION.SDK_INT >= 33
+                ? new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS }
+                : new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION };
+            requestPermissions(ask, ASK_LOC); return;
+        }
+        if (on && !Place.always(this)) { requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, ASK_BG); }
+        placeDone();
+    }
+
+    void placeDone() {
+        Place.sync(this, true);
+        if (web != null) web.evaluateJavascript("window.onPlace&&onPlace()", null);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        super.onRequestPermissionsResult(code, p, r);
+        if (code == ASK_LOC && Place.agreed(this) && Place.allowed(this) && !Place.always(this)) {   // then «all the time», so it lives past a restart
+            requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, ASK_BG); placeDone(); return;
+        }
+        placeDone();
+    }
+
+    SharedPreferences prefs() { return getSharedPreferences("board", MODE_PRIVATE); }
+}

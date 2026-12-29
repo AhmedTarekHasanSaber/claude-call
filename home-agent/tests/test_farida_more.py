@@ -24,7 +24,7 @@ class More(unittest.TestCase):
         with mock.patch.object(A, "_via_of", return_value="lan"):
             self.assertEqual(post("/board/pair", {"code": "000000" if code != "000000" else "111111", "key": KEY})[0], 403); self.assertEqual(post("/board/pair", {"code": code, "key": KEY}), (200, {"ok": True, "only": "place"})); self.assertEqual(post("/board/pair", {"code": code, "key": "cd" * 20})[0], 403)   # (once)
             for x in ({"op": "farida_board"}, {"op": "farida_board_add", "k": "star"}): self.assertEqual(post("/board/op", x)[0], 403)
-            self.assertEqual(A._board_get("10.0.0.9", KEY)[0], 403); self.assertEqual(post("/board/fix", {"ask": 1}, "cd" * 20)[0], 403)
+            self.assertEqual(A._board_get("10.0.0.9", "cd" * 20)[0], 403); self.assertEqual(mock.patch.object(B, "get", lambda: {"name": "ليلى", "items": [1]})(lambda: A._board_get("10.0.0.9", KEY))(), (200, {"mine": False})); self.assertEqual(post("/board/fix", {"ask": 1}, "cd" * 20)[0], 403)   # (Dec 29: her own stars only, test_farida_kid)
         with mock.patch.object(A, "_via_of", return_value="ts"), mock.patch.object(A, "_farida_place_news") as news:
             fix = {"la": 10.0, "lo": 20.0, "acc": 20, "age": 0, "map": True}; self.assertEqual(post("/board/fix", fix), (200, {"ok": True, "on": True})); self.assertEqual(P._st[k]["at"], "home"); self.assertIn(k, P._seen); self.assertEqual(P._st["her"]["t"], 0.0)
             w = [x for x in P.where()["people"] if x["who"] == k][0]; self.assertEqual((w["name"], w["g"], w["home"]), ("سلمى", 1, True)); self.assertEqual(P.more()[0]["ago"], 0); self.assertTrue(P.more()[0]["linked"])

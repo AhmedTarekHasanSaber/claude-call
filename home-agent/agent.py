@@ -11050,7 +11050,12 @@ def _via_of(ip):   # how a client reached the LAN server: "ts" for Tailscale (10
 _board_said = {}
 def _board_get(ip, key, build=""):
     """GET /board/v.json: the board for a phone he let in (farida_board.key_ok), on the home Wi-Fi or over Tailscale"""
-    if not farida_board.key_ok(key): return _board_no(ip, "read")
+    if not farida_board.key_ok(key):
+        who = farida_places.more_who(key)   # Dec 29 (Koky's / Layan's own «فريدة» app): a young one of the house reads HER OWN stars, never another's, never a change
+        if not who: return _board_no(ip, "read")
+        farida_board.phone_seen(key, build)
+        b = farida_board.get(); mine = (farida_places._more.get(who) or {}).get("name", "")
+        return 200, (dict(b, mine=True) if b.get("name") and mine and farida_board._same(b.get("name"), mine) else {"mine": False})   # (the house's own name match, as `earn`)
     farida_board.phone_seen(key, build)
     return 200, farida_board.get()
 
@@ -11065,6 +11070,7 @@ def _board_post(p, ip, key, obj, build=""):
     if p == "/board/pair":
         if _via_of(ip) != "lan": return 403, {"error": "من واي فاي البيت بس"}
         if farida_places.more_pair(obj.get("code"), obj.get("key")): diag("farida places: a phone of the house let in, for its place alone"); return 200, {"ok": True, "only": "place"}
+        if obj.get("kid"): _board_no(ip, "pairing"); return 403, {"error": "ده مش كود «أماكني»: طارق يطلع الكود من صفّها في «أماكني»"}   # (a young one's app: never let in to change the board)
         try: farida_board.pair(obj.get("code"), obj.get("key"))
         except ValueError as e: _board_no(ip, "pairing"); return 403, {"error": str(e)}
         diag(f"board phone: a phone let in at .{str(ip).rsplit('.', 1)[-1]}"); return 200, {"ok": True, "farida_board": farida_board.get()}

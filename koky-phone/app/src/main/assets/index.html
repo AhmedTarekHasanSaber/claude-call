@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>فريدة</title>
+<!-- «فريدة» on Koky's phone (Dec 29, thread «Farida Koky», built like Heba's app): let in by the code of HER row in his «أماكني» page (her own key, never
+     the house's secret); her own stars of the week, read only (the house sends them only when the board's name is hers); her place after one yes made with
+     her father; its own Tailscale; its own updates. Nothing of the board is kept on the phone. -->
+<style>
+  :root{--bg:#141517;--card:#1c1d20;--chip:#2c2d30;--fg:#f2f2f2;--dim:#a3a3a8;--star:#ffc940;--x:#ff8a7a;--ok:#5fd38a;--warn:#f0a63c}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,"Noto Sans Arabic",sans-serif}
+  main{max-width:560px;margin:0 auto;padding:22px 16px 40px}
+  h1{font-size:26px;margin:4px 4px 6px}
+  .st{display:block;color:var(--dim);font-size:14px;margin:0 4px 12px;min-height:20px}.st.warn{color:var(--warn)}.st.ok{color:var(--ok)}
+  .card{background:var(--card);border-radius:22px;padding:14px;margin:12px 0}
+  .tot{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  .tot span{display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:18px;background:var(--chip);font:800 26px/1 inherit}
+  .tot svg{width:28px;height:28px}.tot .s{color:var(--star)}.tot .s svg{fill:var(--star)}.tot .x{color:var(--x)}.tot .x svg{fill:var(--x)}
+  .tot small{flex-basis:100%;font-size:15px;padding:2px 4px}.tot small.ok{color:var(--fg)}.tot small.warn{color:var(--warn)}
+  input{width:100%;min-height:54px;padding:0 16px;border-radius:16px;border:1px solid #2c3134;background:#0e1011;color:inherit;font:600 17px/1.2 inherit}
+  input:focus{outline:none;border-color:#4a5055}
+  .add{display:flex;gap:10px;margin:12px 0}
+  .btn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border:0;border-radius:18px;font:800 19px/1 inherit;color:#111}
+  .btn svg{width:26px;height:26px;fill:currentColor}.btn.s{background:var(--star)}.btn.x{background:var(--x)}
+  .btn:active,.chip:active{transform:scale(.96)}.btn:disabled{opacity:.5}
+  .chips{display:flex;flex-wrap:wrap;gap:10px}
+  .chip{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:20px;padding:12px 18px;background:var(--chip);color:inherit;font:600 16px/1.2 inherit}
+  .chip svg{width:18px;height:18px;fill:currentColor}
+  .sec{color:#ef8a5c;font-weight:700;margin:20px 6px 4px}
+  .row{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid #2a2b2e}.row:last-child{border:0}
+  .row .k{width:40px;flex:none;display:grid;place-items:center}.row .k svg{width:32px;height:32px}.row .k.s svg{fill:var(--star)}.row .k.x svg{fill:var(--x)}
+  .row .ri{flex:1;min-width:0}.row b{display:block;font-size:18px;font-weight:600;word-wrap:break-word}.row small{color:var(--dim);font-size:14px}
+  .row.gone{opacity:.35;transition:opacity .32s cubic-bezier(.5,0,.75,0)}
+  .empty{color:var(--dim);padding:8px 4px;display:block}
+  .undo{position:sticky;bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:16px;background:#2a2a2e}
+  .undo[hidden],[hidden]{display:none!important}
+  .pt{display:block;font-size:18px;margin:2px 4px}.pp{color:var(--dim);margin:6px 4px 4px}.pp.ok{color:var(--ok)}.pp.warn{color:var(--warn)}
+  .btn.ok{background:var(--ok)}
+  #tsqr{width:min(62vw,260px);margin:10px auto 2px;background:#fff;border-radius:12px;padding:6px}
+  #tsqr svg{display:block;width:100%;height:auto}
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px;animation:in .42s cubic-bezier(.22,1,.36,1)}
+  .sheet .card{width:100%;max-width:560px;margin:0}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;background:#2f3033;padding:12px 18px;border-radius:16px;transition:all .42s cubic-bezier(.22,1,.36,1);pointer-events:none;max-width:90%}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .pair p{color:var(--dim);margin:6px 4px 14px}
+  .pair input{text-align:center;letter-spacing:10px;font-size:28px;direction:ltr}
+  .pair .btn{width:100%;margin-top:12px;background:var(--star)}
+  .ver{color:#5c5d62;font-size:12px;text-align:center;margin-top:24px}
+  .in{animation:in .42s cubic-bezier(.22,1,.36,1)}@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<main>
+  <section id="pair" class="pair" hidden>
+    <h1>فريدة</h1>
+    <div class="card">
+      <p>اكتبي هنا الكود اللي بابا هيطلّعه من «أماكني» في برنامجه. لازم الموبايل يكون على واي فاي البيت.</p>
+      <input id="code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••">
+      <button class="btn" id="pairgo">اربط</button>
+      <small class="st" id="pairst"></small>
+    </div>
+  </section>
+  <h1 id="home" hidden>فريدة</h1>
+  <section id="board" hidden>
+    <div class="sec">نجومي</div>
+    <small class="st" id="st">بجيبها من البيت…</small>
+    <div class="card"><div class="tot" id="tot"></div></div>
+    <div class="sec">الأسبوع ده</div>
+    <div class="card" id="list"></div>
+  </section>
+  <section id="only" hidden>
+    <div class="card"><b class="pt">المكان</b><p class="pp" id="onlyst"></p></div>
+  </section>
+    <div class="card" id="tscard" hidden>
+      <b class="pt">من بره البيت</b>
+      <p class="pp" id="tsst"></p>
+      <div id="tsqr" hidden></div>
+    </div>
+  <div class="ver" id="ver"></div>
+</main>
+  <div class="sheet" id="onlycard" hidden><div class="card">
+      <b class="pt">المكان</b>
+      <p class="pp">الموبايل ده هيبعت مكانه للبيت: البيت يعلن لما توصلي أو تمشي من أماكن البيت، وبابا يشوف آخر مكان على خريطته في برنامجه. بيتحفظ آخر مكان بس، في البيت، ويومين بالكتير. وطول ما هو شغال فيه إشعار ظاهر، والإذن بيتقفل من إعدادات أندرويد.</p>
+      <div class="add"><button class="btn ok" id="onlyyes">موافقة</button><button class="btn ok" id="onlyperm" hidden>اسمحي بالإذن</button><button class="chip" id="onlyno">مش دلوقتي</button></div>
+  </div></div>
+<div class="toast" id="toast"></div>
+<script src="vendor/qrcode.js"></script>
+<script>
+(function () {
+  "use strict";
+  const STAR = '<svg viewBox="0 0 256 256"><path d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"/></svg>';
+  const X = '<svg viewBox="0 0 256 256"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+  const N = window.Nas, $ = (id) => document.getElementById(id);
+  const AR = (n) => String(n).replace(/\d/g, (c) => "٠١٢٣٤٥٦٧٨٩"[+c]);
+  const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let v = null, busy = false, seq = 0;
+  const waits = {};
+  window.__nas = (id, code, text, via) => { const w = waits[id]; if (!w) return; delete waits[id]; let j = null; try { j = JSON.parse(text || "null"); } catch (e) { /* not json */ } w({ code, j, via }); };
+  /** the NAS through the app (its key added there; only /board/pair and the GET of /board/v.json pass); {code, j, via}: code 0 = the house didn't answer */
+  function nas(method, path, body) {
+    if (!N) return Promise.resolve({ code: 0, j: null, via: "none" });
+    const id = "r" + (++seq);
+    return new Promise((ok) => { waits[id] = ok; N.req(id, method, path, body ? JSON.stringify(body) : ""); setTimeout(() => { if (waits[id]) { delete waits[id]; ok({ code: 0, j: null, via: "none" }); } }, 45000); });
+  }
+  let toastT = 0;
+  function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), 2600); }
+  function st(c, t) { const e = $("st"); e.className = "st " + c; e.textContent = t; }
+  const away = "مش لاقية البيت: لازم واي فاي البيت (أو Tailscale شغال)";
+
+  // ---- her own stars of the week: read only (a child's phone never changes the board); the house sends them only when the board is hers
+  function draw(b) {
+    if (!b) return;
+    if (b.mine === false) { v = null; $("board").hidden = true; return; }   // (another child's board, or none: nothing of it here)
+    if (v && b.ver < v.ver && b.week === v.week) return; v = b; $("board").hidden = false;
+    const mood = v.star > v.x ? ["ok", "النجوم كسبانة · أسبوع حلو، برافو!"] : v.x > v.star ? ["warn", "الـ X أكتر من النجوم · لسه فيه وقت تكسبي نجوم"] : ["", "النجوم والـ X قد بعض"];
+    st("", "بتفضى لوحدها كل سبت الساعة ٨ بالليل" + (v.last ? " · الأسبوع اللي فات: " + AR(v.last.star) + " نجوم و" + AR(v.last.x) + " X" : ""));
+    $("tot").innerHTML = `<span class="s">${STAR}${AR(v.star)}</span><span class="x">${X}${AR(v.x)}</span><small class="${mood[0]}">${esc(mood[1])}</small>`;
+    const items = (v.items || []).slice().reverse();
+    $("list").innerHTML = items.length ? items.map((x) => `<div class="row"><div class="k ${x.k === "star" ? "s" : "x"}">${x.k === "star" ? STAR : X}</div>
+        <div class="ri"><b dir="auto">${esc(x.why)}</b><small>${esc(new Date(x.at * 1000).toLocaleString("ar-EG", { weekday: "long", hour: "numeric", minute: "2-digit" }))}</small></div></div>`).join("") : `<small class="empty">لسه مفيش حاجة الأسبوع ده</small>`;
+  }
+  async function read(quiet) {
+    if (busy) return; busy = true;
+    try {
+      const r = await nas("GET", "/board/v.json");
+      if (r.code === 403 && r.j && r.j.error === "not paired") { pairShow("الموبايل ده اتفصل من البيت: بابا يطلّع كود جديد من «أماكني»"); return; }
+      if (r.code !== 200 || !r.j) { if (!quiet && v) st("warn", r.code ? "حصلت مشكلة" : away); return; }
+      draw(r.j);
+    } finally { busy = false; }
+  }
+
+  // ---- let in once, with the code of HER row in his «أماكني» page (the app adds kid:1: a stars-board code never lets it in)
+  function pairShow(why) { $("home").hidden = true; $("board").hidden = true; $("only").hidden = true; $("tscard").hidden = true; $("onlycard").hidden = true; $("pair").hidden = false; $("pair").classList.add("in"); if (N && N.setPaired) N.setPaired(false); $("pairst").className = "st" + (why ? " warn" : ""); $("pairst").textContent = why || ""; }
+  function homeShow() { $("pair").hidden = true; $("home").hidden = false; $("only").hidden = false; $("only").classList.add("in"); placeDraw(); tsDraw(); read(); }
+  $("code").oninput = () => { $("code").value = $("code").value.replace(/[^0-9٠-٩]/g, "").replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).slice(0, 6); };
+  $("pairgo").onclick = async () => {
+    const code = $("code").value; if (code.length !== 6) { $("pairst").className = "st warn"; $("pairst").textContent = "الكود ٦ أرقام"; return; }
+    $("pairgo").disabled = true; $("pairst").className = "st"; $("pairst").textContent = "بدوّر على البيت…";
+    try {
+      const r = await nas("POST", "/board/pair", { code });
+      if (r.code === 200 && r.j && r.j.ok && r.j.only === "place") { if (N && N.setPaired) N.setPaired(true); $("code").value = ""; homeShow(); toast("✓ اتربط مع البيت"); return; }
+      $("pairst").className = "st warn"; $("pairst").textContent = r.code ? ((r.j && r.j.error) || "حصلت مشكلة") : away;
+    } finally { $("pairgo").disabled = false; }
+  };
+
+  // ---- her place (like the house's other young ones, Dec 29): ONE yes for the place and the map together, in words, made with her father;
+  // on / off is his, from his app; Android's notice always says it while it runs
+  const ONLY = {
+    ask: "لسه مفيش موافقة، ومفيش حاجة بتتبعت.",
+    perm: "محتاج إذن الموقع والإشعارات من الموبايل.",
+    paused: "بابا موقّفه من برنامجه دلوقتي، ومفيش حاجة بتتبعت.",
+    fg: "شغال. هيقف لو الموبايل اتقفل واتفتح لحد ما التطبيق يتفتح، إلا لو إذن الموقع «طول الوقت».",
+    on: "شغال: البيت بيعرف لما توصلي أو تمشي من أماكنه، وبابا شايف آخر مكان على خريطته.",
+  };
+  let placeLater = false;
+  function placeDraw() {
+    if (!N || !N.place || !$("pair").hidden) { $("onlycard").hidden = true; return; }   // (nothing asked before it is linked)
+    const w = N.place();
+    $("onlyst").textContent = ONLY[w] || ONLY.ask; $("onlyst").className = "pp " + (w === "on" || w === "fg" ? "ok" : w === "perm" ? "warn" : "");
+    $("onlycard").hidden = !(w === "ask" || w === "perm") || placeLater || $("only").hidden;
+    $("onlyyes").hidden = w !== "ask"; $("onlyperm").hidden = w !== "perm";
+  }
+  $("onlyyes").onclick = () => { if (N && N.agree) { if (N.mapSet) N.mapSet(true); N.agree(); setTimeout(placeDraw, 300); } };   // (the one yes: the place and the map)
+  $("onlyperm").onclick = () => { if (N && N.agree) { N.agree(); setTimeout(placeDraw, 300); } };
+  $("onlyno").onclick = () => { placeLater = true; placeDraw(); };
+  window.onPlace = placeDraw;
+
+  // ---- its own Tailscale: the way home from outside; the login is a QR her father scans from his own phone, once
+  function tsDraw() {
+    if (!N || !N.ts) return;
+    let t = {}; try { t = JSON.parse(N.ts()); } catch (e) { }
+    const w = t.state || "Starting";
+    const say = {
+      Running: ["شغال: التطبيق بيوصل للبيت وانتي بره.", "ok"],
+      NeedsLogin: ["عشان التطبيق يوصل للبيت وانتي بره: بابا يمسح الكود ده من موبايله، مرة واحدة بس.", "warn"],
+      Broken: ["مش شغال على الموبايل ده" + (t.err ? ": " + String(t.err).slice(0, 80) : "") + ". جوه البيت كل حاجة شغالة.", "warn"],
+    }[w] || ["بيبدأ…", ""];
+    $("tscard").hidden = $("only").hidden; $("tsst").textContent = say[0]; $("tsst").className = "pp " + say[1];
+    const u = w === "NeedsLogin" && typeof t.url === "string" && /^https:\/\/[^\s"<>]{6,300}$/.test(t.url) ? t.url : "";
+    if (w === "NeedsLogin" && !u) $("tsst").textContent = "بيجهّز كود Tailscale…";
+    if (u && u !== tsUrl) { try { $("tsqr").innerHTML = qrSvg(u); } catch (e) { return; } }
+    tsUrl = u; $("tsqr").hidden = !u;
+  }
+  let tsUrl = "";
+  function qrSvg(u) {
+    const q = qrcode(0, "M"); q.addData(u); q.make();
+    const n = q.getModuleCount(), m = 2; let d = "";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
+    return `<svg viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" shape-rendering="crispEdges" aria-label="QR"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  setInterval(() => { if (!document.hidden && !$("only").hidden) tsDraw(); }, 5000);
+  window.onResume = () => { if (!$("only").hidden) { placeDraw(); read(true); } };
+  window.onBack = () => false;
+  try { $("ver").textContent = "نسخة " + AR(N && N.version ? N.version() : 0); } catch (e) { /* fine */ }
+  // a tap on the build number (as every Farida app): is it the latest? a newer one is fetched and installed
+  let upBusy = false;
+  $("ver").onclick = () => { if (upBusy || !N || !N.upNow) return; upBusy = true; toast("بشوف فيه نسخة أحدث…"); N.upNow(); };
+  window.onUp = (r) => {
+    upBusy = false; r = String(r || "");
+    if (r === "same") toast("دي آخر نسخة ✓");
+    else if (r.startsWith("new ")) toast("بنزّل نسخة " + AR(+r.slice(4) || 0) + "، هتتركّب دلوقتي");
+    else if (r === "busy") toast("التحديث شغال دلوقتي، استني شوية");
+    else toast("مقدرتش أشوف التحديثات، جرّبي تاني");
+  };
+  if (N && N.paired && N.paired()) homeShow(); else pairShow("");
+  setInterval(() => { if (!document.hidden && !$("only").hidden) read(true); }, 30000);
+})();
+</script>
+</body>
+</html>

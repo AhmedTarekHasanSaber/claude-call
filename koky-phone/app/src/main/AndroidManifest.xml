@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- build 5: the hourly update look survives a restart (UpJob) -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- build 6 (Dec 28): her places for the house's news, only once SHE turns it on (Place) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- the NAS answers plain HTTP on the home Wi-Fi / Tailscale (its own LAN door, as the tablet's) -->
+    <application
+        android:label="فريدة"
+        android:icon="@drawable/ic_farida"
+        android:roundIcon="@drawable/ic_farida"
+        android:usesCleartextTraffic="true"
+        android:allowBackup="false"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize">
+        </activity>
+        <!-- the launcher entry under a NEW component name (build 4, Dec 27): MIUI kept the old icon and name of
+             .MainActivity after the update; a new component makes its launcher draw Farida's icon and name afresh -->
+        <activity-alias
+            android:name=".Farida"
+            android:targetActivity=".MainActivity"
+            android:label="فريدة"
+            android:icon="@drawable/ic_farida"
+            android:roundIcon="@drawable/ic_farida"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <receiver android:name=".Installed" android:exported="false" />
+        <!-- Tailscale inside the app (tsn.aar) in its own process: a Go crash must never close it -->
+        <service android:name=".TsService" android:exported="false" android:process=":ts" />
+        <service android:name=".Place" android:foregroundServiceType="location" android:exported="false" />
+        <service android:name=".UpJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
+        <receiver android:name=".UpJob$Boot" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
