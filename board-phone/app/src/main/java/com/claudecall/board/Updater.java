@@ -51,13 +51,29 @@ final class Updater {
         if (evenShown) Nas.prefs(c).edit().putBoolean("needTap", false).apply();
         new Thread(() -> {
             try {
-                JSONObject j = new JSONObject(new String(get(RAW + "board-version.json?t=" + now / 60000, 64 * 1024), "UTF-8"));
+                // the house first (Dec 29, his rule 1: on the home Wi-Fi nothing goes out to the internet; away, through its Tailscale);
+                // GitHub only when the house doesn't answer at all
+                Nas.Res h = Nas.call(c, "GET", "/board/up.json", null);
+                boolean fromHouse = h.code == 200 && h.text.contains("versionCode");
+                if (h.code == 503) res = "same";   // (the house just started and is fetching it: nothing newer yet as far as it knows)
+                if (h.code > 0 && !fromHouse && h.code != 404) return;   // (it answered, with nothing for it yet: asked again later, never the internet instead)
+                JSONObject j = fromHouse ? new JSONObject(h.text) : new JSONObject(new String(get(RAW + "board-version.json?t=" + now / 60000, 64 * 1024), "UTF-8"));
                 int v = j.optInt("versionCode", 0), mine = (int) (Build.VERSION.SDK_INT >= 28 ? c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode() : c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode);
                 if (shown && !evenShown) return;   // on the screen: asked again when she leaves it (upAt not written)
                 Nas.prefs(c).edit().putLong("upAt", now).apply();
                 if (v <= mine) { res = "same"; return; }
                 if (!evenShown && v == Nas.prefs(c).getInt("stuck", 0)) { Nas.prefs(c).edit().putBoolean("needTap", true).apply(); return; }
-                byte[] apk = get(RAW + "board.apk?v=" + v, 40 * 1024 * 1024);
+                byte[] apk;
+                if (fromHouse) {
+                    Nas.Res a = Nas.call(c, "GET", "/board/up.apk", null, true);
+                    if (a.bin == null && a.code == 0 && Nas.local24() == null) {   // (away, the file cut on mobile data: GitHub's, its own sha with it)
+                        j = new JSONObject(new String(get(RAW + "board-version.json?t=" + now / 60000, 64 * 1024), "UTF-8"));
+                        v = j.optInt("versionCode", 0); if (v <= mine) { res = "same"; return; }
+                        apk = get(RAW + "board.apk?v=" + v, 40 * 1024 * 1024);
+                    } else if (a.bin == null) return;
+                    else apk = a.bin;
+                }
+                else apk = get(RAW + "board.apk?v=" + v, 40 * 1024 * 1024);
                 MessageDigest md = MessageDigest.getInstance("SHA-256"); StringBuilder s = new StringBuilder();
                 for (byte x : md.digest(apk)) s.append(String.format("%02x", x & 0xff));
                 if (!s.toString().equals(j.optString("sha256", "").toLowerCase())) return;

@@ -21,7 +21,7 @@ final class Nas {
     private static final Object LOCK = new Object();
     private static long lastFind;
 
-    static final class Res { int code; String text = ""; String via = ""; boolean sent; }
+    static final class Res { int code; String text = ""; String via = ""; boolean sent; byte[] bin; }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("board", Context.MODE_PRIVATE); }
 
@@ -37,7 +37,10 @@ final class Nas {
 
     static int build(Context c) { try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; } catch (Exception e) { return 0; } }
 
-    static Res call(Context c, String method, String path, String body) {
+    static Res call(Context c, String method, String path, String body) { return call(c, method, path, body, false); }
+
+    /** bin: the answer's bytes whole (its own new build from the house, Dec 29: never the internet on the home Wi-Fi) */
+    static Res call(Context c, String method, String path, String body, boolean bin) {
         String lan = prefs(c).getString("nas", ""), raw = prefs(c).getString("ts", ""), pre = local24();
         if (pre == null || !lan.startsWith("http://" + pre)) lan = "";   // the home Wi-Fi door only on the same /24 it was found on
         String own = raw.isEmpty() ? "" : Ts.base(raw);   // the app's own Tailscale (build 6), then the Tailscale app's way (the raw address)
@@ -46,19 +49,22 @@ final class Nas {
         for (int k = 0; k < tries.length; k++) {
             String b = tries[k];
             if (b.isEmpty()) continue;
-            r = http(c, b + path, method, body, k > 0 ? 10000 : 2500);
-            if (k == 1) { if (r.code > 0) Ts.reached(); else Ts.missed(); }
+            r = http(c, b + path, method, body, k > 0 ? 10000 : 2500, bin);
+            if (k == 1 && !bin) { if (r.code > 0) Ts.reached(); else Ts.missed(); }
             if (r.code > 0) { r.via = k > 0 ? "ts" : "lan"; return r; }
+            if (bin && k == 1) break;   // (a big file cut on its way is no dead Tailscale, and is not fetched twice)
             if (r.sent) { r.via = "none"; return r; }   // a change that may have reached the house is never sent twice
         }
         String f = find(c);
-        if (!f.isEmpty() && !f.equals(lan)) { r = http(c, f + path, method, body, 2500); if (r.code > 0) { r.via = "lan"; return r; } }
+        if (!f.isEmpty() && !f.equals(lan)) { r = http(c, f + path, method, body, 2500, bin); if (r.code > 0) { r.via = "lan"; return r; } }
         if (r == null) { r = new Res(); }
         r.via = "none";
         return r;
     }
 
-    static Res http(Context c, String url, String method, String body, int ms) {
+    static Res http(Context c, String url, String method, String body, int ms) { return http(c, url, method, body, ms, false); }
+
+    static Res http(Context c, String url, String method, String body, int ms, boolean bin) {
         Res r = new Res();
         HttpURLConnection h = null;
         try {
@@ -77,8 +83,9 @@ final class Nas {
             InputStream in = r.code >= 400 ? h.getErrorStream() : h.getInputStream();
             if (in != null) {
                 ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
-                while ((n = in.read(buf)) > 0 && o.size() < 512 * 1024) o.write(buf, 0, n);
-                in.close(); r.text = o.toString("UTF-8");
+                int max = bin ? 40 * 1024 * 1024 : 512 * 1024;
+                while ((n = in.read(buf)) > 0 && o.size() < max) o.write(buf, 0, n);
+                in.close(); if (bin && r.code == 200) r.bin = o.toByteArray(); else r.text = o.toString("UTF-8");
             }
         } catch (Exception e) { r.code = 0; }
         finally { if (h != null) h.disconnect(); }

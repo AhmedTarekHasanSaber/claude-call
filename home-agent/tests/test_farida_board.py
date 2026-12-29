@@ -134,3 +134,24 @@ class OtherPhone(unittest.TestCase):
             self.assertEqual(A._board_post("/board/op", "10.0.0.9", "ab" * 20, {"op": "farida_board"})[0], 403)
         src = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
         self.assertIn('if self.headers.get("X-Board-App", "") in ("layan", "koky"): obj["kid"] = 1', src)
+
+    def test_her_app_build_from_the_house(self):
+        # Dec 29 (his rule 1): her app takes its new build from the house; the house keeps GitHub's copy in RAM, checked by its sha256
+        import agent as A, hashlib
+        from unittest import mock
+        apk = b"PK fake apk"; sha = hashlib.sha256(apk).hexdigest()
+        was = dict(A._board_app); A._board_app.update(v=0, sha="", apk=b"", at=0.0, busy=False)
+        try:
+            class R:
+                def __init__(s, b): s.b = b
+                def read(s): return s.b
+            with mock.patch.object(A.urllib.request, "urlopen", return_value=R(('{"versionCode": 15, "sha256": "%s"}' % sha).encode())), mock.patch.object(A, "_gh_whole", return_value=bytearray(apk)), mock.patch.object(A, "diag"):
+                A._board_app_fresh()
+            self.assertEqual(A._board_app_serve("/board/up.json")[:2], (200, {"versionCode": 15, "sha256": sha}))
+            self.assertEqual(A._board_app_serve("/board/up.apk")[1], apk)
+            A._board_app.update(v=0, at=0.0)
+            with mock.patch.object(A.urllib.request, "urlopen", return_value=R(('{"versionCode": 16, "sha256": "%s"}' % ("0" * 64)).encode())), mock.patch.object(A, "_gh_whole", return_value=bytearray(apk)), mock.patch.object(A, "diag"):
+                A._board_app_fresh()
+            self.assertEqual(A._board_app["v"], 0)   # (a file that isn't what its sha says is never kept)
+            with mock.patch.object(A.threading, "Thread"): self.assertEqual(A._board_app_serve("/board/up.json")[0], 503)
+        finally: A._board_app.clear(); A._board_app.update(was)
