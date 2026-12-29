@@ -1726,7 +1726,7 @@ def dnd_now(c=None, t=None):
 
 def _live_vol():
     """The TV volume for the live view: muted when an event opened it while «متزعجنيش» holds the sound."""
-    if EVLIVE.get("on") and dnd_now(): return "0"
+    if EVLIVE.get("on") and dnd_now(): return None if TV_ORIGIN.get("muted") is not None else "0"   # muted already: nothing to bring down
     return str(cam_set().get('live_vol') or LIVE_VOL)
 
 def clip_volume(fp):
@@ -3394,14 +3394,24 @@ def _dnd_mute_first():
     """«متزعجنيش» holds the sound and an event opens the cameras: the TV is silenced BEFORE the picture (Dec 29 he heard
     the cameras at 06:46 with it on: the volume was set after the picture, and the first seconds played aloud)."""
     if not (EVLIVE.get("on") and dnd_now()): return
-    try:
+    try:   # the mute key: at once (he said Dec 29: bringing a high volume down takes time and holds the video back)
+        r = tv("mute", "on") if TV_ORIGIN else ""   # (the mute is lifted with the rest of what we took: none taken, the volume way)
+        if "muted" in r and "not muted" not in r:
+            if TV_ORIGIN.get("muted") is None: TV_ORIGIN["muted"] = "already" not in r; _tvo_save()
+            cam_log("live view sound: TV muted before the picture (do not disturb)"); return
         _tv_vol0()
         with _tv_vol_lock: tv("vol", "0")
     except Exception as e: diag(f"do not disturb: couldn't silence the TV first: {e}")
 
+def _unmute_back(o):
+    """The mute WE pressed is lifted when the TV goes back to him (a mute that was his stays)."""
+    if o.get("muted"):
+        try: tv("mute", "off")
+        except Exception as e: diag(f"TV unmute: {e}")
+
 def _tv_release(why=""):
     """He took the TV over (another app, back): only his volume back, the rest is his."""
-    o = dict(TV_ORIGIN); _tvo_drop()
+    o = dict(TV_ORIGIN); _tvo_drop(); _unmute_back(o)
     if o.get("vol0"): tv("vol", o["vol0"])
     if o: cam_log(f"TV left to him ({why}): volume {o.get('vol0') or '?'}")
 
@@ -3409,6 +3419,7 @@ def _tv_restore(what):
     """The TV back as it was: his volume, then off if it was off, else what was open (and playing) again."""
     o = dict(TV_ORIGIN); _tvo_drop()
     if not o: return
+    _unmute_back(o)
     if o.get("vol0") and o.get("vol_back") != o["vol0"]: tv("vol", o["vol0"])   # (already back from the last clip's end)
     bpkg = o["before"].split("/")[0]
     now = tv("focus").split("/")[0]

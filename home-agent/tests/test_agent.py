@@ -3655,6 +3655,27 @@ class DoNotDisturbSilencesFirst(unittest.TestCase):
             agent._dnd_mute_first()
         self.assertIn(("vol", "0"), calls)
 
+    def test_the_mute_key_first_and_lifted_after(self):   # Dec 29: «استعمل زرار mute … اسرع من انك تخفض الصوت»
+        calls = []
+        def tv(*a, **k): calls.append(a); return "muted" if a == ("mute", "on") else ""
+        with mock.patch.object(agent, "tv", side_effect=tv), mock.patch.object(agent, "dnd_now", return_value="sound"), \
+             mock.patch.object(agent, "_tvo_save"), mock.patch.dict(agent.EVLIVE, {"on": 1}), \
+             mock.patch.dict(agent.TV_ORIGIN, {"vol0": "12", "was_on": True}, clear=True):
+            agent._dnd_mute_first()
+            self.assertEqual(calls, [("mute", "on")])   # no slow volume walk
+            self.assertIsNone(agent._live_vol())        # and nothing brought down after the picture
+            agent._unmute_back(dict(agent.TV_ORIGIN))
+        self.assertIn(("mute", "off"), calls)
+
+    def test_his_own_mute_stays(self):
+        calls = []
+        def tv(*a, **k): calls.append(a); return "muted already" if a == ("mute", "on") else ""
+        with mock.patch.object(agent, "tv", side_effect=tv), mock.patch.object(agent, "dnd_now", return_value="sound"), \
+             mock.patch.object(agent, "_tvo_save"), mock.patch.dict(agent.EVLIVE, {"on": 1}), \
+             mock.patch.dict(agent.TV_ORIGIN, {"was_on": True}, clear=True):
+            agent._dnd_mute_first(); agent._unmute_back(dict(agent.TV_ORIGIN))
+        self.assertNotIn(("mute", "off"), calls)
+
     def test_nothing_without_it(self):
         calls = []
         with mock.patch.object(agent, "tv", side_effect=lambda *a, **k: calls.append(a) or ""), \
