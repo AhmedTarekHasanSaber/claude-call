@@ -21,6 +21,7 @@ import farida_map   # Dec 26: the house's own map of Egypt and his pin, for «ب
 import farida_car   # Dec 26: her app in his car, a second device with a key and a role of its own (asked for by farida-car)
 import farida_bday   # Dec 26: the birthdays of the people she knows: who is how old, whose day is near (farida-tablet)
 import farida_news   # Dec 28: his morning bulletin, made at night in her voice (farida-tablet)
+import farida_genie   # Dec 29: «الجنية فريدة»: whom she learnt, and the pictures of whom she guesses (farida-tablet)
 import farida_album   # Dec 28: the album's named faces for her tablet (farida-tablet; reads album_faces.py)
 import farida_looks   # Dec 28: how much each picture of a person helps her know them, in percent (farida-tablet)
 import farida_faces_lab   # Dec 26: how near a stranger comes to the people she knows, in numbers (farida-tablet)
@@ -1128,6 +1129,11 @@ def serve_clips(outside=False):
                 no = _farida_gate("/farida/board", ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
                 snd = farida_say.sound(bs.group(1)); return self._send(200, snd, "audio/ogg") if snd else self._send(404, {"error": "not ready"})
+            if p in ("/farida/genie.json", "/farida/genie/pic"):   # build 154: «الجنية فريدة»: whom this house taught her, and the pictures of whom she guesses (the paired tablet)
+                no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                if p == "/farida/genie.json": return self._send(200, farida_genie.view())
+                b = farida_genie.pic(qs.get("id", ""), qs.get("w", ""), qs.get("n", "")); return self._send(200, b, "image/jpeg") if b else self._send(404, {"error": "no picture"})
             if p == "/farida/news.json" or p.startswith("/farida/news/"):   # Dec 28: the morning bulletin: what is ready of it, its sounds and pictures (the paired tablet)
                 no = _farida_gate("/farida/news", ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
@@ -1289,7 +1295,7 @@ def serve_clips(outside=False):
                 code, body, say, it = farida_car.msg_in(obj)
                 if it: farida_car_msg_out(it)
                 return self._send(code, body)
-            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/pic", "/farida/name", "/farida/heard", "/farida/selftest", "/farida/voice", "/farida/star", "/farida/report"): return self._send(404, {"error": "no"})
+            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/genie", "/farida/pic", "/farida/name", "/farida/heard", "/farida/selftest", "/farida/voice", "/farida/star", "/farida/report"): return self._send(404, {"error": "no"})
             if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 64 * 1024 if p == "/farida/pic" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p in ("/farida/hear", "/farida/name", "/farida/voice")
                              else 160 * 1024 if p == "/farida/talk" else 64 * 1024 if p in ("/farida/heard", "/farida/selftest") else 16 * 1024): return self._send(413, {"error": "too big"})
             raw = self.rfile.read(n) if n else b""
@@ -1311,7 +1317,7 @@ def serve_clips(outside=False):
             if p == "/farida/hear" and isinstance(obj, dict): obj["_lan"] = _via_of(ip) == "lan" and not car; obj["_car"] = car   # (Dec 25: her name's call is looked at as a voice at home only)
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
                                "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in,
-                               "/farida/think": farida_think_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post, "/farida/heard": farida_heard_in, "/farida/selftest": self_test.took, "/farida/voice": farida_voice_in, "/farida/star": farida_star_in, "/farida/report": farida_report_in}[p](obj)
+                               "/farida/think": farida_think_in, "/farida/genie": farida_genie_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post, "/farida/heard": farida_heard_in, "/farida/selftest": self_test.took, "/farida/voice": farida_voice_in, "/farida/star": farida_star_in, "/farida/report": farida_report_in}[p](obj)
             except Exception as e: code, body = 500, {"error": str(e)[:200]}
             if car and p == "/farida/hear": farida_car.heard(code, body, (time.time() - t_in) * 1000, int(self.headers.get("Content-Length") or 0))
             self._send(code, body)
@@ -12228,6 +12234,7 @@ def farida_cmd(what):
     if what in ("map", "map get"): return farida_map.get() if what == "map get" else farida_map.state()
     if what == "pin" or what.startswith("pin "): return farida_map.pin(what[4:])
     if what in ("car", "car forget"): return farida_car.forget() if what == "car forget" else farida_car.view()
+    if what == "genie" or what.startswith("genie "): return farida_genie.cmd(what[6:])   # Dec 29: «الجنية فريدة»: counts; "genie get id|article|name;;…" = these pictures now; "genie del <name>"
     if what == "news" or what.startswith("news "): return farida_news.cmd(what[5:])   # Dec 28: the morning bulletin: how far it is; "news make", "news heads"
     if what == "faces album":   # Dec 28: would the album's faces name the looks her own camera took: numbers only
         album_faces._load()
@@ -13489,6 +13496,10 @@ def _farida_rule_more(s, you):
         return _FARIDA_JOKES[int(time.time() // 60) % len(_FARIDA_JOKES)]
     return None
 
+def farida_genie_in(obj):
+    """POST /farida/genie: a game of «الجنية فريدة» is over, or a new one was taught her"""
+    try: return 200, farida_genie.post(obj)
+    except (ValueError, TypeError, AttributeError): return 400, {"error": "bad"}
 def farida_think_in(obj):
     """POST /farida/think {turns: [{r: u|m, t}], name, call, place}: her answer from the house (no internet): {text, by}."""
     if not isinstance(obj, dict): return 400, {"error": "not json"}
