@@ -4,6 +4,7 @@ he adds himself (p + 4 letters). What each one says when he arrives and when he 
 import json, math, os, re, threading, time, urllib.parse, urllib.request, uuid
 
 import farida_car
+import farida_map
 
 BASE = {"home": "البيت", "work": "الشغل", "shop": "محل طلبات البيت"}
 MAX = 20
@@ -58,6 +59,7 @@ def her_set(on):
     with os.fdopen(fd, "w") as fh: json.dump({"on": bool(on)}, fh)
     os.replace(_her() + ".tmp", _her())
     if not on:
+        seen_drop("her")
         with _phl: _st["her"].update(at="", cand="", since=0.0, need=0, t=0.0, was=0.0, near={}); _way["her"].update(last=None, trail=[], far={}, near={}); _kept()
     return "✓ مكان موبايلها شغال" if on else "✓ مكان موبايلها اتقفل"
 def her():   # for his page: his switch, and how long ago her phone spoke (minutes; None = never)
@@ -180,6 +182,52 @@ def _kept(read=False):
             os.replace(KEEP + ".tmp", KEEP)
     except (OSError, ValueError, AttributeError): pass
 
+# ---- where each of them was last (Dec 29, he asked for a page in «أماكني»: «الخريطة والشخصيتين بابا و[ماما] موجودين فين على الخريطة بالنسبة للبيت، وتجيب الكرنت لوكيشن بتاعهم واخر مرة جاب اللوكيشن من كام ساعة»).
+# ONE point each, the last; in RAM only (/dev/shm, 600), gone after two days or when her switch goes off; never a log, never a list, never ntfy. Hers only after she said yes to THIS on her own phone
+# («map» in her fix: her first yes was for the announcements alone).
+SEEN, SEEN_KEEP, _seen = "/dev/shm/farida-phone-seen.json", 48 * 3600, {}
+def _seen_file(read=False):
+    try:
+        if read:
+            with open(SEEN) as fh: d = json.load(fh)
+            _seen.update({w: {"la": float(x["la"]), "lo": float(x["lo"]), "t": float(x["t"]), "lan": bool(x["lan"]), "src": str(x["src"])[:8]} for w, x in d.items() if w in WHO})
+        else:
+            fd = os.open(SEEN + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as fh: json.dump(_seen, fh)
+            os.replace(SEEN + ".tmp", SEEN)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError): pass
+def seen_drop(who):
+    with _phl:
+        if _seen.pop(who, None): _seen_file()
+def seen_old(now=None):
+    """two days old = gone, also when nobody opens the page (every hour, and when the file is read)"""
+    with _phl:
+        old = [w for w, x in _seen.items() if (now or time.time()) - x["t"] > SEEN_KEEP]
+        for w in old: _seen.pop(w)
+        if old: _seen_file()
+def seen(o, lan=False, who="him", src="phone", now=None):
+    """a fix → the last place of him / her"""
+    if who == "her" and not o.get("map"): return seen_drop("her")   # (not yes, or no longer: whatever the fix is worth)
+    f = _read(o)
+    if not f or who not in WHO: return
+    with _phl: _seen[who] = {"la": f[0][0], "lo": f[0][1], "t": (now or time.time()) - float(o.get("age") or 0), "lan": bool(lan), "src": src}; _seen_file()
+def where(w=1000, h=900, now=None):
+    """his page's map: {map, home, people}: dots on the picture, never a point"""
+    now = now or time.time(); H = point("home"); people, pts = [], []; seen_old(now)
+    for who in WHO:
+        with _phl: x = dict(_seen[who]) if who in _seen else None
+        o = {"who": who, "at": None, "home": False, "t": 0, "src": "", "place": "", "eta": "", "why": "off" if who == "her" and not her_on() else "" if x else "ask" if who == "her" and _st["her"]["t"] else "never"}; people.append(o)
+        if x and not o["why"]:
+            p = (x["la"], x["lo"]); d = {k: _dist(p, q) for k in known() for q in [point(k)] if q}; k = min(d, key=d.get) if d else ""; k = k if k and d[k] < R.get(k, 250) + 150 else ""
+            home = bool(H) and (x["lan"] or k == "home"); p = H if home else p; km = farida_map.away(p, H) if H else 0
+            o.update(home=home, t=round(x["t"]), src=x["src"], place="البيت" if home else name(k) if k else "", eta="" if home or not H else farida_map.by_car(km, now)); pts.append((o, p, km))
+    v = farida_map.many([p for _, p, _ in pts], H, w, h)
+    for o, p, km in pts:
+        o["at"] = v["on"](p) if v else None
+        if not o["at"]: o["why"] = "far" if v else "map"
+    return {"map": v and v["map"], "home": v["on"](H) if v and H else None, "people": people,
+            "places": [{"id": k, "at": a} for k in (known() if v else ()) if k != "home" for q in [point(k)] if q for a in [v["on"](q)] if a]}   # (Dec 29 «كل مكان يبقى ليه لوجو»: those on the picture)
+
 def phone_judges(now=None): return bool(_ph["at"]) and (now or time.time()) - _ph["t"] < FRESH   # her tablet and the car say nothing then
 
 PHONE = {"vc": 0}   # his app's version, as its own place message says (APK 51 on)
@@ -267,4 +315,4 @@ def settle(now=None, who="him"):
         if now - _ph["since"] > 1800: return None   # (old news: the agent was down)
         return ("leave", cur) if c == "out" else ("arrive", c)
 
-_kept(True)
+_kept(True); _seen_file(True); seen_old()

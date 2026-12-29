@@ -181,6 +181,19 @@ def both(a, home, w=1280, h=800, now=None):
     on = lambda t: [round(w / 2 + (t[0] - cx) * size, 1), round(h / 2 + (t[1] - cy) * size, 1)]
     return {**v, **o, "at": on(p), **({"home": on(q)} if two else {})}
 
+def many(pts, home, w=1000, h=900):
+    """the home and everybody on one picture (his page in «أماكني») → {map, on(point) → its dots, or None when it is off the picture}; whoever is over 80 km away stays off it and the words say it"""
+    mid = home or (pts[0] if pts else None); ps = [at(*p) for p in pts if away(p, mid) <= 80] + ([at(*home)] if home else [])   # (no home saved yet: round the first of them)
+    if not ps: return None
+    x0, x1, y0, y1 = min(p[0] for p in ps), max(p[0] for p in ps), min(p[1] for p in ps), max(p[1] for p in ps)
+    size = min(FAR, w * .7 / max(1e-9, x1 - x0), h * .62 / max(1e-9, y1 - y0)); wide = have(W)
+    z = W if size < 200 else Z; f = 1 << Z - z; cx, cy = (x0 + x1) / 2, (y0 + y1) / 2 - h * .03 / size
+    if size < 200 and not wide: size, z, f = 200, Z, 1; cx, cy = at(*mid)   # (the wide map isn't here yet: round the home, and whoever doesn't fit is off it)
+    v = _draw(cx / f, cy / f, w, h, size * f, z)
+    def on(p):
+        t = at(*p); x, y = round(w / 2 + (t[0] - cx) * size, 1), round(h / 2 + (t[1] - cy) * size, 1); return [x, y] if 0 <= x <= w and 0 <= y <= h else None
+    return {"map": v, "on": on} if v else None
+
 def away(a, b):
     """km between two places, as the crow flies"""
     f1, f2 = math.radians(a[0]), math.radians(b[0]); x = math.sin((f2 - f1) / 2) ** 2 + math.cos(f1) * math.cos(f2) * math.sin(math.radians(b[1] - a[1]) / 2) ** 2; return 12742 * math.asin(min(1.0, math.sqrt(x)))

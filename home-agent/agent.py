@@ -10103,12 +10103,12 @@ def farida_places_loop():
     while True:
         try: farida_say.phrases(farida_places.lines())
         except Exception as e: diag("farida places: her voice: " + type(e).__name__)
-        _places_kick.wait(900); _places_kick.clear()
+        _places_kick.wait(900); _places_kick.clear(); farida_places.seen_old()
 _places_kick = threading.Event()
 
 def farida_fix(req, lan=False, who="him"):
     """a phone's place → the word for it; what held long enough is said at home like the tablet's and the car's news, and that he (or she: who="her", the «board-phone» app's) is about 5 km from one of the places"""
-    first = not farida_places._st[who]["t"]
+    first = not farida_places._st[who]["t"]; farida_places.seen(req, lan, who)
     w, wait = farida_places.fix(req, lan, None, who); k = farida_places.coming(req, lan, who)
     if first and farida_places._st[who]["t"]: diag(f"farida places: the first word of {'his' if who == 'him' else 'the second'} phone"); _places_kick.set()   # (her lines get their voice)
     if k: _farida_place_news("near", k, who, farida_places._read(req)[0])
@@ -10117,7 +10117,7 @@ def farida_fix(req, lan=False, who="him"):
 def farida_fix_her(obj, lan=False):
     """her phone's fix (the «board-phone» app, POST /board/fix) → is it wanted: his switch in his own app («التحكم الكامل من farida mobile app»); off = nothing is read of it"""
     on = farida_places.her_on()
-    if on and isinstance(obj, dict) and obj.get("la") is not None: farida_fix({k: obj.get(k) for k in ("la", "lo", "acc", "age")}, bool(lan), "her")
+    if on and isinstance(obj, dict) and obj.get("la") is not None: farida_fix({**{k: obj.get(k) for k in ("la", "lo", "acc", "age")}, **({"map": True} if obj.get("map") is True else {})}, bool(lan), "her")
     return on
 def _farida_place_news(kind, place, who, at=None):
     it = farida_car.msg_in({"kind": kind, "place": place, "_src": "phone", "_who": who, "_at": at})[3]
@@ -10859,7 +10859,7 @@ def _board_post(p, ip, key, obj, build=""):
     if p == "/board/fix":   # her place (Dec 28, after HER yes in her app; on / off is his, from his app): the house's news for her; no diag, no point kept or answered
         if obj.get("ask"): f = None   # («is it on?», with no place in it, while his switch has it off)
         else:
-            try: f = {k: float(obj[k]) for k in ("la", "lo", "acc", "age")}
+            try: f = {**{k: float(obj[k]) for k in ("la", "lo", "acc", "age")}, "map": obj.get("map") in (1, True)}   # (map: her yes to being on his map, build 10 of her app)
             except (KeyError, TypeError, ValueError): return 400, {"error": "la, lo, acc, age"}
         try: on = farida_fix_her(f, _via_of(ip) == "lan")
         except Exception: return 200, {"ok": False, "on": True}
@@ -15713,6 +15713,11 @@ def devices(msg, out=None):
         if op == "farida_places":   # Dec 28 «عايز السيتنج بتاع الاماكن ديت موجوده عندي على فريده موبايل» (home Wi-Fi / Tailscale; never ntfy, the outside door or the tablet)
             if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out":
                 ntfy.keep("st", {"id": rid, "kind": "devices", "error": "home door only"}); return
+            if isinstance(req.get("where"), dict):   # Dec 29: his map of the two of them; the one answer kept is the last
+                n = lambda k, d: max(200, min(1600, int(req["where"].get(k) or d))) if isinstance(req["where"].get(k), (int, float)) else d
+                try: a = farida_places.where(n("w", 1000), n("h", 900))
+                except Exception as e: diag("farida places: his map: " + type(e).__name__); ntfy.keep("st", {"id": rid, "kind": "devices", "error": "الخريطة ماجتش"}); return
+                ntfy.keep_only("st", "farida_where", {"id": rid, "kind": "devices", "farida_where": a}); t = threading.Timer(90, ntfy.drop_key, ("st", "farida_where", 80)); t.daemon = True; t.start(); return
             try: ntfy.keep("st", {"id": rid, "kind": "devices", **farida_places_op(req)}); return
             except ValueError as e: ntfy.keep("st", {"id": rid, "kind": "devices", "error": str(e)}); return
         if op == "farida_place_test":   # Dec 29: {place, kind: near | arrive | leave, who: him | her}
@@ -15727,7 +15732,7 @@ def devices(msg, out=None):
         if op == "farida_where":   # Dec 26: where the phone is, as a word only (home Wi-Fi / Tailscale; never ntfy: a place)
             if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out":   # (the outside door is plain HTTP: no place over it)
                 ntfy.keep("st", {"id": rid, "kind": "devices", "where": "", "why": "home door only"}); return
-            ntfy.keep("st", {"id": rid, "kind": "devices", **phone_where(req)}); return
+            farida_places.seen(req, msg.get("_via") == "lan"); ntfy.keep("st", {"id": rid, "kind": "devices", **phone_where(req)}); return
         if op == "farida_voice_phone":   # Dec 26: his voice from his phone's calls: the home Wi-Fi itself only (no Tailscale, no ntfy, not the tablet)
             if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") != "in" or msg.get("_via") != "lan":
                 diag("farida_voice_phone refused: not on the home Wi-Fi"); ntfy.keep("st", {"id": rid, "kind": "devices", "ok": False, "got": "home only"}); return   # (keep: read at home only, never sent out)

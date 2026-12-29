@@ -3639,6 +3639,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     the picture is as near as the two let it (`farida_map.both`), the pin with a ring in the person's colour (him #5aa9ff, her #b48cff, as in «أماكني»), a green house with «البيت», a dotted line between them, and
     under the sentence «حوالي 13 كيلو من البيت، يعني تقريبًا 30 دقيقة بالعربية»: a guess from the distance and the hour, made at home, no service asked. Coming home = the pin is where he is now. Farther than about 80 km = the place alone and the words. The wide
     picture has its own small map (`house farida map get` once, 6 MB).
+  · WHERE THE TWO OF THEM ARE (Dec 29; he said «في التاب بتاع اماكني … شاشة بتوضح الخريطة والشخصيتين موجودين فين على الخريطة بالنسبة للبيت، وتجيب الكرنت لوكيشن
+    بتاعهم واخر مرة جاب اللوكيشن من كام ساعة»): his app's «أماكني» asks `farida_places` `{where:{w,h}}` → `farida_where` {map, home, people} (`farida_places.where`, `farida_map.many`):
+    dots on the house's own map, never a point. The house keeps ONE last place each, in RAM (600), two days at most; never a log, never ntfy, never the tablet. HERS only after a
+    second yes on HER phone (`map: true` in her fix; her first yes was for the announcements), gone when she takes it back or his switch goes off. Test: `test_farida_where.py`.
   · TWO MINUTES, not four (Dec 29: «وقت الوصول أو المغادرة بعد 4 دقايق كتير قوي، كفاية دقيقتين»): `farida_places.HOLD` / `HOLD_OUT` 120 s for both of them, by a timer (a minute more only when the phone had been silent for over a minute and a half: its next word may cancel it).
   · On the home Wi-Fi he is at home whatever the phone's GPS says (Dec 29: he tried a made-up place from home and nothing was said). To try one: «جرّب» in «أماكني» (op `farida_place_test` {place, kind, who}): the real card and voice, on her tablet and on a TV that is on; nothing of where he is changes.
   · HIS WIFE'S PHONE THE SAME (he said «نفس الابديت دوت … على الابلكيشن اللي على موبايل» hers «… لو دخلت مكان من الاماكن المتسجله او خرجت منه يعمل نفس الاناونسمنت بس لهبه»): the same places, «ماما داخلة على …» /

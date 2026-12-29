@@ -60,6 +60,7 @@ class Farida2(unittest.TestCase):
         self.gfetch = []
         self.gpatch = mock.patch.object(agent, "_gmod_fetch", side_effect=lambda key, timeout=30: self.gfetch.append(key) or (None, "offline in tests"))
         self.gpatch.start(); self.addCleanup(self.gpatch.stop)
+        real = agent.urllib.request.urlopen; far = mock.patch.object(agent.urllib.request, "urlopen", side_effect=lambda r, *k, **o: real(r, *k, **o) if "open-meteo" not in (r if isinstance(r, str) else r.full_url) else (_ for _ in ()).throw(OSError("offline in tests"))); far.start(); self.addCleanup(far.stop)   # (the weather outside answers late or 429 some days)
         self.diag, self.pub = [], []
         for k, v in REAL.items(): setattr(agent, k, v)
         agent.diag = lambda *a: self.diag.append(" ".join(map(str, a)))

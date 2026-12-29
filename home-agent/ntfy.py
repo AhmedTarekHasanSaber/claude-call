@@ -27,10 +27,19 @@ def public(payload):
     if not isinstance(payload, dict): return payload
     if "farida_meet" in payload or "farida_meets" in payload: return None
     if "farida_tickets" in payload or ("where" in payload and payload.get("kind") == "devices"): return None   # Dec 28: what he asks to have put right in فريدة, and where he is: his phone asks at home / over Tailscale
+    if "farida_where" in payload: return None   # Dec 29: the map with him and her on it: his phone, at home / over Tailscale only
     if "farida_board" in payload: return None   # Dec 24: the stars board (a child's name and the reasons) stays in the house
     i = payload.get("farida_insights")
     if isinstance(i, dict) and isinstance(i.get("meet"), dict): payload = dict(payload, farida_insights=dict(i, meet=dict(i["meet"], last=None)))
     return payload
+
+def drop_key(suffix: str, key: str, older=0.0):
+    """answers holding `key` aren't kept once a newer one comes (the map of where they are: never a trail)"""
+    with _olock: OUTBOX[suffix] = collections.deque((x for x in OUTBOX[suffix] if not (isinstance(x[1], dict) and key in x[1] and time.time() - x[0] >= older)), maxlen=OUTBOX[suffix].maxlen)
+
+def keep_only(suffix: str, key: str, payload: dict):
+    """keep this answer and no older one holding `key`"""
+    with _olock: OUTBOX[suffix] = collections.deque([x for x in OUTBOX[suffix] if not (isinstance(x[1], dict) and key in x[1])] + [(time.time(), payload)], maxlen=OUTBOX[suffix].maxlen)
 
 def forget(word: str):
     """what he deleted isn't kept for his phone either (build 85: a meeting, by its id)"""
