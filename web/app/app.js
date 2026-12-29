@@ -4870,7 +4870,7 @@
     m.innerHTML = `<div class="sheet-bg show" id="cnbg"></div><div class="sheet show alwsheet"><div><h3>الاتصال ومساعد البيت</h3>
       ${hasTs ? `<div class="sec">Tailscale جوه البرنامج</div><div class="card">
         <button class="row" id="tsrow"><div class="ic pro" id="tsic" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.lock}</div>
-          <div class="ri"><b>الوصول للبيت من بره</b><small class="wrap" id="tsst">بيبدأ…</small></div></button></div>` : ""}
+          <div class="ri"><b>الوصول للبيت من بره</b><small class="wrap" id="tsst">بيبدأ…</small></div></button><div class="tsqr" id="tsqr" hidden></div></div>` : ""}
       <div class="sec">الاتصال</div><div class="card">
         <div class="row"><div class="ic pro" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.server}</div>
           <div class="ri"><b>السيرفر</b><input id="srv" value="${esc(s.server || "")}"></div></div>
@@ -4908,6 +4908,13 @@
         st.textContent = t.state === "Running" ? "متوصّل ✓ البرنامج بيكلّم البيت من أي حتة لوحده" + (t.name ? " · " + t.name.split(".")[0] : "")
           : t.state === "NeedsLogin" ? (t.url ? "دوس هنا وسجّل دخول بحساب Tailscale بتاعك مرة واحدة" : "بيجهّز صفحة الدخول…")
           : t.state === "Broken" ? "وقف (برنامج Tailscale العادي هو اللي شغال دلوقتي). دوس تجرّب تاني · صوّر ده لـ Claude: " + String(t.err || "").slice(0, 300) : "بيبدأ…";
+        // Dec 29 (his rule 2: linking is by a QR, like the other Farida apps): the login page as a QR to scan from a device already signed in
+        const qr = q("tsqr"); if (qr) { const u = t.state === "NeedsLogin" && /^https:\/\//.test(t.url || "") ? t.url : "";
+          if (!u) { qr.hidden = true; qr.dataset.u = ""; }
+          else if (qr.dataset.u !== u && window.qrcode) { try { const c = qrcode(0, "M"); c.addData(u); c.make(); const n = c.getModuleCount(), g = 2; let d = "";
+              for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (c.isDark(r, k)) d += `M${k + g} ${r + g}h1v1h-1z`;
+              qr.innerHTML = `<svg viewBox="0 0 ${n + 2 * g} ${n + 2 * g}" shape-rendering="crispEdges" aria-label="QR"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg><small class="wrap">${esc(tr("امسح الكود ده من أي جهاز داخل على حساب Tailscale بتاعك، أو دوس فوق وسجّل من هنا"))}</small>`;
+              qr.dataset.u = u; qr.hidden = false; } catch (e) {} } }
         setTimeout(tsDraw, 2000);
       };
       tsDraw();
