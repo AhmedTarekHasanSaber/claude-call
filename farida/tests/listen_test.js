@@ -115,6 +115,11 @@ const flush = () => new Promise((r) => setImmediate(r));
   const b = T.w.Listen.beat();
   ok(/^[A-Za-z0-9._\/-]{1,24}$/.test(b) && b.startsWith("ready."), "heartbeat lsn: " + b);
 
+  // 7b. build 153 (Dec 29 «صوتها بيقطع جامد»): in the middle of a talk nothing of this runs (it held the page 2.3 s); after it, as before
+  T = make(); { const n = T.w.FaridaNative, c = { s: 0, t: 0 }; for (const [f, k] of [["hearState", "s"], ["hearTake", "t"]]) { const f0 = n[f]; n[f] = function () { c[k]++; return f0.apply(n, arguments); }; }
+    T.w.Talk.S.state = "open"; T.took = [{ at: 1, t: "x", who: [] }]; T.advance(130000); ok(!c.s && !c.t, "in a talk her page asks Whisper's side nothing: " + JSON.stringify(c));
+    T.w.Talk.S.state = "idle"; T.advance(70000); await flush(); ok(c.s > 3 && c.t > 0 && T.posts.length === 1, "after the talk it goes on, the words not lost: " + JSON.stringify(c) + T.posts.length); }
+
   // 8. no bridge (an old build / the browser): loads and does nothing
   const w0 = { Date, Math, JSON, String, Promise, Uint8Array, setTimeout: () => 0, setInterval: () => 0, localStorage: { getItem: () => null, setItem() {} } };
   w0.window = w0; vm.createContext(w0);

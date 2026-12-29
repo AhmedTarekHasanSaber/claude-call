@@ -1141,6 +1141,7 @@ def serve_clips(outside=False):
             if p == "/farida/carplace.json":   # Dec 26: his last arrival for her map with his pin (the paired tablet; the car is refused by its own list)
                 no = _farida_gate("/farida/carplace.json", ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
+                farida_place_shown(self.path)
                 a = farida_car.arrive(); return self._send(200, dict(a, pin=os.path.exists(farida_map.PIN) and a.get("who") != "her") if a else {})
             if p in ("/farida/carmap.json", "/farida/carpin.jpg"):   # the lines of the map round it, and his picture
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
@@ -10077,6 +10078,18 @@ def farida_arrive_test(w):
     return f"shown, her voice: {'yes' if voice else 'not ready'}, picture: {len(_tvtest['png']) // 1024} KB"
 
 _ptry = threading.Lock()
+_pshown, PLACE_WAIT = {"id": "", "ev": threading.Event(), "no": "", "q": False}, 12
+PLACE_NO = {"asleep": "عشان فريدة نايمة", "meeting": "عشان هي في اجتماع", "away": "عشان التابلت بره البيت", "a game": "عشان فيه لعبة شغالة", "screen off": "عشان شاشته مطفية"}
+def farida_place_shown(path):
+    """her tablet's word (build 153) that his try is on her screen, or why not: carplace.json?on=<id>[&no=<why>][&q=1 she is silent]"""
+    q = urllib.parse.parse_qs(path.partition("?")[2]); g = lambda k: (q.get(k) or [""])[0]
+    if _pshown["id"] and g("on") == _pshown["id"] and not _pshown["ev"].is_set(): _pshown.update(no=g("no")[:20], q=g("q") == "1"); _pshown["ev"].set()
+def _place_tablet(t0):
+    """what his try did on the tablet, in words, waited for PLACE_WAIT s from t0"""
+    if not _pshown["ev"].wait(max(0, t0 + PLACE_WAIT - time.time())): return "والتابلت ماردّش، فمش مؤكد إنها ظهرت عليه"
+    if _pshown["no"]: return "والتابلت ماعرضهاش " + PLACE_NO.get(_pshown["no"], "لأن حصلت مشكلة")
+    return "✓ ظهرت على التابلت 20 ثانية" + (" من غير صوت لأن فريدة ساكتة" if _pshown["q"] else "")
+
 def farida_place_test(place, kind, who):
     """his «جرّب» in «أماكني» (Dec 29, he tried a made-up place from home; on the home Wi-Fi he is at home, whatever the GPS says): the real card, words and voice, on her tablet and on a TV that is on → what happened, for him. No news of anybody: nothing of where he is, or was said, changes"""
     at = farida_places.point(place) if place in farida_places.known() else None
@@ -10091,10 +10104,13 @@ def farida_place_test(place, kind, who):
         if farida_car.ARRIVE.get("id") == a["id"]: farida_car.ARRIVE.clear(); farida_car.ARRIVE.update(old)
         _ptry.release()
     t = threading.Timer(75, back); t.daemon = True; t.start()
-    try: farida_act("map", a["id"]); tab = "واتبعت للتابلت"
+    t0, tab = time.time(), ""; _pshown["ev"].clear(); _pshown.update(id=a["id"], no="", q=False)
+    try: farida_act("map", a["id"])
     except Exception as e: tab = "والتابلت ماستلمش"; diag("farida places: a try: the tablet: " + type(e).__name__)
     out = farida_tv_arrive(a)
     tv_said = {"shown": "✓ ظهر على التلفزيون" + ("" if voice else " من غير صوتها (لسه بيتجهز)"), "the TV is off": "التلفزيون مقفول، فماظهرش عليه"}.get(out, "التلفزيون ماخدهوش")
+    tab = tab or _place_tablet(t0); _pshown["id"] = ""
+    if "✓" in tab: return f"{tab}، {tv_said}: «{a['say']}»"   # (what he can see comes first)
     return f"{tv_said}، {tab}: «{a['say']}»"
 
 def farida_places_loop():

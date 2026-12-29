@@ -3644,6 +3644,12 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     the picture is as near as the two let it (`farida_map.both`), the pin with a ring in the person's colour (him #5aa9ff, her #b48cff, as in «أماكني»), a green house with «البيت», a dotted line between them, and
     under the sentence «حوالي 13 كيلو من البيت، يعني تقريبًا 30 دقيقة بالعربية»: a guess from the distance and the hour, made at home, no service asked. Coming home = the pin is where he is now. Farther than about 80 km = the place alone and the words. The wide
     picture has its own small map (`house farida map get` once, 6 MB).
+  · HER VOICE CUT BADLY (Dec 29, build 153; he said «فريده صوتها بيقطع جامد مؤخرا عالتابلت»): the sound kept for «بتسمع اللي حواليها» (nobody writes it down since Dec 23) had filled its
+    300 MB, and the page had every one of those files listed and measured each 10 s and at each heartbeat, in the middle of her talk too: the page stood still 2.35 s (`stall-2352.listen-109`)
+    and her voice ran dry (14 holes, 14 stalls that day). KEEP: nothing the page calls may walk through files; `Hear` counts once, on its own thread, and keeps the sum; `listen.js` does nothing in
+    a talk. A hole in her sound is marked in the talk's line: `hole-<ms>[.<what held the page>]` (no name = the internet). Tests: `hear_java_test.js`, `listen_test.js` 7b, `engine_test.js`.
+  · HIS TRY SAYS THE TRUTH (Dec 29, build 153; he said «تجربه الاماكن مش شغاله»: the tablet had shown it, the TV was off, and nothing told him which): the tablet tells the house that the
+    map is on its screen or why not (`carplace.json?on=<id>&no=<why>`), and «جرّب» answers with that, waited for 12 s; no word from it = «مش مؤكد». Tests: `arrive_ui.js`, `test_farida_car.py`.
   · WHERE THE TWO OF THEM ARE (Dec 29; he said «في التاب بتاع اماكني … شاشة بتوضح الخريطة والشخصيتين موجودين فين على الخريطة بالنسبة للبيت، وتجيب الكرنت لوكيشن
     بتاعهم واخر مرة جاب اللوكيشن من كام ساعة»): his app's «أماكني» asks `farida_places` `{where:{w,h}}` → `farida_where` {map, home, people} (`farida_places.where`, `farida_map.many`):
     dots on the house's own map, never a point. The house keeps ONE last place each, in RAM (600), two days at most; never a log, never ntfy, never the tablet. HERS only after a

@@ -17,6 +17,7 @@ async function open(b, o) {
     if (p === 'nas/farida/home.json' && x.wx) return json(WEATHER);
     if (p === 'nas/farida/stills.json') return json({ cams: [{ n: 'Cam1', l: 'البوابة' }, { n: 'Cam2', l: 'الجنينة' }], every: 2 });
     if (p.startsWith('nas/farida/still/')) { net.stills++; return route.fulfill({ status: 200, contentType: 'image/gif', body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64') }); }
+    if (p === 'nas/farida/carplace.json' && new URL(route.request().url()).searchParams.get('on')) { (net.told = net.told || []).push(new URL(route.request().url()).search); return json({}); }
     if (p === 'nas/farida/carplace.json') { net.asks = (net.asks || 0) + 1; return json(net.a || {}); }
     if (p === 'nas/farida/carmap.json') return json(net.m || {});
     if (p === 'nas/farida/carpin.jpg') return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360"><rect width="360" height="360" fill="#9bb7d4"/><circle cx="180" cy="150" r="70" fill="#c79f7a"/></svg>' });
@@ -69,5 +70,8 @@ const MAP = process.env.MAP ? JSON.parse(fs.readFileSync(process.env.MAP, 'utf8'
   net.a = A(); net.m = MAP; await page.evaluate(() => { window.__o = Office.place; Office.place = () => 'away'; }); z = await go(); check(!z.r[0] && z.r[1] === 'away' && z.mode === 'face', 'the tablet is with him: ' + z.r); await page.evaluate(() => { Office.place = window.__o; });
   await page.evaluate(() => { Talk.S.asleep = true; }); z = await go(); check(!z.r[0] && z.r[1] === 'asleep' && !z.said.length, 'asleep she stays asleep: ' + z.r); await page.evaluate(() => { Talk.S.asleep = false; });
   await page.evaluate(() => Shush.on('test')); z = await go(); check(z.r[0] && z.mode === 'arrive' && !z.said.length, 'silent: the picture only: ' + JSON.stringify([z.r, z.said])); await page.evaluate(() => { Shush.off('test'); FaridaUI.show('face'); }); await page.waitForTimeout(1000);
+  // build 153: the house hears what became of it
+  await page.waitForTimeout(200); const T = net.told || [], has = (q) => T.includes('?on=' + q); check(T[0] === '?on=abcdef012345' && has('abcdef012345&no=away') && has('abcdef012345&no=asleep') && has('abcdef012345&q=1') && has('ffffffffffff&no=old'), 'told the house: ' + JSON.stringify(T));
+  T.length = 0; await page.evaluate(() => { Talk.S.asleep = true; Talk.runActs([{ id: 9e9, cmd: 'map', arg: 'abcdef012345' }]); }); await page.waitForTimeout(300); check(T.length === 1 && T[0] === '?on=abcdef012345&no=asleep', 'his try while she sleeps: ' + JSON.stringify(T)); await page.evaluate(() => { Talk.S.asleep = false; });
   check(!errs.length, errs.slice(0, 3).join(' | ')); await b.close(); console.log(fails ? fails + ' of ' + n + ' failed' : 'no errors (' + n + ' checks)'); process.exit(fails ? 1 : 0);
 })();

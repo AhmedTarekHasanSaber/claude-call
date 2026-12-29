@@ -296,12 +296,15 @@ class FaridaCar(unittest.TestCase):
         class T:
             def __init__(s, sec, f, a=()): timers.append(f)
             def start(s): pass
+        words = [""]; tab = lambda i: words[0] and agent.farida_place_shown("/farida/carplace.json?on=" + words[0].replace("ID", i))
         tv = lambda a: seen.append((a["say"], car.arrive()["id"] == a["id"])) or tv.out
-        with mock.patch.object(agent, "farida_act", side_effect=lambda *a: acts.append(a[0])), mock.patch.object(agent, "farida_tv_arrive", side_effect=tv), mock.patch.object(agent.threading, "Timer", T), mock.patch.object(agent.farida_say, "phrase", return_value=b"x"), mock.patch.object(agent, "diag") as log:
+        with mock.patch.object(agent, "PLACE_WAIT", .05), mock.patch.object(agent, "farida_act", side_effect=lambda *a: (acts.append(a[0]), tab(a[1]))), mock.patch.object(agent, "farida_tv_arrive", side_effect=tv), mock.patch.object(agent.threading, "Timer", T), mock.patch.object(agent.farida_say, "phrase", return_value=b"x"), mock.patch.object(agent, "diag") as log:
             tv.out = "shown"; r = agent.farida_place_test("work", "near", "him"); self.assertIn("✓ ظهر على التلفزيون", r); self.assertEqual((acts, seen), (["map"], [("بابا داخل على الشغل", True)]))
             with self.assertRaises(ValueError): agent.farida_place_test("work", "near", "him")   # (one at a time)
             timers.pop()(); self.assertEqual(car.ARRIVE["id"], "real")
             tv.out = "the TV is off"; r = agent.farida_place_test("work", "leave", "her"); self.assertIn("مقفول", r); self.assertNotIn("✓", r); self.assertIn("ماما خارجة من الشغل", r); car.ARRIVE.update(id="new"); timers.pop()(); self.assertEqual(car.ARRIVE["id"], "new")   # (a real one meanwhile stays)
+            for w, has in (("", "ماردّش"), ("ID", "✓ ظهرت على التابلت"), ("ID&q=1", "ساكتة"), ("ID&no=asleep", "نايمة"), ("ID&no=%3Cb%3E", "حصلت مشكلة"), ("0123456789ab", "ماردّش")):   # build 153: the tablet's own word
+                words[0] = w; r = agent.farida_place_test("work", "arrive", "him"); timers.pop()(); self.assertIn(has, r); self.assertEqual("✓" in r, "✓" in has or "ساكتة" in has); self.assertNotIn("<", r)
             for bad in (("nope", "near", "him"), ("work", "x", "him"), ("work", "near", "us")): self.assertRaises(ValueError, agent.farida_place_test, *bad)
             kept = []
             with mock.patch.object(agent.ntfy, "keep", side_effect=lambda t, m: kept.append(m)):

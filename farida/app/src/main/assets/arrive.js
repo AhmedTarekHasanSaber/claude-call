@@ -81,7 +81,10 @@
   /** why it isn't shown now, "" = it may be */
   S.not = () => { const T = W.Talk, O = W.Office; return W.FaridaAsleep || (T && T.S && T.S.asleep) ? "asleep" : W.FaridaMeet && FaridaMeet.on ? "meeting" : O && O.place && O.place() === "away" ? "away" : W.FaridaGames && FaridaGames.on ? "a game" : ""; };
   /** the house's «map»: → true when it is on her screen; line(text) says it */
-  S.show = async function (id, line) {
+  S.show = async function (id, line) { let ok = false; S.why = ""; try { ok = await show(id, line); } catch (e) { S.why = "error"; throw e; } finally { S.tell(id, ok ? "" : S.why || "error"); } return ok; };
+  /** build 153 (he tried a place and couldn't tell if it had come up): the house hears that it is on her screen, or why not */
+  S.tell = (id, why) => { if (/^[0-9a-f]{12}$/.test(id || "")) fetch("nas/farida/carplace.json?on=" + id + (why ? "&no=" + encodeURIComponent(why) : "") + (W.Shush && Shush.silent ? "&q=1" : ""), { cache: "no-store" }).catch(() => {}); };
+  async function show(id, line) {
     let w = S.not(); if (w) return no(w); if (!el) return no("not built");
     let a; try { a = await json("carplace.json"); } catch (e) { return no("no place"); }
     if (!a || !a.say || (id && a.id && a.id !== id) || Date.now() / 1000 - a.t > 1200) return no("old");
@@ -93,6 +96,6 @@
     put(m); S.words = draw(m); S.last = { map: !!m }; S.n++; S.why = "";
     if (P.shown() === "arrive") { clearTimeout(tone); } else await Promise.resolve(W.FaridaUI && FaridaUI.show ? FaridaUI.show("arrive") : P.showScreen("arrive"));
     if (line && !(W.Shush && Shush.silent)) line(a.say); return true;
-  };
+  }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", build); else build();
 })();

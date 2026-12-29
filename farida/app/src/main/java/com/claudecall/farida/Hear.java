@@ -17,6 +17,9 @@ import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.TreeMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -49,6 +52,12 @@ final class Hear {
     private static double msPerSec = -1;
     private static final List<JSONObject> out = new ArrayList<>();
     private static Thread worker;
+    /** build 153 (Dec 29, «فريده صوتها بيقطع جامد مؤخرا عالتابلت»): what waits is counted ONCE, on a thread of its own, and kept in memory. The page used to
+     *  have every file listed and measured each 10 s, in the middle of her talk too; with the store full (300 MB, thousands of pieces) that held the page
+     *  2.3 s (`stall-2352.listen-109`) and her voice ran dry. Nothing the page calls here may touch the disk. */
+    private static final TreeMap<String, Long> held = new TreeMap<>();   // (its lock guards heldBytes too)
+    private static volatile long heldBytes;
+    private static ExecutorService disk;
 
     static synchronized void init(Context c) {
         if (app != null) return;
@@ -58,6 +67,8 @@ final class Hear {
         File[] have = dir.listFiles();   // an older model's files go (only the current FILES stay)
         if (have != null) for (File f : have) if (!java.util.Arrays.asList(FILES).contains(f.getName()) && !f.getName().endsWith(".part")) f.delete();
         if (haveModel()) model = "ready";
+        disk = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "hear-disk"); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); return t; });
+        disk.execute(Hear::count);
         worker = new Thread(Hear::loop, "hear"); worker.setDaemon(true); worker.setPriority(Thread.MIN_PRIORITY); worker.start();
     }
 
@@ -121,9 +132,12 @@ final class Hear {
             String w = String.valueOf(who).replaceAll("[^A-Za-z0-9_,-]", "");
             if (w.length() > 120) w = w.substring(0, 120);
             File f = new File(qdir, at + "_" + (w.isEmpty() ? "-" : w) + ".pcm");
-            try (FileOutputStream o = new FileOutputStream(f)) { o.write(pcm); }
-            trim();
-            synchronized (Hear.class) { Hear.class.notifyAll(); }
+            disk.execute(() -> {
+                try (FileOutputStream o = new FileOutputStream(f)) { o.write(pcm); }
+                catch (Throwable t) { Diag.add("hear put: " + t); f.delete(); gone(f); return; }
+                keep(f, pcm.length); trim();
+                synchronized (Hear.class) { Hear.class.notifyAll(); }
+            });
             return true;
         } catch (Throwable t) { Diag.add("hear put: " + t); return false; }
     }
@@ -135,10 +149,16 @@ final class Hear {
         return fs;
     }
 
+    private static void count() { for (File f : queue()) keep(f, f.length()); }
+    private static void keep(File f, long n) { synchronized (held) { Long was = held.put(f.getName(), n); heldBytes += n - (was == null ? 0 : was); } }
+    private static void gone(File f) { synchronized (held) { Long was = held.remove(f.getName()); if (was != null) heldBytes -= was; } }
+
+    /** the oldest go when the store is full (by the names in memory: their first part is the time) */
     private static void trim() {
-        File[] fs = queue(); long sum = 0;
-        for (File f : fs) sum += f.length();
-        for (int i = 0; i < fs.length && sum > Q_MAX; i++) { sum -= fs[i].length(); if (fs[i].delete()) dropped++; }
+        while (heldBytes > Q_MAX) {
+            String n; synchronized (held) { if (held.isEmpty()) return; n = held.firstKey(); }
+            File f = new File(qdir, n); if (f.delete()) dropped++; gone(f);
+        }
     }
 
     static void idle(boolean on) { idle = on; if (on) synchronized (Hear.class) { Hear.class.notifyAll(); } }
@@ -154,8 +174,8 @@ final class Hear {
     private static void loop() {
         while (true) {
             try {
-                File[] fs = queue();
-                if (!IN_HER || !idle || fs.length == 0 || !"ready".equals(model) || !charging()) {
+                File[] fs = IN_HER && idle ? queue() : new File[0];
+                if (fs.length == 0 || !"ready".equals(model) || !charging()) {
                     if (core != null && System.currentTimeMillis() - lastUse > UNLOAD_MS) { core.close(); core = null; }   // her memory back
                     synchronized (Hear.class) { Hear.class.wait(30_000); }
                     continue;
@@ -185,7 +205,7 @@ final class Hear {
                 long ms = System.currentTimeMillis() - t0; lastUse = System.currentTimeMillis();
                 double sec = pcm.length / 16000.0;
                 if (sec > 0) msPerSec = msPerSec < 0 ? ms / sec : msPerSec * 0.8 + ms / sec * 0.2;
-                for (File f : take) f.delete();   // the sound is gone once written down
+                for (File f : take) { f.delete(); gone(f); }   // the sound is gone once written down
                 done += take.size();
                 if (text.replaceAll("[^\\p{L}]", "").length() >= 4) {
                     JSONObject j = new JSONObject();
@@ -213,9 +233,7 @@ final class Hear {
 
     /** the page's heartbeat: model . queued s . pieces done . dropped . failed . ms per s */
     static String state() {
-        long sum = 0; File[] fs = qdir == null ? new File[0] : queue();
-        for (File f : fs) sum += f.length();
-        String m = model.startsWith("err") ? "err" : model;
+        long sum = heldBytes; String m = model.startsWith("err") ? "err" : model;
         return m + "." + (sum / 32000) + "." + done + "." + dropped + "." + failed + "." + (msPerSec < 0 ? -1 : Math.round(msPerSec));
     }
 }

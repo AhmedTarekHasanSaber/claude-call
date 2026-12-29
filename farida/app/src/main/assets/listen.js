@@ -68,7 +68,7 @@
   }
 
   function take() {
-    var n = N();
+    var n = N(), t = talk(); if (t && t.state !== "idle") return;   // (the words wait for the end of the talk)
     if (n && n.hearTake) {
       try { var got = JSON.parse(n.hearTake() || "[]"); if (got && got.length) keep(got); } catch (e) { }
     }
@@ -85,6 +85,7 @@
     var n = N();
     if (!n) return;
     try { if (n.hearIdle) n.hearIdle(idleNow()); } catch (e) { }
+    var t = talk(); if (t && t.state !== "idle") return;   // build 153: nothing of this in the middle of a talk (it held the page 2.3 s and her voice was cut)
     var st = state();
     if (n.hearFetch && !/^ready/.test(st) && !/^dl/.test(st) && Date.now() - S.fetchAt > FETCH_MS && allowed() !== "off") {
       S.fetchAt = Date.now();

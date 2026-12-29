@@ -558,6 +558,12 @@ it("Google's first message is a second of her: she is heard as soon as it comes,
   const s = call(W, "فريدة هو القمر بعيد", 1300, -30, { sure: true }); await W.run(7500); const x = W.heardAloud.filter((y) => y.t0 >= s.to)[0], asked = W.G.turns[0].at;
   ok(x, "heard"); ok(x.t0 - asked <= 1000 + 160 + 80, "first sound " + Math.round(x.t0 - asked) + " ms after the ask (Google's own 1000, the speaker's 160)"); same(W.S.live.gaps || 0, 0, "and no gap");
 }, ["words"]);
+it("build 153: her sound runs dry for a moment: marked in the talk's line with its length; a new sentence later isn't a hole", async () => {
+  const W = await home(); W.G.answer = () => ({ ms: 1000, say: [["القمر بعيد أوي يا باشا.", 2600]] });
+  call(W, "فريدة هو القمر بعيد", 1300, -30, { sure: true }); await W.run(4500); const live = W.S.live; ok(live, "a talk"); ok(!W.S.tl.some((x) => /hole-/.test(x)), "none in a whole answer: " + W.S.tl.join("|"));
+  const pcm = () => new Int16Array(12000), dry = async (ms) => { live.outCtx.resume(); live._playPcm(pcm()); await W.run(Math.round(live.remainingMs) + ms); live._playPcm(pcm()); return W.S.tl.filter((x) => /hole-/.test(x)); };
+  let h = await dry(400); same(h.length, 1, "one hole: " + h); const ms = +/hole-(\d+)/.exec(h[0])[1]; ok(ms >= 380 && ms <= 440, "0.4 s long: " + ms); h = await dry(1700); same(h.length, 1, "1.7 s of quiet is no hole: " + h);
+}, ["words"]);
 it("«علي صوتك»: the tablet turns her loudness itself, once, just before she is heard; at the top she says so", async () => {
   const W = await home(); let at = 40, calls = []; W.win.FaridaNative = Object.assign(W.win.FaridaNative || {}, { loud: (n) => { if (n) { const was = at; at = Math.max(10, Math.min(100, at + n * 20)); calls.push(n); return at + "/" + was; } return at + "/" + at; } });
   W.G.answer = () => ({ words: "حاضر، علّيت صوتي يا باشا.", ms: 1000, sec: 1.4 }); let s = call(W, "يا فريدة علي صوتك", 1200, -30, { sure: true }); await W.run(6000);
