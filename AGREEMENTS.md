@@ -3793,6 +3793,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   His phone's own sender (PlaceWatch) has never reached the house («house answered 0 (Wi-Fi)», a connection error it doesn't name):
   until the next APK says why, the page sends the phone's fix itself (`FaridaTab.fixWord`, the way all its commands reach the house)
   when the app opens or comes back, every 2 min while «أماكني» is open, only with «allowed all the time» and his switch on; nothing kept.
+  Dec 29 later (he said «مش لاقي مكان أغيّر منه صورة كل شخص على الخريطة … زرار جرّب … مش ظاهرة … مش شايف الخريطة» and «كل مكان …
+  لوجو … بالضغط على الايكون»): the map card ALWAYS shows (an older house: «الخريطة هتظهر هنا أول ما البيت ياخد التحديث بتاعها»);
+  each person's row has the photo (tap = upload, long press = off) and «غيّر الصورة»; EACH PLACE'S ICON is its logo (tap = upload,
+  `cc_pplpic` "pl:<id>", on the phone only): the home's logo is the home pin on the map, a place's logo stands by whoever is in it.
+  ONE «جرّب» card right under the map (place, who, «داخل عليه / وصل / مشي»); a place without a saved point says how to give it one.
 
 ## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)
 He said (by voice): «عايزك تعملي لي board على التابلت بتاع فريدة … لوحة كمان، تبقى بعد اللوحتين اللي موجودين بتوع الطقس والساعة … لما بتعمل حاجة صح
