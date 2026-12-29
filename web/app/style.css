@@ -1122,3 +1122,11 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fplaces #fplher .fplface{--who:#b48cff}.fplaces #fplshare .row,.fplaces #fplher .row{gap:12px}
 .fplaces .fplwho .fqh{display:flex;align-items:center;gap:8px}.fplaces .fplwho .fqh .fplface{width:30px;height:30px;border-width:1.5px}.fplaces .fplwho .fqh .fplface .ph{width:16px;height:16px}
 .fplaces .fpltest{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 14px 8px}.fplaces .fpltest small{color:var(--who,#9aa);font-weight:700;margin-inline-end:4px}.fplaces .fpltest .chip{border-color:color-mix(in srgb,var(--who,#5aa9ff) 55%,transparent)}
+
+/* the cameras' board (Dec 29): the TV's screen in small, a still in each box */
+.cbgrid{display:grid;gap:6px;margin:12px 0;padding:6px;background:#000;border-radius:14px}
+.cbtile{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#1e2026;touch-action:none}
+.cbtile img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.cbtile span{position:absolute;inset-inline-start:6px;bottom:5px;font-size:12px;color:#fff;text-shadow:0 1px 3px #000;background:#0008;padding:1px 6px;border-radius:6px}
+.cbspare{background:transparent;border:1.5px dashed #ffffff33}
+.cbspare span{inset:0;display:flex;align-items:center;justify-content:center;background:none;color:#ffffff66;text-shadow:none}

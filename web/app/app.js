@@ -1166,6 +1166,8 @@
           <div class="ri"><b>الكليبات</b><small class="wrap">${clips.length ? clips.length + " حدث في الأسبوع ده · دوس على أي واحد يشتغل" : "كل حدث بوقته، دوس يشتغل على التلفزيون"}</small></div></button>
         <button class="row" id="cm_album">${disc("#a06bff", I.people)}
           <div class="ri"><b>وشوش من الألبوم</b><small class="wrap">الكاميرات بتتعلم الناس من صورك، سمّيهم بلمسة</small></div></button>
+        ${cams.length > 1 ? `<button class="row" id="cm_board">${disc("#5aa9ff", I.screen)}
+          <div class="ri"><b>ترتيب الكاميرات على الشاشة</b><small class="wrap">مربعات زي التلفزيون بصورة من كل كاميرا، اسحب أي واحدة لمكانها</small></div></button>` : ""}
         <button class="row" id="cm_list">${disc(cams.length && okN === cams.length ? "#1fbf62" : "#ff9f0a", svg(DEV_ICONS.camOn))}
           <div class="ri"><b>الكاميرات وأساميها</b><small class="${cams.length && okN === cams.length ? "ok" : "warn"}">${cams.length ? (okN === cams.length ? cams.length + " شغالين" : okN + " من " + cams.length + " شغالين") : "لسه مفيش بيانات من الـ NAS"}</small></div></button>
       </div></div>
@@ -1194,6 +1196,31 @@
   }
   // Dec 22 (he chose «ابدأ بصور الألبوم»): the faces the NAS found in his album, one group per person; he names a group
   // (someone Farida knows, or a new name), says yes to the NAS's guess, or hides it. Names and faces: the home Wi-Fi only.
+  // Dec 29 (he asked twice): the cameras' order on a board shaped like the TV's screen, a still in each box, the empty
+  // boxes of the last row for the cameras to come; long press + drag = the order the TV, the tablet and the clips follow
+  function camBoard() {
+    const m = document.createElement("div"); document.body.appendChild(m);
+    const d = camsState() || {}, cams = (d.cams || []).filter((c) => !c.off);
+    let stills = {}, err = "", busy = true;
+    const close = () => m.remove();
+    const title = (c) => c.label && c.label.includes(c.name) ? c.label : c.label ? c.name + " · " + c.label : c.name;
+    const draw = () => {
+      if (Arrange.hold(m, draw)) return;
+      const n = cams.length, cols = n <= 1 ? 1 : n <= 4 ? 2 : 3, spare = (cols - n % cols) % cols;
+      m.innerHTML = `<div class="sheet-bg show" id="cbbg"></div><div class="sheet show alwsheet cbview"><div><h3>ترتيب الكاميرات على الشاشة</h3>
+        <small class="rhint">دوسة طويلة على أي كاميرا واسحبها لمكانها: ده شكلها على التلفزيون والتابلت.</small>
+        ${err ? `<div class="dold">${esc(err)}</div>` : busy ? `<div class="dold">بجيب صورة من كل كاميرا…</div>` : ""}
+        <div class="cbgrid" dir="ltr" style="grid-template-columns:repeat(${cols},1fr)"><div class="cbin" id="cbord" style="display:contents">${cams.map((c) => `<div class="cbtile" data-cn="${esc(c.name)}">${stills[c.name] ? `<img alt="" src="data:image/jpeg;base64,${stills[c.name]}">` : ""}<span><bdi>${esc(title(c))}</bdi></span></div>`).join("")}</div>${
+          Array.from({ length: spare }, () => `<div class="cbtile cbspare"><span>كاميرا جديدة</span></div>`).join("")}</div>
+        <button class="opt" id="cbx">تمام</button></div></div>`;
+      Arrange.on(m.querySelector("#cbord"), "camorder", (e) => e.dataset.cn);
+      m.querySelector("#cbbg").onclick = m.querySelector("#cbx").onclick = close;
+    };
+    draw();
+    nasDevices({ op: "cam_stills" }).then((b) => { stills = b.stills || {}; busy = false; if (m.isConnected) draw(); })
+      .catch((e) => { busy = false; err = `الصور مجتش (${e.message})، الترتيب شغال برضه`; if (m.isConnected) draw(); });
+  }
+
   function albumFacesView() {
     const m = document.createElement("div"); document.body.appendChild(m);
     let v = null, err = "", open = "", ppl = [], busy = false, more = false;
@@ -1287,6 +1314,7 @@
     on("cm_clips", () => devicesSheet("clips"));
     on("cm_list", () => devicesSheet("camlist"));
     on("cm_album", () => albumFacesView());
+    on("cm_board", () => camBoard());
     on("cs_tv", () => { native.vibrate(15); const v = !(camsState() || {}).cams_tv; local((d) => d.cams_tv = v);
       act({ op: "set", cams_tv: v }).then(() => toast(v ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع")); });
     on("cs_evlive", () => { native.vibrate(15); const cs = Object.assign({}, CAMSET_DEF, (camsState() || {}).camset || {}), v = !cs.event_live;

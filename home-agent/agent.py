@@ -3393,6 +3393,22 @@ def _tv_vol0():
     if TV_ORIGIN and not TV_ORIGIN.get("vol0"):
         m = re.search(r"(\d+)", tv("vol")); TV_ORIGIN["vol0"] = m.group(1) if m else ""; _tvo_save()
 
+def cam_stills():
+    """{name: base64 JPEG}: a fresh still of every camera that is on (the phone's board of their order, Dec 29), made
+    together from the seconds in RAM (`_cam_jpeg`); a camera with no picture is left out (its box shows its name)."""
+    try: names = [c["name"] for c in _portal_cams()]
+    except Exception: names = []
+    off, out = _off_cams(), {}
+    def one(n):
+        fp = _cam_jpeg(n, maxage=30)
+        try:
+            if fp: out[n] = base64.b64encode(open(fp, "rb").read()).decode()
+        except OSError: pass
+    th = [threading.Thread(target=one, args=(n,), daemon=True) for n in names if n not in off][:MAX_TILES]
+    for t in th: t.start()
+    for t in th: t.join(20)
+    return dict(out)
+
 def _dnd_mute_first(auto=None):
     """«متزعجنيش» holds the sound and an event opens the cameras: the TV is silenced BEFORE the picture (Dec 29 he heard
     the cameras at 06:46 with it on: the volume was set after the picture, and the first seconds played aloud)."""
@@ -15591,6 +15607,10 @@ def devices(msg, out=None):
             try: items = plex_recent()
             except Exception as e: items = []; diag(f"plex recent: {_mask(str(e))[:150]}")
             st({"id": rid, "kind": "devices", "recent": items}); return
+        if op == "cam_stills":   # Dec 29 «سامبل صوره في كل مربع»: the board where he orders the cameras, one still each
+            if not msg.get("_lan") or msg.get("_door") == "out" or msg.get("_farida"):   # pictures of the house: home Wi-Fi / Tailscale only
+                st({"id": rid, "kind": "devices", "error": "صور الكاميرات بتيجي على واي فاي البيت أو Tailscale بس"}); return
+            st({"id": rid, "kind": "devices", "stills": cam_stills()}); return
         if op == "tv_vol":   # the TV menu's volume bar (he asked Dec 13): set it if asked, then what the TV says it is now
             lv = req.get("set")
             if isinstance(lv, (int, float)) and not isinstance(lv, bool) and 0 <= lv <= 100:
