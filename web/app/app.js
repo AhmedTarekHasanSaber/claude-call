@@ -3440,6 +3440,23 @@
       try { await this.lan({ op: "phone_app", vc: g.versionCode, inst: g.installer || "", wait: !!g.updWaiting, ui: +(g.uiVersion || 0),
         pl: { always: !!g.placeAlways, share: g.placeShare !== false, ...(g.placeWatch || {}) } });   // (what PlaceWatch did: seconds and a reason, never a place)
       } catch (e) { this._aw = 0; } },
+    // Dec 29: his phone's own sender (PlaceWatch) never reached the house («house answered 0 (Wi-Fi)», the cause still unknown): while
+    // the app is open its page sends the phone's fix the way all its commands reach the house (home Wi-Fi / Tailscale; no answer is
+    // awaited, nothing kept or logged here), at most every 2 minutes, only with his switch on; so «أماكني»'s map has him when he looks
+    async fixWord(force) {
+      if (!force && Date.now() - (this._fw || 0) < 120e3) return false; this._fw = Date.now();
+      const N = window.Native; if (!N || !N.lastPlace) return false;
+      let g = {}; try { g = JSON.parse(native.getState() || "{}"); } catch (e) {}
+      if (!g.placeAlways || g.placeShare === false) return false;
+      try { N.placeNow(); } catch (e) {}
+      await new Promise((r) => setTimeout(r, 3000));
+      let f = null; try { f = JSON.parse(N.lastPlace() || "null"); } catch (e) {}
+      if (!f || !(f.age < 600) || !(f.acc < 300) || !(await this.home())) return false;
+      const id = "c-dev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const obj = { id, kind: "devices", command: JSON.stringify({ op: "farida_fix", src: "phone", la: f.la, lo: f.lo, acc: Math.round(f.acc), age: Math.round(f.age), vc: g.versionCode || 0, inst: g.installer || "" }) };
+      obj.ts = Date.now(); obj.sig = await Home.sign(id, obj.ts, obj.command);
+      try { await Lan.req("/cc/in/cmd", obj, 8000); Lan.sent[id] = 1; return true; } catch (e) { return false; }
+    },
     async tell(cmd) {
       if (Conn.mode() !== "home") return;
       const id = "c-dev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -3522,8 +3539,8 @@
       return this.changed() ? { cls: "warn", txt: "اتغيّرت حاجة من آخر مرة (" + when + "): هتتبعت لوحدها أول ما الـ NAS يرد" } : { cls: "ok", txt: "وصلت لفريدة ✓ " + when };
     },
   };
-  if (!window.__noAppWord) { setTimeout(() => FaridaTab.appWord(), 8000);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => FaridaTab.appWord(), 3000); }); }
+  if (!window.__noAppWord) { setTimeout(() => { FaridaTab.appWord(); FaridaTab.fixWord().catch(() => {}); }, 8000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => { FaridaTab.appWord(); FaridaTab.fixWord().catch(() => {}); }, 3000); }); }
 
   // «فريدة» tab (he asked Dec 20: «اعمل لفريده زرار جديد فالمنيو اللي تحت جنب الاجهزه و انقل فيه الزراير بتاعتها … هيبقي فيه
   // حجات كتير»): everything of hers lives here (moved out of «الاتصال ومساعد البيت»); her next things go here too.
@@ -4237,8 +4254,8 @@
         c.innerHTML = PlaceMap.html(wr, pics()); PlaceMap.paint(c, wr, pics());
         c.querySelector(".pmap").onclick = () => PlaceMap.big(whereGet, pics());
         const rf = c.querySelector(".pmrf"); if (rf) rf.onclick = async (ev) => { ev.stopPropagation(); rf.disabled = true; whereShow(await whereGet()); }; };
-      whereGet().then(whereShow);
-      const whereT = setInterval(() => { if (!m.isConnected) { clearInterval(whereT); return; } if (!document.hidden) whereGet().then(whereShow); }, 60000);
+      FaridaTab.fixWord(true).catch(() => false).then((sent) => new Promise((r) => setTimeout(r, sent ? 1500 : 0))).then(() => whereGet()).then(whereShow);
+      const whereT = setInterval(() => { if (!m.isConnected) { clearInterval(whereT); return; } if (!document.hidden) FaridaTab.fixWord().catch(() => {}).then(() => whereGet()).then(whereShow); }, 60000);
       const send = async (q, done) => {
         try { const [res, l, h] = await FaridaTab.places(q); list = l; her = h && typeof h === "object" ? h : null; draw(); st(res || (list.length ? tr("دي أماكنك") : tr("مفيش أماكن لسه")), /^✓/.test(res) ? "ok" : ""); if (done) done(); return true; }
         catch (er) { st(why(er), "warn"); toast(why(er)); return false; }

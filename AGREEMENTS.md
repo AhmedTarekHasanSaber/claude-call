@@ -3782,6 +3782,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   full screen; ↻ and every minute while open. The house answers `farida_places {where: {w, h}}` with `farida_where {map, home, people}`
   in the PICTURE'S DOTS ONLY: no lat/lon ever reaches the phone (the house side is the tablet thread's: farida_places / farida_map).
   An older house sends nothing and the card stays hidden. Test: `places_ui.js`.
+  His phone's own sender (PlaceWatch) has never reached the house («house answered 0 (Wi-Fi)», a connection error it doesn't name):
+  until the next APK says why, the page sends the phone's fix itself (`FaridaTab.fixWord`, the way all its commands reach the house)
+  when the app opens or comes back, every 2 min while «أماكني» is open, only with «allowed all the time» and his switch on; nothing kept.
 
 ## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)
 He said (by voice): «عايزك تعملي لي board على التابلت بتاع فريدة … لوحة كمان، تبقى بعد اللوحتين اللي موجودين بتوع الطقس والساعة … لما بتعمل حاجة صح

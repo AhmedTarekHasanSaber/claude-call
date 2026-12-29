@@ -89,6 +89,8 @@ const WHERE = (q) => ({ map: { w: q.w, h: q.h, areas: [['green', [100, 100, 300,
     await p.waitForTimeout(900); await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-pmapbig.png') });
     await p.click('.fmapbig [data-x]'); await p.waitForTimeout(600);
     if (await p.$('.fmapbig')) errs.push('the big map did not close'); }
+  // his switch off (not «allowed all the time» yet): the page sends no fix of its own
+  if (cmds.some((o) => /farida_fix/.test(o.command))) errs.push('a fix went with his switch off');
   const lp = () => places[places.length - 1] || {};
   if ((await p.$$('.fplaces .fplrow')).length !== 3) errs.push('rows: ' + (await p.$$('.fplaces .fplrow')).length);
   if (await p.$('.fplrow[data-id=home] [data-a=del]')) errs.push('home can be deleted');
@@ -104,6 +106,11 @@ const WHERE = (q) => ({ map: { w: q.w, h: q.h, areas: [['green', [100, 100, 300,
   if (!(await p.$('#fplallow'))) errs.push('no «اسمح» for the phone telling the house');
   await p.click('#fplallow'); if (!(await p.evaluate(() => window.__askedAlways))) errs.push('«اسمح» did not ask Android');
   await p.evaluate(() => { window.__always = 1; }); await p.waitForTimeout(6500);
+  // Dec 29 (PlaceWatch's own sends never reached the house): with the switch on, opening «أماكني» sends the phone's fix through the page
+  { const n0 = cmds.length; await p.click('.sheetback button').catch(() => {}); await p.waitForTimeout(700); await p.click('.ftile[data-t=places]'); await p.waitForTimeout(6000);
+    const fx = cmds.slice(n0).map((o) => JSON.parse(o.command)).filter((c) => c.op === 'farida_fix');
+    if (fx.length !== 1 || fx[0].la !== 30.0987654 || fx[0].src !== 'phone' || !(fx[0].acc === 20)) errs.push('the page\'s fix: ' + JSON.stringify(fx).replace(/[0-9]{2}\.[0-9]+/g, '<n>'));
+    const ls = await p.evaluate(() => JSON.stringify(localStorage)); if (/30\.09|31\.23/.test(ls)) errs.push('a place kept on the page'); }
   if (!/البيت استلم مكانك/.test(await p.$eval('#fplpw', (e) => e.textContent).catch(() => ''))) errs.push('what the phone did is not shown');
   await p.waitForTimeout(400); await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places.png'), fullPage: true });
   await p.click('.fplrow[data-id=home] .fplleg .sw[data-a=leave]'); await p.waitForTimeout(1500);
