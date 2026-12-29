@@ -10150,7 +10150,10 @@ vpn() { for u in 1 2 3 4 5; do case ",$(nvram get vpn_clientx_eas)," in *",$u,"*
 vok() { for u in $(vpn); do [ "$(nvram get vpn_client${u}_state)" = 2 ] && ping -c1 -W3 -I tun1$u 8.8.8.8 >/dev/null 2>&1 || return 1; done; return 0; }
 ifn() { i=$(nvram get wan$1_gw_ifname); [ -n "$i" ] || i=$(nvram get wan$1_ifname); echo $i; }
 up() { i=$(ifn $1); [ "$(nvram get wan$1_state_t)" = 2 ] && [ -n "$i" ] && { ping -c1 -W3 -I $i 8.8.8.8 >/dev/null 2>&1 || ping -c1 -W3 -I $i 1.1.1.1 >/dev/null 2>&1; }; }
-net() { [ "$(nvram get wan_primary)" = "$1" ] && up $1; }
+# (Dec 29, r30-swaplog: the router sends ALL traffic through the VPN with a kill switch, its own pings too: on the new line
+# nothing passes until the VPN is back over it, about a minute. A line counts as carrying the house when it answers
+# through its own interface OR the VPN answers through its tunnel)
+net() { [ "$(nvram get wan_primary)" = "$1" ] && [ "$(nvram get wan$1_state_t)" = 2 ] && { up $1 || { [ -n "$(vpn)" ] && vok; }; }; }
 t0=$(date +%s); el() { echo $(($(date +%s) - t0)); }
 # the VPN is never left down: waited for, then restarted, then once more a minute later (vfix2)
 vfix() { say "doing step=vpn"; sleep 5; sleep 5; sleep 5; sleep 5
@@ -10163,13 +10166,13 @@ say "doing step=switch"
 nvram set wans_mode=fo; nvram set wan_unit=$to
 service "restart_wan_if $to"
 # Dec 29, his swaps: the 140 line (unit 1, his name for it) is a cold standby (wans_standby=0: not connected until it is needed) and it all went
-# back at 90 s. A line that was down gets 3 minutes by the clock (the count of turns is only a cap); the timeline (every
+# back at 90 s, before the VPN was back over the new line. Every swap gets 3 minutes by the clock (the count of turns is only a cap); the timeline (every
 # ~15 s: seconds, primary, the line's state, its internet) goes in the answer so a failure says why.
-[ "$ws" = 2 ] && { lim=90; cap=18; } || { lim=180; cap=36; }
+lim=180; cap=36   # (the VPN's own reconnect is ~60 s after the line: 90 s was too short even for a line that was up)
 tl=""; n=0; ok=0
 while [ $n -lt $cap ] && [ $(el) -lt $lim ]; do sleep 5; n=$((n + 1))
   net $to && { ok=1; break; }
-  [ $((n % 3)) = 0 ] && tl="$tl$(el)s:p$(nvram get wan_primary)s$(nvram get wan${to}_state_t),"
+  [ $((n % 3)) = 0 ] && tl="$tl$(el)s:p$(nvram get wan_primary)s$(nvram get wan${to}_state_t)v$(for u in $(vpn); do printf %s "$(nvram get vpn_client${u}_state)"; done),"
   [ "$ws" = 2 ] && [ $n = 8 ] && [ "$(nvram get wan_primary)" = "$old" ] && up $old && {
     nvram set wans_mode=$om; nvram set wan_unit=$ou; vfix2; say "failed why=noswitch back=1 vpn=$(vok && echo 1 || echo 0) it=$n tl=$tl"; exit 0; }
 done

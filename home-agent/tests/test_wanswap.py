@@ -12,7 +12,7 @@ FAKE = {
     "nvram": '#!/bin/sh\nD=$FAKEDIR/nv; mkdir -p $D\ncase "$1" in get) if [ "$2" = wan1_state_t ] && [ -f $FAKEDIR/slow ]; then c=$(($(cat $FAKEDIR/cnt 2>/dev/null || echo 0) + 1)); echo $c > $FAKEDIR/cnt; [ $c -gt $(cat $FAKEDIR/slow) ] && cat $D/$2 || echo 0; else cat $D/$2 2>/dev/null; fi ;; set) k=${2%%=*}; echo "${2#*=}" > $D/$k; echo "$2" >> $FAKEDIR/sets ;; commit) echo commit >> $FAKEDIR/sets ;; esac\n',
     "service": '#!/bin/sh\necho "$1" >> $FAKEDIR/svc\nD=$FAKEDIR/nv\ncase "$1" in restart_wan_if*) u=${1##* }; echo $u > $D/wan_primary; for x in 0 1; do echo 0 > $D/wan${x}_state_t; done; [ -f $FAKEDIR/up.$u ] && echo 2 > $D/wan${u}_state_t ;;\n restart_vpnclient*) n=${1#restart_vpnclient}; echo 2 > $D/vpn_client${n}_state ;; esac\n',
     # ping -I <if>: a tunnel answers while its client is up; a line's interface while that line has internet
-    "ping": '#!/bin/sh\ni=""; while [ $# -gt 0 ]; do [ "$1" = -I ] && i=$2; shift; done\ncase "$i" in tun1*) [ "$(cat $FAKEDIR/nv/vpn_client${i#tun1}_state)" = 2 ] ;; vlan2) [ -f $FAKEDIR/up.0 ] && [ "$(cat $FAKEDIR/nv/wan0_state_t)" = 2 ] ;; vlan3) [ -f $FAKEDIR/up.1 ] && [ "$(cat $FAKEDIR/nv/wan1_state_t)" = 2 ] ;; *) exit 1 ;; esac\n',
+    "ping": '#!/bin/sh\ni=""; while [ $# -gt 0 ]; do [ "$1" = -I ] && i=$2; shift; done\ncase "$i" in tun1*) p=$(cat $FAKEDIR/nv/wan_primary); [ "$(cat $FAKEDIR/nv/vpn_client${i#tun1}_state)" = 2 ] && [ -f $FAKEDIR/up.$p ] ;; vlan2) [ -f $FAKEDIR/up.0 ] && [ "$(cat $FAKEDIR/nv/wan0_state_t)" = 2 ] ;; vlan3) [ -f $FAKEDIR/up.1 ] && [ "$(cat $FAKEDIR/nv/wan1_state_t)" = 2 ] ;; *) exit 1 ;; esac\n',
     "sleep": '#!/bin/sh\nexit 0\n',
 }
 
@@ -71,18 +71,27 @@ class WanSwap(unittest.TestCase):
 
     def test_a_line_that_never_comes_says_its_timeline(self):
         res, *_ = self.run_sh("1", up=["0"])
-        self.assertRegex(res, r"tl=(\d+s:p1s0,)+$")   # primary moved, the line never connected
+        self.assertRegex(res, r"tl=(\d+s:p1s0v2,)+$")   # primary moved, the line never connected
 
     def test_the_vpn_comes_back_after_a_rollback_too(self):   # Dec 29: «back=1 vpn=0» after his first swap
         res, mode, prim, svc = self.run_sh("1", up=["0"], vpn_after_swap="0")
         self.assertTrue(res.startswith("failed why=noinet back=1 vpn=1"), res)
         self.assertIn("restart_vpnclient1", svc)
 
-    def test_90_s_for_a_line_that_was_up_3_min_for_a_cold_one(self):   # (read before the restart: Fable)
+    def test_3_min_for_every_line(self):   # (r30-swaplog: the VPN comes back over the new line ~60 s after it; 90 s was too short)
         res, *_ = self.run_sh("1", up=["0"], ws="2")
-        self.assertIn(" it=18 ", res)
+        self.assertIn(" it=36 ", res)
         res, *_ = self.run_sh("1", up=["0"])
         self.assertIn(" it=36 ", res)
+
+    def test_the_vpn_back_over_the_new_line_counts_as_internet(self):   # Dec 29: the kill switch takes the router's own pings too
+        d_ping = FAKE["ping"]
+        try:   # the line's own interface never answers; the tunnel does once the VPN is up over it
+            FAKE["ping"] = d_ping.replace('vlan3) [ -f $FAKEDIR/up.1 ]', 'vlan3) false && [ -f $FAKEDIR/up.1 ]')
+            res, mode, prim, svc = self.run_sh("1", up=["0", "1"])
+        finally: FAKE["ping"] = d_ping
+        self.assertTrue(res.startswith("done primary=1 vpn=1"), res)
+        self.assertEqual((mode, prim), ("fo", "1"))
 
     def test_the_vpn_is_tried_again_a_minute_later(self):
         res, *_, svc = self.run_sh("1", up=["0", "1"], vpn_after_swap="0")
