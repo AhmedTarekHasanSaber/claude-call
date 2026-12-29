@@ -3817,6 +3817,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   each person's row has the photo (tap = upload, long press = off) and «غيّر الصورة»; EACH PLACE'S ICON is its logo (tap = upload,
   `cc_pplpic` "pl:<id>", on the phone only): the home's logo is the home pin on the map, a place's logo stands by whoever is in it.
   ONE «جرّب» card right under the map (place, who, «داخل عليه / وصل / مشي»); a place without a saved point says how to give it one.
+  Dec 29 evening (he said «ضيفلي شخصين كمان للاماكن», the house's side by the tablet thread): «ناس تانية من البيت» card, up to four
+  (k1..k4): a name (kept on the house only, never git / tests / logs), girl / boy, on / off, «كود الربط» (6 digits, 10 min, typed in
+  their phone's app on the home Wi-Fi); on each place their two switches + words like Heba's (`k1_arrive_on` …); on the map their
+  colours k1 #ff8fd0 · k2 #4fd6d2 · k3 #ffd166 · k4 #c7d2e8 and photo (on this phone only); «جرّب» takes them too.
 
 ## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)
 He said (by voice): «عايزك تعملي لي board على التابلت بتاع فريدة … لوحة كمان، تبقى بعد اللوحتين اللي موجودين بتوع الطقس والساعة … لما بتعمل حاجة صح

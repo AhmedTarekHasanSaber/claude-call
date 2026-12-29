@@ -13,7 +13,7 @@ let herWhy = '', noWhere = false;
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
-  const cmds = [], posted = [], outs = [], places = []; let window_her = true; const herSt = { on: true, ago: 12 };
+  const cmds = [], posted = [], outs = [], places = []; let window_her = true; const herSt = { on: true, ago: 12 }; let moreSt = [], moreCode = '';
   let pl = [{ id: 'home', name: 'البيت', have: true, on: true, own: true, in: 'بابا وصل البيت', out: 'بابا مشي من البيت',
       arrive: { on: true, text: '', auto: 'بابا وصل البيت' }, leave: { on: false, text: 'بابا خرج', auto: 'بابا مشي من البيت' } },
     { id: 'work', name: 'الشغل', have: false, on: false, own: true, in: '', out: '' },
@@ -45,7 +45,13 @@ let herWhy = '', noWhere = false;
         if (lc.her) herSt.on = lc.her.on;
         if (lc.set && lc.set.id) { const x = pl.find((y) => y.id === lc.set.id); if (x) { x.her = x.her || { arrive: { on: false, text: '', auto: 'ماما وصلت' }, leave: { on: false, text: '', auto: 'ماما مشيت' } };
           for (const k of ['arrive', 'leave']) { if (('her_' + k + '_on') in lc.set) x.her[k].on = lc.set['her_' + k + '_on']; if (('her_' + k + '_text') in lc.set) x.her[k].text = lc.set['her_' + k + '_text']; } } }
-        m = { id: last.id, kind: 'devices', farida_places: pl, ...(window_her ? { farida_her: herSt } : {}), ...(lc.where && !noWhere ? { farida_where: WHERE(lc.where) } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
+        moreCode = '';
+        if (lc.more && lc.more.set) { const q = lc.more.set; let k = q.id && moreSt.find((y) => y.id === q.id);
+          if (!k) { k = { id: 'k' + (moreSt.length + 1), name: '', g: 1, on: true, linked: false, ago: null }; moreSt.push(k); } Object.assign(k, q, { id: k.id }); }
+        if (lc.more && lc.more.del) moreSt = moreSt.filter((y) => y.id !== lc.more.del);
+        if (lc.more && lc.more.code) moreCode = '482913';
+        if (lc.set && lc.set.id && 'k1_arrive_on' in lc.set) { const x = pl.find((y) => y.id === lc.set.id); x.more = { k1: { arrive: { on: lc.set.k1_arrive_on, text: '', auto: '' }, leave: { on: false, text: '', auto: '' } } }; }
+        m = { id: last.id, kind: 'devices', farida_places: pl, farida_more: moreSt, ...(moreCode ? { farida_more_code: moreCode } : {}), ...(lc.more ? { result: '✓ اتحفظ' } : {}), ...(window_her ? { farida_her: herSt } : {}), ...(lc.where && !noWhere ? { farida_where: WHERE(lc.where) } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
       if (lc.op === 'farida_place_test') { places.push(lc); m = { id: last.id, kind: 'devices', result: '✓ ظهر على التلفزيون: «بابا وصل الشغل»' }; }
       if (lc.op === 'farida_people') m = { id: last.id, kind: 'devices', farida_people: people };
       if (lc.op === 'farida_learn') { if (lc.name) people.push({ id: 'p9', name: lc.name, role: lc.role, pics: 0, notes: 0, who: lc.who, how: lc.how });
@@ -169,6 +175,16 @@ let herWhy = '', noWhere = false;
   if (await p.$('.fplrow[data-id=home] .chip[data-a=del]')) errs.push('home can be deleted');
   p.once('dialog', (d) => d.accept('بيت العيلة')); await p.click('.fplrow[data-id=home] .chip[data-a=name]'); await p.waitForTimeout(1500);
   if (!lp().set || lp().set.name !== 'بيت العيلة' || lp().set.id !== 'home') errs.push('home rename: ' + JSON.stringify(lp()));
+  // Dec 29 («ضيفلي شخصين كمان للاماكن»): a name, girl / boy, a code to link, a switch on each place, a «جرّب» chip
+  await p.fill('#fplkname', 'سلمى'); await p.click('#fplmore [data-addg="1"]'); await p.click('#fplkadd'); await p.waitForTimeout(1800);
+  { const q = places.filter((x) => x.more).pop(); if (!q || q.more.set.name !== 'سلمى' || q.more.set.g !== 1) errs.push('add more: ' + JSON.stringify(q)); }
+  if (!(await p.$('#fplmore .fplk[data-k=k1]'))) errs.push('no k1 row');
+  await p.click('#fplmore .fplk[data-k=k1] [data-k=code]'); await p.waitForTimeout(1800);
+  { const t = await p.$eval('#fplmore .fplk[data-k=k1] .fplcode', (e) => (e.hidden ? 'HIDDEN ' : '') + e.textContent).catch(() => 'none'); if (!/482 913/.test(t) || /HIDDEN/.test(t)) errs.push('code: ' + t); }
+  await p.click('.fplrow[data-id=work] .fplklegs[data-kw=k1] [data-a=k1_arrive]'); await p.waitForTimeout(1800);
+  { const q = places.filter((x) => x.set && 'k1_arrive_on' in x.set).pop(); if (!q || q.set.id !== 'work' || q.set.k1_arrive_on !== true) errs.push('k1 switch: ' + JSON.stringify(q)); }
+  if (!(await p.$('#fpltry [data-tw=k1]'))) errs.push('no k1 in «جرّب»');
+  await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places-more.png'), fullPage: true });
   // Dec 29: «جرّب» sends the house's test of the same news, and a second try within 30 s waits
   await p.click('.fplrow[data-id=home] .fplme [data-test=arrive]'); await p.waitForTimeout(1800);
   const t1 = places.filter((x) => x.op === 'farida_place_test');

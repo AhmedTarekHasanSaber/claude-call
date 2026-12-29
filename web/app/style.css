@@ -1182,3 +1182,7 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fmaptry .pmsay{display:flex;gap:10px;align-items:center;padding:14px 16px;margin:4px 0 10px;border-radius:16px;background:color-mix(in srgb,var(--who) 22%,#1c1c1e);border:1.5px solid var(--who)}
 .fmaptry .pmsay svg{width:26px;height:26px;flex:none;fill:var(--who)}.fmaptry .pmsay b{font-size:18px;line-height:1.4}
 .fmaptry .fhst{display:block;margin:8px 4px}
+/* Dec 29: more of the house in «أماكني» */
+.fplmore .fplk{border-inline-start:3px solid var(--who);margin:6px 10px;border-radius:12px;background:color-mix(in srgb,var(--who) 8%,transparent)}
+.fplmore .fplk .chips{padding:4px 0 0}.fplmore .fplcode{margin-top:8px;padding:10px 12px;border-radius:12px;background:#0f2a1c}
+.fplmore .fplcode b{font-size:26px;letter-spacing:4px;display:block;color:#5fd38d}.fplmore .fplkadd{padding:4px 14px 14px}
