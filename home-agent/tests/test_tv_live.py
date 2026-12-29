@@ -50,3 +50,9 @@ class Arrive(unittest.TestCase):
         act = open(os.path.join(os.path.dirname(SRC), "ArriveActivity.java"), encoding="utf-8").read()
         for k in ('optJSONArray("at")', 'optJSONArray("home")', 'optString("color"', 'optString("eta"', "DashPathEffect", "0xFF1E8E5A", "\u0627\u0644\u0628\u064a\u062a"):
             self.assertIn(k.encode().decode("unicode_escape") if "\\u" in k else k, act)
+
+    def test_his_pictures_of_the_place_and_home(self):
+        # Dec 29: the pictures he puts in «أماكني» show on the screens (map.json logo / hlogo -> place.jpg / home.jpg)
+        act = open(os.path.join(os.path.dirname(SRC), "ArriveActivity.java"), encoding="utf-8").read()
+        for k in ('optBoolean("logo"', 'optBoolean("hlogo"', '"place.jpg"', '"home.jpg"', "circlePic(cv, hlogo"):
+            self.assertIn(k, act)

@@ -46,6 +46,9 @@ public class ArriveActivity extends Activity {
     final Handler h = new Handler(Looper.getMainLooper());
     final Map<String, Bitmap> tiles = new HashMap<>();
     Bitmap pic;
+    // Dec 29 (he said, through the tablet thread: the pictures he puts for people and places in «أماكني» must show on the
+    // screens): map.json's logo / hlogo = place.jpg / home.jpg beside it; the place's on the card's left, home's in its disc
+    Bitmap logo, hlogo;
     MediaPlayer mp;
     double lat, lon;
     String say, tileUrl;
@@ -123,6 +126,11 @@ public class ArriveActivity extends Activity {
                 String js = fetchText(tileUrl);
                 org.json.JSONObject m = null;
                 if (js != null) try { m = new org.json.JSONObject(js); } catch (Exception e) { Log.w(TAG, "arrive: bad map: " + e); }
+                if (m != null) {   // the place's and home's own pictures, from the same address (none: the drawn ones stay)
+                    String base = tileUrl;   // (its query, if any, goes along)
+                    if (m.optBoolean("logo", false)) logo = fetch(base.replace("map.json", "place.jpg"));
+                    if (m.optBoolean("hlogo", false)) hlogo = fetch(base.replace("map.json", "home.jpg"));
+                }
                 final org.json.JSONObject mm = m;
                 h.post(() -> { map = mm; mapDone = true; if (shown) view.invalidate(); ready(); });
                 return;
@@ -228,7 +236,8 @@ public class ArriveActivity extends Activity {
                 hp.lineTo(homeX + 4.2f * u, homeY + 4.6f * u); hp.lineTo(homeX - 4.2f * u, homeY + 4.6f * u); hp.lineTo(homeX - 4.2f * u, homeY - 0.6f * u);
                 hp.lineTo(homeX - 5.4f * u, homeY - 0.6f * u); hp.close();
                 hp.addRect(homeX - 1.3f * u, homeY + 1.2f * u, homeX + 1.3f * u, homeY + 4.6f * u, Path.Direction.CW);
-                p.setColor(Color.WHITE); cv.drawPath(hp, p);
+                if (hlogo != null) circlePic(cv, hlogo, homeX, homeY, hr);   // his picture of home, in the white ring
+                else { p.setColor(Color.WHITE); cv.drawPath(hp, p); }
                 p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(22 * s);
                 p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(5 * s); p.setColor(0xEBFFFFFF);
                 cv.drawText("البيت", homeX, homeY + hr + 26 * s, p);
@@ -274,16 +283,35 @@ public class ArriveActivity extends Activity {
                 p.setColor(0xFF70757A); p.setTextSize(13 * s); p.setTypeface(Typeface.DEFAULT); p.setTextAlign(Paint.Align.LEFT);
                 cv.drawText("© OpenStreetMap", 16 * s, 24 * s, p);
             }
+            float left = cx0 + 24 * s;   // where the words must stop: the card's edge, or the place's picture
+            if (logo != null) {   // the place's own picture: a rounded square on the card's left (her eyes on the right)
+                float ls = 110 * s, lx = cx0 + 20 * s, ly = cy0 + (ch - ls) / 2f;
+                BitmapShader sh = new BitmapShader(logo, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                float lk = ls / Math.min(logo.getWidth(), logo.getHeight());
+                Matrix lm = new Matrix(); lm.setScale(lk, lk);
+                lm.postTranslate(lx + ls / 2f - logo.getWidth() * lk / 2f, ly + ls / 2f - logo.getHeight() * lk / 2f);
+                sh.setLocalMatrix(lm); p.setShader(sh);
+                cv.drawRoundRect(new RectF(lx, ly, lx + ls, ly + ls), 22 * s, 22 * s, p); p.setShader(null);
+                left = lx + ls + 24 * s;
+            }
             p.setColor(0xFF202124); p.setTextSize(52 * s); p.setTypeface(Typeface.DEFAULT_BOLD);
             p.setTextAlign(Paint.Align.RIGHT);
+            while (p.getTextSize() > 28 * s && p.measureText(say) > fx - 28 * s - left) p.setTextSize(p.getTextSize() - s);
             if (eta.isEmpty()) cv.drawText(say, fx - 28 * s, cy0 + ch / 2f + 18 * s, p);
             else {   // the sentence, and under it the small line: how far from home, how long by car
                 cv.drawText(say, fx - 28 * s, cy0 + ch * 0.45f, p);
                 p.setColor(0xFF5F6368); p.setTextSize(27 * s); p.setTypeface(Typeface.DEFAULT);
-                float room = fx - 28 * s - (cx0 + 24 * s);
+                float room = fx - 28 * s - left;
                 while (p.getTextSize() > 16 * s && p.measureText(eta) > room) p.setTextSize(p.getTextSize() - s);
                 cv.drawText(eta, fx - 28 * s, cy0 + ch * 0.8f, p);
             }
+        }
+
+        void circlePic(Canvas cv, Bitmap b, float x, float y, float r) {
+            BitmapShader sh = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            float k = 2 * r / Math.min(b.getWidth(), b.getHeight());
+            Matrix m = new Matrix(); m.setScale(k, k); m.postTranslate(x - b.getWidth() * k / 2f, y - b.getHeight() * k / 2f);
+            sh.setLocalMatrix(m); p.setShader(sh); cv.drawCircle(x, y, r, p); p.setShader(null);
         }
 
         // farida/app/src/main/assets/arrive.js draw() + words(), the same colours, widths and names-never-over-each-other;
