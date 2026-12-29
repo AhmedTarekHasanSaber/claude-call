@@ -3956,7 +3956,8 @@ He said (through the main chat): «اعمل لي ستريك جديدة منفص�
   phone app's `ic_launcher.xml`), the label «فريدة», the same signing key, minSdk 26, arm64.
 - IT UPDATES ITSELF, NO TAP (like Heba's): `UpJob` hourly with the app closed + when she leaves it, never over her screen; dist/layan.apk + dist/layan-version.json
   (a HIGHER versionCode, its sha256). Build 3 (his general rules of Dec 29): on the home Wi-Fi the update comes from the HOUSE (build 4: `/dist/layan-version.json` / `/dist/layan.apk`
-  on the LAN door, the NAS keeping every app's newest build), GitHub only away or while the house has no such door (404); its build number shows, no tap on it and no line under her stars (rule 7). Build 1 was sent ONCE in the chat (he asked for the file; the app had no updater on
+  on the LAN door, the NAS keeping every app's newest build), GitHub only away or while the house has no such door (404); no line under her stars (rule 7); build 5: a tap on its build number looks for an update at once
+  (his rule 8, «زي تطبيق هبة»). Build 1 was sent ONCE in the chat (he asked for the file; the app had no updater on
   her phone yet); never again.
 - ITS OWN TAILSCALE: the phone app's tsn.aar in `TsService` (":ts"), node «farida-layan», control port 47259 (phone 47219, tablet 47229, Heba 47239, Koky 47249); the house
   first on the home Wi-Fi (same /24), then its own forward, then the Tailscale app's 100.x. HIS one login: a QR on her screen he scans from his phone.

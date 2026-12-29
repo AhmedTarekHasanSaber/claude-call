@@ -90,6 +90,11 @@ public class MainActivity extends Activity {
         }
         /** her own yes on the consent screen (the only way it is ever set); then Android's permission, from her hand */
         @JavascriptInterface public void agree() { ui.post(() -> placeTo(true)); }
+        /** a tap on the build number (his rule 8, Dec 29): look now, a newer build fetched and installed at once */
+        @JavascriptInterface public void upNow() {
+            final Context c = MainActivity.this;
+            Updater.check(c, () -> ui.post(() -> { if (web != null) web.evaluateJavascript("window.onUp&&onUp(" + org.json.JSONObject.quote(Updater.res) + ")", null); }), true, true);
+        }
         /** her map question (Dec 29): "ask" while her places run and she hasn't answered it; else "yes" / "no" / "" */
         @JavascriptInterface public String map() {
             Context c = MainActivity.this; String m = Place.map(c);

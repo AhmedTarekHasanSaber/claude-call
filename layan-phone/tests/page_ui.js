@@ -7,11 +7,11 @@ const path = require('path');
   const errs = [], b = await chromium.launch(), p = await b.newPage({ viewport: { width: 400, height: 860 } });
   p.on('pageerror', (e) => errs.push(e.message));
   await p.addInitScript(() => {
-    const kept = JSON.parse(localStorage.getItem('fake') || '{}');
+    const kept = JSON.parse(window.name || localStorage.getItem('fake') || '{}');   // (window.name: kept over a reload for sure; Chromium's file:// storage sometimes isn't)
     const B = { name: 'Kid', ver: 3, week: 1, star: 2, x: 1, last: { star: 4, x: 0 }, items: [
       { id: 'i1', k: 'star', why: 'رتبت لعبها', at: Date.now() / 1000 - 7200 }, { id: 'i2', k: 'x', why: 'زعقت', at: Date.now() / 1000 - 3600 }, { id: 'i3', k: 'star', why: 'ذاكرت', at: Date.now() / 1000 - 60 }] };
     const S = window.__S = { paired: !!kept.paired, code: '482913', board: '111222', reqs: [], place: kept.paired ? 'on' : 'ask', agreed: 0, maps: [], ts: 'NeedsLogin', hers: false };
-    const keep = () => localStorage.setItem('fake', JSON.stringify({ paired: S.paired }));
+    const keep = () => { localStorage.setItem('fake', JSON.stringify({ paired: S.paired })); window.name = JSON.stringify({ paired: S.paired }); };
     window.Nas = {
       version: () => 1, newKey: () => { S.newKeys = (S.newKeys || 0) + 1; }, paired: () => S.paired, setPaired: (v) => { S.paired = v; keep(); },
       ts: () => JSON.stringify(S.ts === 'NeedsLogin' ? { state: S.ts, url: 'https://login.tailscale.com/a/abc123def' } : { state: S.ts }), place: () => S.place,
@@ -29,7 +29,7 @@ const path = require('path');
     };
   });
   const vis = (s) => p.$eval(s, (e) => !e.hidden);
-  await p.goto('file://' + path.join(__dirname, '../app/src/main/assets/index.html')); await p.evaluate(() => localStorage.removeItem('fake'));
+  await p.goto('file://' + path.join(__dirname, '../app/src/main/assets/index.html')); await p.evaluate(() => { localStorage.removeItem('fake'); window.name = ''; });
   if (!(await vis('#pair')) || await vis('#home')) errs.push('first: the pairing screen');
   if (await vis('#onlycard')) errs.push('nothing asked before it is linked');
   await p.fill('#code', '111222'); await p.click('#pairgo'); await p.waitForTimeout(300);
@@ -62,15 +62,16 @@ const path = require('path');
   if (!(await vis('#tsqr svg')) || !/يمسح الكود/.test(await p.textContent('#tsst'))) errs.push('ts: the login is a QR for his phone');
   await p.evaluate(() => { __S.ts = 'Running'; }); await p.waitForTimeout(5400);
   if (await vis('#tsqr') || !/شغال/.test(await p.textContent('#tsst'))) errs.push('ts: running, said, no QR');
-  // the build number shows; a tap does nothing (his rule 7, Dec 29: nothing he didn't ask for)
-  if (!/نسخة/.test(await p.textContent('#ver'))) errs.push('ver: shown');
+  // the build number (his rule 8): a tap looks at once; the latest said, a newer one said
   await p.click('#ver'); await p.waitForTimeout(150);
-  if (await p.evaluate(() => __S.ups)) errs.push('ver: no tap-to-update on her app');
+  if (await p.evaluate(() => __S.ups) !== 1 || !/آخر نسخة/.test(await p.textContent('#toast'))) errs.push('ver: a tap looks, «the latest» said');
+  await p.evaluate(() => { __S.upRes = 'new 9'; }); await p.click('#ver'); await p.waitForTimeout(150);
+  if (await p.evaluate(() => __S.ups) !== 2 || !/بنزّل نسخة/.test(await p.textContent('#toast'))) errs.push('ver: a newer one fetched, said');
   if (await p.$('#st')) errs.push('no extra line under her stars');
   // her row gone on the NAS (Place got 403): back to linking, in words
   await p.evaluate(() => { __S.paired = false; onResume(); }); await p.waitForTimeout(100);
   if (!(await vis('#pair')) || !/اتفصل/.test(await p.textContent('#pairst'))) errs.push('unlinked by the house: the linking screen, in words');
-  await p.evaluate(() => { __S.paired = true; localStorage.setItem('fake', JSON.stringify({ paired: true })); });
+  await p.evaluate(() => { __S.paired = true; localStorage.setItem('fake', JSON.stringify({ paired: true })); window.name = JSON.stringify({ paired: true }); });
   await p.reload(); await p.waitForTimeout(400);
   if (!(await vis('#home')) || await vis('#pair')) errs.push('reopened: her screen');
   if (await p.evaluate(() => __S.noKid)) errs.push('pairing: always kid: 1 (the house refuses a board code before keeping a key)');

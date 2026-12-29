@@ -199,8 +199,17 @@
   window.onResume = () => { if (!$("home").hidden) { if (N && N.paired && !N.paired()) { pairShow("الموبايل ده اتفصل من البيت: اربطه تاني بكود جديد من «أماكني»"); return; } placeDraw(); read(); } };
   window.onBack = () => false;
 
-  // ---- its build number shows (as every Farida app); no tap of it (Dec 29, his rule 7: nothing he didn't ask for on her app)
+  // ---- its build number: a tap looks for an update at once (his rule 8, Dec 29, «زي تطبيق هبة»)
   try { $("ver").textContent = "نسخة " + AR(N && N.version ? N.version() : 0); } catch (e) { /* fine */ }
+  let upBusy = false;
+  $("ver").onclick = () => { if (upBusy || !N || !N.upNow) return; upBusy = true; toast("بشوف فيه نسخة أحدث…"); N.upNow(); };
+  window.onUp = (r) => {
+    upBusy = false; r = String(r || "");
+    if (r === "same") toast("دي آخر نسخة ✓");
+    else if (r.startsWith("new ")) toast("بنزّل نسخة " + AR(+r.slice(4) || 0) + "، هتتركّب دلوقتي");
+    else if (r === "busy") toast("التحديث شغال دلوقتي، استني شوية");
+    else toast("مقدرتش أشوف التحديثات، جرّبي تاني");
+  };
   if (N && N.paired && N.paired()) homeShow(); else pairShow("");
 })();
 </script>
