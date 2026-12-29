@@ -10114,6 +10114,99 @@ def farida_fix_settle(who=None):
         except Exception as e: diag("farida places: a phone's news: " + type(e).__name__)
 
 PHONE_APP = {}
+# Dec 29 (he asked from his phone: «الخطين … واحد فيهم شغال active والتاني stand by، ولو عملت hold على أي واحد فيهم … يقلبوا
+# مكان بعض … لازم تكون بتsync مع الراوتر»): the line he holds becomes the router's active one. Done the router's own way
+# (its Network Map does exactly this, r28-wanline): wans_mode «fo» (failover without failback, so his choice stays) and
+# restart_wan_if <unit>. Failover stays on: if the new line dies the router moves to the other. The script runs on the
+# router by itself (a NAS restart can't leave it half done): no internet on the new line in 90 s = everything back as it
+# was. The VPN client comes back by itself; if not in a minute it is started again (the VPN is never dropped). Only his
+# hold starts it: nothing here flips on its own.
+WANSWAP_SH = r"""#!/bin/sh
+to=$1; R=/tmp/ccwanswap.res; K=/tmp/ccwanswap.lock; old=$(nvram get wan_primary); om=$(nvram get wans_mode); ou=$(nvram get wan_unit)
+say() { echo "$*" > $R.t; mv $R.t $R; }
+mkdir $K 2>/dev/null || { [ -n "$(find $K -mmin +8 2>/dev/null)" ] && rm -rf $K && mkdir $K; } || { say "failed why=busy"; exit 0; }
+trap 'rmdir $K 2>/dev/null' EXIT
+case "$om" in fo|fb) ;; *) say "failed why=mode:$om"; exit 0 ;; esac
+case "$to" in 0|1) ;; *) say "failed why=unit"; exit 0 ;; esac
+case "$(nvram get wans_dualwan)" in *none*|"") say "failed why=single"; exit 0 ;; esac
+vpn() { for u in 1 2 3 4 5; do case ",$(nvram get vpn_clientx_eas)," in *",$u,"*) echo $u ;; esac; done; }
+vok() { for u in $(vpn); do [ "$(nvram get vpn_client${u}_state)" = 2 ] && ping -c1 -W3 -I tun1$u 8.8.8.8 >/dev/null 2>&1 || return 1; done; return 0; }
+ifn() { i=$(nvram get wan$1_gw_ifname); [ -n "$i" ] || i=$(nvram get wan$1_ifname); echo $i; }
+up() { i=$(ifn $1); [ "$(nvram get wan$1_state_t)" = 2 ] && [ -n "$i" ] && { ping -c1 -W3 -I $i 8.8.8.8 >/dev/null 2>&1 || ping -c1 -W3 -I $i 1.1.1.1 >/dev/null 2>&1; }; }
+net() { [ "$(nvram get wan_primary)" = "$1" ] && up $1; }
+if [ "$old" = "$to" ]; then say "done primary=$to vpn=$(vok && echo 1 || echo 0) same=1"; exit 0; fi
+say "doing step=switch"
+nvram set wans_mode=fo; nvram set wan_unit=$to
+service "restart_wan_if $to"
+n=0; while [ $n -lt 18 ]; do sleep 5; n=$((n + 1)); net $to && break
+  [ $n = 8 ] && [ "$(nvram get wan_primary)" = "$old" ] && up $old && { nvram set wans_mode=$om; nvram set wan_unit=$ou; say "failed why=noswitch back=1 vpn=$(vok && echo 1 || echo 0)"; exit 0; }
+done
+if ! net $to; then
+  say "doing step=back"
+  nvram set wans_mode=$om; nvram set wan_unit=$ou
+  if ! net $old; then service "restart_wan_if $old"; n=0; while [ $n -lt 18 ]; do sleep 5; n=$((n + 1)); net $old && break; done; fi
+  net $old && b=1 || b=0
+  say "failed why=noinet back=$b vpn=$(vok && echo 1 || echo 0)"; exit 0
+fi
+nvram commit
+say "doing step=vpn"
+sleep 5; sleep 5; sleep 5; sleep 5
+n=0; while [ $n -lt 12 ]; do vok && break; sleep 5; n=$((n + 1)); done
+if ! vok; then for u in $(vpn); do [ "$(nvram get vpn_client${u}_state)" = 2 ] && ping -c1 -W3 -I tun1$u 8.8.8.8 >/dev/null 2>&1 || service "restart_vpnclient$u"; done
+  n=0; while [ $n -lt 12 ]; do sleep 5; n=$((n + 1)); vok && break; done; fi
+say "done primary=$to vpn=$(vok && echo 1 || echo 0)"
+"""
+WAN_SWAP = {}   # what the phone reads while it waits: {state doing|done|failed, to, at, say, why, roles}
+
+def _wan_swap_run(to):
+    nm = _line_name(to)
+    try:
+        r = subprocess.run(["ssh", "router", "cat > /tmp/ccwanswap.sh <<'CCEOF'\n" + WANSWAP_SH + "CCEOF\nrm -f /tmp/ccwanswap.res; "
+                            f"(nohup sh /tmp/ccwanswap.sh {to} </dev/null >/tmp/ccwanswap.out 2>&1 &); echo started"], capture_output=True, text=True, timeout=40)
+        if "started" not in r.stdout: raise RuntimeError("الراوتر ماردّش")
+        res, t0 = "", time.time()
+        while time.time() - t0 < 330:
+            time.sleep(5)
+            try: res = subprocess.run(["ssh", "router", "cat /tmp/ccwanswap.res 2>/dev/null"], capture_output=True, text=True, timeout=20).stdout.strip()
+            except Exception: continue   # the router is busy with its lines: ask again
+            if res.startswith(("done", "failed")): break
+        kv = dict(re.findall(r"(\w+)=(\S+)", res))
+        try: _wan_update(subprocess.run(["ssh", "router", "sh /jffs/scripts/cc-wan.sh show"], capture_output=True, text=True, timeout=30).stdout)
+        except Exception as e: print("wan swap show:", e, flush=True)
+        roles = {x["unit"]: x["role"] for x in _lines_view()}
+        if res.startswith("done"):
+            say = f"{nm} بقى الشغال" + ("" if kv.get("vpn") == "1" else "، بس الـ VPN لسه مارجعش")
+            WAN_SWAP.update(state="done", say=say, roles=roles)
+            if not kv.get("same"): house_event("net", f"بدّلت الخطين: {nm} بقى الشغال (من التليفون)")
+            diag(f"wan swap: line {to} active, vpn {'up' if kv.get('vpn') == '1' else 'NOT up'}")
+        else:
+            why = {"noinet": f"النت مارجعش على {nm} في دقيقة ونص، فرجّعت الراوتر زي ما كان",
+                   "single": "الراوتر مش شايف غير خط واحد", "unit": "خط مش معروف", "busy": "فيه تبديل لسه شغال على الراوتر",
+                   "noswitch": f"الراوتر مارضيش يقلب على {nm}، وفضل على الخط الشغال من غير ما يقطع"}.get(kv.get("why", ""), "")
+            if not why and kv.get("why", "").startswith("mode"): why = "الراوتر على وضع توزيع الحمل على الخطين، مش خط شغال وخط احتياطي"
+            if not res: why = "الراوتر ماقالش التبديل خلص في خمس دقايق"
+            WAN_SWAP.update(state="failed", why=why or "التبديل ماخلصش", roles=roles)
+            house_event("net", f"حاولت أبدّل الخطين لـ {nm} ومانفعش: {why or res}")
+            diag(f"wan swap to line {to} failed: {res or 'no answer'} (back {kv.get('back', '?')}, vpn {kv.get('vpn', '?')})")
+    except subprocess.TimeoutExpired:   # (its text holds the whole script: never in diag)
+        WAN_SWAP.update(state="failed", why="الراوتر ماردّش في الوقت"); diag(f"wan swap to line {to}: the router didn't answer in time")
+    except Exception as e:
+        WAN_SWAP.update(state="failed", why="مقدرتش أكلم الراوتر: " + str(e)[:80]); diag(f"wan swap to line {to}: {str(e)[:200]}")
+
+def wan_swap_op(req):
+    """{to: unit} = make that line the active one (his hold on his phone); {look: 1} = how the swap is going."""
+    if req.get("look"):
+        if WAN_SWAP: return dict(WAN_SWAP)
+        try: res = subprocess.run(["ssh", "router", "cat /tmp/ccwanswap.res 2>/dev/null"], capture_output=True, text=True, timeout=20).stdout.strip()   # the NAS restarted meanwhile
+        except Exception: res = ""
+        return {"state": "doing" if res.startswith("doing") else "none", "roles": {x["unit"]: x["role"] for x in _lines_view()}}
+    if WAN_SWAP.get("state") == "doing" and time.time() - WAN_SWAP.get("at", 0) < 400: return dict(WAN_SWAP)
+    to = str(req.get("to", ""))
+    if to not in ("0", "1"): raise ValueError("خط مش معروف")
+    WAN_SWAP.clear(); WAN_SWAP.update(state="doing", to=to, at=time.time())
+    threading.Thread(target=_wan_swap_run, args=(to,), daemon=True).start()
+    return dict(WAN_SWAP)
+
 def phone_app_op(req):
     """his phone app's own word on its updates: {vc, inst ("self" = it updates itself silently), wait (a version waiting for a tap), ui}"""
     o = {"vc": int(req.get("vc") or 0), "inst": re.sub(r"[^\w.:-]", "", str(req.get("inst") or ""))[:60], "wait": bool(req.get("wait")), "ui": int(req.get("ui") or 0)}
@@ -15640,6 +15733,11 @@ def devices(msg, out=None):
                 if op == "farida_meet_del": ntfy.forget(str(req.get("mid")))
                 st({"id": rid, "kind": "devices", **ans}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+        if op == "wan_swap":   # Dec 29: his hold on a line swaps the active and the standby (his phone only, never Farida)
+            if msg.get("_farida") or not msg.get("_lan") or msg.get("_door") != "in": st({"id": rid, "kind": "devices", "error": "من التليفون بس"}); return
+            try: sw = wan_swap_op(req)
+            except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+            st({"id": rid, "kind": "devices", "swap": sw, "result": "بيبدّل" if sw.get("state") == "doing" else "✓"}); return
         if op == "phone_app":   # Dec 29 (he said the updates still ask him to install): his phone's build, who installed it, a version waiting for a tap (memory only; a diag line when it changes)
             if msg.get("_farida") or msg.get("_door") != "in": st({"id": rid, "kind": "devices", "error": "من التليفون بس"}); return
             st({"id": rid, "kind": "devices", "result": phone_app_op(req)}); return
@@ -16018,7 +16116,7 @@ def full_check(msg):
 
 def commands():
     for msg in ntfy.stream("cmd"):
-        if isinstance(msg, dict): msg.pop("_lan", None)
+        if isinstance(msg, dict): [msg.pop(k, None) for k in ("_lan", "_door", "_via")]   # (only the LAN door sets them)
         on_cmd(msg)
 
 def on_cmd(msg):

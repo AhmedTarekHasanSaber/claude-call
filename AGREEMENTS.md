@@ -410,6 +410,18 @@ Rules for whoever changes this project (a person or Claude):
   dropped; `cert_names_loop` every 2 h, the top unclear addresses of the kept days + those of the month's unclear owners;
   bytes move on the kept days, an owner whose addresses all say one thing is named that in old days too, «(من شهادته)»).
   Test `CertificateNames`.
+- Dec 29 ACTIVE / STANDBY, SWAPPED BY HIS HOLD (he said «ضيف لي feature في فريدة موبايل إن الخطين … واحد فيهم شغال active والتاني
+  stand by، ولو عملت hold على أي واحد فيهم … يقلبوا مكان بعض … لازم تكون بتsync مع الراوتر»): each line shows «شغال» / «احتياطي» from the
+  router's own state (home card, usage page, the lines page). A LONG PRESS ON A LINE'S OWN ROW (`[data-hold="line"]`, Arrange skips it; the
+  rest of a card stays Arrange's) asks «تبدّل الخطين؟», then «بيبدّل…» until the router confirms; a failure says why in words with the
+  router's real roles. The house (`wan_swap`, his phone only, home Wi-Fi / Tailscale) does it the router's own way (its Network Map,
+  probe r28-wanline): `wans_mode=fo` (failover WITHOUT failback, so his choice stays) + `restart_wan_if <unit>`; FAILOVER STAYS ON
+  (the new line dies → the router moves to the other). The script runs on the router by itself (`/tmp/ccwanswap.sh`, a lock, one at a
+  time): no internet through the new line's own interface in 90 s → everything back (the old line is never restarted while it still
+  works); the router not moving at all → «مارضيش يقلب» with nothing cut. The VPN client must answer through its tunnel; if not in a
+  minute it is restarted (the VPN is never dropped). Logbook «بدّلت الخطين: … بقى الشغال». Only his hold swaps: nothing flips by
+  itself. After a router reboot line 0 (the 140) is the active one again, with fo kept. Fable read it (14 points, all done). Tests
+  `web/tests/lnswap_ui.js`, `home-agent/tests/test_wanswap.py` (busybox, fake router).
 
 ## The app
 - **He arranges the app his way, and it stays** (Dec 15 «لما ادوس عالايكونات دي hold تتهز زي iphone و اعرف اعدل اماكنهم

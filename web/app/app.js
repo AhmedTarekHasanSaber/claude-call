@@ -374,7 +374,7 @@
         it.classList.add("lift"); try { it.setPointerCapture(ev.pointerId); } catch (e) {}
         native.vibrate(10); drag.raf = requestAnimationFrame(autoscroll); ev.preventDefault(); return;
       }
-      if (!it || box || ev.target.closest("input, textarea, select")) return;   // a long press in a field is for its text
+      if (!it || box || ev.target.closest("input, textarea, select, [data-hold]")) return;   // a long press in a field is for its text; [data-hold] has its own (a line's swap)
       const b = it.parentElement; press = { it, b, x: ev.clientX, y: ev.clientY, tm: setTimeout(() => { press = null; eatClick = Date.now(); start(b); }, 550) };
     }, true);
     document.addEventListener("pointermove", (ev) => {
@@ -1082,12 +1082,12 @@
   }
   function homeLines(h, uc, pace) {
     const full = (uc && uc.lines) || [], hb = (h && h.lines) || [];
-    const ls = full.length ? full.map((x) => { const L = lineLeft(x); return { n: x.name, on: x.on, left: L.left, gb: L.base, guess: L.guess, gw: x.gw || ((hb.find((y) => y.n === x.name) || {}).gw), role: x.role }; })
+    const ls = full.length ? full.map((x) => { const L = lineLeft(x); return { n: x.name, on: x.on, left: L.left, gb: L.base, guess: L.guess, gw: x.gw || ((hb.find((y) => y.n === x.name) || {}).gw), role: x.role, unit: x.unit }; })
       : hb.map((x) => ({ n: x.n, on: x.on, left: x.left, gb: x.gb, gw: x.gw }));
     if (!ls.length) return "";
     return `<button class="hlines" data-h="usage">${ls.map((x) => {
       const pc = x.left == null || !x.gb ? null : Math.max(0, Math.min(100, x.left / x.gb * 100)), cls = pc == null ? "" : pc <= 0 ? "bad" : pc <= 20 ? "warn" : "ok";
-      return `<div class="hln"><div class="hlt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.n)}${x.gw ? ` <em dir="ltr">${esc(x.gw)}</em>` : ""}</span>
+      return `<div class="hln"${x.unit != null ? ` data-hold="line" data-u="${esc(x.unit)}"` : ""}><div class="hlt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.n)}${x.role ? lineRole({ on: x.on, role: x.role }) : ""}${x.gw ? ` <em dir="ltr">${esc(x.gw)}</em>` : ""}</span>
         ${pc == null ? `<b>اكتب الفاضل ‹</b>` : pc <= 0 ? `<b class="bad">خلص</b>` : leftHtml(x.left, x.gb, pc, x.guess, cls)}</div>
         <div class="pbar"><i class="${cls}" style="width:${pc == null ? 0 : pc.toFixed(1)}%"></i></div></div>`; }).join("")}${pace ? linesPace(ls, uc) : ""}</button>`;
   }
@@ -1949,9 +1949,68 @@
     const left = x.left_gb != null ? x.left_gb : null;
     return { base, left, pc: left == null || !base ? null : Math.max(0, Math.min(100, left / base * 100)), guess: false };
   }
+  // Dec 29 («الخطين … واحد فيهم شغال active والتاني stand by، ولو عملت hold على أي واحد فيهم … يقلبوا مكان بعض … بتsync مع الراوتر»):
+  // a long press on a line's own row (never on the rest of the card: that stays Arrange's) asks «تبدّل الخطين؟»; the house
+  // makes the other line the router's primary (failover stays on), says «بيبدّل…» until the router confirms, else why and the old roles
+  const LineSwap = (() => {
+    let doing = 0, press = null, eat = 0;
+    const lines = () => ((UsageCache.get() || {}).lines || []);
+    const nm = (x) => (x && x.name) || "";
+    const paint = (roles) => document.querySelectorAll('[data-hold="line"]').forEach((r) => {
+      const e = r.querySelector(".lnrole"), ro = roles ? roles[r.dataset.u] : null; if (!e) return;
+      e.className = "lnrole " + (doing ? "doing" : ro === "active" ? "act" : "sb");
+      e.textContent = tr(doing ? "بيبدّل…" : ro === "active" ? "شغال" : ro === "standby" ? "احتياطي" : "");
+      if (!doing && !ro) e.className = "lnrole"; });
+    const rolesOf = (ls) => Object.fromEntries((ls || []).map((x) => [String(x.unit), x.role]));
+    async function run(to) {
+      const old = rolesOf(lines()); doing = Date.now(); paint(old); toast(tr("بيبدّل الخطين… الراوتر بياخد دقيقة"));
+      try {
+        let b = await nasDevices({ op: "wan_swap", to }), sw = b.swap || {};
+        for (let i = 0; i < 60 && sw.state === "doing"; i++) {
+          await new Promise((r) => setTimeout(r, 6000));
+          try { b = await nasDevices({ op: "wan_swap", look: 1 }); sw = b.swap || {}; } catch (e) {}   // the house can be slow while the line changes
+        }
+        doing = 0;
+        if (sw.state === "done") {
+          const c = await UsageCache.refresh(); paint(sw.roles || rolesOf(c && c.lines));
+          toast("✓ " + (sw.say || tr("الخطين اتبدّلوا"))); native.vibrate(20);
+        } else if (sw.state === "none") {   // the house restarted meanwhile: what the router has now
+          const c = await UsageCache.refresh(); paint(sw.roles || rolesOf(c && c.lines)); toast(tr("الـ NAS اتعاد تشغيله في النص: دي الحالة اللي على الراوتر دلوقتي"));
+        } else { const c = sw.roles ? null : await UsageCache.refresh(); paint(sw.roles || rolesOf(c && c.lines) || old); toast(sw.why || sw.say || tr("الراوتر ماأكّدش التبديل: رجعت زي ما كانت")); }
+      } catch (e) { doing = 0; paint(old); toast(FI.arErr ? FI.arErr(e.message, "مقدرتش أبدّل الخطين") : e.message); }
+    }
+    function ask(u) {
+      const ls = lines(), me = ls.find((x) => String(x.unit) === String(u)), other = ls.find((x) => String(x.unit) !== String(u));
+      if (!me || !other || !ls.some((x) => x.role)) { toast(tr("الراوتر مش على وضع خط شغال وخط احتياطي")); return; }
+      const act = ls.find((x) => x.role === "active") || me, sb = ls.find((x) => x !== act);
+      const m = document.createElement("div");
+      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet lnswap"><div>
+        <h3>${esc(tr("تبدّل الخطين؟"))}</h3>
+        <div class="lnswrow"><span><i class="lndot on"></i>${esc(nm(sb))}</span><em class="lnrole act">${esc(tr("هيبقى الشغال"))}</em></div>
+        <div class="lnswrow"><span><i class="lndot"></i>${esc(nm(act))}</span><em class="lnrole sb">${esc(tr("هيبقى الاحتياطي"))}</em></div>
+        <small class="rhint">${esc(tr("النت هيقطع ثواني والراوتر بيقلب، والـ VPN بيرجع لوحده. لو الشغال الجديد وقع، الراوتر بيرجع للاحتياطي زي دلوقتي."))}</small>
+        <button class="opt" data-go="1">${esc(tr("بدّل"))}</button><button class="opt ghost" data-no="1">${esc(tr("لأ"))}</button></div></div>`;
+      document.body.appendChild(m);
+      m.querySelector(".sheet-bg").onclick = m.querySelector("[data-no]").onclick = () => m.remove();
+      m.querySelector("[data-go]").onclick = () => { m.remove(); run(String(sb.unit)); };
+    }
+    document.addEventListener("pointerdown", (ev) => {
+      const r = ev.target.closest && ev.target.closest('[data-hold="line"]'); if (!r || doing || document.querySelector(".arrbar") || (Arrange.editing && Arrange.editing())) return;
+      press = { x: ev.clientX, y: ev.clientY, tm: setTimeout(() => { press = null; eat = Infinity; native.vibrate(15); ask(r.dataset.u); }, 550) };
+    }, true);
+    document.addEventListener("pointermove", (ev) => { if (press && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > 10) { clearTimeout(press.tm); press = null; } }, true);
+    const up = () => { if (press) { clearTimeout(press.tm); press = null; } if (eat === Infinity) eat = Date.now(); };   // (the tap that ends a long hold opens nothing)
+    document.addEventListener("pointerup", up, true); document.addEventListener("pointercancel", up, true);
+    document.addEventListener("click", (ev) => { if (Date.now() - eat < 300) { ev.preventDefault(); ev.stopPropagation(); } }, true);   // the tap that ends the hold opens nothing
+    document.addEventListener("contextmenu", (ev) => { if (ev.target.closest && ev.target.closest('[data-hold="line"]')) ev.preventDefault(); }, true);
+    return { busy: () => !!doing && Date.now() - doing < 300000, ask };
+  })();
+  // Dec 29 (he asked: one line active, the other stand by, a hold swaps them): the role from the router's own state
+  const lineRole = (x) => LineSwap.busy() ? ` · <em class="lnrole doing">${esc(tr("بيبدّل…"))}</em>` : !x.on && x.role !== "standby" ? " · واقف"
+    : x.role === "active" ? ` · <em class="lnrole act">${esc(tr("شغال"))}</em>` : x.role === "standby" ? ` · <em class="lnrole sb">${esc(tr("احتياطي"))}</em>${x.on ? "" : `<small> (${esc(tr("واقف"))})</small>`}` : "";
   function lineBar(x) {
     const { pc, guess } = lineLeft(x), cls = pc == null ? "" : pc <= 0 ? "bad" : pc <= 20 ? "warn" : "ok";
-    return `<div class="lnrow"><div class="pbt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.name)}${!x.on ? " · واقف" : x.role === "active" ? " · شغال دلوقتي" : ""}</span>
+    return `<div class="lnrow" data-hold="line" data-u="${esc(x.unit != null ? String(x.unit) : "")}"><div class="pbt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.name)}${lineRole(x)}</span>
       ${pc == null ? `<b class="warn">حدّد الباقة ‹</b>` : pc <= 0 ? `<b class="bad">خلص</b>` : leftHtml(lineLeft(x).left, lineLeft(x).base, pc, guess, cls)}</div>
       <div class="pbar"><i class="${cls}" style="width:${pc == null ? 0 : pc.toFixed(1)}%"></i></div>${x.gw ? `<small class="lgw" dir="ltr">${esc(x.gw)}</small>` : ""}</div>`;
   }
@@ -1960,8 +2019,9 @@
     m.innerHTML = `<div class="sheet-bg show" id="lnbg"></div><div class="sheet show alwsheet plansheet"><div>
       <h3>خطوط النت <small>كل خط بباقته</small></h3>
       <small class="rhint">الراوتر بيعدّ اللي بيعدّي في كل خط لوحده كل دقيقة. لما خط يخلص الراوتر بيقلب على التاني، والبيت يكلمك لما خط يقرّب يخلص.</small>
+      ${lines.some((x) => x.role) ? `<small class="rhint">${esc(tr("دوسة طويلة على أي خط تبدّل الشغال والاحتياطي"))}</small>` : ""}
       ${lines.map((x) => `<div class="card pad lnedit" data-u="${esc(x.unit)}">
-        <div class="pbt"><b><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.name)}</b><small>${x.on ? "شغال" : "واقف"}${x.if ? " · " + esc(x.if) : ""}</small></div>
+        <div class="pbt" data-hold="line" data-u="${esc(x.unit)}"><b><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.name)}${lineRole(x)}</b><small>${x.role ? "" : x.on ? "شغال" : "واقف"}${x.if ? " · " + esc(x.if) : ""}</small></div>
         <small class="rhint">الباقة في الشهر</small>
         <label class="plin"><input data-k="gb" inputmode="decimal" placeholder="مثلاً 140" value="${x.gb ? esc(String(x.gb)) : ""}"><span>جيجا</span></label>
         <div class="plchips">${[140, 225].map((g) => `<button class="pwp${g === x.gb ? " on" : ""}" data-g="${g}">${g}</button>`).join("")}</div>

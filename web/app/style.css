@@ -1137,3 +1137,11 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .ftile b{font-size:16px;line-height:1.3}.ftile small{color:var(--sub);font-size:12.5px;line-height:1.35}
 .ftile:active{transform:scale(.97)}
 .ffolder .ffbody>[data-fs]>.sec:first-child,.ffolder .ffbody>[data-fc]>.sec:first-child{margin-top:6px}
+/* Dec 29: each internet line's role (the router's failover pair) and the swap sheet */
+.lnrole{font-style:normal;font-size:.82em;font-weight:700;padding:1px 8px;border-radius:10px;margin-inline-start:2px}
+.lnrole.act{color:#34c759;background:rgba(52,199,89,.14)}
+.lnrole.sb{color:var(--sub);background:rgba(142,142,147,.16)}
+.lnrole.doing{color:#f2b230;background:rgba(242,178,48,.16);animation:lnpulse 1.2s ease-in-out infinite}
+@keyframes lnpulse{50%{opacity:.55}}
+[data-hold="line"]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.lnswap .lnswrow{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;margin:8px 0;border-radius:14px;background:var(--card)}
