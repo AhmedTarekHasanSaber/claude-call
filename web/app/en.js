@@ -1115,6 +1115,7 @@ I18N.add({
 "بتنزّل الموديل {}": "Downloading the model {}",
 "بجرّب المفتاح…": "Testing the key…",
 "بجرّب تاني…": "Trying again…",
+"بجرّب…": "Trying…",
 "بجهّزها": "Preparing them",
 "بجيب آخر حاجات…": "Getting the latest…",
 "بجيب أرقام": "Getting numbers",

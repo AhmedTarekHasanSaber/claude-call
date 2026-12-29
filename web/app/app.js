@@ -4212,14 +4212,14 @@
       let testAt = 0;
       const tryIt = async (x, b) => { const left = 75 - Math.round((Date.now() - testAt) / 1000);
         if (left > 0) { toast(tr("استنى") + " " + left + " " + tr("ثانية")); return; }
-        testAt = Date.now(); b.disabled = true; st(tr("ببعت التجربة للبيت…"));
+        testAt = Date.now(); b.disabled = true; const bt = b.textContent; b.textContent = tr("بجرّب…"); st(tr("ببعت التجربة للبيت…"));   // (the house waits for the tablet up to 14 s)
         try { const r = await FaridaTab.lan({ op: "farida_place_test", place: x.id, kind: b.dataset.test, who: b.dataset.who }, tr("الـ NAS مارَدّش: التجربة من واي فاي البيت أو Tailscale بس"));
           const t = r.result || tr("البيت ماردّش"); st(t, /^✓/.test(t) ? "ok" : "warn");
           const said = (/«([^«»]+)»\s*$/.exec(t) || [])[1] || "";
           const pk = Object.assign({}, pics()); for (const y of list) if (pk["pl:" + y.id]) pk["@" + y.name] = pk["pl:" + y.id];
           PlaceMap.preview(lastWr, pk, { who: b.dataset.who, place: x.id, name: x.own ? tr(x.name || "") : x.name || "", kind: b.dataset.test, say: said, res: t.replace(/:\s*«[^«»]+»\s*$/, ""), ok: /✓/.test(t) });
         } catch (e) { st(String(e.message || e), "warn"); toast(String(e.message || e)); }
-        b.disabled = false; };
+        b.disabled = false; b.textContent = bt; };
       const leg = (x, k, title, pre) => { const o = side(x, k); pre = pre || ""; const dis = !x.have;
         return `<div class="fplleg"><button class="sw ${o.on ? "on" : ""}" data-a="${pre + k}"${dis ? " disabled" : ""} aria-label="${esc(tr(title))}"></button><b>${esc(tr(title))}</b>
           <div class="fbin"><input data-t="${pre + k}" maxlength="120" dir="auto" value="${esc(o.text || "")}" placeholder="${esc(o.auto ? tr("أوتوماتيك:") + " " + o.auto : tr("أوتوماتيك"))}"></div></div>`; };
