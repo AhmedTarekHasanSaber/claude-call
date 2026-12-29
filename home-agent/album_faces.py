@@ -27,7 +27,7 @@ PER_PERSON = 24         # faces a named group lends the cameras (the newest phot
 ICONS = 60              # groups that get a picture for his phone (the biggest first)
 
 S = {"loaded": False, "on": True, "done": {}, "faces": [], "lab": {}, "hide": [], "groups": [], "icons": {},
-     "at": 0, "ran": 0, "busy": False, "last": "", "gv": 0, "extra": None}
+     "at": 0, "ran": 0, "busy": False, "last": "", "gv": 0, "extra": None, "notauto": {}}
 LOCK = threading.RLock()
 # a face: [fid, photo id, photo date (epoch s, 0 = unknown), sure, x, y, w, h, q8]
 
@@ -40,7 +40,7 @@ def _load(path=None):
         try:
             with open(path, encoding="utf-8") as fh: o = json.load(fh)
             if isinstance(o, dict):
-                for k in ("on", "done", "faces", "lab", "hide", "groups", "icons", "at", "ran", "last", "gv"):
+                for k in ("on", "done", "faces", "lab", "hide", "groups", "icons", "at", "ran", "last", "gv", "notauto"):
                     if k in o: S[k] = o[k]
         except (OSError, ValueError): pass
 
@@ -48,7 +48,7 @@ def _load(path=None):
 def save(path=None):
     path = path or PATH
     with LOCK:
-        o = {k: S[k] for k in ("on", "done", "faces", "lab", "hide", "groups", "icons", "at", "ran", "last", "gv")}
+        o = {k: S.get(k, {}) for k in ("on", "done", "faces", "lab", "hide", "groups", "icons", "at", "ran", "last", "gv", "notauto")}
         S["extra"] = None
     tmp = path + ".tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -142,6 +142,7 @@ def regroup(people=(), cluster=None, log=print):
     by = _split_known(by, people, log)
     if fresh: _drop_split(by, log)
     groups = []
+    pm = _people_mids(people)
     with LOCK:
         lab, hide = S["lab"], set(S["hide"])
         for mem in by.values():
@@ -153,7 +154,7 @@ def regroup(people=(), cluster=None, log=print):
                 if x in lab: votes[lab[x]] = votes.get(lab[x], 0) + 1
             pid = max(votes, key=votes.get) if votes else ""
             if pid and votes[pid] < NAME_SHARE * len(fids): pid = ""   # a few old names don't name a whole group
-            auto = ""
+            auto, by_self = "", False
             if not pid:
                 mid = _middle([cam_eyes.dq8(f[8]) for f in mem[:40]])
                 best, bs = "", 0.0
@@ -162,13 +163,20 @@ def regroup(people=(), cluster=None, log=print):
                         c = cam_eyes._cos(mid, e) if isinstance(e, list) and len(e) == 128 else 0.0
                         if c > bs: bs, best = c, str(p.get("id") or "")
                 if bs >= LINK_TH: auto = best
+                # Dec 29 he said «ما تضطرش تخليني اقولك اسم هو مين»: a group sure of one person Farida knows (her
+                # middle, far above the next one, and the group not a mix) takes that name by itself; he can take it off
+                if auto and len(pm) >= 2 and not any(x in hide for x in fids):   # (sure only against others to compare)
+                    sims = sorted(((sum(a * b for a, b in zip(mid, m)), q) for q, m in pm.items()), reverse=True)
+                    if sims[0][1] == auto and sims[0][0] >= AUTO_TH and sims[0][0] - sims[1][0] >= AUTO_GAP \
+                            and _tight(mem)[1] >= 0.5 and sum(x in S.get("notauto", {}) for x in fids) * 2 <= len(fids):
+                        pid, auto, by_self = auto, "", True
             top = max(mem, key=lambda f: f[3] * f[6])
             groups.append({"k": hashlib.sha1(min(fids).encode()).hexdigest()[:10], "fids": fids, "n": len(mem),
-                           "photos": len(photos), "id": pid, "auto": auto, "hidden": sum(x in hide for x in fids) * 2 > len(fids),
+                           "photos": len(photos), "id": pid, "auto": auto, "self": by_self, "hidden": sum(x in hide for x in fids) * 2 > len(fids),
                            "best": top[0], "newest": max(f[2] for f in mem)})
         groups.sort(key=lambda g: (-g["n"], g["k"]))
         S["groups"] = groups; S["at"] = int(time.time()); S["extra"] = None
-    log(f"album faces: {len(groups)} people in the album ({sum(1 for g in groups if g['id'])} named, "
+    log(f"album faces: {len(groups)} people in the album ({sum(1 for g in groups if g['id'])} named, {sum(1 for g in groups if g.get('self'))} of them by the NAS itself, "
         f"{sum(1 for g in groups if g['auto'])} that look like someone Farida knows, {sum(1 for g in groups if g['hidden'])} hidden)")
     return groups
 
@@ -216,6 +224,7 @@ def _merge(by):
 
 
 SPLIT_TH, SPLIT_GAP = 0.45, 0.06   # a face is sure of a person Farida knows when this alike, and this much more than the next one
+AUTO_TH, AUTO_GAP = 0.6, 0.12   # a group names itself after a person Farida knows this sure, this far above the next one
 SPLIT_SHARE = 0.15                  # a person's part of a group must hold this share of its sure faces to stand alone
 
 
@@ -317,7 +326,8 @@ def name(k, pid):
         for x in g["fids"]:
             if pid: S["lab"][x] = pid
             else: S["lab"].pop(x, None)
-        g["id"], g["auto"] = pid, ""
+        if not pid and g.get("self"): S.setdefault("notauto", {}).update({x: 1 for x in g["fids"]})   # he took off the NAS's own name: not again
+        g["id"], g["auto"], g["self"] = pid, "", False
         S["hide"] = [x for x in S["hide"] if x not in set(g["fids"])] if pid else S["hide"]
         if pid: g["hidden"] = False
         S["extra"] = None
@@ -382,7 +392,7 @@ def view(people, total):
     with LOCK:
         gs = [{"k": g["k"], "n": g["n"], "photos": g["photos"], "id": g["id"] if g["id"] in nm else "",
                "name": nm.get(g["id"], ""), "auto": g["auto"] if g["auto"] in nm else "", "auto_name": nm.get(g["auto"], ""),
-               "hidden": bool(g["hidden"]), "icon": S["icons"].get(g["k"], ""), "newest": g.get("newest", 0)} for g in S["groups"]]
+               "hidden": bool(g["hidden"]), "self": bool(g.get("self")), "icon": S["icons"].get(g["k"], ""), "newest": g.get("newest", 0)} for g in S["groups"]]
         done = sum(1 for v in S["done"].values() if v >= 0)
         return {"on": S["on"], "total": int(total or 0), "done": done, "faces": len(S["faces"]), "groups": gs,
                 "at": S["at"], "ran": S["ran"], "busy": S["busy"], "night": f"{NIGHT[0]:02d}:00–{NIGHT[1]:02d}:00"}
