@@ -4537,6 +4537,12 @@ nvram get custom_clientlist | tr '<' '\n' | grep -i -E 'AC:A2:13:7C:1B:BD|E0:AA:
         ("run", "sh /jffs/scripts/cc-flows.sh tick; sleep 30; sh /jffs/scripts/cc-flows.sh tick; echo acc: $(wc -l < /tmp/ccflows.acc); sort -k3 -nr /tmp/ccflows.acc | head -5; "
                 "echo map: $(wc -l < /tmp/ccdns.map); tail -3 /tmp/ccdns.map; sh /jffs/scripts/cc-wu.sh resolve; sh /jffs/scripts/cc-wu.sh ensure; iptables -nL FORWARD --line-numbers | head -4"),
     ]),
+    ("r28-wanline", [   # read-only: how the router's own pages switch the active line (restart_wan_line) and what fo / fb mean here
+        ("asp", "grep -n -E 'wan_line|restart_wan_if|wans_mode|ailback' /www/device-map/internet.asp /www/index.asp /www/state.js /www/general.js 2>/dev/null | head -40"),
+        ("modes", "grep -n -E 'appendModeOption|wans_mode_option|action_script|ailback|ailover' /www/Advanced_WANPort_Content.asp 2>/dev/null | head -30"),
+        ("wanline", "grep -rl restart_wan_line /www 2>/dev/null | head; grep -rh -o -E '.{0,90}restart_wan_line.{0,90}' /www 2>/dev/null | head -8"),
+        ("now", "for k in wans_mode wan_primary wan0_state_t wan1_state_t wan1_sbstate_t vpn_client1_state; do echo $k=$(nvram get $k); done"),
+    ]),
     ("r27-wanswap", [   # read-only (Dec 29, he asked to swap which line is active from his phone): how this firmware
         # names the primary of the failover pair, what applying it restarts (the WAN page's own action), and the VPN client's state
         ("cfg", "for k in productid firmver buildno extendno wans_dualwan wans_mode wan_primary wans_standby wans_lanport wans_extwan wans_cap wandog_enable wandog_target wandog_interval wandog_maxfail wandog_delay wandog_fb_count wans_routing_enable vpnc_unit vpn_clientx_eas wgc_enable wgc_unit; do echo $k=$(nvram get $k); done; "
@@ -4733,7 +4739,7 @@ def router_steps():
             try: out["ta"] = _ta_today()
             except Exception as e: out["ta"] = "FAIL " + str(e)[:200]
         print("router step", name, json.dumps(out, ensure_ascii=False)[:2000], flush=True)
-        if name.startswith("r27"):   # the whole answer for `house_look diag probe=<name>`
+        if name.startswith(("r27", "r28")):   # the whole answer for `house_look diag probe=<name>`
             try: open("/data/" + name.replace("-", "_") + "_probe.txt", "w").write(json.dumps(out, ensure_ascii=False, indent=1))
             except OSError: pass
             ntfy.publish("diag", f"router step {name}: kept on the NAS")   # the router's settings stay home
