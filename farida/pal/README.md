@@ -15,7 +15,7 @@ same person as on the tablet, with one memory at home; no games, no stars. His y
 def palOut = layout.buildDirectory.dir('generated/pal-assets')
 tasks.register('copyPal', Copy) {
     from(file('../../farida/pal')) { include 'pal.js', 'pal.css' }
-    from(file('../../farida/app/src/main/assets')) { include 'face.js' }
+    from(file('../../farida/app/src/main/assets')) { include 'face.js', 'rings.js', 'car-controls.js' }
     from(file('../../web/app')) { include 'live.js' }
     into(palOut.map { it.dir('pal') })
 }
@@ -34,6 +34,8 @@ preBuild.dependsOn 'copyPal'
      request in `onRequestPermissionsResult`); everything else `deny()`.
    - `Bridge.req`: let these pass beside `/board/pair`, with the exact method: GET `/pal/me.json`, POST `/pal/talk`, POST `/pal/note`.
    - a bridge call `awake(boolean)`: `FLAG_KEEP_SCREEN_ON` while she talks.
+   - `net()` → a String: the bytes this app used today (`TrafficStats.getUidRxBytes + getUidTxBytes` of its uid with a baseline per local day: `Diag.allToday` / `today` in `farida/app`).
+   - `quit()`: `finishAndRemoveTask()` on the UI thread (the off button, two taps).
    - `onStop`: `window.Pal&&Pal.stop()`.
    - the updater must not install while `Pal.on`.
 4. `Nas.http`: the key's header for `/pal/` as for `/board/`. A GET answer up to 512 KB is enough.
@@ -42,9 +44,12 @@ preBuild.dependsOn 'copyPal'
 ```html
 <link rel="stylesheet" href="pal/pal.css">
 <canvas id="face"></canvas><div id="pal"></div>
-<script src="pal/face.js"></script><script src="pal/live.js"></script><script src="pal/pal.js"></script>
-<script>Pal.start({ root: document.getElementById("pal"), awake: (on) => Nas.awake(on), nas: (method, path, body) => /* the page's own req → {code, text} */ })</script>
+<script src="pal/face.js"></script><script src="pal/rings.js"></script><script src="pal/car-controls.js"></script><script src="pal/live.js"></script><script src="pal/pal.js"></script>
+<script>Pal.start({ root: document.getElementById("pal"), awake: (on) => Nas.awake(on), net: () => +Nas.net(), quit: () => Nas.quit(), nas: (method, path, body) => /* the page's own req → {code, text} */ })</script>
 ```
+
+   His rule 9 (Dec 29): the part itself draws the tablet's three buttons top left (off, mic, sound) and its two rings bottom left (her minutes, the internet). Leave those two corners
+   free; the build number goes beside the rings or elsewhere, and a tap on it looks for a new build (his rule 8, the shell's).
 
    `#face` covers the whole screen at `z-index: 0`: the app's own rows (the place's notice, the build number) stay above it, and start it only on the linked screen.
 

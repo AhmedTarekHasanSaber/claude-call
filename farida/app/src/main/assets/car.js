@@ -58,9 +58,16 @@
     // the same thing said in other words is the same order; another one shares nothing with it. What runs is the one he was asked about, always
     if (!n) return null; ask = null; return a;
   };
+  // Dec 29 (his rule 9: every app with her face has the tablet's two rings): the internet ring here = what she herself used today (the box's own count: the house can't see his car)
+  function netRing(d) {
+    var s = D.getElementById("strip"), el = D.getElementById("officeData"); if (!W.FaridaRings || !s) return;
+    if (!el) { el = D.createElement("div"); el.id = "officeData"; el.dir = "rtl"; el.className = "on"; s.appendChild(el); }
+    FaridaRings.net(el, "carNet", d && d.data ? +d.data.all : NaN);
+  }
+  X.netRing = netRing;
   X.start = function () {
     var P = W.FaridaPlug; if (!P || P.stub) return;
-    P.on("home", X.role); if (on) { P.policy("namecheck", check); P.policy("greet", function () { return false; }); P.policy("police", function () { return false; });
+    P.on("home", X.role); if (on) { P.on("native", netRing); P.on("minute", function () { netRing(null); }); P.policy("namecheck", check); P.policy("greet", function () { return false; }); P.policy("police", function () { return false; });
       P.on("open", function () { face("called"); });
       P.tool({ name: "my_face", description: "Your face on the car's screen. show = he asks to SEE you («وريني وشك»، «اطلعي»، «تعالي على الشاشة»); hide = he sends you behind («ارجعي ورا»، «رجّعي الخريطة»). Never by yourself, never because he called your name.",
         parameters: { type: "OBJECT", properties: { do: { type: "STRING", enum: ["show", "hide"] } } } }, myFace); }

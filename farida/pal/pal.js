@@ -1,11 +1,12 @@
 // «فريدة» on a young one's own phone (he asked Dec 29: she talks and jokes with her «بشخصية حد كبير», the same person as on the tablet, one memory at home; no games, no stars).
 // One page part for every such app (koky-phone, layan-phone): the app's shell puts it in its page and gives it its own way home. Her eyes are the tablet's (face.js), her voice the
 // phone calls' engine (live.js), both copied at build time, never a second copy in git. The house's side: home-agent/farida_pal.py.
-//   Pal.start({ root, nas(method, path, body) → Promise<{code, text}>, awake(on)? })   draws her in `root` · Pal.stop()   the talk ends (the page is left)
+//   The tablet's own corners come with her (his rule 9, Dec 29): top left off / mic / sound (car-controls.js), bottom left the two rings (rings.js): her minutes and the internet.
+//   Pal.start({ root, nas(method, path, body) → Promise<{code, text}>, awake(on)?, net()? → bytes of internet this app used today, quit()? → closes the app })   draws her in `root` · Pal.stop()   the talk ends (the page is left)
 // The mic opens by a tap alone and closes with the talk: nothing listens for her name here. A minute of silence ends it, and so does leaving the app.
 (function (W) {
   "use strict";
-  const D = document, QUIET = 60000, HELD = 60000, KEEP = "palTalks";
+  const D = document, QUIET = 60000, HELD = 60000, KEEP = "palTalks", MINS = "palMins";
   let O = null, live = null, S = { on: false, me: null, lines: [], t0: 0, last: 0, handle: "", again: 0, n: 0 }, el = {}, tick = 0;
   const face = (f) => { try { if (W.Face) f(W.Face); } catch (e) {} };
 
@@ -56,6 +57,21 @@ ${L("WHAT YOU KNOW ABOUT " + (g ? "HER" : "HIM") + " (use it as a friend does, n
     if (e && e.r === r) e.t = (e.t + t).slice(0, 600); else if (l.length < 240) l.push({ r: r, t: String(t) });
   }
 
+  // ---- the tablet's buttons and rings. A closed mic or a silent voice holds until it is pressed again or the next talk is opened (her tap on the big button = «hear me»)
+  let mut = false, sil = false;
+  const apply = () => { const l = live; if (!l) return; try { if (!!l.muted !== mut) l.setMuted(mut); if (l.outGain) l.outGain.gain.value = sil ? 0 : 1; } catch (e) {} };
+  const hear = () => say(mut ? "المايك مقفول" : S.me && S.me.girl ? "سامعاكي" : "سامعاك", mut ? "why" : "");
+  W.Talk = { micShut: () => mut, micMute: (off) => { mut = !!off; apply(); S.last = Date.now(); if (S.on && S.t0) hear(); } };
+  W.Shush = { get silent() { return sil; }, on: () => { sil = true; apply(); }, off: () => { sil = false; apply(); if (S.on && S.t0) hear(); } };
+  const dayOf = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join("-"); };
+  const used = () => { let o = null; try { o = JSON.parse(localStorage.getItem(MINS) || "null"); } catch (e) {} return o && o.d === dayOf() ? o : { d: dayOf(), ms: 0, of: (o && o.of) || 90 }; };
+  function rings(ms) {
+    const R = W.FaridaRings; if (!R || !el.mins) return; const u = used(); u.ms += ms || 0; if (S.me && S.me.min > 0) u.of = S.me.min; try { localStorage.setItem(MINS, JSON.stringify(u)); } catch (e) {}
+    const m = Math.ceil(u.ms / 60000), k = m / u.of; R.set(el.mins, k, String(m), "دقيقة", k >= .9 ? "bad" : k >= .7 ? "warn" : ""); R.cap(el.mins, "من " + u.of);
+    if (O.net) Promise.resolve().then(O.net).then((b) => R.net(el.net, "palNet", +b >= 0 ? +b : NaN), () => {});
+  }
+  let counted = 0; const count = () => { const t = Date.now(); rings(S.t0 && counted ? Math.min(60000, t - counted) : 0); counted = S.t0 ? t : 0; };
+
   const say = (t, cls) => { el.st.textContent = t; el.st.className = "pal-st " + (cls || ""); };
   function draw() {
     el.b.className = "pal-b" + (S.on ? " on" : ""); el.b.setAttribute("aria-label", S.on ? "كفاية كلام" : "كلّم فريدة"); el.b.innerHTML = '<svg viewBox="0 0 256 256" aria-hidden="true">' + (S.on ? X : MIC) + "</svg>";
@@ -69,7 +85,7 @@ ${L("WHAT YOU KNOW ABOUT " + (g ? "HER" : "HIM") + " (use it as a friend does, n
     const l = new W.GeminiLive({ key: me.key, models: me.models && me.models.length ? me.models : ["gemini-2.5-flash-native-audio-preview-09-2025"], voice: me.voice, system: prompt(me), tools: TOOLS, resume: S.handle,
       kick: S.handle ? null : `(${me.name} opened the phone to talk to you. Greet ${me.girl ? "her" : "him"} by name now, aloud, one short warm Egyptian sentence with something light in it${me.known ? ", from what you know if it fits" : ""}.)`,
       setupExtra: (m) => Object.assign({ contextWindowCompression: { slidingWindow: {} } }, /2\.5/.test(m) ? { generationConfig: { thinkingConfig: { thinkingBudget: 0 } } } : { generationConfig: { speechConfig: { languageCode: "ar-EG" } } }),
-      onText: (r, t) => { if (live === l) word(r, t); }, onResumeHandle: (h) => { if (live === l) S.handle = h; },
+      onText: (r, t) => { if (live !== l) return; word(r, t); const e = S.lines[S.lines.length - 1]; if (sil && r !== "me" && e) say(e.t.slice(-160)); }, onResumeHandle: (h) => { if (live === l) S.handle = h; },
       onLevel: (w, v) => { if (live !== l || w !== "ai") return; if (v > .01) { S.last = Date.now(); face((F) => { F.mode("speaking"); F.talk(Math.min(1, v * 6)); }); } else if (!l.speaking) face((F) => F.mode("attentive")); },
       onTurnDone: () => { if (live === l && S.bye) end(); },
       onTool: async (fc) => {
@@ -92,12 +108,12 @@ ${L("WHAT YOU KNOW ABOUT " + (g ? "HER" : "HIM") + " (use it as a friend does, n
     try { live.stop(); } catch (x) {}
     say("ثانية واحدة…"); live = open(S.me, n); const l = live, ok = await l.start().catch(() => false);
     if (live !== l || S.n !== n) { try { l.stop(); } catch (x) {} return; }
-    if (!ok) end("الخط قطع، نجرّب تاني"); else { S.up = Date.now(); say(S.me.girl ? "سامعاكي" : "سامعاك"); }
+    if (!ok) end("الخط قطع، نجرّب تاني"); else { S.up = Date.now(); apply(); hear(); }
   }
   const NO = { 0: "مش عارفة أوصل للبيت. نشوف النت ونجرّب تاني", 403: "الموبايل ده لسه مش مربوط بالبيت" };
   async function go() {
     if (S.on) return end();
-    const n = ++S.n; Object.assign(S, { on: true, lines: [], t0: 0, last: Date.now(), handle: "", again: 0, bye: false }); draw(); say("ثانية واحدة…"); face((F) => F.mode("thinking"));
+    const n = ++S.n; Object.assign(S, { on: true, lines: [], t0: 0, last: Date.now(), handle: "", again: 0, bye: false }); mut = false; draw(); say("ثانية واحدة…"); face((F) => F.mode("thinking"));
     const r = await ask("GET", "/pal/me.json"); if (S.n !== n) return;
     if (r.code !== 200) return end(NO[r.code] || "حصلت مشكلة، نجرّب تاني");
     if (!r.j.key) return end("صوتي لسه مش جاهز، بابا يفتح تطبيقه الأول");
@@ -105,13 +121,13 @@ ${L("WHAT YOU KNOW ABOUT " + (g ? "HER" : "HIM") + " (use it as a friend does, n
     let ok = false, mic = false; try { ok = await l.start(); } catch (e) { mic = /NotAllowed|Permission|NotFound/.test(String((e && e.name) || e)); }
     if (S.n !== n || live !== l) { try { l.stop(); } catch (e) {} return; }
     if (!ok) return end(mic ? "محتاجة إذن المايك عشان أسمعك" : l.quotaHit ? "خلصنا كلام النهارده، نكمل بكرة" : "الخط مش فاتح، نجرّب تاني");
-    S.t0 = S.last = S.up = Date.now(); say(r.j.girl ? "سامعاكي" : "سامعاك"); face((F) => F.mode("attentive"));
+    S.t0 = S.last = S.up = Date.now(); apply(); hear(); counted = Date.now(); rings(0); face((F) => F.mode("attentive"));
     clearInterval(tick); tick = setInterval(() => { if (Date.now() - S.last > QUIET) end(); }, 2000);
   }
   function end(why) {
-    S.n++; S.on = false; S.bye = false; clearInterval(tick); const l = live; live = null; if (l) try { l.stop(); } catch (e) {}
+    count(); S.n++; S.on = false; S.bye = false; clearInterval(tick); const l = live; live = null; if (l) try { l.stop(); } catch (e) {}
     if (S.t0 && S.lines.some((x) => x.r === "he")) put(kept().concat([{ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), lines: S.lines, mins: Math.round((Date.now() - S.t0) / 6000) / 10 }]));
-    S.t0 = 0; S.lines = []; draw(); say(why || "", why ? "why" : ""); face((F) => { F.mode("idle"); }); send();
+    S.t0 = 0; counted = 0; S.lines = []; draw(); say(why || "", why ? "why" : ""); face((F) => { F.mode("idle"); }); send();
   }
 
   W.Pal = {
@@ -119,6 +135,9 @@ ${L("WHAT YOU KNOW ABOUT " + (g ? "HER" : "HIM") + " (use it as a friend does, n
       O = o; const r = o.root; r.classList.add("pal");
       r.innerHTML = '<div class="pal-st" role="status" aria-live="polite"></div><button type="button" class="pal-b"></button>';
       el = { st: r.querySelector(".pal-st"), b: r.querySelector(".pal-b") }; el.b.onclick = go; draw(); say(""); face((F) => F.mode("idle")); send();
+      const st = D.createElement("div"); st.id = "strip"; st.setAttribute("aria-hidden", "true"); st.innerHTML = '<div id="mins" dir="rtl"></div>' + (O.net ? '<div id="officeData" class="on" dir="rtl"></div>' : ""); D.body.appendChild(st);
+      el.mins = st.firstChild; el.net = O.net ? st.lastChild : null; D.body.classList.add("face"); if (O.quit) W.FaridaNative = { quit: () => { if (S.on) end(); O.quit(); } };
+      count(); setInterval(count, 20000);
       D.addEventListener("visibilitychange", () => { if (D.hidden && S.on) end(); });
     },
     stop() { if (S.on) end(); },

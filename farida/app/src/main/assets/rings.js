@@ -19,5 +19,15 @@
   const ofTop = (b, top) => { b = Math.max(0, +b || 0); return top > 0 ? Math.min(1, b / top) : ofGiga(b); };
   /** until build 149 the internet's ring was out of the next whole giga (he said Dec 28 «مثلا الداونلود 900 ميجا يبقى من جيجا، لو عدى الجيجا … كأنه 2 جيجا»): 900 MB = most of one, 1.2 GB = over half of two; out of her usual day it was always full */
   const G = 1073741824, ofGiga = (b) => { b = Math.max(0, +b || 0); return b / (Math.max(1, Math.ceil(b / G)) * G); };
-  W.FaridaRings = { set, cap, ofGiga, ofTop };
+  /** Dec 29: the internet ring of a device whose bytes only it knows (the car, a phone): what she used today out of her biggest day since the 15th, as office.js does on the tablet.
+   *  bytes = today's so far (NaN = nothing new); kept under `key`: numbers of bytes, nothing else */
+  function net(el, key, bytes, now) {
+    const t = now || new Date(), p2 = (n) => (n < 10 ? "0" : "") + n; let y = t.getFullYear(), m = t.getMonth() + 1; const day = y + "-" + p2(m) + "-" + p2(t.getDate());
+    if (t.getDate() < 15 && !--m) { m = 12; y--; } const per = y + "-" + p2(m); let o = {}; try { o = JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (e) { o = {}; }
+    if (o.per !== per) o = { per: per, day: day, b: 0, top: 0 }; if (o.day !== day) { o.top = Math.max(o.top || 0, o.b || 0); o.day = day; o.b = 0; }
+    if (bytes >= 0) o.b = bytes; try { localStorage.setItem(key, JSON.stringify(o)); } catch (e) { /* the ring still shows */ }
+    const w = (x) => { x /= 1048576; return x >= 1000 ? [String(Math.round(x / 102.4) / 10), "جيجا"] : [String(x >= 10 ? Math.round(x) : Math.round(x * 10) / 10), "ميجا"]; }, n = w(o.b || 0);
+    set(el, ofTop(o.b, o.top), n[0], n[1], o.top > 0 && o.b > o.top ? "warn" : ""); cap(el, !o.top ? "" : o.b > o.top ? "رقم قياسي" : "أعلى يوم " + w(o.top).join(" ")); return o;
+  }
+  W.FaridaRings = { set, cap, ofGiga, ofTop, net };
 })(window);

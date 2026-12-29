@@ -75,6 +75,11 @@ final class Updater {
     /** Dec 22, he said «لما اضغط click علي ال version يروح يدور عال update»: his tap on her build number = install the
      *  NAS's newer build now. "mine" = she has it already, "busy" = one is being taken, "go" = started. */
     static String now(Context c, int v) {
+        if (Car.build(c)) {   // Dec 29 (his rule 8, every app): the car's own newest build, from the house at home; the page asks with 0 and then hears how it went with -1
+            if (v < 0) return "v" + lookV + (busy ? " busy" : "");
+            if (busy) { hisTap = true; return "busy"; }
+            lookV = -2; hisTap = true; lastGit = 0; check(c); return "look";
+        }
         if (v <= mine(c)) return "mine";
         if (busy) { hisTap = true; return "busy"; }   // it waits for her talk to end: his tap is the answer
         lastTry = 0; prefs(c).edit().remove("upd_v").remove("upd_t").apply();
@@ -118,6 +123,7 @@ final class Updater {
 
     static final String RAW = "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/";
     static volatile long lastGit;
+    static volatile int lookV = -2;   // the car: the newest number the last look saw; -2 = still looking, -1 = nobody answered
     static volatile int badGit;   // a version whose download didn't match its sha256: not tried again until a newer one
 
     /** Hourly (and once at start): the NAS first (the page offers its build through update(v)); when the NAS doesn't
@@ -136,25 +142,33 @@ final class Updater {
                     if (nv > mine(app)) offer(app, nv);
                     return;
                 }
-                HttpURLConnection h = (HttpURLConnection) new URL(RAW + (car ? "farida-car-version.json?t=" : "farida-version.json?t=") + System.currentTimeMillis() / 60000).openConnection();
-                h.setConnectTimeout(10000); h.setReadTimeout(20000); h.setUseCaches(false);
-                if (h.getResponseCode() != 200) { h.disconnect(); return; }
-                java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
-                try (InputStream in = h.getInputStream()) { byte[] b = new byte[4096]; int n; while ((n = in.read(b)) > 0 && o.size() < 65536) o.write(b, 0, n); }
-                h.disconnect();
-                org.json.JSONObject j = new org.json.JSONObject(o.toString("UTF-8"));
+                String src = RAW, txt = null;
+                if (car) {   // Dec 29 (his rule 1): at home the house's own copy, nothing out to the internet; away, or a house with no copy: GitHub
+                    Nas.Res d = Nas.fetch(app, "dist/farida-car-version.json", 15000, false); String b = Nas.base(app);
+                    if (d.code == 200 && !b.isEmpty()) { txt = d.text(); src = b + "/dist/"; }
+                }
+                if (txt == null) {
+                    HttpURLConnection h = (HttpURLConnection) new URL(RAW + (car ? "farida-car-version.json?t=" : "farida-version.json?t=") + System.currentTimeMillis() / 60000).openConnection();
+                    h.setConnectTimeout(10000); h.setReadTimeout(20000); h.setUseCaches(false);
+                    if (h.getResponseCode() != 200) { h.disconnect(); lookV = -1; return; }
+                    java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+                    try (InputStream in = h.getInputStream()) { byte[] b = new byte[4096]; int n; while ((n = in.read(b)) > 0 && o.size() < 65536) o.write(b, 0, n); }
+                    h.disconnect(); txt = o.toString("UTF-8");
+                }
+                org.json.JSONObject j = new org.json.JSONObject(txt);
                 int v = j.optInt("versionCode", 0);
-                String sha = j.optString("sha256", "").toLowerCase();
+                String sha = j.optString("sha256", "").toLowerCase(); lookV = v;
                 if (v <= mine(app) || v == badGit || busy || handedLately(app, v) || refusedLately(app, v)) return;
                 busy = true;
-                try { fetchAndInstall(app, v, RAW + (car ? "farida-car.apk" : "farida.apk"), sha, false); }
+                try { fetchAndInstall(app, v, src + (car ? "farida-car.apk" : "farida.apk"), sha, false); }
                 catch (Exception e) {
                     state = "git: " + e.getMessage();
                     Log.w(TAG, "update " + v + " from GitHub: " + e); Diag.add("update " + v + " from GitHub: " + e.getMessage());
                     if (String.valueOf(e.getMessage()).startsWith("sha256")) badGit = v;
                 }
                 finally { busy = false; }
-            } catch (Exception e) { Log.w(TAG, "update check: " + e); }
+            } catch (Exception e) { if (lookV == -2) lookV = -1; Log.w(TAG, "update check: " + e); }
+            finally { if (!busy) hisTap = false; }
         }).start();
     }
 

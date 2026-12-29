@@ -3680,7 +3680,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     مش هيبقى عليه العاب او نجوم»; his yes on the phone the same evening): `farida/pal/` (one part for every such app; its README says what a shell adds) and `home-agent/farida_pal.py`. Each phone reads and
     writes the memory of its own one alone; no camera, no order to the house, no news, no internet info; the mic by a tap; she never hides that what they talk about is kept in the family's memory.
     Test: `farida/pal/tests/pal_ui.js`, `test_farida_pal.py`.
-  · THE CAR'S APP IS CALLED «فريدة» TOO, AND ITS POWER BUTTON KEEPS ITS TWO TAPS (Dec 29, his answer in the car's thread: «دوستين يفضلوا، والاسم فريدة»). «فريدة كار» stays only as the project's word. Tests: `test_farida_route.py`, `arrive_ui.js`.
+  · THE CAR'S APP IS CALLED «فريدة» TOO, AND ITS POWER BUTTON KEEPS ITS TWO TAPS (Dec 29, his answer in the car's thread: «دوستين يفضلوا، والاسم فريدة»). «فريدة كار» stays only as the project's word.
+  · THE SAME CORNERS ON EVERY FACE OF HERS, AND A TAP ON THE BUILD NUMBER (Dec 29, his rules 8 and 9: «يبقي فيها نفس الزراير اللي موجوده ففريده تابلت فوق شمال و تحت شمال», «ال برامج كلها لو ضغطت
+    علي رقم النسخه يدور علي اخر اصدار»): the car's box has the two rings (`rings.js`; its internet = the box's own bytes, `FaridaRings.net`) and its number looks for the CAR's own newest build
+    (`updateNow(0)`, then `-1` = how it went), from the house's `/dist/` at home (rule 1), GitHub away. The young ones' part (`farida/pal`) has the three buttons and the two rings too.
+    Tests: `car_ui.js`, `pal_ui.js`, `rings_test.js`. Tests: `test_farida_route.py`, `arrive_ui.js`.
   · THE GENIE GAME (Dec 29, build 154; he said «انسخ نفس طريقه الموقع ده … بس بطريقه فريده بحيث تلعب مع اللي فالبيت و تخمن الشخصيات … و خلي الشاشه تتحول زي جني طالع من مصباح سحري علي شكل فريده … و طلعلهم
     صور الشخصيات فالاخر»): `game-genie.js` (the guessing), `game-genie-w.js` (our own book: 344 characters, 149 questions), `genie-view.js` (the lamp, the genie with her REAL eyes, the card, the picture). Our own words and
     drawings, nothing of the site's. Never a prophet or a companion. What the house teaches her stays at home (`farida_genie.py`, mode 600, counts only in logs); a name of the family is never looked for outside. Pictures: Wikipedia,

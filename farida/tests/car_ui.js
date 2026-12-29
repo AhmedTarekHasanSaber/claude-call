@@ -65,6 +65,12 @@ async function open(b, car, role, hour) {
       b.querySelector('.pwr').click(); const once = quit, tip = b.querySelector('.tip').textContent; b.querySelector('.pwr').click(); const twice = quit;
       window.FaridaNative.quit = q0; return { s1, s2, m1, m2, once, tip, twice }; });
     ok(!cc.none && cc.s1 && !cc.s2 && cc.m1 && !cc.m2 && cc.once === 0 && /تاني/.test(cc.tip) && cc.twice === 1, 'car buttons: ' + JSON.stringify(cc) + at);
+    // Dec 29, his rules 8 and 9: the tablet's two rings bottom left, and a tap on her build number looks for the car's own newest build
+    const r9 = await p.evaluate(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); localStorage.setItem('carNet', JSON.stringify({ per: 'old', b: 9e9 })); FaridaCar.netRing({ data: { all: 52428800 } }); const v = (i) => { const e = document.getElementById(i), c = e && e.getBoundingClientRect(); return e && e.classList.contains('ring') && getComputedStyle(e).display !== 'none' && c.left < 330 && c.bottom <= innerHeight && c.top > innerHeight * .7; };
+      const n = document.querySelector('#officeData .rn').textContent, said = [], ask = []; let ans = 'v999'; FaridaNative.updateNow = (x) => { ask.push(x); return x ? ans : 'look'; };
+      const e = document.getElementById('ver'), c = e.getBoundingClientRect(), hit = document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2) === e; for (const a of ['v999', 'v121', 'v-1']) { ans = a; await FaridaUI.checkUpdate(); said.push(document.getElementById('toast') ? document.getElementById('toast').textContent : ''); } return [v('mins'), v('officeData'), n, hit, ask.join(), said.join('|')]; });
+    ok(r9[0] && r9[1] && r9[2] === '50' && r9[3] && r9[4] === '0,-1,0,-1,0,-1' && /999.*\|.*أحدث نسخة.*\|.*مش قادرة/.test(r9[5]), 'rings and the build number: ' + JSON.stringify(r9) + at);
+    if (OUT) await p.screenshot({ path: path.join(OUT, 'car-rings-' + hour + '.png') });
     await p.waitForTimeout(4000);   // (a sound or mic just given back: her next touch is a fresh one)
     // the corners where the tablet's chips are open her too
     await p.mouse.click(760, 455); await p.waitForTimeout(1500);
