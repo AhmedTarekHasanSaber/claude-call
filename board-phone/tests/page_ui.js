@@ -83,10 +83,7 @@ const path = require('path');
   if (await vis('#mapcard') || JSON.stringify(await p.evaluate(() => __S.maps)) !== '[false]') errs.push('map: her no taken, gone');
   await p.evaluate(() => { __S.map = ''; onPlace(); }); await p.waitForTimeout(50); await p.click('#mapyes'); await p.waitForTimeout(50);
   if (await vis('#mapcard') || JSON.stringify(await p.evaluate(() => __S.maps)) !== '[false,true]') errs.push('map: her yes taken, gone');
-  if (!(await vis('#mapline')) || !/شايف مكانك/.test(await p.textContent('#mapline'))) errs.push('map: a small line says it, with her way back');
-  await p.click('#mapflip'); await p.waitForTimeout(50);
-  if (JSON.stringify(await p.evaluate(() => __S.maps)) !== '[false,true,false]' || !/مش على خريطة/.test(await p.textContent('#mapline'))) errs.push('map: taken back in one tap');
-  await p.click('#mapflip'); await p.waitForTimeout(50);
+  if (await p.$('#mapline') || await p.$('#mapflip')) errs.push('map: no line or switch under the board (Dec 29, he said «شيلي الكلمة … تحت»)');
   // its own Tailscale (Dec 28): his one login asked in words, a button only then; Running said
   await p.waitForTimeout(300);
   if (!(await vis('#tsqr svg')) || !/يمسح الكود/.test(await p.textContent('#tsst'))) errs.push('ts: the login is a QR for his phone, in words (Dec 29)');
