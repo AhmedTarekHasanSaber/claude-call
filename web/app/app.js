@@ -1963,10 +1963,10 @@
       if (!doing && !ro) e.className = "lnrole"; });
     const rolesOf = (ls) => Object.fromEntries((ls || []).map((x) => [String(x.unit), x.role]));
     async function run(to) {
-      const old = rolesOf(lines()); doing = Date.now(); paint(old); toast(tr("بيبدّل الخطين… الراوتر بياخد من دقيقة لكام دقيقة"));
+      const old = rolesOf(lines()); doing = Date.now(); paint(old); toast(tr("بيبدّل الخطين… الراوتر هيعمل ريستارت، والنت هيقف حوالي ٣ دقايق"));
       try {
         let b = await nasDevices({ op: "wan_swap", to }), sw = b.swap || {};
-        for (let i = 0; i < 170 && sw.state === "doing"; i++) {   // (a cold line gets 3 min, the way back and the VPN twice: up to ~16 min, Dec 29)
+        for (let i = 0; i < 340 && sw.state === "doing"; i++) {   // (the router reboots; the VPN waits for its clock: up to 15 min, and the way back as much, Dec 29)
           await new Promise((r) => setTimeout(r, 6000));
           try { b = await nasDevices({ op: "wan_swap", look: 1 }); sw = b.swap || {}; } catch (e) {}   // the house can be slow while the line changes
         }
@@ -1988,7 +1988,7 @@
         <h3>${esc(tr("تبدّل الخطين؟"))}</h3>
         <div class="lnswrow"><span><i class="lndot on"></i>${esc(nm(sb))}</span><em class="lnrole act">${esc(tr("هيبقى الشغال"))}</em></div>
         <div class="lnswrow"><span><i class="lndot"></i>${esc(nm(act))}</span><em class="lnrole sb">${esc(tr("هيبقى الاحتياطي"))}</em></div>
-        <small class="rhint">${esc(tr("النت هيقطع ثواني والراوتر بيقلب، والـ VPN بيرجع لوحده. لو الشغال الجديد وقع، الراوتر بيرجع للاحتياطي زي دلوقتي."))}</small>
+        <small class="rhint">${esc(tr("الراوتر هيقلب ترتيب الخطين ويعمل ريستارت: النت هيقف حوالي ٣ دقايق والـ VPN بيرجع لوحده. لو النت ماجاش على الخط الجديد، برجّعه زي ما كان."))}</small>
         <button class="opt" data-go="1">${esc(tr("بدّل"))}</button><button class="opt ghost" data-no="1">${esc(tr("لأ"))}</button></div></div>`;
       document.body.appendChild(m);
       m.querySelector(".sheet-bg").onclick = m.querySelector("[data-no]").onclick = () => m.remove();
@@ -2003,7 +2003,7 @@
     document.addEventListener("pointerup", up, true); document.addEventListener("pointercancel", up, true);
     document.addEventListener("click", (ev) => { if (Date.now() - eat < 300) { ev.preventDefault(); ev.stopPropagation(); } }, true);   // the tap that ends the hold opens nothing
     document.addEventListener("contextmenu", (ev) => { if (ev.target.closest && ev.target.closest('[data-hold="line"]')) ev.preventDefault(); }, true);
-    return { busy: () => !!doing && Date.now() - doing < 1020000, ask };
+    return { busy: () => !!doing && Date.now() - doing < 2100000, ask };
   })();
   // Dec 29 (he asked: one line active, the other stand by, a hold swaps them): the role from the router's own state
   const lineRole = (x) => LineSwap.busy() ? ` · <em class="lnrole doing">${esc(tr("بيبدّل…"))}</em>` : !x.on && x.role !== "standby" ? " · واقف"

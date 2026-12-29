@@ -29,7 +29,7 @@ $B $T/pause.sh resume aa:bb:cc:dd:ee:01 >/dev/null; $B $T/pause.sh sched
 ok "$(grep -c aa:bb:cc:dd:ee:01 $T/p.list)" 0 "cc-pause: a resume inside the window holds"
 # cc-wan: each line's bytes add up minute by minute, a counter reset (the line reconnected) is not a minus
 mkdir -p $T/sys/eth0/statistics $T/sys/usb0/statistics
-printf '#!/bin/sh\ncase "$2" in wan0_proto|wan1_proto) echo dhcp;; wan0_ifname) echo eth0;; wan1_ifname) echo usb0;; wan0_state_t) echo 2;; wan1_state_t) cat %s/st1 2>/dev/null || echo 2;; *) echo;; esac\n' $T > $T/bin/nvram; chmod +x $T/bin/nvram
+printf '#!/bin/sh\ncase "$2" in wan0_proto|wan1_proto) echo dhcp;; wan0_ifname) echo eth0;; wan1_ifname) echo usb0;; wan0_state_t) echo 2;; ntp_ready) echo 1;; wan1_state_t) cat %s/st1 2>/dev/null || echo 2;; *) echo;; esac\n' $T > $T/bin/nvram; chmod +x $T/bin/nvram
 sed -e "s|/jffs/|$T/|g; s|/tmp/ccwan|$T/ccwan|; s|/sys/class/net|$T/sys|g" $T/cc-wan.sh > $T/wan.sh
 c() { echo $2 > $T/sys/$1/statistics/rx_bytes; echo $3 > $T/sys/$1/statistics/tx_bytes; }
 c eth0 5000000000 1000000000; c usb0 10 10; $B $T/wan.sh tick

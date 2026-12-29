@@ -436,6 +436,18 @@ Rules for whoever changes this project (a person or Claude):
   a line counts as carrying the house when its own interface answers OR the VPN answers through its tunnel; every swap gets 3
   minutes; the timeline says the VPN's state too (`v2` = up). Test `test_the_vpn_back_over_the_new_line_counts_as_internet`. Probe `r29-swapwhy` (read-only, addresses cut) reads what the router did. Tests
   `test_a_cold_line_gets_three_minutes`, `test_the_vpn_comes_back_after_a_rollback_too`.
+  HIS WAY (Dec 29 ~20:00, a picture of the router's own Dual WAN page: «المفروض ان اللي يتقلب ال Wan مكان eth1»; told it
+  reboots the router, ~3 min without internet, he answered «أيوه اعمله كده»): a swap is the router's OWN setting, the order of
+  `wans_dualwan` («wan lan» ⇄ «lan wan»: Primary WAN = the line he held), then a reboot, as the page's Apply does
+  (`WANORDER_SH`, `_wan_swap_run`). The mode (fo / fb) is his and left alone. The router numbers its lines by that order
+  (unit 0 = the primary), so everything kept by unit moves with the line: each line's own settings (wan0_/wan1_ proto, DNS,
+  MAC clone, PPPoE login …, swapped on the router, never printed), the days cc-wan.sh counted (/jffs/ccwan.days, .log), and
+  on the NAS its days and his names / plans (`_wan_order_follow`). After the reboot the VPN waits for the router's clock
+  (r30: line up in 20 s, VPN 10 min later) and its kill switch holds the internet: a line up as primary is never flipped
+  back for that (the VPN is pushed at 4 min, told as a problem at 15); a line not up in 6 min = the order flipped back
+  (another reboot). One swap at a time, a NAS restart finishes it (`wan_swap_resume`), the health loop rests meanwhile;
+  no day is counted before the router's clock syncs (cc-wan tick waits for ntp_ready). Fable read it first (12 points, done).
+  Tests: `test_wanswap.py`. A hold on the line that is already first in the order (unit 0, left only by a failover) says so.
 
 ## The app
 - **He arranges the app his way, and it stays** (Dec 15 «لما ادوس عالايكونات دي hold تتهز زي iphone و اعرف اعدل اماكنهم
