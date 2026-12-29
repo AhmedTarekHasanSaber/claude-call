@@ -3518,7 +3518,7 @@
     line() {
       const t = this.sentAt();
       if (!t) return { cls: "", txt: "نفس مفتاح Gemini بتاع المكالمات والصوت واسمك بيروحوا لفريدة لوحدهم عن طريق الـ NAS" };
-      const when = new Date(t).toLocaleString(LOC(), { weekday: "long", hour: "numeric", minute: "2-digit" });
+      const when = new Date(t).toLocaleString(LOC(), { weekday: "long", hour: "numeric", minute: "2-digit", numberingSystem: "latn" });
       return this.changed() ? { cls: "warn", txt: "اتغيّرت حاجة من آخر مرة (" + when + "): هتتبعت لوحدها أول ما الـ NAS يرد" } : { cls: "ok", txt: "وصلت لفريدة ✓ " + when };
     },
   };
@@ -3577,7 +3577,7 @@
   const FTILES = [["stars", "لوحة النجوم", "#f2b230", () => `<svg viewBox="0 0 256 256">${BOARD_STAR}</svg>`, "نجوم وإكسات بأسبابها"],
     ["play", "العبي معاهم", "#34c759", () => P.game, "ألعاب وبرامج التابلت"], ["people", "الناس اللي تعرفهم", "#2fb3c6", () => I.people, "وشوشهم وصورهم"],
     ["places", "أماكني", "#e0763f", () => P.pin, "الوصول والمغادرة وجرّب"], ["tickets", "البلاغات", "#3e91ff", () => P.doc || I.doc || P.book || P.warn, "اللي قلتهولها وإيه اتعمل"],
-    ["reports", "التقارير", "#6d5ce8", () => P.chart, "النهارده، الاجتماعات، بتتعلم، ذاكرتها"], ["setup", "إعداداتها", "#8e8e93", () => I.gear, "أوضاعها، صوتها، التابلت، تعرّفها عليك"]];
+    ["reports", "التقارير", "#6d5ce8", () => P.chart, "النهارده، الاجتماعات، بتتعلم، ذاكرتها"], ["setup", "إعدادات فريدة", "#8e8e93", () => I.gear, "أوضاعها، صوتها، التابلت، تعرّفها عليك"]];
   function faridaTiles() {
     return FTILES.map(([k, t, c, ic, sub]) => `<button class="ftile" data-t="${k}" style="--c1:${c};--c2:color-mix(in srgb,${c} 62%,#000)">
       <span class="ic pro">${ic()}</span><b>${esc(t)}</b><small>${esc(sub)}</small></button>`).join("");
@@ -3853,7 +3853,7 @@
       <small class="fqh">قد إيه سهل تقاطعها</small>${seg("barge", [["soft", "صعب"], ["normal", "عادي"], ["hard", "سهل"]])}
       <small class="fqh">حركاتها لوحدها</small>${seg("anims", [["few", "قليلة"], ["normal", "عادي"], ["many", "كتير"]])}
       <small class="fqh">أصوات الحركات</small>${seg("sounds", [["off", "مقفولة"], ["soft", "هادية"], ["normal", "عادية"], ["loud", "عالية"]])}</div>
-      <small class="fqh fgrp">صوتها وكلامها</small>${swr("spot", "تصحى على اسمها من التابلت", "أسرع، من غير ما تستنى الـ NAS")}${swr("greet", "تسلّم بصوتها على اللي تعرفهم", "لما تشوف حد تعرفه تقوله أهلاً باسمه")}${swr("nudge", "تفوق لوحدها لو سكتت", "لو قلتلها حاجة ومردتش في ٨ ثواني تفكّرها ترد")}${swr("listen", "تسمع الكلام اللي حواليها وتتعلم منه", "وهي فاضية بتكتبه على التابلت وتحفظه في ذاكرتها على الـ NAS")}
+      <small class="fqh fgrp">صوتها وكلامها</small>${swr("spot", "تصحى على اسمها من التابلت", "أسرع، من غير ما تستنى الـ NAS")}${swr("greet", "تسلّم بصوتها على اللي تعرفهم", "لما تشوف حد تعرفه تقوله أهلاً باسمه")}${swr("nudge", "تفوق لوحدها لو سكتت", "لو قلتلها حاجة ومردتش في 8 ثواني تفكّرها ترد")}${swr("listen", "تسمع الكلام اللي حواليها وتتعلم منه", "وهي فاضية بتكتبه على التابلت وتحفظه في ذاكرتها على الـ NAS")}
       <small class="fqh fgrp">شكلها ولعبها</small>${swr("sky", "خلفية الجو ورا عينيها", "السما بتتغير مع الجو بره")}${swr("touch", "ألعاب اللمس على وشها", "نكزة العين، الاستغماية، الصباعين، الدوّخة، والرسم")}${swr("dance", "ترقص لما تسمع أغنية", "عينيها تتهز على الإيقاع، من غير صوت")}${swr("mirror", "تقلّدك", "تبص مكان ما بتبص وتميّل راسها مع راسك")}`;
     const sec = (k, title, body) => `<div data-fc="${k}"><div class="sec">${esc(title)}</div><div class="card fcard">${body}</div></div>`;
     FaridaTab.todayHtml = today;   // the page behind the tile
@@ -4507,7 +4507,7 @@
     const TILE = { stars: () => tapIn("fboard"), people: () => tapIn("fpplopen"), places: () => tapIn("fplacesopen"), tickets: () => tapIn("ftktopen"),
       play: () => folder("play", "العبي معاهم", ['[data-fc="play"]']),
       reports: () => folder("reports", "التقارير", ['[data-fc="today"]', '[data-fc="meets"]', '[data-fc="learn"]', '[data-fs="mind"]']),
-      setup: () => folder("setup", "إعداداتها", ['[data-fc="tune"]', '[data-fs="setup"]']) };
+      setup: () => folder("setup", "إعدادات فريدة", ['[data-fc="tune"]', '[data-fs="setup"]']) };
     const tl = q("ftiles");
     if (tl) { tl.querySelectorAll(".ftile").forEach((b) => { b.onclick = () => { if (!(Arrange.editing && Arrange.editing())) (TILE[b.dataset.t] || (() => {}))(); }; });
       Arrange.on(tl, "ftiles", (e) => e.dataset.t || null); }   // Dec 24: the stars board
