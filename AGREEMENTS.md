@@ -3945,7 +3945,7 @@ He said (through the main chat): «اعمل لي ستريك جديدة منفص�
   first on the home Wi-Fi (same /24), then its own forward, then the Tailscale app's 100.x. HIS one login: a QR on her screen he scans from his phone.
 - LINKED WITH THE CODE OF HER ROW IN HIS «أماكني» (the place-only pairing, `only: "place"`); a stars-board code is refused on her screen (it would make it a board
   phone), and the key the house let in that way is thrown away (`newKey`: her place never goes under a board key, which the house would take for Heba's). Its calls carry
-  `X-Board-App: layan`. UNLINKED BY THE HOUSE (her row gone, a 403 on /board/fix): her yes forgotten, the place service stopped, the linking screen again.
+  `X-Board-App: layan`, and its pairing `kid: 1` (build 2: the house refuses a board code before it keeps any key, as for Koky's app). UNLINKED BY THE HOUSE (her row gone, a 403 on /board/fix): her yes forgotten, the place service stopped, the linking screen again.
 - WHAT SHE SEES (build 1, before his answer of what more he wants): her place (the place-only phones' ONE yes for the place and the map, made with her
   father, the notice always shows) and HER STARS OF THE WEEK, READ ONLY (counts, the sun / the cloud, the week's reasons, newest first): the app's bridge lets
   only GET /board/v.json and POST /board/pair through, never a change. The stars show only when the house gives them to her key (a NAS change asked in «Farida

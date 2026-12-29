@@ -20,6 +20,7 @@ const path = require('path');
       agree: () => { S.agreed++; S.place = 'on'; },
       req(id, method, path, body) {
         const o = body ? JSON.parse(body) : {}; S.reqs.push(method + ' ' + path); let code = 200, r;
+        if (path === '/board/pair' && !o.kid) S.noKid = 1;
         if (path === '/board/pair') r = o.code === S.code ? { ok: true, only: 'place' } : o.code === S.board ? { ok: true, farida_board: B } : (code = 403, { error: 'الكود غلط' });
         else if (path === '/board/v.json' && method === 'GET') { if (S.hers) r = S.notMine ? { mine: false } : B; else { code = 403; r = { error: 'not paired' }; } }
         else { code = 400; r = {}; }
@@ -72,6 +73,7 @@ const path = require('path');
   await p.evaluate(() => { __S.paired = true; localStorage.setItem('fake', JSON.stringify({ paired: true })); });
   await p.reload(); await p.waitForTimeout(400);
   if (!(await vis('#home')) || await vis('#pair')) errs.push('reopened: her screen');
+  if (await p.evaluate(() => __S.noKid)) errs.push('pairing: always kid: 1 (the house refuses a board code before keeping a key)');
   const bad = (await p.evaluate(() => __S.reqs)).filter((x) => x !== 'POST /board/pair' && x !== 'GET /board/v.json');
   if (bad.length) errs.push('only reads and the pairing ever sent: ' + bad.join(','));
   await b.close();

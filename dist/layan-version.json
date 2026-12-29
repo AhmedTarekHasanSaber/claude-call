@@ -1,5 +1,5 @@
 {
- "versionCode": 1,
- "sha256": "5c3dc1203d99aaec6584e4a20434028433671901a37b1eb617d0695ed66bd201",
- "notes": "أول نسخة: نجومها ومكانها وTailscale جوه التطبيق"
+ "versionCode": 2,
+ "sha256": "c6715ba429ee42c2f9f6a6f0fbbf074d36c3de90916aad5b4a3b586a9d17afe7",
+ "notes": "الربط بيبعت kid: 1 عشان البيت يرفض كود اللوحة قبل ما يحفظ أي مفتاح"
 }

@@ -144,7 +144,7 @@
     const code = $("code").value; if (code.length !== 6) { $("pairst").className = "st warn"; $("pairst").textContent = "الكود ٦ أرقام"; return; }
     $("pairgo").disabled = true; $("pairst").className = "st"; $("pairst").textContent = "بدوّر على البيت…";
     try {
-      const r = await nas("POST", "/board/pair", { code });
+      const r = await nas("POST", "/board/pair", { code, kid: 1 })   /* (kid: the house refuses a board code before keeping any key) */;
       if (r.code === 200 && r.j && r.j.ok && r.j.only !== "place") { if (N && N.newKey) N.newKey(); $("pairst").className = "st warn"; $("pairst").textContent = "ده كود لوحة النجوم. الكود الصح من «أماكني» على موبايل طارق، في صفّها"; return; }   // (a board code would make this a board phone: never on hers)
       if (r.code === 200 && r.j && r.j.ok) { if (N && N.setPaired) N.setPaired(true); $("code").value = ""; homeShow(); toast("✓ اتربط مع البيت"); return; }
       $("pairst").className = "st warn"; $("pairst").textContent = r.code ? ((r.j && r.j.error) || "حصلت مشكلة") : away;
