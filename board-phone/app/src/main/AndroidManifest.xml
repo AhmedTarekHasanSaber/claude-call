@@ -44,6 +44,7 @@
             </intent-filter>
         </activity-alias>
         <receiver android:name=".Installed" android:exported="false" />
+        <receiver android:name=".Place$MapOff" android:exported="false" />
         <!-- Tailscale inside the app (tsn.aar) in its own process: a Go crash must never close it -->
         <service android:name=".TsService" android:exported="false" android:process=":ts" />
         <service android:name=".Place" android:foregroundServiceType="location" android:exported="false" />

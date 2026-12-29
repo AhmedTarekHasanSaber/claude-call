@@ -88,6 +88,13 @@ public class MainActivity extends Activity {
         }
         /** her own yes on the consent screen (the only way it is ever set); then Android's permission, from her hand */
         @JavascriptInterface public void agree() { ui.post(() -> placeTo(true)); }
+        /** her map question (Dec 29): "ask" while her places run and she hasn't answered it; else "yes" / "no" / "" */
+        @JavascriptInterface public String map() {
+            Context c = MainActivity.this; String m = Place.map(c);
+            return m.isEmpty() && Place.wanted(c) && Place.allowed(c) ? "ask" : m;
+        }
+        /** her own tap on that question, nothing else sets it */
+        @JavascriptInterface public void mapSet(boolean yes) { Place.mapTo(MainActivity.this, yes); }
         /** its own Tailscale for the page: {state, url?, err?} (refreshed off the page's thread) */
         @JavascriptInterface public String ts() { new Thread(Ts::state).start(); return Ts.last; }
         /** the login page of its node, in the phone's browser: HE signs in with his Tailscale account, once */

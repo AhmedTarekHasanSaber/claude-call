@@ -37,6 +37,8 @@
   .undo[hidden],[hidden]{display:none!important}
   .pt{display:block;font-size:18px;margin:2px 4px}.pp{color:var(--dim);margin:6px 4px 4px}.pp.ok{color:var(--ok)}.pp.warn{color:var(--warn)}
   .btn.ok{background:var(--ok)}
+  .mapline{text-align:center;font-size:13px;opacity:.8;margin:14px 0 4px}
+  .mapline .chip{font-size:13px;padding:4px 10px}
   #tsqr{width:min(62vw,260px);margin:10px auto 2px;background:#fff;border-radius:12px;padding:6px}
   #tsqr svg{display:block;width:100%;height:auto}
   .sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px;animation:in .42s cubic-bezier(.22,1,.36,1)}
@@ -89,6 +91,13 @@
       <p class="pp" id="placest"></p>
       <div class="add" id="placeask" hidden><button class="btn ok" id="placeyes">موافقة</button><button class="btn ok" id="placeperm" hidden>اسمحي بالإذن</button><button class="chip" id="placeno">مش دلوقتي</button></div>
   </div></div>
+  <div class="sheet" id="mapcard" hidden><div class="card">
+      <b class="pt">خريطة طارق</b>
+      <p class="pp">طارق عايز يشوف مكانك على خريطة البيت في برنامجه، ومعاه آخر مرة وصل فيها. بيتحفظ آخر مكان بس، في البيت، ويومين بالكتير. لو قلتي لأ، إعلانات البيت والشغل تفضل زي ما هي.</p>
+      <div class="add"><button class="btn ok" id="mapyes">موافقة</button><button class="chip" id="mapno">لأ</button></div>
+      <p class="pp">ترجعي فيها في أي وقت من زرار «وقّفي الخريطة» في إشعار الأماكن.</p>
+  </div></div>
+<p class="mapline" id="mapline" hidden><span id="mapword"></span> <button class="chip" id="mapflip"></button></p>
 <div class="toast" id="toast"></div>
 <script src="vendor/qrcode.js"></script>
 <script>
@@ -204,6 +213,7 @@
     // Dec 29 (he said «شيل المربع اللي فال app تحت بتاع اماكني»): no card on the board; her yes is asked once in a sheet over it,
     // gone once she answered; while on, Android's own notice says it (and how to take it back)
     $("placecard").hidden = !(v === "ask" || v === "perm") || placeLater;
+    setTimeout(() => { try { mapDraw(); } catch (e) { } }, 0);
     $("placest").textContent = t[0]; $("placest").className = "pp " + t[1];
     $("placeask").hidden = !(v === "ask" || v === "perm"); $("placeyes").hidden = v !== "ask"; $("placeperm").hidden = v !== "perm";
   }
@@ -211,6 +221,19 @@
   $("placeperm").onclick = () => { if (N && N.agree) { N.agree(); setTimeout(placeDraw, 300); } };
   $("placeno").onclick = () => { placeLater = true; placeDraw(); };
   window.onPlace = placeDraw;
+  // her map (Dec 29): a second yes of her own, asked once she has the places on; «لأ» keeps the places' news as they are
+  function mapDraw() {
+    const v = N && N.map ? N.map() : "";
+    $("mapcard").hidden = v !== "ask" || !$("placecard").hidden;
+    // her own way back, either way, in one small line (Dec 29: the notice can be swiped away on Android 14)
+    const on = N && N.place && N.place() !== "ask" && N.place() !== "perm";
+    $("mapline").hidden = !(on && (v === "yes" || v === "no")) || $("board").hidden;
+    $("mapword").textContent = v === "yes" ? "طارق شايف مكانك على خريطته." : "مكانك مش على خريطة طارق.";
+    $("mapflip").textContent = v === "yes" ? "وقّفي" : "شغّلي";
+  }
+  $("mapflip").onclick = () => { const v = N.map(); if (v === "yes" || v === "no") { N.mapSet(v !== "yes"); mapDraw(); } };
+  $("mapyes").onclick = () => { if (N && N.mapSet) N.mapSet(true); mapDraw(); };
+  $("mapno").onclick = () => { if (N && N.mapSet) N.mapSet(false); mapDraw(); };
   // its own Tailscale (Dec 28): the way home from outside; one login by HIM with his Tailscale account, on this phone
   function tsDraw() {
     if (!N || !N.ts) return;

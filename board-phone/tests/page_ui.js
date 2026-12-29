@@ -7,11 +7,11 @@ const path = require('path');
   p.on('pageerror', (e) => errs.push(e.message));
   await p.addInitScript(() => {
     const B = { name: 'Kid', ver: 1, star: 1, x: 0, last: null, items: [{ id: 'i1', k: 'star', why: 'رتبت لعبها', at: Date.now() / 1000 - 3600 }] };
-    const S = window.__S = { paired: false, code: '482913', ops: [], deny: false, place: 'on', agreed: 0, ts: 'NeedsLogin', tsLogins: 0 };
+    const S = window.__S = { paired: false, code: '482913', ops: [], deny: false, place: 'on', agreed: 0, ts: 'NeedsLogin', tsLogins: 0, map: 'no', maps: [] };
     const out = () => JSON.parse(JSON.stringify(B));
     window.Nas = {
       version: () => 1, paired: () => S.paired, setPaired: (v) => { S.paired = v; },
-      ts: () => JSON.stringify(S.ts === 'NeedsLogin' ? { state: S.ts, url: 'https://login.tailscale.com/a/abc123def' } : { state: S.ts }), tsLogin: () => { S.tsLogins++; }, place: () => S.place, agree: () => { S.agreed++; S.place = 'on'; },
+      ts: () => JSON.stringify(S.ts === 'NeedsLogin' ? { state: S.ts, url: 'https://login.tailscale.com/a/abc123def' } : { state: S.ts }), tsLogin: () => { S.tsLogins++; }, place: () => S.place, map: () => (S.map === '' && S.place === 'on') ? 'ask' : S.map, mapSet: (y) => { S.maps.push(y); S.map = y ? 'yes' : 'no'; }, agree: () => { S.agreed++; S.place = 'on'; },
       req(id, method, path, body) {
         const o = body ? JSON.parse(body) : {}; let code = 200, r;
         if (path === '/board/pair') { if (o.key) code = 400; else if (o.code === S.code) { S.paired = true; r = { ok: true, farida_board: out() }; } else { code = 403; r = { error: 'الكود غلط' }; } }
@@ -72,6 +72,21 @@ const path = require('path');
   if (await vis('#placecard')) errs.push('places: off by the house, nothing shown');
   await p.evaluate(() => { __S.place = 'ask'; onPlace(); }); await p.click('#placeno'); await p.waitForTimeout(200);
   if (await vis('#placecard') || await p.evaluate(() => __S.agreed) !== 1) errs.push('places: «not now» sends nothing and hides it');
+  // her map (Dec 29): a second yes of her own, only once her places run; never by itself; «لأ» kept
+  if (await vis('#mapcard')) errs.push('map: not asked when already answered');
+  await p.evaluate(() => { __S.place = 'ask'; __S.map = ''; onPlace(); }); await p.waitForTimeout(50);
+  if (await vis('#mapcard')) errs.push('map: not asked before her places are on');
+  await p.evaluate(() => { __S.place = 'on'; onPlace(); }); await p.waitForTimeout(50);
+  if (!(await vis('#mapcard')) || !/يومين بالكتير/.test(await p.textContent('#mapcard'))) errs.push('map: asked in words, what is kept and how long');
+  if (await p.evaluate(() => __S.maps.length)) errs.push('map: nothing says yes by itself');
+  await p.click('#mapno'); await p.waitForTimeout(50);
+  if (await vis('#mapcard') || JSON.stringify(await p.evaluate(() => __S.maps)) !== '[false]') errs.push('map: her no taken, gone');
+  await p.evaluate(() => { __S.map = ''; onPlace(); }); await p.waitForTimeout(50); await p.click('#mapyes'); await p.waitForTimeout(50);
+  if (await vis('#mapcard') || JSON.stringify(await p.evaluate(() => __S.maps)) !== '[false,true]') errs.push('map: her yes taken, gone');
+  if (!(await vis('#mapline')) || !/شايف مكانك/.test(await p.textContent('#mapline'))) errs.push('map: a small line says it, with her way back');
+  await p.click('#mapflip'); await p.waitForTimeout(50);
+  if (JSON.stringify(await p.evaluate(() => __S.maps)) !== '[false,true,false]' || !/مش على خريطة/.test(await p.textContent('#mapline'))) errs.push('map: taken back in one tap');
+  await p.click('#mapflip'); await p.waitForTimeout(50);
   // its own Tailscale (Dec 28): his one login asked in words, a button only then; Running said
   await p.waitForTimeout(300);
   if (!(await vis('#tsqr svg')) || !/يمسح الكود/.test(await p.textContent('#tsst'))) errs.push('ts: the login is a QR for his phone, in words (Dec 29)');

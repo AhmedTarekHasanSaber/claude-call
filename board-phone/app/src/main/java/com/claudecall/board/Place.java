@@ -44,6 +44,25 @@ public class Place extends Service {
     static boolean agreed(Context c) { return Nas.prefs(c).getBoolean("placeOk", false); }
     static boolean houseOn(Context c) { return Nas.prefs(c).getBoolean("placeOn", true); }
     static boolean wanted(Context c) { return agreed(c) && houseOn(c); }
+    /** Dec 29: HER second yes, apart from the first: Tarek sees her place on his map (the house keeps the last one, two days at
+     *  most). Unasked = "", her «لأ» = "no"; set only by her own tap here or the notice's button, never from afar */
+    static String map(Context c) { return Nas.prefs(c).getString("mapOk", ""); }
+    static boolean onMap(Context c) { return "yes".equals(map(c)); }
+    static void mapTo(Context c, boolean yes) {
+        Nas.prefs(c).edit().putString("mapOk", yes ? "yes" : "no").apply();
+        final Context a = c.getApplicationContext();
+        if (running) { try { a.getSystemService(NotificationManager.class).notify(NOTE, notice(a)); } catch (Throwable ignored) { } }   // (the notice re-said, the service left alone: never a restart from the background)
+        if (!yes) new Thread(() -> {   // (taken back: the house forgets her point now, not with the next fix)
+            for (int k = 0; k < 4; k++) {
+                try { String b = base(a); if (!b.isEmpty() && Nas.http(a, b + "/board/fix", "POST", "{\"ask\":1,\"map\":false}", b.startsWith("http://100.") || b.startsWith("http://127.") ? 10000 : 2500).code == 200) return; } catch (Throwable ignored) { }
+                try { Thread.sleep(30_000L << k); } catch (InterruptedException e) { return; }
+            }
+        }).start();
+    }
+    /** the notice's «وقّفي الخريطة»: her map yes taken back, the places' news stay */
+    public static class MapOff extends android.content.BroadcastReceiver {
+        @Override public void onReceive(Context c, Intent i) { mapTo(c, false); }
+    }
 
     /** the house said on / off: kept, and the service follows at once (`seen`: the app is on her screen) */
     static void house(Context c, boolean on, boolean seen) {
@@ -57,7 +76,7 @@ public class Place extends Service {
         if (!agreed(c) || houseOn(c)) return;
         try {
             String b = base(c); if (b.isEmpty()) return;
-            Nas.Res r = Nas.http(c, b + "/board/fix", "POST", "{\"ask\":1}", b.startsWith("http://100.") || b.startsWith("http://127.") ? 10000 : 2500);
+            Nas.Res r = Nas.http(c, b + "/board/fix", "POST", "{\"ask\":1,\"map\":" + onMap(c) + "}", b.startsWith("http://100.") || b.startsWith("http://127.") ? 10000 : 2500);
             if (r.code == 200 && new JSONObject(r.text).optBoolean("on", false)) house(c, true, seen);
         } catch (Throwable ignored) { }
     }
@@ -88,16 +107,10 @@ public class Place extends Service {
 
     @Override public int onStartCommand(Intent in, int flags, int id) {
         try {   // (startForeground first, always: a service started this way and stopped before it crashes the app)
-            NotificationManager nm = getSystemService(NotificationManager.class);
-            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null)
-                nm.createNotificationChannel(new NotificationChannel(CH, "مكاني للبيت", NotificationManager.IMPORTANCE_LOW));
-            PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-            Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this);
-            b.setSmallIcon(R.drawable.ic_board).setContentTitle("البيت عارف أماكنك")
-                .setContentText("لما تقربي من البيت أو الشغل أو تخرجي منهم. الإذن بيتقفل من إعدادات أندرويد.")
-                .setOngoing(true).setContentIntent(open);
-            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE, b.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
-            else startForeground(NOTE, b.build());
+            Notification n = notice(this);
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            else startForeground(NOTE, n);
+            running = true;
         } catch (Throwable e) { stopSelf(); return START_NOT_STICKY; }
         if (!wanted(this) || !allowed(this)) { stopForeground(true); stopSelf(); return START_NOT_STICKY; }
         Ts.start(this);   // (her way home from outside)
@@ -126,7 +139,26 @@ public class Place extends Service {
         } catch (Throwable e) { stopSelf(); }
     }
 
+    static volatile boolean running;
+    /** its notice: always the truth of her two yeses, with the button to take the map back */
+    static Notification notice(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null)
+            nm.createNotificationChannel(new NotificationChannel(CH, "مكاني للبيت", NotificationManager.IMPORTANCE_LOW));
+        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH) : new Notification.Builder(c);
+        boolean m = onMap(c);
+        String tx = m ? "لما تقربي من البيت أو الشغل أو تخرجي منهم، وطارق شايف آخر مكان ليكي على خريطته. الإذن بيتقفل من إعدادات أندرويد."
+                      : "لما تقربي من البيت أو الشغل أو تخرجي منهم. الإذن بيتقفل من إعدادات أندرويد.";
+        b.setSmallIcon(R.drawable.ic_board).setContentTitle(m ? "البيت عارف أماكنك، ومكانك على خريطة طارق" : "البيت عارف أماكنك")
+            .setContentText(tx).setOngoing(true).setContentIntent(open).setStyle(new Notification.BigTextStyle().bigText(tx));
+        if (m) b.addAction(new Notification.Action.Builder(null, "وقّفي الخريطة",
+            PendingIntent.getBroadcast(c, 1, new Intent(c, MapOff.class), PendingIntent.FLAG_IMMUTABLE)).build());
+        return b.build();
+    }
+
     @Override public void onDestroy() {
+        running = false;
         h.removeCallbacksAndMessages(null);
         try { if (lis != null) getSystemService(LocationManager.class).removeUpdates(lis); } catch (Throwable ignored) { }
         lis = null; lastFix = null; pending = null;
@@ -206,7 +238,8 @@ public class Place extends Service {
         String base = base(c);
         if (base.isEmpty()) { note(c, "nohouse"); return false; }
         String body = new JSONObject().put("la", l.getLatitude()).put("lo", l.getLongitude()).put("acc", Math.round(l.getAccuracy()))
-            .put("age", Math.max(0, (SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos()) / 1_000_000_000L)).toString();
+            .put("age", Math.max(0, (SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos()) / 1_000_000_000L))
+            .put("map", onMap(c)).toString();   // (Dec 29: her map yes; without it the house keeps no point of hers)
         Nas.Res r = Nas.http(c, base + "/board/fix", "POST", body, base.startsWith("http://100.") || base.startsWith("http://127.") ? 10000 : 2500);
         if (r.code != 200) { note(c, "http" + r.code); return false; }
         note(c, base.startsWith("http://127.") || base.startsWith("http://100.") ? "sent-ts" : "sent");
