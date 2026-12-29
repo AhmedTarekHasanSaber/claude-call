@@ -56,7 +56,11 @@ public class ArriveActivity extends Activity {
     // (READY_MS at most, then what came); till then the window is clear and what was on the TV stays seen. SECS count from then.
     static final long READY_MS = 6000;
     boolean shown, picDone, mapDone, soundDone, playing;
-    int secs = 20;   // {"w","h","areas":[[kind,[x,y,…],…]],"roads":[[class,name,[x,y,…]]],"names":[[text,x,y,"place"|"poi"]]}
+    int secs = 20;
+    // Dec 29 (he said, through the tablet thread: «يظهر دايمًا location البيت فين بالنسبة للمكان بتاعه … الأولاد يبقوا عارفين
+    // بُعدي عن البيت … وينفع كمان يكتب ETA»): from TV 33 the house's map.json may carry at [x,y] (the pin, in the map's own
+    // units), home [x,y] (the house; none when the place IS home), color (the person's, the pin's ring) and eta (a ready line)
+    float pinX = -1, pinY = -1, homeX = -1, homeY = -1;   // {"w","h","areas":[[kind,[x,y,…],…]],"roads":[[class,name,[x,y,…]]],"names":[[text,x,y,"place"|"poi"]]}
 
     @Override
     protected void onCreate(Bundle b) {
@@ -191,7 +195,14 @@ public class ArriveActivity extends Activity {
             float s = hh / 720f;                       // drawn for 720p, scaled to the TV
             cv.drawColor(0xFFF2EFE9);                  // Google Maps' light ground
             double[] c = px(lat, lon);
+            pinX = w / 2f; pinY = hh * 0.42f; homeX = -1;
             if (map != null) drawMap(cv, w, hh, s);
+            int pinCol = 0xFFEA4335;
+            String eta = "";
+            if (map != null) {
+                try { String cs = map.optString("color", ""); if (cs.startsWith("#")) pinCol = Color.parseColor(cs); } catch (Exception ignored) {}
+                eta = map.optString("eta", "");
+            }
             float sc = s * 1.5f;                       // map tiles a little bigger on a far TV
             for (Map.Entry<String, Bitmap> t : tiles.entrySet()) {
                 String[] k = t.getKey().split("/");
@@ -199,8 +210,32 @@ public class ArriveActivity extends Activity {
                 float y = (float) ((Integer.parseInt(k[1]) * TILE - c[1]) * sc + hh * 0.42f);
                 cv.drawBitmap(t.getValue(), null, new RectF(x, y, x + TILE * sc, y + TILE * sc), p);
             }
-            // the pin: a red drop with his photo in a white ring, its point on the place
-            float px = w / 2f, py = hh * 0.42f, R = 54 * s;
+            float R = 54 * s;
+            if (homeX >= 0) {   // the house: a soft dotted line to it, under both marks, then a green disc with a white house
+                Paint d = new Paint(Paint.ANTI_ALIAS_FLAG); d.setStyle(Paint.Style.STROKE); d.setStrokeCap(Paint.Cap.ROUND);
+                d.setStrokeWidth(5 * s); d.setColor(0x99707780);
+                d.setPathEffect(new android.graphics.DashPathEffect(new float[]{2 * s, 14 * s}, 0));
+                cv.drawLine(homeX, homeY, pinX, pinY, d);
+                float hr = hh * 0.035f;
+                p.setShader(null); p.setStyle(Paint.Style.FILL);
+                p.setColor(0x33000000); cv.drawCircle(homeX, homeY + 3 * s, hr * 1.08f, p);
+                p.setColor(Color.WHITE); cv.drawCircle(homeX, homeY, hr * 1.08f, p);
+                p.setColor(0xFF1E8E5A); cv.drawCircle(homeX, homeY, hr, p);
+                // Phosphor's house (fill), drawn: a roof and a body with the door cut out
+                float u = hr * 0.11f;
+                Path hp = new Path(); hp.setFillType(Path.FillType.EVEN_ODD);
+                hp.moveTo(homeX, homeY - 5.6f * u); hp.lineTo(homeX + 5.4f * u, homeY - 0.6f * u); hp.lineTo(homeX + 4.2f * u, homeY - 0.6f * u);
+                hp.lineTo(homeX + 4.2f * u, homeY + 4.6f * u); hp.lineTo(homeX - 4.2f * u, homeY + 4.6f * u); hp.lineTo(homeX - 4.2f * u, homeY - 0.6f * u);
+                hp.lineTo(homeX - 5.4f * u, homeY - 0.6f * u); hp.close();
+                hp.addRect(homeX - 1.3f * u, homeY + 1.2f * u, homeX + 1.3f * u, homeY + 4.6f * u, Path.Direction.CW);
+                p.setColor(Color.WHITE); cv.drawPath(hp, p);
+                p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextSize(22 * s);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(5 * s); p.setColor(0xEBFFFFFF);
+                cv.drawText("البيت", homeX, homeY + hr + 26 * s, p);
+                p.setStyle(Paint.Style.FILL); p.setColor(0xFF1E5E3E); cv.drawText("البيت", homeX, homeY + hr + 26 * s, p);
+            }
+            // the pin: a drop in the person's colour with the photo in a white ring, its point on the place
+            float px = pinX, py = pinY;
             Path drop = new Path();
             drop.moveTo(px, py);
             drop.cubicTo(px - R * 0.5f, py - R * 0.9f, px - R * 1.25f, py - R * 1.4f, px - R * 1.25f, py - R * 2.2f);
@@ -208,7 +243,7 @@ public class ArriveActivity extends Activity {
             drop.cubicTo(px + R * 1.25f, py - R * 1.4f, px + R * 0.5f, py - R * 0.9f, px, py);
             p.setShader(null); p.setStyle(Paint.Style.FILL);
             p.setColor(0x33000000); cv.drawOval(new RectF(px - R * 0.5f, py - R * 0.12f, px + R * 0.5f, py + R * 0.12f), p);
-            p.setColor(0xFFEA4335); cv.drawPath(drop, p);
+            p.setColor(pinCol); cv.drawPath(drop, p);
             float pcx = px, pcy = py - R * 2.2f;
             p.setColor(Color.WHITE); cv.drawCircle(pcx, pcy, R * 1.02f, p);
             if (pic != null) {
@@ -241,7 +276,14 @@ public class ArriveActivity extends Activity {
             }
             p.setColor(0xFF202124); p.setTextSize(52 * s); p.setTypeface(Typeface.DEFAULT_BOLD);
             p.setTextAlign(Paint.Align.RIGHT);
-            cv.drawText(say, fx - 28 * s, cy0 + ch / 2f + 18 * s, p);
+            if (eta.isEmpty()) cv.drawText(say, fx - 28 * s, cy0 + ch / 2f + 18 * s, p);
+            else {   // the sentence, and under it the small line: how far from home, how long by car
+                cv.drawText(say, fx - 28 * s, cy0 + ch * 0.45f, p);
+                p.setColor(0xFF5F6368); p.setTextSize(27 * s); p.setTypeface(Typeface.DEFAULT);
+                float room = fx - 28 * s - (cx0 + 24 * s);
+                while (p.getTextSize() > 16 * s && p.measureText(eta) > room) p.setTextSize(p.getTextSize() - s);
+                cv.drawText(eta, fx - 28 * s, cy0 + ch * 0.8f, p);
+            }
         }
 
         // farida/app/src/main/assets/arrive.js draw() + words(), the same colours, widths and names-never-over-each-other;
@@ -251,6 +293,12 @@ public class ArriveActivity extends Activity {
                 org.json.JSONObject m = map;
                 float mw = (float) m.getDouble("w"), mh = (float) m.getDouble("h");
                 float k = Math.max(w / mw, 1.16f * hh / mh), tx = w / 2f - mw / 2f * k, ty = hh * 0.42f - mh / 2f * k;
+                org.json.JSONArray atJ = m.optJSONArray("at"), home = m.optJSONArray("home");
+                if (atJ != null && atJ.length() == 2) {   // TV 33: the house framed both places; the whole map fills the screen
+                    k = Math.max(w / mw, hh / mh); tx = (w - mw * k) / 2f; ty = (hh - mh * k) / 2f;
+                    pinX = tx + (float) atJ.getDouble(0) * k; pinY = ty + (float) atJ.getDouble(1) * k;
+                    if (home != null && home.length() == 2) { homeX = tx + (float) home.getDouble(0) * k; homeY = ty + (float) home.getDouble(1) * k; }
+                }
                 cv.save(); cv.translate(tx, ty); cv.scale(k, k);
                 Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
                 org.json.JSONArray areas = m.getJSONArray("areas");
@@ -281,7 +329,9 @@ public class ArriveActivity extends Activity {
                 // words: never over another, never under the pin or the card (their screen boxes in the map's units)
                 java.util.List<float[]> took = new java.util.ArrayList<>();
                 float R = 54 * s;
-                took.add(new float[]{(w / 2f - R * 1.4f - tx) / k, (hh * 0.42f - R * 3.6f - ty) / k, (w / 2f + R * 1.4f - tx) / k, (hh * 0.42f + R * 0.3f - ty) / k});
+                took.add(new float[]{(pinX - R * 1.4f - tx) / k, (pinY - R * 3.6f - ty) / k, (pinX + R * 1.4f - tx) / k, (pinY + R * 0.3f - ty) / k});
+                if (homeX >= 0) { float hr = hh * 0.035f * 1.3f;   // the house mark and its word
+                    took.add(new float[]{(homeX - hr * 1.6f - tx) / k, (homeY - hr - ty) / k, (homeX + hr * 1.6f - tx) / k, (homeY + hr + 34 * s - ty) / k}); }
                 took.add(new float[]{0, (hh - 210 * s - ty) / k, mw, mh});
                 Paint t = new Paint(Paint.ANTI_ALIAS_FLAG); t.setTextAlign(Paint.Align.CENTER); t.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
                 java.util.Set<String> said = new java.util.HashSet<>(); int[] n = {0};

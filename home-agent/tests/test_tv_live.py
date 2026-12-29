@@ -44,3 +44,9 @@ class Arrive(unittest.TestCase):
         self.assertIn('optJSONArray("wide")', act)                           # the wider view's road widths
         man = open(os.path.join(os.path.dirname(SRC), "..", "..", "..", "..", "AndroidManifest.xml"), encoding="utf-8").read()
         self.assertIn("Theme.Translucent", man.split(".ArriveActivity")[1].split("/>")[0])
+
+    def test_home_and_the_place_both_on_the_map(self):
+        # Dec 29 «يظهر دايمًا location البيت فين بالنسبة للمكان بتاعه … وينفع كمان يكتب ETA» (TV 33)
+        act = open(os.path.join(os.path.dirname(SRC), "ArriveActivity.java"), encoding="utf-8").read()
+        for k in ('optJSONArray("at")', 'optJSONArray("home")', 'optString("color"', 'optString("eta"', "DashPathEffect", "0xFF1E8E5A", "\u0627\u0644\u0628\u064a\u062a"):
+            self.assertIn(k.encode().decode("unicode_escape") if "\\u" in k else k, act)
