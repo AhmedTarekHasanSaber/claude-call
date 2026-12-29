@@ -27,3 +27,7 @@ board-phone/build/
 board-phone/app/build/
 board-phone/.gradle/
 StarsBoard-*.apk
+layan-phone/local.properties
+layan-phone/build/
+layan-phone/app/build/
+layan-phone/.gradle/

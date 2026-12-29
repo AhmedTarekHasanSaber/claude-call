@@ -39,6 +39,7 @@ Rules for whoever changes this project (a person or Claude):
 - The old LG TV, made useful without new hardware
 - «فريدة» on the tablet
 - فريدة's stars board
+- فريدة on Layan's phone
 - فريدة in the car
 - Breakthroughs
 - Saving tokens
@@ -3914,6 +3915,25 @@ He said (by voice): «عايزك تعملي لي board على التابلت ب�
   goes on after («لو فيه فيلم شغال يقف و بعد عرض اللوحه يكمل تاني»); it waits behind a camera clip / the live cameras (3 min at most); several within
   5 s = one announcement (3 sentences at most), one at a time; any key = back at once. The TV's volume is 20 while it shows (Dec 27, he said
   «الصوت واطي … اتاكد انه علي ٢٠ مثلا عشان يبقي مسموع») and back as it was after (`VOL`). Nothing on the disk, no name or reason in any log. Test: `test_farida_board_tv.py`.
+
+## فريدة on Layan's phone (he asked Dec 29, thread «Farida Layan»)
+He said (through the main chat): «اعمل لي ستريك جديدة منفصلة اسمها فريدة ليان … جهز لي الاي بي كي فايل اللي هيروح لموبايلاتهم … نفس شكل الايكون، نفس الاسم فريده، نفس
+البوشنج ابديتس سيناريوز اللي احنا بنستعملها … التيلي سكيل يبقى امبيدد، استعمل معاهم نفس اللي احنا بنستعمله في كل الابس التانية».
+- Its own app `layan-phone/` (com.claudecall.layan), made from Heba's (`board-phone/`, read, never changed): the same glossy Farida icon (`ic_farida.xml` = the
+  phone app's `ic_launcher.xml`), the label «فريدة», the same signing key, minSdk 26, arm64.
+- IT UPDATES ITSELF, NO TAP (like Heba's): `UpJob` hourly with the app closed + when she leaves it, never over her screen; dist/layan.apk + dist/layan-version.json
+  (a HIGHER versionCode, its sha256); a tap on the build number looks now. Build 1 was sent ONCE in the chat (he asked for the file; the app had no updater on
+  her phone yet); never again.
+- ITS OWN TAILSCALE: the phone app's tsn.aar in `TsService` (":ts"), node «farida-layan», control port 47259 (phone 47219, tablet 47229, Heba 47239, Koky 47249); the house
+  first on the home Wi-Fi (same /24), then its own forward, then the Tailscale app's 100.x. HIS one login: a QR on her screen he scans from his phone.
+- LINKED WITH THE CODE OF HER ROW IN HIS «أماكني» (the place-only pairing, `only: "place"`); a stars-board code is refused on her screen (it would make it a board
+  phone), and the key the house let in that way is thrown away (`newKey`: her place never goes under a board key, which the house would take for Heba's). Its calls carry
+  `X-Board-App: layan`. UNLINKED BY THE HOUSE (her row gone, a 403 on /board/fix): her yes forgotten, the place service stopped, the linking screen again.
+- WHAT SHE SEES (build 1, before his answer of what more he wants): her place (the place-only phones' ONE yes for the place and the map, made with her
+  father, the notice always shows) and HER STARS OF THE WEEK, READ ONLY (counts, the sun / the cloud, the week's reasons, newest first): the app's bridge lets
+  only GET /board/v.json and POST /board/pair through, never a change. The stars show only when the house gives them to her key (a NAS change asked in «Farida
+  Heba»: read only, and only when the board is hers); a 403 hides them and never unlinks her. No name kept on the phone, in git or a log. Test: `layan-phone/tests/page_ui.js`.
+- Built here with a Gradle init script that puts Google's mirror of Maven Central first (Maven Central answered 429), the SDK in the scratchpad.
 
 ## Breakthroughs (things that took long to find; don't search again)
 - A Farida page test that depends on the time of day must set `FaridaPlug.clock`: the real clock can fall inside a

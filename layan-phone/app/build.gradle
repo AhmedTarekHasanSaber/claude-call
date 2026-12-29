@@ -1,0 +1,44 @@
+plugins { id 'com.android.application' }
+
+// «فريدة» on Layan's phone (Dec 29, he said «اعمل لي ستريك جديدة منفصلة اسمها فريدة ليان … نفس شكل الايكون، نفس الاسم فريده، نفس البوشنج
+// ابديتس … التيلي سكيل يبقى امبيدد»): Heba's app (board-phone/) as the template, its own package. A WebView over assets/index.html; its own random
+// key, let in by the code of her row in his «أماكني» (farida_places.more_pair).
+// Built with the phone app's gradle: android/gradlew -p layan-phone assembleRelease -PversionCode=N
+def vc = (project.findProperty('versionCode') ?: '1') as Integer
+def ks = System.getenv('CC_KEYSTORE')
+
+android {
+    namespace 'com.claudecall.layan'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.claudecall.layan'
+        minSdk 26   // build 6: its own Tailscale (tsn.aar needs Android 8)
+        ndk { abiFilters 'arm64-v8a' }   // (tsn.aar's Go library is arm64 only)
+        targetSdk 34
+        versionCode vc
+        versionName "1.${vc}"
+    }
+    signingConfigs {
+        release {
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('CC_KEYSTORE_PASS')
+                keyAlias 'claudecall'
+                keyPassword System.getenv('CC_KEYSTORE_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    packaging { jniLibs { useLegacyPackaging true } }   // (Tailscale's 22 MB library compressed: the hourly update on her mobile data is ~8 MB)
+    lint { checkReleaseBuilds false; abortOnError false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+// Tailscale inside her app (like the phone app, the car and Heba's): the phone app's own tsnet build, referenced, never a
+// second copy in git (android/tsn, gomobile); it runs only in TsService's ":ts" process
+dependencies { implementation files('../../android/app/libs/tsn.aar') }
