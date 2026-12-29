@@ -9285,6 +9285,43 @@ def carcam_relay_once():
         diag(f"car cam relay: through the relay now: {', '.join(moved) or 'none'}")
     except Exception as e: diag(f"car cam relay: {type(e).__name__}: {str(e)[:150]}")
 
+PEOPLE_PROBE2 = r"""
+PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin
+CF=/run/postgresql/config/photo2.conf
+PORT=$(grep -hE '^\s*port' $CF 2>/dev/null | grep -o '[0-9]\+' | head -1); PORT=${PORT:-5432}
+U=$(stat -c %u /run/postgresql 2>/dev/null); G=$(stat -c %g /run/postgresql 2>/dev/null)
+echo "sock uid $U gid $G port $PORT; docker: $(docker version --format '{{.Server.Version}}' 2>&1 | head -1)"
+echo "pull: $(timeout 300 docker pull -q postgres:16-alpine 2>&1 | tail -1)"
+Q() { timeout 60 docker run --rm --network none --user "$U:$G" -v /run/postgresql:/run/postgresql:ro -e PGOPTIONS='-c default_transaction_read_only=on' \
+      postgres:16-alpine psql -X -At -w -h /run/postgresql -p "$PORT" -U postgres -d "$1" -c "$2" </dev/null 2>&1 | head -60; }
+echo "try: $(Q postgres 'select 1' | head -2 | tr '\n' ' ')"
+for d in $(Q postgres "select datname from pg_database where not datistemplate and datname<>'postgres'"); do
+  for t in $(Q "$d" "select table_schema||'.'||table_name from information_schema.tables where table_schema not in ('pg_catalog','information_schema') and (table_name ilike '%face%' or table_name ilike '%person%' or table_name ilike '%people%' or table_name ilike '%portrait%' or table_name ilike '%figure%') limit 12"); do
+    echo "-- $d $t rows=$(Q "$d" "select count(*) from $t") cols=$(Q "$d" "select string_agg(column_name||':'||data_type, ',') from information_schema.columns where table_schema||'.'||table_name='$t'" | cut -c1-600)"
+  done
+done
+"""
+
+def people_probe2_once():
+    """Dec 29 he said «الناس سيرفر عليه ابلكيشن بتاع فوتوز محطوط فيه الناس وشوشها باساميها… شوف طريقة تاخد بيه المعلومات دي
+    جاهزة», and then, asked, «موافق قراية بس» («ابدا بشرط read only متغيرش حاجه و متلمسش حاجه فالصور»): UGREEN Photos'
+    Postgres opens only to its own user on the NAS's socket, so a throw-away container (no network) runs as that user and
+    reads, in read-only transactions, which tables hold the people and their faces: names of tables and columns and
+    counts only, never a person's name. Nothing in Photos is changed. Once (/data/people_probe2.txt), said again at start."""
+    f = "/data/people_probe2.txt"
+    time.sleep(120)
+    try: out = open(f, encoding="utf-8").read()
+    except OSError:
+        try:
+            r = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", PEOPLE_PROBE2],
+                               capture_output=True, text=True, errors="replace", timeout=900)
+            out = r.stdout or f"no answer (exit {r.returncode}): {(r.stderr or '')[-200:]}"
+        except Exception as e: out = f"probe failed: {e}"
+        try:
+            if "rows=" in out: open(f, "w", encoding="utf-8").write(out)
+        except OSError: pass
+    for l in [l for l in out.splitlines() if l.strip()][:40]: diag("people-probe2: " + l[:380])
+
 def people_probe_once():
     """One read-only look for UGREEN Photos' people index (schema and counts only, see PEOPLE_PROBE)."""
     time.sleep(150)
@@ -16235,6 +16272,7 @@ if __name__ == "__main__":
     threading.Thread(target=share_probe_log, daemon=True).start()
     threading.Thread(target=share_probe3_once, daemon=True).start()   # Dec 27: how storage_serv removes a share (read-only)
     threading.Thread(target=surv_probe_once, daemon=True).start()   # Dec 25: the two recording folders, read-only, once
+    threading.Thread(target=people_probe2_once, daemon=True).start()   # Dec 29 («موافق قراية بس»): UGREEN Photos' people tables, read-only, schema and counts only
     # (people_probe_once: done Dec 22: Photos keeps its people in a Postgres only the NAS password opens; not run any more)
     threading.Thread(target=photos_probe_once, daemon=True).start()   # Dec 18: find the UGREEN Photos album path for the local screensaver (`house diag photos`)
     threading.Thread(target=photos_loop, daemon=True).start()          # Dec 18: keep the photo-album manifest fresh for the TV screensaver
