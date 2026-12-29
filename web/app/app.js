@@ -3500,7 +3500,7 @@
     // Dec 21 (he asked: «فريده سعات بتتعرف عالناس غلط فخلي في option اعمل move لصوره من شخص لشخص تاني صح»)
     async picMove(id, k, to) { const b = await this.lan({ op: "farida_pic_move", id, k, to, lite: 1 }, this.PPL_OFF); return [b.result || "✓ الصورة اتنقلت، وفريدة هتعرفه صح", b.farida_pics || {}]; },
     // Dec 28 «أماكني» (he said «عايز السيتنج بتاع الاماكن ديت موجوده عندي على فريده موبايل»): the NAS keeps the points, the answer never has one
-    async places(q) { const b = await this.lan({ op: "farida_places", ...(q || {}) }, this.PPL_OFF); return [b.result || "", Array.isArray(b.farida_places) ? b.farida_places : [], b.farida_her, b.farida_where, b.farida_more, b.farida_more_code]; },
+    async places(q) { const b = await this.lan({ op: "farida_places", ...(q || {}) }, this.PPL_OFF); return [b.result || "", Array.isArray(b.farida_places) ? b.farida_places : [], b.farida_her, b.farida_where, b.farida_more, b.farida_more_code, b.farida_pl_pics]; },
     async picDel(id, k) { const b = await this.lan({ op: "farida_pic_del", id, k, lite: 1 }, this.PPL_OFF); return [b.result || "✓ فريدة شالت الصورة دي", b.farida_pics || {}]; },
     async mind() { return (await this.lan({ op: "farida_mind" }, this.PPL_OFF)).farida_mind || {}; },
     async mindDel(what, fact) { const b = await this.lan({ op: "farida_mind_del", what, fact }, this.PPL_OFF); return [b.result || "✓ فريدة نسيت دي", b.farida_mind || {}]; },
@@ -4235,15 +4235,31 @@
       const face = (k) => { const u = pics()[k]; return `<button class="fplface${u ? " has" : ""}" data-face="${k}" aria-label="${esc(tr("صورته"))}">${u ? `<img alt="" src="${esc(u)}">` : P.user}</button>`; };
       const pickFace = (k) => { const f = document.createElement("input"); f.type = "file"; f.accept = "image/*";
         f.onchange = () => { const file = f.files && f.files[0]; if (!file) return; const img = new Image(), url = URL.createObjectURL(file);
-          img.onload = () => { const z = 192, c = document.createElement("canvas"); c.width = c.height = z; const q = Math.min(img.width, img.height);
+          img.onload = () => { const z = 360, c = document.createElement("canvas"); c.width = c.height = z; const q = Math.min(img.width, img.height);
             c.getContext("2d").drawImage(img, (img.width - q) / 2, (img.height - q) / 2, q, q, 0, 0, z, z); URL.revokeObjectURL(url);
             const o = pics(); o[k] = c.toDataURL("image/jpeg", .82); try { localStorage.setItem(PIC, JSON.stringify(o)); } catch (e) { toast(tr("مفيش مكان على الموبايل للصورة")); return; }
-            toast("✓ " + tr("الصورة اتحطت")); draw(); share(); whereShow(null); };
+            dirty(k, 1); toast("✓ " + tr("الصورة اتحطت")); draw(); share(); whereShow(null); picSync(k); };
           img.onerror = () => { URL.revokeObjectURL(url); toast(tr("الصورة دي مش بتفتح")); }; img.src = url; };
         f.click(); };
+      // Dec 29 (he said «الصور اللي برفعها للشخصيات والأماكن مش بتظهر على الشاشة»): the house keeps a copy for the TV and the tablet,
+      // sent only through the home door / Tailscale (never ntfy): what the house lacks goes one by one, a change or a removal at once,
+      // a failed one waits for the next time; an older house (no farida_pl_pics in its answer) gets nothing
+      const DIRTY = "cc_pplpic_dirty", dirtyGet = () => { try { return JSON.parse(localStorage.getItem(DIRTY) || "{}"); } catch (e) { return {}; } };
+      const dirty = (k, on) => { const o = dirtyGet(); if (on) o[k] = 1; else delete o[k]; try { localStorage.setItem(DIRTY, JSON.stringify(o)); } catch (e) {} };
+      let stamps = null, syncing = false, again = "";
+      const picSync = async (mine) => { if (!stamps) return; if (syncing) { again = mine || again || "-"; return; } syncing = true;
+        try { const o = pics(), d = dirtyGet(), has = (k) => (k === "me" ? "him" : k) in stamps;
+          const todo = [...new Set([...Object.keys(o).filter((k) => /^(me|her|k[1-4]|pl:.+)$/.test(k) && (d[k] || !has(k))), ...Object.keys(d).filter((k) => !o[k] && has(k))])];
+          for (const k of todo) { if (!m.isConnected) break; const jpg = o[k] || "";
+            if (jpg && !/^data:image\/jpeg;base64,/.test(jpg)) { dirty(k, 0); continue; }
+            try { const r = await FaridaTab.lan({ op: "farida_places", pic: { k, jpg } }, tr("الـ NAS مارَدّش"));
+              if (r.error || !r.result) continue; dirty(k, 0); if (r.farida_pl_pics && typeof r.farida_pl_pics === "object") stamps = r.farida_pl_pics;
+              if (k === mine) toast("✓ " + tr(jpg ? "ظهرت على الشاشات" : "اتشالت من الشاشات")); } catch (e) {} }
+          Object.keys(dirtyGet()).forEach((k) => { if (!o[k] && !has(k)) dirty(k, 0); });
+        } finally { syncing = false; if (again) { const a = again; again = ""; picSync(a === "-" ? undefined : a); } } };
       const wireFaces = (root) => root.querySelectorAll("[data-face]").forEach((b) => { let tm = 0, held = 0;
         b.onpointerdown = () => { held = 0; tm = setTimeout(() => { held = 1; const o = pics(); if (!o[b.dataset.face]) return;
-          if (confirm(tr("أشيل الصورة؟"))) { delete o[b.dataset.face]; localStorage.setItem(PIC, JSON.stringify(o)); draw(); share(); whereShow(null); } }, 600); };
+          if (confirm(tr("أشيل الصورة؟"))) { delete o[b.dataset.face]; localStorage.setItem(PIC, JSON.stringify(o)); dirty(b.dataset.face, 1); draw(); share(); whereShow(null); picSync(b.dataset.face); } }, 600); };
         b.onpointerup = b.onpointerleave = () => clearTimeout(tm);
         b.onclick = (ev) => { ev.stopPropagation(); if (!held) pickFace(b.dataset.face); }; });
       const herDraw = () => { const e = m.querySelector("#fplher"); if (!e) return; e.hidden = !her; if (!her) return;
@@ -4342,7 +4358,7 @@
         if (sent && wr && (wr.people || []).some((p) => p.who === "him" && p.why === "never")) setTimeout(() => whereGet().then((w2) => { if (w2) whereShow(w2); }), 4000); }));
       const whereT = setInterval(() => { if (!m.isConnected) { clearInterval(whereT); return; } if (!document.hidden) FaridaTab.fixWord().catch(() => {}).then(() => whereGet()).then(whereShow); }, 60000);
       const send = async (q, done) => {
-        try { const [res, l, h, , mo, code] = await FaridaTab.places(q); list = l; her = h && typeof h === "object" ? h : null; more = Array.isArray(mo) ? mo.filter((k) => k && /^k[1-4]$/.test(k.id)) : null;
+        try { const [res, l, h, , mo, code, pp] = await FaridaTab.places(q); if (pp && typeof pp === "object" && !syncing) { const first = !stamps; stamps = pp; if (first) setTimeout(() => picSync(), 300); } list = l; her = h && typeof h === "object" ? h : null; more = Array.isArray(mo) ? mo.filter((k) => k && /^k[1-4]$/.test(k.id)) : null;
           if (code && q && q.more && q.more.code) codeShow(q.more.code, String(code)); draw(); st(res || (list.length ? tr("دي أماكنك") : tr("مفيش أماكن لسه")), /^✓/.test(res) ? "ok" : ""); if (done) done(); return true; }
         catch (er) { st(why(er), "warn"); toast(why(er)); return false; }
       };

@@ -3821,6 +3821,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   (k1..k4): a name (kept on the house only, never git / tests / logs), girl / boy, on / off, «كود الربط» (6 digits, 10 min, typed in
   their phone's app on the home Wi-Fi); on each place their two switches + words like Heba's (`k1_arrive_on` …); on the map their
   colours k1 #ff8fd0 · k2 #4fd6d2 · k3 #ffd166 · k4 #c7d2e8 and photo (on this phone only); «جرّب» takes them too.
+  Dec 29 ~19:50 (he said «الصور اللي برفعها للشخصيات والأماكن مش بتظهر على الشاشة»): every photo / logo now ALSO goes to the house
+  for the TV and the tablet (`{pic:{k, jpg}}`, through the home door / Tailscale only, never ntfy; 360×360 JPEG): what the house
+  lacks (`farida_pl_pics`) goes one by one when «أماكني» opens, a change or removal at once («ظهرت على الشاشات» only on the house's
+  result), a failed one waits in `cc_pplpic_dirty`; an older house gets nothing.
 
 ## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)
 He said (by voice): «عايزك تعملي لي board على التابلت بتاع فريدة … لوحة كمان، تبقى بعد اللوحتين اللي موجودين بتوع الطقس والساعة … لما بتعمل حاجة صح

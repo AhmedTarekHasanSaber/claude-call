@@ -13,7 +13,7 @@ let herWhy = '', noWhere = false;
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
-  const cmds = [], posted = [], outs = [], places = []; let window_her = true; const herSt = { on: true, ago: 12 }; let moreSt = [], moreCode = '';
+  const cmds = [], posted = [], outs = [], places = []; let window_her = true; const herSt = { on: true, ago: 12 }; let moreSt = [], moreCode = ''; const plPics = { her: 'old' };
   let pl = [{ id: 'home', name: 'البيت', have: true, on: true, own: true, in: 'بابا وصل البيت', out: 'بابا مشي من البيت',
       arrive: { on: true, text: '', auto: 'بابا وصل البيت' }, leave: { on: false, text: 'بابا خرج', auto: 'بابا مشي من البيت' } },
     { id: 'work', name: 'الشغل', have: false, on: false, own: true, in: '', out: '' },
@@ -45,13 +45,14 @@ let herWhy = '', noWhere = false;
         if (lc.her) herSt.on = lc.her.on;
         if (lc.set && lc.set.id) { const x = pl.find((y) => y.id === lc.set.id); if (x) { x.her = x.her || { arrive: { on: false, text: '', auto: 'ماما وصلت' }, leave: { on: false, text: '', auto: 'ماما مشيت' } };
           for (const k of ['arrive', 'leave']) { if (('her_' + k + '_on') in lc.set) x.her[k].on = lc.set['her_' + k + '_on']; if (('her_' + k + '_text') in lc.set) x.her[k].text = lc.set['her_' + k + '_text']; } } }
+        if (lc.pic) { if (lc.pic.jpg) plPics[lc.pic.k === 'me' ? 'him' : lc.pic.k] = String(lc.pic.jpg.length); else delete plPics[lc.pic.k === 'me' ? 'him' : lc.pic.k]; }
         moreCode = '';
         if (lc.more && lc.more.set) { const q = lc.more.set; let k = q.id && moreSt.find((y) => y.id === q.id);
           if (!k) { k = { id: 'k' + (moreSt.length + 1), name: '', g: 1, on: true, linked: false, ago: null }; moreSt.push(k); } Object.assign(k, q, { id: k.id }); }
         if (lc.more && lc.more.del) moreSt = moreSt.filter((y) => y.id !== lc.more.del);
         if (lc.more && lc.more.code) moreCode = '482913';
         if (lc.set && lc.set.id && 'k1_arrive_on' in lc.set) { const x = pl.find((y) => y.id === lc.set.id); x.more = { k1: { arrive: { on: lc.set.k1_arrive_on, text: '', auto: '' }, leave: { on: false, text: '', auto: '' } } }; }
-        m = { id: last.id, kind: 'devices', farida_places: pl, farida_more: moreSt, ...(moreCode ? { farida_more_code: moreCode } : {}), ...(lc.more ? { result: '✓ اتحفظ' } : {}), ...(window_her ? { farida_her: herSt } : {}), ...(lc.where && !noWhere ? { farida_where: WHERE(lc.where) } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
+        m = { id: last.id, kind: 'devices', farida_places: pl, farida_more: moreSt, farida_pl_pics: Object.assign({}, plPics), ...(lc.pic ? { result: '✓ اتحفظت' } : {}), ...(moreCode ? { farida_more_code: moreCode } : {}), ...(lc.more ? { result: '✓ اتحفظ' } : {}), ...(window_her ? { farida_her: herSt } : {}), ...(lc.where && !noWhere ? { farida_where: WHERE(lc.where) } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
       if (lc.op === 'farida_place_test') { places.push(lc); m = { id: last.id, kind: 'devices', result: '✓ ظهر على التلفزيون: «بابا وصل الشغل»' }; }
       if (lc.op === 'farida_people') m = { id: last.id, kind: 'devices', farida_people: people };
       if (lc.op === 'farida_learn') { if (lc.name) people.push({ id: 'p9', name: lc.name, role: lc.role, pics: 0, notes: 0, who: lc.who, how: lc.how });
@@ -170,7 +171,13 @@ let herWhy = '', noWhere = false;
     const k = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('cc_pplpic') || '{}')).sort().join(',')); if (!/pl:work/.test(k)) errs.push('logo not kept: ' + k); }
   if (!(await p.$('#fplmap .pmap .pmplace[data-pid=work] img'))) errs.push('the work logo not on the map');
   { const [f4] = await Promise.all([p.waitForEvent('filechooser'), p.click('.fplrow[data-id=home] .fpllogo')]); await f4.setFiles({ name: 'home.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(800); }
-  if (JSON.stringify(cmds).includes('data:image') || posted.some((x) => x.includes('data:image'))) errs.push('a photo went to the house');
+  // Dec 29 («الصور … مش بتظهر على الشاشة»): each photo / logo reaches the house through its door, never ntfy
+  if (posted.some((x) => x.includes('data:image'))) errs.push('a photo went through ntfy');
+  await p.waitForTimeout(2500);
+  { const sent = places.filter((x) => x.pic).map((x) => x.pic.k); for (const k of ['her', 'me', 'pl:work', 'pl:home']) if (!sent.includes(k)) errs.push('photo not sent to the house: ' + k + ' (' + sent.join(',') + ')');
+    for (const k of ['me', 'pl:work', 'pl:home']) if (!(k === 'me' ? plPics.him : plPics[k])) errs.push('the house lacks ' + k);
+    const big = places.filter((x) => x.pic && x.pic.k === 'pl:work').pop(); if (big && !/^data:image\/jpeg;base64,/.test(big.pic.jpg)) errs.push('not a jpeg');
+    const d = await p.evaluate(() => localStorage.getItem('cc_pplpic_dirty')); if (d && d !== '{}') errs.push('still waiting: ' + d); }
   if (!(await p.$('.fplrow[data-id=home] .chip[data-a=name]'))) errs.push('no rename for home');
   if (await p.$('.fplrow[data-id=home] .chip[data-a=del]')) errs.push('home can be deleted');
   p.once('dialog', (d) => d.accept('بيت العيلة')); await p.click('.fplrow[data-id=home] .chip[data-a=name]'); await p.waitForTimeout(1500);
