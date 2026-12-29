@@ -3792,7 +3792,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   each place: «أبلّغ لما أوصل» / «أبلّغ لما أمشي», each a switch + its own words (empty = automatic, shown as the placeholder), and
   its own link / «أنا هنا دلوقتي». APK 49 `PlaceWatch`: the phone sends `farida_fix` {src phone, la, lo, acc, age} by itself
   (moved 100 m / 2 min, or every 15 min; retries 30 s→8 min), to the house's Wi-Fi only while the house answers there, else
-  Tailscale; never ntfy, kept nowhere. Needs «Allow all the time» (the page's «اسمح»); his switch turns it off. The house
+  Tailscale; never ntfy, kept nowhere. Needs «Allow all the time» (the page's «اسمح»); (Dec 29: the off switch REMOVED, his rule 7, his own example «a button to stop sharing the GPS»). The house
   (tablet thread) judges: the phone first, else the tablet, else Farida Car; one arrive / leave for all. Test `places_ui.js`.
 - APK 50, Dec 28 (he said «كل الapplication يبقى الinstallation بتاعها من جواها على طول»; no APK in the chat ever again): the
   phone app installs its new version from inside itself (`Updater`: PackageInstaller, USER_ACTION_NOT_REQUIRED). Silent once

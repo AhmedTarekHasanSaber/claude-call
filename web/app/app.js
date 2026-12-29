@@ -4410,8 +4410,10 @@
           ? "هو أصدق حاجة: لو مش معاك، التابلت أو فريدة كار" : "محتاج «السماح طول الوقت» للمكان: دوس «اسمح» واختارها من الإعدادات"))}</small>
           ${g.placeAlways && g.placeWatch ? pwLine(g.placeWatch) : ""}
           ${g.placeAlways ? "" : `<div class="chips"><button class="chip" id="fplallow">${esc(tr("اسمح"))}</button></div>`}</div>
-          ${g.placeAlways ? `<button class="sw ${g.placeShare ? "on" : ""}" id="fplsw" aria-label="${esc(tr("الموبايل يقول للبيت إنت فين"))}"></button>` : ""}</div>`;
-        const sw = e.querySelector("#fplsw"); if (sw) sw.onclick = () => { const on = !sw.classList.contains("on"); sw.classList.toggle("on", on); try { native.setPlaceShare(on); } catch (er) {} };
+          </div>`;
+        // (Dec 29, his rule 7 «NOTHING he didn't ask for», his own example «a button to stop sharing the GPS»: that switch is gone;
+        // one turned off before is turned back on, since nobody asked for an off)
+        if (g.placeAlways && g.placeShare === false) { try { native.setPlaceShare(true); } catch (er) {} }
         const al = e.querySelector("#fplallow"); if (al) al.onclick = () => { try { native.askPlaceAlways(); } catch (er) {} setTimeout(share, 6000); };
       };
       let always = null;
