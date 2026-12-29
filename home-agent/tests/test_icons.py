@@ -30,3 +30,11 @@ class OneIcon(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TvName(unittest.TestCase):
+    def test_the_tv_app_is_called_farida(self):
+        # Dec 29, he said «سميها فريدة» (every Farida app: one icon, one name)
+        import re
+        man = open(os.path.join(os.path.dirname(__file__), "..", "..", "tv", "app", "src", "main", "AndroidManifest.xml"), encoding="utf-8").read()
+        self.assertEqual(set(re.findall(r'android:label="([^"]*)"', man)), {"فريدة"})
