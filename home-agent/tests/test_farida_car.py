@@ -223,9 +223,10 @@ class FaridaCar(unittest.TestCase):
         self.assertFalse(P.phone_judges(t)); self.assertEqual(f(H, 0), ("home", 0)); self.assertIsNone(P.settle(t + 900)); self.assertTrue(P.phone_judges(t + 60)); self.assertFalse(P.phone_judges(t + 3600))
         self.assertTrue(car.msg_in({"kind": "arrive", "place": "work"}, t + 60)[1]["phone"]); self.assertEqual(car.TOLD, {})   # the tablet, left somewhere else
         self.assertEqual(f(F, 100)[0], "out"); self.assertEqual(f(H, 200), ("home", 0)); self.assertIsNone(P.settle(t + 900))   # one wild fix
-        self.assertEqual(f(F, 895), ("out", P.HOLD_OUT)); self.assertEqual(f(H, 897), ("home", 0)); self.assertEqual(f((12.13, 23.111111), 900), ("out", P.HOLD_OUT)); self.assertEqual(f(H, 901), ("home", 0)); self.assertEqual(f((12.13, 23.111111), 960)[0], "out"); self.assertEqual(P._ph["need"], P.HOLD_CLEAR); self.assertEqual(f(H, 961), ("home", 0)); self.assertEqual(f((12.1175, 23.111111), 1000), ("out", P.HOLD_OUT)); self.assertIsNone(P.settle(t + 1300)); self.assertEqual(f(F, 1240), ("out", 1)); P._kept(); P._ph.update(at="", cand=""); P._kept(True); self.assertEqual(P.settle(t + 1241), ("leave", "home")); self.assertIsNone(P.settle(t + 2000))
-        self.assertEqual(f(W, 2000)[0], "work"); self.assertEqual(f(F, 2120), ("out", 0)); self.assertIsNone(P.settle(t + 2900))   # passing by
-        self.assertEqual(f(W, 3000, 700), ("", 0)); self.assertEqual(f(W, 3000)[0], "work"); self.assertEqual(P.settle(t + 3000 + P.HOLD), ("arrive", "work"))   # (a coarse fix alone says nothing)
+        self.assertEqual(f(F, 895), ("out", P.HOLD_OUT + P.LATE)); self.assertEqual(f(H, 897), ("home", 0)); self.assertEqual(f((12.13, 23.111111), 900), ("out", P.HOLD_OUT)); self.assertEqual(f(H, 901), ("home", 0)); self.assertEqual(f((12.13, 23.111111), 960)[0], "out"); self.assertEqual(P._ph["need"], P.HOLD_CLEAR); self.assertEqual(f(H, 961), ("home", 0)); self.assertEqual(f((12.1175, 23.111111), 1000), ("out", P.HOLD_OUT)); self.assertIsNone(P.settle(t + 1110)); self.assertEqual(f(F, 1060), ("out", 1)); P._kept(); P._ph.update(at="", cand=""); P._kept(True); self.assertEqual(P.settle(t + 1061), ("leave", "home")); self.assertIsNone(P.settle(t + 2000))
+        self.assertEqual(f(W, 2000)[0], "work"); self.assertIsNone(P.settle(t + 2170)); self.assertEqual(f(F, 2175), ("out", 0)); self.assertIsNone(P.settle(t + 2900))   # passing by
+        P._ph.update(at="out", cand=""); self.assertEqual(f(W, 2950)[0], "work"); f((12.23, 23.222222), 2990, 900); self.assertEqual(P._ph["cand"], "work"); f((12.2345, 23.222222), 2995, 600); self.assertEqual(P._ph["cand"], ""); P._ph.update(at="home")   # driven past it: a coarse fix clears it only when it can't be there
+        self.assertEqual(f(W, 3000, 700), ("", 0)); self.assertEqual(f(W, 3000)[0], "work"); self.assertEqual(P.settle(t + 3000 + P.HOLD + P.LATE), ("arrive", "work")); self.assertLessEqual(P.HOLD, 120); self.assertLessEqual(P.HOLD_OUT, 120)   # (a coarse fix alone says nothing)
         self.assertEqual(f((12.2245, 23.222222), 4000), ("work", 0)); self.assertEqual(f(F, 5000, lan=True), ("home", P.HOLD_LAN)); self.assertEqual(P.settle(t + 5000 + P.HOLD_LAN), ("arrive", "home"))   # past its edge is still there; the house's own Wi-Fi is home
         for bad in ({}, {"la": "x", "lo": 1}, {"la": float("nan"), "lo": 1}, {"la": 12.1, "lo": 23.1, "acc": 5000}, {"la": 12.1, "lo": 23.1, "age": 900}): self.assertEqual(P.fix(bad, False, t), ("", 0))
         said = []; old = agent.farida_car_msg_out; agent.farida_car_msg_out = said.append; self.addCleanup(setattr, agent, "farida_car_msg_out", old)
@@ -289,6 +290,24 @@ class FaridaCar(unittest.TestCase):
             self.assertTrue(agent.farida_fix_her({"la": 12.1, "lo": 23.1, "acc": 9, "age": 1, "who": "him"}, True)); self.assertEqual(f.call_args[0], ({"la": 12.1, "lo": 23.1, "acc": 9, "age": 1}, True, "her"))
             f.reset_mock(); self.assertTrue(agent.farida_fix_her({})); r = op({"her": {"on": False}}); self.assertFalse(r["farida_her"]["on"]); self.assertTrue(r["result"]); self.assertFalse(agent.farida_fix_her({"la": 12.1, "lo": 23.1})); f.assert_not_called()
         self.assertTrue(n("arrive")[1]["off"]); self.assertFalse(any("ماما" in x for x in P.lines())); self.assertTrue(P.told("work")); op({"her": {"on": True}}); self.assertEqual(n("arrive")[2], "ماما في المكتب")
+
+    def test_he_tries_a_place_from_his_app(self):   # Dec 29: «جرّب»; on the home Wi-Fi he is at home whatever the GPS says
+        P = self._pl(); car.ARRIVE.clear(); car.ARRIVE.update(id="real", t=time.time(), kind="arrive", say="x"); st0 = json.dumps(P._st); told = dict(car.TOLD); acts = []; seen = []; timers = []
+        class T:
+            def __init__(s, sec, f, a=()): timers.append(f)
+            def start(s): pass
+        tv = lambda a: seen.append((a["say"], car.arrive()["id"] == a["id"])) or tv.out
+        with mock.patch.object(agent, "farida_act", side_effect=lambda *a: acts.append(a[0])), mock.patch.object(agent, "farida_tv_arrive", side_effect=tv), mock.patch.object(agent.threading, "Timer", T), mock.patch.object(agent.farida_say, "phrase", return_value=b"x"), mock.patch.object(agent, "diag") as log:
+            tv.out = "shown"; r = agent.farida_place_test("work", "near", "him"); self.assertIn("✓ ظهر على التلفزيون", r); self.assertEqual((acts, seen), (["map"], [("بابا داخل على الشغل", True)]))
+            with self.assertRaises(ValueError): agent.farida_place_test("work", "near", "him")   # (one at a time)
+            timers.pop()(); self.assertEqual(car.ARRIVE["id"], "real")
+            tv.out = "the TV is off"; r = agent.farida_place_test("work", "leave", "her"); self.assertIn("مقفول", r); self.assertNotIn("✓", r); self.assertIn("ماما خارجة من الشغل", r); car.ARRIVE.update(id="new"); timers.pop()(); self.assertEqual(car.ARRIVE["id"], "new")   # (a real one meanwhile stays)
+            for bad in (("nope", "near", "him"), ("work", "x", "him"), ("work", "near", "us")): self.assertRaises(ValueError, agent.farida_place_test, *bad)
+            kept = []
+            with mock.patch.object(agent.ntfy, "keep", side_effect=lambda t, m: kept.append(m)):
+                for m, ok in (({"_lan": True}, True), ({}, False), ({"_lan": True, "_door": "out"}, False), ({"_lan": True, "_farida": True}, False)): agent.devices({"id": "c-1", "command": json.dumps({"op": "farida_place_test", "place": "work", "kind": "arrive"}), **m}); self.assertEqual("result" in kept[-1], ok, m)
+            timers.pop()()
+        self.assertEqual((json.dumps(P._st), car.TOLD), (st0, told)); self.assertNotIn("الشغل", str(log.mock_calls)); car.ARRIVE.clear()
 
     def test_her_card_has_not_his_picture(self):
         self._pl(); calls = []; tv = lambda *a, **k: calls.append(a) or ("32" if a[0] == "appver" else "arrive shown"); order = []

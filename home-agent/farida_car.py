@@ -200,6 +200,7 @@ def msg_in(obj, now=None):
         go, place, who = kind == "leave", str(obj.get("place") or ""), "her" if obj.get("_who") == "her" else "him"; at = farida_places.point(place)
         if place not in farida_places.BASE and not at: place = "other"
         if kind != "arrive" and place == "other": return 400, {"error": "place"}, "", None
+        if kind == "near" and place == "home" and obj.get("_src") == "phone" and isinstance(obj.get("_at"), tuple): at = obj["_at"]   # (on his way home: the picture shows where he is now, and the home)
         try: lat, lon = at or (float(obj.get("lat")), float(obj.get("lon")))
         except (TypeError, ValueError): return 400, {"error": "lat, lon"}, "", None
         if not (-90 <= lat <= 90 and -180 <= lon <= 180): return 400, {"error": "lat, lon"}, "", None

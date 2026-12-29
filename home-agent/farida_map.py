@@ -8,6 +8,7 @@ import http.client
 
 BIN, IDX, PIN = "/data/farida_map.bin", "/data/farida_map.idx", "/data/farida_owner_pin.jpg"
 Z, BOX = 14, (21.9, 24.6, 31.8, 37.0)   # south, west, north, east: all of Egypt
+W = 11   # the wide one (Dec 29: his home and the place on one picture): 64 times fewer tiles, the big roads and the names of the districts; its own two files, taken once the same way
 BUILDS, HOST = "https://build-metadata.protomaps.dev/builds.json", "build.protomaps.com"
 GAP, CHUNK = 64 * 1024, 4 << 20
 _lock, _get = threading.Lock(), {"on": False, "why": "", "mb": 0.0}
@@ -90,7 +91,8 @@ def _http():
         raise ValueError("cut short")
     return rng
 
-def have(): return os.path.exists(IDX) and os.path.exists(BIN)
+def _files(z=Z): return (BIN, IDX) if z == Z else (f"{BIN}.{z}", f"{IDX}.{z}")
+def have(z=Z): return all(os.path.exists(p) for p in _files(z))
 
 def get():
     """`house farida map get`: once, in the background"""
@@ -98,20 +100,25 @@ def get():
         if _get["on"]: return state()
         _get.update(on=True, why="", mb=0.0)
     def run():
-        try: n, mb = fetch(_http(), say=lambda mb: _get.update(mb=mb)); _get["why"] = f"ok: {n} tiles, {mb:.0f} MB"
+        try:
+            rng, said = _http(), []
+            for z in (Z, W):
+                if z == W and have(W) or z == Z and have() and not have(W): continue   # (only what is missing; both there = the country's map again)
+                n, mb = fetch(rng, z=z, out=_files(z), say=lambda mb: _get.update(mb=mb)); said.append(f"{n} tiles, {mb:.0f} MB")
+            _get["why"] = "ok: " + "; ".join(said)
         except Exception as e: _get["why"] = "failed: " + type(e).__name__ + " " + str(e)[:80]
         finally:
             _get["on"] = False
-            for t in (BIN + ".tmp", IDX + ".tmp"):
+            for t in [p + ".tmp" for z in (Z, W) for p in _files(z)]:
                 try: os.remove(t)
                 except OSError: pass
     threading.Thread(target=run, daemon=True, name="farida-map").start(); return "started: about 90 MB, once"
 
 def state():
-    return json.dumps({"map": have(), "mb": round(os.path.getsize(BIN) / 1e6) if have() else 0, "getting": _get["on"], "got_mb": round(_get["mb"]), "last": _get["why"], "pin": os.path.exists(PIN)})
+    return json.dumps({"map": have(), "wide": have(W), "mb": round(os.path.getsize(BIN) / 1e6) if have() else 0, "getting": _get["on"], "got_mb": round(_get["mb"]), "last": _get["why"], "pin": os.path.exists(PIN)})
 
-def _tile(x, y):
-    t = tile_id(Z, x, y)
+def _tile(x, y, z=Z):
+    t = tile_id(z, x, y); BIN, IDX = _files(z)
     try:
         with open(IDX, "rb") as fh:
             lo, hi = 0, os.path.getsize(IDX) // 16
@@ -157,15 +164,50 @@ ROAD = {"highway": 4, "major_road": 3, "minor_road": 1}
 FAR = 440   # dots a tile: the picture is about 6 km across (he said Dec 28: «عامل زوم جامد على الخريطة … المفروض يبقى الفيو أعلى من كده شوية»; it was 2.5 km, 1100)
 def view(lat, lon, w=1280, h=800, size=FAR):
     """what is drawn round a place, in the picture's own dots with the place in the middle: {areas: [[kind, ring, …]], roads: [[class, name, line]], names: [[text, x, y, kind]]}; None = no map (here)"""
-    k = (round(lat, 5), round(lon, 5), w, h, size)
+    return _draw(*at(lat, lon), w, h, size)
+
+UP, DOWN, SIDE, NEAREST, FARTHEST = .30, .66, .12, 880, 11   # the pin's room above, the card's below, the sides; dots a tile (of zoom 14) at the closest and at the widest: 60 km or so on the picture
+COLOR = {"him": "#5aa9ff", "her": "#b48cff"}   # as in his «أماكني»
+def both(a, home, w=1280, h=800, now=None):
+    """Dec 29 («يظهر دايمًا location البيت فين بالنسبة للمكان بتاعه … بحيث الأولاد يبقوا عارفين بُعدي عن البيت»): the place and the home on one picture, as big as the two let it, with where each is on it, whose it is, and how far it is by car; home = (lat, lon) or None"""
+    p = at(a["lat"], a["lon"]); q = at(*home) if home else p; km = away((a["lat"], a["lon"]), home) if home else 0; o = {"color": COLOR.get(a.get("who"), COLOR["him"])}
+    if km < .25: q, size, two = p, FAR, False
+    else: size = min(NEAREST, w * (1 - 2 * SIDE) / max(1e-9, abs(p[0] - q[0])), h * (DOWN - UP) / max(1e-9, abs(p[1] - q[1]))); two = True; o["eta"] = by_car(km, now)
+    if two and abs(p[0] - q[0]) * size < 115 and -50 < (p[1] - q[1]) * size < 240: two = False; size = FAR; q = p   # (its home would be under the pin: next door, the words say it)
+    if two and (km > 80 or size < (FARTHEST if have(W) else 200)): q, size, two = p, FAR, False   # (another town, or no wide map here yet: the place alone, and the words say how far)
+    z = W if two and size < 200 and have(W) else Z; s = size * (1 << Z - z); f = 1 << Z - z
+    cx, cy = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + (h / 2 - h * (UP + DOWN) / 2) / size if two else p[1]; v = _draw(cx / f, cy / f, w, h, s, z)
+    if not v: return None
+    on = lambda t: [round(w / 2 + (t[0] - cx) * size, 1), round(h / 2 + (t[1] - cy) * size, 1)]
+    return {**v, **o, "at": on(p), **({"home": on(q)} if two else {})}
+
+def away(a, b):
+    """km between two places, as the crow flies"""
+    f1, f2 = math.radians(a[0]), math.radians(b[0]); x = math.sin((f2 - f1) / 2) ** 2 + math.cos(f1) * math.cos(f2) * math.sin(math.radians(b[1] - a[1]) / 2) ** 2; return 12742 * math.asin(min(1.0, math.sqrt(x)))
+
+def by_car(km, now=None):
+    """a guess in words («ETA أو توقع وقت الوصول»), from the distance and the hour alone: nobody outside is asked; streets are about a third longer than the straight line, slower near and in the rush"""
+    road = km * 1.35; t = time.localtime(now); rush = t.tm_wday not in (4, 5) and (7 <= t.tm_hour < 10 or 14 <= t.tm_hour < 20)
+    m = 60 * (min(road, 5) / 20 + max(0, min(road, 20) - 5) / 35 + max(0, road - 20) / 60) * (1.35 if rush else 1); m = max(2, round(m)) if m < 8 else 5 * round(m / 5)
+    k = f"{road:.0f} كيلو" if road >= 1.5 else "كيلو" if road >= .75 else "أقل من كيلو"; hh, mm = divmod(m, 60)
+    mins = "دقيقتين" if m == 2 else f"{m} دقايق" if m <= 10 else f"{m} دقيقة"
+    if hh: mins = ("ساعة" if hh == 1 else "ساعتين" if hh == 2 else f"{hh} ساعات") + (f" و{mm} دقيقة" if mm > 10 else f" و{mm} دقايق" if mm else "")
+    return ("" if k.startswith("أقل") else "حوالي ") + k + " من البيت، يعني تقريبًا " + mins + " بالعربية"
+
+_one = threading.Lock()   # the tablet's picture and the TV's one after the other, never both at once on the NAS
+def _draw(*a):
+    with _one: return _drawn(*a)
+def _drawn(cx, cy, w, h, size, z=Z):
+    k = (round(cx, 5), round(cy, 5), w, h, round(size, 2), z)
     v = _seen.get(k)
     if v: return v
-    if not have(): return None
-    far = size < 900   # so wide: thin streets, no small street's name, nothing shorter than a few dots
-    cx, cy = at(lat, lon); areas, roads, names, got = [], [], [], 0; pad = 40
+    if not have(z): return None
+    dp = None if z != Z else 1   # (the wide one in whole dots: a third lighter)
+    far = z != Z or size < 900   # so wide: thin streets, no small street's name, nothing shorter than a few dots
+    areas, roads, names, got = [], [], [], 0; pad = 40
     for ty in range(int(cy - h / 2 / size), int(cy + h / 2 / size) + 1):
         for tx in range(int(cx - w / 2 / size), int(cx + w / 2 / size) + 1):
-            raw = _tile(tx, ty)
+            raw = _tile(tx, ty, z)
             if not raw: continue
             got += 1; ox, oy = w / 2 + (tx - cx) * size, h / 2 + (ty - cy) * size
             for f, lay in _fields(raw):
@@ -183,19 +225,21 @@ def view(lat, lon, w=1280, h=800, size=FAR):
                     d = dict(_fields(ft)); tg = _varints(d.get(2, b"")); p = {keys[tg[i]]: vals[tg[i + 1]] for i in range(0, len(tg) - 1, 2)}; kind = p.get("kind")
                     cls = "water" if lname == "water" else "land" if lname == "earth" else ("green" if kind in GREEN else "grey" if kind in GREY else None) if lname == "landuse" else None
                     if lname == "landuse" and not cls or lname == "roads" and kind not in ROAD or d.get(3) == 1 and lname not in ("places", "pois"): continue
-                    ls = [[(round(ox + a * q, 1), round(oy + b * q, 1)) for a, b in l] for l in _lines(_varints(d.get(4, b"")))]
+                    ls = [[(round(ox + a * q, dp), round(oy + b * q, dp)) for a, b in l] for l in _lines(_varints(d.get(4, b"")))]
                     ls = [l for l in ls if l and max(a for a, _ in l) > -pad and min(a for a, _ in l) < w + pad and max(b for _, b in l) > -pad and min(b for _, b in l) < h + pad]
                     if not ls: continue
                     nm = re.sub(r"\s+", " ", str(p.get("name:ar") or p.get("name") or "")).strip()[:40]
                     flat = [[c for pt in l for c in pt] for l in ls]
-                    if d.get(3) == 3: areas.append([cls] + flat) if cls else None
+                    if d.get(3) == 3:
+                        if z != Z: flat = [l for l in flat if max(l[::2]) - min(l[::2]) + max(l[1::2]) - min(l[1::2]) >= 8]   # (specks)
+                        if cls and flat: areas.append([cls] + flat)
                     elif lname == "roads":
                         c = ROAD[kind]; c = 2 if kind == "major_road" and p.get("kind_detail") in ("tertiary", "tertiary_link") else c
-                        roads += [[c, "" if far and c == 1 else nm, l] for l in flat if len(l) > 3 and not (far and c == 1 and max(l[::2]) - min(l[::2]) + max(l[1::2]) - min(l[1::2]) < 7)]
+                        roads += [[c, "" if far and c == 1 else nm, l] for l in flat if len(l) > 3 and not (far and c < (3 if z != Z else 2) and max(l[::2]) - min(l[::2]) + max(l[1::2]) - min(l[1::2]) < (7 if z == Z else 16))]
                     elif d.get(3) == 1 and nm and (lname == "places" or kind in ("park", "hospital", "university", "school", "mall", "place_of_worship", "supermarket", "station", "stadium", "museum")):
                         x, y = ls[0][0]
                         if 0 < x < w and 0 < y < h: names.append([nm, x, y, "place" if lname == "places" else "poi"])
-    v = {"w": w, "h": h, "areas": areas, "roads": roads, "names": names[:60], **({"wide": [0, 2, 4.5, 7, 9]} if far else {})} if got else None
+    v = {"w": w, "h": h, "areas": areas, "roads": roads, "names": names[:60], **({"wide": [0, 1, 2.5, 4, 6] if z != Z or size < 300 else [0, 2, 4.5, 7, 9]} if far else {})} if got else None
     with _lock:
         while len(_seen) > 3: _seen.pop(next(iter(_seen)))   # (the tablet's and the TV's, of the last two)
         _seen[k] = v

@@ -46,6 +46,26 @@ class Map(unittest.TestCase):
         X, Y = m.at(LAT, LON); r = next(r for r in v["roads"] if r[2][0] <= 640 <= r[2][2]); self.assertAlmostEqual(r[2][0], 640 + (x - X) * 1100, delta=.1); self.assertAlmostEqual(r[2][1], 400 + (y + 2000 / 4096 - Y) * 1100, delta=.1)   # the place in the middle
         json.dumps(v); self.assertIsNone(m.view(10.0, 10.0)); self.assertNotIn(str(LAT), m.state())   # (no map there; a state is sizes only)
 
+    def test_his_home_is_on_it_too(self):
+        """Dec 29: «يظهر دايمًا location البيت فين بالنسبة للمكان بتاعه»: both on the picture, over the card and under the pin's room, whatever the direction; a far one from the wide map; another town = the place alone"""
+        H = (LAT, LON); deg = 1 / 111.195; drawn = []
+        def draw(cx, cy, w, h, size, z=14): drawn.append((size, z)); return {"w": w, "h": h, "areas": [], "roads": [], "names": []}
+        with mock.patch.object(m, "_draw", draw), mock.patch.object(m, "have", lambda z=14: True):
+            for km in (.7, 3, 20, 40):
+                for a, b in ((1, 0), (0, 1), (-1, 0), (0, -1), (.7, .7), (-.7, .7)):
+                    v = m.both({"lat": LAT + a * km * deg, "lon": LON + b * km * deg, "who": "her"}, H, 1280, 720); x, y = v["at"]; X, Y = v["home"]
+                    for p, q in ((x, y), (X, Y)): self.assertTrue(1280 * .11 < p < 1280 * .89 and 720 * .29 < q < 720 * .67, (km, a, b, v["at"], v["home"]))
+                    self.assertEqual(((x > X) - (x < X), (y < Y) - (y > Y)), ((b > 0) - (b < 0) if abs(x - X) > .2 else 0, (a > 0) - (a < 0) if abs(y - Y) > .2 else 0)); self.assertEqual(v["color"], "#b48cff"); self.assertIn("من البيت", v["eta"])
+                    self.assertLess(1280 / drawn[-1][0] * 720 / drawn[-1][0], 130)   # never hundreds of tiles for one picture
+            self.assertNotIn("home", m.both(dict(lat=LAT - .3 * deg, lon=LON), H)); self.assertIn("eta", m.both(dict(lat=LAT, lon=LON + 120 * deg), H)); self.assertNotIn("home", m.both(dict(lat=LAT, lon=LON + 120 * deg), H))   # (under the pin; another town)
+            for k in (dict(lat=LAT, lon=LON), dict(lat=LAT + 3, lon=LON)): v = m.both(k, H); self.assertNotIn("home", v); self.assertEqual(v["at"], [640.0, 400.0]); self.assertEqual(v["color"], "#5aa9ff")
+            self.assertIn("كيلو من البيت", v["eta"]); self.assertNotIn("home", m.both(dict(lat=LAT + .1, lon=LON), None))
+        with mock.patch.object(m, "_draw", draw), mock.patch.object(m, "have", lambda z=14: z == 14): v = m.both(dict(lat=LAT + .4, lon=LON), H); self.assertNotIn("home", v); self.assertIn("eta", v)   # (no wide map at the house yet)
+
+    def test_how_far_in_words(self):
+        fri, rush = (__import__("calendar").timegm((2026, 12, d, h, 0, 0)) + __import__("time").timezone for d, h in ((25, 12), (28, 17)))
+        self.assertEqual(m.by_car(.3, fri), "أقل من كيلو من البيت، يعني تقريبًا دقيقتين بالعربية"); self.assertEqual(m.by_car(7.4, fri), "حوالي 10 كيلو من البيت، يعني تقريبًا 25 دقيقة بالعربية"); self.assertIn("30 دقيقة", m.by_car(7.4, rush)); self.assertIn("ساعة", m.by_car(45, fri))
+
     def test_a_wrong_file_or_a_cut_leaves_nothing(self):
         self.assertRaises(ValueError, m.fetch, lambda a, k: b"<html>" + bytes(k), out=(m.BIN, m.IDX)); self.assertFalse(m.have())
 

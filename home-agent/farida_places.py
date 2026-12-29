@@ -159,10 +159,11 @@ def drop(k, now=None):
     return "✓ اتمسح"
 
 # ---- where his phone is (Dec 28: «أصدق حاجة الموبايل، ولو مش available يبقى الباقيين»): op farida_fix every ~100 m he moves and every 15 min he doesn't. RAM only: the word of the place he is in and the time, never a point.
-# A phone that moves sends again within two minutes, so a place holds when nothing said otherwise for HOLD: passing by isn't arriving, one wild fix isn't leaving.
+# A phone that moves sends again within two minutes, so a place holds when nothing said otherwise for HOLD (and LATE more where its last word was old: the next one is on its way): passing by isn't arriving, one wild fix isn't leaving.
 # Leaving needs a second fix that agrees, or HOLD_OUT with nothing against it (the phone's next word may come late).
+# (Dec 29, he said «وقت الوصول أو المغادرة بعد 4 دقايق كتير قوي، كفاية دقيقتين»: 120 s, it was 240 and 420; the phones send each minute while they move.)
 # (Dec 28 later: «خارج منه» is said as he goes: one good fix 800 m away is enough.)
-R, HOLD, HOLD_OUT, HOLD_CLEAR, HOLD_LAN, FRESH = {"home": 200}, 240, 420, 3, 20, 20 * 60
+R, HOLD, HOLD_OUT, LATE, HOLD_CLEAR, HOLD_LAN, FRESH = {"home": 200}, 120, 120, 60, 3, 20, 20 * 60
 KEEP = "/dev/shm/farida-phone-at.json"   # RAM: the words and the times only, so an update of the agent in the middle of a move loses nothing
 _st = {w: {"at": "", "cand": "", "since": 0.0, "need": 0, "t": 0.0, "was": 0.0, "near": {}} for w in WHO}; _phl = threading.Lock(); _ph = _st["him"]   # (near: said to be on his way into it, and when)
 
@@ -245,11 +246,14 @@ def fix(o, lan=False, now=None, who="him"):
         elif cur in d and d[cur] < r and acc <= r: w = cur   # (where he is ends 150 m past its edge: a fix wanders)
         elif near: w = near[0][1]
         elif all(x - acc > R.get(k, 250) + (150 if k == cur else 0) for k, x in d.items()): w = "out"
-        else: return "", 0
+        else:
+            c = _ph["cand"]
+            if c in d and d[c] > R.get(c, 250) + 150 + acc: _ph.update(cand=""); _kept()   # (between two places, but no more in that one: he drove past it)
+            return "", 0
         was, _ph["t"] = _ph["t"], now
         if w == cur or not cur: _ph.update(at=w, cand=""); _kept(); return w, 0   # (the first time it is known: no news)
         if not _ph["cand"]: _ph["was"] = was   # (the phone's last word before this move: what was said since then, the others said)
-        if w != _ph["cand"]: _ph.update(cand=w, since=now, need=HOLD_LAN if lan else HOLD_CLEAR if w == "out" and acc <= 50 and 800 < d.get(cur, 0) <= 60 * (now - was) + 500 else HOLD_OUT if w == "out" else HOLD)
+        if w != _ph["cand"]: _ph.update(cand=w, since=now, need=HOLD_LAN if lan else HOLD_CLEAR if w == "out" and acc <= 50 and 800 < d.get(cur, 0) <= 60 * (now - was) + 500 else (HOLD_OUT if w == "out" else HOLD) + (LATE if now - was > 90 else 0))
         elif w == "out" and now - _ph["since"] >= 50: _ph["need"] = min(_ph["need"], now - _ph["since"])
         _kept(); return w, max(1, _ph["since"] + _ph["need"] - now)
 
