@@ -8,6 +8,7 @@ const { chromium } = require('playwright'); const crypto = require('crypto');
   await p.exposeFunction('nasLan', (url, body) => {   // the fake NAS: checks the signatures like signing.py
     const u = new URL(url), now = Date.now() / 1000; lan.push(u.pathname);
     const sig = (id, ts, t) => crypto.createHmac('sha256', KEY).update(`${id}|${ts}|${t}`).digest('hex');
+    if (u.pathname === '/cc/ping') return [200, JSON.stringify({ ok: true, agent: 'abc1234', t: now, via: 'lan' })];   // (Dec 29: the app asks it first now)
     if (u.pathname.startsWith('/cc/out/')) {
       const topic = u.pathname.split('/')[3], q = u.searchParams;
       if (sig(q.get('id'), q.get('ts'), 'out:' + topic) !== q.get('sig')) return [403, '{}'];
