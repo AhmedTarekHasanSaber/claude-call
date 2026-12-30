@@ -1900,7 +1900,10 @@
     since: Date.now() / 1000 - 600, busy: false,
     done() { try { return JSON.parse(localStorage.getItem("lanQDone") || "[]"); } catch (e) { return []; } },
     async poll() {
-      if (this.busy || document.visibilityState === "hidden" || !(Lan.served || (Lan.on() && Lan.noNet() && Lan.can()))) return;
+      // Dec 30 (he said «فريدة بتتصل بيّا بتيجي لي مرّة رسالة ساعات ومرّة بالتليفون وساعات الاتنين مع بعض. أنا عايز ألغي الرسايل ديّة»): inside the
+      // app a call only RINGS (the app's own listener reads the house's calls from the NAS without internet too): never this written page.
+      // It is left only for the house's own copy opened in a browser, which cannot ring.
+      if (window.Native || this.busy || document.visibilityState === "hidden" || !Lan.served) return;
       this.busy = true;
       try {
         const qs = await Lan.out("q", this.since - 60), done = this.done();

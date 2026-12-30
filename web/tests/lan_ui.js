@@ -36,8 +36,9 @@ const { chromium } = require('playwright'); const crypto = require('crypto');
   await p.screenshot({ path: require('os').tmpdir() + '/cc-lan1.png' });
   if (!lan.includes('/cc/out/hb')) errs.push('heartbeat not read over the LAN: ' + lan.join(','));
   if (!(await p.$('#lanpill'))) errs.push('no «no internet» line');
-  if (!(await p.$('#lanq'))) errs.push('house message not shown');
-  else { await p.click('#lanq [data-i="0"]'); await p.waitForTimeout(800); await p.waitForTimeout(1500); const a = globalThis.answered; if (!a || a.id !== 'h-rep-1') errs.push('answer not sent over LAN'); }
+  // Dec 30 (he said «… مرّة رسالة … ومرّة بالتليفون وساعات الاتنين … عايز ألغي الرسايل ديّة»): inside the app the house's call only rings (its
+  // own listener reads it from the NAS); the written page never opens
+  if (await p.$('#lanq')) errs.push('the written reply page opened inside the app');
   const got = await p.evaluate(async () => { try { const r = await (async () => {})(); return 'ok'; } catch (e) { return e.message; } });
   await p.screenshot({ path: require('os').tmpdir() + '/cc-lan2.png' });
   console.log(errs.join('|') || 'no errors'); await b.close();
