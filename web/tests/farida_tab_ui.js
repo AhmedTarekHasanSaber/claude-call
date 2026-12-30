@@ -244,7 +244,7 @@ async function run(b, mode) {
   // Dec 29 («بقى مليان حاجات كتيره قوي … الحاجات اللي فيها ستاتستيك او تقارير … تدخل في زرار واحد»): seven tiles, his order, each a page
   await F.close(p);
   { const t = await p.$$eval('#ftiles .ftile', (bs) => bs.map((b) => b.dataset.t).join(','));
-    if (t !== 'stars,play,people,places,tickets,reports,setup') errs.push(mode + ': the tiles: ' + t);
+    if (t !== 'stars,play,people,places,tickets,meets,reports,setup') errs.push(mode + ': the tiles: ' + t);
     if ((await p.$eval('#ftiles', (e) => e.dataset.arr)) !== 'ftiles') errs.push(mode + ': the tiles are not arrangeable');
     if (await p.$eval('#fhold', (e) => e.offsetParent !== null)) errs.push(mode + ': the old rows still show on the tab');
     if (mode !== 'away') {

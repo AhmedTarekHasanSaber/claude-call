@@ -15,7 +15,7 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
     { k: 'net', ic: 'net', t: 'النت فصل شوية', s: 'رجع لوحده', ok: true, at: 1766290000, ok_at: 1766293000 }],
   now: { silent: 0, asleep: 0, show: 'weather', talk: 0, ago_s: 3, mic: 0, app: 'plex' }, apps: [{ id: 'plex' }, { id: 'youtube' }],
   meet: { on: 0, today: 1, today_mins: 25, wait: 0, last: { title: 'السفر' } }, lsn: 'ready.0.12.1.0.300.11', tune: { idle_s: 15, barge: 'normal', minutes: 90, sky: true, anims: 'normal', spot: true, greet: true }, acts: [] };
-const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'السفر', words: 900 }];
+const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'السفر', words: 900, people: ['هبة', { name: 'كريم' }] }, { id: 'm2', at: 1766200000, mins: 70, state: 'done', title: 'الشغل', words: 300 }];
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
@@ -51,7 +51,7 @@ const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'ال
     const of = window.fetch.bind(window);
     window.fetch = (u, o) => { u = String(u); if (u.includes('ntfy.sh')) { if (o && o.method === 'POST') window.ntfyPost(u, String(o.body || '')); return Promise.resolve(new Response('')); }
       if (u.includes('generativelanguage')) return Promise.resolve(new Response('{"models":[]}')); return of(u, o); };
-    window.Native = new Proxy({}, { get: (_, k) => k === 'lanFetch' ? (id, url, body) => window.nasLan(url, body).then(([c, t]) => window.__lanCb(id, c, t))
+    window.Native = new Proxy({}, { get: (_, k) => k === 'copy' ? (t) => { window.__copied = t; } : k === 'lanFetch' ? (id, url, body) => window.nasLan(url, body).then(([c, t]) => window.__lanCb(id, c, t))
       : k === 'getState' ? () => JSON.stringify({ server: 'https://ntfy.sh', channel: 'cc-test1234567890abcd', enabled: true, status: 'متصل ✅', versionCode: 44, uiVersion: 1, queue: 0, hasGeminiKey: true })
       : k === 'getGeminiKey' ? () => '' : k === 'getLanBase' ? () => ''
       : k === 'getCallers' || k === 'getRules' ? () => '{}' : k === 'takeBlocked' ? () => '[]' : k === 'getWaiting' ? () => '' : k === 'isAirplane' ? () => false
@@ -197,13 +197,29 @@ const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'ال
   if (last().cmd !== 'app' || last().arg !== 'youtube') errs.push('app: ' + JSON.stringify(last()));
   await p.click('#fquick .fqb[data-q=meet]'); await p.waitForTimeout(1200);
   if (last().cmd !== 'meet_on') errs.push('meet: ' + JSON.stringify(last()));
-  await p.click('#fmeetsopen'); await p.waitForTimeout(1500);
-  if (!(await p.$('.fmeets .fmrow[data-mid=m1]'))) errs.push('the meetings list');
-  await p.click('.fmeets .fmrow'); await p.waitForTimeout(1500);
+  // Dec 30 (he asked): its own tile, each meeting with its date and from-to, who was there; copy; archive
+  await p.evaluate(() => document.querySelectorAll('.ffolder').forEach((f) => f.closest('body > div').remove())); await p.waitForTimeout(400);
+  await p.evaluate(() => document.querySelector('.ftile[data-t="meets"]').click()); await p.waitForTimeout(1500);
+  const r1 = await p.$eval('.fmeets .fmrow[data-mid=m1]', (e) => e.textContent).catch(() => '');
+  if (!/من \d\d:\d\d لحد \d\d:\d\d/.test(r1) || !/25 دقيقة/.test(r1) || !/الحاضرين: هبة، كريم/.test(r1) || !/2025/.test(r1)) errs.push('a meeting row outside: ' + r1);
+  const r2 = await p.$eval('.fmeets .fmrow[data-mid=m2]', (e) => e.textContent).catch(() => '');
+  if (!/1 س 10 د/.test(r2)) errs.push('an hour and more: ' + r2);
+  await p.click('.fmeets .fmrow[data-mid=m2]'); await p.waitForTimeout(1500);
+  await p.click('.fmeet .fmarc'); await p.waitForTimeout(800);
+  if (await p.$('.fmeets .fmrow[data-mid=m2]') || !/الأرشيف \(1\)/.test(await p.$eval('#fmarch', (e) => e.textContent))) errs.push('archive');
+  await p.click('#fmarch'); await p.waitForTimeout(400);
+  if (!(await p.$('.fmeets .fmrow[data-mid=m2]'))) errs.push('the archive list');
+  await p.click('#fmarch'); await p.waitForTimeout(400);
+  await p.click('.fmeets .fmrow[data-mid=m1]'); await p.waitForTimeout(1500);
+  await p.click('.fmeet [data-cp=all]'); await p.waitForTimeout(300);
+  const cp = await p.evaluate(() => window.__copied || '');
+  if (!/اجتماع: السفر/.test(cp) || !/الحاضرين: هبة، كريم/.test(cp) || !/اتفقنا على ميعاد السفر/.test(cp) || !/الكلام كله:/.test(cp)) errs.push('copy all: ' + cp.slice(0, 300));
+  await p.click('.fmeet [data-cp=sum]'); await p.waitForTimeout(300);
+  if (/الكلام كله:/.test(await p.evaluate(() => window.__copied || ''))) errs.push('copy the summary had the words');
   const mt = await p.$eval('.fmeet', (e) => e.textContent);
   if (!/اتفقنا على ميعاد السفر/.test(mt) || !/يحجز/.test(mt) || !/الكلام كله \(2\)/.test(mt)) errs.push('one meeting: ' + mt.slice(0, 200));
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-meet.png') });
   p.once('dialog', (d) => d.accept()); await p.click('.fmeet .fmdel'); await p.waitForTimeout(1500);
-  if (last().op !== 'farida_meet_del' || last().mid !== 'm1' || await p.$('.fmeets .fmrow')) errs.push('delete: ' + JSON.stringify(last()));
+  if (last().op !== 'farida_meet_del' || last().mid !== 'm1' || await p.$('.fmeets .fmrow[data-mid=m1]')) errs.push('delete: ' + JSON.stringify(last()));
   console.log(errs.join('\n') || 'no errors'); await b.close();
 })();

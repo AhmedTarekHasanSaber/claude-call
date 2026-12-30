@@ -3662,7 +3662,7 @@
   const FTILES = [["stars", "لوحة النجوم", "#f2b230", () => `<svg viewBox="0 0 256 256">${BOARD_STAR}</svg>`, "نجوم وإكسات بأسبابها"],
     ["play", "العبي معاهم", "#34c759", () => P.game, "ألعاب وبرامج التابلت"], ["people", "الناس اللي تعرفهم", "#2fb3c6", () => I.people, "وشوشهم وصورهم"],
     ["places", "أماكني", "#e0763f", () => P.pin, "الوصول والمغادرة وجرّب"], ["tickets", "البلاغات", "#3e91ff", () => P.doc || I.doc || P.book || P.warn, "اللي قلتهولها وإيه اتعمل"],
-    ["reports", "التقارير", "#6d5ce8", () => P.chart, "النهارده، الاجتماعات، بتتعلم، ذاكرتها"], ["setup", "إعدادات فريدة", "#8e8e93", () => I.gear, "أوضاعها، صوتها، التابلت، تعرّفها عليك"]];
+    ["meets", "الاجتماعات", "#d0568f", () => I.people, "ميعادها، اللي حضروا، الكلام والملخص"], ["reports", "التقارير", "#6d5ce8", () => P.chart, "النهارده، الاجتماعات، بتتعلم، ذاكرتها"], ["setup", "إعدادات فريدة", "#8e8e93", () => I.gear, "أوضاعها، صوتها، التابلت، تعرّفها عليك"]];
   function faridaTiles() {
     return FTILES.map(([k, t, c, ic, sub]) => `<button class="ftile" data-t="${k}" style="--c1:${c};--c2:color-mix(in srgb,${c} 62%,#000)">
       <span class="ic pro">${ic()}</span><b>${esc(t)}</b><small>${esc(sub)}</small></button>`).join("");
@@ -4217,11 +4217,16 @@
         const box = c.querySelector(".pmap"), cv = box.querySelector("canvas");
         const k = Math.min(box.clientWidth / ((wr.map || {}).w || 800), box.clientHeight / ((wr.map || {}).h || 600));
         const on = cv && wr.map ? draw(cv, wr.map) : (pt) => [pt[0] * k, pt[1] * k];
-        const put = (e, pt, dx) => { const [x, y] = on(pt); e.style.left = x + (dx || 0) + "px"; e.style.top = y + "px"; };
+        const put = (e, pt, dx, dy) => { const [x, y] = on(pt); e.style.left = x + (dx || 0) + "px"; e.style.top = y + (dy || 0) + "px"; };
         const hm = box.querySelector(".pmhome"); if (hm) put(hm, wr.home);
         box.querySelectorAll(".pmplace").forEach((e) => { const x = (wr.places || []).find((y) => y.id === e.dataset.pid); if (x) put(e, x.at); });   // (each place's logo where it is)
-        let i = 0; box.querySelectorAll(".pmpin").forEach((e) => { const p = people(wr).find((x) => x.who === e.dataset.who);
-          if (!p) return; if (p.at && !p.home) put(e, p.at); else { put(e, wr.home, (i++ ? -1 : 1) * 26); e.classList.add("athome"); } });
+        // Dec 30 (he said «مليكة … مش ظاهرة على الخريطة جنبي أنا وليان»): everyone at home gets a place of their own around the house
+        // (it was right / left only, so a third one sat under the second); a ring of 30 px, one step each
+        const homeAt = [...box.querySelectorAll(".pmpin")].filter((e) => { const p = people(wr).find((x) => x.who === e.dataset.who); return p && !(p.at && !p.home); });
+        box.querySelectorAll(".pmpin").forEach((e) => { const p = people(wr).find((x) => x.who === e.dataset.who);
+          if (!p) return; if (p.at && !p.home) { put(e, p.at); return; }
+          const i = homeAt.indexOf(e), n = Math.max(2, homeAt.length), a = Math.PI + (2 * Math.PI * i) / n;   // (the first on the left, as before)
+          put(e, wr.home, Math.round(Math.cos(a) * -30), Math.round(Math.sin(a) * 30) - (n > 2 ? 6 : 0)); e.classList.add("athome"); });
         // Dec 29 (he said «متعملش خط مستقيم بين 2 locations عالخريطة، لكن ارسم path حقيقي»): the road the house found on its own map
         // (way: x,y,… in the picture's dots, from him to home), a solid round line in his colour under the pins; no way = no line
         if (wr.map) { const g = cv.getContext("2d"), r = Math.min(2, window.devicePixelRatio || 1); g.setTransform(r, 0, 0, r, 0, 0); g.lineCap = g.lineJoin = "round";
@@ -4656,19 +4661,45 @@
       $("fbunpair").onclick = () => { if (confirm(tr("الموبايلات التانية مش هتقدر تغيّر اللوحة تاني إلا بكود جديد. أكمّل؟"))) run({ op: "farida_board_unpair" }); };
       await run({});
     };
+    // Dec 30 (he asked: «زرار الاجتماعات», each one with its date and from-to outside, who was there, copy / share all its text,
+    // delete or archive). The archive is kept on this phone (the house keeps every meeting till he deletes it).
+    const MA = { get() { try { return JSON.parse(localStorage.getItem("meetArch") || "[]"); } catch (e) { return []; } },
+      has(id) { return this.get().includes(id); }, set(id, on) { const a = this.get().filter((x) => x !== id); if (on) a.push(id); localStorage.setItem("meetArch", JSON.stringify(a.slice(-500))); } };
+    const NL = () => LOC() + "-u-nu-latn";   // his own way of writing it: 13:00, in Latin digits
+    const hm = (t) => new Date(t * 1000).toLocaleTimeString(NL(), { hour: "2-digit", minute: "2-digit", hour12: false });
+    const meetWhen = (x) => { const at = +x.at || 0, mins = FI.num(x.mins) ? Math.round(x.mins) : FI.num(x.ms) ? Math.round(x.ms / 60000) : 0;
+      return { day: new Date(at * 1000).toLocaleDateString(NL(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
+        span: mins ? tr("من") + " " + hm(at) + " " + tr("لحد") + " " + hm(at + mins * 60) : hm(at), mins: mins ? (mins >= 60 ? Math.floor(mins / 60) + " س " + (mins % 60 ? mins % 60 + " د" : "") : mins + " دقيقة") : "" }; };
+    const meetPeople = (x) => (Array.isArray(x.people) ? x.people : []).map((y) => typeof y === "string" ? y : y && (y.name || y.who)).filter(Boolean);
+    const meetText = (x, part) => {   // the text he takes to Claude or anywhere: the summary, the words, or both
+      const w = meetWhen(x), ppl = meetPeople(x), L = (a) => Array.isArray(a) ? a.filter(Boolean) : [];
+      const tm = (ms) => { const q = Math.floor((+ms || 0) / 1000); return Math.floor(q / 60) + ":" + String(q % 60).padStart(2, "0"); };
+      const head = [tr("اجتماع") + (x.title ? ": " + x.title : ""), w.day + " · " + w.span + (w.mins ? " (" + w.mins + ")" : ""), ppl.length ? tr("الحاضرين") + ": " + ppl.join("، ") : ""].filter(Boolean).join("\n");
+      const sec = (t, a, f) => (a = L(a)).length ? "\n" + tr(t) + ":\n" + a.map((y) => "- " + (f ? f(y) : String(y))).join("\n") : "";
+      const sum = [x.gist ? "\n" + x.gist : "", sec("أهم النقط", x.points), sec("اتقرر", x.decisions), sec("مطلوب", x.tasks, (t) => [t.who, t.what, t.when].filter(Boolean).join(" · ")),
+        sec("مواعيد", x.dates, (t) => typeof t === "string" ? t : [t.when, t.what].filter(Boolean).join(" · ")), sec("أسئلة لسه مفتوحة", x.questions)].join("");
+      const words = L(x.text).map((y) => tm(y.at) + " " + (y.t || "")).join("\n");
+      return head + (part !== "text" && sum.trim() ? "\n\n" + tr("الملخص") + ":" + sum : "") + (part !== "sum" && words ? "\n\n" + tr("الكلام كله") + ":\n" + words : "");
+    };
+    const copyText = (t) => { try { if (window.Native && window.Native.copy) native.copy(t); else navigator.clipboard.writeText(t); toast(tr("اتنسخ ✓ تقدر تلزقه في أي حتة")); } catch (e) { toast(tr("ما اتنسخش")); } };
+    const canShare = () => { try { return !!(window.Native && JSON.parse(native.nativeInfo() || "{}").can || []).includes("intent"); } catch (e) { return false; } };
     const meetsOpen = async () => {
-      const m = document.createElement("div");
-      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fmeets"><div><h3>الاجتماعات</h3><small class="wrap fhst" id="fmst">بجيبها من الـ NAS…</small><div class="card fcard" id="fml"></div></div></div>`;
+      const m = document.createElement("div"); let all = [], showArch = false;
+      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fmeets"><div><h3>الاجتماعات</h3><small class="wrap fhst" id="fmst">بجيبها من الـ NAS…</small><div class="card fcard" id="fml"></div><div class="fqa"><div class="chips"><button class="chip" id="fmarch"></button></div></div></div></div>`;
       document.body.appendChild(m);
       const st = (c, t) => { const e = m.querySelector("#fmst"); e.className = "wrap fhst " + c; e.textContent = t; };
       const draw = (list) => {
-        st("", list.length ? "" : "لسه مفيش اجتماعات. دوسة طويلة بصباعين على شاشتها أو زرار «اجتماع» تبدأ واحد");
-        m.querySelector("#fml").innerHTML = list.map((x) => { const S = FI.MST[x.state] || ["", x.state || ""], when = new Date((+x.at || 0) * 1000).toLocaleString(LOC(), { weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-          return `<button class="row fmrow" data-mid="${esc(x.id)}"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${I.people}</div><div class="ri"><b dir="auto" data-noi18n>${esc(x.title || when)}</b>
-            <small class="wrap">${esc([x.title ? when : "", N(x.mins) ? Math.round(x.mins) + " دقيقة" : "", N(x.words) ? x.words + " كلمة" : ""].filter(Boolean).join(" · "))}</small><small class="wrap ${S[0]}">${esc(S[1])}</small></div></button>`; }).join("");
+        if (list) all = list;
+        const nArch = all.filter((x) => MA.has(x.id)).length, shown = all.filter((x) => MA.has(x.id) === showArch);
+        st("", shown.length ? "" : showArch ? "مفيش اجتماعات في الأرشيف" : "لسه مفيش اجتماعات. دوسة طويلة بصباعين على شاشتها أو زرار «اجتماع» تبدأ واحد");
+        m.querySelector("#fml").innerHTML = shown.map((x) => { const S = FI.MST[x.state] || ["", x.state || ""], w = meetWhen(x), ppl = meetPeople(x);
+          return `<button class="row fmrow" data-mid="${esc(x.id)}"><div class="ic pro" style="--c1:#d0568f;--c2:color-mix(in srgb,#d0568f 62%,#000)">${I.people}</div><div class="ri"><b dir="auto" data-noi18n>${esc(x.title || tr("اجتماع"))}</b>
+            <small class="wrap fmwhen">${esc(w.day)}</small><small class="wrap fmwhen"><bdi>${esc(w.span)}</bdi>${w.mins ? " · " + esc(w.mins) : ""}${FI.num(x.words) ? " · " + x.words + " " + esc(tr("كلمة")) : ""}</small>
+            ${ppl.length ? `<small class="wrap" data-noi18n>${esc(tr("الحاضرين") + ": " + ppl.join("، "))}</small>` : ""}<small class="wrap ${S[0]}">${esc(S[1])}</small></div></button>`; }).join("");
         m.querySelectorAll(".fmrow").forEach((r) => { r.onclick = () => meetOpen(r.dataset.mid, draw); });
+        const ab = m.querySelector("#fmarch"); ab.hidden = !nArch && !showArch; ab.textContent = showArch ? tr("رجوع للاجتماعات") : tr("الأرشيف") + " (" + nArch + ")";
+        ab.onclick = () => { showArch = !showArch; draw(); };
       };
-      const N = FI.num;
       try { draw(await FaridaTab.meets()); } catch (e) { st("warn", FI.arErr(e.message, "مش لاقي الـ NAS") + " · افتحها من واي فاي البيت"); }
     };
     const meetOpen = async (mid, back) => {
@@ -4677,21 +4708,27 @@
       document.body.appendChild(m);
       const st = (c, t) => { const e = m.querySelector("#fm1st"); e.className = "wrap fhst " + c; e.textContent = t; };
       let x; try { x = await FaridaTab.meet(mid); } catch (e) { st("warn", FI.arErr(e.message, "مش لاقي الـ NAS") + " · افتحها من واي فاي البيت"); return; }
-      const S = FI.MST[x.state] || ["", x.state || ""], L = (a) => Array.isArray(a) ? a.filter(Boolean) : [];
+      if (!N(x.mins) && N(x.ms)) x.mins = x.ms / 60000;
+      const S = FI.MST[x.state] || ["", x.state || ""], L = (a) => Array.isArray(a) ? a.filter(Boolean) : [], w = meetWhen(x), ppl = meetPeople(x);
       st(x.state === "err" ? "bad" : S[0], S[1] + (x.state === "err" && x.err ? " · " + x.err : "") + (+x.left ? " · فاضل " + x.left + " حتة" + (N(x.eta_s) ? " (حوالي " + Math.ceil(x.eta_s / 60) + " دقيقة)" : "") : "") + (+x.lost ? " · ضاع منه " + x.lost + " حتة" : ""));
       const lst = (t, a, f) => (a = L(a)).length ? `<div class="sec">${esc(t)}</div><div class="card fcard"><div class="fmli" dir="auto" data-noi18n>${a.map((y) => `<p>${esc(f ? f(y) : String(y))}</p>`).join("")}</div></div>` : "";
-      const tm = (ms) => { const s = Math.floor((+ms || 0) / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
-      const txt = L(x.text);
-      m.querySelector("#fm1").innerHTML = `<div class="card fcard"><div class="row"><div class="ri"><b dir="auto" data-noi18n>${esc(x.title || "")}</b>
-        <small class="wrap">${esc([new Date((+x.at || 0) * 1000).toLocaleString(LOC(), { weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }), N(x.ms) ? Math.round(x.ms / 60000) + " دقيقة" : "", N(x.words) ? x.words + " كلمة" : ""].filter(Boolean).join(" · "))}</small>
+      const tm = (ms) => { const q = Math.floor((+ms || 0) / 1000); return Math.floor(q / 60) + ":" + String(q % 60).padStart(2, "0"); };
+      const txt = L(x.text), hasSum = !!(x.gist || L(x.points).length || L(x.decisions).length || L(x.tasks).length), arch = MA.has(mid);
+      m.querySelector("#fm1").innerHTML = `<div class="card fcard"><div class="row"><div class="ri"><b dir="auto" data-noi18n>${esc(x.title || tr("اجتماع"))}</b>
+        <small class="wrap fmwhen">${esc(w.day)}</small><small class="wrap fmwhen"><bdi>${esc(w.span)}</bdi>${w.mins ? " · " + esc(w.mins) : ""}${N(x.words) ? " · " + x.words + " " + esc(tr("كلمة")) : ""}</small>
+        ${ppl.length ? `<small class="wrap" data-noi18n>${esc(tr("الحاضرين") + ": " + ppl.join("، "))}</small>` : ""}
         ${x.gist ? `<p class="fmgist" dir="auto" data-noi18n>${esc(x.gist)}</p>` : ""}</div></div></div>`
+        + `<div class="fqa fmcopy"><div class="chips">${hasSum ? `<button class="chip" data-cp="sum">${esc(tr("انسخ الملخص"))}</button>` : ""}${txt.length ? `<button class="chip" data-cp="text">${esc(tr("انسخ الكلام كله"))}</button>` : ""}<button class="chip" data-cp="all">${esc(tr("انسخ كل حاجة"))}</button>${canShare() ? `<button class="chip" id="fmshare">${esc(tr("شير"))}</button>` : ""}</div></div>`
         + lst("أهم النقط", x.points) + lst("اتقرر", x.decisions) + lst("مطلوب", x.tasks, (t) => [t.who, t.what, t.when].filter(Boolean).join(" · "))
         + lst("مواعيد", x.dates, (t) => typeof t === "string" ? t : [t.when, t.what].filter(Boolean).join(" · ")) + lst("أسئلة لسه مفتوحة", x.questions)
         + (txt.length ? `<details class="card fcard fmtxt"><summary>الكلام كله (${txt.length})</summary><div dir="auto" data-noi18n>${txt.map((y) => `<p><small>${tm(y.at)}</small> ${esc(y.t || "")}</p>`).join("")}</div></details>` : "")
-        + `<div class="fqa"><div class="chips"><button class="chip fmdel">امسح الاجتماع ده</button></div></div>`;
+        + `<div class="fqa"><div class="chips"><button class="chip fmarc">${esc(tr(arch ? "رجّعه من الأرشيف" : "أرشفه"))}</button><button class="chip fmdel">امسح الاجتماع ده</button></div></div>`;
+      m.querySelectorAll("[data-cp]").forEach((b) => { b.onclick = () => copyText(meetText(x, b.dataset.cp)); });
+      const sh = m.querySelector("#fmshare"); if (sh) sh.onclick = () => { if (!native.intent(JSON.stringify({ action: "SEND", text: meetText(x, "all") }))) copyText(meetText(x, "all")); };
+      m.querySelector(".fmarc").onclick = () => { MA.set(mid, !arch); toast(tr(arch ? "رجع للاجتماعات ✓" : "اتأرشف ✓")); m.remove(); if (back) back(); };
       m.querySelector(".fmdel").onclick = async () => {
         if (!confirm(tr("الاجتماع هيتمسح من الـ NAS والتابلت، كلامه وصوته. أكمّل؟"))) return;
-        try { const [msg, list] = await FaridaTab.meetDel(mid); toast(msg); m.remove(); if (back) back(list); }
+        try { const [msg, list] = await FaridaTab.meetDel(mid); MA.set(mid, false); toast(msg); m.remove(); if (back) back(list); }
         catch (e) { st("warn", FI.arErr(e.message, "ما اتمسحش")); }
       };
     };
@@ -4796,7 +4833,7 @@
       mo.observe(document.body, { childList: true });
     };
     const tapIn = (id) => { const b = q(id); if (b) b.click(); else toast(tr(FaridaTab.PPL_OFF)); };
-    const TILE = { stars: () => tapIn("fboard"), people: () => tapIn("fpplopen"), places: () => tapIn("fplacesopen"), tickets: () => tapIn("ftktopen"),
+    const TILE = { meets: () => meetsOpen(), stars: () => tapIn("fboard"), people: () => tapIn("fpplopen"), places: () => tapIn("fplacesopen"), tickets: () => tapIn("ftktopen"),
       play: () => folder("play", "العبي معاهم", ['[data-fc="play"]']),
       reports: () => folder("reports", "التقارير", ['[data-fc="today"]', '[data-fc="meets"]', '[data-fc="learn"]', '[data-fs="mind"]']),
       setup: () => folder("setup", "إعدادات فريدة", ['[data-fc="tune"]', '[data-fs="setup"]']) };
