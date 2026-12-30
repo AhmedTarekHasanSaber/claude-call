@@ -342,6 +342,8 @@ body.sumpage #note { visibility: hidden; } body.sumpage #note.say { visibility: 
         st.del = st.del.concat(id).slice(-60); try { if (NAT && NAT.meetDel) NAT.meetDel(id); } catch (e) { err(e, "meet del"); }
         if (st.last && st.last.id === id) { st.last = null; st.state = ""; } if (page.id === id) { page.id = ""; if (page.on) W.FaridaUI && FaridaUI.show("face"); } keep(); card();
       }
+      const again = c && Array.isArray(c.meet_again) ? c.meet_again.slice(0, 5).map(String).filter((x) => ID.test(x)) : [];   // build 168: the house writes these again: their sound goes home once more
+      if (again.length && Date.now() - (S.again || 0) > 120000) { S.again = Date.now(); try { if (NAT && NAT.meetAgain) NAT.meetAgain(again.join(",")); } catch (e) { err(e, "meet again"); } }
       let m = null; for (const k in c || {}) { const x = c[k]; if (x && typeof x === "object" && ID.test(String(x.id)) && KNOWN[x.state]) m = x; }
       if (m && st.del.includes(String(m.id))) m = null; S.home = m ? { id: String(m.id), state: KNOWN[m.state], at: +m.at || 0 } : null; if (!m || S.ph) return;
       if (m.state !== "on" && (!st.last || (st.last.id !== S.home.id && S.home.at > st.last.at))) { st.last = { id: S.home.id, at: S.home.at, ms: (+m.mins || 1) * 60000, why: "", n: 0, up: 0 }; st.state = ""; }   // (one her own memory lost: its card all the same)

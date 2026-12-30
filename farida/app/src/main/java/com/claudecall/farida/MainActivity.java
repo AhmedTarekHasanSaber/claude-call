@@ -832,6 +832,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String meetStop(String why) { return Meet.stop(String.valueOf(why)); }
         @JavascriptInterface public String meetState() { return Meet.state(); }
         @JavascriptInterface public void meetDel(String ids) { Meet.delete(ids); }
+        @JavascriptInterface public void meetAgain(String ids) { Meet.again(ids); }
         /** how the last clip player ended ("" until one did): {"ids", "ok", "why", "played", "at"}; the page reads it when
          *  she resumes and shows the still instead when ok is false */
         @JavascriptInterface public String clipResult() { return ClipActivity.lastResult; }

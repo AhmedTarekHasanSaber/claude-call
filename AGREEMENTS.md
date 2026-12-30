@@ -3645,6 +3645,12 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     home alone (mode 600), answered as `farida_names`, on his map (`name`) and at the head of what the house says («… وصل البيت»).
     A build made again under its own number (another sha256) is taken by the house too, once (`dist_sync_once`, `test_dist.py`); /farida/ui.json, /farida/ui.zip go to the tablet, the car and Layan's phone.
 
+  - **A meeting's words: accuracy is number 1, late or not (Dec 30).** «عيد كتابه الاجتماع بنسبه ادق و تحري الدقه فاي اجتماع حتي لو هتتاخر فالوقت، الدقه رقم ١». `farida_meet.py`: the
+    FULL Whisper large-v3 writes (turbo till then), her ears stay up beside it when the NAS has the RAM; after the last word Claude reads the lines again knowing what
+    the meeting was about (`FIX`, `_fix`): it may mend a misheard word, `_like` refuses a line that isn't what was heard; the summary is made of the mended words. Measured
+    on public Egyptian talk, wrong words: close 26 → 23 %, in a room 71 → 62 → 59 %: a far microphone is most of it, no writer makes up for that (the tablet in the
+    middle of the table, near who talks). `house farida meet redo [n]` = a finished one written again from the tablet's sound (kept 7 days; `meet_again` →
+    `Meet.again`, build 168): his phone keeps the old summary till the new one is ready, a piece that doesn't come back keeps its old words. Tests: `test_farida_meet.py` (`Exact`), `MeetTest.java`, `meet_test.js`.
   - **In a meeting his phone doesn't ring (Dec 30).** «لما فريدة تابلت تتحط على وضع الاجتماع، فريدة موبايل تعمل دو نوت ديسترب … مستقبلش اي مكالمات بقى من فريدة او رن او حاجة». In the
     house, no APK: every ring goes through `ntfy.publish("q")` (the house's calls, call_phone of every chat), and `farida_dnd.gate` holds it there while `farida_meet.busy()`: not kept for his phone on the Wi-Fi,
     not sent outside. Half a minute after the end ONE call: a single held one as it was (its buttons work), several in one report «بعد الاجتماع»; a chat he hasn't switched on is never spoken by the house.
@@ -3656,6 +3662,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   her link / place / Tailscale kept: prefs "board", node «farida-koky»). This replaces the Dec 29 rules for her app (no camera, mic by a tap, no games). `Kid.who` says whose phone it is, `kid.js`
   `FaridaKid.off(name)` what it doesn't have: both have no weather and no house cameras, Koky's also no stars board (no part, no button, no word, no star «on the board» after the reading game) and no clock.
   At home both are role «kid» (`farida_kidapp.py`). Built by `farida/ship-kid.sh koky N`; her icon keeps its place (the launcher entry is com.claudecall.<girl>.Farida). Test: `kid_ui.js` (its koky part).
+
+    · THE GIRLS' OLD SMALL APPS (Dec 30, «نزل دلوقتي»): up to 165 (Koky) / 164 (Layan) they can't take a file over 40 MB, so the house gives such a phone the bridge first and the whole app
+      once it says it has it (`KID_BRIDGE`, `kid_app_seen`, `_bridge_file` in agent.py); one that never said its build is offered the two in turn, an hour each. Test: `test_dist.py`.
 
 ## فريدة in the car (he asked Dec 26, thread «Farida Car»)
 - The car is let in over HIS TAILNET too (Dec 26, he was out of the house): `house farida pair car` opens 10 min for the first new Farida asking from

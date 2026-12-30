@@ -40,6 +40,20 @@ class DistMirror(unittest.TestCase):
         agent.dist_sync_once()
         self.assertIsNone(agent.dist_file("koky.apk")); self.assertIsNone(agent.dist_file("koky-version.json"))
 
+    def test_an_old_small_app_takes_the_bridge_first(self):   # Dec 30: the girls' apps up to 165 / 164 can't take the big one
+        p = mock.patch.dict(agent._kid_v, v=None); p.start(); self.addCleanup(p.stop)
+        name = lambda: os.path.basename(agent.dist_file("koky.apk")[0]) + " " + os.path.basename(agent.dist_file("koky-version.json")[0])
+        agent.dist_sync_once(); self.assertEqual(name(), "koky.apk koky-version.json")   # (no bridge here yet: as before)
+        agent._bridge_sync(); n = len(self.gets); agent._bridge_sync(); self.assertEqual(len(self.gets), n); self.assertTrue(any("/58aac948/dist/koky.apk" in g for g in self.gets))
+        small, big = "bridge-koky.apk bridge-koky-version.json", "koky.apk koky-version.json"
+        with mock.patch.object(agent.time, "time", lambda: 7200 * 9 + 5): self.assertEqual(name(), small)   # never said its build: the two in turn
+        with mock.patch.object(agent.time, "time", lambda: 7200 * 9 + 3605): self.assertEqual(name(), big)
+        agent.kid_app_seen("", "165"); self.assertEqual(name(), small)
+        agent.kid_app_seen("", "166"); self.assertEqual(name(), big)
+        agent._kid_v["v"] = None; self.assertEqual(name(), big)   # (kept over a restart)
+        for bad in (("heba", "1"), ("koky", "x"), ("koky", ""), ("koky", "99999")): agent.kid_app_seen(*bad)
+        self.assertEqual(agent._kid_vs(), {"koky": 166}); self.assertEqual(os.path.basename(agent.dist_file("board.apk")[0]), "board.apk")
+
     def test_only_known_names(self):
         agent.dist_sync_once()
         for bad in ("../agent.py", "secret.json", "farida.apk", ""):

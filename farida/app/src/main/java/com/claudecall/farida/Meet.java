@@ -136,6 +136,12 @@ final class Meet {
             if (!x.equals(id) && (dir(x).isDirectory() || x.equals(MeetBook.word(last, "id")))) h().post(() -> forget(x));
         }
     }
+    /** build 168: the house writes these down once more (conf.json's meet_again): all their sound, still here for 7 days, is sent again. One that is on its way already isn't touched */
+    static void again(String ids) {
+        if (app == null || ids == null) return;
+        Matcher m = MeetBook.ID.matcher(ids);
+        while (m.find()) { final String x = m.group(); if (!x.equals(id) && dir(x).isDirectory()) h().post(() -> { if (!x.equals(id) && MeetPost.reopen(dir(x))) { log(x, "sent again: the house asked"); kick(true); } }); }
+    }
     private static void forget(String x) {
         if (x.equals(id)) return;
         if (dir(x).isDirectory()) { MeetBook.delete(dir(x)); log(x, "deleted by him"); kick(false); }

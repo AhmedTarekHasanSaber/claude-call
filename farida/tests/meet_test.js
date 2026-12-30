@@ -41,10 +41,10 @@ function tablet(o) {
   H.run = async (ms) => { const end = H.t + ms; for (;;) { let id = 0, x = null; for (const [k, y] of timers) if (y.at <= end && (!x || y.at < x.at)) { x = y; id = k; } if (!x) break; H.t = Math.max(H.t, x.at); if (x.ms) x.at = H.t + x.ms; else timers.delete(id); x.f(); for (let i = 0; i < 4; i++) await null; } H.t = end; await new Promise((r) => setImmediate(r)); };
   const D = dom(), body = D.el("body"), face = D.el("canvas"); face.id = "face"; body.className = "face"; const win = {}; H.body = body; H.face = face;
   // ---- the native side: what it is asked, in order
-  const N = H.N = { on: o.on ? Object.assign({ id: ID1, at: H.t / 1000 - 600, ms: 600000, spms: 300000, n: 24, up: 20 }, o.on) : null, last: o.last || null, id: ID1, start: "ok", stop: "ok", calls: [], del: [], reads: 0 };
+  const N = H.N = { on: o.on ? Object.assign({ id: ID1, at: H.t / 1000 - 600, ms: 600000, spms: 300000, n: 24, up: 20 }, o.on) : null, last: o.last || null, id: ID1, start: "ok", stop: "ok", calls: [], del: [], again: [], reads: 0 };
   H.state = () => (N.on ? Object.assign({ on: 1, lvl: 0, sp: 0, mute: 1, err: "" }, N.on) : Object.assign({ on: 0 }, N.last ? { last: N.last } : {}));
   H.push = (x) => win.onMeet(Object.assign(H.state(), x || {}));
-  const native = { log: (l) => H.log.push(l), camsClose: () => H.seq.push("cams"), meetState: () => { N.reads++; return N.broken || JSON.stringify(H.state()); }, meetDel: (id) => N.del.push(id),
+  const native = { log: (l) => H.log.push(l), camsClose: () => H.seq.push("cams"), meetState: () => { N.reads++; return N.broken || JSON.stringify(H.state()); }, meetDel: (id) => N.del.push(id), meetAgain: (x) => N.again.push(x),
     meetStart: (by) => { H.seq.push("start " + by + " (ears " + win.Ears.state + ", asleep " + win.FaridaAsleep + ")"); N.calls.push("start " + by); if (N.start === "ok") N.on = { id: N.id, at: H.t / 1000, ms: 0, spms: 0, n: 0, up: 0 }; return N.start; },
     meetStop: (why) => { N.calls.push("stop " + why); if (N.stop === "ok") { H.over(why); later(() => win.onMeet(JSON.stringify(H.state())), 80); } return N.stop; } };
   if (o.native === false) for (const k of ["meetStart", "meetStop", "meetState", "meetDel"]) delete native[k];
@@ -222,6 +222,7 @@ it("the card: ready while nobody looks, for 12 h; nothing was said; a meeting he
   let H = tablet(); H.M.start("hold"); await H.run(300); H.N.on.ms = 42 * 60000; H.M.stop("hold"); await H.run(1500); conf(H, ID1, "done", T0 / 1000); same(H.card(), "ملخص الاجتماع جاهز: المسني", "ready"); await H.run(11 * 3600000); ok(H.card(), "11 h"); await H.run(2 * 3600000); same(H.card(), "", "13 h: enough");
   H = tablet(); H.M.start("hold"); await H.run(300); H.M.stop("hold"); await H.run(1500); conf(H, ID1, "empty", T0 / 1000); ok(/ماسمعتش كلام/.test(H.card()), H.card()); H.q("#meetCard").fire("click"); await H.run(400); same([H.card(), H.shown], ["", []], "touched: gone, there is no page to open");
   H = tablet(); conf(H, ID2, "done", T0 / 1000 - 5000); same(H.card(), "ملخص الاجتماع جاهز: المسني", "her app was installed again in between: its card all the same"); same(H.M.hb(), "0.0.0.0.-", "(not counted: she wasn't there)");
+  H.M.conf({ meet_again: [ID2, "bad", ID3] }); H.M.conf({ meet_again: [ID2] }); same(H.N.again, [[ID2, ID3].join(",")], "written again: its sound goes home once more, said once in two minutes");
   H.M.conf({ meet: { id: ID2, state: "done", mins: 42, at: T0 / 1000 - 5000 }, meet_del: [ID2, "bad", ID3] }); H.M.conf({ meet_del: [ID2, ID3] }); same([H.N.del, H.card()], [[ID2, ID3], ""], "deleted on his phone: its sound too, told once each, no card");
   H = tablet(); H.M.conf({ meet: { pid: "p3", name: "حد" } }); H.M.conf({}); H.M.conf(null); same([H.card(), H.errs], ["", []], "«meet» of a face named on his phone (24.15) isn't a meeting"); ok(H.M.show("voice") === false && /مافيش اجتماع/.test(H.toast[0]), "none yet: she says so");
   H.M.conf({ meet: { pid: "p3", name: "حد" }, last_meet: { id: ID2, state: "done", at: T0 / 1000 - 100, mins: 5 } }); ok(H.card(), "found by its shape, under any name");

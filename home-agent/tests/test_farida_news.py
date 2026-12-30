@@ -68,6 +68,10 @@ class News(unittest.TestCase):
         s = N.parse(it("http://www.bing.com/news/apiclick.aspx?ref=x&amp;url=https%3a%2f%2fpaper.example%2fa%3fb%3d1&amp;c=9"), "sec", "البنوك", NOW)[0]; self.assertEqual((s["link"], s["src"], s["pic"]), ("https://paper.example/a?b=1", "جريدة كذا", "https://a.example/th?id=1&pid=News"))
         self.assertEqual(N.parse(it("http://www.bing.com/news/apiclick.aspx?ref=x"), "sec", "البنوك", NOW), []); self.assertGreaterEqual(sum(1 for f in N.FEEDS if "bing.com/news/search" in f[2]), 4); self.assertLess(list(N.CATS).index("sec"), list(N.CATS).index("ea"))
 
+    def test_a_stolen_model(self):   # Dec 30, the theft of Gemini 4's code: «اخبار بتهمني»
+        self.assertGreaterEqual(sum(1 for f in N.FEEDS if f[0] == "aisec" and ("stolen" in f[2] or "%D8%B3%D8%B1%D9%82%D8%A9" in f[2])), 2); self.assertIn("The theft of a big model comes first", N.SYSTEM)
+        for x in ("A Hacker Stole Gemini 4 Code", "سرقة كود نموذج ذكاء اصطناعي"): self.assertTrue(N.AI_T.search(x))
+
     def test_what_was_told_is_not_told_again(self):
         self.assertEqual(set(N.INTRO), set(N.CATS)); self.assertGreaterEqual(sum(1 for f in N.FEEDS if f[0] == "ea"), 6); self.assertGreaterEqual(sum(1 for f in N.FEEDS if f[0] == "aisec"), 6)
         x = lambda t: (f"<item><title>{t}</title><link>https://a.example/{len(t)}</link><pubDate>{__import__('email.utils').utils.formatdate(NOW - 60)}</pubDate></item>").encode()   # of the security sites only what is about AI (Dec 29)

@@ -62,6 +62,8 @@ class Base(unittest.TestCase):
         fm.setup(diag=self.diag.append, mem_free=lambda: self.free + (0 if self.ears_up() else 900) - (1300 if self.on else 0), ears=self.ears_hook, event=self.events.append, dyna=lambda: ("", ""), report=lambda: ("", 0), jobs=self.jobs, model="sonnet")
         self.asked = []; self.answers = []   # what Claude was asked, and what it answers with (a summary, an exception)
         p = mock.patch.object(fm, "_claude", self.claude); self.real_claude = fm._claude; p.start(); self.addCleanup(p.stop)
+        for k, v in (("CAP_MB", 1600), ("NEED_MB", 2000), ("LOW_MB", 300)): p = mock.patch.object(fm, k, v); p.start(); self.addCleanup(p.stop)   # (a small house: the rules about RAM are the same with the big model)
+        p = mock.patch.object(fm, "_fix", lambda m, about: (m["t"], [0, 0, 0, 0])) if not isinstance(self, Exact) else mock.patch.object(fm, "_say_x", 0, create=True); p.start(); self.addCleanup(p.stop)   # (the correcting has its own class)
 
     @staticmethod
     def reset(): fm.M.clear(); fm.Q.clear(); fm.S.clear(); fm.S.update(fm._fresh())
@@ -318,7 +320,7 @@ class Ears(Base):
         self.meet("start"); self.piece(0)
         with mock.patch.object(fm, "_ping", lambda: None):
             self.go(200); self.assertEqual(self.ears, [True]); self.assertEqual(self.piece(1)[0], 200)   # loading: the pieces are taken
-            self.go(120); self.assertEqual(self.ears[-1], False); self.assertIn("doesn't answer", fm.S["err"]); self.assertEqual(sum("docker logs" in c for c in self.ssh), 1)   # … and why, in docker's own words
+            self.go(420); self.assertEqual(self.ears[-1], False); self.assertIn("doesn't answer", fm.S["err"]); self.assertEqual(sum("docker logs" in c for c in self.ssh), 1)   # … and why, in docker's own words
 
     def test_it_dies_in_the_middle(self):
         self.meet("start"); [self.piece(n) for n in range(2)]; self.scribe.fail = ["dies"]
@@ -520,6 +522,60 @@ class Summary(Base):
         self.assertNotIn(ID + ".json", self.files()); self.assertEqual((fm.M, self.events), ({}, []))
 
 
+class Big(unittest.TestCase):
+    def test_the_big_model_has_room(self): self.assertGreater(fm.CAP_MB, 4150); self.assertGreaterEqual(fm.NEED_MB, fm.CAP_MB); self.assertGreater(fm.FILES["model.bin"][0], 3e9)   # (4148 MB = the most it was seen to take)
+
+class Exact(Base):
+    """Dec 30, «عيد كتابه الاجتماع بنسبه ادق و تحري الدقه فاي اجتماع حتي لو هتتاخر»: the words are read again by Claude, and a finished meeting can be written again from the tablet's sound"""
+    def fixes(self, *a):
+        l, self.fixed = list(a), []
+        def f(system, user):
+            self.fixed.append((system, user)); x = l.pop(0) if l else {}
+            if isinstance(x, Exception): raise x
+            return x
+        p = mock.patch.object(fm, "_fix_ask", f); p.start(); self.addCleanup(p.stop)
+
+    def test_the_words_are_mended(self):
+        self.scribe.words = {0: ["عايزين نبعت العرد للعميل بكره الصبح"], 1: ["السيرفر واقع من امبارح"], 2: ["والميزانية عدت خلاص"]}
+        self.fixes({0: "عايزين نبعت العرض للعميل بكره الصبح", 1: "كلام تاني خالص ملوش علاقة بأي حاجة", 9: "سطر ماكانش موجود"}); self.whole(3); self.go(60)
+        self.assertEqual(self.words(), ["عايزين نبعت العرض للعميل بكره الصبح", "السيرفر واقع من امبارح", "والميزانية عدت خلاص"])   # a word mended; a line that isn't what was heard any more, and one that never was: not taken
+        self.assertEqual((self.file()["fixed"], len(self.asked), self.state()), ([1, 1, 0, 1], 2, "done")); self.assertIn("العرض", self.asked[1][1]); self.assertIn(GOOD["title"], self.fixed[0][1]); self.assertIn("1| السيرفر", self.fixed[0][1]); self.assertEqual(self.file()["t"]["0"][0][1], self.words()[0])
+        self.assertNotIn("العرض", json.dumps(self.diag, ensure_ascii=False)); self.assertEqual(len(self.events), 1)
+
+    def test_it_fails_and_the_meeting_is_there(self):
+        self.scribe.words = {k: ["كلمة كويسة ومفهومة رقم " + str(k)] for k in range(3)}
+        with mock.patch.object(fm, "FIX_PART", 30): self.fixes(RuntimeError("timeout"), {1: "كلمة كويسه ومفهومة رقم 1"}, RuntimeError("usage limit reached")); self.whole(3); self.go(60)
+        self.assertEqual((self.state(), self.file()["fixed"], self.words()[1]), ("done", [1, 0, 2, 3], "كلمة كويسه ومفهومة رقم 1")); self.assertEqual(self.words()[0], "كلمة كويسة ومفهومة رقم 0")
+        n = len(self.asked); self.fixes({0: "كلمة كويسه ومفهومة رقم 0"}); self.go(1900, 60); self.assertEqual((self.state(), self.file()["fixed"], self.words()[0], len(self.asked) - n, len(self.events)), ("done", [1, 0, 0, 1], "كلمة كويسه ومفهومة رقم 0", 1, 1)); self.go(4000, 60); self.assertEqual(len(self.fixed), 1)   # the parts that failed: half an hour later, once
+        self.answers = [GOOD, RuntimeError("x")]; self.fixes({0: "كلمة كويسه ومفهومة رقم 0"}); self.whole(1, ID2); self.go(60); self.assertEqual(self.state(ID2), "done")   # (the second summary fails: the first one stays)
+
+    def test_what_claude_may_change(self):
+        for a, b, yes in (("نبعت العرد بكره", "نبعت العرض بكره", True), ("محتاجين نعمل ديبلوي للابليكيشن النهارده", "محتاجين نعمل deploy للـ application النهارده", True), ("تمام", "تمام يا باشا اتفقنا على كل حاجة خلاص", False), ("هنقابل العميل بكره", "", False),
+                          ("هنقابل العميل بكره الساعة عشرة في المكتب", "هنقابل العميل", False), ("الاجتماع خلص", "السلام عليكم", False)): self.assertEqual(fm._like(a, b), yes, a)
+        self.assertEqual(fm._lines({"lines": {"3": "أيوه <b>", "x": "y", "4": 5}}), {3: "أيوه b"})
+        for x in ([], {}, {"lines": []}): self.assertRaises(ValueError, fm._lines, x)
+
+    def test_written_again(self):
+        self.fixes(); self.scribe.words = {k: [f"كلام قديم مش مظبوط رقم {k}"] for k in range(3)}; self.whole(3); self.go(200); self.assertEqual(self.state(), "done"); self.assertNotIn("meet_again", fm.conf())
+        self.assertIn("build 168", fm.cmd("redo")); self.assertEqual(self.state(), "writing"); self.assertEqual(fm.conf()["meet_again"], [ID]); o = fm.phone({"op": "farida_meet", "mid": ID})["farida_meet"]; self.assertEqual((o["title"], [x["t"] for x in o["text"]]), (GOOD["title"], [f"كلام قديم مش مظبوط رقم {k}" for k in range(3)]))   # his phone keeps the old summary meanwhile
+        self.assertEqual(self.meet("ask")[1]["saved"], ""); self.restart(); self.assertEqual(fm.conf()["meet_again"], [ID]); self.go(5 * 3600, 600); self.assertEqual(self.state(), "writing")
+        self.scribe.words = {k: [f"كلام جديد مظبوط رقم {k}"] for k in range(3)}; n = len(self.events)
+        for k in range(3): self.assertEqual(self.piece(k)[0], 200)
+        self.go(60); self.assertEqual((self.words(), self.state(), len(self.events)), ([f"كلام جديد مظبوط رقم {k}" for k in range(3)], "done", n)); self.assertNotIn("meet_again", fm.conf()); self.assertEqual(self.meet("ask")[1]["saved"], "0-2")
+        self.assertEqual(os.stat(os.path.join(fm.DIR, ID + ".json.old")).st_mode & 0o777, 0o600); fm.phone({"op": "farida_meet_del", "mid": ID}); self.assertEqual([x for x in self.files() if ID in x], [])
+
+    def test_its_sound_doesnt_come_back(self):   # one piece came: the others keep what was written of them. None: all of it is as it was
+        self.fixes(); self.scribe.words = {k: [f"كلام قديم مفهوم رقم {k}"] for k in range(3)}; self.whole(3); self.go(200); fm.cmd("redo"); self.scribe.words[1] = ["كلام جديد مفهوم رقم 1"]; self.piece(1); self.go(7 * 3600, 600)
+        self.assertEqual((self.words(), self.state()), (["كلام قديم مفهوم رقم 0", "كلام جديد مفهوم رقم 1", "كلام قديم مفهوم رقم 2"], "done"))
+        was = self.words(); fm.cmd("redo"); self.go(2 * 86400, 3600); self.assertEqual(self.state(), "writing"); self.go(2 * 86400, 3600); self.assertEqual((self.words(), self.state()), (was, "done"))
+        self.assertEqual(fm.cmd("redo 7"), "no such meeting"); self.t += 4 * 86400; self.assertIn("7 days", fm.cmd("redo"))
+
+    def test_her_ears_stay_when_there_is_room(self):
+        self.fixes(); self.free = fm.NEED_MB + fm.BESIDE_MB + 100; self.meet("start"); self.piece(0); self.go(10); run = next(c for c in self.ssh if "/ears/scribe.py" in c)
+        self.assertEqual((self.ears, fm.holds(), fm.S["hold"]), ([], False, True)); self.assertNotIn("farida-ears", run); self.assertIn("docker rm -f farida-scribe", run)
+        self.restart(); self.ears.clear(); self.go(); self.assertEqual((fm.S["hold"], fm.holds()), (True, False)); self.meet("drop"); self.go(130); self.assertEqual((self.ears, self.on, "hold" in self.files()), ([], False, False))
+
+
 class Gone(Base):
     """dropped by the tablet, or deleted from his phone: nothing of it stays"""
     def trace(self):   # every byte under the temp folder and in the module's RAM
@@ -612,7 +668,7 @@ class Script(unittest.TestCase):
         def audio(w):
             if len(w) < 200: raise ns["Bad"]("no sound in it: x")
             return [0] * round(fm._wav(w)[1] * 16000)
-        ns.update(M=M(), audio=audio, level=lambda a: a, join=lambda l: sum(l, []))
+        ns.update(M=M(), audio=audio, clear=lambda a: a, join=lambda l: sum(l, []))
         self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), ns["H"]); threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": .02}, daemon=True).start(); self.addCleanup(self.srv.server_close); self.addCleanup(self.srv.shutdown)
 
     def ask(self, path, body=None):
@@ -635,6 +691,17 @@ class Script(unittest.TestCase):
     def test_its_speech_detector_doesnt_work(self):   # onnxruntime, that her ears never use: never tried on the NAS before
         self.broken = ["detector"]; code, a = self.ask("/write", wav(1, 5)); self.assertEqual((code, len(a["segments"])), (200, 1)); self.assertEqual([k["vad_filter"] for _, k in self.calls], [True, False]); self.assertEqual(self.ask("/ping")[1]["vad"], "RuntimeError")
         self.broken = ["all"]; self.assertEqual(self.ask("/write", wav(1, 5)), (500, {"error": "RuntimeError"}))   # its kind only: never a word
+
+    def test_the_rooms_echo(self):
+        try: import numpy as np
+        except ImportError: self.skipTest("no numpy here")
+        ns = {"__name__": "x"}; exec(compile(fm.SCRIBE_PY, "scribe.py", "exec"), ns); g = np.random.default_rng(7); n = 16000 * 8
+        talk = g.standard_normal(n) * np.repeat(g.random(n // 1600) > .5, 1600); tail = g.standard_normal(6400) * np.exp(-np.arange(6400) / 1600) * .04; tail[:480] = 0; tail[0] = 1
+        room = np.convolve(talk, tail)[:n].astype("float32") * .1; out = ns["dry"](room); self.assertEqual((len(out), out.dtype), (n, np.float32))
+        far = lambda a: 1 - np.corrcoef(a[8000:-8000], talk[8000:-8000])[0, 1] ** 2
+        self.assertLess(far(out), .75 * far(room)); self.assertLess(far(ns["dry"]((talk * .1).astype("float32"))), .1)   # less echo than there was; a sound with none stays what it is
+        for x in (np.zeros(48000, "float32"), room[:900]): self.assertIs(ns["dry"](x), x)
+        ns["dry"] = lambda a: 1 / 0; self.assertEqual(len(ns["clear"](room)), n); self.assertEqual(ns["ST"]["dry"], "ZeroDivisionError")
 
     def test_one_loudness(self):
         try: import numpy as np
@@ -767,7 +834,7 @@ class Doors(unittest.TestCase):
         t.join(5); self.assertFalse(t.is_alive()); self.assertIn("docker rm -f farida-ears", fm.RUN)
 
     def test_house_farida_meet(self):
-        self.written(); o = json.loads(agent.farida_cmd("meet")); self.assertEqual((o["meetings"][0]["state"], o["meetings"][0]["mins"], o["kept"]), ("done", 2, 1)); self.assertNotIn(GOOD["title"], json.dumps(o, ensure_ascii=False)); self.assertNotIn(ID, json.dumps(o)); self.assertEqual(agent.farida_cmd("meet nope"), "meet [try | sum | fetch]")
+        self.written(); o = json.loads(agent.farida_cmd("meet")); self.assertEqual((o["meetings"][0]["state"], o["meetings"][0]["mins"], o["kept"]), ("done", 2, 1)); self.assertNotIn(GOOD["title"], json.dumps(o, ensure_ascii=False)); self.assertNotIn(ID, json.dumps(o)); self.assertEqual(agent.farida_cmd("meet nope"), "meet [try | sum | fetch | redo [n]]")
         def worker():   # the loop's part
             while not fm.S["try"].get("on"): time.sleep(.02)
             fm.S["up"] = True; fm._tried()
@@ -816,7 +883,7 @@ class Shell(unittest.TestCase):
         with mock.patch.object(fm, "NEED_MB", 10): said, l = self.sh(fm._fill(fm.RUN))
         self.assertEqual(said, "c" * 64); self.assertEqual(l[0], ["rm", "-f", "farida-ears", "farida-scribe", "farida-scribe-get"]); self.assertEqual(len(l), 2); a = l[1]
         self.assertEqual(a[:4], ["run", "-d", "--name", "farida-scribe"]); self.assertEqual(a[a.index("python:3.11-slim"):], ["python:3.11-slim", "python", "-u", "/ears/scribe.py"]); self.assertEqual(a[a.index("-v") + 1], os.path.join(self.d, "ears") + ":/ears:ro")
-        self.assertEqual({a[i + 1] for i, x in enumerate(a) if x == "-e"}, {"SCRIBE_PORT=8979", "SCRIBE_THREADS=3", "SCRIBE_MODEL=/ears/models/turbo-int8", "CT2_PACKED_GEMM=0", "HF_HUB_OFFLINE=1", "PYTHONDONTWRITEBYTECODE=1"})
+        self.assertEqual({a[i + 1] for i, x in enumerate(a) if x == "-e"}, {"SCRIBE_PORT=8979", "SCRIBE_THREADS=3", "SCRIBE_MODEL=/ears/models/large-v3", "CT2_PACKED_GEMM=0", "HF_HUB_OFFLINE=1", "PYTHONDONTWRITEBYTECODE=1"})
         with mock.patch.object(fm, "NEED_MB", 99_999_999): said, l = self.sh(fm._fill(fm.RUN))
         self.assertRegex(said, r"^nomem \d+$"); self.assertEqual([x[0] for x in l], ["rm"])   # looked at once her ears have gone; nothing started
         with mock.patch.object(fm, "NEED_MB", 10): self.assertEqual(self.sh(fm._fill(fm.RUN), SAYS="docker: no space left on device")[0], "docker: no space left on device")
@@ -826,6 +893,6 @@ class Shell(unittest.TestCase):
         self.assertEqual(self.sh(fm._fill(fm.WHY), THERE="(exit 1, out of memory: false)")[0], "Traceback ImportError: libx (exit 1, out of memory: false)")
 
     def test_fetch(self):
-        job = {"base": "https://x/", "from": fm.FROM, "files": fm.FILES, "to": "/ears/models/turbo-int8"}; cmd = fm._fill(fm.FETCH).replace("__GET__", json.dumps(job)); said, l = self.sh(cmd); a = l[-1]
+        job = {"base": "https://x/", "from": fm.FROM, "files": fm.FILES, "to": "/ears/models/large-v3"}; cmd = fm._fill(fm.FETCH).replace("__GET__", json.dumps(job)); said, l = self.sh(cmd); a = l[-1]
         self.assertEqual(said, "c" * 64); self.assertEqual(json.loads(next(x for x in a if x.startswith("GET="))[4:]), json.loads(json.dumps(job))); self.assertEqual(a[-3:], ["python", "-u", "/ears/scribe_get.py"]); self.assertNotIn("farida-ears", str(l))   # her ears go on meanwhile
         said, l = self.sh(cmd, THERE="true"); self.assertEqual((said, [x[0] for x in l]), ("fetching already", ["inspect"]))

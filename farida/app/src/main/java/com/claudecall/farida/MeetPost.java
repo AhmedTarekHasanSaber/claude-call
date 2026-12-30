@@ -89,11 +89,18 @@ final class MeetPost {
         List<M> l = new ArrayList<>();
         for (File d : MeetBook.all(root)) {
             M m = null; for (M x : all) if (x.id.equals(d.getName())) m = x;
+            if (m != null && m.done && MeetBook.num(MeetBook.read(new File(d, "post")), "done") == 0) m = null;   // (reopened: known from the start again)
             if (m == null) m = new M(d);
             m.look(); if (m.done || (m.at > 0 && !"drop".equals(m.st))) l.add(m);
         }
         l.sort((a, b) -> Long.compare(a.at, b.at));
         all = l; tell();
+    }
+    /** a meeting that is home, all of it: as if none of its pieces had been sent (the house asks for them again). false = nothing to do */
+    static boolean reopen(File d) {
+        File f = new File(d, "post"); Map<String, String> p = MeetBook.read(f);
+        if (MeetBook.num(p, "done") != 1 || MeetBook.num(p, "gone") == 1 || !"end".equals(MeetBook.word(MeetBook.read(new File(d, "meta")), "st")) || MeetBook.list(d).isEmpty()) return false;
+        return MeetBook.put(f, "start", 1, "end", 1, "done", 0);
     }
     /** a network came, or the ten minutes' bell: what waited for a way tries again now */
     void again() { off = 0; fails = 0; }

@@ -54,7 +54,7 @@ for (const [f, head, re, what] of [
   ["Wifi", "static void tryIt", /Meet\.on\(\) \? "a meeting is on"/, "the Wi-Fi's test"], ["Speak", "static boolean say(", /Meet\.on\(\)\) return false;/, "her offline voice"]]) {
   const b = head.split("|").map((h) => fn(src[f], h)).find((x) => x) || ""; ok(re.test(b), what + " waits for the end of a meeting (" + f + ": " + head.split("|")[0] + ")");
 }
-for (const [m, w] of [["meetStart(String by)", "Meet.start("], ["meetStop(String why)", "Meet.stop("], ["meetState()", "Meet.state()"], ["meetDel(String ids)", "Meet.delete("]]) ok(new RegExp("@JavascriptInterface public (String|void) " + m.replace(/[()]/g, "\\$&")).test(src.MainActivity) && fn(src.MainActivity, m).includes(w), "her page has " + m);
+for (const [m, w] of [["meetStart(String by)", "Meet.start("], ["meetStop(String why)", "Meet.stop("], ["meetState()", "Meet.state()"], ["meetDel(String ids)", "Meet.delete("], ["meetAgain(String ids)", "Meet.again("]]) ok(new RegExp("@JavascriptInterface public (String|void) " + m.replace(/[()]/g, "\\$&")).test(src.MainActivity) && fn(src.MainActivity, m).includes(w), "her page has " + m);
 const now = fn(src.Quit, "static void now"); ok(before(now, "createNewFile()", "Meet.quit()") && /Meet\.closing\(/.test(now) && /MeetService\.class/.test(fn(src.Quit, "static void end(")), "his kill switch ends a meeting as a meeting");
 ok(/d\.put\("meet", Meet\.word\(\)\)/.test(src.Diag) && /Meet\.bell\(c\)/.test(src.KeepReceiver), "her report says where it is, and the ten minutes' bell sends what still waits");
 

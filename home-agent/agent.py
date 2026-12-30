@@ -1069,6 +1069,7 @@ def serve_clips(outside=False):
                     return self._farida(p)
                 if p.startswith("/arrive/"): st, b, ct = _tv_arrive_get(p); return self._send(st, b, ct)   # Dec 27: his arrival's map for the TV
                 if p.startswith("/boardtv/"): st, b, ct = farida_board_tv.serve(p); return self._send(st, b, ct)   # Dec 27: a new star on the TV (its key, 5 min)
+                self._kid_seen(p)
                 if p == "/pal/me.json": return self._send(*_pal(p, self.client_address[0], self.headers.get("X-Board-Key", "")))   # Dec 29: Farida on a young one's own phone (farida_pal.py)
                 if p == "/board/ui.html":   # Dec 30 (he asked): Heba's app's screen from the house, with no new APK
                     st, b, ct = _board_ui(self.client_address[0], self.headers.get("X-Board-Key", "")); return self._send(st, b, ct)
@@ -1106,6 +1107,9 @@ def serve_clips(outside=False):
             except Exception as e: code, body, ctype = 500, {"error": str(e)[:200]}, None
             if isinstance(body, dict): body["via"] = self._via()
             self._send(code, body, *( [ctype] if ctype else []))
+        def _kid_seen(self, p):
+            a = self.headers.get("X-Board-App", "")
+            if a or p.startswith("/pal/"): kid_app_seen(a, self.headers.get("X-Board-V", ""))
         def _farida(self, p, name=""):
             ip = self.client_address[0]
             qs = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
@@ -1404,6 +1408,7 @@ def serve_clips(outside=False):
             except Exception:
                 return
         def do_POST(self):
+            if not outside: self._kid_seen(self.path)
             if not outside and self.path.split("?")[0] == "/tv2/view":   # the remote's keys: switch the dashboard layout
                 try:
                     n = int(self.headers.get("Content-Length") or 0)
@@ -11114,6 +11119,47 @@ DIST_APPS = {"version.json": "claude-call.apk", "board-version.json": "board.apk
              "koky-version.json": "koky.apk", "farida-car-version.json": "farida-car.apk",
              "farida-ui.json": "farida-ui.zip"}   # (the tablet has /farida/app.apk, the TV its own push; farida-ui = her screen without an APK, Dec 30)
 
+# Dec 30: the girls' small apps up to 165 (Koky's) / 164 (Layan's) stop at 40 MB in silence, and their next app is ~75 MB: such a phone is given the small
+# app that can take it (the bridge) first, and the big one once it says it has that. A phone that never said its build (not linked yet) is offered the two in
+# turn, an hour each: whichever it has, it takes the right one within two hours (the other is «not newer» for it, or too big and dropped).
+KID_BRIDGE = {"koky": (166, "58aac948"), "layan": (165, "0feee375")}
+_kid_v = {"v": None}
+def _kid_vs():
+    if _kid_v["v"] is None:
+        try: _kid_v["v"] = {k: int(v) for k, v in json.load(open(os.path.join(DIST_DIR, "kid-apps.json"))).items()}
+        except (OSError, ValueError, TypeError, AttributeError): _kid_v["v"] = {}
+    return _kid_v["v"]
+def kid_app_seen(app, v):
+    """a girl's app said which build it is (X-Board-App, X-Board-V; Koky's small one sends no name, on /pal/ only): written on a change alone"""
+    who, d = app or "koky", _kid_vs()
+    if who not in KID_BRIDGE or not str(v).isdigit() or not 0 < int(v) < 10000 or d.get(who) == int(v): return
+    d[who] = int(v); diag(f"kid app: {who} has build {v}")
+    try:
+        os.makedirs(DIST_DIR, exist_ok=True)
+        with open(os.path.join(DIST_DIR, "kid-apps.json.tmp"), "w") as f: json.dump(d, f)
+        os.replace(os.path.join(DIST_DIR, "kid-apps.json.tmp"), os.path.join(DIST_DIR, "kid-apps.json"))
+    except OSError: pass
+def _bridge_sync():
+    """the bridges themselves, once, from the commit that made them (sha256 checked)"""
+    for who, (n, at) in KID_BRIDGE.items():
+        a, j = (os.path.join(DIST_DIR, f"bridge-{who}{x}") for x in (".apk", "-version.json"))
+        if os.path.exists(a) and os.path.exists(j): continue
+        try:
+            want = json.loads(urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/{at}/dist/{who}-version.json", timeout=20).read())
+            data = _gh_whole(f"https://raw.githubusercontent.com/{REPO}/{at}/dist/{who}.apk")
+            if hashlib.sha256(data).hexdigest() != want.get("sha256"): raise ValueError("sha256 mismatch")
+            for f, b in ((a, data), (j, json.dumps(want, ensure_ascii=False).encode())):
+                with open(f + ".tmp", "wb") as fh: fh.write(b)
+                os.replace(f + ".tmp", f)
+            diag(f"dist: the bridge for {who} ({n}) is here")
+        except Exception as e: diag(f"dist bridge {who}: {str(e)[:120]}")
+def _bridge_file(name):
+    who = next((w for w in KID_BRIDGE if name in (w + ".apk", w + "-version.json")), "")
+    v = _kid_vs().get(who, 0) if who else 0
+    if not who or v >= KID_BRIDGE[who][0] or not v and int(time.time()) // 3600 % 2: return None
+    a, j = (os.path.join(DIST_DIR, f"bridge-{who}{x}") for x in (".apk", "-version.json"))
+    return (a if name.endswith(".apk") else j) if os.path.exists(a) and os.path.exists(j) else None
+
 def _dist_held(vj):
     try: return json.load(open(os.path.join(DIST_DIR, vj)))
     except (OSError, ValueError): return {}
@@ -11146,14 +11192,14 @@ def dist_sync_once():
 def dist_loop():
     time.sleep(120)
     while True:
-        try: dist_sync_once()
+        try: _bridge_sync(); dist_sync_once()
         except Exception as e: diag(f"dist loop: {e}")
         time.sleep(1800)
 
 def dist_file(name):
     """(path, content type) of a file the LAN door may give at /dist/<name>, or None."""
     if name in DIST_APPS or name in DIST_APPS.values():
-        fp = os.path.join(DIST_DIR, name)
+        fp = _bridge_file(name) or os.path.join(DIST_DIR, name)
         if os.path.exists(fp): return fp, ("application/json; charset=utf-8" if name.endswith(".json") else "application/zip" if name.endswith(".zip") else "application/vnd.android.package-archive")
     return None
 
@@ -12724,7 +12770,7 @@ def farida_cmd(what):
     if what == "faces": return farida_faces_lab.report(_farida_people())   # Dec 26: numbers only
     if what == "birthdays": return farida_bday.counts()   # Dec 26: counts only
     if what == "board": return farida_board.counts() + "\n" + farida_say.counts()   # Dec 24: the stars board, counts only
-    if what == "dnd": return farida_dnd.counts()   # Dec 30: his calls held while she is in a meeting (counts only)
+    if what == "dnd": return json.dumps(farida_dnd.counts(), ensure_ascii=False)   # Dec 30: his calls held while she is in a meeting (counts only)
     if what == "meet" or what.startswith("meet "): return farida_meet.cmd(what[4:])   # Dec 23: the meetings, counts only (never a title or a word); try = does the scribe start, and how fast
     if what == "reload":   # her page again (no adb needed: her own channel, on the Wi-Fi or over Tailscale on mobile data)
         seq = farida_ctl("reload")
