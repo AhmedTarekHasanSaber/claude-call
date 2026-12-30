@@ -72,6 +72,7 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
   turn needs a face compared while he spoke (sisters). A change to it keeps the «build 104» tests of `farida/tests/engine_test.js` and `farida/tests/voices_test.js` green.
 - Fable is the advisor (he said Dec 23 «use fable as advisor»): before a hard or risky change ships, a read-only agent on Fable reads it and says what is
   wrong or missing; check its points in the code, then do them.
+- EVERY conversation starts with /advisor fable (he said Dec 30 «Start any conversation by /advisor fable»): every new session (Farida threads, ones made with create_session) runs it first. A session that cannot run the slash command itself starts with Fable as its advisor all the same (the rule above), and a session created from here gets «/advisor fable» as the first line of its prompt.
 - Look: what he sends as a reference (the Etisalat video) is for the menu moves and page transitions; the colours
   stay ours unless he says so. White + big red was «مش لايق»: easy on the eye first.
 - فريدة (the tablet, Dec 19, AGREEMENTS «فريدة on the tablet», build 8): her screen is ALWAYS at full brightness, even
