@@ -4034,6 +4034,10 @@ He said (through the main chat): «اعمل لي ستريك جديدة منفص�
   live.js copied in at build time; the mic to its own page only, after Android's RECORD_AUDIO; GET `/pal/me.json`, POST `/pal/talk`,
   `/pal/note` with her key; no update installs while she talks. Once linked her face fills the screen; her stars are a chip at the
   top right (the tablet's buttons are at the left), a tap opens them, ✕ or back closes. Test: `layan-phone/tests/page_ui.js`.
+- HER APP BECOMES THE TABLET'S FARIDA (he asked Dec 30: «المايك يكون شغال على طول … الشاشة تكون بالعرض … نفس الإمكانيات اللي موجودة على
+  التابلت … متشال منها بس … الطقس والأخبار والكاميرا … زرار واحد بس اللي هو لوحة النجوم تتفرج عليه»; NO CAMERA, he said «من غير كاميرا تمام»):
+  built by the tablet thread as `farida/ -Playan` (com.claudecall.layan, targetSdk 34, the release number), her own parts from `layan-phone/kid/`
+  (same prefs: her link, place and Tailscale survive). layan-phone 163 stays on her phone until the new one is tried whole.
 - His rule 11 (Dec 30): its number is the ONE number of all the apps (`tools/next_version.py`, versionCode = versionName); it shows
   «الإصدار N» + «✓ آخر نسخة» only at the RELEASE number (the highest of all dist/*version.json; `Updater.newest()`: the house at home, GitHub away), else «فيه أحدث: M»; every release rebuilds it at N.
 ## Breakthroughs (things that took long to find; don't search again)
