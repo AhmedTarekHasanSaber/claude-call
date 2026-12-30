@@ -94,6 +94,8 @@ applications فريدة كل شوية يبعت إن هو عايز يinstall new 
   app not from the store; the app can't skip it, and we never try to). So: whatever can be done in the web UI is done there (it
   reaches him silently); native changes are gathered into ONE APK every few days, not one per change; an urgent one only when
   he says «مستعجل» or after telling him. A new APK adds broad native abilities at once, so the next asks need no APK.
+  Dec 30 (he said «نزّلها دلوقتي، ومتسألنيش تاني» when asked about an APK for a feature HE asked for): a native change for something he asked
+  for ships without asking him again (still gathered with what is waiting); only our own ideas are asked first (rule 7).
 
 Prefer web UI changes (`web/` + `./release-ui.sh`): they reach the phone by themselves.
 Only build an APK when the change needs native code.

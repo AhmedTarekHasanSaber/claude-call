@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 public class ListenService extends Service {
     public static final String CH_SERVICE = "service2";   // new id: an old channel keeps its old lock-screen setting
     public static final String CH_CALL = "calls_v1";
-    public static final String CH_QUIET = "calls_quiet_v1";   // the call screen opens by itself: no pop-up bar
+    public static final String CH_QUIET = "calls_quiet_v1"; static final String CH_NEWS = "news";   // the call screen opens by itself: no pop-up bar
     public static final String CH_WAIT = "calls_waiting_v1";  // you're on another call: a silent pop-up, we beep ourselves
     private static android.media.Ringtone tone;
     /** When the last ring started: a call screen that closes later must not stop a newer ring. */
@@ -383,9 +383,40 @@ public class ListenService extends Service {
     }
     private long lastFind;
 
+    /** Dec 30 (he said «ضيفلي زرار share لما ادوس عليه يفتحلي اللينك بتاع مصدر الخبر علي الموبايل عشان اقراه», on the tablet's
+     *  morning news): the link opens by itself when the phone is unlocked and may pop up; else a quiet notification, a tap opens it.
+     *  https only; never a ring, a call screen, a missed call or an answer back. */
+    static void openLink(Context c, Question q) {
+        try {
+            String u = q.raw.optString("open", "");
+            if (!u.startsWith("https://") || u.length() > 2000) return;
+            android.net.Uri uri = android.net.Uri.parse(u);
+            if (uri.getHost() == null || uri.getHost().isEmpty()) return;
+            Intent v = new Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            long at = q.raw.optLong("at", 0);
+            boolean fresh = at <= 0 || System.currentTimeMillis() / 1000 - at < 600;
+            android.app.KeyguardManager km = c.getSystemService(android.app.KeyguardManager.class);
+            boolean locked = km != null && km.isKeyguardLocked();
+            if (fresh && !locked && canPopUp(c)) { try { c.startActivity(v); return; } catch (Exception ignored) { } }
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            if (nm.getNotificationChannel(CH_NEWS) == null) {
+                NotificationChannel ch = new NotificationChannel(CH_NEWS, Prefs.t("أخبار فريدة", "Farida's news"), NotificationManager.IMPORTANCE_DEFAULT);
+                ch.setSound(null, null); ch.enableVibration(false); nm.createNotificationChannel(ch);
+            }
+            String t = q.raw.optString("title", "");
+            PendingIntent pi = PendingIntent.getActivity(c, q.id.hashCode(), v, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            Notification n = new Notification.Builder(c, CH_NEWS).setSmallIcon(android.R.drawable.ic_menu_view)
+                    .setContentTitle(t.isEmpty() ? Prefs.t("خبر من فريدة", "News from Farida") : t)
+                    .setContentText(Prefs.t("دوس عشان تقراه", "Tap to read it") + " · " + uri.getHost())
+                    .setContentIntent(pi).setAutoCancel(true).build();
+            nm.notify(("news" + q.id).hashCode(), n);
+        } catch (Exception ignored) { }
+    }
+
     private void onQuestion(Question q) {
         if (q.cancel) { decidedElsewhere(q.id); return; }
         if (q.raw.optBoolean("update")) { Updater.checkAsync(this, false, true); return; }   // a new APK was just published
+        if (q.raw.has("open")) { openLink(this, q); return; }   // Dec 30: a news link from her morning brief: never a ring
         for (Question x : queue) if (x.id.equals(q.id)) return;
         if (!CallRules.allow(this, q)) {   // blocked: tell the caller right away so it falls back (e.g. the laptop prompt)
             new Thread(() -> { try { Net.sendAnswer(this, q.id, "__blocked__", "", "blocked"); } catch (Exception ignored) { } }).start();
