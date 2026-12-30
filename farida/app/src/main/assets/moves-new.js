@@ -138,4 +138,86 @@
         k.oval(0, 42, 23, 16); k.fill(k.rgb(KB)); k.oval(0, 34, 7, 4.6); k.fill(k.rgb("70,40,34")); k.curve(-11, 45, 0, 45 + 8 + 3 * hop, 11, 45); k.line(k.rgb(KA2), 2.8); cheeks(42, 28, 6.5, .6);
       }));
     } });
+
+  // ---- the night of Dec 30 (GROWTH.md: three new ones every night)
+  // rooster: dawn; the sun comes up behind the fence, a rooster on it puffs his chest, throws his head back and crows twice; she wakes from sleepy to wide awake, a little red comb on her own head
+  const ROO = "255,238,206", ROO2 = "214,170,110", RCOMB = "236,64,70", RBEAK = "255,190,60";
+  M.add("rooster", "ديك", { dur: 5800,
+    start(o, k) { k.mood("sleepy", 1900); o.on(2350, () => { k.mood("surprised", 650); k.look(-.7, .2, 400); }); o.on(3200, () => k.mood("joy", 900)); o.on(4300, () => { k.mood("giggle", 1000); k.bounce(); }); },
+    draw(o, t, ms, k) {
+      const u = k.u, W0 = k.W, H = k.H, q = pop(t, .02, .12), sky = span(t, 0, .1, .9, .985), sun = k.ease(k.seg(t, .04, .42)), c1 = k.bump(k.seg(t, .38, .6)), c2 = k.bump(k.seg(t, .66, .8)), crow = Math.max(c1, c2 * .8);
+      stay(t, .58, { x: .12, y: -.08 }); const X = W0 * .25, Y = H * .8;
+      if (sky > 0) { ctx.save(); ctx.globalAlpha *= sky;
+        const sx = W0 * .82, sy = H * (.98 - .36 * sun); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + ms / 2400; ctx.beginPath(); ctx.moveTo(sx + cos(a) * u * 17, sy + sin(a) * u * 17); ctx.lineTo(sx + cos(a) * u * (23 + 3 * sin(ms / 200 + i)), sy + sin(a) * u * (23 + 3 * sin(ms / 200 + i))); k.line(k.rgb(C.gold, .75 * sun), u * 1.6); }
+        k.oval(sx, sy, u * 14); k.fill(k.ball(sx, sy, u * 14, "255,206,84"));
+        for (let i = 0; i < 6; i++) { const x = W0 * (.04 + i * .09); k.box(x, H * .83, u * 3.4, H * .17, u); k.fill(k.rgb("176,118,78")); } k.box(W0 * .02, H * .86, W0 * .5, u * 3, u); k.fill(k.rgb("150,96,60")); k.box(W0 * .02, H * .93, W0 * .5, u * 3, u); k.fill(k.rgb("150,96,60"));
+        ctx.restore(); }
+      k.at(X, Y - u * 14, 0, [u * .5 * q, u * .5 * q * (1 + .05 * crow)], () => {
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 8, 22); ctx.lineTo(s * 10, 46); ctx.lineTo(s * 16, 50); k.line(k.rgb(RBEAK), 4); }
+        for (const [a, c] of [[-1.1, "70,170,120"], [-.75, "120,90,210"], [-.4, "70,150,200"], [-.05, "250,140,60"]]) k.at(-30, -4, a + .08 * sin(ms / 260 + a * 3) - .15 * crow, 1, () => { k.oval(-22, 0, 26, 7); k.fill(k.rgb(c)); });
+        k.oval(0, 4, 34, 27); k.fill(k.ball(-8, -6, 40, ROO)); k.oval(-6, 6, 20, 13, -.3); k.fill(k.rgb(ROO2)); for (let i = 0; i < 3; i++) { k.arc(-12 + i * 7, 8, 5, .3, PI - .3); k.line(k.rgb(k.shade(ROO2, .25)), 1.6); }
+        k.at(22, -22, -.8 * crow, 1, () => {
+          k.oval(0, -6, 12, 18); k.fill(k.ball(-3, -10, 16, ROO)); for (const [x, y, r] of [[-6, -24, 5], [0, -27, 6], [6, -24, 5]]) { k.oval(x, y, r); k.fill(k.rgb(RCOMB)); }
+          k.oval(4, -12, 2.6); k.fill(k.rgb(C.ink)); k.oval(4.8, -12.8, .9); k.fill("#fff");
+          k.poly([[9, -10], [22, -8 - 3 * crow], [10, -5]]); k.fill(k.rgb(RBEAK)); if (crow > .1) { k.poly([[9, -4], [20, -1 + 4 * crow], [9, -3 + 3 * crow]]); k.fill(k.rgb(k.shade(RBEAK, .15))); }
+          k.drop(9, 0, 5, k.rgb(RCOMB), PI);
+        }); });
+      if (crow > .05) { const hx = X + u * 22, hy = Y - u * 32; for (let i = 0; i < 3; i++) { k.arc(hx, hy, u * (8 + i * 6) * (.6 + .4 * crow), -.6, .6); k.line(k.rgb(C.gold, crow * (1 - i * .25)), u * 1.4); } k.say(c1 >= c2 ? "كوكوكووو!" : "كوكو!", hx - u * 6, hy - u * 26, u * 7 * (.7 + .3 * crow), C.orange, crow); }
+      me(() => k.at(0, 0, 0, q, () => { const c = k.back(k.seg(t, .42, .52)) * (1 - k.inOut(k.seg(t, .9, .96))); if (c > 0) k.at(0, -42, .1 * sin(ms / 300), c, () => { for (const [x, y, r] of [[-9, -2, 7], [0, -6, 8.5], [9, -2, 7]]) { k.oval(x, y, r); k.fill(k.ball(x - 2, y - 2, r, RCOMB)); } }); }));
+    } });
+
+  // cow: she walks in on the grass, her bell ringing; chews, chews, a long «مووو»; a butterfly sits on her nose … a big sneeze, it flies off, and Farida laughs, two little horns on her head
+  const COW = "250,250,246", COWB = "44,44,54", COWM = "255,182,180";
+  M.add("cow", "بقرة", { dur: 6200,
+    start(o, k) { k.mood("curious", 1400); k.look(.6, .3, 600); o.on(2700, () => k.mood("surprised", 900)); o.on(3700, () => k.mood("happy", 900)); o.on(4750, () => { k.mood("giggle", 1200); k.bounce(); }); },
+    draw(o, t, ms, k) {
+      const u = k.u, W0 = k.W, H = k.H, q = pop(t, .02, .1), land = span(t, 0, .08, .92, .985), walk = k.ease(k.seg(t, .03, .24)), stepping = walk < 1 ? 1 : 0, chew = span(t, .24, .27, .4, .43), moo = k.bump(k.seg(t, .43, .6)), fly = k.seg(t, .6, .76), sneeze = k.bump(k.seg(t, .76, .8)), gone = k.ease(k.seg(t, .8, .95));
+      stay(t, .55, { x: -.14, y: -.1 }); const X = W0 * (1.2 - .5 * walk), Y = H * .74;
+      if (land > 0) { ctx.save(); ctx.globalAlpha *= land; ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, H * .9); ctx.quadraticCurveTo(W0 * .3, H * .84, W0 * .6, H * .89); ctx.quadraticCurveTo(W0 * .85, H * .93, W0, H * .87); ctx.lineTo(W0, H); ctx.closePath(); k.fill(k.down(H * .84, H, "130,210,110", "70,160,90"));
+        for (let i = 0; i < 9; i++) { const x = W0 * (.06 + i * .11), y = H * (.93 + .02 * sin(i * 2)); for (const d of [-1, 0, 1]) { k.curve(x, y, x + d * u * 2 + sin(ms / 400 + i) * u, y - u * 4, x + d * u * 3, y - u * 6); k.line(k.rgb("60,150,80"), u * .9); } } ctx.restore(); }
+      const lg = stepping * sin(ms / 110) * .35;
+      k.at(X, Y, 0, [u * .55 * q, u * .55 * q], () => {
+        for (const [x, ph] of [[-30, 0], [-18, PI], [22, PI], [34, 0]]) k.at(x, 14, sin(ms / 110 + ph) * .35 * stepping, 1, () => { k.box(-4, 0, 8, 30, 3); k.fill(k.rgb(COW)); k.box(-4.5, 26, 9, 6, 2); k.fill(k.rgb(COWB)); });
+        k.curve(44, -6, 58 + 4 * sin(ms / 300), 6, 54, 26); k.line(k.rgb(COW), 3); k.oval(54 + 1.5 * sin(ms / 300), 28, 3, 5); k.fill(k.rgb(COWB));
+        k.box(-44, -22, 92, 42, 20); k.fill(k.ball(-6, -12, 70, COW)); ctx.save(); k.box(-44, -22, 92, 42, 20); ctx.clip(); for (const [x, y, rx, ry] of [[-18, -12, 13, 9], [20, 6, 15, 10], [38, -16, 8, 7], [-34, 12, 9, 7]]) { k.oval(x, y, rx, ry, .4); k.fill(k.rgb(COWB)); } ctx.restore();
+        k.oval(4, 20, 9, 5); k.fill(k.rgb(COWM));
+        const hj = -.25 * sneeze, chw = chew * 2 * sin(ms / 90);
+        k.at(-46, -16, hj + .08 * moo, 1, () => {
+          for (const s of [-1, 1]) { k.at(s * 15, -16, s * .6, 1, () => { k.oval(0, 0, 8, 4); k.fill(k.rgb(COW)); }); k.curve(s * 8, -20, s * 13, -30, s * 9, -34); k.line(k.rgb("240,220,180"), 3.4); }
+          k.oval(0, -4, 17, 19); k.fill(k.ball(-4, -8, 22, COW)); k.oval(6, -12, 6, 5); k.fill(k.rgb(COWB));
+          for (const s of [-1, 1]) { k.oval(s * 7, -8, 2.8, 3.3); k.fill(k.rgb(C.ink)); k.oval(s * 7 + .9, -9, 1); k.fill("#fff"); }
+          k.oval(0, 10 + chw * .4, 14, 9 + 3 * moo); k.fill(k.rgb(COWM)); for (const s of [-1, 1]) { k.oval(s * 5, 8, 2, 2.6); k.fill(k.rgb("200,110,110")); }
+          if (moo > .1) { k.oval(0, 15, 5, 3.5 * moo); k.fill(k.rgb("120,50,60")); }
+          k.curve(-3, 19, 0, 27 + 3 * sin(ms / 160), 3, 19); k.line(k.rgb("200,170,90"), 1.6); k.oval(0, 30 + 2 * sin(ms / 160), 4.4); k.fill(k.ball(-1, 29, 5, C.gold));
+        });
+        if (moo > .05) { for (let i = 0; i < 3; i++) { k.arc(-60, -6, (8 + i * 7) * (.6 + .4 * moo), PI - .6, PI + .6); k.line(k.rgb(C.white, moo * (1 - i * .25)), 1.8); } k.say("مووووو", -62, -44, 11 * (.8 + .2 * moo), C.white, moo); }
+        if (sneeze > .05) for (let i = 0; i < 5; i++) { k.oval(-70 - i * 6 * sneeze, -2 + (i - 2) * 4, 3 * sneeze); k.fill(k.rgb(C.white, .7 * sneeze)); }
+      });
+      if (fly > 0 && gone < 1) { const nx = X - u * .55 * 46, ny = Y - u * .55 * 6, a = k.ease(fly), bx = k.lerp(W0 * .15, nx, a) + (gone > 0 ? -gone * W0 * .3 : 0), by = k.lerp(H * .3, ny, a) - gone * H * .55 + (1 - a) * sin(ms / 160) * u * 6, fl = Math.abs(sin(ms / (fly < 1 || gone > 0 ? 50 : 260)));
+        k.at(bx, by, 0, u * .3, () => { for (const s of [-1, 1]) { k.at(0, 0, 0, [s * (.3 + .7 * fl), 1], () => { k.oval(9, -6, 10, 8, -.4); k.fill(k.rgb("255,150,200")); k.oval(7, 6, 6, 5, .4); k.fill(k.rgb("170,130,255")); }); } k.oval(0, 0, 2, 9); k.fill(k.rgb(C.ink)); }); }
+      me(() => k.at(0, 0, 0, q, () => { const h = k.back(k.seg(t, .3, .4)) * (1 - k.inOut(k.seg(t, .9, .96))); if (h > 0) for (const s of [-1, 1]) k.at(s * 24, -36, s * .3, h, () => { k.curve(0, 6, s * 3, -4, s * -2, -12); k.line(k.rgb("240,220,180"), 5); }); }));
+    } });
+
+  // horse: hooves from far away; a horse gallops in, mane and tail flying, dust behind; he rears up and neighs, she bounces with him; then off he gallops the other way
+  const HOR = "178,112,66", HOR2 = "110,62,38", HMANE = "66,40,30";
+  M.add("horse", "حصان", { dur: 5800,
+    start(o, k) { k.mood("curious", 1200); k.look(-.8, .3, 500); o.on(1300, () => k.look(0, .3, 500)); o.on(2500, () => { k.mood("surprised", 700); k.bounce(); }); o.on(3300, () => k.mood("joy", 1000)); o.on(4300, () => k.look(.9, .3, 600)); o.on(5000, () => k.mood("happy", 700)); },
+    draw(o, t, ms, k) {
+      const u = k.u, W0 = k.W, H = k.H, q = pop(t, .02, .1), land = span(t, 0, .08, .92, .985), inn = k.ease(k.seg(t, .04, .36)), out = k.inOut(k.seg(t, .74, .94)), run = (inn < 1 ? 1 : 0) + (out > 0 ? 1 : 0), rear = k.bump(k.seg(t, .42, .66)), neigh = k.bump(k.seg(t, .47, .6));
+      stay(t, .52, { y: -.15 }); const X = k.lerp(-W0 * .2, W0 * .5, inn) + out * W0 * .75, Y = H * .84, dir = 1, bob = run ? Math.abs(sin(ms / 90)) * u * 3 : 0;
+      if (land > 0) { ctx.save(); ctx.globalAlpha *= land; ctx.beginPath(); ctx.moveTo(0, H * .93); ctx.lineTo(W0, H * .93); k.line(k.rgb("196,150,96"), u * 2.4); for (let i = 0; i < 7; i++) { const x = ((i * W0 / 6) - (ms / 6) % (W0 / 6) + W0) % W0; k.oval(x, H * .955, u * 3, u * .8); k.fill(k.rgb("196,150,96", .5)); } ctx.restore(); }
+      if (run) for (let i = 0; i < 5; i++) { const a = ((ms / 300 + i / 5) % 1); k.oval(X - u * (26 + a * 30), Y + u * 4 - a * u * 6, u * (2 + a * 5)); k.fill(k.rgb("240,222,190", .55 * (1 - a))); }
+      k.at(X, Y - bob, -dir * .55 * rear, [u * .5 * q, u * .5 * q], () => {
+        k.at(-42, -40, 0, 1, () => {
+          const legs = [[50, 0], [62, PI * .6], [8, PI], [20, PI * 1.6]];
+          for (const [x, ph] of legs) { const a = run ? sin(ms / 90 + ph) * .55 : (x > 40 ? -1.1 * rear + .2 * rear * sin(ms / 70 + ph) : 0), b = run ? Math.max(0, sin(ms / 90 + ph + 1)) * .9 : (x > 40 ? 1.2 * rear : 0);
+            k.at(x, 30, a, 1, () => { k.box(-4, 0, 8, 20, 4); k.fill(k.rgb(HOR)); k.at(0, 18, b, 1, () => { k.box(-3.4, 0, 6.8, 18, 3); k.fill(k.rgb(HOR)); k.box(-4, 16, 8, 5, 2); k.fill(k.rgb(HMANE)); }); }); }
+          ctx.beginPath(); ctx.moveTo(2, 14); for (let i = 1; i <= 4; i++) ctx.quadraticCurveTo(-8 - i * 6, 14 + i * 7 + 5 * sin(ms / 120 + i), -6 - i * 7, 18 + i * 9 + 4 * sin(ms / 130 + i)); k.line(k.rgb(HMANE), 7);
+          k.oval(36, 24, 38, 18); k.fill(k.ball(28, 16, 44, HOR));
+          k.poly([[56, 16], [72, -14], [86, -10], [74, 26]]); k.fill(k.rgb(HOR));
+          k.at(84, -16, .45 - .3 * neigh, 1, () => { k.oval(8, 0, 18, 9.5); k.fill(k.ball(4, -3, 18, HOR)); k.oval(20, 2, 7, 6.5); k.fill(k.rgb(k.light(HOR, .2))); k.oval(22, 0, 1.4); k.fill(k.rgb(HOR2)); k.oval(2, -4, 2.2); k.fill(k.rgb(C.ink)); k.oval(2.6, -4.6, .8); k.fill("#fff"); k.poly([[-6, -7], [-3, -18], [1, -8]]); k.fill(k.rgb(HOR2)); if (neigh > .1) { k.oval(18, 7, 6, 2.6 * neigh); k.fill(k.rgb("110,40,40")); } });
+          for (let i = 0; i < 6; i++) { const x = 60 + i * 4, y = -8 + i * 4.6 - 18; k.curve(x, y + 10, x - 9 - 4 * sin(ms / 100 + i) - 6 * run, y + 12, x - 14 - 6 * run, y + 20 + 3 * sin(ms / 110 + i)); k.line(k.rgb(HMANE), 5); }
+        }); });
+      if (neigh > .05) { const hx = X + u * 30, hy = Y - u * 52 - rear * u * 10; for (let i = 0; i < 3; i++) { k.arc(hx, hy, u * (6 + i * 6) * (.6 + .4 * neigh), -.7, .7); k.line(k.rgb(C.gold, neigh * (1 - i * .25)), u * 1.4); } k.say("هيهيهيييه!", hx + u * 20, hy - u * 14, u * 7, C.orange, neigh); }
+    } });
 })(typeof window === "undefined" ? globalThis : window);

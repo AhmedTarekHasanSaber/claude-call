@@ -63,6 +63,9 @@
   owl: 200-5700 crickets .3; 640 owl .9; 1600-2100 leaves .5; 2120-3400 creak .4 .8; 3730 whoosh .7; 4200 wobble .5; 4830 ding .4 1.3; 5350 flutter .6
   giraffe: 380-1850 slideup .5 .7; 1100-1700 leaves .4; 2150-2600 leaves .6; 2310 snap .5; 2800-4200 chew .7; 4320 slidedown .5; 4560 boing .5; 4980 giggle .5
   kangaroo: 640 boing .7; 1310 boing .7 1.1; 1980 boing .7 1.2; 2510 rustle .5; 3040 pop .7; 3300 squeak .5 1.4; 3900 aww .6; 5050 zip .4; 5350 boing .8 1.1; 5790 thud .4
+  rooster: 200-2000 birds .3; 1500 swish .35; 2350 rooster 1; 3000 ding .35 1.3; 3900 rooster .7 1.15; 4400 giggle .5
+  cow: 200-1500 clop .4 .8; 400 ringbell .3; 1000 ringbell .3 1.1; 1550-2600 chew .6; 2700 cow 1; 3800 flutter .5; 4750 sneeze .8 .8; 4900 flutter .6 1.2; 5000 giggle .55
+  horse: 200-2100 gallop .8; 2600 horse 1; 3050 thud .5; 3500 cheer .3; 4300-5400 gallop .7
   dragon: 350 roar .5 1.5; 1250 sniff .6 .8; 1850 poof .6; 2350 aww .4; 3000 sniff .7 .7; 3700-5900 bubbles .7; 3750 blow .5; 4500 pop .3 1.4; 5100 pop .3 1.6; 5250 giggle .5; 5700 pop .3 1.5
   sheep: 120 poof .35; 450 sheep .95; 1107 jingle .25 1.2; 1300-2650 chew .5; 2700 slurp .5 1.7; 3150 swish .35; 3640 pop .6; 3990 sheep .85 1.15; 3990 ding .25 1.6
   // food, bath, weather (moves-food.js)
