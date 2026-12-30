@@ -54,8 +54,8 @@ public class ListenService extends Service {
     static void withPlace(Service s) {
         boolean on = false;
         if (Build.VERSION.SDK_INT >= 34 && s != null && notif != null && Prefs.enabled(s) && Prefs.placeShare(s) && PlaceWatch.ok(s)) {
-            try { s.startForeground(NOTIF_SERVICE, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE | ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION); on = true; }
-            catch (Throwable e) { PlaceWatch.lastErr = "no location service: " + e.getClass().getSimpleName(); }
+            try { s.startForeground(NOTIF_SERVICE, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE | ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION); on = true; if (PlaceWatch.lastErr.startsWith("no location service")) PlaceWatch.lastErr = ""; }
+            catch (Throwable e) { PlaceWatch.lastErr = "no location service: " + e.getClass().getSimpleName() + (s instanceof Service && ListenService.dialPage == null ? " (in the background)" : ""); }
         }
         placeFg = on;
     }
