@@ -9,8 +9,34 @@
   // «عامل زي التابلت بالضبط … ولا اللوحة بتاعة النجوم والإكس … ولا الطقس ولا الساعة»); everything else is the same for both
   var who = ""; try { who = on && NAT.kidWho ? String(NAT.kidWho()) : ""; } catch (e) { /* an older build: Layan's */ }
   var OFF = !on ? [] : who === "koky" ? ["weather", "cameras", "board.js", "clock"] : ["weather", "cameras", "clock"];   // (Layan's: no clock either, he said Dec 30 «مش عايزين الساعة»)
-  var X = W.FaridaKid = { on: on, who: who, off: function (f) { return OFF.indexOf(f) >= 0; }, placed: function () { } };
+  // Dec 30, one Farida for every person (CLAUDE.md rule 5): what this phone has is switched from «أماكني» on his phone and comes in her settings as `f` {board: 0 none | 1 to look | 2 to change,
+  // clock, mic, spk, face, …}. Kept here, so a start with no house has the same; a house that sends none = what the phone had before. A closed mic / camera closes at once, on the spot;
+  // the rest of a change is a page loaded again, when she isn't talking.
+  var FK = "faridaF", f = null, live = [], no = function (k) { return !!f && !f[k]; };
+  try { f = on ? JSON.parse(localStorage.getItem(FK) || "null") : null; if (!f || typeof f !== "object") f = null; } catch (e) { f = null; }
+  if (f) { OFF = ["weather", "cameras"]; if (no("clock")) OFF.push("clock"); if (no("board")) OFF.push("board.js"); }
+  var X = W.FaridaKid = { on: on, who: who, f: f, off: function (x) { return OFF.indexOf(x) >= 0; }, no: function (k) { return on && no(k); }, placed: function () { } };
   if (!on) return;
+  /** a switch of his that closes one of hers: the page's own memory of «closed» / «silent» is set before those parts read it, and taken away when he opens it again (never her own closing of it) */
+  function hold(k, keys) {
+    try {
+      var by = "faridaBy_" + k, mine = localStorage.getItem(by) === "1", t = String(Date.now());
+      if (no(k)) { if (!localStorage.getItem(keys[0])) { keys.forEach(function (x, i) { localStorage.setItem(x, keys.length > 1 && !i ? "1" : t); }); localStorage.setItem(by, "1"); } }
+      else if (mine) { keys.concat(by).forEach(function (x) { localStorage.removeItem(x); }); }
+    } catch (e) { /* no memory here: closed below all the same */ }
+  }
+  hold("mic", ["faridaMicOff", "faridaMicAt"]); hold("spk", ["shushSince"]);
+  var again = 0;
+  /** talk.js: each settings of hers from the house */
+  X.follow = function (n) {
+    if (!n || typeof n !== "object") return false; var s = JSON.stringify(n); if (f && s === JSON.stringify(f)) return false;
+    try { localStorage.setItem(FK, s); } catch (e) { /* asked again at the next start */ }
+    f = X.f = n;
+    live = live.filter(function (t) { if (t.readyState === "ended") return false; if (no(t.kind === "audio" ? "mic" : "face")) { try { t.stop(); } catch (e) { } return false; } return true; });
+    if (!again) again = setInterval(function () { if (!(W.Talk && W.Talk.S && W.Talk.S.state !== "idle")) { clearInterval(again); again = 0; X.reload(); } }, 1500);
+    return true;
+  };
+  X.reload = function () { location.reload(); };
   D.documentElement.className += " kid";
   // her eyes are the phone's FRONT camera, as the tablet's (he said Dec 30: «الديتكشن بتاع العيون … التعرف على الاشخاص … معظم الشخصيات … هو ليان
   // نفسها»); her mic on the phone's loudspeaker keeps its echo
@@ -20,16 +46,17 @@
   if (md && md.getUserMedia) {
     var real = md.getUserMedia.bind(md);
     md.getUserMedia = function (c) {
+      if (c && ((c.audio && no("mic")) || (c.video && no("face")))) return Promise.reject(new DOMException("closed from his phone", "NotAllowedError"));   // (the one door both go through)
       if (c && c.audio) {
         var a = typeof c.audio === "object" ? Object.assign({}, c.audio) : {};
         a.echoCancellation = true; a.autoGainControl = true; a.noiseSuppression = false; a.voiceIsolation = false;
         c = Object.assign({}, c, { audio: a });
       }
-      return real(c);
+      return real(c).then(function (s) { try { s.getTracks().forEach(function (t) { live.push(t); }); if ((c.audio && no("mic")) || (c.video && no("face"))) { s.getTracks().forEach(function (t) { t.stop(); }); throw new DOMException("closed from his phone", "NotAllowedError"); } } catch (e) { if (e && e.name === "NotAllowedError") throw e; } return s; });
     };
   }
   var css = D.createElement("style");
-  css.textContent = "html.kid #faceWx,html.kid #faceCams,html.kid #camKey,html.kid #camSeek{display:none!important}" + (who === "koky" ? "html.kid #faceBoard,html.kid #faceClock{display:none!important}" : "html.kid #faceClock{display:none!important}") +
+  css.textContent = "html.kid #faceWx,html.kid #faceCams,html.kid #camKey,html.kid #camSeek{display:none!important}" + (X.off("board.js") ? "html.kid #faceBoard{display:none!important}" : "") + (X.off("clock") ? "html.kid #faceClock{display:none!important}" : "") + (no("mic") ? "html.kid #micoff,html.kid #ear.shut{display:none!important}" : "") +
     "#kidLink{position:fixed;inset:0;z-index:99990;background:#06080c;color:#eef2f6;display:flex;align-items:center;justify-content:center;direction:rtl;font:600 4.4vh/1.4 Manrope,system-ui,sans-serif}" +
     "#kidLink .bx{width:min(84vw,120vh);text-align:center}#kidLink h1{font-size:6vh;margin:0 0 2vh}#kidLink p{margin:0 0 3vh;color:#aeb8c4;font-size:3.6vh}" +
     "#kidLink input{direction:ltr;width:60%;font:700 7vh/1.2 Manrope,system-ui,sans-serif;text-align:center;letter-spacing:1.4vh;background:#11161e;color:#fff;border:1px solid #2a3442;border-radius:2.4vh;padding:1.6vh}" +

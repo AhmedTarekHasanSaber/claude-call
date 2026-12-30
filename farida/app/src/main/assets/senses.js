@@ -69,6 +69,7 @@
   const under = window.FaridaScreen && (FaridaScreen.away || FaridaScreen.meet);   // (her page loaded again under another app, or in a meeting: not even opened)
   let looking = 0, resting = !!under, opening = false, againT = 0; if (under) sense.cam = "rest";
   async function startCamera() {
+    if (window.FaridaKid && FaridaKid.no && FaridaKid.no("face")) { sense.cam = "closed"; return; }   // Dec 30: his switch for this phone
     clearTimeout(againT); if (resting || opening || sense.cam === "on") return;
     opening = true;
     try {

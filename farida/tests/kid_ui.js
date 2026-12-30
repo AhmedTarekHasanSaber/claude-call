@@ -18,7 +18,7 @@ async function open(b, car, role, hour, who) {
     if (f.startsWith('nas/')) {
       asked.add(f.slice(3)); if (f === 'nas/farida/home.json') return js(HOME(role));
       if (!OPEN.has(f.slice(3))) { asked.add('!' + f.slice(3)); return js({ error: 'not for her', role: 'kid' }, 403); }
-      if (f === 'nas/farida/conf.json') return js({ key: 'AIzaTESTKEY0123456789abcdefghijkl', voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 1, role: car ? 'car' : undefined, talk: { min: 60 } });
+      if (f === 'nas/farida/conf.json') return js({ key: 'AIzaTESTKEY0123456789abcdefghijkl', voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 1, role: car ? 'car' : undefined, talk: { min: 60 }, ...(p.f ? { f: p.f } : {}) });
       if (f === 'nas/farida/out') return js([]); if (f === 'nas/farida/hb') return js({ t: Date.now() / 1000, u: {} });
       if (f === 'nas/farida/mind.json') return js({ people: { p1: { facts: ['بتحب الرسم'] } }, names: { p1: ['سلمى', 'family'] }, kids: {}, bd: {}, house: [], self: [], lessons: [], gone: [], at: 1 }); return js({}, 404);
     }
@@ -71,6 +71,19 @@ async function open(b, car, role, hour, who) {
     ok(s.on && !s.miss.length && !s.ring.length, 'koky: nothing missing: ' + s.miss + ' ' + s.ring); ok(!s.board && s.btn === 'none' && s.how === null, 'koky: no stars board: ' + [s.board, s.btn, JSON.stringify(s.how)]);
     ok(![...asked].some((x) => /board/.test(x)), 'koky: the board is never asked for'); ok(!s.have.length, 'koky: every other part is hers: missing ' + s.have); ok(s.cam > 0 && s.mic > 0, 'koky: her eyes and her mic by themselves: ' + s.cam + ' ' + s.mic); ok(!s.shown.length, 'koky: ' + s.shown);
     if (OUT) await p.screenshot({ path: path.join(OUT, 'kid-koky.png') }); ok(!errs.length, 'koky: no errors: ' + errs.slice(0, 4)); await p.close();
+  }
+  { // Dec 30, his switches (one Farida for everybody): they come with her settings, close the mic and the eyes on the spot, and the page follows without an APK
+    const { p, errs, asked } = await open(b, false, 'paired', 14, 'koky'); await p.waitForTimeout(3500); const F = { board: 1, clock: 1, mic: 1, spk: 1, face: 1, loc: 1 };
+    const look = () => p.evaluate(() => ({ f: FaridaKid.f, board: !!window.FaridaBoard, clock: getComputedStyle(document.getElementById('faceClock')).display !== 'none', muted: Ears.muted, silent: Shush.silent, cam: window.Senses && Senses.cam, gum: window.__gum.length, cams: window.__cam,
+      big: (() => { const e = document.getElementById('micoff'); return !!e && getComputedStyle(e).display !== 'none' && e.classList.contains('on'); })(), miss: FaridaDiag.miss, ring: FaridaDiag.ring }));
+    const turn = async (f) => { p.f = f; const nav = p.waitForEvent('load', { timeout: 15000 }).catch(() => ok(false, 'switches: the page came again')); await p.evaluate(() => Talk.loadConf()); await nav; await p.waitForTimeout(5000); return look(); };
+    let s = await turn(F); ok(s.board && s.clock && !s.muted && !s.silent && s.cams > 0, 'switches: all open, the board and the clock too: ' + JSON.stringify(s));
+    p.f = Object.assign({}, F, { mic: 0, spk: 0, face: 0, board: 0 }); await p.evaluate(() => { FaridaKid.reload = () => { window.__again = 1; }; }); await p.evaluate(() => Talk.loadConf()); await p.waitForTimeout(400);
+    ok(await p.evaluate(async () => { let n = 0; for (const c of [{ audio: true }, { video: true }]) await navigator.mediaDevices.getUserMedia(c).catch(() => n++); return n; }) === 2, 'switches: closed = neither the mic nor the camera opens, on the spot, before any new page'); await p.waitForTimeout(2000); ok(await p.evaluate(() => window.__again === 1), 'and the page comes again when she is free');
+    const nav = p.waitForEvent('load'); await p.evaluate(() => location.reload()); await nav; await p.waitForTimeout(6000); s = await look();
+    ok(!s.board && s.muted && s.silent && s.cam === 'closed' && !s.gum && !s.cams && !s.big, 'switches: closed, from the first moment: ' + JSON.stringify(s)); ok(await p.evaluate(() => { Talk.micMute(false); Shush.off('x'); return Ears.muted && Shush.silent; }), 'and nothing on her phone opens them');
+    if (OUT) await p.screenshot({ path: path.join(OUT, 'kid-closed.png') });
+    s = await turn(F); ok(s.board && !s.muted && !s.silent && s.gum > 0 && s.cams > 0, 'switches: opened again, all is back: ' + JSON.stringify(s)); ok(!s.miss.length && !s.ring.length, 'switches: nothing missing: ' + s.miss + ' ' + s.ring); ok(!errs.length, 'switches: no errors: ' + errs.slice(0, 4)); await p.close();
   }
   await b.close();
   if (fails.length) { console.log(fails.join('\n')); process.exit(1); } else console.log('no errors');

@@ -4101,7 +4101,9 @@ He said (through the main chat): «اعمل لي ستريك جديدة منفص�
   `jokesBig` first, never a child's joke; a child beside them, or an age nobody said, never one of these. Test: riddles_test.
   Dec 30 (one Farida for everybody, CLAUDE.md rule 5), the house's half: each row of «أماكني» has its switches `f` (board 0 / 1 look / 2 control, cams, cal, clock, news, meet, mic, spk, face,
   loc = the old «on») and `pid` = who it is of the faces she knows (never the owner). `farida_kidapp.gate` answers by them («off»: which one is closed), cameras' links on the home Wi-Fi alone,
-  meetings not yet (`SOON`: they have no owner). Ops: farida_places {sw: {id,k,v}} · {tie: {id,pid}} · {adopt: id} (the old stars-board phone). A phone linked before keeps what it had. Test: `Switches`.
+  meetings not yet (`SOON`: they have no owner). Ops: farida_places {sw: {id,k,v}} · {tie: {id,pid}} · {adopt: id} (the old stars-board phone). A phone linked before keeps what it had (no `f` in its settings
+  till a switch of its row was touched or its app said who it is). The page's half: `kid.js` keeps `f`, closes the mic / camera on the spot at the one door (getUserMedia), her voice = silent, the board and
+  the clock leave the page, and it loads again when she isn't talking; nothing on the phone opens what he closed. «قريب» = meet, cams, news, cal (no screen on a person's phone yet). Tests: `Switches`, kid_ui.
   her memory only, ears, games, moves, people's faces (read), her own board; never cams / news / net / orders / the tablet's state; the house's words
   (weather, internet) are not hers in /farida/think. Tests: `farida/tests/kid_ui.js`, `test_farida_kid.py` (KidRole).
 - His rule 11 (Dec 30): its number is the ONE number of all the apps (`tools/next_version.py`, versionCode = versionName); it shows

@@ -19,7 +19,7 @@ R = {}   # each phone's own state, by its row (never one phone's build or ears' 
 NEED = {"/farida/hear": "mic", "/farida/name": "mic", "/farida/name/model.json": "mic", "/farida/again": "mic", "/farida/people": "face", "/farida/board.json": "board",
         "/farida/news": "news", "/farida/news.json": "news", "/farida/cams.json": "cams", "/farida/stills.json": "cams", "/farida/still": "cams"}
 LAN = ("/farida/cams.json",)
-SOON = ("meet",)   # shown to him as not ready: a meeting has no owner yet, a phone with it would read all of his
+SOON = ("meet", "cams", "news", "cal")   # shown to him as «قريب»: a meeting has no owner yet (a phone with it would read all of his), the others have no screen on a person's phone yet
 
 
 def of(row): return R.setdefault(row, {})

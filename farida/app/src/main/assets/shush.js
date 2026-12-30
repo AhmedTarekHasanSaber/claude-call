@@ -42,7 +42,7 @@
   };
   /** talking is allowed again (a touch). She smiles, the orange goes; she says nothing by herself. */
   S.off = function (why) {
-    if (!S.silent) return false;
+    if (!S.silent) return false; if (window.FaridaKid && FaridaKid.no && FaridaKid.no("spk")) return false;   // (Dec 30: her voice is closed from his phone; she writes)
     S.silent = false; S.lastOff = Date.now(); S.offs++; S.mins += Math.max(0, S.lastOff - (S.since || S.lastOff)) / 60000;
     store(0);
     try { window.Face && Face.silent(false); } catch (e) {}

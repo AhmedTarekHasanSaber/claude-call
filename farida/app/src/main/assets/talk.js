@@ -288,6 +288,7 @@
     try {
       const c = await nasGet("farida/conf.json", 15000);
       try { if (window.FaridaCarPlaces) FaridaCarPlaces(c); } catch (e) {}   // build 136, his car: his places go to the box and nowhere else
+      try { if (window.FaridaKid && FaridaKid.on && FaridaKid.follow) FaridaKid.follow(c.f); } catch (e) {}   // Dec 30: his switches for this phone
       const had = S.conf && S.conf.key, oldKey = S.conf ? S.conf.key : null;
       S.conf = { key: String(c.key || ""), voice: String(c.voice || S.voice), lang: c.lang === "en" ? "en" : "ar", call: String(c.call || ""), v: +c.v || 0, enroll: +c.enroll || 0,
         models: c.models && typeof c.models === "object" ? c.models : null, hear: c.hear && typeof c.hear === "object" ? { v: +c.hear.v || 0 } : null, talk: c.talk && typeof c.talk === "object" ? c.talk : null };
@@ -2986,7 +2987,7 @@
   const micShut = () => !!(window.Ears && Ears.muted);
   function micFor() { let t = 0; try { t = +localStorage.getItem(MUTE_AT) || 0; } catch (e) {} return micShut() && t ? Math.max(0, Date.now() - t) : 0; }
   function micMute(off, quiet, by) {
-    if (!window.Ears) return false;
+    if (!window.Ears) return false; if (!off && window.FaridaKid && FaridaKid.no && FaridaKid.no("mic")) return false;   // (closed from his phone: opened there)
     Ears.muted = !!off; S.mutN = (S.mutN || 0) + (quiet ? 0 : 1); if (!quiet) S.mutTold = false;
     try {
       if (!off) { localStorage.removeItem(MUTE_KEY); localStorage.removeItem(MUTE_AT); }

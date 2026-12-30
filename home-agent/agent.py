@@ -1121,7 +1121,7 @@ def serve_clips(outside=False):
                     if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
                     if p == "/farida/news.json": return self._send(200, farida_news.view())   # (never «told» for the house: that is his own hearing of it)
                     if p == "/farida/home.json": return self._send(200, farida_kidapp.home())
-                    if p == "/farida/conf.json": return self._send(200, farida_kidapp.conf(_farida_conf_out(), f))
+                    if p == "/farida/conf.json": return self._send(200, farida_kidapp.conf(_farida_conf_out(), f if farida_places.settled(kid) else None))
                     if p == "/farida/hb": return self._send(200, {"t": time.time(), "role": "kid"})
                     bs = re.fullmatch(r"/farida/board/([0-9a-f]{16})\.ogg", p)
                     if bs: snd = farida_say.sound(bs.group(1)); return self._send(200, snd, "audio/ogg") if snd else self._send(404, {"error": "not ready"})
