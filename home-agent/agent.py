@@ -1067,6 +1067,8 @@ def serve_clips(outside=False):
                 if p.startswith("/arrive/"): st, b, ct = _tv_arrive_get(p); return self._send(st, b, ct)   # Dec 27: his arrival's map for the TV
                 if p.startswith("/boardtv/"): st, b, ct = farida_board_tv.serve(p); return self._send(st, b, ct)   # Dec 27: a new star on the TV (its key, 5 min)
                 if p == "/pal/me.json": return self._send(*_pal(p, self.client_address[0], self.headers.get("X-Board-Key", "")))   # Dec 29: Farida on a young one's own phone (farida_pal.py)
+                if p == "/board/ui.html":   # Dec 30 (he asked): Heba's app's screen from the house, with no new APK
+                    st, b, ct = _board_ui(self.client_address[0], self.headers.get("X-Board-Key", "")); return self._send(st, b, ct)
                 if p == "/board/v.json":   # Dec 25: the stars board for another phone's app (his wife's), its own key, never the house's secret (farida_board.py)
                     return self._send(*_board_get(self.client_address[0], self.headers.get("X-Board-Key", ""), self.headers.get("X-Board-V", "") + "|" + self.headers.get("X-Board-P", "")))
                 if p.startswith("/dist/") and not outside:   # Dec 29 rule 1: the apps take their updates from the house at home
@@ -11272,6 +11274,28 @@ def _board_get(ip, key, build=""):
         return 200, (dict(b, mine=True) if b.get("name") and mine and farida_board._same(b.get("name"), mine) else {"mine": False})   # (the house's own name match, as `earn`)
     farida_board.phone_seen(key, build)
     return 200, farida_board.get()
+
+_board_ui_c = {"html": b"", "at": 0.0}
+_board_ui_lock = threading.Lock()
+def _board_ui_fresh():
+    """GitHub's copy of her app's page (board-phone's index.html), in RAM only, looked at every 10 min at most"""
+    c = _board_ui_c
+    if time.time() - c["at"] < 600 or not _board_ui_lock.acquire(blocking=False): return
+    try:
+        b = urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/main/board-phone/app/src/main/assets/index.html?t={int(time.time())}", timeout=20).read()
+        if b.startswith(b"<!DOCTYPE html>") and b.rstrip().endswith(b"</html>") and b'name="board-native"' in b and len(b) < 400 * 1024:
+            if b != c["html"]: diag(f"board app: its screen from GitHub kept for her phone ({len(b) >> 10} KB)")
+            c["html"] = b
+        c["at"] = time.time()
+    except Exception as e: c["at"] = time.time() - 480; diag("board app: its screen from GitHub: " + type(e).__name__)
+    finally: _board_ui_lock.release()
+
+def _board_ui(ip, key):
+    """GET /board/ui.html: her app's newest screen, for her own let-in key only (farida_board.key_ok)"""
+    if not farida_board.key_ok(key): return (*_board_no(ip, "screen"), "application/json; charset=utf-8")
+    if time.time() - _board_ui_c["at"] >= 600: threading.Thread(target=_board_ui_fresh, daemon=True).start()
+    if not _board_ui_c["html"]: return 404, {"error": "not yet"}, "application/json; charset=utf-8"
+    return 200, _board_ui_c["html"], "text/html; charset=utf-8"
 
 def _pal(p, ip, key, obj=None):
     """Farida on a young one's own phone (farida_pal.py): the key of a row in «أماكني», home Wi-Fi / Tailscale; hers alone, whatever is asked"""

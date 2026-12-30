@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<meta name="board-native" content="165">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>لوحة النجوم</title>
 <!-- «لوحة النجوم» alone, for another phone of the house (Dec 25, AGREEMENTS «فريدة's stars board»): the same board as his phone's page, the same ops;
@@ -299,6 +300,7 @@
   };
   if (N && N.paired && N.paired()) { if (isOnly()) onlyShow(); else { boardShow(); run({}); } } else pairShow("");
   setInterval(() => { if (!document.hidden && !$("board").hidden && !busy) run({}, true); }, 20000);
+  try { if (N && N.uiOk) N.uiOk(); } catch (e) { /* fine */ }   // (the page came up whole: a page from the house that never gets here is dropped)
 })();
 </script>
 </body>

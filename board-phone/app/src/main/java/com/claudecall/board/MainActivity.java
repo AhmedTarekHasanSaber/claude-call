@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "Nas");
-        web.loadUrl("file:///android_asset/index.html");
+        Ui.show(this, web);   // Dec 30 (he asked): her screen from the house when it has a newer one, with no new APK
         setContentView(web);
         Ts.start(this);   // build 6: its own Tailscale, the way home from outside
     }
@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
     @Override protected void onStart() { super.onStart(); Updater.shown = true; UpJob.plan(this); }
 
     /** she left the board: the moment a newer build may go in without closing it under her finger */
-    @Override protected void onStop() { super.onStop(); Updater.shown = false; Updater.onLeave(getApplicationContext()); }
+    @Override protected void onStop() { super.onStop(); Ui.fetch(getApplicationContext()); Updater.shown = false; Updater.onLeave(getApplicationContext()); }
 
     @Override public void onBackPressed() {
         if (web != null) web.evaluateJavascript("window.onBack?onBack():false", (r) -> { if (!"true".equals(r)) MainActivity.super.onBackPressed(); });
@@ -88,6 +88,8 @@ public class MainActivity extends Activity {
         }
         /** her own yes on the consent screen (the only way it is ever set); then Android's permission, from her hand */
         @JavascriptInterface public void agree() { ui.post(() -> placeTo(true)); }
+        /** the page came up whole (Ui: a page from the house that never says it twice is dropped) */
+        @JavascriptInterface public void uiOk() { Ui.ok(MainActivity.this); }
         /** a tap on the build number (he asked Dec 29): look now, and the newer build is installed at once (her own tap) */
         @JavascriptInterface public void upNow() {
             final Context c = MainActivity.this;

@@ -134,3 +134,26 @@ class OtherPhone(unittest.TestCase):
             self.assertEqual(A._board_post("/board/op", "10.0.0.9", "ab" * 20, {"op": "farida_board"})[0], 403)
         src = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
         self.assertIn('if self.headers.get("X-Board-App", "") in ("layan", "koky"): obj["kid"] = 1', src)
+
+    def test_her_screen_from_the_house(self):
+        # Dec 30 (he asked): her app's screen comes from the house with no new APK; her let-in key only; RAM only
+        import agent as A
+        from unittest import mock
+        page = b'<!DOCTYPE html>\n<meta name="board-native" content="165">' + b"x" * 3000 + b"</html>\n"
+        was = dict(A._board_ui_c); A._board_ui_c.update(html=b"", at=0.0)
+        try:
+            class R:
+                def read(s): return page
+            with mock.patch.object(A.urllib.request, "urlopen", return_value=R()), mock.patch.object(A, "diag"):
+                A._board_ui_fresh()
+            with mock.patch.object(A.farida_board, "key_ok", return_value=True):
+                self.assertEqual(A._board_ui("1.2.3.4", "k")[:2], (200, page))
+            with mock.patch.object(A.farida_board, "key_ok", return_value=False), mock.patch.object(A, "diag"):
+                self.assertEqual(A._board_ui("1.2.3.4", "k")[0], 403)
+            A._board_ui_c.update(html=b"", at=0.0)
+            class Bad:
+                def read(s): return b"<html>not ours</html>"
+            with mock.patch.object(A.urllib.request, "urlopen", return_value=Bad()), mock.patch.object(A, "diag"):
+                A._board_ui_fresh()
+            self.assertEqual(A._board_ui_c["html"], b"")   # (a page that isn't ours is never kept)
+        finally: A._board_ui_c.clear(); A._board_ui_c.update(was)
