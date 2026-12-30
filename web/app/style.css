@@ -1199,3 +1199,4 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fplpair .fplcode{margin:4px 14px 14px;padding:10px 12px;border-radius:12px;background:#0f2a1c}.fplpair .fplcode b{font-size:30px;letter-spacing:4px;display:block;color:#5fd38d}.fplpair .fplcode small{display:block}
 .fplsw{margin-top:8px}.fplsw .chip.soon{opacity:.45}
 .fswg{display:block;margin:8px 2px 2px;opacity:.75}.fswhead{font-weight:600}
+.fmq{width:100%;box-sizing:border-box;margin:6px 0;padding:10px 12px;border-radius:12px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;font:inherit}

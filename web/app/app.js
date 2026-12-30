@@ -4725,13 +4725,16 @@
     const canShare = () => { try { return !!(window.Native && JSON.parse(native.nativeInfo() || "{}").can || []).includes("intent"); } catch (e) { return false; } };
     const meetsOpen = async () => {
       const m = document.createElement("div"); let all = [], showArch = false;
-      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fmeets"><div><h3>الاجتماعات</h3><small class="wrap fhst" id="fmst">بجيبها من الـ NAS…</small><div class="card fcard" id="fml"></div><div class="fqa"><div class="chips"><button class="chip" id="fmarch"></button></div></div></div></div>`;
+      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fmeets"><div><h3>الاجتماعات</h3><small class="wrap fhst" id="fmst">بجيبها من الـ NAS…</small><input class="fmq" id="fmq" type="search" placeholder="دوّر في الاجتماعات (اسم، يوم، حد حضر)" hidden><div class="card fcard" id="fml"></div><div class="fqa"><div class="chips"><button class="chip" id="fmarch"></button></div></div></div></div>`;
       document.body.appendChild(m);
       const st = (c, t) => { const e = m.querySelector("#fmst"); e.className = "wrap fhst " + c; e.textContent = t; };
       const draw = (list) => {
         if (list) all = list;
-        const nArch = all.filter((x) => MA.has(x.id)).length, shown = all.filter((x) => MA.has(x.id) === showArch);
-        st("", shown.length ? "" : showArch ? "مفيش اجتماعات في الأرشيف" : "لسه مفيش اجتماعات. دوسة طويلة بصباعين على شاشتها أو زرار «اجتماع» تبدأ واحد");
+        // (night growth Dec 31: with more than 5 meetings a search box finds one by its title, day, gist or who came)
+        const qe = m.querySelector("#fmq"), q = (qe.value || "").trim().toLowerCase(); qe.hidden = all.length <= 5 && !q;
+        const hit = (x) => !q || [x.title, x.gist, meetWhen(x).day, ...meetPeople(x)].some((v) => String(v || "").toLowerCase().includes(q));
+        const nArch = all.filter((x) => MA.has(x.id)).length, shown = all.filter((x) => MA.has(x.id) === showArch && hit(x));
+        st("", shown.length ? "" : q ? "مفيش اجتماع فيه «" + q + "»" : showArch ? "مفيش اجتماعات في الأرشيف" : "لسه مفيش اجتماعات. دوسة طويلة بصباعين على شاشتها أو زرار «اجتماع» تبدأ واحد");
         m.querySelector("#fml").innerHTML = shown.map((x) => { const S = FI.MST[x.state] || ["", x.state || ""], w = meetWhen(x), ppl = meetPeople(x);
           return `<button class="row fmrow" data-mid="${esc(x.id)}"><div class="ic pro" style="--c1:#d0568f;--c2:color-mix(in srgb,#d0568f 62%,#000)">${I.people}</div><div class="ri"><b dir="auto" data-noi18n>${esc(x.title || tr("اجتماع"))}</b>
             <small class="wrap fmwhen">${esc(w.day)}</small><small class="wrap fmwhen"><bdi>${esc(w.span)}</bdi>${w.mins ? " · " + esc(w.mins) : ""}${FI.num(x.words) ? " · " + x.words + " " + esc(tr("كلمة")) : ""}</small>
@@ -4740,6 +4743,7 @@
         const ab = m.querySelector("#fmarch"); ab.hidden = !nArch && !showArch; ab.textContent = showArch ? tr("رجوع للاجتماعات") : tr("الأرشيف") + " (" + nArch + ")";
         ab.onclick = () => { showArch = !showArch; draw(); };
       };
+      m.querySelector("#fmq").oninput = () => draw();
       try { draw(await FaridaTab.meets()); } catch (e) { st("warn", FI.arErr(e.message, "مش لاقي الـ NAS") + " · افتحها من واي فاي البيت"); }
     };
     const meetOpen = async (mid, back) => {

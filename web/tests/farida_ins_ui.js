@@ -205,6 +205,13 @@ const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'ال
   const r2 = await p.$eval('.fmeets .fmrow[data-mid=m2]', (e) => e.textContent).catch(() => '');
   if (!/1 س 10 د/.test(r2)) errs.push('an hour and more: ' + r2);
   if (!/الدقة حوالي 72%/.test(r1) || /الدقة/.test(r2)) errs.push('accuracy outside: ' + r1 + ' / ' + r2);
+  // night growth Dec 31: the search box, hidden with 5 or fewer, finds by who came
+  if (!(await p.$eval('#fmq', (e) => e.hidden))) errs.push('search shows with 2 meetings');
+  await p.evaluate(() => { const q = document.querySelector('#fmq'); q.hidden = false; q.value = 'كريم'; q.dispatchEvent(new Event('input')); }); await p.waitForTimeout(300);
+  if (!(await p.$('.fmeets .fmrow[data-mid=m1]')) || await p.$('.fmeets .fmrow[data-mid=m2]')) errs.push('search by who came');
+  await p.evaluate(() => { const q = document.querySelector('#fmq'); q.value = 'زززز'; q.dispatchEvent(new Event('input')); }); await p.waitForTimeout(300);
+  if (!/مفيش اجتماع فيه/.test(await p.$eval('#fmst', (e) => e.textContent))) errs.push('search finds nothing');
+  await p.evaluate(() => { const q = document.querySelector('#fmq'); q.value = ''; q.dispatchEvent(new Event('input')); }); await p.waitForTimeout(300);
   await p.click('.fmeets .fmrow[data-mid=m2]'); await p.waitForTimeout(1500);
   await p.click('.fmeet .fmarc'); await p.waitForTimeout(800);
   if (await p.$('.fmeets .fmrow[data-mid=m2]') || !/الأرشيف \(1\)/.test(await p.$eval('#fmarch', (e) => e.textContent))) errs.push('archive');
