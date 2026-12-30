@@ -60,22 +60,17 @@ final class Updater {
                 int v = j.optInt("versionCode", 0), mine = (int) (Build.VERSION.SDK_INT >= 28 ? c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode() : c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode);
                 if (shown && !evenShown) return;   // on the screen: asked again when she leaves it (upAt not written)
                 Nas.prefs(c).edit().putLong("upAt", now).apply();
-                if (v <= mine) { res = "same"; return; }
+                if (v <= mine) { res = "same"; part(c, 0, ""); return; }   // (nothing waits: its folder emptied)
                 if (!evenShown && v == Nas.prefs(c).getInt("stuck", 0)) { Nas.prefs(c).edit().putBoolean("needTap", true).apply(); return; }
-                byte[] apk;
+                if (!Nas.onWifi(c)) return;   // (Dec 30: the big file on Wi-Fi only, never on her mobile data; asked again on the Wi-Fi)
+                String sha = j.optString("sha256", "").toLowerCase();
+                java.io.File apk = part(c, v, sha);
                 if (fromHouse) {
-                    Nas.Res a = Nas.call(c, "GET", "/dist/board.apk", null, true);
-                    if (a.bin == null && a.code == 0 && Nas.local24() == null) {   // (away, the file cut on mobile data: GitHub's, its own sha with it)
-                        j = new JSONObject(new String(get(RAW + "board-version.json?t=" + now / 60000, 64 * 1024), "UTF-8"));
-                        v = j.optInt("versionCode", 0); if (v <= mine) { res = "same"; return; }
-                        apk = get(RAW + "board.apk?v=" + v, 40 * 1024 * 1024);
-                    } else if (a.bin == null) return;
-                    else apk = a.bin;
+                    Nas.Res a = Nas.call(c, "GET", "/dist/board.apk", null, true, apk);
+                    if (a.code != 200) return;   // (cut: what came is kept, the rest at the next look)
                 }
-                else apk = get(RAW + "board.apk?v=" + v, 40 * 1024 * 1024);
-                MessageDigest md = MessageDigest.getInstance("SHA-256"); StringBuilder s = new StringBuilder();
-                for (byte x : md.digest(apk)) s.append(String.format("%02x", x & 0xff));
-                if (!s.toString().equals(j.optString("sha256", "").toLowerCase())) return;
+                else if (getTo(RAW + "board.apk?v=" + v, apk) != 200) return;
+                if (!sha256(apk).equals(sha)) { apk.delete(); return; }   // (a wrong file is never resumed)
                 PackageInstaller pi = c.getPackageManager().getPackageInstaller();
                 for (PackageInstaller.SessionInfo old : pi.getMySessions()) { try { pi.abandonSession(old.getSessionId()); } catch (Throwable ignored) { } }
                 PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
@@ -83,16 +78,42 @@ final class Updater {
                 if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
                 int id = pi.createSession(p);
                 try (PackageInstaller.Session ss = pi.openSession(id)) {
-                    try (OutputStream o = ss.openWrite("board.apk", 0, apk.length)) { o.write(apk); ss.fsync(o); }
+                    try (OutputStream o = ss.openWrite("board.apk", 0, apk.length()); java.io.FileInputStream in = new java.io.FileInputStream(apk)) {
+                        byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n);
+                        ss.fsync(o);
+                    }
                     if (shown && !evenShown) { ss.abandon(); return; }   // she came back while it downloaded: not under her finger
                     Intent i = new Intent(c, Installed.class).putExtra("v", v);
                     int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                     ss.commit(PendingIntent.getBroadcast(c, id, i, fl).getIntentSender());
-                    res = "new " + v;
+                    res = "new " + v;   // (the file stays till that build is on: a tap Android asks for later needs no new download)
                 }
             } catch (Throwable ignored) {
             } finally { busy = false; if (done != null) done.run(); }
         }).start();
+    }
+
+    /** where build v's file is gathered (kept between looks so a cut one goes on); any other build's piece is removed */
+    static java.io.File part(Context c, int v, String sha) {
+        java.io.File d = new java.io.File(c.getNoBackupFilesDir(), "up"); d.mkdirs();
+        String name = "board-" + v + "-" + (sha.length() >= 12 ? sha.substring(0, 12) : "x") + ".apk";
+        java.io.File[] old = d.listFiles();
+        if (old != null) for (java.io.File f : old) if (!f.getName().equals(name)) f.delete();
+        return new java.io.File(d, name);
+    }
+
+    static String sha256(java.io.File f) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new java.io.FileInputStream(f)) { byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) md.update(b, 0, n); }
+        StringBuilder s = new StringBuilder(); for (byte x : md.digest()) s.append(String.format("%02x", x & 0xff));
+        return s.toString();
+    }
+
+    /** GitHub's file into f, resumed from what f holds */
+    static int getTo(String url, java.io.File f) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        h.setConnectTimeout(15000); h.setReadTimeout(60000);
+        try { return Nas.toFile(h, f); } finally { h.disconnect(); }
     }
 
     static byte[] get(String url, int max) throws Exception {

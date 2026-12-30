@@ -23,6 +23,9 @@ final class Nas {
 
     static final class Res { int code; String text = ""; String via = ""; boolean sent; byte[] bin; }
 
+    static final long MAX_APK = 150L * 1024 * 1024;   // (Dec 30: the one-for-all build is ~80 MB; was 40 MB in memory)
+    static final long SPARE = 50L * 1024 * 1024;      // left free on the phone after the file
+
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("board", Context.MODE_PRIVATE); }
 
     /** its own random key (made once, kept on the phone only) */
@@ -40,20 +43,24 @@ final class Nas {
     static Res call(Context c, String method, String path, String body) { return call(c, method, path, body, false); }
 
     /** bin: the answer's bytes whole (its own new build from the house, Dec 29: never the internet on the home Wi-Fi) */
-    static Res call(Context c, String method, String path, String body, boolean bin) {
+    static Res call(Context c, String method, String path, String body, boolean bin) { return call(c, method, path, body, bin, null); }
+
+    /** to: a big file written to disk piece by piece, resumed from what it holds (Range), never whole in memory */
+    static Res call(Context c, String method, String path, String body, boolean bin, java.io.File to) {
+        if (to != null) bin = true;
         String lan = prefs(c).getString("nas", ""), raw = prefs(c).getString("ts", ""), pre = local24();
         if (pre == null || !lan.startsWith("http://" + pre)) lan = "";   // the home Wi-Fi door only on the same /24 it was found on
         Res r = null;
         // his rule 1 (Dec 30): on the house Wi-Fi straight to the house, never Tailscale; Tailscale only when this Wi-Fi isn't the house's
         if (!lan.isEmpty()) {
-            r = http(c, lan + path, method, body, 2500, bin);
+            r = http(c, lan + path, method, body, 2500, bin, to);
             if (r.code > 0) { r.via = "lan"; return r; }
             if (r.sent) { r.via = "none"; return r; }   // a change that may have reached the house is never sent twice
         }
         if (pre != null && !notHouse(c, pre)) {   // (no door known here, or it stopped answering: is the house on this Wi-Fi?)
             String f = find(c, true);
             if (f.startsWith("http://" + pre) && !f.equals(lan)) {
-                r = http(c, f + path, method, body, 2500, bin);
+                r = http(c, f + path, method, body, 2500, bin, to);
                 if (r.code > 0) { r.via = "lan"; return r; }
                 if (r.sent) { r.via = "none"; return r; }
             }
@@ -63,7 +70,7 @@ final class Nas {
         for (int k = 0; k < tries.length; k++) {
             String b = tries[k];
             if (b.isEmpty()) continue;
-            r = http(c, b + path, method, body, 10000, bin);
+            r = http(c, b + path, method, body, 10000, bin, to);
             if (k == 0 && !bin) { if (r.code > 0) Ts.reached(); else Ts.missed(); }
             if (r.code > 0) { r.via = "ts"; return r; }
             if (r.sent || bin) { r.via = "none"; return r; }   // (never twice; a big file cut on its way is not fetched again the other way)
@@ -94,12 +101,15 @@ final class Nas {
 
     static Res http(Context c, String url, String method, String body, int ms) { return http(c, url, method, body, ms, false); }
 
-    static Res http(Context c, String url, String method, String body, int ms, boolean bin) {
+    static Res http(Context c, String url, String method, String body, int ms, boolean bin) { return http(c, url, method, body, ms, bin, null); }
+
+    static Res http(Context c, String url, String method, String body, int ms, boolean bin, java.io.File to) {
         Res r = new Res();
         HttpURLConnection h = null;
         try {
             h = (HttpURLConnection) new URL(url).openConnection();
             h.setConnectTimeout(ms); h.setReadTimeout(ms + 4000);
+            if (to != null) { r.code = toFile(h, to); return r; }
             h.setRequestMethod("POST".equals(method) ? "POST" : "GET");
             if (url.contains("/board/")) { h.setRequestProperty("X-Board-Key", key(c)); h.setRequestProperty("X-Board-V", String.valueOf(build(c))); h.setRequestProperty("X-Board-P", Place.word(c)); }   // (its build: the house says which one her phone has)   // its key to the board alone, never to the Wi-Fi's search
             if ("POST".equals(method)) {
@@ -120,6 +130,43 @@ final class Nas {
         } catch (Exception e) { r.code = 0; }
         finally { if (h != null) h.disconnect(); }
         return r;
+    }
+
+    /** GET into the file `to`, going on from its length (Range: bytes=N-); 200 = the whole file there, 0 = cut (what came is kept).
+     *  A server that ignores Range (200 to a Range) starts it again from the start. Refused when it is too big or the phone too full. */
+    static int toFile(HttpURLConnection h, java.io.File to) throws Exception {
+        long have = to.exists() ? to.length() : 0;
+        if (have > 0) h.setRequestProperty("Range", "bytes=" + have + "-");
+        h.setRequestProperty("Accept-Encoding", "identity");
+        int code = h.getResponseCode();
+        if (code == 416) return 200;   // (it holds the whole file already: its sha256 says if it is right)
+        boolean append = code == 206;
+        if (code != 200 && !append) return code;   // (the house answered: never another way on its Wi-Fi)
+        if (append && !String.valueOf(h.getHeaderField("Content-Range")).startsWith("bytes " + have + "-")) { to.delete(); return 0; }   // (not the piece asked for: from the start next time)
+        long len = h.getContentLengthLong(), total = len < 0 ? -1 : (append ? have : 0) + len;
+        if (total > MAX_APK) throw new Exception("too big");
+        java.io.File dir = to.getAbsoluteFile().getParentFile();
+        if (len > 0 && dir != null && dir.getUsableSpace() < len + total + SPARE) throw new Exception("no room");   // (the installer makes its own copy too)
+        if (!append) have = 0;
+        try (InputStream in = h.getInputStream(); java.io.FileOutputStream o = new java.io.FileOutputStream(to, append)) {
+            byte[] b = new byte[65536]; int n; long got = have;
+            while ((n = in.read(b)) > 0) {
+                got += n; if (got > MAX_APK) throw new Exception("too big");
+                o.write(b, 0, n);
+            }
+            o.getFD().sync();
+            if (total > 0 && got < total) return 0;   // (cut short: the rest next time)
+        }
+        return 200;
+    }
+
+    /** the phone is on a Wi-Fi now (not mobile data, not its own hotspot over mobile data) */
+    static boolean onWifi(Context c) {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
+            return nc != null && nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI);
+        } catch (Exception e) { return false; }
     }
 
     /** "a.b.c." of the phone's own Wi-Fi address (a private one), null on mobile data */
