@@ -112,6 +112,25 @@ final class Nas {
         return null;
     }
 
+    /** The house's Tailscale address as a Wi-Fi's /24 told it (Dec 30, the main chat: a wrong one from whoever answers there must
+     *  never cut her off from outside): the first one is kept (nothing yet to lose, and only a node of HIS tailnet answers
+     *  through it); a different one replaces the saved one only when the saved one no longer answers through her own
+     *  Tailscale and the new one does, as the house (/cc/ping with an agent). */
+    static void tsTake(Context c, String said) {
+        if (said == null || said.isEmpty()) return;
+        String have = prefs(c).getString("ts", "");
+        if (said.equals(have)) return;
+        if (have.isEmpty()) { prefs(c).edit().putString("ts", said).apply(); return; }
+        if (house(c, have)) return;
+        if (house(c, said)) prefs(c).edit().putString("ts", said).apply();
+    }
+    private static boolean house(Context c, String ts) {
+        String b = Ts.base(ts);
+        if (b.isEmpty()) return false;
+        Res r = http(c, b + "/cc/ping", "GET", null, 8000);
+        return r.code == 200 && r.text.contains("\"ok\"") && r.text.contains("\"agent\"");
+    }
+
     /** asks /cc/ping on the phone's /24, 64 at a time, at most once in 30 s; the NAS's Tailscale address comes with its answer */
     static String find(Context c) {
         String pre = local24();
@@ -120,7 +139,7 @@ final class Nas {
             long now = System.currentTimeMillis();
             if (now - lastFind < 180000) return prefs(c).getString("nas", "");
             lastFind = now;
-            final String[] found = {""};
+            final String[] found = {""}, tsSaid = {""};
             java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(64);
             for (int i = 1; i < 255; i++) {
                 final String b = "http://" + pre + i + ":" + PORT;
@@ -131,7 +150,7 @@ final class Nas {
                         if (found[0].isEmpty()) found[0] = b;
                         try {
                             String ts = new org.json.JSONObject(r.text).optString("ts", "");
-                            if (ts.matches("http://100\\.[0-9.]+:[0-9]+")) prefs(c).edit().putString("ts", ts).apply();
+                            if (ts.matches("http://100\\.[0-9.]+:[0-9]+")) tsSaid[0] = ts;   // (taken below only on the house's word through Tailscale)
                         } catch (Exception ignored) { }
                     }
                 });
@@ -140,6 +159,7 @@ final class Nas {
             try { ex.awaitTermination(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
             ex.shutdownNow();
             if (!found[0].isEmpty()) prefs(c).edit().putString("nas", found[0]).apply();
+            tsTake(c, tsSaid[0]);
             return found[0];
         }
     }
