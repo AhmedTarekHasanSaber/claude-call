@@ -91,7 +91,8 @@ public class MainActivity extends Activity {
         if (web != null) web.evaluateJavascript("window.onPlace&&onPlace()", null);
     }
 
-    @Override protected void onStart() { super.onStart(); Updater.shown = true; UpJob.plan(this); }
+    @Override protected void onStart() { super.onStart(); Updater.shown = true; UpJob.plan(this);
+        Updater.check(this, () -> ui.post(() -> { if (web != null) web.evaluateJavascript("window.verDraw&&verDraw()", null); }), false, false); }   // (rule 11: is it the newest? asked on every open; never installs on her screen)
 
     /** she left the board: the moment a newer build may go in without closing it under her finger */
     @Override protected void onStop() { super.onStop(); if (web != null) web.evaluateJavascript("window.Pal&&Pal.stop()", null); Updater.talking = false; Updater.shown = false; Updater.onLeave(getApplicationContext()); }
@@ -128,6 +129,8 @@ public class MainActivity extends Activity {
         /** her own yes on the consent screen (the only way it is ever set); then Android's permission, from her hand */
         @JavascriptInterface public void agree() { ui.post(() -> placeTo(true)); }
         /** a tap on the build number (he asked Dec 29): look now, and the newer build is installed at once (her own tap) */
+        /** the newest versionCode of its own dist file the last check saw (0 = not known yet) */
+        @JavascriptInterface public int latest() { return Nas.prefs(MainActivity.this).getInt("remoteV", 0); }
         @JavascriptInterface public void upNow() {
             final Context c = MainActivity.this;
             Updater.check(c, () -> ui.post(() -> { if (web != null) web.evaluateJavascript("window.onUp&&onUp(" + org.json.JSONObject.quote(Updater.res) + ")", null); }), true, true);

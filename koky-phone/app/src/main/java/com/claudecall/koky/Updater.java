@@ -56,6 +56,7 @@ final class Updater {
                 if (!src.isEmpty()) { try { j = new JSONObject(new String(get(src + "koky-version.json?t=" + now / 60000, 64 * 1024), "UTF-8")); } catch (Throwable e) { src = ""; } }
                 if (j == null) { src = RAW; j = new JSONObject(new String(get(RAW + "koky-version.json?t=" + now / 60000, 64 * 1024), "UTF-8")); }
                 int v = j.optInt("versionCode", 0), mine = (int) (Build.VERSION.SDK_INT >= 28 ? c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode() : c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode);
+                Nas.prefs(c).edit().putInt("remoteV", v).apply();   // (rule 11: the newest of its own dist file, for «✓ آخر نسخة» / «فيه أحدث»)
                 if (shown && !evenShown) return;   // on the screen: asked again when she leaves it (upAt not written)
                 if (v <= mine) { Nas.prefs(c).edit().putLong("upAt", now).apply(); res = "same"; return; }
                 if (talking) { res = "busy"; return; }   // a newer one, but Farida is talking with her: never under the talk (asked again after it; upAt not written)

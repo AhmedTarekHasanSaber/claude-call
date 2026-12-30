@@ -27,7 +27,7 @@ const path = require('path'), fs = require('fs');
     window.Nas = {
       awake: (on) => { (S.awake = S.awake || []).push(on); },
       net: () => String(3 * 1024 * 1024), quit: () => { S.quit = (S.quit || 0) + 1; },
-      version: () => 1, paired: () => S.paired, setPaired: (v) => { S.paired = v; keep(); },
+      version: () => 161, latest: () => S.latest || 0, paired: () => S.paired, setPaired: (v) => { S.paired = v; keep(); },
       ts: () => JSON.stringify(S.ts === 'NeedsLogin' ? { state: S.ts, url: 'https://login.tailscale.com/a/abc123def' } : { state: S.ts }),
       place: () => S.place, upNow: () => { S.ups++; setTimeout(() => onUp(S.upRes || 'same'), 30); },
       map: () => '', mapSet: (y) => { S.maps.push(y); }, agree: () => { S.agreed++; S.place = 'on'; },
@@ -91,6 +91,11 @@ const path = require('path'), fs = require('fs');
   if (await p.evaluate(() => __S.ups) !== 1 || !/آخر نسخة/.test(await p.textContent('#toast'))) errs.push('ver: a tap looks, «the latest» said');
   await p.evaluate(() => { __S.upRes = 'new 2'; }); await p.click('#ver'); await p.waitForTimeout(150);
   if (!/بنزّل نسخة/.test(await p.textContent('#toast'))) errs.push('ver: a newer one fetched, said');
+  // his rule 11: «الإصدار N» + «✓ آخر نسخة» / «فيه أحدث: M»
+  await p.evaluate(() => { __S.latest = 161; verDraw(); });
+  if (!/الإصدار ١٦١ · ✓ آخر نسخة/.test(await p.textContent('#ver'))) errs.push('rule 11: the number and «the latest» ' + await p.textContent('#ver'));
+  await p.evaluate(() => { __S.latest = 170; verDraw(); });
+  if (!/فيه أحدث: ١٧٠/.test(await p.textContent('#ver'))) errs.push('rule 11: «a newer one: M»');
   // reopened: straight home, never a board op
   await p.reload(); await p.waitForTimeout(500);
   if (!(await vis('#face')) || await vis('#pair')) errs.push('reopened: her face');

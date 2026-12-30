@@ -15,7 +15,7 @@ android {
         ndk { abiFilters 'arm64-v8a' }   // (tsn.aar's Go library is arm64 only)
         targetSdk 34
         versionCode vc
-        versionName "1.${vc}"
+        versionName "${vc}"   // his rule 11 (Dec 30): ONE number for all the apps, tools/next_version.py, as both
     }
     signingConfigs {
         release {

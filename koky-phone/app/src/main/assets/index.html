@@ -190,12 +190,17 @@
   setInterval(() => { if (!document.hidden && linked()) { tsDraw(); placeDraw(); } }, 5000);
   window.onResume = () => { if ($("pair").hidden) { placeDraw(); ping(); } };   // (paired() is asked inside ping: a link the house dropped goes back to pairing)
   window.onBack = () => false;
-  try { $("ver").textContent = "نسخة " + AR(N && N.version ? N.version() : 0); } catch (e) { /* fine */ }
+  // his rule 11 (Dec 30): «الإصدار N» + «✓ آخر نسخة» / «فيه أحدث: M» against its own dist file (the house at home, GitHub away)
+  window.verDraw = () => { try {
+    const n = +(N && N.version ? N.version() : 0), m = +(N && N.latest ? N.latest() : 0);
+    $("ver").textContent = "الإصدار " + AR(n) + (m ? (m > n ? " · فيه أحدث: " + AR(m) : " · ✓ آخر نسخة") : "");
+  } catch (e) { /* fine */ } };
+  verDraw();
   // a tap on the build number (as every Farida app): is it the latest? a newer one is fetched and installed
   let upBusy = false;
   $("ver").onclick = () => { if (upBusy || !N || !N.upNow) return; upBusy = true; toast("بشوف فيه نسخة أحدث…"); N.upNow(); };
   window.onUp = (r) => {
-    upBusy = false; r = String(r || "");
+    upBusy = false; r = String(r || ""); verDraw();
     if (r === "same") toast("دي آخر نسخة ✓");
     else if (r.startsWith("new ")) toast("بنزّل نسخة " + AR(+r.slice(4) || 0) + "، هتتركّب دلوقتي");
     else if (r === "busy") toast("التحديث شغال دلوقتي، استني شوية");
