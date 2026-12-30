@@ -1189,3 +1189,6 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fplmore .fplk .chips{padding:4px 0 0}.fplmore .fplcode{margin-top:8px;padding:10px 12px;border-radius:12px;background:#0f2a1c}
 .fplmore .fplcode b{font-size:26px;letter-spacing:4px;display:block;color:#5fd38d}.fplmore .fplkadd{padding:4px 14px 14px}
 .tsqr{padding:6px 16px 16px;text-align:center}.tsqr svg{width:200px;height:200px;border-radius:12px;display:block;margin:4px auto 8px}
+
+/* rule 11 (Dec 30): beside the version number */
+#updlatest{font-style:normal;font-size:.8em;font-weight:600;margin-inline-start:6px}#updlatest.updok{color:#1fbf62}#updlatest.updnew{color:#ff9f0a}

@@ -3345,7 +3345,11 @@
   let apkInfo = null;
   async function checkApk(s) {
     try {
+      // rule 11 (Dec 30): the house's own dist file first at home (rule 1), GitHub away
+      if (!apkInfo && Lan.base() && !/^http:\/\/100\./.test(Lan.base())) { try { const r = await fetch(Lan.base() + "/dist/version.json?t=" + Date.now(), { cache: "no-store", signal: AbortSignal.timeout(4000) }); if (r.ok) apkInfo = await r.json(); } catch (e) {} }
       if (!apkInfo) apkInfo = await (await fetch("https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/version.json?t=" + Date.now(), { cache: "no-store" })).json();
+      const lt = $("#updlatest");   // rule 11: «✓ آخر نسخة» or «فيه أحدث: M» beside the number
+      if (lt && apkInfo && apkInfo.versionCode) { const nw = apkInfo.versionCode > (s.versionCode || 0); lt.className = nw ? "updnew" : "updok"; lt.textContent = nw ? tr("فيه أحدث: ") + apkInfo.versionCode : tr("✓ آخر نسخة"); }
       const el = $("#updbanner");
       if (!el || !apkInfo || !(apkInfo.versionCode > (s.versionCode || 0))) return;
       el.innerHTML = `<div class="card upd"><button class="row" id="getapk"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.down || I.phone}</div>
@@ -5239,7 +5243,7 @@
       <div class="sec">عن التطبيق</div>
       <div class="card">
         <button class="row" id="upd"><div class="ic pro" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.update}</div>
-          <div class="ri"><b>الإصدار ${s.versionCode} · الواجهة ${s.uiVersion >= 0 ? s.uiVersion : "المدمجة"}</b><small>الواجهة بتتحدث لوحدها. دوس عشان تشيك على تحديث التطبيق</small></div></button>
+          <div class="ri"><b>الإصدار ${s.versionCode} · الواجهة ${s.uiVersion >= 0 ? s.uiVersion : "المدمجة"} <em id="updlatest"></em></b><small>الواجهة بتتحدث لوحدها. دوس عشان تشيك على تحديث التطبيق</small></div></button>
       </div>`;
   }
 
