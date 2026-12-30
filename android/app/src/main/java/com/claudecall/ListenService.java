@@ -296,7 +296,7 @@ public class ListenService extends Service {
                 continue;
             }
             try {
-                String url = Prefs.server(this) + "/" + Prefs.channel(this) + "-q/json?since=" + Prefs.since(this);
+                String url = Prefs.server(this) + "/" + Prefs.channel(this) + "-q," + Prefs.channel(this) + "-hb/json?since=" + Prefs.since(this);   // (Dec 30: the heartbeat too, for the meeting's dnd while away)
                 status = Prefs.t("بيتصل بالسيرفر…", "Connecting to the server…");
                 HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
                 current = h;
@@ -313,6 +313,10 @@ public class ListenService extends Service {
                         WebSync.syncThrottled(this);
                         JSONObject ev = new JSONObject(line);
                         if (!"message".equals(ev.optString("event"))) continue;
+                        if (ev.optString("topic").endsWith("-hb")) {   // the house's heartbeat: only its meeting flag is used here
+                            try { JSONObject hb = new JSONObject(ev.optString("message", "{}")); if (hb.has("dnd")) dndUntil = hb.optLong("dnd", 0); } catch (Exception ignored) { }
+                            continue;
+                        }
                         Prefs.setSince(this, ev.optString("id"));
                         long ageSec = System.currentTimeMillis() / 1000 - ev.optLong("time", 0);
                         if (ageSec > Prefs.n("q_max_age_s", 600, 60, 3600)) continue; // too old, the asker has given up
@@ -430,6 +434,7 @@ public class ListenService extends Service {
 
     private void onQuestion(Question q) {
         if (q.cancel) { decidedElsewhere(q.id); return; }
+        if (q.raw.has("dnd")) dndUntil = q.raw.optLong("dnd", 0);   // (the call after a meeting says dnd 0: it rings even if an old flag stayed)
         if (q.raw.optBoolean("update")) { Updater.checkAsync(this, false, true); return; }   // a new APK was just published
         if (q.raw.has("open")) { openLink(this, q); return; }   // Dec 30: a news link from her morning brief: never a ring
         for (Question x : queue) if (x.id.equals(q.id)) return;
