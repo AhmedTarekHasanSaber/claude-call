@@ -187,7 +187,7 @@ public class ListenService extends Service {
         try { if (buzzer != null) buzzer.cancel(); buzzer = null; } catch (Exception ignored) { }
         try { android.os.Vibrator v = c.getApplicationContext().getSystemService(android.os.Vibrator.class); if (v != null) v.cancel(); } catch (Exception ignored) { }
         Notification n = lastRing; lastRing = null;
-        if (n != null) try {   // the notification's own (insistent) sound: post it again on the quiet channel
+        if (n != null && !CallActivity.shown) try {   // the notification's own (insistent) sound: post it again on the quiet channel
             Notification q = Notification.Builder.recoverBuilder(c, n).setChannelId(CH_QUIET).build();
             q.flags &= ~Notification.FLAG_INSISTENT;
             c.getSystemService(NotificationManager.class).notify(NOTIF_CALL, q);
@@ -498,7 +498,7 @@ public class ListenService extends Service {
                 pendingRing = null;
                 if (lastRing != fn) return;   // answered, cancelled or decided elsewhere meanwhile
                 startTone(app);
-                try { app.getSystemService(NotificationManager.class).notify(NOTIF_CALL, fn); } catch (Exception ignored) { }
+                if (!CallActivity.shown) try { app.getSystemService(NotificationManager.class).notify(NOTIF_CALL, fn); } catch (Exception ignored) { }   // the screen didn't come up: the bar rings it instead
             };
             try { c.startActivity(full); } catch (Exception ignored) { }
             main.postDelayed(pendingRing, HELLO_WAIT_MS);   // never wait longer than this for the hello

@@ -6,6 +6,8 @@ import android.view.WindowManager;
 public class CallActivity extends WebActivity {
     /** The call screen that is open right now, so a "decided elsewhere" message can close it. */
     static volatile CallActivity current;
+    /** Dec 30 (he said «تروح مكلماني وبعتالي برضو رسالة»): the call screen is in front, so no notification with the same words is posted */
+    static volatile boolean shown;
     private long openedAt;
     @Override protected String route() {
         if (getIntent().getBooleanExtra("autoAnswer", false)) return "call-answer";
@@ -53,6 +55,7 @@ public class CallActivity extends WebActivity {
     static final int NOTIF_ONGOING = 4;
     @Override protected void onPause() {
         super.onPause();
+        shown = false;
         if (isFinishing() || current != this) return;
         try {
             ListenService.createChannels(this);
@@ -74,6 +77,7 @@ public class CallActivity extends WebActivity {
     private android.os.PowerManager.WakeLock prox;
     @Override protected void onResume() {
         super.onResume();
+        shown = true;
         cancelOngoing(this);
         try {
             if (prox == null) {

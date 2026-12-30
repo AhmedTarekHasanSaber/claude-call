@@ -1,6 +1,6 @@
 {
- "versionCode": 56,
+ "versionCode": 163,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "التحديث بيتثبّت من جوه التطبيق لوحده",
- "sha256": "43e921505f4f375a84898450bc2120c28529a945e1f489d076ad5184ffeb9435"
+ "notes": "المكالمة مابقتش بتجيلك معاها رسالة بنفس الكلام · الرقم الموحّد لكل التطبيقات",
+ "sha256": "f9cefd49fdc95012964b5bcfcf68a46100ed6688e85062560abdab6cd0b89c84"
 }
