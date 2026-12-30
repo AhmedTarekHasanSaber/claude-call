@@ -40,8 +40,16 @@ final class KidNas {
     static Res call(Context c, String method, String path, String body) {
         String lan = prefs(c).getString("nas", ""), raw = prefs(c).getString("ts", ""), pre = local24();
         if (pre == null || !lan.startsWith("http://" + pre)) lan = "";   // the home Wi-Fi door only on the same /24 it was found on
+        // his rule (Dec 30): on the house Wi-Fi the LAN door alone, never Tailscale; Tailscale only on mobile data or another Wi-Fi
+        if (!lan.isEmpty()) {
+            Res r0 = http(c, lan + path, method, body, 2500);
+            if (r0.code > 0) { r0.via = "lan"; return r0; }
+            if (r0.sent) { r0.via = "none"; return r0; }
+            String f0 = find(c);
+            if (!f0.isEmpty()) { r0 = http(c, f0 + path, method, body, 2500); r0.via = r0.code > 0 ? "lan" : "none"; return r0; }
+        }
         String own = raw.isEmpty() ? "" : Ts.base(raw);   // the app's own Tailscale (build 6), then the Tailscale app's way (the raw address)
-        String[] tries = {lan, own, raw};
+        String[] tries = {"", own, raw};
         Res r = null;
         for (int k = 0; k < tries.length; k++) {
             String b = tries[k];
@@ -121,7 +129,7 @@ final class KidNas {
                         if (found[0].isEmpty()) found[0] = b;
                         try {
                             String ts = new org.json.JSONObject(r.text).optString("ts", "");
-                            if (ts.matches("http://100\\.[0-9.]+:[0-9]+")) prefs(c).edit().putString("ts", ts).apply();
+                            if (ts.matches("http://100\\.[0-9.]+:[0-9]+") && prefs(c).getString("ts", "").isEmpty()) prefs(c).edit().putString("ts", ts).apply();   // (the first house's address only: anybody answering /cc/ping on a Wi-Fi never replaces it)
                         } catch (Exception ignored) { }
                     }
                 });
