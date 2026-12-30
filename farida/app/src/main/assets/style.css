@@ -208,7 +208,7 @@ body.asleep .wx * , body.night .wx * { animation-play-state: paused !important; 
 body.face #strip { opacity: .42; }
 #strip > div { position: static; display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 11px; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .08); font: 500 12px/16px Manrope, system-ui, sans-serif; color: #fff; white-space: nowrap; opacity: 1; }
 #strip > div:empty { display: none; }
-#ver { direction: rtl; } #ver > * { pointer-events: none; } #ver b { font-weight: 500; } #ver small { font-size: 11px; opacity: .85; } #ver small.new { color: #ffb84d; opacity: 1; } #ver i { font-style: normal; } #ver small:empty, body.door #ver small, body.door #ver i { display: none; }   /* (over something open: the number alone, there is no room beside the ✕) */
+#ver { direction: rtl; } #ver > * { pointer-events: none; } #ver b { font-weight: 500; } #ver i { font-style: normal; } body.door #ver i { display: none; }   /* (over something open: the number alone, there is no room beside the ✕) */
 /* build 146 (Dec 28): the minutes and the internet are two small rings beside each other (rings.js); no microphone there any more, nothing to press */
 /* build 149 (Dec 28, he said «تنقل الفيرجن جنب العدادات»): one row: the two rings, then her build number */
 #strip { flex-direction: row; align-items: center; gap: 6px; }

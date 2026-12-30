@@ -10,10 +10,8 @@
   const NAT = window.FaridaNative || null;
   let VER = 0; try { VER = NAT ? NAT.version() : 0; } catch (e) {}
   { const ve = document.getElementById("ver"); 
-    /** rule 11 (Dec 30, «عشان اعرف دايما اذا كنا علي اخر update version ولا لا»): «الإصدار N» and, once the house has said which build is the newest, «✓ آخر نسخة» or «فيه أحدث: M» */
-    window.verShow = (m) => { if (!ve) return; const b = document.createElement("b"), s = document.createElement("small"); b.append(Object.assign(document.createElement("i"), { textContent: "الإصدار " }), String(VER)); m = +m || 0;
-      s.textContent = !m ? "" : m > VER ? "فيه أحدث: " + m : "✓ آخر نسخة"; s.className = m > VER ? "new" : ""; ve.replaceChildren(b, s); };
-    window.verShow(0); }   // her build, always (build 8: on her face too)
+    /** only «الإصدار N», nothing beside it, on every device (he said Dec 30 «كفاية كلمة version ورقم الversion»); a tap still checks and installs */
+    if (ve) { const b = document.createElement("b"); b.append(Object.assign(document.createElement("i"), { textContent: "الإصدار " }), String(VER)); ve.replaceChildren(b); } }   // her build, always (build 8: on her face too)
   const $ = (id) => document.getElementById(id);
   const PH = window.PH || {};
   const ph = (name) => `<svg viewBox="0 0 256 256" aria-hidden="true">${PH[name] || ""}</svg>`;
@@ -167,8 +165,6 @@
         home = h; homeAt = Date.now(); homeFails = 0;
         if (window.FaridaPlug) FaridaPlug.emit("home", home);   // build 9 (plug.js)
         if (home.weather) { next = 5 * 60000; try { localStorage.setItem("faridaHome", JSON.stringify({ weather: home.weather, at: homeAt })); } catch (e) {} }   // (also her heartbeat: every 5 min)
-        if (home.role !== "car" || home.rel) verShow(Math.max(home.role === "car" ? 0 : home.app || 0, home.rel || 0));   // rel = the release: the highest number of all the apps (rule 11)
-          // (in the car `app` is the tablet's build; its own is known by a tap)
         if (NAT && home.app > VER && !inMeet()) NAT.update(home.app);   // her new build is on the NAS: take it (build 85: never in the middle of a meeting, it would cut it)
       }
     } catch (e) {   // the clock keeps going; the weather shows what it last knew
@@ -511,7 +507,7 @@
     if (window.FaridaCar && FaridaCar.on && NAT && NAT.updateNow) {   // Dec 29 (his rule 8): the car's build is its own, never the tablet's number
       let st = ""; try { st = String(NAT.updateNow(0)); } catch (e) { /* below */ }
       for (let i = 0; st === "look" && i < 30; i++) { await new Promise((ok) => setTimeout(ok, 1000)); try { const x = String(NAT.updateNow(-1)); if (!/^v-2/.test(x)) st = x; } catch (e) { st = ""; } }
-      const v = +(/^v(-?\d+)/.exec(st) || [])[1]; if (v > 0) verShow(v);
+      const v = +(/^v(-?\d+)/.exec(st) || [])[1];
       toast(st === "busy" || v > VER ? (v > VER ? "لقيت النسخة " + v + "، بتنزل وهرجع على طول" : "النسخة الجديدة بتنزل دلوقتي") : v > 0 ? "أنا على أحدث نسخة (v" + VER + ")" : "مش قادرة أوصل دلوقتي، جرّب كمان شوية");
       updAt = 0; return;
     }
@@ -522,7 +518,6 @@
         if (r.ok) h = await r.json();
       } catch (e) { /* below */ }
       if (!h && !i) { toast("مش قادرة أوصل للـ NAS دلوقتي، جرّب كمان شوية"); updAt = 0; return; }
-      if (h) verShow(Math.max(h.app || 0, h.rel || 0));
       if (h && h.app > VER) {
         let st = "go";
         try { st = NAT && NAT.updateNow ? String(NAT.updateNow(h.app)) : (NAT && NAT.update ? (NAT.update(h.app), "go") : "none"); } catch (e) { st = "err"; }

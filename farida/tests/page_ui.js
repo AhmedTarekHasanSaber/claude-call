@@ -60,7 +60,7 @@ const ONLY = process.argv[2] || '';
   await page.waitForTimeout(3600);
   check(await page.evaluate(() => document.body.classList.contains('face') && Face.full && FaridaUI.mode === 'face'), 'her face stays home');
   // build 8: her build number shows on her full face too (he said Dec 20 «فريدة مفتوحة ومش مكتوب version»; it was hidden there)
-  check(await page.evaluate(() => /^الإصدار \d+(✓ آخر نسخة|فيه أحدث: \d+)?$/.test(document.getElementById('ver').textContent) && +getComputedStyle(document.getElementById('ver')).opacity > .1), 'her build number shows on her full face');
+  check(await page.evaluate(() => /^الإصدار \d+$/.test(document.getElementById('ver').textContent) && +getComputedStyle(document.getElementById('ver')).opacity > .1), 'her build number shows on her full face');
   await page.evaluate(() => FaridaUI.show('clock')); await page.waitForTimeout(400);
   check(await page.evaluate(() => document.getElementById('clock').classList.contains('on') && !document.body.classList.contains('face') && !Face.full && FaridaUI.lastAnim.name === 'clock'), 'she brings the clock in');
   // 2. the flip clock: 12-hour, no leading zero, AM/PM, seconds, the date in English
