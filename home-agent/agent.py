@@ -10329,7 +10329,8 @@ def farida_tv_arrive(a=None, real=True):
         try: v = int(re.sub(r"\D", "", tv("appver", TV_APP).split("\n")[-1]) or 0)
         except (ValueError, IndexError): v = 0
         base = _clips_url(); k = uuid.uuid4().hex; z = farida_map.FAR if v >= TV_MAP_FIRST else 700; _tvarr.update(key=k, till=time.time() + 300, a=a, z=z); u = f"{base}/arrive/{k}/"
-        _tvarr["both"] = v >= TV_MAP_BOTH; _tv_map()   # (Dec 28: «الخريطة تعمل لها بريبير الأول قبل ما تخش»: drawn and waiting before the TV is told)
+        _tvarr.update(both=v >= TV_MAP_BOTH, map=None); _tvarr["map"] = _tv_map(25)   # (Dec 28: «الخريطة تعمل لها بريبير الأول قبل ما تخش»: drawn and waiting before the TV is told;
+        # Dec 30 his photo of a blank arrival card: the TV asked while the road was still being made (12 s here, then 12 s more on its own ask, past its 10 s): now made here, kept, and handed over at once)
         if not farida_say.phrase_soon(a["say"]): diag("farida car: the arrival on the TV: her voice isn't ready, the card is silent")
         if not _tv_arr_wait(time.time() + 180): out = "the cameras held the TV"; diag("farida car: the arrival on the TV: " + out); return out
         with farida_board_tv.GATE:   # (a clip or the board never starts in the middle of this)
@@ -10707,8 +10708,13 @@ def _arr_pic(what, a=None):
     if what == "who": return farida_places.pic_jpg(w) or (farida_map.pin_jpg() if w == "him" else b"")
     return farida_places.pic_jpg("home" if what == "home" else a.get("place"))
 
-def _tv_map():
-    a = _tvarr["a"]; return farida_map.both(a, farida_places.point("home"), 1280, 720, way=farida_places.way((a["lat"], a["lon"]), wait=12)) if _tvarr.get("both") else farida_map.view(a["lat"], a["lon"], 1280, 900, _tvarr["z"])
+def _tv_way_from(a):
+    """where the road home starts: the saved place's own point when the arrival is at it (its road is made ahead by `ways_ready`), else the fix itself"""
+    p = farida_places.point(a.get("place")) if a.get("place") and a.get("place") != "home" else None
+    return p if p and farida_map.away(p, (a["lat"], a["lon"])) < 1.5 else (a["lat"], a["lon"])
+def _tv_map(wait=0):
+    """the arrival's picture for the TV; wait = the seconds the road may still take (never on the TV's own ask: it gives up after 10 s)"""
+    a = _tvarr["a"]; return farida_map.both(a, farida_places.point("home"), 1280, 720, way=farida_places.way(_tv_way_from(a), wait=wait)) if _tvarr.get("both") else farida_map.view(a["lat"], a["lon"], 1280, 900, _tvarr["z"])
 
 def _tv_arrive_get(p, now=None):
     """/arrive/<key>/map.json | pin.jpg for the TV on the home Wi-Fi: only his last arrival, only for 5 minutes"""
@@ -10716,7 +10722,7 @@ def _tv_arrive_get(p, now=None):
     if not m or not _tvarr["key"] or not hmac.compare_digest(m[1], _tvarr["key"]) or (now or time.time()) > _tvarr["till"]: return 404, {"error": "gone"}, "application/json"
     if m[2] == "say.ogg": b = farida_say.phrase(_tvarr["a"]["say"]); return (200, b, "audio/ogg") if b else (404, {"error": "no sound"}, "application/json")
     if m[2].endswith(".jpg"): b = _arr_pic({"pin.jpg": "who"}.get(m[2], m[2][:-4]), _tvarr["a"]); return (200, b, "image/jpeg") if b else (404, {"error": "no picture"}, "application/json")
-    v = _tv_map(); v = v and {**v, "logo": bool(_arr_pic("place", _tvarr["a"])), "hlogo": bool(_arr_pic("home", _tvarr["a"]))}; return (200, v, "application/json") if v else (404, {"error": "no map"}, "application/json")
+    v = _tvarr.get("map") or _tv_map(); v = v and {**v, "logo": bool(_arr_pic("place", _tvarr["a"])), "hlogo": bool(_arr_pic("home", _tvarr["a"]))}; return (200, v, "application/json") if v else (404, {"error": "no map"}, "application/json")
 
 def farida_act(cmd, arg=None):
     """one command from his phone → {id, cmd, done}. reload / restart go through her ctl; moves_now runs here"""

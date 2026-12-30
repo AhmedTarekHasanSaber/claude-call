@@ -64,9 +64,20 @@ def names_set(o):
 def auto(k, go, n, who="him"):
     t = _auto(k, go, n, who); w = names().get(who)
     return w + t[4:] if w else t   # («بابا …» / «ماما …»: the same line with his name for them)
+_TAA = ("جامعه", "مدرسه", "كليه", "شركه", "عياده", "حديقه", "مكتبه", "حضانه", "جمعيه", "صيدليه", "قريه", "مدينه", "محطه", "سفاره", "وزاره", "اكاديميه", "أكاديميه")
+def _spelt(n):
+    """Dec 30 (a «…ه» for «…ة» on the TV): the ة the keyboard left as ه, in the common words of places only (his own name of it is kept as he wrote it)"""
+    return " ".join(x[:-1] + "ة" if x in _TAA or x[:2] == "ال" and x[2:] in _TAA else x for x in str(n).split(" "))
+def she(w):
+    """a name he typed with no «بنت» chosen yet: a girl's when it ends as most girls' names do here («…ة»، «…ى»، «…اء»)"""
+    w = str(w or "").strip(); return w[-1:] in ("ة", "ى") or w.endswith("اء") and len(w) > 3
+def fem(k):
+    """one he added is a girl: his own choice, or (none made yet) her name"""
+    o = _more.get(k) or {}; return o.get("g") == 1 or not o.get("gset") and she(o.get("name"))
 def _auto(k, go, n, who):
+    n = _spelt(n)
     if who in _more:   # Dec 29: one of the house he added, by the name he typed
-        w, f = _more[who]["name"], _more[who].get("g") == 1
+        w, f = _more[who]["name"], fem(who)   # (Dec 30, his photo: a girl's arrival said «وصل»)
         if go == NEAR: return f"{w} {'داخلة' if f else 'داخل'} على {n}"
         if k == "home" and go: return f"{w} {'نزلت' if f else 'نزل'} من البيت"
         return f"{w} {'خارجة' if f else 'خارج'} من {n}" if go else f"{w} {'وصلت' if f else 'وصل'} {n}"
@@ -125,7 +136,7 @@ def _more_write():
     os.replace(_more_file() + ".tmp", _more_file()); _more_all()
 def more(now=None):
     """for his page: [{id, name, g, on, linked, ago (minutes since that phone spoke; None = never)}]"""
-    now = now or time.time(); return [{"id": k, "name": _more[k]["name"], "g": _more[k].get("g", 0), "on": on(k), "linked": bool(_more[k].get("h")), "ago": int((now - _st[k]["t"]) / 60) if _st[k]["t"] else None} for k in WHO[2:]]
+    now = now or time.time(); return [{"id": k, "name": _more[k]["name"], "g": int(fem(k)), "on": on(k), "linked": bool(_more[k].get("h")), "ago": int((now - _st[k]["t"]) / 60) if _st[k]["t"] else None} for k in WHO[2:]]
 def more_op(o, now=None):
     """his page: {set: {id?, name?, g?, on?}} | {del: id} | {code: id} → (what to tell him, the code or "")"""
     now = now or time.time()
@@ -139,7 +150,7 @@ def more_op(o, now=None):
                 if not k: raise ValueError("كفاية كده أشخاص، امسح واحد الأول")
                 _more[k] = {"name": n, "g": 0, "on": True}
             if n: _more[k]["name"] = n
-            if "g" in s: _more[k]["g"] = 1 if s["g"] else 0
+            if "g" in s: _more[k].update(g=1 if s["g"] else 0, gset=1)   # (his own choice beats the guess from the name)
             if "on" in s: _more[k]["on"] = bool(s["on"])
             _more_write(); off = not _more[k]["on"]
         else:
@@ -386,7 +397,7 @@ def where(w=1000, h=900, now=None):
     for who in WHO:
         if who == "her" and her_gone(): continue   # (he took her slot off: not on the map)
         with _phl: x = dict(_seen[who]) if who in _seen else None
-        o = {"who": who, "at": None, "home": False, "t": 0, "src": "", "place": "", "eta": "", "why": "off" if not on(who) else "" if x else "ask" if who != "him" and _st[who]["t"] else "never", **({"name": _more[who]["name"], "g": _more[who].get("g", 0)} if who in _more else {"name": names()[who]} if names().get(who) else {})}; people.append(o)
+        o = {"who": who, "at": None, "home": False, "t": 0, "src": "", "place": "", "eta": "", "why": "off" if not on(who) else "" if x else "ask" if who != "him" and _st[who]["t"] else "never", **({"name": _more[who]["name"], "g": int(fem(who))} if who in _more else {"name": names()[who]} if names().get(who) else {})}; people.append(o)
         if x and not o["why"]:
             p = (x["la"], x["lo"]); d = {k: _dist(p, q) for k in known() for q in [point(k)] if q}; k = min(d, key=d.get) if d else ""; k = k if k and d[k] < R.get(k, 250) + 150 else ""
             home = bool(H) and (x["lan"] or k == "home"); p = H if home else p; km = farida_map.away(p, H) if H else 0

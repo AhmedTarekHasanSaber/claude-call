@@ -72,3 +72,35 @@ class Arrive(unittest.TestCase):
         self.assertIn("Gravity.TOP | Gravity.RIGHT", show)
         for k in ("آخر نسخة", "فيه أحدث", "\u00b7 "):   # Dec 30: the TV shows only «الإصدار N»
             self.assertNotIn(k, show)
+
+
+class ArrivalCardNotBlank(unittest.TestCase):
+    """Dec 30, his photo of the TV: an arrival card on a blank map (no home, no road, no ETA): the TV asked
+    for map.json while the road was still being made and gave up after 10 s. Now the picture is made before the TV is told,
+    kept, and handed over at once; and the line says «وصلت» for a girl and «جامعة» with its ة."""
+    def setUp(self):
+        import importlib, sys, os
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+        self.A = importlib.import_module("agent")
+
+    def test_the_tv_ask_never_waits_for_the_road(self):
+        A = self.A; from unittest import mock
+        A._tvarr.update(key="a" * 32, till=9e18, a={"lat": 10.5, "lon": 20.5, "place": "uni", "say": "x"}, both=True, map={"w": 1, "roads": [], "home": [1, 2], "way": [1, 2, 3, 4], "eta": "e"})
+        with mock.patch.object(A, "_tv_map", side_effect=AssertionError("made again on the TV's ask")), mock.patch.object(A, "_arr_pic", return_value=b""):
+            code, v, _ = A._tv_arrive_get("/arrive/" + "a" * 32 + "/map.json")
+        self.assertEqual(code, 200); self.assertEqual(v["way"], [1, 2, 3, 4]); self.assertEqual(v["eta"], "e")
+
+    def test_the_road_starts_at_the_saved_place(self):
+        A = self.A; from unittest import mock
+        with mock.patch.object(A.farida_places, "point", return_value=(10.5, 20.5)):
+            self.assertEqual(A._tv_way_from({"lat": 10.501, "lon": 20.501, "place": "uni"}), (10.5, 20.5))
+            self.assertEqual(A._tv_way_from({"lat": 10.9, "lon": 20.9, "place": "uni"}), (10.9, 20.9))   # (not there: from the fix)
+
+    def test_her_words_and_the_taa(self):
+        P = self.A.farida_places; old = dict(P._more)
+        try:
+            P._more.clear(); P._more["k1"] = {"name": "سارة", "g": 0, "on": True}; P._more["k2"] = {"name": "عمر", "g": 0, "on": True}
+            self.assertEqual(P._auto("uni", False, "مدرسه النور", "k1"), "سارة وصلت مدرسة النور")
+            self.assertEqual(P._auto("uni", False, "مدرسه النور", "k2"), "عمر وصل مدرسة النور")
+            P._more["k1"]["gset"] = 1; self.assertEqual(P._auto("uni", False, "النادي", "k1"), "سارة وصل النادي")   # (his own choice wins)
+        finally: P._more.clear(); P._more.update(old)
