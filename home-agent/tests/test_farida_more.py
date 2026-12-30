@@ -67,12 +67,13 @@ class Together(More):
     def test_together_is_one_announcement(self):
         a, b = self.add("ليان"), self.add("مليكة"); out = []
         import time; it = lambda w: {"id": "i" + w, "t": time.time(), "kind": "arrive", "lat": 10.0, "lon": 20.0, "place": "home", "name": "", "who": w, "say": "x"}
-        with mock.patch.object(A, "farida_car_msg_out", side_effect=out.append), mock.patch.object(A, "PLACE_GROUP_S", 0.3):
+        shown = []
+        with mock.patch.object(A, "farida_car_msg_out", side_effect=lambda x: (out.append(x), shown.append(dict(C.ARRIVE)))), mock.patch.object(A, "PLACE_GROUP_S", 0.3):
             A._place_group("arrive", "home", a, it(a)); A._place_group("arrive", "home", b, it(b)); A._place_group("leave", "work", "him", it("him"))
             import time; time.sleep(0.8)
         self.assertEqual(len(out), 2); many = [x for x in out if x.get("whos")][0]
-        self.assertEqual((many["whos"], many["who"], many["say"]), ([a, b], a, "ليان ومليكة وصلوا البيت")); self.assertEqual(C.arrive()["whos"], [a, b])
-        self.assertFalse([x for x in out if x["who"] == "him"][0].get("whos")); self.assertFalse(C.ARRIVE.get("whos") and C.ARRIVE["who"] == "him")
+        self.assertEqual((many["whos"], many["who"], many["say"]), ([a, b], a, "ليان ومليكة وصلوا البيت")); self.assertEqual(shown[out.index(many)]["whos"], [a, b])   # (what the card read at that moment; the other group may come after it)
+        self.assertFalse([x for x in out if x["who"] == "him"][0].get("whos")); self.assertFalse(shown[[x["who"] for x in out].index("him")].get("whos"))
         self.assertFalse(any("ليان" in s for s in self.said))   # (never a name in a log)
     def test_the_try_for_several(self):
         a, b = self.add("ليان"), self.add("مليكة"); seen = {}
