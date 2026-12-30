@@ -1326,6 +1326,54 @@
   // «الشبكة» tab (he asked Dec 16: «اعملي tab برضو بحجات الشبكه كلها و شيلها برضو من الاجهزه، زي الراوتر، الشبكة،
   // الاستهلاك»): the internet lines, the line's state, who is on the Wi-Fi, the usage, the router and what is blocked.
   // Each row opens the page it opened from «الأجهزة» before (devicesSheet(then) / netView / hostMenu / blocksSheet).
+  // Dec 30 (he said «ضيفي لي اوبشن في الصفحه بتاعه الشبكه … ان انا اقدر انيبل او ديسيبل الفي بي ان»): the router's VPN on / off
+  // from a switch, his alone (Claude never drops it by itself). Off asks first; the switch shows what the router says, «بيتوصل…»
+  // while it moves; an older house answers nothing and the row says so.
+  const VpnSw = (() => {
+    const SH = '<path d="M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.27,47,25.53a8,8,0,0,0,4.2,0c1-.26,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm-34.32,69.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/>';
+    let st = (() => { try { return JSON.parse(localStorage.getItem("vpnState") || "null"); } catch (e) { return null; } })(), doing = 0, old = 0, asked = 0;
+    const keep = (v) => { st = v; try { localStorage.setItem("vpnState", JSON.stringify(v)); } catch (e) {} };
+    const sub = () => doing ? tr(doing === 2 ? "بيقفل الـ VPN…" : "بيشغّل الـ VPN…") : old ? tr("الراوتر لسه مش بيعرف يعمل كده من هنا")
+      : !st ? tr("بسأل الراوتر…") : st.state === "2" ? tr("شغال: النت بيطلع من الـ VPN") : st.state === "1" ? tr("بيتوصل…") : st.on ? tr("مفتوح بس مش متوصل لسه") : tr("مقفول: النت بيطلع من غيره");
+    const col = () => st && st.state === "2" ? "#1fbf62" : st && st.on ? "#ff9f0a" : "#636366";
+    const row = () => `<div class="row nrow" data-n="vpn" id="nt_vpn"><div class="ic pro" style="--c1:${col()};--c2:color-mix(in srgb,${col()} 62%,#000)"><svg viewBox="0 0 256 256" fill="currentColor">${SH}</svg></div>
+          <div class="ri"><b>${esc(tr("الـ VPN"))}</b><small id="vpnl">${esc(sub())}</small></div>
+          <button class="sw ${st && st.on ? "on" : ""}" id="vpnsw" aria-label="VPN"${doing || old ? " disabled" : ""}></button></div>`;
+    const swap = () => { const e = document.getElementById("nt_vpn"); if (!e) return; const t = document.createElement("div"); t.innerHTML = row();
+      const n = t.firstElementChild; if (e.dataset.arrId) n.dataset.arrId = e.dataset.arrId; e.replaceWith(n); };   // (Arrange's mark stays)
+    const paint = () => { swap(); bind(); };
+    const look = async () => { try { const b = await nasDevices({ op: "vpn", look: 1 }); if (b && b.vpn && b.vpn.state !== undefined) { old = 0; keep(b.vpn); } else if (b && !b.vpn) old = 1; } catch (e) {} };
+    async function set(on) {
+      doing = on ? 1 : 2; paint();
+      try {
+        let b = await nasDevices({ op: "vpn", set: on }), v = b && b.vpn;
+        if (!v) { doing = 0; old = 1; paint(); return; }
+        for (let i = 0; i < 30 && (v.state === "doing" || (on ? v.state !== "2" : v.on)); i++) {
+          await new Promise((r) => setTimeout(r, 4000));
+          try { b = await nasDevices({ op: "vpn", look: 1 }); if (b && b.vpn) v = b.vpn; } catch (e) {}
+        }
+        doing = 0; if (v.state !== "doing") keep(v); paint();
+        toast(on ? (v.state === "2" ? "✓ " + tr("الـ VPN اشتغل") : (v.why || tr("الراوتر لسه بيوصّل الـ VPN"))) : (!v.on ? "✓ " + tr("الـ VPN اتقفل") : (v.why || tr("الراوتر ماقفلش الـ VPN"))));
+        native.vibrate(20);
+      } catch (e) { doing = 0; paint(); toast(FI.arErr ? FI.arErr(e.message, "مقدرتش أكلّم الراوتر") : e.message); }
+    }
+    function ask() {
+      const m = document.createElement("div");
+      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet"><div>
+        <h3>${esc(tr("تقفل الـ VPN؟"))}</h3>
+        <small class="rhint">${esc(tr("النت في البيت كله هيطلع من غير VPN لحد ما ترجّعه من هنا."))}</small>
+        <button class="opt" data-go="1">${esc(tr("اقفله"))}</button><button class="opt ghost" data-no="1">${esc(tr("لأ"))}</button></div></div>`;
+      document.body.appendChild(m);
+      m.querySelector(".sheet-bg").onclick = m.querySelector("[data-no]").onclick = () => m.remove();
+      m.querySelector("[data-go]").onclick = () => { m.remove(); set(false); };
+    }
+    function bind() {
+      const b = document.getElementById("vpnsw"); if (!b) return;
+      b.onclick = (ev) => { ev.stopPropagation(); if (doing || old) return; if (st && st.on) ask(); else set(true); };
+      if (!doing && Date.now() - asked > 30000) { asked = Date.now(); look().then(() => { if (!doing) paint(); }); }
+    }
+    return { row, bind };
+  })();
   function netTab() {
     const d = camsState() || {}, h = House.get(), uc = UsageCache.get() || d.usage;
     const disc = (c, ico) => `<div class="ic pro" style="--c1:${c};--c2:color-mix(in srgb,${c} 62%,#000)">${ico}</div>`;
@@ -1351,6 +1399,7 @@
           <div class="ri"><b>استهلاك النت</b><small>${esc(uSub)} · مين بيسحب إيه</small></div></button>
         <button class="row nrow" data-n="router" id="nt_router">${disc("#12a5b8", svg(ICONS.router[2]))}
           <div class="ri"><b>الراوتر</b><small>${r ? (r.on ? "شغال · " : "مش باين · ") : ""}ريستارت والاختيارات</small></div></button>
+        ${VpnSw.row()}
         <button class="row nrow" data-n="blocks" id="blocks">${disc("#f2443a", I.lock)}
           <div class="ri"><b>الحاجات الممنوعة</b><small class="wrap">اللي اتوقف في البيت، وترجّع أي حاجة منهم</small></div></button>
       </div>`;
@@ -1362,6 +1411,7 @@
     on("nt_usage", () => devicesSheet("usage"));
     on("nt_router", () => { const r = ((camsState() || {}).hosts || {}).router; if (r) hostMenu("router", r); else toast("لسه مفيش بيانات من الـ NAS"); });
     on("blocks", () => blocksSheet());
+    VpnSw.bind();
     app.querySelectorAll(".netlines [data-h]").forEach((b) => b.onclick = () => devicesSheet("usage"));
     // each row on its own, no titles (Dec 18: «ارتب كل واحده لوحدها»… «شيل ال titles خالص و خليهم كلهم 1 layer»)
     Arrange.on(app.querySelector("#netarr"), "netrows", (e) => e.dataset.n);
