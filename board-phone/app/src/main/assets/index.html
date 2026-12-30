@@ -81,6 +81,12 @@
     <h1>مكانك بيتبعت للبيت</h1>
     <div class="card"><p class="pp" id="onlyst"></p></div>
   </section>
+    <div class="card" id="linkcard" hidden>
+      <b class="pt">كود «أماكني»</b>
+      <p class="pp">اكتبي الكود اللي طارق طلّعه لك من «أماكني» في برنامجه، وموبايلك على واي فاي البيت.</p>
+      <div class="add"><input id="lcode" inputmode="numeric" maxlength="6" placeholder="٦ أرقام" style="flex:1;min-width:0"><button class="btn ok" id="lgo">ربط</button></div>
+      <p class="pp" id="lst"></p>
+    </div>
     <div class="card" id="tscard" hidden>
       <b class="pt">من بره البيت</b>
       <p class="pp" id="tsst"></p>
@@ -188,12 +194,12 @@
   $("clear").onclick = () => { if (confirm("اللوحة هتفضى خالص دلوقتي. أكمّل؟")) run({ op: "farida_board_clear" }); };
 
   // ---- let in once, with his code
-  function pairShow(why) { $("board").hidden = true; $("only").hidden = true; $("tscard").hidden = true; ["placecard", "mapcard", "onlycard"].forEach((k) => { const e = $(k); if (e) e.hidden = true; }); $("pair").hidden = false; $("pair").classList.add("in"); if (N && N.setPaired) N.setPaired(false); $("pairst").className = "st" + (why ? " warn" : ""); $("pairst").textContent = why || ""; }
-  function boardShow() { $("pair").hidden = true; $("only").hidden = true; $("board").hidden = false; $("board").classList.add("in"); if (window.onPlace) setTimeout(window.onPlace, 0); }
+  function pairShow(why) { $("board").hidden = true; $("linkcard").hidden = true; $("only").hidden = true; $("tscard").hidden = true; ["placecard", "mapcard", "onlycard"].forEach((k) => { const e = $(k); if (e) e.hidden = true; }); $("pair").hidden = false; $("pair").classList.add("in"); if (N && N.setPaired) N.setPaired(false); $("pairst").className = "st" + (why ? " warn" : ""); $("pairst").textContent = why || ""; }
+  function boardShow() { $("pair").hidden = true; $("only").hidden = true; $("board").hidden = false; $("board").classList.add("in"); if (window.onPlace) setTimeout(window.onPlace, 0); try { linkDraw(); } catch (e) { /* before it is set */ } }
   // a phone for its place only (Dec 29, his «ضيفلي شخصين كمان للاماكن»: two of the house's young ones): no board, no star; one screen, and ONE yes for the place
   // and the map together, made with their father on the phone
   const isOnly = () => !!(N && N.only && N.only());
-  function onlyShow() { $("pair").hidden = true; $("board").hidden = true; $("only").hidden = false; $("only").classList.add("in"); placeDraw(); }
+  function onlyShow() { $("pair").hidden = true; $("linkcard").hidden = true; $("board").hidden = true; $("only").hidden = false; $("only").classList.add("in"); placeDraw(); }
   const ONLY = {
     ask: "لسه مفيش موافقة، ومفيش حاجة بتتبعت.",
     perm: "محتاج إذن الموقع والإشعارات من الموبايل.",
@@ -224,6 +230,21 @@
     on: ["شغال: مكانك بيروح للبيت لما تقربي أو تخرجي من أماكنك." + OFFHOW, "ok"],
   };
   let placeLater = false;
+  // Dec 30 (he asked «عايز تطبيق هبة يبقى زي … أقدر أضيفه من تحت كده ويشتغل بنفس الطريقة»): her place goes the way of the house's
+  // other phones: a «أماكني» code he makes in his app, typed here; the board stays hers. Then her one yes (the place and the map).
+  const linked = () => localStorage.getItem("placeLinked") === "1";
+  let linkAsk = false;
+  function linkDraw() { $("linkcard").hidden = linked() || $("board").hidden; }
+  $("lcode").oninput = () => { $("lcode").value = $("lcode").value.replace(/[^0-9٠-٩]/g, "").replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).slice(0, 6); };
+  $("lgo").onclick = async () => {
+    const code = $("lcode").value; if (code.length !== 6) { $("lst").className = "pp warn"; $("lst").textContent = "الكود ٦ أرقام"; return; }
+    $("lgo").disabled = true; $("lst").className = "pp"; $("lst").textContent = "بدوّر على البيت…";
+    try {
+      const r = await nas("POST", "/board/pair", { code });
+      if (r.code === 200 && r.j && r.j.ok && r.j.only === "place") { localStorage.setItem("placeLinked", "1"); $("lcode").value = ""; $("lst").textContent = ""; linkAsk = true; placeLater = false; linkDraw(); placeDraw(); toast("✓ اتربط مع البيت"); return; }
+      $("lst").className = "pp warn"; $("lst").textContent = r.code === 200 ? "ده مش كود «أماكني»" : r.code ? ((r.j && r.j.error) || "حصلت مشكلة") : "مش لاقية البيت: لازم واي فاي البيت";
+    } finally { $("lgo").disabled = false; }
+  };
   function placeDraw() {
     if (!N || !N.place) return;
     const v = N.place(), t = PLACE[v] || PLACE.ask;
@@ -234,6 +255,15 @@
       $("onlycard").hidden = !(v === "ask" || v === "perm") || placeLater || $("only").hidden;
       $("onlyyes").hidden = v !== "ask"; $("onlyperm").hidden = v !== "perm";
       return;
+    }
+    if (linkAsk) {   // (just linked: her one yes for the place and the map, until it is given)
+      const m = N.map ? N.map() : "";
+      const need = v === "ask" || v === "perm" || m !== "yes";
+      if (!need) linkAsk = false;
+      $("placecard").hidden = $("mapcard").hidden = true;
+      $("onlycard").hidden = !need || placeLater;
+      $("onlyyes").hidden = !(v === "ask" || m !== "yes") || v === "perm"; $("onlyperm").hidden = v !== "perm";
+      if (need) return;
     }
     // Dec 29 (he said «شيل المربع اللي فال app تحت بتاع اماكني»): no card on the board; her yes is asked once in a sheet over it,
     // gone once she answered; while on, Android's own notice says it (and how to take it back)

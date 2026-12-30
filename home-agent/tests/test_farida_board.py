@@ -104,7 +104,7 @@ class OtherPhone(unittest.TestCase):
         self.assertIn("farida_board.other(", src)
         # Dec 28: her place, only after the key, «her» fixed by the house (never from the body), no diag, no point answered
         fx = src[src.index('    if p == "/board/fix":'):src.index('    op = str(obj.get("op") or "farida_board")')]
-        self.assertLess(src.index('if not who and not farida_board.key_ok(key) or who and p != "/board/fix": return _board_no(ip, "op")'), src.index('    if p == "/board/fix":'))
+        self.assertLess(src.index('if not (board or who and p == "/board/fix"): return _board_no(ip, "op")'), src.index('    if p == "/board/fix":'))
         self.assertIn('on = farida_fix_her(f, _via_of(ip) == "lan", who or "her")', fx)                                 # his switch decides (farida_fix_her)
         self.assertNotIn("diag(", fx); self.assertNotIn('obj.get("who")', fx); self.assertIn('return 200, {"ok": True, "on": bool(on)}', fx)
         self.assertIn('if obj.get("ask"): f = None', fx)                                                     # the hourly «is it on?» carries no place
@@ -124,14 +124,20 @@ class OtherPhone(unittest.TestCase):
         finally: b._seen.clear(); b._seen.update(was)
 
     def test_place_only_keys_first(self):
-        # Dec 29: a key that is a place-only phone's is that person's place, even if it is also a board key; it is no board phone
+        # Dec 29: a key that is a place-only phone's is that person's place, even if it is also a board key;
+        # Dec 30 (he asked, Heba's phone linked in «أماكني» like the others): a key that is ALSO the board's keeps the board
         import agent as A
         from unittest import mock
-        with mock.patch.object(A.farida_board, "key_ok", return_value=True), mock.patch.object(A.farida_places, "more_who", return_value="k1"), \
+        with mock.patch.object(A.farida_board, "key_ok", return_value=False), mock.patch.object(A.farida_places, "more_who", return_value="k1"), \
              mock.patch.object(A.farida_board, "phone_seen") as seen, mock.patch.object(A, "farida_fix_her", return_value=True) as fx, mock.patch.object(A, "_via_of", return_value="lan"):
             self.assertEqual(A._board_post("/board/fix", "10.0.0.9", "ab" * 20, {"ask": 1}), (200, {"ok": True, "on": True}))
             self.assertEqual(fx.call_args[0][2], "k1"); seen.assert_not_called()
-            self.assertEqual(A._board_post("/board/op", "10.0.0.9", "ab" * 20, {"op": "farida_board"})[0], 403)
+            self.assertEqual(A._board_post("/board/op", "10.0.0.9", "ab" * 20, {"op": "farida_board"})[0], 403)   # (a young one's phone never changes the board)
+        with mock.patch.object(A.farida_board, "key_ok", return_value=True), mock.patch.object(A.farida_places, "more_who", return_value="k3"), \
+             mock.patch.object(A.farida_board, "phone_seen") as seen, mock.patch.object(A, "farida_fix_her", return_value=True) as fx, mock.patch.object(A, "_via_of", return_value="lan"):
+            self.assertEqual(A._board_post("/board/fix", "10.0.0.9", "ab" * 20, {"ask": 1})[0], 200)
+            self.assertEqual(fx.call_args[0][2], "k3")   # (her place the «أماكني» way)
+            self.assertNotEqual(A._board_post("/board/op", "10.0.0.9", "ab" * 20, {"op": "farida_board"})[0], 403)   # (the board stays hers)
         src = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
         self.assertIn('if self.headers.get("X-Board-App", "") in ("layan", "koky"): obj["kid"] = 1', src)
 

@@ -11389,9 +11389,10 @@ def _board_post(p, ip, key, obj, build=""):
         try: farida_board.pair(obj.get("code"), obj.get("key"))
         except ValueError as e: _board_no(ip, "pairing"); return 403, {"error": str(e)}
         diag(f"board phone: a phone let in at .{str(ip).rsplit('.', 1)[-1]}"); return 200, dict({"ok": True, "farida_board": farida_board.get()}, **({"uk": _board_uk(obj.get("key"))} if signing.SECRET else {}))   # (uk: her phone's own secret, kept by the app, never shown to the page)
-    who = farida_places.more_who(key)   # Dec 29: one of the house he added: its place and nothing else (asked first: a key that holds both is never taken for hers)
-    if not who and not farida_board.key_ok(key) or who and p != "/board/fix": return _board_no(ip, "op")
-    if not who: farida_board.phone_seen(key, build)   # (a young one's phone is no board phone in `house farida board`)
+    who = farida_places.more_who(key)   # Dec 29: one of the house he added: its place and nothing else (asked first: her place goes the «أماكني» way when she has both)
+    board = farida_board.key_ok(key)   # Dec 30 (he asked): Heba's phone, the board's own, also linked in «أماكني» like the others: the board stays hers
+    if not (board or who and p == "/board/fix"): return _board_no(ip, "op")
+    if board: farida_board.phone_seen(key, build)   # (a young one's phone is no board phone in `house farida board`)
     if p == "/board/fix":   # her place (Dec 28, after HER yes in her app; on / off is his, from his app): the house's news for her; no diag, no point kept or answered
         if obj.get("ask"): f = None   # («is it on?», with no place in it, while his switch has it off)
         else:

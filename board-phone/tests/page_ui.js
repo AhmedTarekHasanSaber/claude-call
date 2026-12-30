@@ -14,7 +14,7 @@ const path = require('path');
       ts: () => JSON.stringify(S.ts === 'NeedsLogin' ? { state: S.ts, url: 'https://login.tailscale.com/a/abc123def' } : { state: S.ts }), tsLogin: () => { S.tsLogins++; }, place: () => S.place, latest: () => { S.lat = (S.lat || 0) + 1; setTimeout(() => onLatest(S.latest || 1), 20); }, uiOk: () => { S.uiok = (S.uiok || 0) + 1; }, upNow: () => { S.ups = (S.ups || 0) + 1; setTimeout(() => onUp(S.upRes || 'same'), 30); }, map: () => (S.map === '' && S.place === 'on') ? 'ask' : S.map, mapSet: (y) => { S.maps.push(y); S.map = y ? 'yes' : 'no'; }, agree: () => { S.agreed++; S.place = 'on'; },
       req(id, method, path, body) {
         const o = body ? JSON.parse(body) : {}; let code = 200, r;
-        if (path === '/board/pair') { if (o.key) code = 400; else if (o.code === S.code) { S.paired = true; r = { ok: true, farida_board: out() }; } else { code = 403; r = { error: 'الكود غلط' }; } }
+        if (path === '/board/pair') { if (o.key) code = 400; else if (o.code === '777777' && S.paired) { r = { ok: true, only: 'place' }; S.linkedPairs = (S.linkedPairs || 0) + 1; } else if (o.code === S.code) { S.paired = true; r = { ok: true, farida_board: out() }; } else { code = 403; r = { error: 'الكود غلط' }; } }
         else if (path === '/board/op') {
           if (S.deny) { code = 403; r = { error: 'not paired' }; }
           else {
@@ -86,6 +86,14 @@ const path = require('path');
   if (await p.$('#mapline') || await p.$('#mapflip')) errs.push('map: no line or switch under the board (Dec 29, he said «شيلي الكلمة … تحت»)');
   // the build number (Dec 29): a tap looks for a newer one; latest said, a new one said
   if (!(await p.evaluate(() => __S.uiok))) errs.push('ui: the page says it came up whole (uiOk), else a page from the house is dropped');
+  // Dec 30 (he asked): her place the «أماكني» way, a code from his app; the board stays; then her one yes for the map
+  if (!(await vis('#linkcard'))) errs.push('link: the «أماكني» code card on the board');
+  await p.evaluate(() => { __S.map = 'no'; }); await p.fill('#lcode', '777777'); await p.click('#lgo'); await p.waitForTimeout(250);
+  if (await p.evaluate(() => __S.linkedPairs) !== 1 || await vis('#linkcard') || !(await vis('#board'))) errs.push('link: linked, the card gone, the board still there');
+  if (!(await vis('#onlycard')) || !(await vis('#onlyyes'))) errs.push('link: her one yes asked after linking');
+  await p.click('#onlyyes'); await p.waitForTimeout(400);
+  if (await p.evaluate(() => __S.map) !== 'yes' || await vis('#onlycard')) errs.push('link: her yes gives the map, then the sheet is gone');
+  if (await p.evaluate(() => localStorage.getItem('placeLinked')) !== '1') errs.push('link: kept on the phone');
   // his word (Dec 30): only «الإصدار N», nothing beside it
   if ((await p.textContent('#ver')).trim() !== 'الإصدار ١') errs.push('ver: only «الإصدار N»: ' + await p.textContent('#ver'));
   await p.click('#ver'); await p.waitForTimeout(150);
