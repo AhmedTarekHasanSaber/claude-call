@@ -9,6 +9,7 @@ import time
 
 GET = {"/farida/home.json", "/farida/conf.json", "/farida/mind.json", "/farida/hb", "/farida/again", "/farida/name", "/farida/name/model.json",
        "/farida/moves.json", "/farida/genie.json", "/farida/genie/pic", "/farida/board.json", "/farida/apps.json",
+       "/farida/ui.json", "/farida/ui.zip",   # (her page without an APK, signed: Dec 30)
        "/farida/people"}   # (her eyes know the people of the house, as the tablet's: he said Dec 30 «حتى التعرف على الاشخاص»; read only: her phone never writes them)
 POST = {"/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think"}
 CONF = ("key", "voice", "lang", "call", "v", "models", "hear", "talk")

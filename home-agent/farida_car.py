@@ -9,7 +9,7 @@ No plate, no name here or in a log; a place only his last arrival, in RAM (he as
 import collections, hashlib, hmac, json, os, re, threading, time, uuid
 
 FILE, WINDOW = "/data/farida_car.json", 600
-GET = {"/farida/conf.json", "/farida/hb", "/farida/out", "/farida/again", "/farida/name/model.json", "/farida/mind.json"}
+GET = {"/farida/conf.json", "/farida/hb", "/farida/out", "/farida/again", "/farida/name/model.json", "/farida/mind.json", "/farida/ui.json", "/farida/ui.zip"}
 POST = {"/farida/diag", "/farida/hear", "/farida/think", "/farida/cmd", "/farida/devices", "/farida/carmsg", "/farida/talk", "/farida/mind"}
 CONF = ("key", "voice", "lang", "call", "v", "models", "hear", "talk")
 _lock = threading.Lock()

@@ -3641,6 +3641,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     HIS CORE RULE «on the house Wi-Fi local at once, never Tailscale» (ec263288): `Nas.homeNow`: on the network the house answered on in the last 2 minutes, a miss is asked again on the Wi-Fi and never goes to
     Tailscale; another network is asked anew at once; the same for the car and Layan's phone (one Nas.java). `tsTake`: whoever answers /cc/ping can't replace the kept Tailscale address while it answers as the house.
 
+    HIS NAMES FOR THE FIRST TWO (Dec 30, «زرار يبقى فيه الشخصيات كلها … اقدر اغير اسمهم صورتهم»): `farida_places` op `names: {him | her}` ("" = back to «بابا» / «ماما»), kept at
+    home alone (mode 600), answered as `farida_names`, on his map (`name`) and at the head of what the house says («… وصل البيت»).
+    A build made again under its own number (another sha256) is taken by the house too, once (`dist_sync_once`, `test_dist.py`); /farida/ui.json, /farida/ui.zip go to the tablet, the car and Layan's phone.
+
 ## فريدة in the car (he asked Dec 26, thread «Farida Car»)
 - The car is let in over HIS TAILNET too (Dec 26, he was out of the house): `house farida pair car` opens 10 min for the first new Farida asking from
   the home Wi-Fi OR Tailscale (100.64/10); the box joins the tailnet only by his own sign-in on his phone (the QR on her screen), so it is still his act.
@@ -3821,8 +3825,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - The debugging keeper (he asked Dec 26 «يفتح ال usb & wireless debug automatic»): `farida-car/keeper`
   (com.claudecall.faridacar, `dist/farida-car-keeper.apk`) turns USB and Wireless debugging back on at boot, when
   opened and whenever they go off; it needs `adb shell pm grant com.claudecall.faridacar android.permission.WRITE_SECURE_SETTINGS`
-  once. Wireless debugging still lets in only a computer paired by its code (the Dynabook). Its job moves into her car
-  profile later.
+  once. Wireless debugging still lets in only a computer paired by its code (the Dynabook). Its job is
+  inside her car app since build 121 (`CarDebug.java`), the same package, so her app took its place on the box; the file
+  `dist/farida-car-keeper.apk` is gone since Dec 30 (he said «ادمج برنامج العربية التاني جوه فريدة»): ONE app on the box.
 - The car's screen (demo `farida-car/demo/index.html?s=idle|listen|speak|door|confirm|offline`, her own face.js): the
   eyes in the middle, one line of what she said in big letters under them, one big mic button, a small card for what
   happened (green done, amber the door, red needs his «أكيد»), the house and the internet as two dots with words.

@@ -295,6 +295,9 @@ class FaridaCar(unittest.TestCase):
 
     def test_he_controls_hers_from_his_app(self):   # «التحكم الكامل من farida mobile app»
         P = self._pl(); op = agent.farida_places_op; g = lambda: next(x for x in op({})["farida_places"] if x["id"] == "work"); self.addCleanup(lambda: P.her_set(True)); n = lambda k: car.TOLD.clear() or car.msg_in({"kind": k, "place": "work", "_who": "her"})
+        self.assertEqual(op({})["farida_names"], {"him": "", "her": ""}); r = op({"names": {"her": " <سلمى>\u202e "}}); self.assertEqual((r["farida_names"], r["result"]), ({"him": "", "her": "سلمى"}, "✓ اتحفظ"))   # his names for the first two (Dec 30)
+        self.assertEqual((P.say("home", False, {}, "her"), P.say("home", False, {}), P.auto("home", True, "البيت", "her")), ("سلمى وصلت البيت", "بابا وصل البيت", "سلمى نزلت من البيت")); self.assertEqual(os.stat(P._names_file()).st_mode & 0o777, 0o600)
+        P._names["d"] = None; self.assertEqual(P.names()["her"], "سلمى"); op({"names": {"her": ""}}); self.assertEqual(P.say("home", False, {}, "her"), "ماما وصلت البيت")
         self.assertEqual(op({})["farida_her"], {"on": True, "ago": None}); self.assertEqual(g()["her"]["arrive"], {"on": True, "text": "", "auto": "ماما داخلة على الشغل"})
         op({"set": {"id": "work", "her_leave_on": False, "her_arrive_text": "ماما في المكتب"}}); x = g(); self.assertEqual((x["her"]["leave"]["on"], x["leave"]["on"], x["her"]["arrive"]["text"], x["arrive"]["text"]), (False, True, "ماما في المكتب", ""))
         self.assertTrue(n("leave")[1]["off"]); self.assertEqual(n("arrive")[2], "ماما في المكتب"); self.assertEqual(n("near")[2], "ماما داخلة على الشغل")

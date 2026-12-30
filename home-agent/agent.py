@@ -1251,6 +1251,13 @@ def serve_clips(outside=False):
                 fp = _whisper_file(wm.group(1))
                 if not fp: return self._send(503, {"error": "the NAS is still getting it"})
                 return self._send_file_range(fp, "application/octet-stream")
+            if p in ("/farida/ui.json", "/farida/ui.zip"):   # Dec 30 (APKs as rare as possible): her screen's newest bundle, the tablet and the car, home Wi-Fi or Tailscale
+                no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                df = dist_file("farida-ui.json" if p.endswith(".json") else "farida-ui.zip")
+                if not df: return self._send(404, {"error": "no bundle yet"})
+                if p.endswith(".json"): return self._send(200, open(df[0], "rb").read(), df[1])
+                return self._send_file_range(df[0], df[1])
             if p == "/farida/app.apk":   # resumable (Range: bytes=N-) with its build and sha256: mobile data never takes it twice
                 try:
                     with open(FARIDA_APK, "rb") as fh:
@@ -10070,7 +10077,7 @@ def _farida_hb_view():
 # farida reload|restart» while adb can't reach her (out of the house on mobile data) = {"ctl": {"seq", "cmd"}}; she
 # does it once and acks the seq on her next report.
 FARIDA_DIAG_MAX = 8 * 1024
-_FDIAG_DEV = ("v", "wv", "wvpkg", "sdk", "rel", "model", "net", "bat", "chg", "owner", "home", "lux", "ready", "up", "ts",
+_FDIAG_DEV = ("v", "ui", "wv", "wvpkg", "sdk", "rel", "model", "net", "bat", "chg", "owner", "home", "lux", "ready", "up", "ts",
               "scr", "bright", "page", "upd", "via", "mob", "all", "on", "vol", "mem", "wf", "apps", "dsk", "meet", "mic", "plc")   # plc: his places (build 147): «3.ok.fix.in» = known . may look . a fresh fix . in one of them; mic: the car's microphone as Android tells it (build 133); meet: «on.12m.p24.u22» = in a meeting . minutes . pieces . written down here (.loud = the tablet isn't really mute), «off.3» = still to come home; apps: farida_apps.told; dsk: GB free / in all; wf: the Wi-Fi's switch, how often she opened it again (Wifi.java); on: the screen (0 = he turned it off: she sleeps for real); mem: MB free / in all (Dec 23: what closed her)
 _fdiag = {"t": 0.0, "lines": collections.deque(maxlen=30), "seen": {}, "said": collections.deque(maxlen=12), "dev": {},
           "ctl": {"seq": int(time.time()), "cmd": "", "t": 0.0, "ack": 0, "ack_t": 0.0}, "lock": threading.Lock()}
@@ -10669,10 +10676,11 @@ def farida_places_op(req):
     if isinstance(req.get("set"), dict): res = farida_places.save(req["set"])
     elif req.get("del"): res = farida_places.drop(str(req["del"]))
     elif isinstance(req.get("her"), dict) and "on" in req["her"]: res = farida_places.her_set(req["her"]["on"]); diag("farida places: the second phone " + ("on" if req["her"]["on"] else "off")); _places_kick.set()
+    elif isinstance(req.get("names"), dict): res = farida_places.names_set(req["names"]); diag("farida places: a name changed"); _places_kick.set()
     elif isinstance(req.get("pic"), dict): res = farida_places.pic_put(req["pic"]); diag(f"farida places: pictures: {len(farida_places.pics())} here")
     elif isinstance(req.get("more"), dict): res, code = farida_places.more_op(req["more"]); diag(f"farida places: {len(farida_places.more())} more of the house"); _places_kick.set()
-    if res and not {"her", "more", "pic"} & set(req): _places_kick.set(); diag(f"farida places: {'one saved' if 'set' in req else 'one taken away'}, {len(farida_places.known())} kept")
-    return {"farida_places": farida_places.listed(), "farida_her": farida_places.her(), "farida_more": farida_places.more(), "farida_pl_pics": farida_places.pics(), **({"farida_more_code": code} if code else {}), **({"result": res} if res else {})}
+    if res and not {"her", "more", "pic", "names"} & set(req): _places_kick.set(); diag(f"farida places: {'one saved' if 'set' in req else 'one taken away'}, {len(farida_places.known())} kept")
+    return {"farida_places": farida_places.listed(), "farida_her": farida_places.her(), "farida_names": farida_places.names(), "farida_more": farida_places.more(), "farida_pl_pics": farida_places.pics(), **({"farida_more_code": code} if code else {}), **({"result": res} if res else {})}
 
 def _arr_pic(what, a=None):
     """the arrival card's pictures (Dec 29: what he puts in «أماكني» shows on the screens): who = whose it is (his own from there, else the one kept before), place = the place's logo, home = the home's; b"" = none"""
@@ -11094,21 +11102,24 @@ def _farida_apk_sync():
 # ---- every Farida app's updates from the house when it is at home (he said Dec 29, rule 1: «لو لقط واي فاي البيت يتعامل local») ----
 DIST_DIR = "/data/dist"
 DIST_APPS = {"version.json": "claude-call.apk", "board-version.json": "board.apk", "layan-version.json": "layan.apk",
-             "koky-version.json": "koky.apk", "farida-car-version.json": "farida-car.apk"}   # (the tablet has /farida/app.apk, the TV its own push)
+             "koky-version.json": "koky.apk", "farida-car-version.json": "farida-car.apk",
+             "farida-ui.json": "farida-ui.zip"}   # (the tablet has /farida/app.apk, the TV its own push; farida-ui = her screen without an APK, Dec 30)
 
 def _dist_held(vj):
     try: return json.load(open(os.path.join(DIST_DIR, vj)))
     except (OSError, ValueError): return {}
 
 def dist_sync_once():
-    """Each app's newest version from GitHub's dist/, kept on the NAS for the LAN door's /dist/: only a new versionCode is
-    downloaded (whole, sha256 checked when given), so the disk is written once per new build. Returns what was taken."""
+    """Each app's newest version from GitHub's dist/, kept on the NAS for the LAN door's /dist/: only a new versionCode (or the
+    same one with another sha256) is downloaded (whole, sha256 checked when given), so the disk is written once per new build. Returns what was taken."""
     took = []
     os.makedirs(DIST_DIR, exist_ok=True)
     for vj, apk in DIST_APPS.items():
         try:
             want = json.loads(urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/main/dist/{vj}?t={int(time.time())}", timeout=20).read())
-            if int(want.get("versionCode") or 0) <= int(_dist_held(vj).get("versionCode") or 0) and os.path.exists(os.path.join(DIST_DIR, apk)): continue
+            held = _dist_held(vj); n, h = int(want.get("versionCode") or 0), int(held.get("versionCode") or 0)
+            again = n == h and want.get("sha256") and want["sha256"] != held.get("sha256")   # (Dec 30: a build made again under its own number before anybody took it)
+            if n <= h and not again and os.path.exists(os.path.join(DIST_DIR, apk)): continue
             data = _gh_whole(f"https://raw.githubusercontent.com/{REPO}/main/dist/{apk}?t={int(time.time())}")
             if not data.startswith(b"PK"): raise ValueError("not an apk")
             sha = str(want.get("sha256") or "").lower()
@@ -11134,7 +11145,7 @@ def dist_file(name):
     """(path, content type) of a file the LAN door may give at /dist/<name>, or None."""
     if name in DIST_APPS or name in DIST_APPS.values():
         fp = os.path.join(DIST_DIR, name)
-        if os.path.exists(fp): return fp, ("application/json; charset=utf-8" if name.endswith(".json") else "application/vnd.android.package-archive")
+        if os.path.exists(fp): return fp, ("application/json; charset=utf-8" if name.endswith(".json") else "application/zip" if name.endswith(".zip") else "application/vnd.android.package-archive")
     return None
 
 def _news_wx(): _wx_refresh(); return _wx["data"]
