@@ -119,6 +119,11 @@ public class MainActivity extends Activity {
                 ui.post(() -> { if (web != null) web.evaluateJavascript(js, null); });
             }).start();
         }
+        /** his rule 11: the newest build of this app, answered on window.onNewest(n) (-1 = no answer) */
+        @JavascriptInterface public void newest() {
+            final Context c = MainActivity.this;
+            new Thread(() -> { final int n = Updater.newest(c); ui.post(() -> { if (web != null) web.evaluateJavascript("window.onNewest&&onNewest(" + n + ")", null); }); }).start();
+        }
         @JavascriptInterface public int version() { try { return (int) (Build.VERSION.SDK_INT >= 28 ? getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode() : getPackageManager().getPackageInfo(getPackageName(), 0).versionCode); } catch (Exception e) { return 0; } }
         /** her places: "ask" (she hasn't said yes), "perm" (yes, but Android's permission not given), "paused" (the house has it off),
          *  "fg" (on, only till the phone restarts or the app updates: no «all the time»), "on" */

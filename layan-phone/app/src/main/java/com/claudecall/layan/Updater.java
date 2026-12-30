@@ -29,6 +29,20 @@ final class Updater {
     /** the last look's answer, for a tap on the build number (Dec 29): "same" | "new <v>" | "fail" | "busy" */
     static volatile String res = "";
 
+    /** his rule 11 (Dec 30): the newest build of THIS app, for «✓ آخر نسخة» / «فيه أحدث: M» beside its number: asked of the house at
+     *  home (/dist/ on its LAN door), GitHub away or when the house holds none; -1 = no answer. Never installs anything; call it off the UI thread. */
+    static int newest(final Context c) {
+        try {
+            String home = Nas.prefs(c).getString("nas", ""), pre = Nas.local24();
+            if (!home.isEmpty() && pre != null && home.startsWith("http://" + pre)) {
+                Nas.Res hr = Nas.http(c, home + "/dist/layan-version.json", "GET", null, 2500);
+                if (hr.code == 200) return new JSONObject(hr.text).optInt("versionCode", -1);
+                if (hr.code != 404 && hr.code != 0) return -1;
+            }
+            return new JSONObject(new String(get(RAW + "layan-version.json?t=" + System.currentTimeMillis() / 60000, 64 * 1024), "UTF-8")).optInt("versionCode", -1);
+        } catch (Exception e) { return -1; }
+    }
+
     static void check(final Context c) { check(c, null, false, false); }
 
     static void check(final Context c, final Runnable done) { check(c, done, false, false); }

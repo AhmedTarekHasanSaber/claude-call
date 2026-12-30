@@ -45,7 +45,7 @@
   .pair p{color:var(--dim);margin:6px 4px 14px}
   .pair input{text-align:center;letter-spacing:10px;font-size:28px;direction:ltr}
   .pair .btn{width:100%;margin-top:12px;background:var(--star)}
-  .ver{color:#5c5d62;font-size:12px;text-align:center;margin-top:24px}
+  .ver{color:#8a8b90;font-size:13px;text-align:center;margin-top:24px}.ver.ok{color:var(--ok)}.ver.warn{color:var(--warn)}
   main{position:relative;z-index:1}
   #face[hidden],#pal[hidden]{display:none!important}
   /* her stars over her face: a small chip at the top right (the tablet's buttons are at the left, his rule 9); a tap opens them */
@@ -235,14 +235,24 @@
   window.onResume = () => { if ($("pair").hidden) { if (N && N.paired && !N.paired()) { pairShow("الموبايل ده اتفصل من البيت: اربطه تاني بكود جديد من «أماكني»"); return; } placeDraw(); read(); } };
   window.onBack = () => starsShut();
 
-  // ---- its build number: a tap looks for an update at once (his rule 8, Dec 29, «زي تطبيق هبة»)
-  try { $("ver").textContent = "نسخة " + AR(N && N.version ? N.version() : 0); } catch (e) { /* fine */ }
+  // ---- its version, ONE number for all the apps (his rule 11, Dec 30): «الإصدار N» + «✓ آخر نسخة» or «فيه أحدث: M» against its own dist file;
+  //      a tap looks for an update at once (his rule 8, Dec 29, «زي تطبيق هبة»)
+  let mineV = 0; try { mineV = N && N.version ? N.version() : 0; } catch (e) { /* fine */ }
+  function verDraw(newest) {
+    const n = +newest || 0;
+    $("ver").textContent = "الإصدار " + AR(mineV) + (n > mineV ? " · فيه أحدث: " + AR(n) : n > 0 ? " · ✓ آخر نسخة" : "");
+    $("ver").className = "ver" + (n > mineV ? " warn" : n > 0 ? " ok" : "");
+  }
+  verDraw(0);
+  window.onNewest = (n) => { if (n > 0) verDraw(n); };
+  const askNewest = () => { if (N && N.newest) N.newest(); };
+  askNewest(); setInterval(() => { if (!document.hidden) askNewest(); }, 30 * 60000);
   let upBusy = false;
   $("ver").onclick = () => { if (upBusy || !N || !N.upNow) return; upBusy = true; toast("بشوف فيه نسخة أحدث…"); N.upNow(); };
   window.onUp = (r) => {
     upBusy = false; r = String(r || "");
-    if (r === "same") toast("دي آخر نسخة ✓");
-    else if (r.startsWith("new ")) toast("بنزّل نسخة " + AR(+r.slice(4) || 0) + "، هتتركّب دلوقتي");
+    if (r === "same") { toast("دي آخر نسخة ✓"); verDraw(mineV); }
+    else if (r.startsWith("new ")) verDraw(+r.slice(4) || 0), toast("بنزّل نسخة " + AR(+r.slice(4) || 0) + "، هتتركّب دلوقتي");
     else if (r === "busy") toast("التحديث شغال دلوقتي، استني شوية");
     else toast("مقدرتش أشوف التحديثات، جرّبي تاني");
   };

@@ -4010,6 +4010,8 @@ He said (through the main chat): «اعمل لي ستريك جديدة منفص�
   live.js copied in at build time; the mic to its own page only, after Android's RECORD_AUDIO; GET `/pal/me.json`, POST `/pal/talk`,
   `/pal/note` with her key; no update installs while she talks. Once linked her face fills the screen; her stars are a chip at the
   top right (the tablet's buttons are at the left), a tap opens them, ✕ or back closes. Test: `layan-phone/tests/page_ui.js`.
+- His rule 11 (Dec 30): its number is the ONE number of all the apps (`tools/next_version.py`, versionCode = versionName); it shows
+  «الإصدار N» + «✓ آخر نسخة» or «فيه أحدث: M» against `dist/layan-version.json` (`Nas.newest()` → the house at home, GitHub away).
 ## Breakthroughs (things that took long to find; don't search again)
 - A Farida page test that depends on the time of day must set `FaridaPlug.clock`: the real clock can fall inside a
   prayer's 3 calm minutes (build 9's gift test failed at 05:13 Cairo, just after Fajr) (Dec 20).

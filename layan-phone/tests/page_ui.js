@@ -28,6 +28,7 @@ const path = require('path'), fs = require('fs');
     window.Nas = {
       version: () => 1, newKey: () => { S.newKeys = (S.newKeys || 0) + 1; }, paired: () => S.paired, setPaired: (v) => { S.paired = v; keep(); },
       ts: () => JSON.stringify(S.ts === 'NeedsLogin' ? { state: S.ts, url: 'https://login.tailscale.com/a/abc123def' } : { state: S.ts }), place: () => S.place,
+      newest: () => { S.newests = (S.newests || 0) + 1; setTimeout(() => onNewest(S.newestV || 1), 20); },
       upNow: () => { S.ups = (S.ups || 0) + 1; setTimeout(() => onUp(S.upRes || 'same'), 30); },
       map: () => (S.maps.length ? (S.maps[S.maps.length - 1] ? 'yes' : 'no') : ''), mapSet: (y) => { S.maps.push(y); },
       agree: () => { S.agreed++; S.place = 'on'; },
@@ -94,6 +95,10 @@ const path = require('path'), fs = require('fs');
   if (!(await vis('#tscard'))) errs.push('ts: needs his QR, its card over her face');
   await p.evaluate(() => { __S.ts = 'Running'; }); await p.waitForTimeout(5400);
   if (await vis('#tsqr') || await vis('#tscard') || !/شغال/.test(await p.textContent('#tsst'))) errs.push('ts: running, said, no card over her face');
+  // his rule 11: «الإصدار N» + «✓ آخر نسخة», or «فيه أحدث: M»
+  if (!(await p.evaluate(() => __S.newests)) || !/الإصدار ١/.test(await p.textContent('#ver')) || !/آخر نسخة/.test(await p.textContent('#ver'))) errs.push('ver: «الإصدار N ✓ آخر نسخة»');
+  await p.evaluate(() => onNewest(170)); if (!/فيه أحدث: ١٧٠/.test(await p.textContent('#ver'))) errs.push('ver: «فيه أحدث: M»');
+  await p.evaluate(() => onNewest(1));
   // the build number (his rule 8): a tap looks at once; the latest said, a newer one said
   await p.click('#ver'); await p.waitForTimeout(150);
   if (await p.evaluate(() => __S.ups) !== 1 || !/آخر نسخة/.test(await p.textContent('#toast'))) errs.push('ver: a tap looks, «the latest» said');
