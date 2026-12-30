@@ -103,6 +103,20 @@
 </div></div>
 <div class="toast" id="toast"></div>
 <script src="vendor/qrcode.js"></script>
+<script>
+/* Dec 30 (he said «المايك بتاعه بيعلق لما يشتغل فال speaker mode لكن و هوا عالودن بيشتغل ممتاز … استعمل الحاجه اللي تخلي صوت ليان يوصلك
+   اوضح»): on her phone's loudspeaker the phone's own call processing already cancels Farida's voice; Chromium's noise suppression and voice
+   isolation on top of it took her words for noise and cut them. Her mic keeps the echo canceller and the level control, those two go. */
+(function () {
+  const md = navigator.mediaDevices; if (!md || !md.getUserMedia) return;
+  const real = md.getUserMedia.bind(md);
+  md.getUserMedia = (c) => {
+    if (c && c.audio) { const a = typeof c.audio === "object" ? Object.assign({}, c.audio) : {};
+      a.echoCancellation = true; a.autoGainControl = true; a.noiseSuppression = false; a.voiceIsolation = false; c = Object.assign({}, c, { audio: a }); }
+    return real(c);
+  };
+})();
+</script>
 <script src="pal/face.js"></script><script src="pal/rings.js"></script><script src="pal/car-controls.js"></script><script src="pal/live.js"></script><script src="pal/pal.js"></script>
 <script>
 (function () {

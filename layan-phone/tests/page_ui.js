@@ -21,6 +21,7 @@ const path = require('path'), fs = require('fs');
     const B = { name: 'Kid', ver: 3, week: 1, star: 2, x: 1, last: { star: 4, x: 0 }, items: [
       { id: 'i1', k: 'star', why: 'رتبت لعبها', at: Date.now() / 1000 - 7200 }, { id: 'i2', k: 'x', why: 'زعقت', at: Date.now() / 1000 - 3600 }, { id: 'i3', k: 'star', why: 'ذاكرت', at: Date.now() / 1000 - 60 }] };
     const S = window.__S = { paired: !!kept.paired, code: '482913', board: '111222', reqs: [], place: kept.paired ? 'on' : 'ask', agreed: 0, maps: [], ts: 'NeedsLogin', hers: false };
+    try { Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: (c) => { S.gum = c; return Promise.resolve({ getTracks: () => [] }); } }, configurable: true }); } catch (e) { }
     const Fake = class { constructor(o) { S.lives = (S.lives || 0) + 1; this.o = o; } async start() { return true; } stop() {} };   // (the voice faked: nothing goes to Google here)
     Object.defineProperty(window, 'GeminiLive', { get: () => Fake, set: () => {}, configurable: false });
     S.ME = { key: 'K', voice: 'Kore', models: ['m1'], name: 'Kid', girl: true, small: true, known: true, facts: [], bond: [], ask: [] };
@@ -70,6 +71,9 @@ const path = require('path'), fs = require('fs');
   if ((await p.evaluate(() => __S.awake || [])).slice(-1)[0] !== true) errs.push('the screen stays on while she talks');
   await p.click('.pal-b'); await p.waitForTimeout(300);
   if ((await p.evaluate(() => __S.awake || [])).slice(-1)[0] !== false) errs.push('a second tap ends it');
+  // her mic on the loudspeaker (Dec 30): the echo canceller and level kept, Chromium's noise suppression and voice isolation off
+  const g = await p.evaluate(() => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, voiceIsolation: true } }).then(() => __S.gum));
+  if (!g || !g.audio || g.audio.noiseSuppression !== false || g.audio.voiceIsolation !== false || g.audio.echoCancellation !== true || g.audio.autoGainControl !== true) errs.push('mic: her voice not cut on the loudspeaker ' + JSON.stringify(g));
   // her stars, once the house shows them to her: a chip over her face, a tap opens them, ✕ / back closes
   await p.evaluate(() => { __S.hers = true; onResume(); }); await p.waitForTimeout(300);
   if (!(await vis('#sc')) || !/٢/.test(await p.textContent('#sc'))) errs.push('stars: the chip over her face');
