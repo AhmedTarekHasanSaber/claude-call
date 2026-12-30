@@ -13,7 +13,7 @@ android {
         minSdk 21
         targetSdk 34
         versionCode vc
-        versionName "1.${vc}"
+        versionName "${vc}"   // rule 11 (Dec 30): one number for all the apps, code and name alike
         ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }   // TV chips only: keeps the APK small
     }
     signingConfigs {

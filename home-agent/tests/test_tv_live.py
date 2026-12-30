@@ -62,3 +62,11 @@ class Arrive(unittest.TestCase):
         act = open(os.path.join(os.path.dirname(SRC), "ArriveActivity.java"), encoding="utf-8").read()
         for k in ('optJSONArray("way")', "0xFF0B57D0", "0xFF4C8DF6", "DashPathEffect"):
             self.assertIn(k, act)
+
+    def test_the_tv_shows_its_version(self):
+        # rule 11 (Dec 30): «الإصدار N» + «✓ آخر نسخة» / «فيه أحدث: M», the last from the house (tvlast)
+        show = open(os.path.join(os.path.dirname(SRC), "PhotoShow.java"), encoding="utf-8").read()
+        for k in ('"الإصدار "', '"tvlast"', "آخر نسخة", "فيه أحدث"):
+            self.assertIn(k, show)
+        ag = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
+        self.assertIn('"tvlast":', ag)

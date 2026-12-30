@@ -62,6 +62,7 @@ public class PhotoShow extends FrameLayout {
     boolean showingA;
     final LinearLayout clockBox, wBox;
     final TextView clockT, dateT, capT, tempT, msgT;
+    TextView verT;   // rule 11 (Dec 30): «الإصدار N» and whether it is the last, small under the date
     final WeatherIcon wIcon;
 
     final List<String> queue = new ArrayList<>();   // shuffled ids, played in order
@@ -117,6 +118,11 @@ public class PhotoShow extends FrameLayout {
         clockBox.addView(wBox, wBoxLp);
         clockBox.addView(clockT, new LinearLayout.LayoutParams(-2, -2));
         clockBox.addView(dateT, new LinearLayout.LayoutParams(-2, -2));
+        verT = new TextView(ctx);
+        verT.setTextColor(0x99FFFFFF); verT.setTextSize(12); verT.setShadowLayer(6, 0, 1, 0xCC000000); verT.setGravity(Gravity.END);
+        verT.setText("الإصدار " + appVer);
+        LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-2, -2); vlp.gravity = Gravity.END;
+        clockBox.addView(verT, vlp);
         // clock pinned to the bottom-RIGHT (absolute, so an RTL TV locale can't flip it onto the caption)
         FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.RIGHT);
         cl.setMargins(0, 0, 54, 46);
@@ -256,6 +262,8 @@ public class PhotoShow extends FrameLayout {
         try {
             JSONObject o = new JSONObject(js);
             ver = o.optString("v", "");
+            int last = o.optInt("tvlast", 0);
+            verT.setText("الإصدار " + appVer + (last <= 0 ? "" : last > appVer ? " · فيه أحدث: " + last : " · ✓ آخر نسخة"));
             intervalMs = Math.max(5, o.optInt("interval", 60)) * 1000;
             clock = o.optBoolean("clock", true);
             clockBox.setVisibility(clock ? View.VISIBLE : View.GONE);
