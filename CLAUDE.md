@@ -215,6 +215,10 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
        rule 9 does not apply to it.
      - Heba's, Layan's and Malika's (Koky's) apps have no full control: only polish what they already do; never add controls or features to them without him.
      Rule 7 still holds in the daytime and in the three people's apps: nothing unasked outside this nightly growth.
+  11. ONE VERSION NUMBER for ALL the apps, no exception (he said Dec 30 «وحد ال version number فكل ال apps بلا استثناء عشان اعرف دايما اذا كنا علي اخر update version ولا لا»):
+     - The next build of ANY app (phone, tablet, car, TV, Heba, Layan, Malika) takes `python3 tools/next_version.py` (one above the highest of all of dist/*version.json) as BOTH its versionCode and its versionName; no app has its own counting any more.
+     - Every app shows it the same way: «الإصدار N» + «✓ آخر نسخة» when it equals the newest of ITS OWN dist file (asked from the house at home, GitHub away), or «فيه أحدث: M» when not; the TV too (small, on its own screen).
+     - The phone's UI number stays as «الواجهة M» beside it (web, not an APK).
   The car box's and Farida TV's labels are «فريدة» too (he said Dec 29; the car's lock stays two taps, his OK).
 - Heba's «فريدة» app (`board-phone`, Dec 28): updates itself in the background with no tap (hourly + when she leaves it, never on her screen); every new build keeps that (AGREEMENTS «HER APP UPDATES ITSELF»).
   NO OPTION OF MY OWN IN IT (he said Dec 29 «ما تضيفش option من دماغك غير لمّا أقول لك عليه»): no line, switch, button or card on her app's screen unless he asked for it; a one-time question he asked for is the most (build 12 took away the map line, build 13 the notice's «وقّفي الخريطة» button).
