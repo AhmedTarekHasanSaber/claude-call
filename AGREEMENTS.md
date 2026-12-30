@@ -3110,6 +3110,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       · Huawei's window «Smart recovery … a serious error caused by فريدة … UNINSTALL» (he said «المسج دي بتطلع كتير … مش عايزها تطلع تاني»; NEVER press UNINSTALL): EMUI shows it about home apps that aren't its own. AutoTap.recover closes it by
         its CANCEL within a second or so and tells the house (`house farida logs`, «smart recovery:») whose window it is, how old each of her processes is and her own crashes: the cause is read there, then removed. Test: keep_test.js.
       · The internet's ring (bottom left): out of the next whole giga: 900 MB of 1, 1.2 GB of 2 (he said «الدايرة بتاعته على طول مقفولة … يبقى سكيل لأقرب رقم»); amber still = more than her usual day. rings.js `ofGiga`, rings_test.js.
+      · WHERE HER BUILD NUMBER IS (Dec 30: «خليلي رقم النسخة تبقى موجودة تحت النقطتين اللي موجودين فوق على اليمين»; build 158): at the top right under the two dots, under the ✕ while something is open. Test: `quit_ui.js`. Before it:
       · Her build number sits beside the two rings, and is a button for one thing: look for an update, however long it is pressed. THE HIDDEN KILL SWITCH ON IT (build 23) IS GONE («مش عايز لو دوست عليه هولد يعمل شت داون»):
         the OFF button is the one at the top left. Test: quit_ui.js.
       · His places, each way by itself (he said Dec 28: «كل مكان عنده 3 اختيارات: أبلّغ عند الوصول، أبلّغ عند المغادرة، ولينك جوجل … automatic أو أكتب أنا custom»; «أصدق حاجة الموبايل، ولو مش available يبقى الباقيين»):

@@ -102,12 +102,16 @@ async function hold(page, ms, at) { const v = at || await ver(page); await page.
   await page.waitForTimeout(1500);
   await page.evaluate(() => { Talk.S.idleMs = 2500; window.__chk = 0; const f0 = window.fetch; window.fetch = function (u) { if (/upd=1/.test(String(u))) window.__chk++; return f0.apply(this, arguments); }; });
 
-  // 1. beside the rings, on their line; a finger finds it a little around it too
+  // 1. under the two dots at the top right (build 158, Dec 30), clear of the rings; a finger finds it a little around it too
   await page.evaluate(() => { const o = document.getElementById('officeData'); if (o) { o.classList.add('on'); FaridaRings.set(o, .4, '412', 'ميجا', ''); } }); await page.waitForTimeout(200);
   const v = await ver(page), rings = await page.evaluate(() => [...document.querySelectorAll('#strip > .ring')].map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }).filter((r) => r.r > r.l));
-  check(v.w > 0 && rings.length >= 1 && rings.every((r) => r.r <= v.x + .5 && v.x - r.r < 80 && r.t < v.cy && r.b > v.cy) && Math.min(...rings.map((r) => v.x - r.r)) < 12, 'the build number is beside the rings, on their line: ' + JSON.stringify([v, rings]));
+  const dots = await page.evaluate(() => ['conn', 'ears'].filter((i) => document.getElementById(i)).map((i) => { const r = document.getElementById(i).getBoundingClientRect(); return { l: r.left, r: r.right, b: r.bottom }; }));
+  check(v.w > 0 && rings.length >= 1 && dots.length && dots.every((d) => d.b <= v.y && v.y - d.b < 12 && d.l >= v.x && d.r <= v.x + v.w + 1) && v.x + v.w <= 1280, 'the build number is under the two dots: ' + JSON.stringify([v, dots]));
+  await page.evaluate(() => FaridaUI.go('clock')); await page.waitForTimeout(1200); const under = await page.evaluate(() => { const r = (i) => document.getElementById(i).getBoundingClientRect(), v = r('ver'), d = r('door'), e = document.elementFromPoint(v.left + v.width / 2, v.top + v.height / 2), x = document.elementFromPoint(d.left + d.width / 2, d.bottom - 8); return [document.getElementById('door').className, v.top >= d.bottom, v.top - d.bottom < 20, !!(e && e.closest('#ver')), !!(x && x.closest('#door'))]; });
+  check(/on/.test(under[0]) && under.slice(1).every(Boolean), 'under the ✕ while something is open, both can be pressed: ' + under); if (process.env.SHOT) await page.screenshot({ path: path.join(process.env.SHOT, 'ver-clock.png') });
+  await page.evaluate(() => FaridaUI.go('face')); await page.waitForTimeout(1300); check(Math.abs((await ver(page)).y - v.y) < 1, 'and back under the dots');
   if (process.env.SHOT) await page.screenshot({ path: path.join(process.env.SHOT, 'ver.png') });
-  const hit = await page.evaluate(([v]) => [[v.cx, v.cy], [v.x - 3, v.cy], [v.cx, v.y - 12], [v.x + v.w + 12, v.cy]].map(([x, y]) => { const e = document.elementFromPoint(x, y); return !!(e && e.closest && e.closest('#ver')); }), [v]);
+  const hit = await page.evaluate(([v]) => [[v.cx, v.cy], [v.x - 12, v.cy], [v.cx, v.y - 8], [v.cx, v.y + v.h + 12]].map(([x, y]) => { const e = document.elementFromPoint(x, y); return !!(e && e.closest && e.closest('#ver')); }), [v]);
   check(hit.every(Boolean), 'a comfortable touch area round the number: ' + JSON.stringify(hit));
   check(await page.evaluate(() => document.getElementById('ver').getAttribute('data-nodbl') === '1'), 'the number is out of the «silent» double tap');
 
@@ -124,7 +128,7 @@ async function hold(page, ms, at) { const v = at || await ver(page); await page.
   const n0 = await wsN(page);
 
   // 3. slid away = nothing; a double tap = not silent, no talk; held 5 s = an update looked for, nothing closed, her eyes open
-  await page.mouse.move(v.cx, v.cy); await page.mouse.down(); await page.waitForTimeout(300); await page.mouse.move(v.cx + 120, v.cy - 120, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(300);
+  await page.mouse.move(v.cx, v.cy); await page.mouse.down(); await page.waitForTimeout(300); await page.mouse.move(v.cx - 120, v.cy + 120, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(300);
   check(await page.evaluate(() => window.__chk) === 0 && await quits(page) === 0, 'slid away: nothing');
   await hold(page, 5000, v); await page.waitForTimeout(400);
   check(await page.evaluate(() => window.__chk) === 1, 'a long press looks for an update'); check(await quits(page) === 0 && await page.evaluate(() => !Face.shut && !FaridaUI.kill.quit && !document.getElementById('verRing')), 'a long press closes nothing');

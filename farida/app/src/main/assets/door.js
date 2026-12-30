@@ -42,7 +42,7 @@
   function look() {   // (a meeting hides whatever was open under it, style.css body.meet: nothing to close; it is back after it, with its ✕)
     const quiet = D.hidden || W.FaridaAsleep || D.body.classList.contains("meet"), x = quiet ? null : top(), name = x ? x[0] : "", U = W.FaridaUI;
     if (name !== S.on) { if (name === "weather") from = S.on; S.on = name; }
-    b.classList.toggle("on", !!x && !x[4]);
+    b.classList.toggle("on", !!x && !x[4]); D.body.classList.toggle("door", !!x);   // (her build number makes room for the ✕: style.css)
     const c = !x ? "" : (typeof x[3] === "function" ? x[3]() : x[3]) || "";
     if (c !== S.eyes) { S.eyes = c; D.body.classList.toggle("dooreyes", c === true); if (U && U.corner) U.corner(c === "side" ? side : c ? e : null); }
   }

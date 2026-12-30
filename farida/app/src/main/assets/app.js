@@ -481,9 +481,9 @@
   (function verButton() {
     const ve = $("ver"); if (!ve) return;
     ve.setAttribute("data-nodbl", "1");
-    const css = document.createElement("style"); css.id = "verHoldCss";   // a wider invisible pad round it, so a finger finds it (not over the ring beside it)
-    css.textContent = "#strip>#ver{position:relative;pointer-events:auto;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}" +
-      "#strip>#ver::after{content:'';position:absolute;left:-4px;right:-18px;top:-16px;bottom:-16px}";
+    const css = document.createElement("style"); css.id = "verHoldCss";   // a wider invisible pad round it, so a finger finds it (what is over it, the ✕, goes first)
+    css.textContent = "#strip>#ver{pointer-events:auto;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}" +
+      "#strip>#ver::after{content:'';position:absolute;left:-18px;right:-12px;top:-12px;bottom:-16px}";
     document.head.appendChild(css);
     let at = null; const end = () => { at = null; };
     ve.addEventListener("pointerdown", (e) => { if ((e.button != null && e.button > 0) || e.isPrimary === false) return; e.stopPropagation(); e.preventDefault(); at = { x: e.clientX, y: e.clientY }; try { ve.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } });

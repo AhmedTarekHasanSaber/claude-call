@@ -212,7 +212,10 @@ body.face #strip { opacity: .42; }
 /* build 146 (Dec 28): the minutes and the internet are two small rings beside each other (rings.js); no microphone there any more, nothing to press */
 /* build 149 (Dec 28, he said «تنقل الفيرجن جنب العدادات»): one row: the two rings, then her build number */
 #strip { flex-direction: row; align-items: center; gap: 6px; }
-#strip > #ver { order: 5; } #strip > #sil { order: 6; }
+#strip > #sil { order: 6; }
+/* build 158 (Dec 30, he said «خليلي رقم النسخة تبقى موجودة تحت النقطتين اللي موجودين فوق على اليمين»): her build number is under the two dots at the top right (#conn, #ears); while something is open its ✕ is in
+   that corner (door.js) and the number goes under the ✕ */
+#strip > #ver { position: fixed; right: 11px; top: 27px; transition: top .42s cubic-bezier(.22,1,.36,1); } body.door #strip > #ver { top: calc(11vh + 7px); }
 #strip > div.ring { position: relative; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .05); display: block; direction: ltr; --rc: #7cc4ff; }
 #strip > #officeData.ring { left: auto; bottom: auto; --rc: #62dcd6; background: rgba(255, 255, 255, .05); border: 0; }
 #strip > #officeData.ring:not(.on) { display: none; } #strip > #officeData.ring.on { display: block; }
@@ -222,7 +225,7 @@ body.face #strip { opacity: .42; }
 .ring .rn { position: absolute; left: 0; right: 0; top: 12px; text-align: center; font: 700 17px/18px Manrope, system-ui, sans-serif; } .ring .rn.long { font-size: 14px; }
 .ring .ru { position: absolute; left: 0; right: 0; top: 29px; text-align: center; font: 600 9.5px/11px Manrope, system-ui, sans-serif; font-style: normal; opacity: .85; }
 .ring .rc { position: absolute; left: 50%; top: 55px; transform: translateX(-50%); text-align: center; font: 600 10px/12px Manrope, system-ui, sans-serif; text-decoration: none; white-space: nowrap; opacity: .85; direction: rtl; }
-#strip > div.ring { margin-bottom: 14px; } #strip > div.ring ~ div.ring { margin-left: 16px; margin-right: 4px; } #strip > #ver { margin-bottom: 14px; }
+#strip > div.ring { margin-bottom: 14px; } #strip > div.ring ~ div.ring { margin-left: 16px; margin-right: 4px; }
 body.face #strip { opacity: .7; }
 
 /* Dec 22, he said «لما بضغط double click عالشاشه المفروض يبقي في رمز speaker فدايره عليه … مفيش اصوات تشتغل و طبعا مش بياثر
