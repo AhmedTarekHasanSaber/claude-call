@@ -1,5 +1,1 @@
-{
- "versionCode": 164,
- "sha256": "6f35a79003f3ff3efc5ed7ce6930af8684222e03e8bd562d1c8fbf0bd825527c",
- "notes": "إصدار 164 للكل؛ رقم الإصدار لوحده على الشاشة"
-}
+{"versionCode": 165, "sha256": "b806898c79787aff62e63b8207ba7f5ba1bbd24620e3fa2e0e97f41eefbabe19", "notes": "Release 165: her screen from the house (signed list), at home the LAN door alone, a /24 can't overwrite her Tailscale address"}
