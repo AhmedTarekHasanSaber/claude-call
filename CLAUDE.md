@@ -200,6 +200,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   2. Away from home it uses the Tailscale BUILT INTO the app; linking it is by a QR code.
   3. Updates in the background as far as Android allows, never a «new update» prompt that brings Google's Play Protect card; a new app's first APK is the only one ever sent (once, in its own thread's chat); after that it updates itself.
   4. The same glossy Farida icon and the same name «فريدة» on every app.
+     ONE APP PER DEVICE (he said Dec 30 «هي ابلكيشن واحد فقط اسمه فريدة … ما ينفعش يبقى فيه اكتر من برنامج على كذا ديفايس، كل ديفايس ليه برنامج واحد فقط محطوط فيه كل حاجة»): every feature of a device lives inside its one «فريدة» app, with one launcher entry; no second app, entry or icon on any device.
   5. Each person's app (Heba, Layan, Koky …) has its own special things, chosen by him.
   6. All the apps share ONE memory and ONE personality: the house's Farida (no app keeps a memory or a character of its own).
   7. NOTHING he didn't ask for is added to an app (his example: a button to stop sharing the GPS); an idea of ours is asked first, never shipped on its own.
