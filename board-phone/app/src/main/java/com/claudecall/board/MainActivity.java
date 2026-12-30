@@ -98,12 +98,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void latest() {
             final Context c = MainActivity.this;
             new Thread(() -> {
-                int m = 0;
-                try {
-                    Nas.Res h = Nas.call(c, "GET", "/dist/board-version.json", null);
-                    String t = h.code == 200 ? h.text : (h.code == 0 && Nas.local24() == null ? new String(Updater.get(Updater.RAW + "board-version.json?t=" + System.currentTimeMillis() / 60000, 64 * 1024), "UTF-8") : "");
-                    if (t.contains("versionCode")) m = new org.json.JSONObject(t).optInt("versionCode", 0);
-                } catch (Exception ignored) { }
+                int m = 0;   // the RELEASE number (Dec 30): the highest of all the apps' dist files, not its own alone
+                for (String f : new String[]{"board-version.json", "version.json", "layan-version.json", "koky-version.json", "farida-car-version.json"}) {
+                    try {
+                        Nas.Res h = Nas.call(c, "GET", "/dist/" + f, null);
+                        String t = h.code == 200 ? h.text : (h.code == 0 && Nas.local24() == null ? new String(Updater.get(Updater.RAW + f + "?t=" + System.currentTimeMillis() / 60000, 64 * 1024), "UTF-8") : "");
+                        if (t.contains("versionCode")) m = Math.max(m, new org.json.JSONObject(t).optInt("versionCode", 0));
+                    } catch (Exception ignored) { }
+                }
                 final int mm = m;
                 ui.post(() -> { if (web != null) web.evaluateJavascript("window.onLatest&&onLatest(" + mm + ")", null); });
             }).start();
