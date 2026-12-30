@@ -1232,6 +1232,13 @@ def serve_clips(outside=False):
                 fp = _whisper_file(wm.group(1))
                 if not fp: return self._send(503, {"error": "the NAS is still getting it"})
                 return self._send_file_range(fp, "application/octet-stream")
+            if p in ("/farida/ui.json", "/farida/ui.zip"):   # Dec 30 (APKs as rare as possible): her screen's newest bundle, the tablet and the car, home Wi-Fi or Tailscale
+                no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                df = dist_file("farida-ui.json" if p.endswith(".json") else "farida-ui.zip")
+                if not df: return self._send(404, {"error": "no bundle yet"})
+                if p.endswith(".json"): return self._send(200, open(df[0], "rb").read(), df[1])
+                return self._send_file_range(df[0], df[1])
             if p == "/farida/app.apk":   # resumable (Range: bytes=N-) with its build and sha256: mobile data never takes it twice
                 try:
                     with open(FARIDA_APK, "rb") as fh:
@@ -11061,7 +11068,8 @@ def _farida_apk_sync():
 # ---- every Farida app's updates from the house when it is at home (he said Dec 29, rule 1: «لو لقط واي فاي البيت يتعامل local») ----
 DIST_DIR = "/data/dist"
 DIST_APPS = {"version.json": "claude-call.apk", "board-version.json": "board.apk", "layan-version.json": "layan.apk",
-             "koky-version.json": "koky.apk", "farida-car-version.json": "farida-car.apk"}   # (the tablet has /farida/app.apk, the TV its own push)
+             "koky-version.json": "koky.apk", "farida-car-version.json": "farida-car.apk",
+             "farida-ui.json": "farida-ui.zip"}   # (the tablet has /farida/app.apk, the TV its own push; farida-ui = her screen without an APK, Dec 30)
 
 def _dist_held(vj):
     try: return json.load(open(os.path.join(DIST_DIR, vj)))
@@ -11101,7 +11109,7 @@ def dist_file(name):
     """(path, content type) of a file the LAN door may give at /dist/<name>, or None."""
     if name in DIST_APPS or name in DIST_APPS.values():
         fp = os.path.join(DIST_DIR, name)
-        if os.path.exists(fp): return fp, ("application/json; charset=utf-8" if name.endswith(".json") else "application/vnd.android.package-archive")
+        if os.path.exists(fp): return fp, ("application/json; charset=utf-8" if name.endswith(".json") else "application/zip" if name.endswith(".zip") else "application/vnd.android.package-archive")
     return None
 
 def _news_wx(): _wx_refresh(); return _wx["data"]

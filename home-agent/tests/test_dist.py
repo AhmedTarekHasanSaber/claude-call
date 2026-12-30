@@ -37,4 +37,28 @@ class DistMirror(unittest.TestCase):
         for bad in ("../agent.py", "secret.json", "farida.apk", ""):
             self.assertIsNone(agent.dist_file(bad))
 
+    def test_her_screen_bundle_too(self):   # Dec 30: APKs as rare as possible: the tablet's page comes from the house
+        agent.dist_sync_once()
+        fp, ct = agent.dist_file("farida-ui.zip")
+        self.assertEqual(ct, "application/zip"); self.assertEqual(open(fp, "rb").read(), self.apk)
+        self.assertTrue(agent.dist_file("farida-ui.json")[1].startswith("application/json"))
+
+
+class UiPack(unittest.TestCase):
+    """tools/farida_ui_pack.py: the same files give the same zip (one number per real change); only page text, never vendor/"""
+    def test_same_files_same_sha_and_no_vendor(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tools"))
+        import farida_ui_pack as P
+        names = P.files()
+        self.assertIn("index.html", names)
+        self.assertFalse([n for n in names if n.startswith("vendor/") or not n.endswith(P.KINDS)])
+        a, b = P.build_zip(names), P.build_zip(names)
+        self.assertEqual(hashlib.sha256(a).hexdigest(), hashlib.sha256(b).hexdigest())
+        self.assertTrue(a.startswith(b"PK"))
+
+    def test_the_car_may_ask_for_it(self):
+        import farida_car
+        self.assertIsNone(farida_car.gate("/farida/ui.json")); self.assertIsNone(farida_car.gate("/farida/ui.zip"))
+
+
 if __name__ == "__main__": unittest.main()
