@@ -10754,11 +10754,16 @@ def _tv_map(wait=0):
 
 def _tv_arrive_get(p, now=None):
     """/arrive/<key>/map.json | pin.jpg for the TV on the home Wi-Fi: only his last arrival, only for 5 minutes"""
-    m = re.fullmatch(r"/arrive/([0-9a-f]{32})/(map\.json|pin\.jpg|place\.jpg|home\.jpg|say\.ogg)", p)
+    m = re.fullmatch(r"/arrive/([0-9a-f]{32})/(map\.json|pin[1-4]?\.jpg|place\.jpg|home\.jpg|say\.ogg)", p)
     if not m or not _tvarr["key"] or not hmac.compare_digest(m[1], _tvarr["key"]) or (now or time.time()) > _tvarr["till"]: return 404, {"error": "gone"}, "application/json"
     if m[2] == "say.ogg": b = farida_say.phrase(_tvarr["a"]["say"]); return (200, b, "audio/ogg") if b else (404, {"error": "no sound"}, "application/json")
+    if re.fullmatch(r"pin[1-4]\.jpg", m[2]):   # (Dec 30: several together, each one's own picture)
+        ws = _tvarr["a"].get("whos") or []; i = int(m[2][3]); b = _arr_pic("who", dict(_tvarr["a"], who=ws[i])) if i < len(ws) else b""
+        return (200, b, "image/jpeg") if b else (404, {"error": "no picture"}, "application/json")
     if m[2].endswith(".jpg"): b = _arr_pic({"pin.jpg": "who"}.get(m[2], m[2][:-4]), _tvarr["a"]); return (200, b, "image/jpeg") if b else (404, {"error": "no picture"}, "application/json")
-    v = _tvarr.get("map") or _tv_map(); v = v and {**v, "logo": bool(_arr_pic("place", _tvarr["a"])), "hlogo": bool(_arr_pic("home", _tvarr["a"]))}; return (200, v, "application/json") if v else (404, {"error": "no map"}, "application/json")
+    a = _tvarr["a"]; ws = (a.get("whos") or [])[1:5]   # (whos[0] = who, the first pin; pinN.jpg = whos[N])
+    v = _tvarr.get("map") or _tv_map(); v = v and {**v, "logo": bool(_arr_pic("place", a)), "hlogo": bool(_arr_pic("home", a)),
+                                                 **({"more": [{"color": farida_map.COLOR.get(w, farida_map.COLOR["him"]), "pic": bool(_arr_pic("who", dict(a, who=w)))} for w in ws]} if ws else {})}; return (200, v, "application/json") if v else (404, {"error": "no map"}, "application/json")
 
 def farida_act(cmd, arg=None):
     """one command from his phone → {id, cmd, done}. reload / restart go through her ctl; moves_now runs here"""

@@ -104,3 +104,25 @@ class ArrivalCardNotBlank(unittest.TestCase):
             self.assertEqual(P._auto("uni", False, "مدرسه النور", "k2"), "عمر وصل مدرسة النور")
             P._more["k1"]["gset"] = 1; self.assertEqual(P._auto("uni", False, "النادي", "k1"), "سارة وصل النادي")   # (his own choice wins)
         finally: P._more.clear(); P._more.update(old)
+
+
+class SeveralTogether(unittest.TestCase):
+    """Dec 30 (he asked): several of the house at one place together = one card, a pin and a picture for each"""
+    def test_the_house_gives_each_one(self):
+        import importlib, sys, os; from unittest import mock
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..")); A = importlib.import_module("agent")
+        A._tvarr.update(key="b" * 32, till=9e18, a={"lat": 10.5, "lon": 20.5, "place": "home", "say": "x", "who": "k1", "whos": ["k1", "k2", "k3"]}, both=True, map={"w": 1, "roads": []})
+        pics = lambda what, a=None: (b"P-" + a["who"].encode()) if what == "who" and a["who"] in ("k1", "k2") else b""
+        with mock.patch.object(A, "_arr_pic", side_effect=pics):
+            _, v, _ = A._tv_arrive_get("/arrive/" + "b" * 32 + "/map.json")
+            self.assertEqual([m["pic"] for m in v["more"]], [True, False]); self.assertEqual(v["more"][0]["color"], A.farida_map.COLOR["k2"])
+            self.assertEqual(A._tv_arrive_get("/arrive/" + "b" * 32 + "/pin1.jpg")[1], b"P-k2")
+            self.assertEqual(A._tv_arrive_get("/arrive/" + "b" * 32 + "/pin2.jpg")[0], 404)
+        A._tvarr["a"] = {"lat": 10.5, "lon": 20.5, "say": "x", "who": "k1"}
+        with mock.patch.object(A, "_arr_pic", return_value=b""):
+            self.assertNotIn("more", A._tv_arrive_get("/arrive/" + "b" * 32 + "/map.json")[1])   # (one: as before)
+
+    def test_the_tv_draws_a_pin_for_each(self):
+        import os
+        j = open(os.path.join(os.path.dirname(__file__), "../../tv/app/src/main/java/com/claudecall/tv/ArriveActivity.java")).read()
+        self.assertIn('optJSONArray("more")', j); self.assertIn('"pin" + (i + 1) + ".jpg"', j); self.assertIn("void drawPin(", j)

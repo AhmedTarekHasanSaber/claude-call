@@ -49,6 +49,10 @@ public class ArriveActivity extends Activity {
     // Dec 29 (he said, through the tablet thread: the pictures he puts for people and places in «أماكني» must show on the
     // screens): map.json's logo / hlogo = place.jpg / home.jpg beside it; the place's on the card's left, home's in its disc
     Bitmap logo, hlogo;
+    // Dec 30 (he asked, through the mobile thread): several of the house reach a place together = ONE card, a pin for each,
+    // side by side on the same place: map.json's more = [{color, pic}] after the first; their pictures are pin1.jpg, pin2.jpg …
+    final java.util.List<Bitmap> morePic = new java.util.ArrayList<>();
+    final java.util.List<Integer> moreCol = new java.util.ArrayList<>();
     MediaPlayer mp;
     double lat, lon;
     String say, tileUrl;
@@ -131,6 +135,13 @@ public class ArriveActivity extends Activity {
                     String base = tileUrl;   // (its query, if any, goes along)
                     if (m.optBoolean("logo", false)) logo = fetch(base.replace("map.json", "place.jpg"));
                     if (m.optBoolean("hlogo", false)) hlogo = fetch(base.replace("map.json", "home.jpg"));
+                    org.json.JSONArray more = m.optJSONArray("more");
+                    for (int i = 0; more != null && i < more.length() && i < 4; i++) {
+                        org.json.JSONObject o = more.optJSONObject(i); int col = 0xFFEA4335;
+                        try { String cs = o == null ? "" : o.optString("color", ""); if (cs.startsWith("#")) col = Color.parseColor(cs); } catch (Exception ignored) {}
+                        Bitmap b = o != null && o.optBoolean("pic", false) ? fetch(base.replace("map.json", "pin" + (i + 1) + ".jpg")) : null;
+                        synchronized (morePic) { morePic.add(b); moreCol.add(col); }
+                    }
                 }
                 final org.json.JSONObject mm = m;
                 h.post(() -> { map = mm; mapDone = true; if (shown) view.invalidate(); ready(); });
@@ -257,33 +268,14 @@ public class ArriveActivity extends Activity {
                 cv.drawText("البيت", homeX, homeY + hr + 26 * s, p);
                 p.setStyle(Paint.Style.FILL); p.setColor(0xFF1E5E3E); cv.drawText("البيت", homeX, homeY + hr + 26 * s, p);
             }
-            // the pin: a drop in the person's colour with the photo in a white ring, its point on the place
-            float px = pinX, py = pinY;
-            Path drop = new Path();
-            drop.moveTo(px, py);
-            drop.cubicTo(px - R * 0.5f, py - R * 0.9f, px - R * 1.25f, py - R * 1.4f, px - R * 1.25f, py - R * 2.2f);
-            drop.arcTo(new RectF(px - R * 1.25f, py - R * 3.45f, px + R * 1.25f, py - R * 0.95f), 180, 180);
-            drop.cubicTo(px + R * 1.25f, py - R * 1.4f, px + R * 0.5f, py - R * 0.9f, px, py);
-            p.setShader(null); p.setStyle(Paint.Style.FILL);
-            p.setColor(0x33000000); cv.drawOval(new RectF(px - R * 0.5f, py - R * 0.12f, px + R * 0.5f, py + R * 0.12f), p);
-            p.setColor(pinCol); cv.drawPath(drop, p);
-            float pcx = px, pcy = py - R * 2.2f;
-            p.setColor(Color.WHITE); cv.drawCircle(pcx, pcy, R * 1.02f, p);
-            if (pic != null) {
-                float d = R * 1.86f, k = d / Math.min(pic.getWidth(), pic.getHeight());
-                BitmapShader sh = new BitmapShader(pic, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-                Matrix m = new Matrix(); m.setScale(k, k);
-                m.postTranslate(pcx - pic.getWidth() * k / 2f, pcy - pic.getHeight() * k / 2f);
-                sh.setLocalMatrix(m); p.setShader(sh);
-                cv.drawCircle(pcx, pcy, R * 0.93f, p); p.setShader(null);
-            } else {   // no photo (his wife's card): a quiet person inside the pin, not an empty grey disc
-                p.setColor(0xFFE3E8EE); cv.drawCircle(pcx, pcy, R * 0.93f, p);
-                p.setColor(0xFF9AA6B2);
-                cv.drawCircle(pcx, pcy - R * 0.22f, R * 0.30f, p);
-                cv.save(); Path clip = new Path(); clip.addCircle(pcx, pcy, R * 0.93f, Path.Direction.CW); cv.clipPath(clip);
-                cv.drawOval(new RectF(pcx - R * 0.58f, pcy + R * 0.16f, pcx + R * 0.58f, pcy + R * 1.1f), p);
-                cv.restore();
-            }
+            // the pin(s): a drop in the person's colour with the photo in a white ring, its point on the place; several = side by side
+            java.util.List<Bitmap> pics = new java.util.ArrayList<>(); java.util.List<Integer> cols = new java.util.ArrayList<>();
+            pics.add(pic); cols.add(pinCol);
+            synchronized (morePic) { pics.addAll(morePic); cols.addAll(moreCol); }
+            int n = pics.size(); float gap = R * 2.7f;
+            if (n > 1) R = R * 0.85f;
+            for (int i = n - 1; i >= 0; i--)   // the first on the right (Arabic reads from it)
+                drawPin(cv, pinX + ((n - 1) / 2f - i) * gap * (n > 1 ? 0.85f : 1f), pinY, R, cols.get(i), pics.get(i));
             // the card: white, Farida's two cyan eyes on her dark screen, then the sentence
             float cw = Math.min(w * 0.62f, 820 * s), ch = 150 * s, cx0 = (w - cw) / 2f, cy0 = hh - ch - 48 * s;
             p.setColor(0x22000000); cv.drawRoundRect(new RectF(cx0, cy0 + 6 * s, cx0 + cw, cy0 + ch + 6 * s), 28 * s, 28 * s, p);
@@ -330,6 +322,35 @@ public class ArriveActivity extends Activity {
 
         // farida/app/src/main/assets/arrive.js draw() + words(), the same colours, widths and names-never-over-each-other;
         // the place (the map's middle) sits under the pin's point at 42 % of the height
+
+        void drawPin(Canvas cv, float px, float py, float R, int col, Bitmap pic) {
+            Path drop = new Path();
+            drop.moveTo(px, py);
+            drop.cubicTo(px - R * 0.5f, py - R * 0.9f, px - R * 1.25f, py - R * 1.4f, px - R * 1.25f, py - R * 2.2f);
+            drop.arcTo(new RectF(px - R * 1.25f, py - R * 3.45f, px + R * 1.25f, py - R * 0.95f), 180, 180);
+            drop.cubicTo(px + R * 1.25f, py - R * 1.4f, px + R * 0.5f, py - R * 0.9f, px, py);
+            p.setShader(null); p.setStyle(Paint.Style.FILL);
+            p.setColor(0x33000000); cv.drawOval(new RectF(px - R * 0.5f, py - R * 0.12f, px + R * 0.5f, py + R * 0.12f), p);
+            p.setColor(col); cv.drawPath(drop, p);
+            float pcx = px, pcy = py - R * 2.2f;
+            p.setColor(Color.WHITE); cv.drawCircle(pcx, pcy, R * 1.02f, p);
+            if (pic != null) {
+                float d = R * 1.86f, k = d / Math.min(pic.getWidth(), pic.getHeight());
+                BitmapShader sh = new BitmapShader(pic, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                Matrix m = new Matrix(); m.setScale(k, k);
+                m.postTranslate(pcx - pic.getWidth() * k / 2f, pcy - pic.getHeight() * k / 2f);
+                sh.setLocalMatrix(m); p.setShader(sh);
+                cv.drawCircle(pcx, pcy, R * 0.93f, p); p.setShader(null);
+            } else {   // no photo (his wife's card): a quiet person inside the pin, not an empty grey disc
+                p.setColor(0xFFE3E8EE); cv.drawCircle(pcx, pcy, R * 0.93f, p);
+                p.setColor(0xFF9AA6B2);
+                cv.drawCircle(pcx, pcy - R * 0.22f, R * 0.30f, p);
+                cv.save(); Path clip = new Path(); clip.addCircle(pcx, pcy, R * 0.93f, Path.Direction.CW); cv.clipPath(clip);
+                cv.drawOval(new RectF(pcx - R * 0.58f, pcy + R * 0.16f, pcx + R * 0.58f, pcy + R * 1.1f), p);
+                cv.restore();
+            }
+        }
+
         void drawMap(Canvas cv, int w, int hh, float s) {
             try {
                 org.json.JSONObject m = map;
