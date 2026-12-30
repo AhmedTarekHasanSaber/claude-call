@@ -1070,6 +1070,8 @@ def serve_clips(outside=False):
                 if p == "/pal/me.json": return self._send(*_pal(p, self.client_address[0], self.headers.get("X-Board-Key", "")))   # Dec 29: Farida on a young one's own phone (farida_pal.py)
                 if p == "/board/ui.html":   # Dec 30 (he asked): Heba's app's screen from the house, with no new APK
                     st, b, ct = _board_ui(self.client_address[0], self.headers.get("X-Board-Key", "")); return self._send(st, b, ct)
+                if p in ("/board/ui.json", "/board/uk.json", "/board/hi"):   # Dec 30: the same page signed for her phone, so it is taken on the house Wi-Fi straight (his rule 1)
+                    return self._send(*_board_ui_signed(p, self.client_address[0], self.headers.get("X-Board-Key", ""), urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("n", [""])[0]))
                 if p == "/board/v.json":   # Dec 25: the stars board for another phone's app (his wife's), its own key, never the house's secret (farida_board.py)
                     return self._send(*_board_get(self.client_address[0], self.headers.get("X-Board-Key", ""), self.headers.get("X-Board-V", "") + "|" + self.headers.get("X-Board-P", "")))
                 if p.startswith("/dist/") and not outside:   # Dec 29 rule 1: the apps take their updates from the house at home
@@ -11299,6 +11301,27 @@ def _board_ui(ip, key):
     if not _board_ui_c["html"]: return 404, {"error": "not yet"}, "application/json; charset=utf-8"
     return 200, _board_ui_c["html"], "text/html; charset=utf-8"
 
+def _board_uk(key):
+    """her phone's own secret for the page's signature: made from the home secret and her key, kept nowhere; it never goes on a wire
+    again once her phone has it (its first answer is kept there for good)"""
+    return hmac.new(("board-ui|" + signing.SECRET).encode(), str(key).encode(), hashlib.sha256).hexdigest()
+
+def _board_ui_signed(p, ip, key, n=""):
+    """her let-in key only: GET /board/uk.json = her phone's secret, through Tailscale only (never a Wi-Fi a stranger may answer on;
+    a new pairing gets it in its answer at home); GET /board/hi?n= = the house proving it is the house to her phone (HMAC(uk, "hi|"+n)),
+    so her app takes a Wi-Fi door only when it is truly the house's (his rule 1); GET /board/ui.json = {html, sig = HMAC(uk, html)}"""
+    if not farida_board.key_ok(key) or not signing.SECRET: return _board_no(ip, "screen")
+    if p == "/board/uk.json":
+        if _via_of(ip) != "ts": return 403, {"error": "Tailscale only"}
+        return 200, {"uk": _board_uk(key)}
+    if p == "/board/hi":
+        if not re.fullmatch(r"[0-9a-f]{16,64}", str(n)): return 400, {"error": "n"}
+        return 200, {"p": hmac.new(_board_uk(key).encode(), ("hi|" + n).encode(), hashlib.sha256).hexdigest()}
+    st, b, _ = _board_ui(ip, key)
+    if st != 200: return st, b
+    html = b.decode("utf-8")
+    return 200, {"html": html, "sig": hmac.new(_board_uk(key).encode(), b, hashlib.sha256).hexdigest()}
+
 def _pal(p, ip, key, obj=None):
     """Farida on a young one's own phone (farida_pal.py): the key of a row in «أماكني», home Wi-Fi / Tailscale; hers alone, whatever is asked"""
     who = farida_places.more_who(key)
@@ -11323,7 +11346,7 @@ def _board_post(p, ip, key, obj, build=""):
         if obj.get("kid"): _board_no(ip, "pairing"); return 403, {"error": "ده مش كود «أماكني»: طارق يطلع الكود من صفّها في «أماكني»"}   # (a young one's app: never let in to change the board)
         try: farida_board.pair(obj.get("code"), obj.get("key"))
         except ValueError as e: _board_no(ip, "pairing"); return 403, {"error": str(e)}
-        diag(f"board phone: a phone let in at .{str(ip).rsplit('.', 1)[-1]}"); return 200, {"ok": True, "farida_board": farida_board.get()}
+        diag(f"board phone: a phone let in at .{str(ip).rsplit('.', 1)[-1]}"); return 200, dict({"ok": True, "farida_board": farida_board.get()}, **({"uk": _board_uk(obj.get("key"))} if signing.SECRET else {}))   # (uk: her phone's own secret, kept by the app, never shown to the page)
     who = farida_places.more_who(key)   # Dec 29: one of the house he added: its place and nothing else (asked first: a key that holds both is never taken for hers)
     if not who and not farida_board.key_ok(key) or who and p != "/board/fix": return _board_no(ip, "op")
     if not who: farida_board.phone_seen(key, build)   # (a young one's phone is no board phone in `house farida board`)

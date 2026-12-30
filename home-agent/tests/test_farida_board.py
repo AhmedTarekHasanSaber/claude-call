@@ -157,3 +157,24 @@ class OtherPhone(unittest.TestCase):
                 A._board_ui_fresh()
             self.assertEqual(A._board_ui_c["html"], b"")   # (a page that isn't ours is never kept)
         finally: A._board_ui_c.clear(); A._board_ui_c.update(was)
+
+    def test_her_screen_signed_for_her_phone(self):
+        # Dec 30 (his rule 1, local at home): the page is signed with her phone's own secret, so the house Wi-Fi is enough
+        import agent as A, hmac, hashlib
+        from unittest import mock
+        page = b'<!DOCTYPE html>\n<meta name="board-native" content="165">' + b"x" * 3000 + b"</html>\n"
+        was = dict(A._board_ui_c); A._board_ui_c.update(html=page, at=__import__("time").time())
+        try:
+            with mock.patch.object(A.signing, "SECRET", "s3"), mock.patch.object(A.farida_board, "key_ok", return_value=True):
+                self.assertEqual(A._board_ui_signed("/board/uk.json", "192.168.3.9", "ab" * 32)[0], 403)   # (her secret never on a Wi-Fi a stranger may answer)
+                uk = A._board_ui_signed("/board/uk.json", "100.64.0.5", "ab" * 32)[1]["uk"]
+                n = "0123456789abcdef"
+                self.assertEqual(A._board_ui_signed("/board/hi", "192.168.3.9", "ab" * 32, n)[1]["p"], hmac.new(uk.encode(), ("hi|" + n).encode(), hashlib.sha256).hexdigest())   # (the house proves itself)
+                self.assertEqual(A._board_ui_signed("/board/hi", "192.168.3.9", "ab" * 32, "zz")[0], 400)
+                st, j = A._board_ui_signed("/board/ui.json", "1.2.3.4", "ab" * 32)
+                self.assertEqual(st, 200); self.assertEqual(j["html"], page.decode())
+                self.assertEqual(j["sig"], hmac.new(uk.encode(), page, hashlib.sha256).hexdigest())
+                self.assertNotEqual(uk, A._board_ui_signed("/board/uk.json", "100.64.0.5", "cd" * 32)[1]["uk"])   # (each phone its own)
+            with mock.patch.object(A.signing, "SECRET", "s3"), mock.patch.object(A.farida_board, "key_ok", return_value=False), mock.patch.object(A, "diag"):
+                self.assertEqual(A._board_ui_signed("/board/uk.json", "1.2.3.4", "ab" * 32)[0], 403)
+        finally: A._board_ui_c.clear(); A._board_ui_c.update(was)

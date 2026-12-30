@@ -43,23 +43,53 @@ final class Nas {
     static Res call(Context c, String method, String path, String body, boolean bin) {
         String lan = prefs(c).getString("nas", ""), raw = prefs(c).getString("ts", ""), pre = local24();
         if (pre == null || !lan.startsWith("http://" + pre)) lan = "";   // the home Wi-Fi door only on the same /24 it was found on
-        String own = raw.isEmpty() ? "" : Ts.base(raw);   // the app's own Tailscale (build 6), then the Tailscale app's way (the raw address)
-        String[] tries = {lan, own, raw};
         Res r = null;
+        // his rule 1 (Dec 30): on the house Wi-Fi straight to the house, never Tailscale; Tailscale only when this Wi-Fi isn't the house's
+        if (!lan.isEmpty()) {
+            r = http(c, lan + path, method, body, 2500, bin);
+            if (r.code > 0) { r.via = "lan"; return r; }
+            if (r.sent) { r.via = "none"; return r; }   // a change that may have reached the house is never sent twice
+        }
+        if (pre != null && !notHouse(c, pre)) {   // (no door known here, or it stopped answering: is the house on this Wi-Fi?)
+            String f = find(c, true);
+            if (f.startsWith("http://" + pre) && !f.equals(lan)) {
+                r = http(c, f + path, method, body, 2500, bin);
+                if (r.code > 0) { r.via = "lan"; return r; }
+                if (r.sent) { r.via = "none"; return r; }
+            }
+        }
+        String own = raw.isEmpty() ? "" : Ts.base(raw);   // the app's own Tailscale (build 6), then the Tailscale app's way (the raw address)
+        String[] tries = {own, raw};
         for (int k = 0; k < tries.length; k++) {
             String b = tries[k];
             if (b.isEmpty()) continue;
-            r = http(c, b + path, method, body, k > 0 ? 10000 : 2500, bin);
-            if (k == 1 && !bin) { if (r.code > 0) Ts.reached(); else Ts.missed(); }
-            if (r.code > 0) { r.via = k > 0 ? "ts" : "lan"; return r; }
-            if (bin && k == 1) break;   // (a big file cut on its way is no dead Tailscale, and is not fetched twice)
-            if (r.sent) { r.via = "none"; return r; }   // a change that may have reached the house is never sent twice
+            r = http(c, b + path, method, body, 10000, bin);
+            if (k == 0 && !bin) { if (r.code > 0) Ts.reached(); else Ts.missed(); }
+            if (r.code > 0) { r.via = "ts"; return r; }
+            if (r.sent || bin) { r.via = "none"; return r; }   // (never twice; a big file cut on its way is not fetched again the other way)
         }
-        String f = find(c);
-        if (!f.isEmpty() && !f.equals(lan)) { r = http(c, f + path, method, body, 2500, bin); if (r.code > 0) { r.via = "lan"; return r; } }
         if (r == null) { r = new Res(); }
         r.via = "none";
         return r;
+    }
+
+    /** this Wi-Fi (its /24) was looked over in the last hour and the house isn't on it */
+    static boolean notHouse(Context c, String pre) {
+        return pre.equals(prefs(c).getString("nh", "")) && System.currentTimeMillis() - prefs(c).getLong("nhAt", 0) < 3600_000;
+    }
+
+    /** the door at b proves it is the house (Dec 30): HMAC(her phone's own secret, "hi|"+nonce); with no secret yet, any house-like answer */
+    static boolean proves(Context c, String b) {
+        String uk = prefs(c).getString("uk", "");
+        if (!uk.matches("[0-9a-f]{64}")) return true;
+        byte[] nb = new byte[16]; new SecureRandom().nextBytes(nb);
+        StringBuilder n = new StringBuilder(); for (byte x : nb) n.append(String.format("%02x", x & 0xff));
+        Res r = http(c, b + "/board/hi?n=" + n, "GET", null, 2500);
+        if (r.code != 200) return false;
+        try {
+            String p = new org.json.JSONObject(r.text).optString("p", "");
+            return p.matches("[0-9a-f]{64}") && java.security.MessageDigest.isEqual(p.getBytes("UTF-8"), Ui.hmac(uk, "hi|" + n).getBytes("UTF-8"));
+        } catch (Exception e) { return false; }
     }
 
     static Res http(Context c, String url, String method, String body, int ms) { return http(c, url, method, body, ms, false); }
@@ -128,12 +158,14 @@ final class Nas {
     }
 
     /** asks /cc/ping on the phone's /24, 64 at a time, at most once in 30 s; the NAS's Tailscale address comes with its answer */
-    static String find(Context c) {
+    static String find(Context c) { return find(c, false); }
+
+    static String find(Context c, boolean fresh) {
         String pre = local24();
         if (pre == null) return "";
         synchronized (LOCK) {
             long now = System.currentTimeMillis();
-            if (now - lastFind < 180000) return prefs(c).getString("nas", "");
+            if (now - lastFind < 180000) { String s0 = prefs(c).getString("nas", ""); return fresh && !s0.startsWith("http://" + pre) ? "" : s0; }
             lastFind = now;
             final String[] found = {""}, tsSaid = {""};
             java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(64);
@@ -142,7 +174,7 @@ final class Nas {
                 ex.execute(() -> {
                     if (!found[0].isEmpty()) return;
                     Res r = http(c, b + "/cc/ping", "GET", null, 1500);
-                    if (r.code == 200 && r.text.contains("\"ok\"") && r.text.contains("\"agent\"")) synchronized (found) {
+                    if (r.code == 200 && r.text.contains("\"ok\"") && r.text.contains("\"agent\"") && proves(c, b)) synchronized (found) {   // (a door that can't prove it is the house is no door)
                         if (found[0].isEmpty()) {
                             found[0] = b;
                             try {
@@ -156,7 +188,8 @@ final class Nas {
             ex.shutdown();
             try { ex.awaitTermination(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
             ex.shutdownNow();
-            if (!found[0].isEmpty()) prefs(c).edit().putString("nas", found[0]).apply();
+            if (!found[0].isEmpty()) prefs(c).edit().putString("nas", found[0]).remove("nh").apply();
+            else prefs(c).edit().putString("nh", pre).putLong("nhAt", now).apply();   // (not the house's Wi-Fi: Tailscale at once for an hour)
             tsTake(c, tsSaid[0]);
             return found[0];
         }

@@ -67,13 +67,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void req(final String id, final String method, final String path, final String body) {
             new Thread(() -> {
                 Nas.Res r;
-                if (path == null || !path.startsWith("/board/")) { r = new Nas.Res(); r.code = 400; }
+                if (path == null || !path.startsWith("/board/") || path.startsWith("/board/uk") || path.startsWith("/board/hi")) { r = new Nas.Res(); r.code = 400; }   // (her phone's secret is the app's alone, never the page's)
                 else {
                     String bd = body == null ? "" : body;
                     if ("/board/pair".equals(path)) {   // its own key goes in here, never through the page
                         try { JSONObject o = new JSONObject(bd.isEmpty() ? "{}" : bd); o.put("key", Nas.key(MainActivity.this)); bd = o.toString(); } catch (Exception e) { bd = "{}"; }
                     }
                     r = Nas.call(MainActivity.this, method, path, bd);
+                    if ("/board/pair".equals(path) && r.code == 200) {   // (a new pairing, at home: her phone's secret kept, taken out of what the page sees)
+                        try { JSONObject o = new JSONObject(r.text); String uk = o.optString("uk", ""); if (uk.matches("[0-9a-f]{64}")) Nas.prefs(MainActivity.this).edit().putString("uk", uk).apply(); o.remove("uk"); r.text = o.toString(); } catch (Exception ignored) { }
+                    }
                 }
                 final String js = "window.__nas&&__nas(" + JSONObject.quote(id) + "," + r.code + "," + JSONObject.quote(r.text) + "," + JSONObject.quote(r.via) + ")";
                 ui.post(() -> { if (web != null) web.evaluateJavascript(js, null); });
