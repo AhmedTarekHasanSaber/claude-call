@@ -26,6 +26,8 @@ android {
         versionName "${vc}"   // rule 11 (Dec 30): one number for all the apps, tools/next_version.py
         // 64-bit ARM only (build 9): the MatePad runs her 64-bit (her Tailscale, libgojni.so, exists only for arm64-v8a
         // and reached Running on it, Dec 19 23:15), so the 32-bit libVLC was ~20 MB of every update for nothing
+        // Dec 30 (UiPack.java): the number of the page this APK carries; a bundle of the house is taken only above it. tools/farida_ui_pack.py runs before a release's build
+        resValue 'integer', 'ui_v', String.valueOf(new groovy.json.JsonSlurper().parse(file('../../dist/farida-ui.json')).versionCode)
         ndk { abiFilters 'arm64-v8a' }
     }
     signingConfigs {

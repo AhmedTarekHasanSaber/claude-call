@@ -3632,6 +3632,15 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   - Tests: `farida/tests/teen_test.js` (in page_ui), test_farida2 `test_a_big_one_is_no_small_child`.
 - 164: THE NUMBER ALONE (his word, Dec 30): the tablet and the car show only «الإصدار N», nothing beside it; a tap still looks and installs. Test: `page_ui.js`. (164 for the car was built twice before any box took it: the label used replaceChildren, newer than an old box's WebView, and app.js stopped there; `old_test.js` keeps such calls out.)
 
+  - **165 (Dec 30), her page from the house, and at home only the house's Wi-Fi.** «أي ابديت مش محتاج إن احنا نعدل النسخة بالكامل ويبقى تعديلات في الواجهة يتعمل»: a change to her
+    page needs no APK. `tools/farida_ui_pack.py` (after the page's tests) puts the page's text files and the voice's three into `dist/farida-ui.zip`, SIGNED with the APKs' own key; push it with the source. The
+    house keeps it like an app and gives it at /farida/ui.json, /farida/ui.zip; `UiPack.java` takes it every half hour: only signed by the key of the APK she runs, above the page that APK carries (`R.integer.ui_v` = the
+    json's number at its build, so run the packer BEFORE a release's build), and made for her build (`--min N` when the page calls something native new). It opens when nobody is with her (`FaridaUI.quiet`), or at once by his tap on
+    her number; in the car at her next start. A page that fails twice (never ready, a part missing, its process dead) is never used again and the APK's own is back. The screen says «الإصدار N» alone; the
+    page's number is `ui` in her report. Models, sounds, fonts, native code: still an APK. Tests: `uipack_test.js` (the real class), `old_test.js` (nothing an old WebView lacks).
+    HIS CORE RULE «on the house Wi-Fi local at once, never Tailscale» (ec263288): `Nas.homeNow`: on the network the house answered on in the last 2 minutes, a miss is asked again on the Wi-Fi and never goes to
+    Tailscale; another network is asked anew at once; the same for the car and Layan's phone (one Nas.java). `tsTake`: whoever answers /cc/ping can't replace the kept Tailscale address while it answers as the house.
+
 ## فريدة in the car (he asked Dec 26, thread «Farida Car»)
 - The car is let in over HIS TAILNET too (Dec 26, he was out of the house): `house farida pair car` opens 10 min for the first new Farida asking from
   the home Wi-Fi OR Tailscale (100.64/10); the box joins the tailnet only by his own sign-in on his phone (the QR on her screen), so it is still his act.

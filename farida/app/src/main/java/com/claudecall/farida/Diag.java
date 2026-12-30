@@ -203,7 +203,7 @@ final class Diag {
         JSONObject d = new JSONObject();
         try {
             String[] wv = webview(a);
-            d.put("v", Updater.mine(a)); d.put("wvpkg", wv[0]); d.put("wv", wv[1]);
+            d.put("v", Updater.mine(a)); d.put("ui", UiPack.now(a)); d.put("wvpkg", wv[0]); d.put("wv", wv[1]);
             d.put("sdk", Build.VERSION.SDK_INT); d.put("rel", Build.VERSION.RELEASE); d.put("model", Build.MODEL);
             d.put("net", net(a)); d.put("ts", Ts.word());
             Intent b = a.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));

@@ -30,7 +30,7 @@ ok(/IMPORTANCE_LOW/.test(src.MeetService) && !/IMPORTANCE_(DEFAULT|HIGH)/.test(s
 
 // ---- the recorder: a process of its own, that comes back
 ok(/<service android:name="\.MeetService" android:exported="false" android:process=":meet" android:stopWithTask="false" \/>/.test(man) && /android\.permission\.ACCESS_NOTIFICATION_POLICY"/.test(man), "the recorder is another process, closed to other apps");
-ok(+(grad.match(/^\s*targetSdk (\d+)/m) || [])[1] <= 28 && !/foregroundServiceType/.test(man), "made for Android 9: the mic of a foreground service needs no other word");
+ok(+(grad.match(/^\s*targetSdk (?:layan \? \d+ : )?(\d+)/m) || [])[1] <= 28 && !/foregroundServiceType/.test(man), "made for Android 9: the mic of a foreground service needs no other word");
 ok(/return START_STICKY;/.test(src.MeetService) && !/REDELIVER/.test(src.MeetService) && /i == null \? MeetBook\.word\(MeetBook\.read\(Meet\.mark\(this\)\), "id"\)/.test(src.MeetService), "killed, it is started again in a second and finds its meeting by itself (Android gives a «redeliver» back only after twice the time it had run)");
 ok(/if \(born\(x, now, el, who\)\) begin\(\);/.test(src.Meet) && before(fn(src.Meet, "private static void begin()"), "Hush.on(app)", 'send('), "the meeting's mark first, then the silence, then its first word");
 for (const m of ["static String start(", "static String stop("]) { const b = fn(src.Meet, m); ok(b.length > 100 && !/MeetBook\.(put|write|read|end)\(|SystemClock\.sleep/.test(b), "her page never waits for the tablet's slow storage: " + m + ")"); }

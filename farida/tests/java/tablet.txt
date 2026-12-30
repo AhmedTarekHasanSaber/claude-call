@@ -434,6 +434,7 @@ class Owner { static boolean is(Context c) { return Tablet.owner; } }
 class Admin { }
 class Diag { static void add(String s) { Tablet.log.add(s); android.util.Log.w("", "diag: " + s); } }
 class Updater { static boolean installing(Context c) { return Tablet.installing; } }
+class Kid { static boolean build(android.content.Context c) { return false; } }
 class Away { static boolean on() { return Tablet.away; } }
 class Speak { static void stop() { } }
 class BlackBox { static String brief(String s) { return s; } }

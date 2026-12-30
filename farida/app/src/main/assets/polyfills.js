@@ -78,9 +78,10 @@
   try { off = !!(N && N.screenOn && !N.screenOn()); } catch (e) {}
   try { away = N && N.away ? String(N.away() || "") : ""; } catch (e) {}
   try { meet = !!(N && N.meetState && (JSON.parse(String(N.meetState() || "{}")) || {}).on); } catch (e) {}   // the page loaded again in the middle of one: nothing of hers opens first
+  var late = false;   // (build 165: covered while the page was still loading: a part that comes after hears it too, or her mic stayed open)
   var subs = [], apps = [], front = away || (meet ? "meet" : "");
   window.FaridaAsleep = off || !!away || meet;
-  var S = window.FaridaScreen = { on: function (f) { subs.push(f); }, app: function (f) { apps.push(f); }, n: 0, at: 0, off: off, away: away, meet: meet };
+  var S = window.FaridaScreen = { on: function (f) { subs.push(f); }, app: function (f) { apps.push(f); if (late && front) setTimeout(function () { if (front) try { f(front); } catch (e) {} }, 0); }, n: 0, at: 0, off: off, away: away, meet: meet };
   function tell(list, v) { for (var i = 0; i < list.length; i++) { try { list[i](v); } catch (e) {} } }
   function gate() {
     var was = window.FaridaAsleep;
@@ -99,6 +100,6 @@
     if (!f) tell(apps, "");
   }
   window.onScreen = function (on) { off = !on; gate(); };
-  window.onAway = function (id) { id = String(id || ""); if (id === away) return; away = id; cover(); };
+  window.onAway = function (id) { id = String(id || ""); if (id === away) return; away = id; late = document.readyState === "loading" || late; cover(); };
   S.meeting = function (on) { on = !!on; if (on === meet) return; meet = on; cover(); };
 })();

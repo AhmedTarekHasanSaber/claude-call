@@ -38,7 +38,7 @@ ok(/killProcess\(/.test(fn(box, "private static void frozen")) && /120_000/.test
 
 // ---- 80: «لو برنامج فريده مفتوح لازم واي فاي» (Dec 23): while she runs the tablet's Wi-Fi is on
 const wifi = J("Wifi"), grad = fs.readFileSync(path.join(M, "../../build.gradle"), "utf8"), look = fn(wifi, "static void look"), tryIt = fn(wifi, "static void tryIt");
-ok(+(grad.match(/^\s*targetSdk (\d+)/m) || [])[1] <= 28 && /CHANGE_WIFI_STATE"/.test(man), "Android 10 lets an app switch the Wi-Fi on only when it is made for Android 9 or older: targetSdk 28 at most");
+ok(+(grad.match(/^\s*targetSdk (?:layan \? \d+ : )?(\d+)/m) || [])[1] <= 28 && /CHANGE_WIFI_STATE"/.test(man), "Android 10 lets an app switch the Wi-Fi on only when it is made for Android 9 or older: targetSdk 28 at most");
 ok(/requestLegacyExternalStorage="false"/.test(man), "…and her photos still go to the Gallery the way they did");
 ok(/Wifi\.start\(this\)/.test(fn(svc, "public void onCreate")) && /Wifi\.stop\(\)/.test(fn(svc, "public void onDestroy")) && /Wifi\.look\(\)/.test(svc) && /Wifi\.stop\(\)/.test(fn(quit, "static void now")), "the guard lives with her service: on while she runs, gone with his kill switch");
 const on = look.indexOf("turn(w, true"); ok(on > 0 && look.indexOf("Quit.closed(app)") > 0 && look.indexOf("Quit.closed(app)") < on && look.indexOf("if (ap)") > 0 && look.indexOf("if (ap)") < on && look.indexOf("now - offAt < rest") < on, "closed by him, or a hotspot of his: the Wi-Fi is left alone, and she waits a moment to know which it is");

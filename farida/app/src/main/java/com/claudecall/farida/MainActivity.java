@@ -158,8 +158,24 @@ public class MainActivity extends Activity {
         if (pageReady) return;
         Diag.add("watchdog: the page never said ready within 60 s (webview " + Diag.webview(MainActivity.this)[1] + ")");
         diag.run();
-        if (autoReloads++ < 1 && web != null) { web.loadUrl(ORIGIN + "index.html"); ui.postDelayed(this, 60_000); }
+        final boolean ours = UiPack.on(); UiPack.strike(MainActivity.this, "never ready");   // (a page of the house's is always opened again: twice, then the APK's own)
+        if ((ours || autoReloads++ < 1) && web != null) { open(); ui.postDelayed(this, 60_000); }
     } };
+    /** Dec 30: her page, from the house's bundle when there is one (UiPack), else the APK's */
+    private long openedAt;
+    private void open() { pageReady = false; openedAt = android.os.SystemClock.elapsedRealtime(); UiPack.pin(this); if (web != null) web.loadUrl(ORIGIN + "index.html"); }
+    /** a newer page is looked for a minute and a half after the start, then every half hour; it opens when nobody is with her: no talk, no touch for three minutes, her face alone on
+     *  the screen. In the car it waits for her next start: a page opened behind the map gets no microphone */
+    private volatile long touchAt; private long uiLook;
+    final Runnable uiTick = new Runnable() { @Override public void run() {
+        ui.postDelayed(this, 60_000);
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (uiLook == 0 || now - uiLook > 30 * 60_000) { uiLook = now; new Thread(() -> UiPack.look(getApplicationContext()), "ui-look").start(); return; }
+        if (!UiPack.waits(MainActivity.this) || Car.on(MainActivity.this) || !pageReady || !inFront || screenOff || web == null) return;
+        if (now - touchAt < 180_000 || talkedWithin(180_000) || Meet.on() || Away.on() || CamsActivity.live != null || ClipActivity.busy() || Updater.installing(MainActivity.this)) return;
+        web.evaluateJavascript("(function(){try{return !!(window.FaridaUI&&FaridaUI.quiet&&FaridaUI.quiet())}catch(e){return false}})()", (r) -> { if ("true".equals(r)) uiOpen(); });
+    } };
+    private void uiOpen() { open(); ui.removeCallbacks(watchdog); ui.postDelayed(watchdog, 60_000); ui.postDelayed(diag, 20_000); }
     /** the page's cheap native feed (FaridaNative.diag()): battery, network + how the NAS is reached, mobile data today;
      *  made on the background thread every 30 s, so the bridge only hands back a string (never a blocking call) */
     volatile String feed = "{}", netType = "?", wvName = "? ?";
@@ -195,7 +211,7 @@ public class MainActivity extends Activity {
             if (cmd.isEmpty() || seq == done) return;
             Nas.prefs(this).edit().putInt("ctl_seq", seq).commit();
             Log.i("Farida", "control " + seq + ": " + cmd);
-            if ("reload".equals(cmd) && web != null) { pageReady = false; web.loadUrl(ORIGIN + "index.html"); ui.postDelayed(diag, 15_000); ui.postDelayed(watchdog, 60_000); }
+            if ("reload".equals(cmd) && web != null) { open(); ui.postDelayed(diag, 15_000); ui.postDelayed(watchdog, 60_000); }
             else if ("restart".equals(cmd)) restartApp();
             else if ("wifi".equals(cmd)) { Wifi.tryIt(); ui.postDelayed(diag, 25_000); }
         } catch (Exception e) { Log.w("Farida", "control: " + e); }
@@ -295,6 +311,8 @@ public class MainActivity extends Activity {
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {   // the page's process died: a new page
                 Diag.add("webview renderer gone (" + (Build.VERSION.SDK_INT >= 26 && d != null && d.didCrash() ? "crash" : "killed") + ")");
                 Nas.prefs(MainActivity.this).edit().putLong("rendererGone", System.currentTimeMillis()).apply();
+                if (android.os.SystemClock.elapsedRealtime() - openedAt < 120_000) UiPack.strike(MainActivity.this, "its page died");
+                ui.removeCallbacks(watchdog);   // (one death is one strike: a new page starts its own)
                 if (Away.on()) { WebView w = web; web = null; pageLater = true; setContentView(new View(MainActivity.this)); if (w != null) w.destroy(); return true; }   // under a film: nothing heavy now; a new page when she is in front again
                 long now = System.currentTimeMillis();
                 if (now - goneFrom > 10 * 60_000) { goneFrom = now; goneN = 0; }
@@ -321,7 +339,7 @@ public class MainActivity extends Activity {
                 if (path.startsWith("app-icon/")) { byte[] ic = Apps.icon(MainActivity.this, path.substring(9).replace(".png", "")); return ic == null ? none(404) : new WebResourceResponse("image/png", null, new ByteArrayInputStream(ic)); }
                 if (Car.out(MainActivity.this, path)) return new WebResourceResponse("application/javascript", "utf-8", new ByteArrayInputStream(("window.FaridaCar&&FaridaCar.skip(\"" + path.replaceAll("[^a-z0-9./-]", "") + "\")").getBytes()));   // build 121: not a part of the car's
                 try {
-                    InputStream in = getAssets().open(path);
+                    InputStream in = UiPack.open(MainActivity.this, path);
                     WebResourceResponse res = new WebResourceResponse(mime(path), "utf-8", in);
                     Map<String, String> h = new HashMap<>();
                     h.put("Cache-Control", "no-store");
@@ -362,7 +380,7 @@ public class MainActivity extends Activity {
         }
         immersive();
         if (!hasAll()) askAll();
-        web.loadUrl(ORIGIN + "index.html");
+        open(); ui.postDelayed(uiTick, 90_000);
         ui.postDelayed(upd, 30000);
         Ts.start(this);
         ui.postDelayed(tsPoll, 3000);
@@ -415,7 +433,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (counted) { counted = false; here = Math.max(0, here - 1); }
-        ui.removeCallbacks(upd); ui.removeCallbacks(tsPoll); ui.removeCallbacks(diag); ui.removeCallbacks(diagCheck);
+        ui.removeCallbacks(upd); ui.removeCallbacks(uiTick); ui.removeCallbacks(tsPoll); ui.removeCallbacks(diag); ui.removeCallbacks(diagCheck);
         ui.removeCallbacks(watchdog); ui.removeCallbacks(luxPush); ui.removeCallbacks(feedTick);
         try { unregisterReceiver(screen); } catch (Throwable ignored) { }
         try { if (sensors != null && light != null) sensors.unregisterListener(light); } catch (Throwable ignored) { }
@@ -610,7 +628,7 @@ public class MainActivity extends Activity {
         fullBright(); Away.back(this); if (pageLater) { pageLater = false; recreate(); return; } if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
     /** build 134, his car: she goes behind the map once her microphone is open (a request made in the dark is never answered), 6 s at most; never when he touched her meanwhile: he wants her */
     private volatile boolean touched, went;
-    @Override public void onUserInteraction() { super.onUserInteraction(); touched = true; }
+    @Override public void onUserInteraction() { super.onUserInteraction(); touched = true; touchAt = android.os.SystemClock.elapsedRealtime(); }
     private void goBehind(int n) {
         if (isFinishing() || !inFront || (n > 90 && went)) return;
         if (touched) { BlackBox.front(true); return; }
@@ -623,6 +641,7 @@ public class MainActivity extends Activity {
     @Override protected void onPause() { inFront = false; if (web != null) web.evaluateJavascript("window.onNativePause&&onNativePause()", null); super.onPause(); }
     @Override public void onBackPressed() { if (!Car.tablet(this)) moveTaskToBack(true); /* her tablet: back does nothing */ }
 
+    volatile String uiSaid = "same";
     class Bridge {
         /** A POST to the NAS (the WebView can't hand a request body to shouldInterceptRequest): the answer comes back
          *  on window.__nasCb(id, code, body). Only her own paths (POSTS); farida/people is a PUT (the backup of the
@@ -837,7 +856,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void ready(String info) {
             if (!pageReady) Log.i("Farida", "page ready: " + Diag.mask(String.valueOf(info)));
             pageReady = true;
+            if (String.valueOf(info).contains("\"miss\":\"\"")) UiPack.ok(MainActivity.this);
+            else if (UiPack.on()) runOnUiThread(() -> { UiPack.strike(MainActivity.this, "a part of her is missing"); uiOpen(); });   // (once more, then the APK's own)
         }
+        /** Dec 30: the number of the page on her screen (the report's, never on the screen: he wants «الإصدار N» alone) */
+        @JavascriptInterface public int uiVer() { return UiPack.now(MainActivity.this); }
+        /** his tap on her number, with no newer app: a newer page now. "look" = asking, then uiLooked() says "new" (it opens at once) | "same" */
+        @JavascriptInterface public String uiNow() {
+            uiSaid = "look";
+            new Thread(() -> { UiPack.look(getApplicationContext()); final boolean w = UiPack.waits(MainActivity.this) && !Meet.on(); uiSaid = w ? "new" : "same"; if (w) ui.postDelayed(MainActivity.this::uiOpen, 2500); }, "ui-now").start();
+            return "look";
+        }
+        @JavascriptInterface public String uiLooked() { return uiSaid; }
         /** the page's own errors (window.onerror, unhandled promise refusals, a subsystem that failed to start) */
         @JavascriptInterface public void pageError(String line) { Diag.add("page: " + line); }
         /** her report now (the page found something worth saying, or a test) */
@@ -853,7 +883,7 @@ public class MainActivity extends Activity {
          *  part of her while she goes. */
         @JavascriptInterface public void quit() {
             runOnUiThread(() -> {
-                ui.removeCallbacks(upd); ui.removeCallbacks(tsPoll); ui.removeCallbacks(diag); ui.removeCallbacks(diagCheck);
+                ui.removeCallbacks(upd); ui.removeCallbacks(uiTick); ui.removeCallbacks(tsPoll); ui.removeCallbacks(diag); ui.removeCallbacks(diagCheck);
                 ui.removeCallbacks(watchdog); ui.removeCallbacks(feedTick); ui.removeCallbacks(luxPush);
                 Quit.now(MainActivity.this, upSince, lux);
             });

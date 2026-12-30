@@ -43,7 +43,7 @@ final class Nas {
             if (p24 != null) prefs(c).edit().putString("home24", p24).apply();
         }
         boolean here = !b.isEmpty() && onNetOf(c, b);
-        if (here && !lanFailedHere(c)) return b;
+        if (here && (!lanFailedHere(c) || homeNow(c))) return b;
         String t = tsBase(c);
         if (!t.isEmpty()) return t;
         if (here) return b;          // no Tailscale: the Wi-Fi address is all there is
@@ -81,6 +81,14 @@ final class Nas {
         return pre != null && pre.equals(want);
     }
 
+    /** Dec 30, his core rule («on the house Wi-Fi local at once, never Tailscale»): she is AT HOME while she is on the very network the house answered her on, and it did
+     *  within the last two minutes. A miss there is asked again on the Wi-Fi and never goes to Tailscale; two minutes without a word (another Wi-Fi with the house's numbers,
+     *  or the house's own port down) and Tailscale may answer, until the Wi-Fi does again (comeback). Another network = asked anew at once: netId is another. */
+    private static volatile String homeNet = "";
+    static boolean homeNow(Context c) { return homeAt(homeNet, netId(c), lanAt, System.currentTimeMillis()); }
+    static boolean homeAt(String home, String net, long at, long now) { return !home.isEmpty() && home.equals(net) && now - at < 120_000; }
+    private static void homeIs(Context c) { lanFailAt = 0; homeNet = netId(c); }
+
     private static String netId(Context c) { return Diag.net(c) + "|" + local24(); }
     private static boolean lanFailedHere(Context c) {
         return System.currentTimeMillis() - lanFailAt < 10 * 60_000 && netId(c).equals(lanFailNet);
@@ -89,7 +97,7 @@ final class Nas {
 
     /** build 22 (Dec 20, «وانا فالبيت المفروض الاتصال يكون افضل … زي farida mobile app»): one Wi-Fi miss at home sent her
      *  to Tailscale for 10 min. Now, while she is on the house's /24 after a miss, a cheap /cc/ping to the Wi-Fi address
-     *  every 60 s (one thread at most) clears the miss the moment it answers: at home she is back on the Wi-Fi within a
+     *  every few seconds (one thread at most) clears the miss the moment it answers: at home she is back on the Wi-Fi within a
      *  minute. It stops when it answered, the 10 min are over, or she left the house's network. */
     private static final java.util.concurrent.atomic.AtomicBoolean BACK = new java.util.concurrent.atomic.AtomicBoolean();
     private static void comeback(Context c0) {
@@ -97,11 +105,12 @@ final class Nas {
         if (!BACK.compareAndSet(false, true)) return;
         Thread t = new Thread(() -> {
             try {
-                while (true) {
-                    try { Thread.sleep(60_000); } catch (InterruptedException e) { return; }
+                for (int n = 0; ; n++) {
+                    try { Thread.sleep(n < 4 ? 5_000 : 20_000); } catch (InterruptedException e) { return; }
                     String b = prefs(c).getString("nas", "");
                     if (lanFailAt == 0 || !lanFailedHere(c) || b.isEmpty() || !onNetOf(c, b)) return;
-                    if (get(b + "/cc/ping", 1500, null).code == 200) { lanFailAt = 0; lanAt = System.currentTimeMillis(); android.util.Log.i("Farida", "nas: the Wi-Fi address answers again"); return; }
+                    Res r = get(b + "/cc/ping", 1500, null);
+                    if (r.code == 200 && r.text().contains("\"agent\"")) { lanAt = System.currentTimeMillis(); homeIs(c); android.util.Log.i("Farida", "nas: the Wi-Fi address answers again"); return; }
                 }
             } catch (Throwable ignored) {
             } finally { BACK.set(false); }
@@ -121,7 +130,7 @@ final class Nas {
         lanFailAt = 0;
     }
 
-    static void saw(Res r) { if (r.code > 0) { via = r.ts ? "ts" : "lan"; viaAt = System.currentTimeMillis(); if (!r.ts) lanAt = viaAt; } else if (System.currentTimeMillis() - viaAt > 10 * 60_000) via = "none"; }
+    static void saw(Res r) { if (r.code > 0) { via = r.ts ? "ts" : "lan"; viaAt = System.currentTimeMillis(); if (!r.ts && r.code == 200) lanAt = viaAt; } else if (System.currentTimeMillis() - viaAt > 10 * 60_000) via = "none"; }
     /** build 22.1: the last time the NAS answered on the house's Wi-Fi address (a request or the comeback ping): the
      *  page's place (office.js, the feed's net.at) stays home while it is fresh, even if her requests go over Tailscale */
     static volatile long lanAt;
@@ -137,6 +146,21 @@ final class Nas {
             t = new org.json.JSONObject(o.toString("UTF-8")).optString("nasTailscale", "");
             return t.matches("http://100\\.[0-9.]+:[0-9]+") ? t : "";
         } catch (Exception e) { return ""; }
+    }
+
+    /** Dec 30 (Koky's thread found it): whoever answers /cc/ping on a Wi-Fi could change the house's Tailscale address and cut her off outside. The first one is kept; another takes
+     *  its place only when the kept one no longer answers as the house through Tailscale and the new one does. */
+    static void tsTake(Context c, String said) {
+        if (said.isEmpty()) return;
+        String have = tsTarget(c);   // (the one her APK came with counts as kept)
+        if (said.equals(have)) return;
+        if (!have.isEmpty() && (house(have) || !house(said))) return;
+        prefs(c).edit().putString("ts", said).apply();
+    }
+    private static boolean house(String ts) {
+        String b = Ts.base(ts); if (b.isEmpty()) return false;
+        Res r = get(b + "/cc/ping", 8000, null);
+        return r.code == 200 && r.text().contains("\"ok\"") && r.text().contains("\"agent\"");
     }
 
     static String tsBase(Context c) { return Ts.base(tsTarget(c)); }
@@ -176,18 +200,18 @@ final class Nas {
             if (!home24.isEmpty() && !home24.equals(pre) && !tsTarget(c).isEmpty()) return "";
             lastFind = now;
             final String p = pre;
-            final String[] found = {""};
+            final String[] found = {""}, said = {""};
             java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(64);
             for (int i = 1; i < 255; i++) {
                 final String b = "http://" + p + i + ":" + PORT;
                 ex.execute(() -> {
                     if (!found[0].isEmpty()) return;
                     Res r = get(b + "/cc/ping", 1500, null);
-                    if (r.code == 200 && r.text().contains("\"ok\"")) synchronized (found) {
+                    if (r.code == 200 && r.text().contains("\"ok\"") && r.text().contains("\"agent\"")) synchronized (found) {
                         if (found[0].isEmpty()) found[0] = b;
                         try {   // the NAS's own Tailscale address, for when she is out of the house
                             String ts = new org.json.JSONObject(r.text()).optString("ts", "");
-                            if (ts.matches("http://100\\.[0-9.]+:[0-9]+")) prefs(c).edit().putString("ts", ts).apply();
+                            if (ts.matches("http://100\\.[0-9.]+:[0-9]+")) said[0] = ts;
                         } catch (Exception ignored) { }
                     }
                 });
@@ -195,7 +219,7 @@ final class Nas {
             ex.shutdown();
             try { ex.awaitTermination(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
             ex.shutdownNow();
-            if (!found[0].isEmpty()) { prefs(c).edit().putString("nas", found[0]).putString("home24", p).apply(); lanFailAt = 0; }
+            if (!found[0].isEmpty()) { prefs(c).edit().putString("nas", found[0]).putString("home24", p).apply(); lanFailAt = 0; final String ts = said[0]; if (!ts.isEmpty()) new Thread(() -> tsTake(c, ts), "ts-take").start(); }
             else { emptyScan24 = p; emptyScanAt = System.currentTimeMillis(); }
             return found[0];
         }
@@ -266,8 +290,11 @@ final class Nas {
         if (r.code <= 0 && r.ts) Ts.forgetForward();
         // only a Wi-Fi address that couldn't be reached counts as failed here (then Tailscale for 10 min); one that took
         // the POST and was slow to answer works (a long job of the NAS's must not send her «away»)
-        if (r.code == 0 && !r.ts) lanFailed(c);
-        if (r.code == 0 && !r.sent && !r.ts) {
+        if (r.code == 0 && !r.sent && !r.ts && homeNow(c) && end - System.currentTimeMillis() > 2000) r = send(b, path, body, type, end, method, key(c));   // (at home: the Wi-Fi once more, never Tailscale)
+        final boolean home = !r.ts && homeNow(c);
+        if (r.code == 200 && !r.ts) homeIs(c);
+        if (r.code == 0 && !r.ts && !home) lanFailed(c);
+        if (r.code == 0 && !r.sent && !r.ts && !home) {
             String t = tsBase(c);
             if (!t.isEmpty() && !t.equals(b) && end - System.currentTimeMillis() > 2000) {
                 String why = r.err;
@@ -357,10 +384,16 @@ final class Nas {
         String saved = prefs(c).getString("nas", "");
         if ((path.startsWith("farida/cams.json") || path.startsWith("farida/speaker")) && !saved.isEmpty() && onNetOf(c, saved)) b = saved;
         if (b.isEmpty()) { saw(new Res()); return new Res(); }
+        final long t0 = System.currentTimeMillis();
         Res r = get(b + "/" + path, timeoutMs, k);
         r.ts = viaTs(b);
         if (r.code == 0 && r.ts) { Ts.forgetForward(); Ts.missed(); }
         else if (r.ts) Ts.reached();
+        if (r.code == 0 && !r.ts && homeNow(c) && !path.startsWith("farida/speaker")) {
+            if (System.currentTimeMillis() - t0 < 5000) r = get(b + "/" + path, timeoutMs, k);   // (a house that took the call and stays silent isn't waited for twice)
+            if (r.code == 0) { saw(r); return r; }
+        }   // (at home: the Wi-Fi once more, never Tailscale)
+        if (r.code == 200 && !r.ts && withKey) homeIs(c);   // (only the house gives a keyed path: another Wi-Fi's own page is never «home»)
         if (r.code == 0 && !r.ts) {   // the Wi-Fi NAS didn't answer: Tailscale (out of the house?), else look on this Wi-Fi
             if (path.startsWith("farida/speaker")) return r;   // (asked every 0.6 s: one late answer moves nothing)
             lanFailed(c);

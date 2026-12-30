@@ -63,7 +63,7 @@
   "use strict";
   var NAT = window.FaridaNative || null, v = 0;
   try { v = NAT && NAT.version ? NAT.version() : 0; } catch (e) {}
-  var el = document.getElementById("ver"); if (el) el.textContent = "v" + v;
+  var el = document.getElementById("ver"); if (el) el.textContent = "الإصدار " + v;
   var ring = [], seen = {};
   function mask(s) {
     return String(s).replace(/AIza[0-9A-Za-z_\-]{20,}/g, "<key>").replace(/(^|[^A-Za-z0-9_])((?:key|k|token|sig|auth|access_token|secret|password|pass)["']?\s*[=:]\s*["']?)[^<&\s"',;)}\]][^&\s"',;)}\]]*/gi, "$1$2<x>")

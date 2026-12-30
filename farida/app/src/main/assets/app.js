@@ -374,6 +374,21 @@
 
   let corner = null;   // build 148 (door.js): something covers her: her eyes small beside its ✕
   UI.corner = (el) => { corner = el || null; placeFace(); };
+  /** build 165: her face alone on the screen, awake, nothing of hers open and nobody talking: a newer page from the house may open now (MainActivity.uiTick) */
+  UI.quiet = () => {
+    if (mode !== "face" || corner || Face.sleeping || Date.now() - lastTouch < 180000 || document.body.classList.contains("album")) return false;
+    const T = window.Talk && Talk.S, P = window.FaridaPlug, D = window.Draw, on = ["FaridaGames", "FaridaSongs", "FaridaNews", "FaridaMeet", "Busy", "FaridaGameView", "FaridaGenieView", "FaridaSeekView"];
+    if (T && (T.live || T.state !== "idle" && T.state) || P && P.shown && P.shown() || D && D.busy || window.Moments && Moments.playing) return false;
+    return !on.some((k) => window[k] && window[k].on);
+  };
+  /** his tap, and no newer app: a newer page of the house's (UiPack)? true = it is here and opens by itself */
+  async function newerPage() {
+    try {
+      if (!NAT || !NAT.uiNow) return false; NAT.uiNow();
+      for (let i = 0; i < 40; i++) { await new Promise((ok) => setTimeout(ok, 500)); const w = String(NAT.uiLooked()); if (w !== "look") return w === "new"; }
+    } catch (e) { /* an older app */ }
+    return false;
+  }
   function placeFace() {   // the one canvas of her eyes: full screen for her face, else shrunk onto the page's spot
     const box = $("faceBox");
     if (mode === "face" && !corner) { box.style.transform = "translate(0px, 0px) scale(1)"; return; }
@@ -508,6 +523,7 @@
       let st = ""; try { st = String(NAT.updateNow(0)); } catch (e) { /* below */ }
       for (let i = 0; st === "look" && i < 30; i++) { await new Promise((ok) => setTimeout(ok, 1000)); try { const x = String(NAT.updateNow(-1)); if (!/^v-2/.test(x)) st = x; } catch (e) { st = ""; } }
       const v = +(/^v(-?\d+)/.exec(st) || [])[1];
+      if (st !== "busy" && !(v > VER) && await newerPage()) { toast("لقيت تحديث، هرجع على طول"); updAt = 0; return; }
       toast(st === "busy" || v > VER ? (v > VER ? "لقيت النسخة " + v + "، بتنزل وهرجع على طول" : "النسخة الجديدة بتنزل دلوقتي") : v > 0 ? "أنا على أحدث نسخة (v" + VER + ")" : "مش قادرة أوصل دلوقتي، جرّب كمان شوية");
       updAt = 0; return;
     }
@@ -527,7 +543,7 @@
       }
       if (i < 3) await new Promise((ok) => setTimeout(ok, 15000));   // the NAS is asking GitHub meanwhile
     }
-    toast("أنا على أحدث نسخة (v" + VER + ")");
+    toast(await newerPage() ? "لقيت تحديث، هرجع على طول" : "أنا على أحدث نسخة (v" + VER + ")");
     updAt = 0;
   }
   UI.checkUpdate = checkUpdate;
