@@ -1447,7 +1447,7 @@ def serve_clips(outside=False):
                 try: obj = json.loads(self.rfile.read(n) or b"{}")
                 except ValueError: obj = None
                 if not isinstance(obj, dict): return self._send(400, {"error": "not json"})
-                if self.headers.get("X-Board-App", "") in ("layan", "koky"): obj["kid"] = 1   # (a young one's own app says so in its header too: never a board key)
+                if self.headers.get("X-Board-App", "") in ("layan", "koky", "phone"): obj["kid"] = 1   # (a young one's own app says so in its header too: never a board key)
                 return self._send(*_board_post(self.path.split("?")[0], self.client_address[0], self.headers.get("X-Board-Key", ""), obj, self.headers.get("X-Board-V", "") + "|" + self.headers.get("X-Board-P", ""), self.headers.get("X-Board-App", "")))
             if not self.path.startswith("/cc/in/"): return self._send(404, {"error": "no"})
             try:
@@ -11182,7 +11182,7 @@ def _farida_apk_sync():
 # ---- every Farida app's updates from the house when it is at home (he said Dec 29, rule 1: «لو لقط واي فاي البيت يتعامل local») ----
 DIST_DIR = "/data/dist"
 DIST_APPS = {"version.json": "claude-call.apk", "board-version.json": "board.apk", "layan-version.json": "layan.apk",
-             "koky-version.json": "koky.apk", "farida-car-version.json": "farida-car.apk",
+             "koky-version.json": "koky.apk", "farida-phone-version.json": "farida-phone.apk", "farida-car-version.json": "farida-car.apk",
              "farida-ui.json": "farida-ui.zip"}   # (the tablet has /farida/app.apk, the TV its own push; farida-ui = her screen without an APK, Dec 30)
 
 # Dec 30: the girls' small apps up to 165 (Koky's) / 164 (Layan's) stop at 40 MB in silence, and their next app is ~75 MB: such a phone is given the small
@@ -11502,7 +11502,7 @@ def _board_post(p, ip, key, obj, build="", app=""):
     Diag lines carry counts only, never her name or a reason."""
     if p == "/board/pair":
         if _via_of(ip) != "lan": return 403, {"error": "من واي فاي البيت بس"}
-        if farida_places.more_pair(obj.get("code"), obj.get("key")): diag("farida places: a phone of the house let in, for its place alone"); return 200, {"ok": True, "only": "place"}
+        if farida_places.more_pair(obj.get("code"), obj.get("key")): farida_places.as_today(farida_places.more_who(obj.get("key")), app); diag("farida places: a phone of the house let in, for its place alone"); return 200, {"ok": True, "only": "place"}
         if obj.get("kid"): _board_no(ip, "pairing"); return 403, {"error": "ده مش كود «أماكني»: طارق يطلع الكود من صفّها في «أماكني»"}   # (a young one's app: never let in to change the board)
         try: farida_board.pair(obj.get("code"), obj.get("key"))
         except ValueError as e: _board_no(ip, "pairing"); return 403, {"error": str(e)}

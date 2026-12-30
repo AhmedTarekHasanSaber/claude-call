@@ -139,7 +139,7 @@ class OtherPhone(unittest.TestCase):
             self.assertEqual(fx.call_args[0][2], "k3")   # (her place the «أماكني» way)
             self.assertNotEqual(A._board_post("/board/op", "10.0.0.9", "ab" * 20, {"op": "farida_board"})[0], 403)   # (the board stays hers)
         src = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
-        self.assertIn('if self.headers.get("X-Board-App", "") in ("layan", "koky"): obj["kid"] = 1', src)
+        self.assertIn('if self.headers.get("X-Board-App", "") in ("layan", "koky", "phone"): obj["kid"] = 1', src)
 
     def test_her_screen_from_the_house(self):
         # Dec 30 (he asked): her app's screen comes from the house with no new APK; her let-in key only; RAM only

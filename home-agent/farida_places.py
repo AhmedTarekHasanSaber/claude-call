@@ -164,8 +164,8 @@ def switches(k):
 def settled(k): return isinstance((_more.get(k) or {}).get("f"), dict)
 def as_today(k, app):
     """a phone of today said which app it is: what it has now is written on its row once (Koky's: no stars board)"""
-    if k not in _more or settled(k) or app not in ("layan", "koky"): return
-    with farida_car._lock: _more[k]["f"] = {"board": 0 if app == "koky" else 1}; _more_write()
+    if k not in _more or settled(k) or app not in ("layan", "koky", "phone"): return
+    with farida_car._lock: _more[k]["f"] = {"board": 1 if app == "layan" else 0}; _more_write()
 def switch(o):
     """his page: {id, k, v} → what to tell him"""
     k, x, v = str(o.get("id") or ""), str(o.get("k") or ""), o.get("v")

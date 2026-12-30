@@ -105,6 +105,13 @@ class Switches(KidApp):
             with self.assertRaises(ValueError): P.switch(o)
     def test_todays_phone_keeps_what_it_has(self):
         self.assertEqual(P.switches(self.k)["board"], 1); P.as_today(self.k, "koky"); self.assertEqual(P.switches(self.k)["board"], 0); P.as_today(self.k, "layan"); self.assertEqual(P.switches(self.k)["board"], 0)   # (once)
+    def test_the_one_farida_is_linked_with_nothing_he_did_not_open(self):
+        A.farida_places_op({"more": {"set": {"name": "هنا", "g": 1}}}); k = P.WHO[-1]; code = P.more_op({"code": k})[1]; key = "ef" * 32
+        self.assertEqual(A._board_post("/board/pair", "10.0.0.9", "", {"code": code, "key": key, "kid": 1}, "", "phone")[0], 200)
+        self.assertEqual(P.more_who(key), k); self.assertTrue(P.settled(k)); self.assertEqual({x for x, v in P.switches(k).items() if v}, {"mic", "spk", "face", "loc"}); self.assertFalse(B.key_ok(key))
+        code = P.more_op({"code": self.k})[1]; P.switch({"id": self.k, "k": "mic", "v": 0})   # (a phone of before moved to it: his switches stay, the old key is out)
+        A._board_post("/board/pair", "10.0.0.9", "", {"code": code, "key": "ab" * 32, "kid": 1}, "", "phone"); self.assertEqual(P.switches(self.k)["mic"], 0); self.assertEqual(P.more_who(KEY), ""); self.assertEqual(P.more_who("ab" * 32), self.k)
+        self.assertIn("farida-phone.apk", A.DIST_APPS.values())
     def test_who_the_phone_is(self):
         import farida_kidapp as K
         names = {"p0": {"name": "طارق", "role": "owner"}, "p1": {"name": "سلمى"}, "p2": {"name": "هدى", "role": "family"}}; same = lambda a, b: a == b
