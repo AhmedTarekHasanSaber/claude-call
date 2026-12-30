@@ -496,6 +496,7 @@ public class MainActivity extends Activity {
             "farida/board/",   // build 100: her sentences of the stars, as sound
             "farida/board.json" };   // build 96: the stars board (board.js); 95 asked for it without her key, so the house refused it and her board stayed empty
     static final String[] POSTS = { "farida/cmd", "farida/devices", "farida/people", "farida/hear", "farida/talk", "farida/mind", "farida/pic",
+            "farida/news",   // build 157: his thumbs on a story
             "farida/think", "farida/name", "farida/heard", "farida/selftest", "farida/voice",   // build 98: whose voice is it
             "farida/star", "farida/carmsg", "farida/genie", "farida/report" };   // build 100: a star won in the reading game (the house decides)
     static boolean mine(String path) { for (String m : MINE) if (path.startsWith(m)) return true; return false; }

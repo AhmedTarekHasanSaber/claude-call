@@ -133,4 +133,38 @@ class News(unittest.TestCase):
         self.assertIn("كابتن", N._load()["hello"])
 
 
+class HisTaste(unittest.TestCase):
+    """his thumbs and «share» on a story (Dec 30)"""
+    def setUp(self):
+        import tempfile
+        self.d = tempfile.TemporaryDirectory(); self.log = []; self.sent = []; self.vc = 0; X = lambda i, k, t, link: {"id": i * 16, "k": k, "h": "عنوان " + t, "say": "كلام", "t": t, "link": link, "src": "موقع"}
+        day = {"day": time.strftime("%F"), "items": [X("a", "sec", "Bank apps closed abroad", "http://paper.example/a"), X("b", "tech", "A new phone", "https://paper.example/b"), X("c", "ai", "No link", "")]}
+        self.p = [mock.patch.object(N, "DIR", self.d.name), mock.patch.object(N, "_diag", self.log.append), mock.patch.dict(N._st, {"day": day, "votes": None, "vc": None}), mock.patch.dict(N._h, {"phone": lambda: self.vc, "send": lambda m: self.sent.append(m) or True})]
+        [p.start() for p in self.p]
+    def tearDown(self): [p.stop() for p in self.p]; self.d.cleanup()
+
+    def test_thumbs(self):
+        a, b = "a" * 16, "b" * 16; self.assertEqual(N.taste(), "")
+        self.assertEqual(N.vote({"id": a, "v": 1})[0], 200); self.assertEqual(N.vote({"id": b, "v": 1})[0], 200); self.assertEqual(N.vote({"id": b, "v": -1})[0], 200)
+        for bad in ({"id": a, "v": 2}, {"id": a, "v": True}, {"id": a}, {"v": 1}, [], None): self.assertEqual(N.vote(bad)[0], 400)
+        self.assertEqual(N.vote({"id": "d" * 16, "v": 1})[0], 404)
+        t = N.taste(); up, down = t.split("HE DISLIKED:"); self.assertIn("[sec] Bank apps closed abroad", up); self.assertNotIn("new phone", up); self.assertIn("[tech] A new phone", down); self.assertIn("sec 1 up 0 down, tech 0 up 1 down", t)
+        N._st["votes"] = None; self.assertEqual(N.taste(), t)   # a restart
+        N._sweep({"items": []}); N._st["votes"] = None; self.assertEqual(N.taste(), t)   # the day goes, his taste stays
+        self.assertEqual(N.vote({"id": b, "v": 0})[0], 200); self.assertNotIn("new phone", N.taste()); self.assertNotIn("Bank", " ".join(self.log))
+        asked = []
+        with mock.patch.object(N, "_claude", lambda s, u, **k: asked.append((s, u)) or {"items": []}), mock.patch.dict(N._h, {"gem": None}): N.write([{"c": "eg", "src": "x", "at": 0, "t": "خبر", "d": "", "link": "l", "pic": ""}])
+        self.assertIn("Bank apps closed abroad", asked[0][1]); self.assertIn("HIS TASTE", asked[0][0])
+
+    def test_a_broken_file_is_kept_aside(self):
+        with open(os.path.join(self.d.name, "taste.json"), "w") as f: f.write("{")
+        self.assertEqual(N.taste(), ""); self.assertTrue(os.path.exists(os.path.join(self.d.name, "taste.bad")))
+
+    def test_share(self):
+        q = {"id": "a" * 16, "share": True}; c, b = N.vote(q); self.assertEqual((c, b["ok"], self.sent), (200, False, [])); self.assertIn("حدّث", b["why"])   # an old app would ring for it
+        self.vc = N.PHONE; self.assertTrue(N.vote(q)[1]["ok"]); m = self.sent[0]; self.assertEqual((m["open"], m["topic"]), ("https://paper.example/a", "info"))
+        self.vc = 0; N._st["vc"] = None; self.assertTrue(N.vote(q)[1]["ok"])   # the agent restarted, his app didn't speak yet
+        self.assertFalse(N.vote({"id": "c" * 16, "share": True})[1]["ok"]); self.assertEqual(N.vote({"id": "z", "share": True})[0], 404); self.assertNotIn("paper.example", " ".join(self.log))
+
+
 if __name__ == "__main__": unittest.main()

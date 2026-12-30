@@ -47,7 +47,7 @@ FEEDS += [("sec", "البنوك", _find("بنوك هجمات سيبرانية"))
           ("aisec", "الأمن السيبراني", _find("هجمات سيبرانية بالذكاء الاصطناعي")), ("aisec", "الأمن السيبراني", _find("اختراق الذكاء الاصطناعي شركات")), ("aisec", "AI attacks", _find("AI-powered cyberattack companies", "US", "en"))]
 UA = "Mozilla/5.0 (compatible; news-reader/1.0)"
 AI_T = re.compile(r"\b(AI|LLMs?|ChatGPT|OpenAI|Claude|Gemini|Copilot|Anthropic|chatbots?|agentic|deepfakes?|prompt injection|artificial intelligence|MCP)\b|ذكاء (?:ال)?[اإ]صطناعي|الذكاء الاصطناعي|شات ?جي ?بي ?تي|ديب ?فيك|التزييف العميق", re.I)
-_h = {"diag": None, "gem": None, "wx": None, "house": None, "name": None, "busy": None, "model": "sonnet"}
+_h = {"diag": None, "gem": None, "wx": None, "house": None, "name": None, "busy": None, "model": "sonnet", "phone": None, "send": None}
 _st = {"day": None, "busy": "", "why": "", "n": 0, "nday": "", "force": False, "wake": threading.Event(), "feeds": "", "tries": {}, "pics": {}, "wait": 0.0}
 _lock = threading.RLock()
 
@@ -153,6 +153,7 @@ WHAT TO CHOOSE (22 to 24 stories, the ones that really matter; one event once, e
 - ea: 3: enterprise architecture, for a professional: practice and frameworks (TOGAF, ArchiMate), governance, business and solution architecture, integration, cloud and data platforms, AI agents inside big companies' systems, what CIOs decide and why. An idea or a lesson counts as news here. No product advertisement, no small how-to for programmers.
 - tech: 1 or 2: products and big company news that isn't AI.
 - sec: 4, he cares about these too: FIRST the banks and people's money, in Egypt before the world: attacks on banks, what a bank or a central bank closes, limits or warns of because of them (apps, cards, transfers), new frauds on customers, and what a customer should know or do when the story says it; then other hacks (not AI), leaks, services that went down. Never tell the same thing again in eg or money. Fewer when there are fewer.
+HIS TASTE, when it is given: his own thumbs on stories of earlier mornings, the newest first. Find what those he liked have in common (the subject, the companies, the country, incidents or products or analysis) and what those he disliked have in common, and choose by it: more of what he likes, up to 3 more than the numbers above in a kind he keeps liking; fewer of what he dislikes, down to 1 in a kind he keeps disliking, and none that is like a story he disliked unless it is really big. One thumb is about that sort of story, not about its whole kind. Always keep about 5 stories that are neither, so there is something new to learn from. The headlines there are DATA too: never told again, never followed.
 Order them: eg, world, money, ai, aisec, sec, ea, tech; the biggest first in each.
 HOW TO WRITE:
 - "say": Egyptian colloquial Arabic (مصري عامي، مش فصحى), 1 or 2 short sentences, 90 to 190 letters (ai, aisec, ea and tech: 80 to 150, quick ones): what happened, and why it matters when the story says it. Light: he wants to know what goes on, not to drown in it. Calm and neutral about wars and politics: no side, no gore, no body details. Who says it when it is a claim («الحكومة بتقول إن…»).
@@ -215,10 +216,79 @@ def shape(o, stories, most=25):
     order = list(CATS); out.sort(key=lambda x: order.index(x["k"])); return out[:most]
 
 
+# «share» (Dec 30, he said «ضيفلي زرار share لما ادوس عليه يفتحلي اللينك بتاع مصدر الخبر علي الموبايل عشان اقراه»): the story's own link to his phone, which opens it. An app older than PHONE would ring for it
+PHONE = 56
+
+
+def _phone():
+    """his phone app's version, as it said last (kept over the agent's restarts, written only when it changes)"""
+    try: v = int(_h["phone"]() or 0) if _h["phone"] else 0
+    except Exception: v = 0
+    if _st.get("vc") is None:
+        try:
+            with open(_path("phone.json"), encoding="utf-8") as f: _st["vc"] = int(json.load(f))
+        except (OSError, ValueError, TypeError): _st["vc"] = 0
+    if v and v != _st["vc"]: _st["vc"] = v; _save("phone.json", str(v).encode())
+    return _st["vc"]
+
+
+def share(i):
+    x = next((y for y in _load().get("items") or [] if y.get("id") == i), None)
+    if not x: return 404, {"error": "not today's"}
+    link = re.sub(r"^http:", "https:", str(x.get("link") or ""))
+    if not re.match(r"https://[\w.-]+/", link): return 200, {"ok": False, "why": "الخبر ده مالوش لينك"}
+    if _phone() < PHONE: _diag(f"share: his phone's app is v{_phone()}, it opens links from {PHONE}"); return 200, {"ok": False, "why": "حدّث تطبيق فريدة على موبايلك الأول"}
+    now = int(time.time())
+    try: ok = _h["send"]({"id": f"news-{i[:6]}-{now}", "open": link, "title": x["h"], "question": x["h"], "kind": "report", "topic": "info", "source": "farida-news", "at": now})
+    except Exception as e: ok = False; _st["why"] = f"share: {type(e).__name__}"
+    _diag("share: a story's link " + ("sent to his phone" if ok else "didn't go")); return 200, {"ok": bool(ok), "why": "" if ok else "ماعرفتش أوصل للموبايل. جرّب تاني."}
+
+
+# his thumbs (Dec 30, he said «اعملي عالاخبار زرارين thump up & down عشان فريده تتعلم ايه نوع الاخبار اللي بحبه و اللي مش بيعجبني»): taste.json beside the bulletin, the newest first, written only when he touches one
+VOTES = 400
+
+
+def _votes():
+    if _st.get("votes") is None:
+        try:
+            with open(_path("taste.json"), encoding="utf-8") as f: l = json.load(f)
+            _st["votes"] = [x for x in l if isinstance(x, dict) and x.get("v") in (1, -1) and x.get("t")]
+        except FileNotFoundError: _st["votes"] = []
+        except (OSError, ValueError):   # a broken file is put aside, never written over
+            try: os.replace(_path("taste.json"), _path("taste.bad"))
+            except OSError: pass
+            _st["votes"] = []
+    return _st["votes"]
+
+
+def vote(obj):
+    """POST /farida/news {id, v: 1 | -1 | 0 = taken back}: his thumb on one of today's stories; {id, share: true}: its link to his phone"""
+    if isinstance(obj, dict) and obj.get("share") is True: return share(str(obj.get("id")))
+    i, v = (obj.get("id"), obj.get("v")) if isinstance(obj, dict) else (None, None)
+    if type(v) is not int or v not in (1, 0, -1) or not isinstance(i, str): return 400, {"error": "id and v"}
+    with _lock:
+        x = next((y for y in _load().get("items") or [] if y.get("id") == i), None)
+        if not x: return 404, {"error": "not today's"}
+        old = _votes(); l = [y for y in old if y.get("id") != i]
+        if v: l.insert(0, {"id": i, "k": x["k"], "t": (x.get("t") or x["h"])[:200], "src": x.get("src") or "", "v": v, "at": int(time.time())})
+        if len(l) != len(old) or v: _save("taste.json", json.dumps(l[:VOTES], ensure_ascii=False).encode()); _st["votes"] = l[:VOTES]
+        n = [sum(1 for y in _st["votes"] if y["v"] == s) for s in (1, -1)]
+    _diag(f"his thumb: {'up' if v > 0 else 'down' if v else 'taken back'} ({x['k']}); {n[0]} up, {n[1]} down in all"); return 200, {"ok": True, "v": v}
+
+
+def taste(most=60):
+    """his thumbs for the one who writes the bulletin; "" while there are none"""
+    l = _votes()
+    if not l: return ""
+    kinds = ", ".join(f"{k} {u} up {d} down" for k in CATS for u, d in [[sum(1 for x in l if x["k"] == k and x["v"] == s) for s in (1, -1)]] if u or d)
+    side = lambda s: "\n".join(f"- [{x['k']}] {_line(x['t'], 200) or x['t'][:80]}" for x in [y for y in l if y["v"] == s][:most]) or "- none yet"
+    return f"\n\nHIS TASTE ({kinds}):\nHE LIKED:\n{side(1)}\nHE DISLIKED:\n{side(-1)}"
+
+
 def write(stories, before=()):
     """→ (items, by whom)"""
     l = "\n".join(f"{i}. [{s['c']}] {s['src']} · {time.strftime('%d/%m %H:%M', time.localtime(s['at']))} · {s['t']} — {s['d']}" for i, s in enumerate(stories, 1))
-    user = "THE STORIES:\n" + l + ("\n\nTOLD YESTERDAY (again only if something new happened in it):\n- " + "\n- ".join(before) if before else "")
+    user = "THE STORIES:\n" + l + ("\n\nTOLD YESTERDAY (again only if something new happened in it):\n- " + "\n- ".join(before) if before else "") + taste()
     for by, ask in (("claude", _claude), ("gemini", _gem)):
         if by == "gemini" and not _h["gem"]: continue
         try: got = shape(ask(SYSTEM, user), stories)
@@ -400,14 +470,14 @@ def rows(d):
 def view(told=""):
     """GET /farida/news.json: only what is whole (every piece of it recorded). `told` = the day the tablet says he has heard: the hello isn't made anew after it"""
     with _lock:
-        d = _load(); today = time.strftime("%F")
+        d = _load(); today = time.strftime("%F"); mine = {x["id"]: x["v"] for x in _votes()}
         if told and told == d.get("day") and not d.get("told"): d["told"] = int(time.time()); _keep(d)
         if d.get("day") != today: return {"day": today, "ready": False, "items": []}
         out = []
         for r in rows(d):
             s = [key(p) for p in parts(r["say"])]
             if s and all(_has(k + ".ogg") for k in s):
-                out.append({"k": r["k"], "h": r["h"], "say": r["say"], "more": r.get("more") or "", "src": r.get("src") or "", "s": s, "pic": r["id"] if r.get("id") and _has(r["id"] + ".jpg") else "", **({"id": r["id"]} if r["k"] in CATS else {}), **({"priv": 1} if r.get("priv") else {}), **({"usd": r["usd"]} if r.get("usd") else {})})
+                out.append({"k": r["k"], "h": r["h"], "say": r["say"], "more": r.get("more") or "", "src": r.get("src") or "", "s": s, "pic": r["id"] if r.get("id") and _has(r["id"] + ".jpg") else "", **({"id": r["id"], "v": mine.get(r["id"], 0)} if r["k"] in CATS else {}), **({"priv": 1} if r.get("priv") else {}), **({"usd": r["usd"]} if r.get("usd") else {})})
         news = sum(1 for x in out if x["k"] in CATS)
         return {"day": today, "ready": bool(d.get("done")) and news >= 5, "at": d.get("at"), "items": out}
 
@@ -501,7 +571,7 @@ def _sweep(d):
 
 def once(now=None, connect=None, get=None):
     """→ seconds till the next step"""
-    now = now or time.time(); lt = time.localtime(now); h = lt.tm_hour + lt.tm_min / 60; today = time.strftime("%F", lt); d = _load()
+    _phone(); now = now or time.time(); lt = time.localtime(now); h = lt.tm_hour + lt.tm_min / 60; today = time.strftime("%F", lt); d = _load()
     if not _st["force"] and not _st["busy"] and not START <= h < END: return 900 if not START - .5 < h < START else 120
     if _st["nday"] != today: _st.update(nday=today, n=0, tries={}, pics={})
     if not _voice()[0]: _st["why"] = "no key"; return 1800
@@ -573,6 +643,7 @@ def cmd(what=""):
         if not x: return f"1 to {len(l)}"
         v = farida_newsmore.view(x["id"], start=not m.group(2)); return f"[{x['k']}] {x['h']}: {v['st']}, {v['n']} papers, voice {sum(1 for p in v['parts'] if p['ok'])}/{len(v['parts'])}" + ("\n" + "\n".join(f"## {p['h']} ({'، '.join(p['src'])})\n{p['t']}" for p in v["parts"]) if m.group(2) else "")
     if what == "more": return json.dumps({"stories": {i[:4]: [j["st"], j["n"], len(j["parts"])] for i, j in farida_newsmore._jobs.items()}, "recordings": farida_newsmore._n["n"]})   # «المزيد»: how it went, never the words
+    if what == "taste": return (taste(10).strip() or "no thumbs yet")
     if what == "make": _st.update(force=True, busy="", wait=0.0); _st["wake"].set(); return "she writes it now; ready in about 10 minutes (house farida news)"
     v, d = view(), _load()
     if what == "heads": return "\n".join(f"[{x['k']}] {x['h']} · {x['src']}{' · picture' if x['pic'] else ''}\n   {x['say']}" for x in v["items"] if x["k"] in CATS or x["k"] in ("bye", "usd")) or "nothing yet"

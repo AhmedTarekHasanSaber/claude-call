@@ -1304,7 +1304,7 @@ def serve_clips(outside=False):
                 code, body, say, it = farida_car.msg_in(obj)
                 if it: farida_car_msg_out(it)
                 return self._send(code, body)
-            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/genie", "/farida/pic", "/farida/name", "/farida/heard", "/farida/selftest", "/farida/voice", "/farida/star", "/farida/report"): return self._send(404, {"error": "no"})
+            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/genie", "/farida/pic", "/farida/name", "/farida/heard", "/farida/selftest", "/farida/voice", "/farida/star", "/farida/report", "/farida/news"): return self._send(404, {"error": "no"})
             if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 64 * 1024 if p == "/farida/pic" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p in ("/farida/hear", "/farida/name", "/farida/voice")
                              else 160 * 1024 if p == "/farida/talk" else 64 * 1024 if p in ("/farida/heard", "/farida/selftest") else 16 * 1024): return self._send(413, {"error": "too big"})
             raw = self.rfile.read(n) if n else b""
@@ -1328,7 +1328,7 @@ def serve_clips(outside=False):
             if p == "/farida/hear" and isinstance(obj, dict): obj["_lan"] = _via_of(ip) == "lan" and not car; obj["_car"] = car   # (Dec 25: her name's call is looked at as a voice at home only)
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
                                "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in,
-                               "/farida/think": farida_think_in, "/farida/genie": farida_genie_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post, "/farida/heard": farida_heard_in, "/farida/selftest": self_test.took, "/farida/voice": farida_voice_in, "/farida/star": farida_star_in, "/farida/report": farida_report_in}[p](obj)
+                               "/farida/think": farida_think_in, "/farida/genie": farida_genie_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post, "/farida/heard": farida_heard_in, "/farida/selftest": self_test.took, "/farida/voice": farida_voice_in, "/farida/star": farida_star_in, "/farida/report": farida_report_in, "/farida/news": farida_news.vote}[p](obj)
             except Exception as e: code, body = 500, {"error": str(e)[:200]}
             if car and p == "/farida/hear": farida_car.heard(code, body, (time.time() - t_in) * 1000, int(self.headers.get("Content-Length") or 0))
             self._send(code, body)
@@ -16757,7 +16757,7 @@ if __name__ == "__main__":
     threading.Thread(target=ears_loop, daemon=True).start()
     threading.Thread(target=farida_meet.loop, daemon=True).start()   # build 85: the meetings' pieces to words, their summaries
     farida_say.setup(conf=_farida_conf, heard=_say_heard, diag=diag, busy=lambda: bool(farida_meet.holds())); threading.Thread(target=farida_say.loop, daemon=True).start(); threading.Thread(target=farida_places_loop, daemon=True, name="places-voice").start()   # build 100: the stars board's sentences in her voice
-    farida_news.setup(diag=diag, gem=_gem_json, wx=_news_wx, house=_news_house, name=lambda: _farida_conf().get("call"), busy=lambda: bool(farida_meet.holds()), model=AGENT_MODEL); threading.Thread(target=farida_news.loop, daemon=True, name="news").start()   # Dec 28: his morning bulletin
+    farida_news.setup(diag=diag, gem=_gem_json, wx=_news_wx, house=_news_house, name=lambda: _farida_conf().get("call"), busy=lambda: bool(farida_meet.holds()), model=AGENT_MODEL, phone=lambda: PHONE_APP.get("vc"), send=lambda m: ntfy.publish("q", {**WHO, **m})); threading.Thread(target=farida_news.loop, daemon=True, name="news").start()   # Dec 28: his morning bulletin
     farida_board_tv.setup(tv=tv, base=_clips_url, diag=diag, busy=lambda: bool(TV_ORIGIN)); farida_say.on_kick(farida_board_tv.kick); threading.Thread(target=farida_board_tv.loop, daemon=True, name="board-tv").start()   # Dec 27: and on the TV
     threading.Thread(target=album_loop, daemon=True).start()   # Dec 22: faces from his album, at night
     threading.Thread(target=eyes_loop, daemon=True).start()   # Dec 22: the cameras' own person detector (watching only)   # Dec 20: her name heard on the NAS (faster-whisper), no tokens

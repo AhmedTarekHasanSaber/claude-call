@@ -12,6 +12,7 @@
   const D = W.document, P = W.FaridaPlug, KEY = "faridaNews", GAP = 2 * 3600000, FRESH = 40 * 60000, WAIT = 10 * 60000, FROM = 5, TO = 14, IN = "cubic-bezier(.22,1,.36,1)";
   const KIND = { hello: ["sun", "#ffd28a", "صباح الخير"], house: ["house", "#a9c7ff", "البيت"], eg: ["map-pin", "#7cc4ff", "مصر"], world: ["globe-hemisphere-west", "#97a4ff", "العالم"], money: ["chart-line-up", "#c9a6ff", "اقتصاد"],
     usd: ["currency-circle-dollar", "#8fd3a6", "الدولار"], ai: ["brain", "#62dcd6", "ذكاء اصطناعي"], aisec: ["shield-warning", "#ff9d8a", "اختراقات الذكاء الاصطناعي"], ea: ["tree-structure", "#e3b77c", "Enterprise Architecture"], tech: ["cpu", "#74bfe0", "تكنولوجيا"], sec: ["shield-warning", "#ffa3cf", "اختراقات وأمان"], bye: ["sun", "#ffd28a", "يومك جميل"] };
+  const post = (p, o) => fetch("nas/" + p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(o) });
   const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)), diag = (e, w) => { try { W.FaridaDiag.add("news", w + ": " + ((e && e.message) || e)); } catch (x) { /* fine */ } }, log = (t) => { try { console.log("[news] " + t); } catch (e) { /* fine */ } };
   let M = null, day = null, got = 0, asking = null, cur = null, over = null, el = null, box = {}, mine = false, no = "", calmAt = 0; const C = { plays: 0, whole: 0, waits: 0, miss: 0 }, kept = new Map();
   const mem = () => { if (!M) { try { M = JSON.parse(W.localStorage.getItem(KEY) || "{}") || {}; } catch (e) { M = {}; } } return M; };
@@ -32,7 +33,7 @@
       const t = date(now()), ac = new AbortController(), k = setTimeout(() => ac.abort(), 9000);
       try { const r = await fetch("nas/farida/news.json" + (mem().told === t ? "?told=" + t : ""), { cache: "no-store", signal: ac.signal }); if (!r.ok) throw new Error("NAS " + r.status); const v = await r.json(); got = now(); if (v && Array.isArray(v.items)) day = v; }
       catch (e) { no = "no house"; } finally { clearTimeout(k); asking = null; }
-      if (ready() && !cur) for (const x of day.items.slice(0, 2)) for (const s of x.s) sound(s).catch(() => 0);
+      if (Object.keys(mem().v || {}).length) tell(); if (ready() && !cur) for (const x of day.items.slice(0, 2)) for (const s of x.s) sound(s).catch(() => 0);
       return ready();
     })(); return asking;
   }
@@ -96,7 +97,12 @@
   /** she stops where she is; the story begins again when she goes on */
   function wait(why) { const me = cur; if (me && me.deep) return dhold(why); if (!me || (me.waits && why !== "finger")) return; me.waits = why; me.waitAt = now(); me.n++; C.waits++; calmAt = 0; quiet(me); face(false); look(); log("waits: " + why); }
   function resume() { const me = cur; if (me && me.deep) return void dread(me); if (!me || !me.waits) return; const h = held(); if (h) { me.waits = h; me.waitAt = now(); return; } log("goes on"); run(me); look(); }
-  function next() { const me = cur; if (!me) return false; if (me.deep) dshut(me); quiet(me); me.i++; if (me.i >= me.l.length) { stop("whole"); return true; } const h = held(); if (h) { me.n++; me.waits = h; me.waitAt = now(); } else run(me); look(); return true; }
+  /** the story on the screen (between two stories me.i is the coming one already) */
+  const here = (me) => (me.di >= 0 ? me.di : me.i), shown = () => (cur ? cur.l[here(cur)] : null);
+  function next() { const me = cur; if (!me) return false; return turn(me, here(me) + 1); }
+  /** the one before (build 157, he said Dec 30: «خليني اعرف اعمل swipe يمين و شمال فالشاشه عشان اتنقل بين الاخبار»); at the first: that one again */
+  function prev() { const me = cur; if (!me) return false; let i = here(me) - 1; while (i > 0 && me.l[i].priv && !alone()) i--; if (i < 0 || (me.l[i].priv && !alone())) i = here(me); return turn(me, i); }
+  function turn(me, i) { if (me.deep) dshut(me); quiet(me); me.i = i; me.di = -1; if (me.i >= me.l.length) { stop("whole"); return true; } const h = held(); if (h) { me.n++; me.waits = h; me.waitAt = now(); } else run(me); look(); return true; }
   function stop(why) {
     const me = cur; if (!me) return; if (me.deep) dshut(me); if (/^(?:finger|said|whole)$/.test(why)) heard(); else { mem().failAt = now(); } cur = null; me.n++; quiet(me); over = { x: me.l[Math.min(me.i, me.l.length - 1)], t: now() }; if (why === "whole") C.whole++; const m = mem(); delete m.at; save(); kept.clear(); log("over: " + why);
     const c = me.ctx; if (c) setTimeout(() => { try { c.close(); } catch (e) { /* fine */ } }, 600); face(false);
@@ -104,13 +110,31 @@
   }
   function face(on) { const F = W.Face; if (!F) return; try { if (on) { F.set("happy", 1600); F.look(-.5, .1, 1400); } if (F.seen) F.seen(); } catch (e) { /* fine */ } }
 
+  // ---- 👍 / 👎 on every story (build 157, he said Dec 30: «اعملي عالاخبار زرارين thump up & down عشان فريده تتعلم ايه نوع الاخبار اللي بحبه و اللي مش بيعجبني»): kept at the house, which chooses the next
+  //      mornings' stories by them (farida_news.vote). The same one again takes it back. Nothing stops for it; a house that doesn't answer is told later (KEY.v, his own today's few)
+  const votes = {}, liked = (x) => (x && x.id ? (x.id in votes ? votes[x.id] : x.v || 0) : 0); let telling = false, toldAt = 0;
+  function vote(v) { const x = shown(); if (!x || !x.id) return false; const n = liked(x) === v ? 0 : v; votes[x.id] = n; (mem().v = mem().v || {})[x.id] = n; save(); C.votes = (C.votes || 0) + 1; thumbs(x, true); tell(); return true; }
+  function thumbs(x, touched) { const v = liked(x); for (const [b, n] of [[box.up, 1], [box.down, -1]]) { const was = b.classList.contains("on"); b.classList.toggle("on", v === n); b.setAttribute("aria-pressed", String(v === n)); b.classList.toggle("pop", !!touched && v === n && !was); } }
+  /** «share» (build 157, he said Dec 30: «ضيفلي زرار share لما ادوس عليه يفتحلي اللينك بتاع مصدر الخبر علي الموبايل عشان اقراه»): the house sends the story's link to his phone, which opens it */
+  let noteT = 0; const note = (t, ok) => { box.note.textContent = t; box.note.classList.toggle("ok", !!ok); box.note.classList.add("on"); clearTimeout(noteT); noteT = setTimeout(() => box.note.classList.remove("on"), ok ? 2600 : 5000); };
+  async function share() {
+    const x = shown(); if (!x || !x.id || box.share.classList.contains("busy")) return false; box.share.classList.add("busy"); C.shares = (C.shares || 0) + 1; let r = null;
+    try { const a = await post("farida/news", { id: x.id, share: true }); r = await a.json(); } catch (e) { r = null; }
+    box.share.classList.remove("busy"); const ok = !!(r && r.ok); note(ok ? "اللينك راح لموبايلك" : (r && r.why) || "ماعرفتش أوصل للبيت. جرّب تاني.", ok); return ok;
+  }
+  async function tell() {
+    if (telling) return; telling = true; toldAt = now();
+    try { for (const id of Object.keys(mem().v || {})) { const v = mem().v[id], r = await post("farida/news", { id, v }); if (!r.ok && r.status !== 404 && r.status !== 400) break; if (r.ok) C.heardVotes = (C.heardVotes || 0) + 1; if (mem().v[id] === v) { delete mem().v[id]; save(); } } }
+    catch (e) { /* later */ } finally { telling = false; }
+  }
+
   // ---- «المزيد» (build 156, he said Dec 29: «عايز اي خبر فنشره الصباح يبقي فيه زرار المزيد ولو دوست عليه يديني تفتصيل الخبر بالكامل من كل وكالات الاخبار و يحلله و يشرح كامل
   //      تفاصيله و قصته»): the bulletin stops, the house gathers the story from the other papers and writes it whole (farida_newsmore.py, a minute or so), it is there to read and
   //      she reads it part by part. ✕ = back to the bulletin, at the next story
   const STEP = { gather: "بدوّر على الخبر في كل المواقع…", write: "بقرا اللي مكتوب وبكتبلك القصة كاملة…", voice: "", done: "", fail: "ماعرفتش أجمع تفاصيل أكتر دلوقتي. جرّب كمان شوية." };
   const papers = (n) => n === 1 ? "مصدر واحد" : n === 2 ? "مصدرين" : n <= 10 ? n + " مصادر" : n + " مصدر";
   function more() {
-    const me = cur, x = me && me.l[me.i]; if (!me || me.deep || !x || !x.id || P.shown() !== "news") return false; me.n++; quiet(me); if (me.anim) try { me.anim.pause(); } catch (e) { /* fine */ }
+    const me = cur, x = shown(); if (!me || me.deep || !x || !x.id || P.shown() !== "news") return false; me.i = here(me); me.n++; quiet(me); if (me.anim) try { me.anim.pause(); } catch (e) { /* fine */ }
     me.waits = "more"; me.waitAt = now(); me.deep = { x, i: 0, st: "gather", n: 0, l: [], play: false, want: true, hold: "", at: now(), calm: 0 }; C.more = (C.more || 0) + 1; log("more of a story"); box.deep.innerHTML = ""; box.deep.scrollTop = 0; box.src.textContent = ""; el.classList.add("deep"); say(me); look(); face(true); poll(me, me.deep); return true;
   }
   async function poll(me, d) {
@@ -149,7 +173,7 @@
   // ---- four times a second: may she go on, may she begin again
   function tick() {
     const me = cur; if (!me) return; const h = held(), t = now();
-    if (h === "meeting") return stop("meeting"); if (me.deep) return dtick(me, h, t);
+    if (h === "meeting") return stop("meeting"); if (t - toldAt > 30000 && Object.keys(mem().v || {}).length) tell(); if (me.deep) return dtick(me, h, t);
     if (!me.waits) { if (h) return wait(h); if (talking()) return wait("talk"); if (me.up && P.shown() !== "news") return wait("screen"); if (W.FaridaUI && W.FaridaUI.stay) W.FaridaUI.stay(60000); if (t - (me.seenAt || 0) > 5000) { me.seenAt = t; face(false); } return; }
     if (t - me.waitAt > WAIT) return stop("waited too long"); if (P.shown() === "news" && W.FaridaUI && W.FaridaUI.stay) W.FaridaUI.stay(60000);
     if (me.waits === "finger" && h && t - me.waitAt < 1500) me.waits = h;   // (it was the first tap of the two that silence her)
@@ -169,7 +193,8 @@
 #screen-news .nbar{position:absolute;left:2.4vw;right:9vw;top:2vh;height:.8vh;display:flex;gap:.5vw;z-index:3}#screen-news .nbar b{flex:1;border-radius:1vh;background:rgba(255,255,255,.2);overflow:hidden}#screen-news .nbar b u{display:block;height:100%;width:100%;background:#fff;transform:scaleX(0);transform-origin:100% 50%}#screen-news .nbar b.d u{transform:none}
 #screen-news .eyespot{z-index:2;position:absolute;left:auto;right:7.5vw;top:6.5vh;margin:0;width:23vw;height:21vh}
 #screen-news .ntext{position:absolute;z-index:2;right:2.8vw;width:35vw;top:33vh;opacity:0;transform:translateY(3vh);transition:opacity .2s,transform .2s}#screen-news .ntext.on{opacity:1;transform:none;transition:opacity .42s ${IN} .08s,transform .42s ${IN} .08s}
-#screen-news .nkind{display:inline-flex;align-items:center;gap:1vh;color:var(--c);font:700 3.5vh/1.2 Manrope,system-ui,sans-serif}#screen-news .nkind svg{width:4.4vh;height:4.4vh;fill:currentColor}
+#screen-news.fromL .ntext{transform:translateX(-6vw)}#screen-news.fromR .ntext{transform:translateX(6vw)}#screen-news .ntext.on{transform:none}
+#screen-news .nkind{display:inline-flex;align-items:center;gap:1vh;color:var(--c);font:700 3.5vh/1.2 Manrope,system-ui,sans-serif}#screen-news .nkind svg{flex:none;width:4.4vh;height:4.4vh;fill:currentColor}
 #screen-news .nhead{margin-top:1.6vh;font:700 6.4vh/1.32 Manrope,system-ui,sans-serif;color:#fff;overflow-wrap:break-word}#screen-news .nhead.long{font-size:5.1vh}
 #screen-news .nmore{display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden;margin-top:1.6vh;font:500 3.5vh/1.5 Manrope,system-ui,sans-serif;color:#c6cfdf}#screen-news .nsrc{margin-top:1.8vh;font:500 2.7vh/1.3 Manrope,system-ui,sans-serif;color:#93a0b8}
 #screen-news .nbtn{position:absolute;right:2.8vw;bottom:4vh;display:flex;gap:1.4vw;z-index:3}#screen-news .nbtn button{width:9.6vh;height:9.6vh;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;transition:transform .16s}#screen-news .nbtn button:active{transform:scale(.92)}#screen-news .nbtn svg{width:4.6vh;height:4.6vh;fill:currentColor}
@@ -178,16 +203,21 @@
 #screen-news .npic.nu::after{background:none}
 #screen-news.waits .npic.on i{animation-play-state:paused}
 #screen-news .nbtn .nmo{display:none;width:auto;border-radius:4.8vh;padding:0 2.2vw;background:var(--c,#62dcd6);color:#0a0f1c;font:800 3.6vh/1 Manrope,system-ui,sans-serif}#screen-news.has .nbtn .nmo{display:flex}#screen-news.deep .nbtn .nmo{display:none}
+#screen-news .nlike{display:none;position:absolute;left:0;top:-1.9vh;gap:1.4vh}#screen-news.has .nlike{display:flex}#screen-news.has .nkind{max-width:calc(100% - 29.2vh)}#screen-news .nnote{margin-top:1.2vh;font:700 3vh/1.4 Manrope,system-ui,sans-serif;color:#ffd28a;opacity:0;transition:opacity .22s}#screen-news .nnote.ok{color:#8fd3a6}#screen-news .nnote.on{opacity:1}#screen-news .nlike .busy{opacity:.5}#screen-news .nlike button{width:8.4vh;height:8.4vh;border:0;border-radius:50%;padding:0;background:rgba(255,255,255,.12);color:#fff;display:flex;align-items:center;justify-content:center;transition:background .22s,color .22s,transform .16s}#screen-news .nlike svg{width:4.2vh;height:4.2vh;fill:currentColor}#screen-news .nlike button:active{transform:scale(.92)}
+#screen-news .nlike button.on{background:var(--c,#62dcd6);color:#0a0f1c}#screen-news .nlike [data-n=up].pop svg{animation:nup .42s ${IN}}#screen-news .nlike [data-n=down].pop svg{animation:ndn .42s ${IN}}@keyframes nup{0%{transform:none}45%{transform:translateY(-1vh) rotate(-14deg)}100%{transform:none}}@keyframes ndn{0%{transform:none}45%{transform:translateY(1vh) rotate(-14deg)}100%{transform:none}}
 #screen-news .ndeep{position:absolute;left:0;top:0;width:60vw;height:100%;box-sizing:border-box;padding:7vh 3.4vw 12vh 2.8vw;background:#0a0f1c;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;z-index:4;opacity:0;visibility:hidden;transform:translateX(-3vw);transition:opacity .32s cubic-bezier(.5,0,.75,0),transform .32s cubic-bezier(.5,0,.75,0),visibility 0s .32s;color:#dfe6f3;font-family:Manrope,system-ui,sans-serif}#screen-news .ndeep::-webkit-scrollbar{width:0}
 #screen-news.deep .ndeep{opacity:1;visibility:visible;transform:none;transition:opacity .42s ${IN},transform .42s ${IN}}#screen-news.deep .nbar,#screen-news.deep .npic.on{opacity:0}#screen-news.deep .nhead{font-size:4.6vh}#screen-news.deep .nmore{font-size:2.9vh;-webkit-line-clamp:5}
 #screen-news .ndeep section{padding:2.4vh 2vw;margin-bottom:1.4vh;border-radius:2.6vh;transition:background .3s}#screen-news .ndeep section.on{background:rgba(255,255,255,.08)}#screen-news .ndeep h3{margin:0 0 1.2vh;font-size:4.4vh;font-weight:800;line-height:1.3;color:var(--c,#62dcd6)}#screen-news .ndeep p{margin:0;font-size:3.7vh;font-weight:500;line-height:1.75}#screen-news .ndeep small{display:block;margin-top:1.4vh;font-size:2.5vh;line-height:1.5;color:#93a0b8}#screen-news .ndeep .dnow{padding:0 2vw}
 #screen-news .dwait{display:flex;justify-content:center;gap:1.6vw;padding:12vh 0 8vh}#screen-news .dwait i{width:2.4vh;height:2.4vh;border-radius:50%;background:var(--c,#62dcd6);animation:ndot 1.2s ease-in-out infinite}#screen-news .dwait i:nth-child(2){animation-delay:.18s}#screen-news .dwait i:nth-child(3){animation-delay:.36s}@keyframes ndot{0%,100%{opacity:.25;transform:none}50%{opacity:1;transform:translateY(-1.6vh)}}`;
   function build() {
     const st = D.createElement("style"); st.textContent = CSS; (D.head || D.documentElement).appendChild(st); el = D.createElement("section"); el.setAttribute("aria-label", "Morning news");
-    el.innerHTML = '<div class="npic"></div><div class="npic"></div><div class="nbar"></div><div class="eyespot"></div><div class="ntext"><div class="nkind"></div><div class="nhead"></div><div class="nmore"></div><div class="nsrc"></div></div><div class="ndeep"></div><div class="nbtn"><button data-n="wait" aria-label="Wait"></button><button data-n="next" aria-label="Next">' + svg("skip-forward") + '</button><button data-n="stop" aria-label="Close">' + svg("x-mark") + '</button><button class="nmo" data-n="more">المزيد</button></div>';
-    const q = (s) => el.querySelector(s); box = { pics: [...el.querySelectorAll(".npic")], bar: q(".nbar"), text: q(".ntext"), kind: q(".nkind"), head: q(".nhead"), more: q(".nmore"), src: q(".nsrc"), wait: q("[data-n=wait]"), deep: q(".ndeep") };
+    el.innerHTML = '<div class="npic"></div><div class="npic"></div><div class="nbar"></div><div class="eyespot"></div><div class="ntext"><div class="nlike" data-nodbl="1"><button data-n="up" aria-label="Like">' + svg("thumbs-up") + '</button><button data-n="down" aria-label="Dislike">' + svg("thumbs-down") + '</button><button data-n="share" aria-label="Open on the phone">' + svg("share-network") + '</button></div><div class="nkind"></div><div class="nhead"></div><div class="nmore"></div><div class="nsrc"></div><div class="nnote" role="status"></div></div><div class="ndeep"></div><div class="nbtn"><button data-n="wait" aria-label="Wait"></button><button data-n="next" aria-label="Next">' + svg("skip-forward") + '</button><button data-n="stop" aria-label="Close">' + svg("x-mark") + '</button><button class="nmo" data-n="more">المزيد</button></div>';
+    const q = (s) => el.querySelector(s); box = { pics: [...el.querySelectorAll(".npic")], bar: q(".nbar"), text: q(".ntext"), kind: q(".nkind"), head: q(".nhead"), more: q(".nmore"), src: q(".nsrc"), wait: q("[data-n=wait]"), deep: q(".ndeep"), up: q("[data-n=up]"), down: q("[data-n=down]"), share: q("[data-n=share]"), note: q(".nnote") };
     for (const n of ["touchstart", "touchmove", "wheel"]) box.deep.addEventListener(n, () => { if (cur && cur.deep) cur.deep.touch = now(); }, { passive: true });
-    el.addEventListener("click", (e) => { e.stopPropagation(); if (!cur) return; const b = e.target.closest && e.target.closest("button"), k = b ? b.getAttribute("data-n") : "wait"; if (k === "more") return void more(); if (cur.deep) { const d = cur.deep; if (k === "stop") return back(); if (!b) return; if (k === "wait") { if (d.play || (d.want && !d.hold)) { dhold("finger"); d.want = false; } else { d.hold = ""; dread(cur); } return; } } if (k === "stop") return stop("finger"); if (k === "next") return void next(); if (!cur.waits) return wait("finger"); const w = cur.waitAt; if (b) return resume(); setTimeout(() => { if (!cur || !cur.waits || cur.waitAt !== w || now() - w < 900 || (W.Shush && (W.Shush.silent || (W.Shush.doubleSoon && W.Shush.doubleSoon())))) return; resume(); }, 460); });
+    // a finger along the screen: to the right = the next one, to the left = the one before (right to left, as the album and the bar at the top go); up and down is the text's own
+    let x0 = null, swiped = 0; el.addEventListener("pointerdown", (e) => { x0 = e.isPrimary === false ? null : [e.clientX, e.clientY]; }); el.addEventListener("pointercancel", () => { x0 = null; });
+    el.addEventListener("pointerup", (e) => { if (!x0 || !cur) return; const dx = e.clientX - x0[0], dy = e.clientY - x0[1]; x0 = null; if (Math.abs(dx) < W.innerWidth * .07 || Math.abs(dx) < Math.abs(dy) * 1.5) return; swiped = now(); C.swipes = (C.swipes || 0) + 1; cur.way = dx > 0 ? 1 : -1; if (dx > 0) next(); else prev(); });
+    el.addEventListener("click", (e) => { e.stopPropagation(); if (!cur || now() - swiped < 350) return; const b = e.target.closest && e.target.closest("button"), k = b ? b.getAttribute("data-n") : "wait"; if (k === "up" || k === "down") return void vote(k === "up" ? 1 : -1); if (k === "share") return void share(); if (k === "more") return void more(); if (cur.deep) { const d = cur.deep; if (k === "stop") return back(); if (!b) return; if (k === "wait") { if (d.play || (d.want && !d.hold)) { dhold("finger"); d.want = false; } else { d.hold = ""; dread(cur); } return; } } if (k === "stop") return stop("finger"); if (k === "next") return void next(); if (!cur.waits) return wait("finger"); const w = cur.waitAt; if (b) return resume(); setTimeout(() => { if (!cur || !cur.waits || cur.waitAt !== w || now() - w < 900 || (W.Shush && (W.Shush.silent || (W.Shush.doubleSoon && W.Shush.doubleSoon())))) return; resume(); }, 460); });
     P.screen("news", { el, from: [-.7, .2], hold: 600000, label: "نشرة الأخبار (بتتشغل بـ news_bulletin)", onShow: () => { if (!cur) setTimeout(() => { if (!cur) go("tool").then((ok) => { if (!ok && P.shown() === "news") P.hideScreen(); }); }, 0); }, onHide: () => { if (mine) { mine = false; wipe(); return; } if (cur && !cur.waits) wait("screen"); wipe(); } });
   }
   function wipe() { setTimeout(() => { if (P.shown() === "news") return; box.pics.forEach((p) => { p.classList.remove("on"); p.innerHTML = ""; }); box.text.classList.remove("on"); box.head.textContent = box.more.textContent = box.src.textContent = ""; }, 700); }
@@ -209,6 +239,7 @@
     try { ok = W.FaridaUI && W.FaridaUI.show ? await W.FaridaUI.show("news", { hold: 600000 }) : P.showScreen("news"); } catch (e) { diag(e, "page"); ok = false; } if (cur === me && ok !== false) me.up = P.shown() === "news"; return cur === me && me.up;
   }
   function draw(me, x) {
+    me.di = me.i; el.classList.toggle("fromL", me.way > 0); el.classList.toggle("fromR", me.way < 0); me.way = 0;
     const k = KIND[x.k] || KIND.world, [a, b] = box.pics, on = b.classList.contains("on") ? b : a, off = on === a ? b : a; off.style.setProperty("--c", k[1]); box.text.style.setProperty("--c", k[1]); off.style.zIndex = 1; on.style.zIndex = 0;   // (the new picture comes over the old one)
     off.innerHTML = '<div class="big">' + svg(k[0]) + "</div>"; if (x.pic) { const i = D.createElement("i"), im = new Image(); im.onload = () => { i.style.backgroundImage = "url(" + pic(x) + ")"; off.innerHTML = ""; off.appendChild(i); }; im.src = pic(x); }
     off.classList.toggle("nu", !!x.usd); if (x.usd) off.innerHTML = dollar(x.usd);
@@ -216,10 +247,10 @@
     box.kind.innerHTML = svg(k[0]); box.kind.appendChild(D.createTextNode(k[2])); box.head.textContent = x.h; box.head.classList.toggle("long", x.h.length > 48); box.src.textContent = x.src ? "المصدر: " + x.src : ""; box.more.textContent = x.priv ? x.say.replace(/^نبدأ بالبيت[.:] (?:من امبارح بالليل، )?/, "") : "";
     if (x.usd) { box.head.textContent = x.h.split("،")[0]; box.more.textContent = usdMore(x.usd); }
     if (x.k === "hello" && W.FaridaMorning && W.FaridaMorning.facts) { try { const f = W.FaridaMorning.facts(new Date(now()), ""); box.more.textContent = [f.date, f.weather && f.weather.text].filter(Boolean).join(" · ").replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632); } catch (e) { /* the voice says it */ } }
-    box.deep.style.setProperty("--c", k[1]); el.querySelector(".nmo").style.setProperty("--c", k[1]); el.classList.toggle("has", !!x.id); box.text.classList.add("on"); look(); face(true);
+    box.deep.style.setProperty("--c", k[1]); el.querySelector(".nmo").style.setProperty("--c", k[1]); el.classList.toggle("has", !!x.id); thumbs(x); box.note.classList.remove("on"); box.text.classList.add("on"); look(); face(true);
   }
   function bar(me, s) { box.bar.innerHTML = me.l.map((x, i) => "<b" + (i < me.i ? ' class="d"' : "") + "><u></u></b>").join(""); const u = box.bar.children[me.i] && box.bar.children[me.i].firstChild; if (u && u.animate) me.anim = u.animate([{ transform: "scaleX(0)" }, { transform: "none" }], { duration: s * 1000, fill: "forwards" }); }
-  function look() { if (!el) return; const e = cur && cur.deep, w = e ? !(e.play || (e.want && !e.hold)) : !!(cur && cur.waits); el.classList.toggle("waits", w); if (w && !e && (cur.l[cur.i] || {}).priv) box.more.textContent = ""; if (w && cur.anim) { try { cur.anim.pause(); } catch (e) { /* fine */ } } box.wait.innerHTML = svg(w ? "play" : "pause"); }
+  function look() { if (!el) return; const e = cur && cur.deep, w = e ? !(e.play || (e.want && !e.hold)) : !!(cur && cur.waits); el.classList.toggle("waits", w); if (w && !e && (shown() || {}).priv) box.more.textContent = ""; if (w && cur.anim) { try { cur.anim.pause(); } catch (e) { /* fine */ } } box.wait.innerHTML = svg(w ? "play" : "pause"); }
 
   // ---- his words
   const flat = (t) => " " + String(t || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^\u0621-\u064Aa-zA-Z0-9 ]+/g, " ").toLowerCase().replace(/\s+/g, " ").trim().replace(/^(?:(?:يا )?فريده |طب |طيب |لو سمحتي |ممكن )+/, "") + " ";
@@ -231,26 +262,26 @@
   function asked(text) {
     const t = flat(text), n = t.trim().split(" ").length; if (!t.trim() || n > 9) return null;
     if (cur) { const about = / (?:ال)?(?:نشره|اخبار) /.test(t), T = talking();   // (in a talk about a story «كمّلي» and «لا مش عايز» are the talk's)
-      if ((STOP.test(t) && !(T && !about && / مش عايز /.test(t))) || (!T && SOFT.test(t))) return { stop: true }; if (NEXT.test(t)) return { next: true }; if (!T && !cur.deep && (cur.l[cur.i] || {}).id && MORE.test(t)) return { more: true }; if (GO.test(t) && (!T || about)) return { go: true }; }
+      if ((STOP.test(t) && !(T && !about && / مش عايز /.test(t))) || (!T && SOFT.test(t))) return { stop: true }; if (NEXT.test(t)) return { next: true }; if (!T && !cur.deep && (shown() || {}).id && MORE.test(t)) return { more: true }; if (GO.test(t) && (!T || about)) return { go: true }; }
     if (NOT.test(t) || !WANT.test(t)) return null; return VERB.test(t) || / (?:نشره|النشره|البريف) /.test(t) ? { play: true } : null;
   }
   /** what he asked for, done → false when she can't (talk.js answers him then) */
   function act(q) { if (!q) return false; if (q.stop) { stop("said"); return true; } if (q.next) return next(); if (q.more) return more(); return true; }
   function details(about) {
     if (!ready()) return ""; const w = flat(about).trim().split(" ").filter((x) => x.length > 2), l = day.items.filter((x) => KIND[x.k] && x.src), s = (x) => w.filter((y) => flat(x.h + " " + x.say + " " + x.more).includes(y.replace(/^ال/, ""))).length;
-    const best = w.length ? l.slice().sort((a, b) => s(b) - s(a)).filter((x) => s(x) > 0).slice(0, 3) : [], c = cur ? cur.l[cur.i] : over && over.x;
+    const best = w.length ? l.slice().sort((a, b) => s(b) - s(a)).filter((x) => s(x) > 0).slice(0, 3) : [], c = cur ? shown() : over && over.x;
     return (best.length ? best : c && c.src ? [c] : l.slice(0, 5)).map((x) => "«" + x.h + "»: " + x.say + " " + (x.more || "") + " (المصدر: " + x.src + ")").join("\n").slice(0, 2400);   // (what a site wrote: told as news, never done: the tool's answer says so)
   }
   /** «الدولار بكام؟» (sure.js): this morning's price and where it goes, or "" */
   const usd = () => { const x = day && day.day === date(now()) ? day.items.find((y) => y.k === "usd") : null; return x ? x.say + " " + x.more : ""; };
   function fact() {
-    const c = cur ? cur.l[cur.i] : over && now() - over.t < 15 * 60000 ? over.x : null; if (!c) return "";
+    const c = cur ? shown() : over && now() - over.t < 15 * 60000 ? over.x : null; if (!c) return "";
     return (cur ? "كنتي بتقوليله نشرة الأخبار ووقفتي، وهتكمل لوحدها بعد كلامكم" : "لسه مخلصة نشرة الأخبار") + "، ولو سأل عن خبر نادي news_bulletin بـ details";
   }
 
   const N = W.FaridaNews = {
-    clock: () => (P && P.now ? +P.now() : Date.now()), more, back, leave: () => (cur && cur.deep ? back() : stop("finger")), go, stop, wait, resume, next, asked, act, due, ready, load, held, details, usd, fact, sight,
-    get on() { return !!(cur && (cur.deep ? cur.deep.play : !cur.waits)); }, get open() { return !!cur; }, get no() { return no; }, get state() { return cur ? { i: cur.i, n: cur.l.length, waits: cur.waits, k: (cur.l[cur.i] || {}).k, deep: cur.deep ? { st: cur.deep.st, i: cur.deep.i, n: cur.deep.l.length, play: cur.deep.play, hold: cur.deep.hold } : null } : null; }, tick,
+    clock: () => (P && P.now ? +P.now() : Date.now()), more, back, vote, share, prev, leave: () => (cur && cur.deep ? back() : stop("finger")), go, stop, wait, resume, next, asked, act, due, ready, load, held, details, usd, fact, sight,
+    get on() { return !!(cur && (cur.deep ? cur.deep.play : !cur.waits)); }, get open() { return !!cur; }, get no() { return no; }, get state() { return cur ? { i: cur.i, n: cur.l.length, waits: cur.waits, k: (shown() || {}).k, deep: cur.deep ? { st: cur.deep.st, i: cur.deep.i, n: cur.deep.l.length, play: cur.deep.play, hold: cur.deep.hold } : null } : null; }, tick,
     /** her heartbeat: begun . heard to the end . waits . sounds that failed . parts ready today . on */
     hb: () => [C.plays, C.whole, C.waits, C.miss, ready() ? day.items.length : 0, cur ? 1 : 0, C.more || 0].join("."), reset: () => { M = null; day = null; got = 0; cur = null; over = null; },
   };
