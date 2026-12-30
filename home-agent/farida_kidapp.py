@@ -111,6 +111,8 @@ def diag_in(obj, now=None):
     now = now or time.time(); n = 0
     if isinstance(obj, dict):
         S["v"] = int(obj.get("v") or 0) if str(obj.get("v") or "").isdigit() else S["v"]
+        st = "build %d, page %s, update: %s" % (S["v"], str(obj.get("ui") or "-")[:12], re.sub(r"[\x00-\x1f]", " ", str(obj.get("upd") or "-"))[:80])
+        if st != S.get("st"): S["st"] = st; S["told"] = st   # (the house writes it to its diag once per change: agent.py)
         for e in (obj.get("errors") or obj.get("page_errors") or [])[:10] if isinstance(obj.get("errors") or obj.get("page_errors"), list) else []:
             t = re.sub(r"[\x00-\x1f]", " ", str(e if not isinstance(e, dict) else e.get("m") or e.get("msg") or e))[:160]
             if t: S["lines"].append((int(now), t)); n += 1

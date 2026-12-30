@@ -59,6 +59,12 @@ class KidRole(KidApp):
         n = {"p1": {"name": "سلمى"}, "p2": {"name": "كريم حسن"}}; v = {"self": ["بحب الضحك", "سلمى بتضحكني", "بحب أرغي مع كريم"], "lessons": ["أرد بسرعة", {"t": "ماقولش لكريم كده"}]}
         m = K.mind(v, n, "p1"); self.assertEqual((m["self"], m["lessons"]), (["بحب الضحك", "سلمى بتضحكني"], ["أرد بسرعة"]))   # (nobody else's name reaches her phone)
 
+    def test_her_build_and_update_reach_the_diag_on_a_change(self):
+        import farida_kidapp as K
+        K.S.pop("st", None); K.S.pop("told", None)
+        K.diag_in({"v": 167, "ui": 10, "upd": "waits: the screen is off"}); self.assertEqual(K.S.pop("told"), "build 167, page 10, update: waits: the screen is off")
+        K.diag_in({"v": 167, "ui": 10, "upd": "waits: the screen is off"}); self.assertNotIn("told", K.S)   # (once per change)
+
     def test_a_noisy_place_is_not_heard_for_ever(self):
         import farida_kidapp as K
         K.S.pop("hear", None); self.addCleanup(lambda: K.S.pop("hear", None))

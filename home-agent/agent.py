@@ -1361,7 +1361,10 @@ def serve_clips(outside=False):
             if farida_kidapp.is_kid(self.headers.get("X-Farida-Key", "")):   # Dec 30: Layan's own Farida: filed under her, never the tablet's
                 key = self.headers.get("X-Farida-Key", "")
                 if p not in farida_kidapp.POST: return self._send(403, {"error": "not for her", "role": "kid"})   # (her phone reads the people, never writes them)
-                if p == "/farida/diag": return self._send(*farida_kidapp.diag_in(obj))
+                if p == "/farida/diag":
+                    r = farida_kidapp.diag_in(obj); t = farida_kidapp.S.pop("told", None)
+                    if t: diag(f"farida kid phone: {t}")   # Dec 30: what her phone runs and where its update stands, on a change only
+                    return self._send(*r)
                 if p in ("/farida/talk", "/farida/mind"):
                     if p == "/farida/mind":
                         obj = farida_kidapp.mind_in(obj)
