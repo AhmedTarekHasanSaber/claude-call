@@ -4138,3 +4138,6 @@ the main chat approved this plan (it is his ask, not a feature he sees). In the 
   data), the updater, the Tailscale inside the app, the background location. Everything else (every screen, the call screen too) is web.
 - Test: `web/tests/native_ui.js` (every word and number in native.json is a real one of the Java and inside its bounds; no notice in
   the call pages or LanQ).
+- Meeting mode on the phone (Dec 30, the main chat for him): for the NEXT real release, the listener holds a call from ntfy while the
+  house's meeting flag is on (`dnd` = the meeting's end, in /cc/out/q and the heartbeat, agreed with the tablet thread; ignored when
+  15 min old), and rings it after; until then the house holds its own calls and cancels on the same topic.
