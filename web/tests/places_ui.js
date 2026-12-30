@@ -51,11 +51,13 @@ let herWhy = '', noWhere = false;
         moreCode = '';
         if (lc.names) Object.assign(namesSt, lc.names);
         if (lc.more && lc.more.set) { const q = lc.more.set; let k = q.id && moreSt.find((y) => y.id === q.id);
-          if (!k) { k = { id: 'k' + (moreSt.length + 1), name: '', g: 1, on: true, linked: false, ago: null }; moreSt.push(k); } Object.assign(k, q, { id: k.id }); }
+          if (!k) { k = { id: 'k' + (moreSt.length + 1), name: '', g: 1, on: true, linked: false, ago: null, pid: '', f: { board: 0, cams: 1, cal: 0, clock: 1, news: 0, meet: 0, mic: 1, spk: 1, face: 0 } }; moreSt.push(k); } Object.assign(k, q, { id: k.id }); }
         if (lc.more && lc.more.del) moreSt = moreSt.filter((y) => y.id !== lc.more.del);
         if (lc.more && lc.more.code) moreCode = '482913';
+        if (lc.sw) { const k = moreSt.find((y) => y.id === lc.sw.id); if (k && k.f) k.f[lc.sw.k] = lc.sw.v; }
+        if (lc.tie) { const k = moreSt.find((y) => y.id === lc.tie.id); if (k) k.pid = lc.tie.pid; }
         if (lc.set && lc.set.id && 'k1_arrive_on' in lc.set) { const x = pl.find((y) => y.id === lc.set.id); x.more = { k1: { arrive: { on: lc.set.k1_arrive_on, text: '', auto: '' }, leave: { on: false, text: '', auto: '' } } }; }
-        m = { id: last.id, kind: 'devices', farida_places: pl, farida_more: moreSt, farida_pl_pics: Object.assign({}, plPics), farida_names: Object.assign({}, namesSt), ...(lc.pic ? { result: '✓ اتحفظت' } : {}), ...(moreCode ? { farida_more_code: moreCode } : {}), ...(lc.more ? { result: '✓ اتحفظ' } : {}), ...(window_her ? { farida_her: herSt } : {}), ...(lc.where && !noWhere ? { farida_where: WHERE(lc.where) } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
+        m = { id: last.id, kind: 'devices', farida_places: pl, farida_more: moreSt, farida_pl_pics: Object.assign({}, plPics), farida_names: Object.assign({}, namesSt), farida_soon: ['meet'], farida_board_phones: 1, ...(lc.pic ? { result: '✓ اتحفظت' } : {}), ...(moreCode ? { farida_more_code: moreCode } : {}), ...(lc.more ? { result: '✓ اتحفظ' } : {}), ...(window_her ? { farida_her: herSt } : {}), ...(lc.where && !noWhere ? { farida_where: WHERE(lc.where) } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
       if (lc.op === 'farida_place_test') { places.push(lc); m = { id: last.id, kind: 'devices', result: '✓ ظهر على التلفزيون: «بابا وصل الشغل»' }; }
       if (lc.op === 'farida_people') m = { id: last.id, kind: 'devices', farida_people: people };
       if (lc.op === 'farida_learn') { if (lc.name) people.push({ id: 'p9', name: lc.name, role: lc.role, pics: 0, notes: 0, who: lc.who, how: lc.how });
@@ -261,6 +263,21 @@ let herWhy = '', noWhere = false;
     if (!/الخريطة هتظهر هنا أول ما البيت ياخد التحديث بتاعها/.test(t) || /HIDDEN/.test(t) || !/غيّر الصورة/.test(t)) errs.push('no map yet: ' + t); }
   await p.$eval('#fplmap', (e) => e.scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-pmap-old.png') });
+  // Dec 30 (one Farida app, each person's switches from «أماكني»): the switches, the board's three states, «قريب», «ده مين؟», adopt
+  await goPpl();
+  { const r = '.fplk[data-k=k1] '; const t = await p.$eval(r + '.fplsw', (e) => e.textContent).catch(() => '');
+    if (!/التحكم في لوحة النجوم · مقفولة/.test(t) || !/الاجتماعات · قريب/.test(t) || /الموقع/.test(t)) errs.push('the switches: ' + t);
+    if (!(await p.$(r + '[data-fs=meet][disabled]'))) errs.push('«قريب» not disabled');
+    await p.click(r + '[data-fs=board]'); await p.waitForTimeout(1200);
+    if (!lp().sw || lp().sw.k !== 'board' || lp().sw.v !== 1) errs.push('board switch: ' + JSON.stringify(lp()));
+    if (!/لوحة النجوم · يتفرج/.test(await p.$eval(r + '.fplsw', (e) => e.textContent))) errs.push('board shows 1');
+    await p.click(r + '[data-fs=cams]'); await p.waitForTimeout(1200);
+    if (!lp().sw || lp().sw.k !== 'cams' || lp().sw.v !== 0) errs.push('cams switch: ' + JSON.stringify(lp()));
+    if (!(await p.$(r + '[data-k=adopt]'))) errs.push('no adopt on an unlinked row');
+    await p.click(r + '[data-k=tie]'); await p.waitForTimeout(1200);
+    await p.click('.fpltie [data-pid=p1]').catch(() => errs.push('no person to pick')); await p.waitForTimeout(1500);
+    if (!lp().tie || lp().tie.id !== 'k1' || lp().tie.pid !== 'p1') errs.push('tie: ' + JSON.stringify(lp()));
+    if (!/ده مين؟: ليان تجربة/.test(await p.$eval(r + '[data-k=tie]', (e) => e.textContent))) errs.push('tie name shown: ' + await p.$eval(r + '[data-k=tie]', (e) => e.textContent)); }
   // Dec 30 («امسح هبه اللي فوق»): her slot has its own delete; gone = off the persons page
   await goPpl();
   p.once('dialog', (d) => d.accept()); await p.click('.fplk[data-k=her] [data-k=del]').catch(() => errs.push('no delete on her row')); await p.waitForTimeout(1800);

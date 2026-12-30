@@ -15,7 +15,7 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
     { k: 'net', ic: 'net', t: 'النت فصل شوية', s: 'رجع لوحده', ok: true, at: 1766290000, ok_at: 1766293000 }],
   now: { silent: 0, asleep: 0, show: 'weather', talk: 0, ago_s: 3, mic: 0, app: 'plex' }, apps: [{ id: 'plex' }, { id: 'youtube' }],
   meet: { on: 0, today: 1, today_mins: 25, wait: 0, last: { title: 'السفر' } }, lsn: 'ready.0.12.1.0.300.11', tune: { idle_s: 15, barge: 'normal', minutes: 90, sky: true, anims: 'normal', spot: true, greet: true }, acts: [] };
-const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'السفر', words: 900, people: ['هبة', { name: 'كريم' }] }, { id: 'm2', at: 1766200000, mins: 70, state: 'done', title: 'الشغل', words: 300 }];
+const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'السفر', words: 900, acc: 72, people: ['هبة', { name: 'كريم' }], persons: ['كريم'] }, { id: 'm2', at: 1766200000, mins: 70, state: 'done', title: 'الشغل', words: 300 }];
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
@@ -32,7 +32,7 @@ const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'ال
       const last = cmds[cmds.length - 1], lc = last ? JSON.parse(last.command) : {};
       let m = { id: last && last.id, kind: 'devices', state: { problems: [] } };
       if (lc.op === 'farida_meets') m = { id: last.id, kind: 'devices', farida_meets: MEETS };
-      if (lc.op === 'farida_meet') m = { id: last.id, kind: 'devices', farida_meet: Object.assign({}, MEETS[0], { ms: 1500000, gist: 'اتفقنا على ميعاد السفر', points: ['السفر يوم الخميس'], decisions: ['الحجز النهارده'],
+      if (lc.op === 'farida_meet') m = { id: last.id, kind: 'devices', farida_meet: Object.assign({}, MEETS[0], { persons: [{ name: 'كريم', does: 'بيحجز التذاكر' }, { name: 'سامي', does: '' }], ms: 1500000, gist: 'اتفقنا على ميعاد السفر', points: ['السفر يوم الخميس'], decisions: ['الحجز النهارده'],
         tasks: [{ who: 'طارق', what: 'يحجز', when: 'بكرة' }], dates: ['الخميس ٩ الصبح'], questions: [], text: [{ at: 4000, t: 'نبدأ' }, { at: 65000, t: 'تمام' }] }) };
       if (lc.op === 'farida_meet_del') { MEETS.shift(); m = { id: last.id, kind: 'devices', result: '✓ الاجتماع اتمسح', farida_meets: MEETS }; }
       if (lc.op === 'farida_insights') m = { id: last.id, kind: 'devices', farida_insights: ins };
@@ -204,6 +204,7 @@ const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'ال
   if (!/من \d\d:\d\d لحد \d\d:\d\d/.test(r1) || !/25 دقيقة/.test(r1) || !/الحاضرين: هبة، كريم/.test(r1) || !/2025/.test(r1)) errs.push('a meeting row outside: ' + r1);
   const r2 = await p.$eval('.fmeets .fmrow[data-mid=m2]', (e) => e.textContent).catch(() => '');
   if (!/1 س 10 د/.test(r2)) errs.push('an hour and more: ' + r2);
+  if (!/الدقة حوالي 72%/.test(r1) || /الدقة/.test(r2)) errs.push('accuracy outside: ' + r1 + ' / ' + r2);
   await p.click('.fmeets .fmrow[data-mid=m2]'); await p.waitForTimeout(1500);
   await p.click('.fmeet .fmarc'); await p.waitForTimeout(800);
   if (await p.$('.fmeets .fmrow[data-mid=m2]') || !/الأرشيف \(1\)/.test(await p.$eval('#fmarch', (e) => e.textContent))) errs.push('archive');
@@ -216,6 +217,9 @@ const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'ال
   if (!/اجتماع: السفر/.test(cp) || !/الحاضرين: هبة، كريم/.test(cp) || !/اتفقنا على ميعاد السفر/.test(cp) || !/الكلام كله:/.test(cp)) errs.push('copy all: ' + cp.slice(0, 300));
   await p.click('.fmeet [data-cp=sum]'); await p.waitForTimeout(300);
   if (/الكلام كله:/.test(await p.evaluate(() => window.__copied || ''))) errs.push('copy the summary had the words');
+  { const t = await p.$eval('.fmeet', (e) => e.textContent); const c = await p.evaluate(() => window.__copied || '');
+    if (!/Key persons/.test(t) || !/كريم: بيحجز التذاكر/.test(t) || !/سامي/.test(t) || !/الدقة حوالي 72%/.test(t)) errs.push('key persons inside: ' + t.slice(0, 300));
+    if (!/كريم: بيحجز التذاكر/.test(c) || !/الدقة حوالي 72%/.test(c)) errs.push('key persons in the copy: ' + c.slice(0, 300)); }
   const mt = await p.$eval('.fmeet', (e) => e.textContent);
   if (!/اتفقنا على ميعاد السفر/.test(mt) || !/يحجز/.test(mt) || !/الكلام كله \(2\)/.test(mt)) errs.push('one meeting: ' + mt.slice(0, 200));
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-meet.png') });
