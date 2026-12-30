@@ -13,6 +13,7 @@ class FaridaCar(unittest.TestCase):
 
     def setUp(self):
         f2.Farida2.setUp(self); self.was = car.FILE; car.FILE = os.path.join(self.d, "farida_car.json")
+        p = mock.patch.object(agent, "PLACE_GROUP_S", 0); p.start(); self.addCleanup(p.stop)   # (Dec 30: the grouping of several waits; one by one here)
         car.S.update(till=0.0, t=0.0, via="", v=0, ts="", dev={}, asked=0, no=0, polled=0.0); [car.S[k].clear() for k in ("lines", "rep", "hour")]
         for n, v in (("_wx_refresh", None), ("_farida_apk_sync", 0), ("_portal_cams", [{"name": "Cam2", "label": "x"}])):
             p = mock.patch.object(agent, n, return_value=v); p.start(); self.addCleanup(p.stop)
@@ -203,7 +204,7 @@ class FaridaCar(unittest.TestCase):
 
     def test_his_tablet_says_he_arrived_and_left(self):   # Dec 28 «بابا في الشغل … لما امشي من الشغل يقول لهم بابا مشي من الشغل»
         P = self._pl(); self.ask("/farida/home.json", TAB); acts = []; said = []; post = lambda o, key=TAB: self.ask("/farida/carmsg", key, o)
-        with mock.patch.object(agent, "farida_tv_arrive", side_effect=lambda: said.append(car.arrive()["say"])), mock.patch.object(agent, "farida_act", side_effect=lambda c, a=None: acts.append(c)), mock.patch.object(agent, "diag") as log:
+        with mock.patch.object(agent, "farida_tv_arrive", side_effect=lambda *a: said.append(car.arrive()["say"])), mock.patch.object(agent, "farida_act", side_effect=lambda c, a=None: acts.append(c)), mock.patch.object(agent, "diag") as log:
             self.assertEqual(self.ask("/farida/conf.json", TAB)[1]["places"]["work"]["p"], "12.222222,23.222222")
             self.assertEqual(post({"kind": "arrive", "place": "work"})[0], 200); time.sleep(.1); self.assertEqual(post({"kind": "leave", "place": "work"})[0], 200); time.sleep(.1)
             self.assertEqual(said, ["بابا وصل الشغل", "بابا خارج من الشغل"]); self.assertEqual(acts, ["map", "map"]); self.assertEqual((car.arrive()["lat"], car.arrive()["lon"]), (12.22222, 23.22222))

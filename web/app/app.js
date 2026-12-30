@@ -4224,7 +4224,8 @@
         // (it was right / left only, so a third one sat under the second); a ring of 30 px, one step each
         const homeAt = [...box.querySelectorAll(".pmpin")].filter((e) => { const p = people(wr).find((x) => x.who === e.dataset.who); return p && !(p.at && !p.home); });
         box.querySelectorAll(".pmpin").forEach((e) => { const p = people(wr).find((x) => x.who === e.dataset.who);
-          if (!p) return; if (p.at && !p.home) { put(e, p.at); return; }
+          if (!p) return; if (p.at && !p.home) { const same = people(wr).filter((y) => y.at && !y.home && y.at[0] === p.at[0] && y.at[1] === p.at[1]), j = same.indexOf(p);   // (several at one place: side by side)
+            put(e, p.at, same.length > 1 ? Math.round((j - (same.length - 1) / 2) * 34) : 0); return; }
           const i = homeAt.indexOf(e), n = Math.max(2, homeAt.length), a = Math.PI + (2 * Math.PI * i) / n;   // (the first on the left, as before)
           put(e, wr.home, Math.round(Math.cos(a) * -30), Math.round(Math.sin(a) * 30) - (n > 2 ? 6 : 0)); e.classList.add("athome"); });
         // Dec 29 (he said «متعملش خط مستقيم بين 2 locations عالخريطة، لكن ارسم path حقيقي»): the road the house found on its own map
@@ -4248,11 +4249,12 @@
       // the same map with the person at the place and the words she says, whatever the TV and the tablet did
       function preview(wr, pics, o) {
         const dot = o.place === "home" ? null : ((wr && wr.places) || []).find((x) => x.id === o.place), leave = o.kind === "leave";
-        const p = { who: o.who, t: Date.now() / 1000, src: "phone", home: o.place === "home" && !leave, place: leave ? "" : o.name, at: leave ? null : dot ? dot.at : null,
-          eta: leave ? tr("مشي من") + " " + o.name : !dot && o.place !== "home" ? tr("برّه الخريطة") : "" };
-        const w2 = Object.assign({}, wr || {}, { people: [p] });
+        const whos = String(o.who || "him").split(",").filter(Boolean);   // (Dec 30: several at once, one card with all their pins)
+        const ps = whos.map((w) => ({ who: w, name: ((wr && wr.people) || []).concat(o.ppl || []).map((y) => y.who === w && y.name).find(Boolean) || undefined, t: Date.now() / 1000, src: "phone", home: o.place === "home" && !leave, place: leave ? "" : o.name, at: leave ? null : dot ? dot.at : null,
+          eta: leave ? tr(whos.length > 1 ? "مشيوا من" : "مشي من") + " " + o.name : !dot && o.place !== "home" ? tr("برّه الخريطة") : "" }));
+        const w2 = Object.assign({}, wr || {}, { people: ps });
         const m = document.createElement("div");
-        m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show fmapbig fmaptry"><div class="pmsay" style="--who:${COL[o.who] || COL.him}">${P.speaker || P.chat || ""}<b dir="auto">${esc(o.say || "")}</b></div>
+        m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show fmapbig fmaptry"><div class="pmsay" style="--who:${COL[whos[0]] || COL.him}">${P.speaker || P.chat || ""}<b dir="auto">${esc(o.say || "")}</b></div>
           <div class="fplmap" id="fmaptry"></div><small class="wrap fhst ${o.ok ? "ok" : "warn"}">${esc(o.res || "")}</small>
           <button class="opt ghost" data-x="1">${esc(tr("رجوع"))}</button></div>`;
         document.body.appendChild(m);
@@ -4360,18 +4362,22 @@
         b.onpointerup = b.onpointerleave = () => clearTimeout(tm);
         b.onclick = (ev) => { ev.stopPropagation(); if (!held) pickFace(b.dataset.face); }; });
       // Dec 29 (he said «زرار جرّب … لغاية دلوقتي برضه مش ظاهرة»): one «جرّب» under the map, whatever place has a point or not
-      let tryPl = "", tryWho = "him";
+      let tryPl = "", tryWho = ["him"];   // (Dec 30 «يختار أكتر من شخص»: several people tried at once)
       const tryDraw = () => { const e = m.querySelector("#fpltry"); if (!e) return; if (!list.length) { e.hidden = true; return; } e.hidden = false;
         if (!list.some((x) => x.id === tryPl)) tryPl = (list.find((x) => x.have) || list[0]).id;
-        const x = list.find((y) => y.id === tryPl), whos = [["him", "بابا"], ...(her && her.on ? [["her", "هبة"]] : []), ...(more || []).filter((k) => k.on).map((k) => [k.id, k.name || "", 1])]; if (!whos.some((w) => w[0] === tryWho)) tryWho = "him";
+        const x = list.find((y) => y.id === tryPl), whos = [["him", nameOf("him"), 1, 0], ...(her && her.on && !her.gone ? [["her", nameOf("her"), 1, 1]] : []), ...(more || []).filter((k) => k.on).map((k) => [k.id, k.name || "", 1, +(k.f != null ? k.f : k.g) === 1 ? 1 : 0])];
+        tryWho = tryWho.filter((w) => whos.some((y) => y[0] === w)); if (!tryWho.length) tryWho = ["him"];
+        const many = tryWho.length > 1, fm = !many && (whos.find((y) => y[0] === tryWho[0]) || [])[3] === 1;
+        const VERB = { near: many ? "داخلين عليه" : fm ? "داخلة عليه" : "داخل عليه", arrive: many ? "وصلوا" : fm ? "وصلت" : "وصل", leave: many ? "مشيوا" : fm ? "مشيت" : "مشي" };
         e.innerHTML = `<div class="row"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${P.tv}</div><div class="ri"><b>${esc(tr("جرّب شكلها على الشاشة"))}</b>
           <small class="wrap">${esc(tr("بتظهر الخريطة والكلام على التلفزيون والتابلت من غير ما تتحرك"))}</small></div></div>
           <div class="chips">${list.map((y) => `<button class="chip${y.id === tryPl ? " on" : ""}" data-tp="${esc(y.id)}"${y.own ? "" : " data-noi18n"}>${esc(y.own ? tr(y.name || "") : y.name || "")}</button>`).join("")}</div>
-          ${whos.length > 1 ? `<div class="chips">${whos.map(([k, t, raw]) => `<button class="chip${k === tryWho ? " on" : ""}" data-tw="${k}"${raw ? " data-noi18n" : ""}>${esc(raw ? t : tr(t))}</button>`).join("")}</div>` : ""}
-          ${x && x.have ? `<div class="chips fpltest">${[["near", "داخل عليه"], ["arrive", "وصل"], ["leave", "مشي"]].map(([k, t]) => `<button class="chip pmgo" data-test="${k}" data-who="${tryWho}">${esc(tr(t))}</button>`).join("")}</div>`
+          ${whos.length > 1 ? `<div class="chips">${whos.map(([k, t, raw]) => `<button class="chip${tryWho.includes(k) ? " on" : ""}" data-tw="${k}"${raw ? " data-noi18n" : ""}>${esc(raw ? t : tr(t))}</button>`).join("")}</div>` : ""}
+          ${x && x.have ? `<div class="chips fpltest">${["near", "arrive", "leave"].map((k) => `<button class="chip pmgo" data-test="${k}" data-who="${tryWho.join(",")}">${esc(tr(VERB[k]))}</button>`).join("")}</div>`
             : `<small class="wrap warn">${esc(tr("المكان ده لسه مالوش مكان محفوظ: حط لينكه تحت، أو «أنا هنا دلوقتي» وإنت فيه، وبعدها تجرّبه"))}</small>`}`;
         e.querySelectorAll("[data-tp]").forEach((b) => { b.onclick = () => { tryPl = b.dataset.tp; tryDraw(); }; });
-        e.querySelectorAll("[data-tw]").forEach((b) => { b.onclick = () => { tryWho = b.dataset.tw; tryDraw(); }; });
+        e.querySelectorAll("[data-tw]").forEach((b) => { b.onclick = () => { const k = b.dataset.tw;   // (a tap adds or takes away; one always stays)
+          tryWho = tryWho.includes(k) ? (tryWho.length > 1 ? tryWho.filter((w) => w !== k) : tryWho) : tryWho.concat(k); tryDraw(); }; });
         e.querySelectorAll("[data-test]").forEach((b) => { b.onclick = () => tryIt(x, b); }); };
       // Dec 29 (he said «ضيفلي شخصين كمان للاماكن»): up to four more of the house: a name, girl / boy, on / off, a code to link
       // her / his phone (typed in its app on the home Wi-Fi); the name is kept on the house only, the photo on this phone only
@@ -4383,7 +4389,7 @@
         const stOf = (k) => k.id === "me" ? `<span id="fplmest"></span>` : `<small class="wrap ${k.linked ? "" : "warn"}">${esc(!k.linked ? tr(+k.g === 1 ? "موبايلها لسه ماتربطش" : "موبايله لسه ماتربطش")
           : k.ago == null ? tr("لسه ماكلّمش البيت") : tr("آخر مرة كلّم البيت") + " " + FI.ago(+k.ago * 60))}</small>`;
         const canName = (k) => /^k/.test(k.id) || !!names;
-        e.innerHTML = rows.map((k) => { const f = +k.g === 1, isK = /^k[1-4]$/.test(k.id); return `<div class="fplk" data-k="${k.id}" style="--who:${COLS[k.id]}"><div class="row">${face(k.id)}
+        e.innerHTML = rows.map((k) => { const f = +(k.f != null ? k.f : k.g) === 1, isK = /^k[1-4]$/.test(k.id); return `<div class="fplk" data-k="${k.id}" style="--who:${COLS[k.id]}"><div class="row">${face(k.id)}
             <div class="ri"><b data-noi18n dir="auto">${esc(k.name || "")}</b>${stOf(k)}
             <div class="chips"><button class="chip" data-k="pic">${esc(tr("غيّر الصورة"))}</button>${canName(k) ? `<button class="chip" data-k="name">${esc(tr("غيّر الاسم"))}</button>` : ""}
               ${isK ? `<button class="chip" data-k="g">${esc(tr(f ? "بنت" : "ولد"))}</button><button class="chip" data-k="code">${esc(tr(k.linked ? "كود جديد" : "كود الربط"))}</button><button class="chip" data-k="del">${esc(tr("امسحه"))}</button>` : k.id === "her" ? `<button class="chip" data-k="del">${esc(tr("امسحها"))}</button>` : ""}</div><div class="fplcode" hidden></div></div>
@@ -4401,7 +4407,7 @@
             else if (a === "on") { const on = !b.classList.contains("on"); b.classList.toggle("on", on); if (!(await send(k.id === "her" ? { her: { on } } : { more: { set: { id: k.id, on } } }))) b.classList.toggle("on", !on); }
             else if (a === "name") { const n = (prompt(tr("الاسم الجديد"), k.name || "") || "").trim().slice(0, 20); if (!n || n === k.name) return;
               send(/^k/.test(k.id) ? { more: { set: { id: k.id, name: n } } } : { names: { [k.who]: n } }); }
-            else if (a === "g") send({ more: { set: { id: k.id, g: +k.g === 1 ? 0 : 1 } } });
+            else if (a === "g") send({ more: { set: { id: k.id, g: +(k.f != null ? k.f : k.g) === 1 ? 0 : 1 } } });   // (the house's guess from the name until he chooses)
             else if (a === "code") { b.disabled = true; await send({ more: { code: k.id } }); b.disabled = false; }
             else if (a === "del" && k.id === "her") { if (confirm(tr("أمسحها من أماكني؟ موبايلها هيبطّل يبلّغ البيت"))) send({ her: { gone: true } }); }   // (Dec 30 «امسح هبه اللي فوق»)
             else if (a === "del" && confirm(tr("أمسحه من أماكني؟ موبايله هيبطّل يبلّغ البيت"))) { const o = pics(); delete o[k.id]; try { localStorage.setItem(PIC, JSON.stringify(o)); } catch (er) {} send({ more: { del: k.id } }); } }; }); }); };

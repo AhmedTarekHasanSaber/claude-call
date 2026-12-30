@@ -170,7 +170,7 @@ def arrive(now=None):
     """his last arrival for the map: {lat, lon, place, name, say, t} or {} (older than ARRIVE_KEEP: gone)"""
     now = now or time.time()
     if not ARRIVE or now - ARRIVE.get("t", 0) > ARRIVE_KEEP: return {}
-    return {k: ARRIVE[k] for k in ("lat", "lon", "place", "name", "say", "t", "id", "who") if k in ARRIVE}
+    return {k: ARRIVE[k] for k in ("lat", "lon", "place", "name", "say", "t", "id", "who", "whos") if k in ARRIVE}
 
 def _clean(t, n=180): return re.sub(r"[\u0000-\u001f«»]", " ", re.sub(r"\s+", " ", str(t or ""))).strip()[:n]
 
@@ -216,7 +216,7 @@ def msg_in(obj, now=None):
             if place != "other": TOLD[(who, place, kind)] = now   # each word of each place by itself: the tablet in his bag may say «left work» after the car said «at the shop»
         say = farida_places.say(place, farida_places.NEAR if kind == "near" else go, None, who) if place != "other" else ("بابا في " + name) if name else "بابا وقف في مكان"
         it.update(kind="arrive", lat=round(lat, 5), lon=round(lon, 5), place=place, name=name if place == "other" else "", who=who)
-        ARRIVE.update(it, say=say)
+        with _lock: ARRIVE.clear(); ARRIVE.update(it, say=say)   # (Dec 30: nothing of the last one stays, «whos» included)
     else:
         if not text: return 400, {"error": "text"}, "", None
         say = "رسالة من طارق من العربية: " + text

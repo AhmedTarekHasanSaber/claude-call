@@ -10236,7 +10236,7 @@ def farida_car_msg_out(it):
     if it.get("audio") and "play" in FARIDA_ACTS:
         try: farida_act("play", it["id"])
         except Exception as e: diag("farida car msg: play failed: " + str(e)[:80])
-    if it["kind"] == "arrive": threading.Thread(target=farida_tv_arrive, daemon=True, name="tv-arrive").start()
+    if it["kind"] == "arrive": threading.Thread(target=farida_tv_arrive, args=(farida_car.arrive() or None,), daemon=True, name="tv-arrive").start()   # (this one, as it is now: not what comes later)
     tv_say = globals().get("tv_note")
     if callable(tv_say) and it["kind"] != "arrive":
         try: tv_say(it["say"], it["id"] if it.get("audio") else "")
@@ -10383,11 +10383,13 @@ def _place_tablet(t0):
 def farida_place_test(place, kind, who):
     """his «جرّب» in «أماكني» (Dec 29, he tried a made-up place from home; on the home Wi-Fi he is at home, whatever the GPS says): the real card, words and voice, on her tablet and on a TV that is on → what happened, for him. No news of anybody: nothing of where he is, or was said, changes"""
     at = farida_places.point(place) if place in farida_places.known() else None
-    if not at or kind not in ("near", "arrive", "leave") or who not in farida_places.WHO: raise ValueError("المكان ده مالوش نقطة محفوظة")
+    whos = list(dict.fromkeys(w for w in str(who).split(",") if w))   # (Dec 30: several people tried at once, as one announcement)
+    if not at or kind not in ("near", "arrive", "leave") or not whos or any(w not in farida_places.WHO for w in whos): raise ValueError("المكان ده مالوش نقطة محفوظة")
+    who = whos[0]
     if not _ptry.acquire(blocking=False): raise ValueError("فيه تجربة شغالة، استنى دقيقة وجرّب تاني")
     try:
         old = dict(farida_car.ARRIVE)
-        a = dict(id=uuid.uuid4().hex[:12], t=time.time(), kind="arrive", lat=round(at[0], 5), lon=round(at[1], 5), place=place, name="", who=who, say=farida_places.say(place, {"near": farida_places.NEAR, "leave": True}.get(kind, False), None, who))
+        a = dict(id=uuid.uuid4().hex[:12], t=time.time(), kind="arrive", lat=round(at[0], 5), lon=round(at[1], 5), place=place, name="", who=who, **({"whos": whos} if len(whos) > 1 else {}), say=farida_places.say_many(place, {"near": farida_places.NEAR, "leave": True}.get(kind, False), whos))
         voice = bool(farida_say.phrase(a["say"])); farida_car.ARRIVE.clear(); farida_car.ARRIVE.update(a)
     except BaseException: _ptry.release(); raise
     def back():   # (the tablet has read it by then; a real arrival meanwhile stays)
@@ -10429,8 +10431,39 @@ def farida_fix_her(obj, lan=False, who="her"):
     return on
 def _farida_place_news(kind, place, who, at=None):
     it = farida_car.msg_in({"kind": kind, "place": place, "_src": "phone", "_who": who, "_at": at})[3]
-    if it: farida_car_msg_out(it)
+    if it: _place_group(kind, place, who, it)
     if kind in ("arrive", "leave"): threading.Thread(target=farida_places.farida_route.trip, args=(kind == "leave", place, farida_places.point(place), who, at), daemon=True, name="farida-trip").start()   # (how long the way really took him: the next guess)
+# Dec 30 (he said: when several of the house move to or from the same place at about the same time, ONE announcement with all of
+# them and one card with all their pins, not three or four): a place's news waits PLACE_GROUP_S for others of the house at the same
+# place and kind (each one who joins waits that much more, PLACE_GROUP_MAX at most from the first), then goes out once: one alone as
+# before, several as «ليان ومليكة وصلوا البيت» with `whos` on the card. RAM only.
+PLACE_GROUP_S, PLACE_GROUP_MAX = 90, 240
+_pgrp, _pgrp_lock = {}, threading.Lock()
+def _place_group(kind, place, who, it, now=None):
+    now = now or time.time()
+    if PLACE_GROUP_S <= 0: farida_car_msg_out(it); return   # (no waiting: each one by itself)
+    with _pgrp_lock:
+        g = _pgrp.setdefault((kind, place), {"items": [], "t0": now, "timer": None})
+        g["items"] = [x for x in g["items"] if x[0] != who] + [(who, it)]
+        if g["timer"]: g["timer"].cancel()
+        g["timer"] = threading.Timer(min(PLACE_GROUP_S, max(0, g["t0"] + PLACE_GROUP_MAX - now)), _place_group_out, ((kind, place),)); g["timer"].daemon = True; g["timer"].start()
+def _place_group_out(key):
+    with _pgrp_lock: g = _pgrp.pop(key, None)
+    try:
+        items = [x for x in (g or {}).get("items", []) if x[0] in farida_places.WHO]   # (one taken off meanwhile isn't said)
+        if not items: return
+        kind, place = key; whos = [w for w, _ in items]; ids = {x["id"] for _, x in (g or {}).get("items", [])}
+        it = dict(items[0][1]) if len(items) == 1 else dict(items[0][1], id=uuid.uuid4().hex[:12], who=whos[0], whos=whos, say=farida_places.say_many(place, farida_places.NEAR if kind == "near" else kind == "leave", whos))
+        it.pop("whos", None) if len(items) == 1 else None
+        with farida_car._lock:
+            if len(items) > 1:
+                for x in [m for m in farida_car.MSGS if m["id"] in ids]: farida_car.MSGS.remove(x)
+                farida_car.MSGS.append(it)
+            if it["kind"] == "arrive": farida_car.ARRIVE.clear(); farida_car.ARRIVE.update(it)   # (what is said now is what the tablet and the TV show, whatever came meanwhile)
+        if len(items) > 1: diag(f"farida places: {len(whos)} of the house together, one announcement")   # (never who, never where)
+        farida_car_msg_out(it)
+    except Exception as e: diag("farida places: a group's news: " + type(e).__name__)
+
 def farida_fix_settle(who=None):
     for w in (who,) if who else farida_places.WHO:
         try:

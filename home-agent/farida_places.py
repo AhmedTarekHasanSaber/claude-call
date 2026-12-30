@@ -68,12 +68,29 @@ _TAA = ("جامعه", "مدرسه", "كليه", "شركه", "عياده", "حد�
 def _spelt(n):
     """Dec 30 (a «…ه» for «…ة» on the TV): the ة the keyboard left as ه, in the common words of places only (his own name of it is kept as he wrote it)"""
     return " ".join(x[:-1] + "ة" if x in _TAA or x[:2] == "ال" and x[2:] in _TAA else x for x in str(n).split(" "))
+HE_H = {"طه", "عبده", "حمزه", "طلحه", "اسامه", "أسامه", "معاويه", "عطيه", "نزيه", "وجيه", "نبيه", "فقيه", "وجديه", "نبيه", "سيبويه", "شاه"}   # (boys' names written with a final «ه»)
 def she(w):
-    """a name he typed with no «بنت» chosen yet: a girl's when it ends as most girls' names do here («…ة»، «…ى»، «…اء»)"""
-    w = str(w or "").strip(); return w[-1:] in ("ة", "ى") or w.endswith("اء") and len(w) > 3
+    """a name he typed with no «بنت» chosen yet: a girl's when it ends as most girls' names do here («…ة»، «…ى»، «…اء»، and «…ه» as «مليكه» is written)"""
+    w = str(w or "").strip(); x = w.split(" ")[-1] if w else ""
+    if w.endswith("الله") or w.endswith("ربه"): return False   # («عبدالله» / «عبد ربه»)
+    return w[-1:] in ("ة", "ى") or w.endswith("اء") and len(w) > 3 or w[-1:] == "ه" and len(x) > 2 and x not in HE_H
 def fem(k):
     """one he added is a girl: his own choice, or (none made yet) her name"""
     o = _more.get(k) or {}; return o.get("g") == 1 or not o.get("gset") and she(o.get("name"))
+def who_name(who):
+    """the name said of one of the house: his own name for them, else «بابا» / «ماما», else the name he typed"""
+    if who in _more: return _more[who]["name"]
+    return names().get(who) or ("بابا" if who == "him" else "ماما")
+def who_fem(who): return who == "her" or who in _more and fem(who)   # (Dec 30: one shared answer for «وصل / وصلت»)
+def say_many(k, go, whos):
+    """Dec 30 (he said «لو أكتر من حد اتحركوا لنفس المكان … announcement واحد»): one line for several at one place, the plural verb
+    («ليان ومليكة وصلوا البيت»); one alone = their own line"""
+    whos = [w for w in dict.fromkeys(whos) if w in WHO]
+    if len(whos) == 1: return say(k, go, None, whos[0])
+    ns = [who_name(w) for w in whos]; who = "، ".join(ns[:-1]) + " و" + ns[-1]; n = _spelt(name(k))
+    if go == NEAR: return f"{who} داخلين على {n}"
+    if k == "home" and go: return f"{who} نزلوا من البيت"
+    return f"{who} خارجين من {n}" if go else f"{who} وصلوا {n}"
 def _auto(k, go, n, who):
     n = _spelt(n)
     if who in _more:   # Dec 29: one of the house he added, by the name he typed

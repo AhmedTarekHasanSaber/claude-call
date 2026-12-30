@@ -232,6 +232,16 @@ let herWhy = '', noWhere = false;
   if (!(await p.$('#fpltry [data-tw=k1]'))) errs.push('no k1 in «جرّب»');
   await goPpl(); await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places-ppl.png'), fullPage: true }); await goPl();
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places-more.png'), fullPage: true });
+  // Dec 30 («يختار أكتر من شخص»): several chosen at once, the verbs by gender and plural
+  { const btn = () => p.$$eval('#fpltry [data-test]', (bs) => bs.map((b) => b.textContent.trim() + '|' + b.dataset.who));
+    const tap = (k) => p.evaluate((k) => document.querySelector('#fpltry [data-tw=' + k + ']').click(), k);
+    await tap('him'); await p.waitForTimeout(200);   // (the last one stays)
+    if ((await btn())[1] !== 'وصل|him') errs.push('him alone: ' + await btn());
+    await tap('k1'); await p.waitForTimeout(200); await tap('him'); await p.waitForTimeout(200);
+    if ((await btn()).join() !== 'داخلة عليه|k1,وصلت|k1,مشيت|k1') errs.push('a girl alone: ' + await btn());
+    await tap('him'); await p.waitForTimeout(200);
+    if ((await btn()).join() !== 'داخلين عليه|k1,him,وصلوا|k1,him,مشيوا|k1,him') errs.push('several: ' + await btn());
+    await tap('k1'); await p.waitForTimeout(200); }
   // Dec 29: «جرّب» sends the house's test of the same news, and a second try within 30 s waits
   await p.click('.fplrow[data-id=home] .fplme [data-test=arrive]'); await p.waitForTimeout(1800);
   const t1 = places.filter((x) => x.op === 'farida_place_test');

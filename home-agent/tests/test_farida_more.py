@@ -49,3 +49,34 @@ class More(unittest.TestCase):
         for _ in range(5): self.assertFalse(P.more_pair("%06d" % ((int(c) + 1) % 1000000), KEY, 1001))
         self.assertFalse(P.more_pair(c, KEY, 1002)); self.assertEqual(P.more_who(KEY), ""); self.assertEqual(P.more_who("x"), "")
 if __name__ == "__main__": unittest.main()
+
+class Together(More):
+    """Dec 30 (he said): several moving to / from one place at about the same time = ONE announcement and one card with all of them;
+    «وصل / وصلت / وصلوا» by each one's gender, guessed from the name until he chooses (shared helper)"""
+    def test_gender_from_the_name_until_he_chooses(self):
+        for n, f in (("مليكه", True), ("ليلى", True), ("سلمى", True), ("طه", False), ("عمر", False), ("أسماء", True), ("عبدالله", False), ("عبد الله", False), ("نزيه", False), ("وجيه", False)): self.assertEqual(P.she(n), f, n)
+        A.farida_places_op({"more": {"set": {"name": "مليكه", "g": 0}}}); A.farida_places_op({"more": {"set": {"name": "مليكه2"}}})
+        self.assertEqual(P.more()[1]["g"], 0)   # («مليكه2» ends in a digit: no guess)
+    def test_one_line_for_several(self):
+        a, b = self.add("ليان"), self.add("مليكة")
+        self.assertEqual(P.say_many("home", False, [a, b]), "ليان ومليكة وصلوا البيت")
+        self.assertEqual(P.say_many("work", True, ["him", a, b]), "بابا، ليان ومليكة خارجين من الشغل")
+        self.assertEqual(P.say_many("home", True, [a, b]), "ليان ومليكة نزلوا من البيت")
+        self.assertEqual(P.say_many("home", P.NEAR, [a, b]), "ليان ومليكة داخلين على البيت")
+        self.assertEqual(P.say_many("home", False, [b]), "مليكة وصلت البيت")
+    def test_together_is_one_announcement(self):
+        a, b = self.add("ليان"), self.add("مليكة"); out = []
+        import time; it = lambda w: {"id": "i" + w, "t": time.time(), "kind": "arrive", "lat": 10.0, "lon": 20.0, "place": "home", "name": "", "who": w, "say": "x"}
+        with mock.patch.object(A, "farida_car_msg_out", side_effect=out.append), mock.patch.object(A, "PLACE_GROUP_S", 0.3):
+            A._place_group("arrive", "home", a, it(a)); A._place_group("arrive", "home", b, it(b)); A._place_group("leave", "work", "him", it("him"))
+            import time; time.sleep(0.8)
+        self.assertEqual(len(out), 2); many = [x for x in out if x.get("whos")][0]
+        self.assertEqual((many["whos"], many["who"], many["say"]), ([a, b], a, "ليان ومليكة وصلوا البيت")); self.assertEqual(C.arrive()["whos"], [a, b])
+        self.assertFalse([x for x in out if x["who"] == "him"][0].get("whos")); self.assertFalse(C.ARRIVE.get("whos") and C.ARRIVE["who"] == "him")
+        self.assertFalse(any("ليان" in s for s in self.said))   # (never a name in a log)
+    def test_the_try_for_several(self):
+        a, b = self.add("ليان"), self.add("مليكة"); seen = {}
+        with mock.patch.object(A, "farida_act", side_effect=lambda *x: seen.setdefault("a", dict(C.ARRIVE))), mock.patch.object(A, "farida_tv_arrive", return_value="shown"), mock.patch.object(A, "_place_tablet", return_value="✓ ظهرت"), mock.patch.object(A, "PLACE_WAIT", 0.2):
+            r = A.farida_place_test("home", "arrive", f"{a},{b}")
+        self.assertIn("ليان ومليكة وصلوا البيت", r); self.assertEqual(seen["a"]["whos"], [a, b])
+        self.assertRaises(ValueError, A.farida_place_test, "home", "arrive", f"{a},k9")
