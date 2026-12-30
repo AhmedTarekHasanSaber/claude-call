@@ -15,8 +15,8 @@ import org.json.JSONObject;
 final class Kid {
     private Kid() { }
     static final String PKG = "com.claudecall.";
-    /** "layan" | "koky", "" = not a young one's phone: her dist file, her Tailscale node, her X-Board-App */
-    static String who(Context c) { String p = c.getPackageName(); return p.equals(PKG + "layan") ? "layan" : p.equals(PKG + "koky") ? "koky" : ""; }
+    /** "layan" | "koky" (their apps of before) | "phone" (the one Farida, anybody's), "" = not a person's phone: said by the build (build.gradle), never by the package's name */
+    static String who(Context c) { return c.getString(R.string.kid_who); }
     static final int ASK_LOC = 41, ASK_BG = 42;
 
     static boolean build(Context c) { return !who(c).isEmpty(); }
@@ -76,5 +76,76 @@ final class Kid {
         if (!build(c)) return;
         final Context app = c.getApplicationContext();
         new Thread(() -> { try { KidPlace.ask(app, false); KidPlace.sync(app, false); } catch (Throwable ignored) { } }, "kid-place").start();
+    }
+
+    // ---- the one Farida (Dec 30, «لما أنزل فريدة على أي جهاز تبقى نفس الـ apk»): her app of before takes it from the house, on her tap, and then offers to delete itself. Nothing is copied:
+    // everything of hers is at the house, and the new one is linked with a new code (which puts the old one's key out)
+    static final String ONE = "com.claudecall.faridaphone";
+    private static volatile String mv = "";
+    private static volatile boolean moving;
+    static boolean old(Context c) { String w = who(c); return w.equals("layan") || w.equals("koky"); }
+    static boolean oneHere(Context c) { try { return c.getPackageManager().checkSignatures(c.getPackageName(), ONE) == android.content.pm.PackageManager.SIGNATURE_MATCH; } catch (Exception e) { return false; } }
+    /** "" nothing yet | "new" the house has it | "in" it is on this phone | "perm" Android's leave is missing | "%N" on its way | "ask" Android asks | "no" it didn't work */
+    static String moveState(Context c) { return !old(c) ? "" : oneHere(c) ? "in" : mv; }
+    /** is it at the house? home Wi-Fi only (~80 MB) */
+    static void moveLook(final Context c) {
+        if (!old(c) || moving || oneHere(c) || !mv.isEmpty()) return;
+        new Thread(() -> { try { if (!home(c).isEmpty() && one(c) != null) mv = "new"; } catch (Throwable ignored) { } }, "one-look").start();
+    }
+    private static String home(Context c) { String b = Nas.base(c); return b.startsWith("http://") && !b.startsWith("http://100.") && !b.startsWith("http://127.") && Diag.localNet(c) ? b : ""; }
+    private static JSONObject one(Context c) throws Exception {
+        Nas.Res r = Nas.fetch(c, "dist/farida-phone-version.json", 15000, false); if (r.code != 200) return null;
+        JSONObject j = new JSONObject(r.text()); return j.optInt("versionCode", 0) > 0 && j.optString("sha256", "").matches("[0-9a-fA-F]{64}") ? j : null;
+    }
+    /** the file is the one Farida and signed by whoever signed this app: the house speaks http, and somebody else's Wi-Fi could answer in its place */
+    @SuppressWarnings("deprecation")
+    private static boolean ours(Context c, java.io.File f) {
+        try {
+            android.content.pm.PackageManager p = c.getPackageManager(); int g = android.content.pm.PackageManager.GET_SIGNATURES;
+            android.content.pm.PackageInfo n = p.getPackageArchiveInfo(f.getPath(), g), m = p.getPackageInfo(c.getPackageName(), g);
+            return n != null && ONE.equals(n.packageName) && n.signatures != null && n.signatures.length == 1 && m.signatures.length == 1 && n.signatures[0].equals(m.signatures[0]);
+        } catch (Exception e) { return false; }
+    }
+    static void move(final Activity a) {
+        final Context c = a.getApplicationContext();
+        if (!old(c) || moving || oneHere(c)) return;
+        if (!mayInstall(c)) { mv = "perm"; leave(a); return; }
+        moving = true; mv = "%0";
+        new Thread(() -> {
+            java.io.File f = new java.io.File(c.getFilesDir(), "one.apk");
+            try {
+                String b = home(c); JSONObject j = b.isEmpty() ? null : one(c); if (j == null) throw new Exception("no house");
+                final long all = Math.max(1, j.optLong("size", 78_000_000L));
+                Thread eye = new Thread(() -> { try { while (moving) { mv = "%" + Math.min(99, f.length() * 100 / all); Thread.sleep(700); } } catch (InterruptedException ignored) { } }); eye.setDaemon(true); eye.start();
+                Updater.download(b + "/dist/farida-phone.apk", f);
+                if (!Updater.sha256(f).equals(j.getString("sha256").toLowerCase())) { f.delete(); throw new Exception("sha256"); }
+                if (!ours(c, f)) { f.delete(); throw new Exception("not ours"); }
+                moving = false; eye.interrupt(); eye.join(1500); mv = "ask";
+                Updater.handOver(c, f, new Intent(c, UpdateReceiver.class).putExtra("one", 1));
+            } catch (Throwable e) { mv = "no"; Diag.add("one: " + e.getMessage()); }
+            finally { moving = false; }
+        }, "one").start();
+    }
+    static void moveSaid(Context c, int st, String m) {
+        new java.io.File(c.getFilesDir(), "one.apk").delete();
+        mv = st == android.content.pm.PackageInstaller.STATUS_SUCCESS ? "in" : "no"; Diag.add("one: the installer said " + st);
+    }
+    /** Android's page that lets this app put an app on (her updates by themselves need it too) */
+    static boolean mayInstall(Context c) { return Build.VERSION.SDK_INT < 26 || c.getPackageManager().canRequestPackageInstalls(); }
+    static void leave(Activity a) {
+        try { a.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + a.getPackageName()))); } catch (Throwable e) { Diag.add("one: no settings page"); }
+    }
+    /** the app of before asks Android to take itself off: Android's own question, her own answer; only when the one Farida is here */
+    static void bye(Activity a) {
+        if (!old(a) || !oneHere(a)) return;
+        try { a.startActivity(new Intent(Intent.ACTION_DELETE, android.net.Uri.parse("package:" + a.getPackageName()))); } catch (Throwable e) { Diag.add("one: couldn't ask to go"); }
+    }
+
+    /** his switches, as the page heard them from the house (conf.json «f»): what the native side needs of them. Only meetings here; the house refuses the rest by itself */
+    static boolean may(Context c, String k) { return KidNas.prefs(c).getInt("f_" + k, 0) == 1; }
+    static void follow(Context c, String f) {
+        int m = 0; try { m = new JSONObject(f).optInt("meet", 0) == 1 ? 1 : 0; } catch (Exception ignored) { }
+        if (m == KidNas.prefs(c).getInt("f_meet", 0)) return;
+        KidNas.prefs(c).edit().putInt("f_meet", m).commit(); if (m == 1) Meet.open(c);
     }
 }

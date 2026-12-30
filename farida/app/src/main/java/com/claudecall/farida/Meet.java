@@ -66,7 +66,7 @@ final class Meet {
 
     /** her own process starts (App): a meeting that is on goes on (its gate is closed before anything of hers opens); one that ended while she was away is finished */
     static void open(Context c) {
-        if (Kid.build(c)) return;   // (Layan's phone: no meetings; the house refuses them to her too)
+        if (Kid.build(c) && !Kid.may(c, "meet")) return;   // (a person's phone: only when his switch opens her meetings; the house refuses them otherwise too)
         app = c.getApplicationContext(); final File r = root(app);
         if (!r.isDirectory()) return;                    // never a meeting on this tablet
         last = MeetBook.read(new File(r, "last"));

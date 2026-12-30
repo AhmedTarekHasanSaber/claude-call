@@ -597,6 +597,7 @@ public class MainActivity extends Activity {
         if (Kid.onPermissions(this, code)) { if (web != null) web.evaluateJavascript("window.FaridaKid&&FaridaKid.placed&&FaridaKid.placed()", null); return; }
         if (code != REQ) return;
         asking = false;
+        if (Kid.build(this) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) try { startService(new Intent(this, KeepService.class)); } catch (Throwable ignored) { }   // (Android 14 lets her «microphone» service stand in front only once the mic is allowed: a new phone's first start came before it)
         if (!pending.isEmpty()) answerPending();
         else if (hasAll() && web != null) web.reload();   // the page asked before Android did: start its camera / mic again
     }
@@ -811,6 +812,12 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String role() { return Car.role(MainActivity.this); }
         /** Dec 30, Layan's phone (Kid.java): linked to her row in «أماكني», her code, her place's one yes */
+        @JavascriptInterface public String kidOne() { Kid.moveLook(MainActivity.this); return Kid.moveState(MainActivity.this); }
+        @JavascriptInterface public void kidMove() { ui.post(() -> Kid.move(MainActivity.this)); }
+        @JavascriptInterface public void kidBye() { ui.post(() -> Kid.bye(MainActivity.this)); }
+        @JavascriptInterface public boolean kidMayInstall() { return !Kid.build(MainActivity.this) || Kid.mayInstall(MainActivity.this); }
+        @JavascriptInterface public void kidLeave() { if (Kid.build(MainActivity.this)) ui.post(() -> Kid.leave(MainActivity.this)); }
+        @JavascriptInterface public void kidF(String f) { if (Kid.build(MainActivity.this)) Kid.follow(MainActivity.this, String.valueOf(f)); }
         @JavascriptInterface public String kidWho() { return Kid.who(MainActivity.this); }
         @JavascriptInterface public boolean kidPaired() { return Kid.paired(MainActivity.this); }
         @JavascriptInterface public String kidPair(String code) { if (!Kid.build(MainActivity.this)) return "no"; String r = Kid.pair(MainActivity.this, String.valueOf(code)); if (r.isEmpty()) Kid.start(MainActivity.this); return r; }

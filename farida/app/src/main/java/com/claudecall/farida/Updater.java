@@ -38,7 +38,7 @@ final class Updater {
     static SharedPreferences prefs(Context c) { return Nas.prefs(c); }
     /** an app of hers with its own builds (dist/<own>-version.json + dist/<own>.apk), null = the tablet's (the NAS's home.json carries them):
      *  the car's box, and Layan's phone (Dec 30, Kid) */
-    static String own(Context c) { return Car.build(c) ? "farida-car" : Kid.build(c) ? Kid.who(c) : null; }
+    static String own(Context c) { return Car.build(c) ? "farida-car" : !Kid.build(c) ? null : Kid.who(c).equals("phone") ? "farida-phone" : Kid.who(c); }
 
     /** a build handed to the installer lately (and not refused since): never downloaded again for 6 h */
     static boolean handedLately(Context c, int v) {
@@ -159,6 +159,7 @@ final class Updater {
                     try (InputStream in = h.getInputStream()) { byte[] b = new byte[4096]; int n; while ((n = in.read(b)) > 0 && o.size() < 65536) o.write(b, 0, n); }
                     h.disconnect(); txt = o.toString("UTF-8");
                 }
+                if (Kid.build(app) && !MainActivity.inFront && !Kid.mayInstall(app)) { lookV = -1; return; }   // (Android would ask, and nobody is looking: ~80 MB for nothing, again and again)
                 org.json.JSONObject j = new org.json.JSONObject(txt);
                 int v = j.optInt("versionCode", 0);
                 String sha = j.optString("sha256", "").toLowerCase(); lookV = v;
@@ -258,6 +259,23 @@ final class Updater {
         StringBuilder hx = new StringBuilder();
         for (byte x : md.digest()) hx.append(String.format("%02x", x));
         return hx.toString();
+    }
+
+    /** Kid.move: another app of the house (the one Farida) handed to Android, which asks her; `done` hears the answer */
+    static void handOver(Context c, File f, Intent done) throws Exception {
+        PackageInstaller pi = c.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL); sp.setAppPackageName(Kid.ONE);
+        int id = pi.createSession(sp);
+        boolean ok = false;
+        try (PackageInstaller.Session s = pi.openSession(id)) {
+            try (InputStream in = new FileInputStream(f); OutputStream out = s.openWrite("one.apk", 0, f.length())) {
+                byte[] buf = new byte[1 << 16]; int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                s.fsync(out);
+            }
+            s.commit(PendingIntent.getBroadcast(c, id, done, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0)).getIntentSender());
+            ok = true;
+        } finally { if (!ok) try { pi.abandonSession(id); } catch (Exception ignored) { } }
     }
 
     static void installFile(Context c, int v, File f) throws Exception {

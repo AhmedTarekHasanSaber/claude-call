@@ -3664,6 +3664,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     call_phone answers «في اجتماع» and says not to ring again; a NAS job that needs his yes in a meeting is refused at once and says it waits for him. Held calls survive a restart (`/data/farida_held.json`, 600).
     `house farida dnd` = counts only. A tablet that goes silent in a meeting frees his phone after 10-15 minutes. The Claude on his own computers (`bridge/`, straight to ntfy): in a meeting only, `dnd` (epoch s, 0 = no meeting, 25 min ahead and moving) is in `/cc/out/q` and the heartbeat for his phone's own check
     (its next real release); till then the house listens to that topic, takes such a call off his phone at once (its «cancel», before the hello is ready, so before the ring), answers «blocked» (the program asks on the computer) and holds it with the others. Test: `test_farida_dnd.py`.
+- **One phone APK for anybody (Dec 30, build 170, «نفس ال apk»)**: `-Pphone` = com.claudecall.faridaphone, dist/farida-phone.*; no name in it, who the
+  holder is = her code in «أماكني». Before his switches come it has no board, clock, weather or cameras. The apps of before (layan, koky) offer it once the
+  house holds it, only on a tap, home Wi-Fi only, sha256 + the same signature as themselves (`Kid.ours`), then Android's own question to remove them
+  (`Kid.move`, `Kid.bye`). Her row's switches stay; a new code puts the old key out. Tests: `kid_ui.js`, `test_farida_kid.py`.
 - **Koky's phone is the tablet's Farida too (he asked Dec 30: «عايزه عامل زي التابلت بالضبط … ما عدا الحاجات اللي بتحتاج أدمن … مش عايز الكاميرات … ولا اللوحة بتاعة النجوم والإكس … ولا الطقس ولا
   الساعة … الشخصية بتاعة التابلت بالضبط … الوش اللي بيأكسس الكاميرا … نفس الذاكرة … مش عايز مايك لازم تدوس عليه»)**: the same build as Layan's, `-Pkoky` (com.claudecall.koky over her app, the same key,
   her link / place / Tailscale kept: prefs "board", node «farida-koky»). This replaces the Dec 29 rules for her app (no camera, mic by a tap, no games). `Kid.who` says whose phone it is, `kid.js`

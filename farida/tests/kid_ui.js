@@ -72,6 +72,23 @@ async function open(b, car, role, hour, who) {
     ok(![...asked].some((x) => /board/.test(x)), 'koky: the board is never asked for'); ok(!s.have.length, 'koky: every other part is hers: missing ' + s.have); ok(s.cam > 0 && s.mic > 0, 'koky: her eyes and her mic by themselves: ' + s.cam + ' ' + s.mic); ok(!s.shown.length, 'koky: ' + s.shown);
     if (OUT) await p.screenshot({ path: path.join(OUT, 'kid-koky.png') }); ok(!errs.length, 'koky: no errors: ' + errs.slice(0, 4)); await p.close();
   }
+  { // Dec 30, the one Farida on anybody's phone: no name in it, her code, her place, then Android's leave for its updates; before his switches come it has no board, no clock
+    const { p, errs } = await open(b, false, 'new', 14, 'phone'); await p.waitForTimeout(2500);
+    const t = await p.textContent('#kidLink'); ok(/طارق/.test(t) && !/بابا/.test(t), 'phone: the link card is for anybody: ' + t);
+    await p.evaluate(() => { FaridaNative.kidMayInstall = () => !!sessionStorage.getItem('__may'); FaridaNative.kidLeave = () => sessionStorage.setItem('__may', '1'); });
+    ok(await p.evaluate(() => FaridaKid.off('board.js') && FaridaKid.off('clock') && FaridaKid.off('cameras')), 'phone: nothing that he did not open');
+    ok(!errs.length, 'phone: no errors: ' + errs.slice(0, 3)); await p.close();
+  }
+  { // her app of before brings the one Farida: offered once the house has it, only on her tap; then her mic closes and it offers to go
+    const { p, errs } = await open(b, false, 'paired', 14); await p.waitForTimeout(1500); ok(!await p.$('#kidLink'), 'move: nothing said while the house has none (an older app too)'); await p.close();
+    const q = (await open(b, false, 'paired', 14)), P = q.p; await P.addInitScript(() => { window.__one = 'new'; window.__mv = []; FaridaNative.kidOne = () => window.__one; FaridaNative.kidMove = () => { window.__mv.push('go'); window.__one = '%7'; }; FaridaNative.kidBye = () => window.__mv.push('bye'); });
+    await P.reload(); await P.waitForSelector('#oneGo', { timeout: 9000 }); ok(!(await P.evaluate(() => window.__mv.length)), 'move: never by itself');
+    await P.click('#oneGo'); await P.waitForSelector('#onePc'); await P.evaluate(() => { window.__one = '%55'; }); await P.waitForTimeout(1300); ok(await P.textContent('#onePc') === '55%', 'move: how far it is');
+    await P.evaluate(() => { window.__one = 'no'; }); await P.waitForTimeout(1300); ok(await P.isVisible('#oneGo'), 'move: again when it did not work');
+    await P.evaluate(() => { window.__one = 'in'; }); await P.waitForSelector('#oneBye'); if (OUT) await P.screenshot({ path: path.join(OUT, 'kid-move.png') });
+    ok(await P.evaluate(() => navigator.mediaDevices.getUserMedia({ audio: true }).then(() => false, () => true)), 'move: her mic is closed in the old one'); await P.click('#oneBye'); ok((await P.evaluate(() => window.__mv.join())) === 'go,bye', 'move: her tap asks Android to take it off');
+    ok(!errs.length && !q.errs.length, 'move: no errors: ' + q.errs.slice(0, 3)); await P.close();
+  }
   { // Dec 30, his switches (one Farida for everybody): they come with her settings, close the mic and the eyes on the spot, and the page follows without an APK
     const { p, errs, asked } = await open(b, false, 'paired', 14, 'koky'); await p.waitForTimeout(3500); const F = { board: 1, clock: 1, mic: 1, spk: 1, face: 1, loc: 1 };
     const look = () => p.evaluate(() => ({ f: FaridaKid.f, board: !!window.FaridaBoard, clock: getComputedStyle(document.getElementById('faceClock')).display !== 'none', muted: Ears.muted, silent: Shush.silent, cam: window.Senses && Senses.cam, gum: window.__gum.length, cams: window.__cam,
