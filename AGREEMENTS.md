@@ -4095,3 +4095,19 @@ He said (through the main chat): «اعمل لي ستريك جديدة منفص�
   suite before pushing; it never pushes a half-done change to main (a branch until it ships).
 - Why (his words): «مشروع ال screen saver كان شغال و زي الفل وقف . مبقاش يعرض صور» while other parts were changed; and
   each thread uses fewer tokens since it carries only its project.
+
+## The phone app: what stays native, and how the rest changes with no APK (Dec 30)
+He said Dec 30 «أي ابديت مش محتاج إن احنا نعدل النسخة بالكامل ويبقى تعديلات في الواجهة يتعمل … بس الحاجات الضرورية جدا جدا … APK»;
+the main chat approved this plan (it is his ask, not a feature he sees). In the APK after 164 (the next one really needed, or a release of its own at ≈06:00):
+- Native words: every `Prefs.t("Arabic", "English")` can be changed from `web/app/native.json` `s` ({the Java Arabic: [Arabic, English]}),
+  which comes with the web UI (the house's copy first); the Java text is the fallback. Numbers: `n` (`Prefs.n(name, default, lo, hi)`:
+  the hello wait, how old a question may be, the link window, the location timings), kept inside their bounds.
+- General abilities of the page (`Native.nativeInfo / perm / intent / notify / unnotify / pref / setPref`, events by `onNative`):
+  `intent` only from a short list (android.settings.*, VIEW of https / geo / market, SEND text; never call, delete, install or files);
+  `notify` is a quiet notice of the page's own and is REFUSED while a call rings or talks (a call is a call only); `perm` asks only
+  for what the APK declares (background location keeps its own way). A notice opens its page (`route`, read once).
+- Declared now for later: Wi-Fi state, nearby Wi-Fi (never for location), Bluetooth connect, activity recognition, photos and videos.
+- What stays native, by need: the listener and the ring in the background, the call filter (`CallRules`, its rules are the page's
+  data), the updater, the Tailscale inside the app, the background location. Everything else (every screen, the call screen too) is web.
+- Test: `web/tests/native_ui.js` (every word and number in native.json is a real one of the Java and inside its bounds; no notice in
+  the call pages or LanQ).

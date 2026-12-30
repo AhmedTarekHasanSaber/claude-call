@@ -149,6 +149,12 @@ public abstract class WebActivity extends Activity {
     private PermissionRequest pendingPerm;
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
+        if (code == 21) {   // Native.perm (Dec 30): every answer goes back to the page
+            org.json.JSONObject o = new org.json.JSONObject();
+            if (perms.length == 0) try { o.put("_cancel", true); } catch (Exception ignored) { }
+            for (int i = 0; i < perms.length; i++) try { o.put(perms[i].replace("android.permission.", ""), i < res.length && res[i] == PackageManager.PERMISSION_GRANTED); } catch (Exception ignored) { }
+            emit("perm", o.toString()); return;
+        }
         PermissionRequest r = pendingPerm; pendingPerm = null;
         if (r == null || code != 7) return;
         boolean ok = true;

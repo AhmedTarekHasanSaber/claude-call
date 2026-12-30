@@ -15,7 +15,35 @@ public class Prefs {
     public static boolean en(Context c) { sp(c); return Boolean.TRUE.equals(EN); }
     public static void setLang(Context c, String l) { String v = "en".equals(l) ? "en" : "ar"; sp(c).edit().putString("lang", v).apply(); EN = "en".equals(v); }
     /** The text in the app's language (the language is known once any Prefs call has run). */
-    public static String t(String ar, String en) { return Boolean.TRUE.equals(EN) ? en : ar; }
+    public static String t(String ar, String en) {
+        java.util.Map<String, String[]> m = S;
+        String[] o = m == null ? null : m.get(ar);
+        if (o != null) { ar = o[0].isEmpty() ? ar : o[0]; en = o[1].isEmpty() ? en : o[1]; }
+        return Boolean.TRUE.equals(EN) ? en : ar;
+    }
+    // Dec 30 (he said «أي ابديت مش محتاج إن احنا نعدل النسخة بالكامل … يتعمل في الواجهة»): the native words and numbers come with the
+    // web UI (web/app/native.json, the house's copy first, like every UI file), so changing them needs no APK. The Java text and
+    // number are only the fallback. {"s": {"<the Java Arabic>": ["new Arabic", "new English"]}, "n": {"name": number}}
+    private static volatile java.util.Map<String, String[]> S;
+    private static volatile org.json.JSONObject N = new org.json.JSONObject();
+    public static void loadNative(Context c) {
+        try {
+            java.io.File f = new java.io.File(WebSync.dir(c), "app/native.json");
+            if (!f.exists()) { S = null; N = new org.json.JSONObject(); return; }
+            org.json.JSONObject j = new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8"));
+            java.util.Map<String, String[]> m = new java.util.HashMap<>();
+            org.json.JSONObject ss = j.optJSONObject("s");
+            if (ss != null) for (java.util.Iterator<String> it = ss.keys(); it.hasNext(); ) {
+                String k = it.next(); org.json.JSONArray v = ss.optJSONArray(k);
+                if (v != null) m.put(k, new String[] { v.optString(0, ""), v.optString(1, "") });
+            }
+            S = m; org.json.JSONObject n = j.optJSONObject("n"); N = n == null ? new org.json.JSONObject() : n;
+        } catch (Exception ignored) { }
+    }
+    /** a number from native.json, or the Java one; kept inside [lo, hi] so a typo can't break the app */
+    public static long n(String k, long def, long lo, long hi) {
+        long v = N.optLong(k, def); return v < lo || v > hi ? def : v;
+    }
     public static String server(Context c) {
         return sp(c).getString("server", "https://ntfy.sh").replaceAll("/+$", "");
     }

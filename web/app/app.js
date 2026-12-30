@@ -59,6 +59,7 @@
   const onN = (t, f) => { (nativeHandlers[t] = nativeHandlers[t] || []).push(f); };
   const globalHandlers = {};
   const onNGlobal = (t, f) => { (globalHandlers[t] = globalHandlers[t] || []).push(f); };
+  onNGlobal("route", (r) => { if (r && !location.hash.startsWith("#call")) location.hash = r; });   // Dec 30: a notice of the page (Native.notify) opens its page, the app already open too
   const clearN = () => { for (const k in nativeHandlers) delete nativeHandlers[k]; };
 
   // ---------- icons ----------

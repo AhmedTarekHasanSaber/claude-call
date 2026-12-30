@@ -6,7 +6,22 @@ import android.os.Bundle;
 import java.util.ArrayList;
 
 public class MainActivity extends WebActivity {
-    @Override protected String route() { return "home"; }
+    // Dec 30: a notice the page made (Native.notify) can open its own page; read ONCE, so a later reload lands home
+    private static String okRoute(android.content.Intent i) {
+        String r = i == null ? null : i.getStringExtra("route");
+        if (i != null) i.removeExtra("route");
+        return r != null && r.matches("[A-Za-z0-9_/=&.-]{1,80}") ? r : null;
+    }
+    private String first;
+    @Override protected String route() {
+        if (first == null) { String r = okRoute(getIntent()); first = r == null ? "" : r; return r == null ? "home" : r; }
+        return "home";
+    }
+    @Override protected void onNewIntent(android.content.Intent i) {   // singleTask: the app is already open
+        super.onNewIntent(i); setIntent(i);
+        String r = okRoute(i);
+        if (r != null) emit("route", r);
+    }
 
     /** Opening the app while a call is going on takes you back to the call screen, not the app's home. */
     @Override protected void onResume() {

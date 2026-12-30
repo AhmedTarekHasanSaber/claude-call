@@ -1,0 +1,14 @@
+{
+ "about": "Dec 30: the phone app's native words and numbers, changed here with no APK (Prefs.loadNative). s: {the Java Arabic text: [new Arabic, new English]} (empty = keep). n: numbers, kept inside their bounds in Java.",
+ "s": {},
+ "n": {
+  "hello_wait_ms": 8000,
+  "q_max_age_s": 600,
+  "open_link_s": 600,
+  "place_passive_ms": 30000,
+  "place_fg_ms": 60000,
+  "place_bg_ms": 120000,
+  "place_send_moving_ms": 55000,
+  "place_send_still_ms": 870000
+ }
+}

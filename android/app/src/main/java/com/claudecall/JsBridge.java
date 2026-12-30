@@ -147,6 +147,84 @@ public class JsBridge {
     @JavascriptInterface public void openPopUp() {
         a.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + a.getPackageName())));
     }
+    // ----- general abilities (Dec 30, he said «… بس الحاجات الضرورية جدا جدا APK»): added once, so that a new feature of the
+    // page needs no new APK. A CALL never goes through notify (a call is a call only: ListenService rings it).
+    private java.util.Set<String> declared() {
+        java.util.Set<String> d = new java.util.HashSet<>();
+        try { String[] p = a.getPackageManager().getPackageInfo(a.getPackageName(), android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions; if (p != null) d.addAll(Arrays.asList(p)); } catch (Exception ignored) { }
+        return d;
+    }
+    private static String fullPerm(String p) { return p.contains(".") ? p : "android.permission." + p; }
+    /** what this APK can do for the page: {v, api, can: [...], perms: {NAME: granted}} */
+    @JavascriptInterface public String nativeInfo() {
+        try {
+            JSONObject o = new JSONObject(), g = new JSONObject();
+            for (String p : declared()) g.put(p.replace("android.permission.", ""), a.checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED);
+            o.put("v", Updater.currentVersion(a)).put("api", Build.VERSION.SDK_INT).put("perms", g)
+             .put("can", new org.json.JSONArray(Arrays.asList("nativeInfo", "perm", "intent", "notify", "unnotify", "pref", "setPref", "onNative")));
+            return o.toString();
+        } catch (Exception e) { return "{}"; }
+    }
+    /** asks for permissions this APK declares ("CAMERA,ACTIVITY_RECOGNITION"); the answer comes as onNative("perm", {NAME: bool}) */
+    @JavascriptInterface public void perm(String list) {
+        java.util.Set<String> d = declared(); ArrayList<String> want = new ArrayList<>();
+        for (String p : (list == null ? "" : list).split(",")) { String f = fullPerm(p.trim()); if (!p.trim().isEmpty() && d.contains(f) && !f.endsWith("ACCESS_BACKGROUND_LOCATION")) want.add(f); }   // (background location has its own way: askPlaceAlways)
+        if (want.isEmpty()) { a.emit("perm", "{}"); return; }
+        post(() -> a.requestPermissions(want.toArray(new String[0]), 21));
+    }
+    /** opens an Android page, from a short list (the page comes from the house's Wi-Fi too: nothing that calls, deletes, installs
+     *  or reads files): {action: an android.settings.* one | VIEW (https, geo, market) | SEND (text), pkg?: true = this app's own
+     *  "package:" uri, data?, text?, extras?: {k: string | number | boolean}}. The result comes as onNative("intent", "ok" | why). */
+    @JavascriptInterface public boolean intent(String json) {
+        try {
+            JSONObject o = new JSONObject(json);
+            String act = o.optString("action", Intent.ACTION_VIEW), data = o.optBoolean("pkg") ? "package:" + a.getPackageName() : o.optString("data", "");
+            Intent i;
+            if (act.startsWith("android.settings.") && act.matches("[A-Za-z0-9_.]+")) { i = new Intent(act); if (!data.isEmpty()) { if (!data.startsWith("package:")) return false; i.setData(Uri.parse(data)); } }
+            else if (Intent.ACTION_VIEW.equals(act) || "VIEW".equals(act)) {
+                Uri u = Uri.parse(data); String sc = u.getScheme() == null ? "" : u.getScheme().toLowerCase(Locale.ROOT);
+                if (!(sc.equals("https") && u.getHost() != null || sc.equals("geo") || sc.equals("market"))) return false;
+                i = new Intent(Intent.ACTION_VIEW, u);
+            } else if (Intent.ACTION_SEND.equals(act) || "SEND".equals(act)) {
+                i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, o.optString("text", ""));
+                i = Intent.createChooser(i, null);
+            } else return false;
+            JSONObject ex = o.optJSONObject("extras");
+            if (ex != null) for (java.util.Iterator<String> it = ex.keys(); it.hasNext(); ) {
+                String k = it.next(); Object v = ex.opt(k);
+                if (v instanceof Boolean) i.putExtra(k, (Boolean) v); else if (v instanceof Integer) i.putExtra(k, (Integer) v);
+                else if (v instanceof Number) i.putExtra(k, ((Number) v).longValue()); else i.putExtra(k, String.valueOf(v));
+            }
+            final Intent go = i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ui.post(() -> { try { a.startActivity(go); a.emit("intent", "ok"); } catch (Throwable e) { a.emit("intent", String.valueOf(e)); } });
+            return true;
+        } catch (Exception e) { return false; }
+    }
+    /** a quiet notice of the page's own (never a call, refused while one is on): {id, title, text, route?: the page it opens} */
+    @JavascriptInterface public boolean notify(String json) {
+        try {
+            // a call is a call only (he said Dec 30 «عايز ألغي الرسايل ديّة»): nothing of the page shows while one rings or talks
+            if (ListenService.callActive || !ListenService.queue.isEmpty() || CallActivity.shown) return false;
+            JSONObject o = new JSONObject(json);
+            String ch = ListenService.CH_NEWS;
+            ListenService.newsChannel(a);
+            Intent tap = new Intent(a, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("route", o.optString("route", "home"));
+            String id = o.optString("id", "page");
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(a, ("pg" + id).hashCode(), tap, android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+            android.app.Notification n = new android.app.Notification.Builder(a, ch).setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle(o.optString("title", "فريدة")).setContentText(o.optString("text", ""))
+                    .setStyle(new android.app.Notification.BigTextStyle().bigText(o.optString("text", "")))
+                    .setContentIntent(pi).setAutoCancel(true).build();
+            a.getSystemService(android.app.NotificationManager.class).notify(("pg" + id).hashCode(), n); return true;
+        } catch (Exception e) { return false; }
+    }
+    @JavascriptInterface public void unnotify(String id) { try { a.getSystemService(android.app.NotificationManager.class).cancel(("pg" + id).hashCode()); } catch (Exception ignored) { } }
+    /** the page's own small settings, kept by Android (they outlive a cleared WebView) */
+    @JavascriptInterface public String pref(String k) { return a.getSharedPreferences("ccweb", Context.MODE_PRIVATE).getString(String.valueOf(k), null); }
+    @JavascriptInterface public void setPref(String k, String v) {
+        android.content.SharedPreferences.Editor e = a.getSharedPreferences("ccweb", Context.MODE_PRIVATE).edit();
+        if (v == null) e.remove(String.valueOf(k)); else e.putString(String.valueOf(k), v); e.apply();
+    }
     @JavascriptInterface public void openUrl(String u) { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); }
     @JavascriptInterface public void checkUpdate() { Updater.checkAsync(a, true); a.refreshUi(true); }
     @JavascriptInterface public void refreshUi() { a.refreshUi(true); }

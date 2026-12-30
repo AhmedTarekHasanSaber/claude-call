@@ -308,7 +308,7 @@ public class ListenService extends Service {
                         if (!"message".equals(ev.optString("event"))) continue;
                         Prefs.setSince(this, ev.optString("id"));
                         long ageSec = System.currentTimeMillis() / 1000 - ev.optLong("time", 0);
-                        if (ageSec > 600) continue; // too old, the asker has given up
+                        if (ageSec > Prefs.n("q_max_age_s", 600, 60, 3600)) continue; // too old, the asker has given up
                         Question q0 = Question.fromNtfy(ev);
                         if (!q0.cancel && !firstTime(q0.id)) continue;   // already rung from the Wi-Fi
                         onQuestion(q0);
@@ -386,6 +386,11 @@ public class ListenService extends Service {
     /** Dec 30 (he said «ضيفلي زرار share لما ادوس عليه يفتحلي اللينك بتاع مصدر الخبر علي الموبايل عشان اقراه», on the tablet's
      *  morning news): the link opens by itself when the phone is unlocked and may pop up; else a quiet notification, a tap opens it.
      *  https only; never a ring, a call screen, a missed call or an answer back. */
+    static void newsChannel(Context c) {   // a quiet one: the news, and the page's own notices (Native.notify)
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        NotificationChannel ch = new NotificationChannel(CH_NEWS, Prefs.t("أخبار فريدة", "Farida's news"), NotificationManager.IMPORTANCE_DEFAULT);
+        ch.setSound(null, null); ch.enableVibration(false); nm.createNotificationChannel(ch);   // (again each time: only its name changes, from native.json)
+    }
     static void openLink(Context c, Question q) {
         try {
             String u = q.raw.optString("open", "");
@@ -394,15 +399,12 @@ public class ListenService extends Service {
             if (uri.getHost() == null || uri.getHost().isEmpty()) return;
             Intent v = new Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             long at = q.raw.optLong("at", 0);
-            boolean fresh = at <= 0 || System.currentTimeMillis() / 1000 - at < 600;
+            boolean fresh = at <= 0 || System.currentTimeMillis() / 1000 - at < Prefs.n("open_link_s", 600, 30, 3600);
             android.app.KeyguardManager km = c.getSystemService(android.app.KeyguardManager.class);
             boolean locked = km != null && km.isKeyguardLocked();
             if (fresh && !locked && canPopUp(c)) { try { c.startActivity(v); return; } catch (Exception ignored) { } }
             NotificationManager nm = c.getSystemService(NotificationManager.class);
-            if (nm.getNotificationChannel(CH_NEWS) == null) {
-                NotificationChannel ch = new NotificationChannel(CH_NEWS, Prefs.t("أخبار فريدة", "Farida's news"), NotificationManager.IMPORTANCE_DEFAULT);
-                ch.setSound(null, null); ch.enableVibration(false); nm.createNotificationChannel(ch);
-            }
+            newsChannel(c);
             String t = q.raw.optString("title", "");
             PendingIntent pi = PendingIntent.getActivity(c, q.id.hashCode(), v, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification n = new Notification.Builder(c, CH_NEWS).setSmallIcon(android.R.drawable.ic_menu_view)
@@ -445,7 +447,7 @@ public class ListenService extends Service {
         if (isHead) { cancelRing(this); if (!queue.isEmpty() && !callActive) ring(this); }
     }
 
-    static final long HELLO_WAIT_MS = 8000;
+    static long helloWaitMs() { return Prefs.n("hello_wait_ms", 8000, 2000, 20000); }
     private static Runnable pendingRing;
     /** The call screen has Claude's hello ready (or can't make one): ring now. */
     static void helloReady() {
@@ -501,7 +503,7 @@ public class ListenService extends Service {
                 if (!CallActivity.shown) try { app.getSystemService(NotificationManager.class).notify(NOTIF_CALL, fn); } catch (Exception ignored) { }   // the screen didn't come up: the bar rings it instead
             };
             try { c.startActivity(full); } catch (Exception ignored) { }
-            main.postDelayed(pendingRing, HELLO_WAIT_MS);   // never wait longer than this for the hello
+            main.postDelayed(pendingRing, helloWaitMs());   // never wait longer than this for the hello
             return;
         }
         try { c.getSystemService(NotificationManager.class).notify(NOTIF_CALL, n); }

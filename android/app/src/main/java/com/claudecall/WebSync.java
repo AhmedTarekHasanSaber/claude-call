@@ -73,6 +73,7 @@ public class WebSync {
             if (d.exists() && !d.renameTo(old)) deleteRec(d);
             if (!tmp.renameTo(d)) return false;
             deleteRec(old);
+            Prefs.loadNative(c);
             return true;
         } catch (Exception e) {
             return false;

@@ -66,7 +66,7 @@ public class PlaceWatch {
             }
             for (String p : new String[] { pr, "passive" }) {
                 if (p == null) continue;
-                try { lm.requestLocationUpdates(p, "passive".equals(p) ? 30_000L : ListenService.placeFg ? 60_000L : 120_000L, 0f, l, Looper.getMainLooper()); ok++; } catch (Throwable ignored) { }
+                try { lm.requestLocationUpdates(p, "passive".equals(p) ? Prefs.n("place_passive_ms", 30_000L, 10_000L, 600_000L) : ListenService.placeFg ? Prefs.n("place_fg_ms", 60_000L, 15_000L, 900_000L) : Prefs.n("place_bg_ms", 120_000L, 30_000L, 1_800_000L), 0f, l, Looper.getMainLooper()); ok++; } catch (Throwable ignored) { }
             }
             if (ok == 0) { lis = null; return; }
             H.postDelayed(TICK, 900_000L);
@@ -108,7 +108,7 @@ public class PlaceWatch {
         Location p = lastFix;
         boolean moved = p == null || p.distanceTo(f) >= 100;
         // Dec 29 (the house says «وصل» after 2 minutes now: a drive past a place must be corrected by the next fix in time): 55 s moving
-        if (now - lastSent < (moved ? 55_000L : 900_000L - 30_000L)) return;
+        if (now - lastSent < (moved ? Prefs.n("place_send_moving_ms", 55_000L, 15_000L, 900_000L) : Prefs.n("place_send_still_ms", 870_000L, 60_000L, 3_600_000L))) return;
         lastSent = now; lastFix = f;
         H.removeCallbacks(RETRY); retry = 0;
         go(f);
