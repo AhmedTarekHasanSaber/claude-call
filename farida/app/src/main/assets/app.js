@@ -11,7 +11,7 @@
   let VER = 0; try { VER = NAT ? NAT.version() : 0; } catch (e) {}
   { const ve = document.getElementById("ver"); 
     /** only «الإصدار N», nothing beside it, on every device (he said Dec 30 «كفاية كلمة version ورقم الversion»); a tap still checks and installs */
-    if (ve) { const b = document.createElement("b"); b.append(Object.assign(document.createElement("i"), { textContent: "الإصدار " }), String(VER)); ve.replaceChildren(b); } }   // her build, always (build 8: on her face too)
+    if (ve) { const b = document.createElement("b"); b.append(Object.assign(document.createElement("i"), { textContent: "الإصدار " }), String(VER)); ve.textContent = ""; ve.append(b); } }   // her build, always (build 8: on her face too)
   const $ = (id) => document.getElementById(id);
   const PH = window.PH || {};
   const ph = (name) => `<svg viewBox="0 0 256 256" aria-hidden="true">${PH[name] || ""}</svg>`;

@@ -3630,7 +3630,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   - riddles.js: a big one in front and no small child with her = only the hard riddles (riddles-w.js rows with [5] = 1: 10 new, 24 in all).
   - Her bracket line (faces.js context) and the voice's rule 6 (voice-tablet.js, the car's too) say she is no small child.
   - Tests: `farida/tests/teen_test.js` (in page_ui), test_farida2 `test_a_big_one_is_no_small_child`.
-- 164: THE NUMBER ALONE (his word, Dec 30): the tablet and the car show only «الإصدار N», nothing beside it; a tap still looks and installs. Test: `page_ui.js`.
+- 164: THE NUMBER ALONE (his word, Dec 30): the tablet and the car show only «الإصدار N», nothing beside it; a tap still looks and installs. Test: `page_ui.js`. (164 for the car was built twice before any box took it: the label used replaceChildren, newer than an old box's WebView, and app.js stopped there; `old_test.js` keeps such calls out.)
 
 ## فريدة in the car (he asked Dec 26, thread «Farida Car»)
 - The car is let in over HIS TAILNET too (Dec 26, he was out of the house): `house farida pair car` opens 10 min for the first new Farida asking from
