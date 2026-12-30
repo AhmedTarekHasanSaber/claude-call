@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- «فريدة» on a young one's own phone (-Playan, he asked Dec 30: the tablet's Farida there, lying on its side, her mic always open while she is on the screen).
+<!-- «فريدة» on a young one's own phone (-Pkid, he asked Dec 30: the tablet's Farida there, lying on its side, her mic always open while she is on the screen).
      Its own list, not the tablet's: no camera, no contacts, no calls, no other apps, never the phone's home screen, no device owner. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
@@ -29,12 +29,19 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|smallestScreenSize|density|fontScale|locale|layoutDirection">
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|smallestScreenSize|density|fontScale|locale|layoutDirection" />
+        <!-- the icon of the app that is on her phone now, by the same name: it stays where she put it -->
+        <activity-alias
+            android:name="com.claudecall.layan.Farida"
+            android:targetActivity=".MainActivity"
+            android:label="${appLabel}"
+            android:icon="@drawable/ic_farida"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
         <receiver android:name="com.claudecall.farida.kid.Installed" android:exported="false" />
         <service android:name="com.claudecall.farida.kid.TsService" android:exported="false" android:process=":ts" />
         <service android:name="com.claudecall.farida.kid.Place" android:foregroundServiceType="location" android:exported="false" />

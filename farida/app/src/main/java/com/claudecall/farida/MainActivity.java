@@ -267,8 +267,8 @@ public class MainActivity extends Activity {
         one = new java.lang.ref.WeakReference<>(this); counted = true; here++;
         if (BlackBox.shortLives >= 3 && !rested) { rest(); return; }
         screenOff = !interactive(this) && !Car.on(this);   // 22.5: started while he has the screen off (an update, a restart): it stays off
-        mute(this, screenOff);
         final boolean kid = Car.kid(this);
+        if (!kid) mute(this, screenOff);
         getWindow().addFlags(kid ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON   // (a phone keeps its lock)
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                 | (screenOff ? 0 : WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON));
@@ -343,7 +343,8 @@ public class MainActivity extends Activity {
                 return super.onConsoleMessage(m);
             }
             @Override public void onPermissionRequest(PermissionRequest r) {
-                if (hasAll()) { r.grant(r.getResources()); return; }
+                if (hasAll() && !Ts.kid) { r.grant(r.getResources()); return; }
+                if (Ts.kid && has(Manifest.permission.RECORD_AUDIO)) { pending.add(r); answerPending(); return; }   // (the mic alone, never a camera)
                 pending.add(r);
                 if (asking) return;   // Android's question is on screen: answered with its result
                 if (System.currentTimeMillis() - askedAt < 10 * 60 * 1000) answerPending(); else askAll();
@@ -506,7 +507,7 @@ public class MainActivity extends Activity {
 
     /** A page request for the NAS, answered from the NAS over the Wi-Fi (never the cameras' links: those stay native). */
     WebResourceResponse nas(String path) {
-        if (path.startsWith("farida/cams.json")) return none(403);
+        if (path.startsWith("farida/cams.json") || (Ts.kid && !path.startsWith("farida/"))) return none(403);
         // build 22: an event's video plays natively (ClipActivity, home Wi-Fi only), never whole into the page's memory
         if (path.startsWith("farida/event/") && path.split("\\?", 2)[0].endsWith(".mp4")) return none(403);
         // Farida 2: her conf (the Gemini key from his phone), the heartbeat and the house's answers: only with her key
@@ -595,10 +596,11 @@ public class MainActivity extends Activity {
     static volatile boolean covered;
     /** build 72: the screen is on and something that isn't hers covers her: he is in another app (Keep never jumps over it) */
     private boolean pageLater;
-    @Override protected void onStart() { super.onStart(); up = true; KidParts.onStart(this); }
+    @Override protected void onStart() { super.onStart(); up = true; KidParts.onStart(this); if (Car.kid(this)) said(""); }
+    private void said(String app) { if (web != null) web.evaluateJavascript("window.onAway&&onAway('" + app + "')", null); }
     @Override protected void onStop() {
         super.onStop(); covered = false; KidParts.onStop(this);
-        if (Car.kid(this)) { up = false; return; }
+        if (Car.kid(this)) { up = false; said("out"); return; }   // (another app or the lock in front: her ears and her talk close for real, the tablet's own way under a film)
         if (one == null || one.get() == this) up = false;
         if (isFinishing() || isChangingConfigurations() || one == null || one.get() != this || screenOff || !interactive(this)) return;
         if (CamsActivity.live == null && !ClipActivity.busy()) { BlackBox.front(false); Away.gone(this); }
@@ -711,7 +713,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean hasMic() {
             return Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
         }
-        @JavascriptInterface public void cams() { openCams(false, false); }   // the cameras live, natively (libVLC), over the clock
+        @JavascriptInterface public void cams() { if (!Ts.kid) openCams(false, false); }   // the cameras live, natively (libVLC), over the clock
         @JavascriptInterface public void camsOn() { openCams(true, false); }   // build 78: his phone's button put them on: they stay until it puts them off
         /** build 105 (camkey.js; he said «طالما شغلت الكاميرات … تفضل شغاله لغايه لما اطلع من الشاشات بتاعت الكاميرات»): his face opened them: no idle close at all */
         @JavascriptInterface public void camsStay() { openCams(false, true); }
@@ -820,6 +822,8 @@ public class MainActivity extends Activity {
             micFrontAt = t; runOnUiThread(() -> { Keep.behind = android.os.SystemClock.elapsedRealtime(); Keep.open(MainActivity.this, true); }); return true;
         }
         @JavascriptInterface public String micNow() { return MainActivity.micNow(MainActivity.this); }
+        /** a young one's phone: the screen is held on only while she plays or talks (kid.js); then the phone's own time turns it off */
+        @JavascriptInterface public void hold(boolean on) { if (Ts.kid) runOnUiThread(() -> { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }); }
         @JavascriptInterface public boolean screenOn() { return !screenOff; }
         @JavascriptInterface public boolean owner() { return Owner.is(MainActivity.this); }
         @JavascriptInterface public String tsState() { return Ts.last; }   // the newest /state of her Tailscale (no call)

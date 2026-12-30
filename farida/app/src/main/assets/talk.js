@@ -2158,7 +2158,7 @@
   const faceNow = () => !!(window.Faces && Faces.here > 0);
   /** build 22.4: someone was seen in front in the last `ms` (her eyes' last sight of a person) */
   const KID = !!(window.FaridaKid && FaridaKid.on), DRIVER = KID || !!(window.FaridaCar && FaridaCar.on);   // build 132: his car has no camera and always somebody in it: she stays as ready as with a face seen just now (it waited for one that never comes)
-  const seenWithin = (ms) => { if (DRIVER) return true; const sn = window.Senses; return !!(sn && sn.cam === "on" && performance.now() - (sn.seenAt || -1e9) < ms); };
+  const seenWithin = (ms) => { if (KID) return FaridaKid.near(ms); if (DRIVER) return true; const sn = window.Senses; return !!(sn && sn.cam === "on" && performance.now() - (sn.seenAt || -1e9) < ms); };
   const STRICT_MS = 10 * 60000;   // nobody seen for 10 min: the NAS hears her name again without the hot word (strict)
   /** his first words hold more than her name («فريدة، الجو ايه؟»): a real ask even before she answers */
   const moreThanName = (t) => String(t || "").replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((x) => x && x !== "يا" && !nameIn(x)).length >= 2;
@@ -3099,6 +3099,7 @@
     clearTimeout(poll.t);
     const want = S.state === "open" || pendingCmd();
     if (!want) return;
+    if (KID) return;   // (no orders from there: the house has nothing to tell)
     if (!S.outSince) S.outSince = Date.now() / 1000 - 5;
     try {
       const items = await nasGet("farida/out?since=" + S.outSince, 8000);

@@ -1,9 +1,9 @@
 #!/bin/sh
-# farida/ship-layan.sh <versionCode> "<notes>": the tablet's «فريدة» on a young one's own phone (-Playan, he asked Dec 30), into dist/layan.apk + dist/layan-version.json: over the app that is on it
+# farida/ship-kid.sh <versionCode> "<notes>": the tablet's «فريدة» on a young one's own phone (-Pkid, he asked Dec 30), into dist/layan.apk + dist/layan-version.json: over the app that is on it
 # (com.claudecall.layan, the same signature), which takes it by itself from these two files. The same number as the release's (his rule 11). Needs ANDROID_HOME, CC_KEYSTORE and its password.
 set -e
 cd "$(dirname "$0")/.."; N=$1; [ "$N" -gt 0 ]
-android/gradlew -q -p farida assembleRelease -PversionCode="$N" -Playan
+android/gradlew -q -p farida assembleRelease -PversionCode="$N" -Pkid
 A=farida/app/build/outputs/apk/release/app-release.apk
 T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 "$T/aapt2" dump badging "$A" | grep -q "^package: name='com.claudecall.layan' versionCode='$N'" || { echo "not her phone's build $N"; exit 1; }

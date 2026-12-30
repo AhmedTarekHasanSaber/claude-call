@@ -1,5 +1,5 @@
 // Her on a young one's own phone (he asked Dec 30: «المايك يكون شغال على طول … الشاشة تكون بالعرض … نفس الإمكانيات اللي موجودة على التابلت من حيث التفاعل مع الأطفال
-// والأكسسوارز والألعاب … متشال منها الطقس والأخبار والكاميرا … مسموح لها زرار واحد بس اللي هو لوحة النجوم تتفرج عليه»). The same app as the tablet's, built with -Playan:
+// والأكسسوارز والألعاب … متشال منها الطقس والأخبار والكاميرا … مسموح لها زرار واحد بس اللي هو لوحة النجوم تتفرج عليه»). The same app as the tablet's, built with -Pkid:
 // Java says role "kid", keeps out the parts of the house (Car.java KID_OUT) and asks for no camera at all; the house answers it hers alone (farida_kidphone.py).
 // Here: the one who is always in front (her), who Farida is there, the one button, the mic open while the app is on the screen, and the link with home.
 // Loaded right after car.js. On the tablet and in the car it only says «not here». ES5.
@@ -19,6 +19,12 @@
     if (was !== JSON.stringify(X.me)) { F.people = folk(); try { localStorage.setItem(ME, JSON.stringify(X.me)); } catch (e) { /* asked again */ } }
   };
 
+  // ---- somebody is there: a touch, or a talk that is going on. The screen is held on for a quarter of an hour after the last of them (left open on a table it goes dark by itself, and her ears with it)
+  var HOLD = 15 * 60000, last = Date.now(), held = true; X.near = function (ms) { return Date.now() - last < ms; };
+  ["pointerdown", "touchstart"].forEach(function (e) { D.addEventListener(e, function () { last = Date.now(); tick(); }, true); });
+  function tick() { var S = W.Talk && Talk.S; if (S && S.state === "open" && S.real) last = Math.max(last, S.lastAct || 0); var h = X.near(HOLD); if (h !== held) { held = h; try { NAT.hold(h); } catch (e) { /* an older app */ } } }
+  X.tick = tick; setInterval(tick, 5000); D.addEventListener("visibilitychange", function () { if (!D.hidden) { last = Date.now(); tick(); } });
+
   // ---- no camera here: the one this phone belongs to is always who is in front (the tablet's faces.js as the other parts ask it)
   function folk() { return pid() ? [{ id: pid(), name: name(), role: "family", notes: [] }] : []; }
   function keep(what, a) {
@@ -26,7 +32,7 @@
     M[what](pid(), f); return what === "forget" ? "done: forgotten" : "kept";
   }
   var F = W.Faces = {
-    stub: true, S: { tracks: [], greetQ: [], ownerSeenAt: 0 }, C: null, here: 1, people: [], on: function () {}, onConf: function () {}, status: function () { return null; },
+    stub: true, S: { tracks: [], greetQ: [], ownerSeenAt: 0 }, C: null, get here() { return X.near(2 * 60000) ? 1 : 0; }, people: [], on: function () {}, onConf: function () {}, status: function () { return null; },
     presentIds: function () { return pid() ? [pid()] : []; }, nameOf: function (id) { return id && id === pid() ? name() : ""; }, context: function () {   // (no eyes here: whose phone it is and what her memory at home knows of her, as the tablet tells it of a face it knows)
       var M = W.Mind, p = F.people[0], l = [], a = []; if (!p) return ""; try { l = M.about(p, name()) || []; a = M.asks(pid()) || []; } catch (e) { /* the name alone */ }
       return ["قدامك دلوقتي: " + name() + " (الموبايل ده بتاع" + (g() ? "ها" : "ه") + ")"].concat(l, a.length ? ["كنتي عايزة تسألي" + (g() ? "ها" : "ه") + ": " + a[0]] : []).join("\n"); }, greetText: function () { return ""; },
@@ -65,12 +71,12 @@
   /** the screens there are here (app.js show) */
   X.screen = function (n) { return !/^(?:weather|cameras|news|apps|album|meet)$/.test(n); };
 
-  // ---- away from home each burst asked of the house for her name is mobile data: the car's bucket (40 at once, 600 in an hour); at home as on the tablet
-  var B = { n: 40, at: 0, held: {}, ids: [], no: 0 }; X.bucket = B;
+  // ---- away from home each burst asked of the house for her name is mobile data: a small bucket (20 at once, 200 in an hour: some 9 MB at the very most); at home as on the tablet
+  var B = { n: 20, at: 0, held: {}, ids: [], no: 0 }; X.bucket = B;
   function check(i) {
     i = i || {}; var O = W.Office; if (!(O && O.conn && O.conn() && O.conn() !== "home")) return true;
     var id = i.burst != null ? str(i.burst) : "", t = Date.now(); if (id && i.first === false && B.held[id]) return true;
-    if (B.at && t > B.at) B.n = Math.min(40, B.n + (t - B.at) * 600 / 3600000); B.at = t; if (B.n < 1 && !i.near) { B.no++; return false; } B.n = Math.max(0, B.n - 1);
+    if (B.at && t > B.at) B.n = Math.min(20, B.n + (t - B.at) * 200 / 3600000); B.at = t; if (B.n < 1) { B.no++; return false; } B.n = Math.max(0, B.n - 1);
     if (id) { B.held[id] = 1; B.ids.push(id); while (B.ids.length > 40) delete B.held[B.ids.shift()]; } return true;
   }
 
@@ -115,12 +121,11 @@
     up(el.link, !l); up(el.place, l && !later && (p === "ask" || p === "perm")); el.place.querySelector(".yes").style.display = p === "ask" ? "" : "none"; el.place.querySelector(".perm").style.display = p === "perm" ? "" : "none";
   }
   X.draw = draw; W.onPlace = draw;
-  // the version: one number for all the apps (his rule 11); her own app asks for the newest and takes it (his rule 8)
-  W.onNewest = function (n) { if (n > 0 && W.verShow) W.verShow(n); };
+  // a tap on the version looks for a newer build and takes it (his rule 8); her own app does it
   var upAt = 0;
   X.update = function () { if (!K || !K.upNow) return; if (Date.now() - upAt < 20000) return; upAt = Date.now(); toast("بشوف فيه نسخة أحدث…"); K.upNow(); };
   W.onUp = function (r) { upAt = 0; r = str(r); var v = +r.slice(4) || 0;
-    if (r === "same") { toast("دي آخر نسخة ✓"); try { K.newest(); } catch (e) { /* the next hour */ } } else if (r.indexOf("new ") === 0) { W.onNewest(v); toast("بنزّل نسخة " + v + "، هتتركّب دلوقتي"); }
+    if (r === "same") toast("دي آخر نسخة"); else if (r.indexOf("new ") === 0) toast("بنزّل نسخة " + v + "، هتتركّب دلوقتي");
     else toast(r === "busy" ? "التحديث شغال دلوقتي، استني شوية" : "مقدرتش أشوف التحديثات، جرّبي تاني"); };
 
   X.start = function () {
@@ -134,7 +139,7 @@
       A.friend = function () { return pid() && W.Talk && Talk.S && Talk.S.state !== "idle" ? { name: name(), nick: "", g: g(), many: false, big: big() } : null; };
       A.near = function () { return !!pid(); };
     }
-    var look = function () { if (D.hidden) return; draw(); try { K && K.newest && K.newest(); } catch (e) { /* the next time */ } };
+    var look = function () { if (D.hidden) return; draw(); };
     setTimeout(look, 4000); setInterval(look, 30 * 60000); D.addEventListener("visibilitychange", look);
   });
 })();

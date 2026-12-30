@@ -33,10 +33,17 @@ class Kid(unittest.TestCase):
     def test_her_board_to_look_at(self):
         b = self.ask("/farida/board.json")[1]; self.assertEqual((b["mine"], len(b["items"])), (True, 1)); self.assertTrue(self.ask("/farida/board.json", {"sig": b["sig"]})[1]["same"])
         o = self.ask("/farida/board.json", board={"name": "هدى", "items": [{"k": "star"}]})[1]; self.assertEqual((o["mine"], o["items"]), (False, [])); self.assertNotIn("هدى", str(o))
+    def test_her_board_by_the_name_he_calls_her(self):
+        n = {"name": "سوسو", "items": [{"k": "star"}]}; self.assertTrue(self.ask("/farida/board.json", board=n)[1]["mine"])
+        with mock.patch.object(agent.farida_say, "sound", lambda k: b"ogg"):
+            self.assertEqual(self.ask("/farida/board/0123456789abcdef.ogg", board=n), (200, b"ogg", "audio/ogg"))
+            self.assertEqual(self.ask("/farida/board/0123456789abcdef.ogg", board={"name": "هدى", "items": []})[0], 404)   # (another one's stars are never told)
+    def test_a_noisy_place_is_not_in_the_way(self):
+        r = [self.ask("/farida/hear", obj={"ulaw": "x"})[1].get("stale") for _ in range(K.HEAR_MIN + 5)]; self.assertEqual((r.count(None), r[-1], len(self.got)), (K.HEAR_MIN, True, K.HEAR_MIN))
     def test_a_star_won_is_hers(self):
         with mock.patch.object(agent.farida_board, "earn", lambda g, n: self.got.append((g, n)) or ("added", {})), mock.patch.object(agent.farida_board, "counts", lambda: "1 star"), mock.patch.object(agent.farida_say, "kick", lambda: None):
             self.assertEqual(self.ask("/farida/star", obj={"game": "read", "pid": "b2"}), (200, {"earn": "added"}))
-        self.assertEqual(self.got, [("read", ["سلمى"])]); self.assertNotIn("سلمى", " ".join(self.said))
+        self.assertEqual(self.got, [("read", ["سلمى", "سلمى", "سوسو"])]); self.assertNotIn("سلمى", " ".join(self.said))
     def test_what_she_says_is_filed_under_her(self):
         self.ask("/farida/talk", obj={"lines": [{"r": "he", "t": "أهلا", "w": "o1"}], "who": ["b2"], "place": "office", "mins": 2})
         self.assertEqual((self.got[0]["who"], self.got[0]["pal"], self.got[0]["place"]), (["a1"], 1, "home")); self.assertNotIn("w", self.got[0]["lines"][0])

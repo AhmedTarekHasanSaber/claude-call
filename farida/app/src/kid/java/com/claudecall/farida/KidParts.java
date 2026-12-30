@@ -6,10 +6,10 @@ import android.webkit.WebView;
 import com.claudecall.farida.kid.Door;
 import com.claudecall.farida.kid.Kid;
 
-/** A young one's own phone (-Playan): her link, her place, her updates and her own Tailscale are the parts her app already had
+/** A young one's own phone (-Pkid): her link, her place, her updates and her own Tailscale are the parts her app already had
  *  (layan-phone/kid, the thread «Farida Layan»'s); here is only the door between them and the tablet's Farida. */
 final class KidParts {
-    static void onCreate(Activity a, WebView w) { Kid.onCreate(a, w); }
+    static void onCreate(Activity a, WebView w) { Door.oldJob(a); Kid.onCreate(a, w); }
     static void onStart(Activity a) { Kid.onStart(a); }
     static void onStop(Activity a) { Kid.onStop(a); }
     static boolean onPermissions(Activity a, int code, int[] r) { return Kid.onPermissions(a, code, r); }

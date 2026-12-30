@@ -1,4 +1,4 @@
-// Farida on a young one's own phone (Dec 30, -Playan): the page on a phone lying on its side, as Car.java hands it out: no camera, no house, one button (her stars), the mic open by itself,
+// Farida on a young one's own phone (Dec 30, -Pkid): the page on a phone lying on its side, as Car.java hands it out: no camera, no house, one button (her stars), the mic open by itself,
 // the games and the accessories as on the tablet, the link with home. Run: node farida/tests/kid_ui.js [folder for pictures]
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -17,7 +17,7 @@ async function open(b, o) {
     const f = decodeURIComponent(new URL(r.request().url()).pathname).slice(1) || 'index.html', js = (x, s) => r.fulfill({ status: s || 200, contentType: 'application/json', body: JSON.stringify(x) });
     if (f.startsWith('nas/')) {
       asked.add(f.slice(3)); if (!OPEN.has(f.slice(3))) { no.add(f.slice(3)); return js({ error: 'not from this phone' }, 403); }
-      if (f === 'nas/farida/home.json') return js({ t: Date.now() / 1000, app: 163, rel: 164, cams: [], net: null, role: 'kid' });
+      if (f === 'nas/farida/home.json') return js({ t: Date.now() / 1000, app: 0, cams: [], net: null, role: 'kid' });
       if (f === 'nas/farida/conf.json') return o.conf ? js({ key: KEY, voice: 'Kore', lang: 'ar', call: 'سلمى', v: 1, role: 'kid', me: { id: 'p1', name: 'سلمى', g: 1 }, talk: { min: 60 } }) : js({}, 403);
       if (f === 'nas/farida/mind.json') return js({ people: { p1: { facts: ['بتحب الرسم'] } }, nicks: {}, kids: { p1: { g: 1 } }, bd: {}, house: [], self: [], lessons: [], gone: [], at: 1 });
       if (f === 'nas/farida/board.json') return js({ mine: true, name: 'سلمى', ver: 1, week: 0, star: 1, x: 0, last: null, items: [{ id: 'a1', k: 'star', why: 'ساعدت ماما', at: 1 }], sig: 's1' }); return js({}, 404);
@@ -28,7 +28,7 @@ async function open(b, o) {
   });
   await p.addInitScript(({ o }) => {
     window.__posts = []; window.__cam = 0; window.__mic = 0; window.__n = []; window.__kid = [];
-    window.FaridaNative = { version: () => 164, role: () => 'kid', setRole: () => false, hasMic: () => true, pageError: (l) => window.__n.push('err ' + l), log: () => {}, ready: () => {}, quit: () => { window.__quit = 1; }, diag: () => '{"net":{"type":"wifi","via":"lan"},"data":{"all":5000000}}',
+    window.FaridaNative = { version: () => 164, role: () => 'kid', setRole: () => false, hasMic: () => true, pageError: (l) => window.__n.push('err ' + l), log: () => {}, ready: () => {}, quit: () => { window.__quit = 1; }, hold: (x) => window.__n.push('hold ' + x), diag: () => '{"net":{"type":"wifi","via":"lan"},"data":{"all":5000000}}',
       meetState: () => '{"on":false}', tsState: () => '{"state":"Running"}', nasPost: (id, path, json) => { window.__posts.push([path, json]); setTimeout(() => window.__nasCb && window.__nasCb(id, 200, path === 'farida/hear' ? '{"v":2,"text":"","raw":"","name":""}' : '{"ok":true}', ''), 30); } };
     window.Kid = { paired: () => localStorage.getItem('__paired') ? true : o.paired, setPaired: (x) => { if (x) localStorage.setItem('__paired', '1'); }, newKey: () => window.__kid.push('newKey'), place: () => o.place, agree: () => window.__kid.push('agree'), mapSet: (x) => window.__kid.push('map ' + x), version: () => 164,
       newest: () => setTimeout(() => window.onNewest(164), 10), upNow: () => { window.__kid.push('up'); setTimeout(() => window.onUp('same'), 20); }, req: (id, m, path, body) => { window.__kid.push(m + ' ' + path); const c = JSON.parse(body || '{}').code; setTimeout(() => window.__nas(id, 200, JSON.stringify(c === '111111' ? { ok: true } : { ok: true, only: 'place' }), 'lan'), 20); } };
@@ -50,7 +50,7 @@ const shot = (p, n) => OUT && p.screenshot({ path: path.join(OUT, n + '.png') })
     if (process.env.V) console.log(JSON.stringify(Object.assign({}, s, { sys: '', decl: '' })), [...no], [...asked]); if (process.env.V === '2') console.log(s.sys, s.decl);
     ok(s.on && s.off === OUTS.size - [...OUTS].filter((f) => !fs.existsSync(path.join(ASSETS, f))).length || s.off > 25, 'the parts of the house are out: ' + s.off); ok(!s.miss.length && !s.ring.length && !s.n.length && !errs.length, 'nothing missing, nothing broken: ' + [s.miss, s.ring, s.n, errs].join(' | '));
     ok(!s.gone.length, 'not on her phone: ' + s.gone); ok(!s.cam && s.sc === 'car', 'no camera is asked for'); ok(s.mic > 0 && s.ears === 'on' && !s.muted, 'the mic is open by itself: ' + s.mic + s.ears + s.muted);
-    ok(s.vis.join() === 'faceBoard', 'one button, her stars: ' + s.vis); ok(s.ctl === 3 && s.rings.length === 2, 'the three buttons and the two rings: ' + s.ctl + s.rings); ok(/164/.test(s.ver) && /آخر نسخة/.test(s.ver), 'the version: ' + s.ver);
+    ok(s.vis.join() === 'faceBoard', 'one button, her stars: ' + s.vis); ok(s.ctl === 3 && s.rings.length === 2, 'the three buttons and the two rings: ' + s.ctl + s.rings); ok(s.ver === "الإصدار 164", 'the version: ' + s.ver);
     ok(!s.key, 'the key is never kept on her phone'); ok(![...no].length, 'she asks the house only for what is hers: ' + [...no]); ok(!s.ask, 'nothing asked when all is well');
     ok(s.tools.slice().sort().join() === 'draw,forget,play,remember,show_screen,stay_quiet' , 'her tools: ' + s.tools); ok(!/camera|weather|TV|hide|استغماية|حجرة ورقة|كام صباع/i.test(s.decl.replace(/TV, a song/, '')), 'her tools say nothing of what is out: ' + (s.decl.match(/.{30}(?:camera|weather|TV|hide|استغماية|حجرة ورقة|كام صباع).{20}/i) || ''));
     for (const w of ['open_app', 'send_command', 'device_internet', 'on the tablet:', 'جوه التابلت', 'who is in front of you', 'photograph', 'The owner likes', 'desk']) ok(!s.sys.includes(w), 'her words still say: ' + w);
@@ -59,6 +59,12 @@ const shot = (p, n) => OUT && p.screenshot({ path: path.join(OUT, n + '.png') })
     await p.evaluate(() => document.getElementById('faceBoard').click()); await p.waitForTimeout(1800); ok(await p.evaluate(() => FaridaUI.mode === 'board'), 'her stars open'); await shot(p, 'kid-board');
     ok(await p.evaluate(async () => { FaridaUI.show('face'); await new Promise((r) => setTimeout(r, 900)); const a = await FaridaUI.show('weather'), c = await FaridaUI.show('cameras'); return !a && !c && FaridaUI.mode === 'face'; }), 'no weather, no cameras by any way');
     const r = await p.evaluate(async () => [await Faces.tool('remember', { fact: 'بتحب القطط' }), await Faces.tool('forget', { fact: 'القطط' }), __posts.filter((x) => x[0] === 'farida/mind').map((x) => x[1])]); ok(r[0] === 'kept' && r[2].length === 2 && /p1/.test(r[2][0]), 'what she keeps goes home: ' + JSON.stringify(r));
+    {   // left alone for a quarter of an hour the screen may go dark; a touch holds it again. Behind another app her ears close for real, and open again by themselves
+      const q = await p.evaluate(async () => { const w = (n) => new Promise((k) => setTimeout(k, n)), D0 = Date.now, r = {}; __n.length = 0; Date.now = () => D0() + 16 * 60000; FaridaKid.tick(); r.idle = __n.slice(); r.here = Faces.here; r.strict = !Talk.seenWithin(600000);
+        document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 9, isPrimary: true })); document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 9, isPrimary: true })); r.touch = __n.slice(); r.now = Faces.here; Date.now = D0;
+        onAway('out'); await w(1500); r.out = Ears.state; const m = __mic; onAway(''); await w(4000); r.back = Ears.state; r.again = __mic - m; return r; });
+      ok(q.idle.includes('hold false') && q.here === 0 && q.strict && q.touch.includes('hold true') && q.now === 1, 'the screen is held only while somebody is there: ' + JSON.stringify(q)); ok(!/^on/.test(q.out) && /^on/.test(q.back) && q.again >= 1, 'behind another app her ears are closed, and open again by themselves: ' + JSON.stringify([q.out, q.back, q.again]));
+    }
     await p.evaluate(() => { document.getElementById('ver').dispatchEvent(new PointerEvent('pointerdown', { isPrimary: true, bubbles: true, pointerId: 1 })); document.getElementById('ver').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 })); }); await p.waitForTimeout(200); ok((await p.evaluate(() => __kid)).includes('up'), 'a tap on the version looks for a newer one');
     await p.evaluate(() => { window.V = { on: 0, over: 0 }; FaridaGames.talk = { tell: () => { V.on = Date.now() + 100; V.over = Date.now() + 600; return true; }, live: () => null, open: () => true, doubt: () => false, onAt: (f) => (V.on > f && V.on <= Date.now() ? V.on : 0), overAt: (f) => (V.over > f && V.over <= Date.now() ? V.over : 0), quiet: () => 9000 }; });
     for (const [g, w] of [['read', 'يلا نلعب حروف وكلمات وأرقام'], ['spot', 'نلعب الاختلافات'], ['gone', 'نلعب إيه اللي اختفى'], ['genie', 'نلعب لعبة الجني']]) {
@@ -66,7 +72,7 @@ const shot = (p, n) => OUT && p.screenshot({ path: path.join(OUT, n + '.png') })
       const out = await p.evaluate(() => [...document.querySelectorAll('.rdc.in, .gncard, #gamebar')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && getComputedStyle(e).opacity > .1 && (r.top < -2 || r.bottom > innerHeight + 2 || r.left < -2 || r.right > innerWidth + 2); }).map((e) => e.className || e.id)); ok(!out.length, g + ' is whole on her screen: ' + out);
       await p.evaluate(() => FaridaGames.hear('كفاية بقى', {})); await p.waitForTimeout(1300); }
     await p.evaluate(() => { FaridaPals.friend = () => ({ name: 'سلمى', g: 1, many: false }); try { FaridaWardrobe && FaridaWardrobe.wear && FaridaWardrobe.wear('crown'); } catch (e) {} }); await p.waitForTimeout(900); await shot(p, 'kid-dress');
-    ok(!errs.length && !(await p.evaluate(() => __n)).length, 'the games: ' + errs + (await p.evaluate(() => __n))); await cx.close(); }
+    ok(!errs.length && !(await p.evaluate(() => __n.filter((x) => /^err/.test(x)))).length, 'the games: ' + errs + (await p.evaluate(() => __n))); await cx.close(); }
   { const { p, errs, cx } = await open(b, { paired: false, conf: false }); await p.waitForTimeout(2500); ok(await p.evaluate(() => document.getElementById('kidLink').classList.contains('on')), 'not linked: the code is asked'); await shot(p, 'kid-link');
     await p.fill('#kidLink input', '111111'); await p.click('#kidLink .go'); await p.waitForTimeout(300); ok(await p.evaluate(() => __kid.includes('newKey') && /لوحة النجوم/.test(document.querySelector('#kidLink .st').textContent)), 'a board code is refused');
     await p.fill('#kidLink input', '222222'); await p.click('#kidLink .go'); await p.waitForTimeout(3500); ok(await p.evaluate(() => !document.getElementById('kidLink').classList.contains('on')), 'linked'); ok(!errs.length, 'linking: ' + errs); await cx.close(); }

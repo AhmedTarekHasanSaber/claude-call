@@ -222,7 +222,7 @@ final class Nas {
             h = (HttpURLConnection) new URL(url).openConnection();
             h.setConnectTimeout(Math.min(timeoutMs, 4000)); h.setReadTimeout(timeoutMs);
             h.setUseCaches(false);
-            if (key != null) h.setRequestProperty("X-Farida-Key", key);
+            if (key != null) h.setRequestProperty("X-Farida-Key", key); if (Ts.kid) h.setRequestProperty("X-Farida-App", "kid");   // (a young one's phone the house doesn't know is never taken for a tablet or a car)
             r.code = h.getResponseCode();
             if (h.getContentType() != null) r.type = h.getContentType();
             InputStream in = r.code < 400 ? h.getInputStream() : h.getErrorStream();
@@ -303,7 +303,7 @@ final class Nas {
             h.setConnectTimeout(Math.min(left, 4000)); h.setReadTimeout(left);
             h.setUseCaches(false); h.setDoOutput(true); h.setRequestMethod(method);
             h.setRequestProperty("Content-Type", type);
-            h.setRequestProperty("X-Farida-Key", key);
+            h.setRequestProperty("X-Farida-Key", key); if (Ts.kid) h.setRequestProperty("X-Farida-App", "kid");
             h.setFixedLengthStreamingMode(body.length);
             h.connect();
             stage = 1; r.sent = true;

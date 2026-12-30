@@ -3,20 +3,29 @@
 paths; the key is the one he let in with the code of her row in «أماكني», so the house knows whose phone it is, whatever the phone says. What such a phone may ask is what is listed
 here and nothing else: no order to the house, no camera, no internet, no news, no weather, none of the others' memory, no stars but her own (to look at; the one she wins in the reading game is added by the house, five a day at most, as on the tablet).
 Pure: the agent hands in what it reads. Counts only in the logs."""
-import hashlib, json, time
+import hashlib, json, re, threading, time
 
 GET = {"/farida/home.json", "/farida/conf.json", "/farida/mind.json", "/farida/moves.json", "/farida/name/model.json", "/farida/again", "/farida/board.json", "/farida/genie.json", "/farida/genie/pic"}
 POST = {"/farida/hear", "/farida/talk", "/farida/mind", "/farida/diag", "/farida/genie", "/farida/star"}
 CONF = ("key", "voice", "lang", "v", "models", "hear", "talk")
-S = {}   # {row: {"t", "via", "asked", "no", "v"}}
+S, _lock, HEAR_MIN = {}, threading.Lock(), 40   # {row: {"t", "via", "asked", "no", "v"}}; the bursts one phone may ask about in a minute
 
 
 def seen(who, via, now=None, no=False, v=""):
-    s = S.setdefault(who, {"asked": 0, "no": 0, "v": ""}); s.update(t=now or time.time(), via=via); s["asked"] += 1; s["no"] += int(no)
-    if str(v).isdigit(): s["v"] = str(v)[:6]
+    with _lock:
+        s = S.setdefault(who, {"asked": 0, "no": 0, "v": ""}); s.update(t=now or time.time(), via=via); s["asked"] += 1; s["no"] += int(no)
+        if str(v).isdigit(): s["v"] = str(v)[:6]
 
 
-def allowed(path, post=False): return path in (POST if post else GET)
+def noisy(who, now=None):
+    now = now or time.time()
+    with _lock:
+        s = S.setdefault(who, {"asked": 0, "no": 0, "v": ""}); h = s["hear"] = [t for t in s.get("hear", []) if now - t < 60]
+        if len(h) >= HEAR_MIN: return True
+        h.append(now); return False
+
+
+def allowed(path, post=False): return path in (POST if post else GET) or (not post and bool(re.fullmatch(r"/farida/board/[0-9a-f]{16}\.ogg", path)))
 
 
 def conf(c, more, pid):
@@ -34,10 +43,9 @@ def mind(view, pid):
             "gone": [g for g in view.get("gone") or [] if pid and g.get("pid") == pid], "at": view.get("at", 0)}
 
 
-def board(b, more, same, sig=""):
-    """the stars board when it is hers, else an empty one"""
-    name = more.get("name") or ""
-    v = dict(b, mine=True) if b.get("name") and name and same(b["name"], name) else {"mine": False, "name": "", "ver": 0, "week": 0, "star": 0, "x": 0, "last": None, "items": []}
+def board(b, called, same, sig=""):
+    """the stars board when it is hers (`called`: all she is called), else an empty one"""
+    v = dict(b, mine=True) if b.get("name") and any(same(b["name"], n) for n in called) else {"mine": False, "name": "", "ver": 0, "week": 0, "star": 0, "x": 0, "last": None, "items": []}
     s = hashlib.sha1(json.dumps(v, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
     return {"same": True, "sig": s} if sig == s else dict(v, sig=s)
 
@@ -52,7 +60,8 @@ def note(obj):
 
 def errors(who, obj, mask, now=None):
     """the page's failures, new ones only (12 an hour): her own problems reach the house by themselves"""
-    now = now or time.time(); s = S.setdefault(who, {"asked": 0, "no": 0, "v": ""}); had = s.setdefault("err", {}); new = []
+    now = now or time.time(); new = []
+    with _lock: s = S.setdefault(who, {"asked": 0, "no": 0, "v": ""}); had = s.setdefault("err", {})
     for raw in (obj.get("errors") if isinstance(obj.get("errors"), list) else [])[:40]:
         m = mask(raw) if isinstance(raw, str) else ""
         if not m or now - had.get(m, 0) < 3600 or sum(now - t < 3600 for t in had.values()) >= 12: continue
@@ -61,4 +70,4 @@ def errors(who, obj, mask, now=None):
     return new
 
 
-def counts(): return "farida kid: " + (", ".join(f"phone {i + 1}: asked {s['asked']}, refused {s['no']}, build {s['v'] or '?'}, {int(time.time() - s.get('t', 0))} s ago" for i, s in enumerate(S.values())) or "no phone yet")
+def counts(): return "farida kid: " + (", ".join(f"phone {i + 1}: asked {s['asked']}, refused {s['no']}, build {s['v'] or '?'}, {int(time.time() - s.get('t', 0))} s ago" for i, s in enumerate(list(S.values()))) or "no phone yet")

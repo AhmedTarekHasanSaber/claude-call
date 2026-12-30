@@ -8,18 +8,18 @@ def ks = System.getenv('CC_KEYSTORE')
 // farida-car (he said Dec 26: «application واحد اسمه فريدة كار … ابني عليه بقية فريدة كلّها»): -Pcar builds the very same Farida as
 // com.claudecall.faridacar, named «فريدة كار», over the app already on his car's box; it updates from dist/farida-car*.
 def car = project.hasProperty('car')
-// a young one's own phone (he asked Dec 30: the tablet's Farida on it, lying on its side): -Playan = com.claudecall.layan, over the app already there; its own manifest (no camera,
+// a young one's own phone (he asked Dec 30: the tablet's Farida on it, lying on its side): -Pkid = com.claudecall.layan, over the app already there; its own manifest (no camera,
 // no home screen), and her link / place / updates / Tailscale from layan-phone/kid (one copy, that thread's)
-def layan = project.hasProperty('layan')
+def kid = project.hasProperty('kid')
 
 android {
     namespace 'com.claudecall.farida'
     compileSdk 34
     defaultConfig {
-        applicationId layan ? 'com.claudecall.layan' : car ? 'com.claudecall.faridacar' : 'com.claudecall.farida'
+        applicationId kid ? 'com.claudecall.layan' : car ? 'com.claudecall.faridacar' : 'com.claudecall.farida'
         manifestPlaceholders = [appLabel: 'فريدة']   // (one name on every app, the car's too: he said Dec 29 «والاسم فريدة»)
-        minSdk layan ? 26 : 24
-        targetSdk layan ? 34 : 28   // never higher while her tablet is Android 10 (build 80): Android 10 lets an app switch the Wi-Fi on only when it is made for 9 or older, its owner app too (tried: «setWifiEnabled not allowed» at 34)
+        minSdk kid ? 26 : 24
+        targetSdk kid ? 34 : 28   // never higher while her tablet is Android 10 (build 80): Android 10 lets an app switch the Wi-Fi on only when it is made for 9 or older, its owner app too (tried: «setWifiEnabled not allowed» at 34)
         versionCode vc
         versionName "${vc}"   // rule 11 (Dec 30): one number for all the apps, tools/next_version.py
         // 64-bit ARM only (build 9): the MatePad runs her 64-bit (her Tailscale, libgojni.so, exists only for arm64-v8a
@@ -27,8 +27,8 @@ android {
         ndk { abiFilters 'arm64-v8a' }
     }
     sourceSets.main {
-        java.srcDirs += layan ? ['src/kid/java', '../../layan-phone/kid'] : ['src/nokid/java']
-        if (layan) manifest.srcFile 'src/kid/AndroidManifest.xml'
+        java.srcDirs += kid ? ['src/kid/java', '../../layan-phone/kid'] : ['src/nokid/java']
+        if (kid) manifest.srcFile 'src/kid/AndroidManifest.xml'
     }
     signingConfigs {
         release {
@@ -46,7 +46,7 @@ android {
             signingConfig ks ? signingConfigs.release : signingConfigs.debug
         }
     }
-    if (layan) {   // no camera on her phone: the models that see, their engine and the cameras' player stay out (77 MB → 22)
+    if (kid) {   // no camera on her phone: the models that see, their engine and the cameras' player stay out (77 MB → 22)
         androidResources { ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!*.onnx:!ort-plain:!ort-wasm-simd-threaded.wasm:!ort-wasm-simd-threaded.mjs:!ort.wasm.min.js' }
         packagingOptions { jniLibs { excludes += ['**/libvlc.so', '**/libonnxruntime.so', '**/libonnxruntime4j_jni.so'] } }
     }

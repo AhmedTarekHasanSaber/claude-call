@@ -18,7 +18,7 @@ final class Car {
             "looks.js", "sure.js", "word.js", "scribe.js", "ears.js", "turn.js", "beat.js", "senses.js", "app.js", "faces-core.js", "spot-core.js", "spot.js", "namem-core.js", "namem.js",
             "ear.js", "mind.js", "kept/book.js", "kept.js", "talk.js", "vendor/qrcode.js", "tslogin.js", "ready.js"));
 
-    /** a young one's own phone (-Playan, Dec 30): the tablet's Farida as a guest on a phone that isn't hers: never its home screen, its light, its Wi-Fi, its other apps, and no camera.
+    /** a young one's own phone (-Pkid, Dec 30): the tablet's Farida as a guest on a phone that isn't hers: never its home screen, its light, its Wi-Fi, its other apps, and no camera.
      *  What the page does without there is KID_OUT; all else is the tablet's, a new game or outfit too */
     static boolean kid(Context c) { return c.getPackageName().endsWith(".layan"); }
     static final Set<String> KID_OUT = new HashSet<>(Arrays.asList(

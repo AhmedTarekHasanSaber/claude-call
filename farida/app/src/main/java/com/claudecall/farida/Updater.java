@@ -75,6 +75,7 @@ final class Updater {
     /** Dec 22, he said «لما اضغط click علي ال version يروح يدور عال update»: his tap on her build number = install the
      *  NAS's newer build now. "mine" = she has it already, "busy" = one is being taken, "go" = started. */
     static String now(Context c, int v) {
+        if (Car.kid(c)) return "";   // (her own updater: layan-phone/kid)
         if (Car.build(c)) {   // Dec 29 (his rule 8, every app): the car's own newest build, from the house at home; the page asks with 0 and then hears how it went with -1
             if (v < 0) return "v" + lookV + (busy ? " busy" : "");
             if (busy) { hisTap = true; return "busy"; }
@@ -89,6 +90,7 @@ final class Updater {
 
     static void offer(Context c, int v) { offer(c, v, false); }
     static void offer(Context c, int v, final boolean dark) {
+        if (Car.kid(c)) return;
         if (Car.build(c)) { lastGit = 0; check(c); return; }   // farida-car: the NAS's build is the tablet's; the car's comes from dist/farida-car*
         if (v <= mine(c) || busy || handedLately(c, v) || refusedLately(c, v) || System.currentTimeMillis() - lastTry < 20 * 60 * 1000) return;
         if (!dark && (MainActivity.screenOff || !MainActivity.interactive(c))) { state = "waits: the screen is off"; return; }   // 22.5: installing restarts her: later
@@ -109,6 +111,7 @@ final class Updater {
      *  dark: no light, no sound, and she stays asleep until he turns the screen on (22.5 holds). Only as the device
      *  owner: otherwise Android would light the screen with its question. */
     static void night(Context c) {
+        if (Car.kid(c)) return;
         final Context app = c.getApplicationContext();
         if (busy || Car.build(app)) return;
         boolean dark = !MainActivity.interactive(app);
@@ -129,6 +132,7 @@ final class Updater {
     /** Hourly (and once at start): the NAS first (the page offers its build through update(v)); when the NAS doesn't
      *  answer, GitHub raw dist/. */
     static void check(Context c) {
+        if (Car.kid(c)) return;
         final Context app = c.getApplicationContext();
         cleanup(app);
         if (busy || System.currentTimeMillis() - lastGit < 50 * 60 * 1000) return;

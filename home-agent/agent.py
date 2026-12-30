@@ -1105,8 +1105,10 @@ def serve_clips(outside=False):
         def _farida(self, p, name=""):
             ip = self.client_address[0]
             qs = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
-            k = _farida_kidphone(p, ip, self.headers.get("X-Farida-Key", ""), qs)   # Dec 30: the tablet's Farida on a young one's own phone (farida_kidphone.py)
+            try: k = _farida_kidphone(p, ip, self.headers.get("X-Farida-Key", ""), qs)
+            except Exception as e: k = 500, {"error": str(e)[:200]}   # Dec 30: the tablet's Farida on a young one's own phone (farida_kidphone.py)
             if k: return self._send(*k)
+            if self.headers.get("X-Farida-App") == "kid": return self._send(403, {"error": "not paired"})   # (one the house doesn't know: never taken for a tablet or a car)
             if p == "/farida/home.json":
                 try:
                     who = _farida_role(self.headers.get("X-Farida-Key", ""), ip)
@@ -1327,6 +1329,7 @@ def serve_clips(outside=False):
                 except (ValueError, RecursionError): return self._send(400, {"error": "not json"})
                 try: return self._send(*(_farida_kidphone(p, ip, self.headers.get("X-Farida-Key", ""), {}, obj) or (403, {"error": "not paired"})))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
+            if self.headers.get("X-Farida-App") == "kid": return self._send(403, {"error": "not paired"})
             no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
             if no: return self._send(*no)
             try: obj = json.loads(raw or b"{}")
@@ -11075,10 +11078,6 @@ DIST_DIR = "/data/dist"
 DIST_APPS = {"version.json": "claude-call.apk", "board-version.json": "board.apk", "layan-version.json": "layan.apk",
              "koky-version.json": "koky.apk", "farida-car-version.json": "farida-car.apk"}   # (the tablet has /farida/app.apk, the TV its own push)
 
-def dist_release(app=0):
-    """the release (rule 11, Dec 30): the highest number of all the apps the house holds, the tablet's (`app`) too"""
-    return max([int(app or 0)] + [int(_dist_held(vj).get("versionCode") or 0) for vj in DIST_APPS])
-
 def _dist_held(vj):
     try: return json.load(open(os.path.join(DIST_DIR, vj)))
     except (OSError, ValueError): return {}
@@ -11197,7 +11196,7 @@ def _farida_home(ip, v=0, ts="", fc="", tk="", upd=False):
     try: app = int(json.load(open(FARIDA_APK_INFO)).get("versionCode") or 0) if os.path.exists(FARIDA_APK) else 0
     except (OSError, ValueError): app = 0
     with _wx_lock: wx, at = _wx["data"], _wx["at"]
-    return {"t": time.time(), "weather": wx, "wx_at": at, "app": app, "rel": dist_release(app), "net": _farida_net(ip),
+    return {"t": time.time(), "weather": wx, "wx_at": at, "app": app, "net": _farida_net(ip),
             "cams": [{"n": c["name"], "l": c["label"]} for c in _portal_cams()]}
 
 def _farida_role(key, ip):
@@ -11224,7 +11223,7 @@ def _farida_home_car(ip, who, qs):
         with open(FARIDA_APK_INFO) as fh: app = int(json.load(fh).get("versionCode") or 0) if os.path.exists(FARIDA_APK) else 0
     except (OSError, ValueError): app = 0
     with _wx_lock: wx, at = _wx["data"], _wx["at"]
-    return {"t": time.time(), "weather": wx, "wx_at": at, "app": app, "rel": dist_release(app), "net": None, "cams": [], **({"role": "car"} if who == "car" else {})}
+    return {"t": time.time(), "weather": wx, "wx_at": at, "app": app, "net": None, "cams": [], **({"role": "car"} if who == "car" else {})}
 
 def _farida_paired(key, ip, first=True):
     """Trust on first use: the first tablet that asks with its own random key is the one (its hash kept here); any other
@@ -11321,6 +11320,11 @@ def _pal(p, ip, key, obj=None):
     r = farida_pal.talk(obj, pid, farida_talk_in) if p == "/pal/talk" else farida_pal.note(obj, pid, farida_mind_in, (view["people"].get(pid) or {}).get("facts") or [], _mind_same)
     diag(farida_pal.counts()); return r
 
+def _kid_called(more, same):
+    """what the one whose phone it is may be called on the stars board: her name in «أماكني», in her memory, and what he calls her for love"""
+    names, view = _mind_people_names(), _farida_mind_view(); pid = farida_pal.pid_of(more.get("name"), names, same, view["kids"])
+    return [n for n in (more.get("name"), (names.get(pid) or {}).get("name"), (view.get("nicks") or {}).get(pid)) if n]
+
 def _farida_kidphone(p, ip, key, qs, obj=None):
     """the tablet's page on a young one's own phone (Dec 30, farida_kidphone.py): None = not such a phone, else the whole answer. Everything not in its lists is refused here, before any other gate"""
     who = farida_places.more_who(key)
@@ -11328,24 +11332,28 @@ def _farida_kidphone(p, ip, key, qs, obj=None):
     post = obj is not None; ok = farida_kidphone.allowed(p, post); farida_kidphone.seen(who, _via_of(ip), no=not ok, v=qs.get("v", ""))
     if not ok: return 403, {"error": "not for this phone", "role": "kid"}
     more, names, same = dict(farida_places._more.get(who) or {}), _mind_people_names(), farida_board._same
-    if p == "/farida/home.json": rel = dist_release(0); return 200, {"t": time.time(), "weather": None, "app": 0, "rel": rel, "net": None, "cams": [], "role": "kid"}
+    if p == "/farida/home.json": return 200, {"t": time.time(), "weather": None, "app": 0, "net": None, "cams": [], "role": "kid"}
     if p == "/farida/moves.json": return 200, {"moves": _farida_moves()}
     if p == "/farida/name/model.json": return farida_name.model_out()
     if p == "/farida/again": return 200, _farida_again(qs.get("id"))
     if p == "/farida/genie.json": return 200, farida_genie.view()
     if p == "/farida/genie/pic": b = farida_genie.pic(qs.get("id", ""), qs.get("w", ""), qs.get("n", "")); return (200, b, "image/jpeg") if b else (404, {"error": "no picture"})
     if p == "/farida/genie": return farida_genie_in(obj)
-    if p == "/farida/board.json": return 200, farida_kidphone.board(farida_board.get(), more, same, qs.get("sig", ""))
+    if p == "/farida/board.json": return 200, farida_kidphone.board(farida_board.get(), _kid_called(more, same), same, qs.get("sig", ""))
+    if p.startswith("/farida/board/"):   # the sentence of a star of hers, in her voice
+        mine = farida_kidphone.board(farida_board.get(), _kid_called(more, same), same).get("mine"); b = farida_say.sound(p[14:-4]) if mine else None
+        return (200, b, "audio/ogg") if b else (404, {"error": "not ready"})
     if not isinstance(obj, dict) and post: return 400, {"error": "not json"}
     if p == "/farida/star":   # the reading game's star: hers, whatever the page says
-        try: how, _ = farida_board.earn(obj.get("game"), [n for n in (more.get("name"),) if n])
+        try: how, _ = farida_board.earn(obj.get("game"), _kid_called(more, same))
         except ValueError as e: return 400, {"error": str(e)}
         if how == "added": farida_say.kick()
         diag(f"farida board: a star won in her game on a phone: {how}; {farida_board.counts()}"); return 200, {"earn": how}
+    if p == "/farida/hear" and farida_kidphone.noisy(who): return 200, {"v": 2, "text": "", "name": False, "stale": True}   # (a noisy place is never in the way of the tablet's own)
     if p == "/farida/hear": return farida_hear_in({**{k: v for k, v in obj.items() if k not in ("keep", "who", "_lan")}, "_car": True})   # (what is heard around her isn't kept, and is in none of the tablet's numbers)
     if p == "/farida/diag":
         for m in farida_kidphone.errors(who, obj, _fdiag_mask): diag("farida kid: " + m)
-        return 200, {"ok": True, "role": "kid", "ctl": {"seq": 0, "cmd": ""}}
+        return 200, {"ok": True, "role": "kid", "ctl": {"seq": 0, "cmd": ""}, "lan": _clips_url() or ""}   # (where the house is on its own Wi-Fi: at home never through Tailscale)
     view = _farida_mind_view(); pid = farida_pal.pid_of(more.get("name"), names, same, view["kids"])
     if p == "/farida/conf.json": return 200, farida_kidphone.conf(_farida_conf_out(), more, pid)
     if p == "/farida/mind.json": return 200, farida_kidphone.mind(view, pid)

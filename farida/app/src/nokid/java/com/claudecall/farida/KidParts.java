@@ -4,7 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.webkit.WebView;
 
-/** The tablet's and the car's builds: nothing of a young one's own phone in them (the real one: src/kid, -Playan). */
+/** The tablet's and the car's builds: nothing of a young one's own phone in them (the real one: src/kid, -Pkid). */
 final class KidParts {
     static void onCreate(Activity a, WebView w) { }
     static void onStart(Activity a) { }
