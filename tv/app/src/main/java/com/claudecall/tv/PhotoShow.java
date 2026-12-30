@@ -62,7 +62,7 @@ public class PhotoShow extends FrameLayout {
     boolean showingA;
     final LinearLayout clockBox, wBox;
     final TextView clockT, dateT, capT, tempT, msgT;
-    TextView verT;   // rule 11 (Dec 30): only «الإصدار N», small under the date (his word: nothing else beside it on the TV)
+    TextView verT;   // rule 11 (Dec 30): only «الإصدار N», small, at the top right (his words: nothing beside it; top right, Dec 30)
     final WeatherIcon wIcon;
 
     final List<String> queue = new ArrayList<>();   // shuffled ids, played in order
@@ -121,8 +121,10 @@ public class PhotoShow extends FrameLayout {
         verT = new TextView(ctx);
         verT.setTextColor(0x99FFFFFF); verT.setTextSize(12); verT.setShadowLayer(6, 0, 1, 0xCC000000); verT.setGravity(Gravity.END);
         verT.setText("الإصدار " + appVer);
-        LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-2, -2); vlp.gravity = Gravity.END;
-        clockBox.addView(verT, vlp);
+        // he said Dec 30 «خلي رقم الإصدار في فريدة TV يبقى فوق على اليمين»: the top-right corner (absolute, an RTL locale can't flip it)
+        FrameLayout.LayoutParams vlp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT);
+        vlp.setMargins(0, 30, 54, 0);
+        addView(verT, vlp);
         // clock pinned to the bottom-RIGHT (absolute, so an RTL TV locale can't flip it onto the caption)
         FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.RIGHT);
         cl.setMargins(0, 0, 54, 46);

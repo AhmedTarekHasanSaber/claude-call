@@ -67,5 +67,8 @@ class Arrive(unittest.TestCase):
         # rule 11 (Dec 30): «الإصدار N» + «✓ آخر نسخة» / «فيه أحدث: M», the last from the house (tvlast)
         show = open(os.path.join(os.path.dirname(SRC), "PhotoShow.java"), encoding="utf-8").read()
         self.assertIn('"الإصدار " + appVer', show)
+        self.assertIn("addView(verT, vlp)", show)   # Dec 30: top right, not in the clock's box
+        self.assertNotIn("clockBox.addView(verT", show)
+        self.assertIn("Gravity.TOP | Gravity.RIGHT", show)
         for k in ("آخر نسخة", "فيه أحدث", "\u00b7 "):   # Dec 30: the TV shows only «الإصدار N»
             self.assertNotIn(k, show)
