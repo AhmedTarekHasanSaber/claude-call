@@ -9814,9 +9814,7 @@ def _photos_tv_read(ip, path):
 
 def _photos_list_json():
     with _photos_lock:
-        # rule 11 (Dec 30): the TV shows its version and whether it's the last; the house knows the last (GitHub's)
-        last = (TV_APP_TRY.get("seen") or (0, 0))[1]
-        return {"v": _photos["v"], "interval": 30, "clock": True, "weather": _weather_info(), "tvlast": last if last > 1 else 0,
+        return {"v": _photos["v"], "interval": 30, "clock": True, "weather": _weather_info(),
                 "photos": [{"id": x["id"], "f": x["f"]} for x in _photos["items"]]}
 
 def _photos_img(pid):

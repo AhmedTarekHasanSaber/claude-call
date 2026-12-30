@@ -66,7 +66,6 @@ class Arrive(unittest.TestCase):
     def test_the_tv_shows_its_version(self):
         # rule 11 (Dec 30): «الإصدار N» + «✓ آخر نسخة» / «فيه أحدث: M», the last from the house (tvlast)
         show = open(os.path.join(os.path.dirname(SRC), "PhotoShow.java"), encoding="utf-8").read()
-        for k in ('"الإصدار "', '"tvlast"', "آخر نسخة", "فيه أحدث"):
-            self.assertIn(k, show)
-        ag = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
-        self.assertIn('"tvlast":', ag)
+        self.assertIn('"الإصدار " + appVer', show)
+        for k in ("آخر نسخة", "فيه أحدث", "\u00b7 "):   # Dec 30: the TV shows only «الإصدار N»
+            self.assertNotIn(k, show)

@@ -62,7 +62,7 @@ public class PhotoShow extends FrameLayout {
     boolean showingA;
     final LinearLayout clockBox, wBox;
     final TextView clockT, dateT, capT, tempT, msgT;
-    TextView verT;   // rule 11 (Dec 30): «الإصدار N» and whether it is the last, small under the date
+    TextView verT;   // rule 11 (Dec 30): only «الإصدار N», small under the date (his word: nothing else beside it on the TV)
     final WeatherIcon wIcon;
 
     final List<String> queue = new ArrayList<>();   // shuffled ids, played in order
@@ -262,8 +262,6 @@ public class PhotoShow extends FrameLayout {
         try {
             JSONObject o = new JSONObject(js);
             ver = o.optString("v", "");
-            int last = o.optInt("tvlast", 0);
-            verT.setText("الإصدار " + appVer + (last <= 0 ? "" : last > appVer ? " · فيه أحدث: " + last : " · ✓ آخر نسخة"));
             intervalMs = Math.max(5, o.optInt("interval", 60)) * 1000;
             clock = o.optBoolean("clock", true);
             clockBox.setVisibility(clock ? View.VISIBLE : View.GONE);
