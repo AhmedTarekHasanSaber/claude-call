@@ -24,6 +24,9 @@ final class Updater {
     static final String RAW = "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/";
     private static volatile boolean busy;
 
+    /** the other apps' version files (rule 11's release number): what the house's LAN door gives, and what GitHub has */
+    static final String[] HOUSE = { "version.json", "board-version.json", "layan-version.json", "farida-car-version.json" };
+    static final String[] ALL = { "version.json", "board-version.json", "layan-version.json", "farida-car-version.json", "farida-version.json", "tv-version.json" };
     static volatile boolean shown;
     static volatile boolean talking;   // build 5: Farida is talking with her (the page's Pal.on): never an install under it   // the board is on her screen (MainActivity onStart / onStop)
     /** the last look's answer, for a tap on the build number (Dec 29): "same" | "new <v>" | "fail" | "busy" */
@@ -56,7 +59,11 @@ final class Updater {
                 if (!src.isEmpty()) { try { j = new JSONObject(new String(get(src + "koky-version.json?t=" + now / 60000, 64 * 1024), "UTF-8")); } catch (Throwable e) { src = ""; } }
                 if (j == null) { src = RAW; j = new JSONObject(new String(get(RAW + "koky-version.json?t=" + now / 60000, 64 * 1024), "UTF-8")); }
                 int v = j.optInt("versionCode", 0), mine = (int) (Build.VERSION.SDK_INT >= 28 ? c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode() : c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode);
-                Nas.prefs(c).edit().putInt("remoteV", v).apply();   // (rule 11: the newest of its own dist file, for «✓ آخر نسخة» / «فيه أحدث»)
+                int rel = v;   // rule 11 (Dec 30): «✓ آخر نسخة» only at the RELEASE number = the highest versionCode of every app's dist file (the house serves its five, GitHub all)
+                for (String f : src.equals(RAW) ? ALL : HOUSE) {
+                    try { rel = Math.max(rel, new JSONObject(new String(get(src + f + "?t=" + now / 60000, 64 * 1024), "UTF-8")).optInt("versionCode", 0)); } catch (Throwable e) { /* one missing file never hides the rest */ }
+                }
+                Nas.prefs(c).edit().putInt("remoteV", rel).apply();
                 if (shown && !evenShown) return;   // on the screen: asked again when she leaves it (upAt not written)
                 if (v <= mine) { Nas.prefs(c).edit().putLong("upAt", now).apply(); res = "same"; return; }
                 if (talking) { res = "busy"; return; }   // a newer one, but Farida is talking with her: never under the talk (asked again after it; upAt not written)

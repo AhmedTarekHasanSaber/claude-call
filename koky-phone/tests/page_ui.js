@@ -95,7 +95,7 @@ const path = require('path'), fs = require('fs');
   await p.evaluate(() => { __S.latest = 161; verDraw(); });
   if (!/الإصدار ١٦١ · ✓ آخر نسخة/.test(await p.textContent('#ver'))) errs.push('rule 11: the number and «the latest» ' + await p.textContent('#ver'));
   await p.evaluate(() => { __S.latest = 170; verDraw(); });
-  if (!/فيه أحدث: ١٧٠/.test(await p.textContent('#ver'))) errs.push('rule 11: «a newer one: M»');
+  if (!/فيه أحدث: ١٧٠/.test(await p.textContent('#ver')) || !(await p.evaluate(() => document.getElementById('ver').classList.contains('old')))) errs.push('rule 11: «a newer one: M», in amber');
   // reopened: straight home, never a board op
   await p.reload(); await p.waitForTimeout(500);
   if (!(await vis('#face')) || await vis('#pair')) errs.push('reopened: her face');
