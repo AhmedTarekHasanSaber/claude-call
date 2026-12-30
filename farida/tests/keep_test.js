@@ -86,7 +86,10 @@ ok(/stuck\(word\(\)\)/.test(fn(tsj, "static String state")) && /NeedsLogin/.test
 ok(/instanceof java\.net\.ConnectException[^\n]*lastTry = System\.currentTimeMillis\(\) - 17 \* 60 \* 1000/.test(fn(up, "static void offer(Context c, int v, final boolean dark)")), "the NAS wasn't there for a moment: tried again in three minutes, not twenty");
 const night = fn(up, "static void night");
 ok(/dark && \(!Owner\.is\(app\) \|\| !Keep\.plugged\(app\)\)/.test(night) && /offer\(app, v, dark\)/.test(night), "in the dark a new build goes in only as the device owner, on the charger");
-ok(/!dark && \(MainActivity\.screenOff/.test(fn(up, "static void offer(Context c, int v, final boolean dark)")) && /!dark && \(MainActivity\.screenOff/.test(fn(up, "static void fetchAndInstall")), "her page's own way still waits for the screen");
+ok(/!dark && \(MainActivity\.screenOff/.test(fn(up, "static void offer(Context c, int v, final boolean dark)")) && /!dark && !Kid\.build\(c\) && \(MainActivity\.screenOff/.test(fn(up, "static void fetchAndInstall")), "her page's own way still waits for the screen");
+{ const f = fn(up, "static void fetchAndInstall"), u = fn(up, "static boolean unseen");   // Dec 30: Layan's phone stayed on 167 (an hour between two looks, and a dark screen put it off again)
+  ok(/Kid\.build\(c\) && \(!MainActivity\.inFront \|\| !MainActivity\.interactive\(c\)\)/.test(u) && (f.match(/!unseen\(c\)/g) || []).length === 2 && /!unseen\(c\) && \(Kid\.build\(c\) \|\| MainActivity\.talkedWithin/.test(f), "a girl's phone takes a build the moment she isn't looking, never in her game");
+  ok(/Kid\.build\(c\) \? 10 : 60/.test(up) && /postDelayed\(this, Updater\.every\(MainActivity\.this\)\)/.test(main) && /every\(app\) \* 5 \/ 6/.test(up), "she looks every ten minutes, the tablet every hour"); }
 ok(/refusedLately\(c, v\)/.test(fn(up, "static void offer(Context c, int v, final boolean dark)")) && /bad_n/.test(fn(up, "static void installerSaid")), "a build the installer refuses isn't downloaded again every ten minutes all night");
 
 // ---- her album (build 86): one of the family's photos is never lost

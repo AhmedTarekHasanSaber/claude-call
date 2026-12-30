@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
     long askedAt; boolean asking;   // Android was asked lately: answer the page from what it allowed instead of asking every 30 s
     final Handler ui = new Handler(Looper.getMainLooper());
     // her own updates: once at start, then hourly (the NAS first; GitHub raw dist/ when the NAS doesn't answer)
-    final Runnable upd = new Runnable() { @Override public void run() { Updater.check(MainActivity.this); Apps.look(MainActivity.this, null); ui.postDelayed(this, 60 * 60 * 1000); } };
+    final Runnable upd = new Runnable() { @Override public void run() { Updater.check(MainActivity.this); Apps.look(MainActivity.this, null); ui.postDelayed(this, Updater.every(MainActivity.this)); } };
     // her Tailscale (Dec 19, out of the house): its state goes to the page (the login QR) every 5 s until it runs, then
     // every minute (a login that expired shows up in her heartbeat to the NAS)
     final Runnable tsPoll = new Runnable() { @Override public void run() {

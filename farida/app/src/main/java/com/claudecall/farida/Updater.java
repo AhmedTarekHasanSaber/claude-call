@@ -134,7 +134,7 @@ final class Updater {
     static void check(Context c) {
         final Context app = c.getApplicationContext();
         cleanup(app);
-        if (busy || System.currentTimeMillis() - lastGit < 50 * 60 * 1000) return;
+        if (busy || System.currentTimeMillis() - lastGit < every(app) * 5 / 6) return;
         lastGit = System.currentTimeMillis();
         new Thread(() -> {
             try {
@@ -182,6 +182,12 @@ final class Updater {
         fetchAndInstall(c, v, base + "/farida/app.apk", "", dark);
     }
 
+    /** Dec 30 (Layan's phone stayed on 167 with 168 at the house): a girl's phone, and she isn't looking at Farida (another app, or
+     *  the screen is off): nothing is cut, so a build goes on now. Her phone's screen is off most of the day: the tablet's «later, when it is on» never met it */
+    static boolean unseen(Context c) { return Kid.build(c) && (!MainActivity.inFront || !MainActivity.interactive(c)); }
+    /** how long between two looks: a girl's phone is on for a few minutes at a time, and asks only the house on her own Wi-Fi */
+    static long every(Context c) { return (Kid.build(c) ? 10 : 60) * 60_000L; }
+
     static File file(Context c, int v) { return new File(c.getFilesDir(), "update-" + v + ".apk"); }
 
     /** older downloads (her own build or older) go: 65 MB each */
@@ -206,11 +212,11 @@ final class Updater {
         meeting();
         // Dec 23 night: installing restarts her, and nothing kept it out of a talk: it waits until nobody has talked with her for a
         // minute and a half (20 min at most; his own tap on her build number doesn't wait), and never lights a dark screen
-        for (int i = 0; !hisTap && Away.on() && MainActivity.interactive(c) && i < 1200; i++) { state = "waits: an app is open"; Thread.sleep(15_000); }   // (the children's film: five hours at most)
+        for (int i = 0; !hisTap && !unseen(c) && Away.on() && MainActivity.interactive(c) && i < 1200; i++) { state = "waits: an app is open"; Thread.sleep(15_000); }   // (the children's film: five hours at most)
         long t0 = System.currentTimeMillis();
-        while (!hisTap && MainActivity.talkedWithin(90 * 1000) && System.currentTimeMillis() - t0 < 20 * 60 * 1000) { state = "waits: she is talking"; Thread.sleep(3000); }
+        while (!hisTap && !unseen(c) && (Kid.build(c) || MainActivity.talkedWithin(90 * 1000)) && System.currentTimeMillis() - t0 < 20 * 60 * 1000) { state = MainActivity.talkedWithin(90 * 1000) ? "waits: she is talking" : "waits: she is in front"; Thread.sleep(3000); }   // (a girl may be in a game: until she leaves, 20 min at most)
         meeting();   // (one that began while it waited for the film or the talk)
-        if (!dark && (MainActivity.screenOff || !MainActivity.interactive(c))) { state = "waits: the screen is off"; lastTry = 0; return; }   // the file stays: at the next look it only has to be installed
+        if (!dark && !Kid.build(c) && (MainActivity.screenOff || !MainActivity.interactive(c))) { state = "waits: the screen is off"; lastTry = 0; return; }   // the file stays: at the next look it only has to be installed
         state = "install " + v;
         installFile(c, v, f);
         prefs(c).edit().putInt("upd_v", v).putLong("upd_t", System.currentTimeMillis()).apply();
