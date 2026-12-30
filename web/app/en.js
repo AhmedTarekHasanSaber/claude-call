@@ -1908,6 +1908,7 @@ I18N.add({
 "في «الحاجات الممنوعة» دوس على القفل يتفتح والبند يرجع": "In “Blocked items”, tap the lock to unlock it and the item comes back",
 "في «على الشبكة» رقم النهارده كبير وملوّن": "In “On the network”, today's number is big and colored",
 "في البيت": "At home",
+"في البيت بيكلّم البيت على الواي فاي بس · تعديلات أكتر من غير تحديث": "At home it talks to the house on the Wi-Fi only · more changes with no update",
 "في الدور": "In queue",
 "في المكالمة": "During a call",
 "في المكالمة دوس «الكاميرا» يشوف اللي قدامك": "During a call, tap “Camera” so it sees what's in front of you",
