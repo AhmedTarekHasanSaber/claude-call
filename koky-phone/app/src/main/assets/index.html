@@ -48,7 +48,6 @@
   .pair input{text-align:center;letter-spacing:10px;font-size:28px;direction:ltr}
   .pair .btn{width:100%;margin-top:12px;background:var(--star)}
   .ver{color:#5c5d62;font-size:12px;text-align:center;margin-top:24px}
-  .ver.old{color:#ffb347}
   .in{animation:in .42s cubic-bezier(.22,1,.36,1)}@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   main{position:relative;z-index:1}
   /* her face up (his rule 9): the tablet's buttons own the top left, her rings the bottom left; the app's cards start below the buttons, the build number sits bottom right, the toast above her button */
@@ -193,9 +192,8 @@
   window.onBack = () => false;
   // his rule 11 (Dec 30): «الإصدار N» + «✓ آخر نسخة» / «فيه أحدث: M» against its own dist file (the house at home, GitHub away)
   window.verDraw = () => { try {
-    const n = +(N && N.version ? N.version() : 0), m = +(N && N.latest ? N.latest() : 0);
-    $("ver").textContent = "الإصدار " + AR(n) + (m ? (m !== n ? " · فيه أحدث: " + AR(m) : " · ✓ آخر نسخة") : "");
-    $("ver").classList.toggle("old", !!m && m !== n);   // (amber: not on the release; m = the release number, the highest of all the apps)
+    const n = +(N && N.version ? N.version() : 0);
+    $("ver").textContent = "الإصدار " + AR(n);   // (his word, Dec 30: the number alone on the screen; the tap still looks and installs)
   } catch (e) { /* fine */ } };
   verDraw();
   // a tap on the build number (as every Farida app): is it the latest? a newer one is fetched and installed

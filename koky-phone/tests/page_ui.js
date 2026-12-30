@@ -91,11 +91,9 @@ const path = require('path'), fs = require('fs');
   if (await p.evaluate(() => __S.ups) !== 1 || !/آخر نسخة/.test(await p.textContent('#toast'))) errs.push('ver: a tap looks, «the latest» said');
   await p.evaluate(() => { __S.upRes = 'new 2'; }); await p.click('#ver'); await p.waitForTimeout(150);
   if (!/بنزّل نسخة/.test(await p.textContent('#toast'))) errs.push('ver: a newer one fetched, said');
-  // his rule 11: «الإصدار N» + «✓ آخر نسخة» / «فيه أحدث: M»
-  await p.evaluate(() => { __S.latest = 161; verDraw(); });
-  if (!/الإصدار ١٦١ · ✓ آخر نسخة/.test(await p.textContent('#ver'))) errs.push('rule 11: the number and «the latest» ' + await p.textContent('#ver'));
+  // his word of Dec 30: «الإصدار N» alone, nothing beside it
   await p.evaluate(() => { __S.latest = 170; verDraw(); });
-  if (!/فيه أحدث: ١٧٠/.test(await p.textContent('#ver')) || !(await p.evaluate(() => document.getElementById('ver').classList.contains('old')))) errs.push('rule 11: «a newer one: M», in amber');
+  if ((await p.textContent('#ver')).trim() !== 'الإصدار ١٦١') errs.push('the number alone: ' + await p.textContent('#ver'));
   // reopened: straight home, never a board op
   await p.reload(); await p.waitForTimeout(500);
   if (!(await vis('#face')) || await vis('#pair')) errs.push('reopened: her face');
