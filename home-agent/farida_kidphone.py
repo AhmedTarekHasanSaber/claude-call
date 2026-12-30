@@ -1,12 +1,12 @@
 """The tablet's «فريدة» on a young one's own phone (he asked Dec 30: «الشاشة تكون بالعرض زي النسخة اللي موجودة على التابلت، وعايزها فيها نفس الإمكانيات … من حيث التفاعل
 مع الأطفال والأكسسوارز والألعاب … متشال منها الطقس والأخبار والكاميرا … ومسموح لها زرار واحد بس اللي هو لوحة النجوم تتفرج عليه»). The same page as the tablet's asks the same
 paths; the key is the one he let in with the code of her row in «أماكني», so the house knows whose phone it is, whatever the phone says. What such a phone may ask is what is listed
-here and nothing else: no order to the house, no camera, no internet, no news, no weather, none of the others' memory, no stars but her own (to look at only).
+here and nothing else: no order to the house, no camera, no internet, no news, no weather, none of the others' memory, no stars but her own (to look at; the one she wins in the reading game is added by the house, five a day at most, as on the tablet).
 Pure: the agent hands in what it reads. Counts only in the logs."""
 import hashlib, json, time
 
 GET = {"/farida/home.json", "/farida/conf.json", "/farida/mind.json", "/farida/moves.json", "/farida/name/model.json", "/farida/again", "/farida/board.json", "/farida/genie.json", "/farida/genie/pic"}
-POST = {"/farida/hear", "/farida/talk", "/farida/mind", "/farida/diag", "/farida/genie"}
+POST = {"/farida/hear", "/farida/talk", "/farida/mind", "/farida/diag", "/farida/genie", "/farida/star"}
 CONF = ("key", "voice", "lang", "v", "models", "hear", "talk")
 S = {}   # {row: {"t", "via", "asked", "no", "v"}}
 
@@ -37,7 +37,7 @@ def mind(view, pid):
 def board(b, more, same, sig=""):
     """the stars board when it is hers, else an empty one"""
     name = more.get("name") or ""
-    v = dict(b, mine=True) if b.get("name") and name and same(b["name"], name) else {"mine": False, "items": []}
+    v = dict(b, mine=True) if b.get("name") and name and same(b["name"], name) else {"mine": False, "name": "", "ver": 0, "week": 0, "star": 0, "x": 0, "last": None, "items": []}
     s = hashlib.sha1(json.dumps(v, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
     return {"same": True, "sig": s} if sig == s else dict(v, sig=s)
 

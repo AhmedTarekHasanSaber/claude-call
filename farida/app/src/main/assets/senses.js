@@ -189,6 +189,6 @@
     Face.status(`Farida ${v}${own} · camera ${sense.cam} · mic ${sense.mic}${faces}\nmotion ${(sense.motion * 100).toFixed(1)}% · light ${sense.lum.toFixed(0)} · sound ${sense.level.toFixed(3)} (room ${sense.floor.toFixed(3)}) · ${Face.expression}`);
   }, 300);
 
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) { if (window.FaridaCar && FaridaCar.on) sense.cam = "car"; else startCamera(); if (window.Ears) earsMic(); else startMic(); }
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) { if ((window.FaridaCar && FaridaCar.on) || (window.FaridaKid && FaridaKid.on)) sense.cam = "car"; else startCamera(); if (window.Ears) earsMic(); else startMic(); }
   else { sense.cam = sense.mic = "not on this page"; }
 })();

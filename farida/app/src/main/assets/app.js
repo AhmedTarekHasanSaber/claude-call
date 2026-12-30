@@ -304,6 +304,7 @@
   let showing = Promise.resolve();
   function show(name, opts) {
     name = { date: "clock", time: "clock", camera: "cameras", cams: "cameras", home: "face" }[name] || name;
+    if (window.FaridaKid && FaridaKid.on && !FaridaKid.screen(name)) return Promise.resolve(false);
     const sp = plugSpec(name);   // build 9: a part's screen, with its own hold
     if (!["clock", "weather", "cameras", "face"].includes(name) && !sp) return Promise.resolve(false);
     const hold = (opts && opts.hold) || (sp ? sp.hold : name === "weather" ? 75000 : 120000);
@@ -500,6 +501,7 @@
   // (FaridaNative.updateNow: no 20-min wait, the screen is on since he tapped it). Words only, no sound.
   let updAt = 0;
   async function checkUpdate() {
+    if (window.FaridaKid && FaridaKid.on) return FaridaKid.update();
     if (Date.now() - updAt < 30000) return;
     updAt = Date.now();
     UI.upd = (UI.upd || 0) + 1;
@@ -530,7 +532,7 @@
     toast("أنا على أحدث نسخة (v" + VER + ")");
     updAt = 0;
   }
-  UI.checkUpdate = checkUpdate;
+  UI.checkUpdate = checkUpdate; UI.toast = toast;
   // her eyes close quickly (only the drawing: no sleep, no lamp, no chirp) and the app goes. If the native side can't
   // (an old build, an error), her eyes open again and he can try once more.
   let shutT = 0;

@@ -18,6 +18,10 @@ public class App extends Application {
         try { Hush.heal(this); } catch (Throwable ignored) { }
         if (!hers(this)) return;
         try { Diag.open(this); } catch (Throwable ignored) { }
+        if (Car.kid(this)) { Ts.kid = true;   // a young one's phone: no black box of a whole device, no watch that brings her back up; a crash is told at the next start
+            if (!MainActivity.crashHooked) { MainActivity.crashHooked = true; Thread.setDefaultUncaughtExceptionHandler(MainActivity.crashTo(this, Thread.getDefaultUncaughtExceptionHandler())); }
+            return;
+        }
         try { CarDebug.start(this); } catch (Throwable ignored) { }   // farida-car: in the car only (debugging kept on, her name «فريدة كار»)
         try { HisPlaces.start(this); } catch (Throwable ignored) { }   // build 147: his places, on the tablet and in the car
         try { BlackBox.open(this); } catch (Throwable ignored) { }

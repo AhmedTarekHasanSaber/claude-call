@@ -17,9 +17,11 @@ final class Ts {
     private static volatile String fwdFor = "", fwdBase = "";
     private static volatile long fwdAt;
 
+    static volatile boolean kid;   // a young one's phone: its node is its own (KidParts), nothing of this one ever starts there
     static File dir(Context c) { return new File(c.getFilesDir(), "tsnet"); }
 
     static void start(Context c) {
+        if (Car.kid(c)) return;   // (her own: KidParts)
         app = c.getApplicationContext();
         if (android.os.Build.VERSION.SDK_INT < 26) { last = "{\"state\":\"Broken\",\"err\":\"Android older than 8\"}"; return; }   // tsn.aar's minimum
         try { app.startService(new Intent(app, TsService.class)); } catch (Throwable ignored) { }
@@ -43,6 +45,7 @@ final class Ts {
 
     /** {"state": "Running" | "NeedsLogin" (+ "url": the login page) | "Starting" | "Stopped" | "Broken", ...} */
     static String state() {
+        if (kid) return last = KidParts.tsState();
         if (android.os.Build.VERSION.SDK_INT < 26) return last;
         String s;
         try { s = get("/state", 800); }
@@ -79,6 +82,7 @@ final class Ts {
     /** target = "http://100.x.y.z:port" (the NAS on his tailnet) → "http://127.0.0.1:<p>" through her node; "" when
      *  her Tailscale isn't running. Kept a minute (a restarted :ts has new ports: forgotten on a failure). */
     static String base(String target) {
+        if (kid) return KidParts.tsBase(app, target);
         if (target == null || !target.matches("http://100\\.[0-9.]+:[0-9]+")) return "";
         if (target.equals(fwdFor) && System.currentTimeMillis() - fwdAt < 60_000) return fwdBase;
         if (!running()) return "";
@@ -89,7 +93,7 @@ final class Ts {
         } catch (Throwable e) { return ""; }
     }
 
-    static void forgetForward() { fwdAt = 0; }
+    static void forgetForward() { if (!kid) fwdAt = 0; }
 
     /** build 12: her node keeps a dead way to the tailnet after the network changes (Dec 20: she left the house's Wi-Fi
      *  and never reached the NAS over Tailscale again, though it said Running). After 3 misses over Tailscale in a row
@@ -97,12 +101,14 @@ final class Ts {
     private static volatile int miss; private static volatile long missFrom, restartAt;
     private static volatile String netSeen = "";
     static void missed() {
+        if (kid) { KidParts.tsAnswer(false); return; }
         long now = System.currentTimeMillis();
         if (miss++ == 0) missFrom = now;
         if (miss >= 3 && now - missFrom > 120_000) restart("3 misses over Tailscale");
     }
-    static void reached() { miss = 0; }
+    static void reached() { if (kid) KidParts.tsAnswer(true); miss = 0; }
     static void netIs(String id) {
+        if (kid) return;
         if (id == null || id.equals(netSeen)) return;
         boolean first = netSeen.isEmpty(); netSeen = id;
         if (!first) restart("a new network");

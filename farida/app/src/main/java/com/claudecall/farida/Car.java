@@ -18,7 +18,14 @@ final class Car {
             "looks.js", "sure.js", "word.js", "scribe.js", "ears.js", "turn.js", "beat.js", "senses.js", "app.js", "faces-core.js", "spot-core.js", "spot.js", "namem-core.js", "namem.js",
             "ear.js", "mind.js", "kept/book.js", "kept.js", "talk.js", "vendor/qrcode.js", "tslogin.js", "ready.js"));
 
-    static String role(Context c) { return build(c) ? "car" : Nas.prefs(c).getString("role", ""); }
+    /** a young one's own phone (-Playan, Dec 30): the tablet's Farida as a guest on a phone that isn't hers: never its home screen, its light, its Wi-Fi, its other apps, and no camera.
+     *  What the page does without there is KID_OUT; all else is the tablet's, a new game or outfit too */
+    static boolean kid(Context c) { return c.getPackageName().endsWith(".layan"); }
+    static final Set<String> KID_OUT = new HashSet<>(Arrays.asList(
+            "car-tools.js", "mirror.js", "faces.js", "photo.js", "smile.js", "gaze.js", "rps.js", "seek.js", "seek-pics.js", "seek-view.js", "camkey.js", "moments.js", "morning.js", "arrive.js", "tickets.js", "news.js",
+            "seen.js", "album.js", "apps.js", "meet.js", "taught.js", "carry.js", "voices.js", "his.js", "listen.js", "selftest.js", "report.js", "kids.js", "whatsnew.js", "prayer.js", "how.js"));
+
+    static String role(Context c) { return kid(c) ? "kid" : build(c) ? "car" : Nas.prefs(c).getString("role", ""); }
     /** the car's own build (-Pcar, «فريدة كار»): a car from its first second, whatever anyone says */
     static boolean build(Context c) { return c.getPackageName().endsWith(".faridacar"); }
     static boolean on(Context c) { return "car".equals(role(c)); }
@@ -30,7 +37,7 @@ final class Car {
 
     /** the house's word (home.json, by her own key): "car" | "tablet"; anything else changes nothing. → true when it is another than before */
     static boolean set(Context c, String r) {
-        if (!("car".equals(r) || "tablet".equals(r)) || r.equals(role(c)) || build(c)) return false;
+        if (!("car".equals(r) || "tablet".equals(r)) || r.equals(role(c)) || build(c) || kid(c)) return false;
         Nas.prefs(c).edit().putString("role", r).commit(); Diag.add("role: " + r);
         if ("car".equals(r)) CarDebug.start(c);   // farida-car: debugging at start, as he chose in her settings
         return true;
@@ -47,8 +54,8 @@ final class Car {
     }
 
     /** a script of the page that the car does without? (what is under vendor/ and the workers' own files are never asked for by the page's parts that are out) */
-    static boolean out(Context c, String path) { return path.endsWith(".js") && !path.startsWith("vendor/") && !KEEP.contains(path) && on(c); }
+    static boolean out(Context c, String path) { return path.endsWith(".js") && !path.startsWith("vendor/") && (on(c) ? !KEEP.contains(path) : kid(c) && KID_OUT.contains(path)); }
 
     /** a box with no camera at all, or the car's: the camera is never asked for */
-    static boolean blind(Context c) { return on(c) || !c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY); }
+    static boolean blind(Context c) { return on(c) || kid(c) || !c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY); }
 }

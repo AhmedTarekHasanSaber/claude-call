@@ -145,6 +145,7 @@ final class Nas {
 
     /** Her own random key (made once): the NAS gives the cameras' links only to the tablet it paired with. */
     static String key(Context c) {
+        if (Car.kid(c)) return KidParts.key(c);   // the key he let in with the code of her row
         SharedPreferences p = prefs(c);
         String k = p.getString("key", "");
         if (k.length() < 32) {

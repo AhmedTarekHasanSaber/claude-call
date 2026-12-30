@@ -114,6 +114,7 @@ final class Quit {
     static void now(Activity a, long upSince, float lux) {
         if (!going.compareAndSet(false, true)) return;
         Context c = a.getApplicationContext();
+        if (Car.kid(c)) { going.set(false); a.finishAndRemoveTask(); return; }   // a phone's app: it closes, her icon opens it again
         SharedPreferences p = Nas.prefs(c);
         p.edit().putLong(AT, System.currentTimeMillis()).putInt(V, build(c)).putInt(BOOTN, bootN(c)).putLong(BOOT, bootAt())
                 .remove("ask_t").commit();   // no update question waiting for AutoTap either

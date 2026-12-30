@@ -22,6 +22,7 @@
 (function () {
   "use strict";
   var W = window;
+  var KID = !!(W.FaridaKid && W.FaridaKid.on);
   if (W.Office && W.Office.API) return;   // loaded twice: the first one stays
 
   var P = W.FaridaPlug && typeof W.FaridaPlug === "object" ? W.FaridaPlug : null;
@@ -145,6 +146,7 @@
 
   function away() {
     if (!LIVE) return false;
+    if (KID) return false;
     if (st.place === "away") return true;
     if (st.place !== "offline") return false;
     return st.foreign || st.prev === "away";   // no NAS: where she was last decides (mobile data is never home)
@@ -241,6 +243,7 @@
       var moved = !st.lanSureAt || st.jolt > st.lanSureAt || t - run.tsFrom >= CFG.tsConfirmMs;
       eff = moved || st.prev === "away" ? "away" : "home";
     } else eff = r.cls;
+    if (KID && eff === "away") eff = "home";   // a young one's own phone: with her everywhere, and nothing of the house on it to hide
     if (eff === "offline" && st.place === "offline") st.foreign = st.foreign || r.foreign;
     if (eff === st.place) { run.cand = ""; run.candN = 0; }
     else if (eff) {
@@ -440,6 +443,7 @@
   var HOME_NOTE = "، مع صاحب البيت وأهله وممكن العيال: خليكي فرفوشة وهزّري وخفّي دمك، بكلام يناسب الأطفال دايمًا (من غير ألفاظ ولا حاجة تخوّف)";
   var OUT_NOTE = "، ومش في الشغل: خليكي لطيفة وخفيفة وردودك قصيرة، ولو في ناس غريبة خليكي مؤدبة، وحاجات البيت ليه هو بس";
   function placeFact() {
+    if (KID) return "";
     if (st.place === "home") return "إنتي في البيت" + HOME_NOTE;
     var kd = kind(); if (kd === "home" && away()) return "إنتي في البيت" + HOME_NOTE;
     var mb = st.type === "cell" && (!W.FaridaHis || W.FaridaHis.alone()) ? "، وصرفنا " + usedText(now()) + " نت النهارده" : "";

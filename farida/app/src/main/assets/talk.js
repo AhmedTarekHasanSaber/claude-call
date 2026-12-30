@@ -267,7 +267,7 @@
   try { const c = JSON.parse(localStorage.getItem("houseCache") || "null"); if (c && Date.now() - (c.at || 0) < HC.keep) { if (c.hb) { S.hb = c.hb; S.hbAt = c.hbAt || 0; } if (c.devs) { S.devs = c.devs; S.devsAt = c.devsAt || 0; } } } catch (e) {}
   function cacheSave() { try { localStorage.setItem("houseCache", JSON.stringify({ at: Date.now(), hb: S.hb || null, hbAt: S.hbAt || 0, devs: S.devs || null, devsAt: S.devsAt || 0 })); } catch (e) {} }
   async function cacheTick() {
-    if (window.FaridaAsleep || document.hidden) return;
+    if (window.FaridaAsleep || document.hidden || (window.FaridaKid && FaridaKid.on)) return;   // (a young one's phone knows nothing of the house's state)
     const away = !!(window.Office && Office.conn && Office.conn() && Office.conn() !== "home"), w = away ? HC.away : HC.home, now = Date.now();
     let got = false;
     if (now - (S.hbAt || 0) >= w[0]) { try { const h = await nasGet("farida/hb", 8000); if (h) { S.hb = h; S.hbAt = Date.now(); got = true; } } catch (e) { HC.fails++; } }
@@ -287,23 +287,24 @@
     let next = 20000;   // 24.7: 20 s (his phone's commands come this way; «عرّفها عليّا» is good for 3 min)
     try {
       const c = await nasGet("farida/conf.json", 15000);
+      if (window.FaridaKid && FaridaKid.on) FaridaKid.conf(c);
       try { if (window.FaridaCarPlaces) FaridaCarPlaces(c); } catch (e) {}   // build 136, his car: his places go to the box and nowhere else
       const had = S.conf && S.conf.key, oldKey = S.conf ? S.conf.key : null;
       S.conf = { key: String(c.key || ""), voice: String(c.voice || S.voice), lang: c.lang === "en" ? "en" : "ar", call: String(c.call || ""), v: +c.v || 0, enroll: +c.enroll || 0,
         models: c.models && typeof c.models === "object" ? c.models : null, hear: c.hear && typeof c.hear === "object" ? { v: +c.hear.v || 0 } : null, talk: c.talk && typeof c.talk === "object" ? c.talk : null };
       if (oldKey != null && oldKey !== S.conf.key) skipClear();   // a new key: every model gets its chance again
       applyModels();
-      try { localStorage.setItem(CONF_KEY, JSON.stringify(Object.assign({}, S.conf, { enroll: 0, at: Date.now(), tune: c.tune || null }))); } catch (e) {}
+      if (!(window.FaridaKid && FaridaKid.on)) try { localStorage.setItem(CONF_KEY, JSON.stringify(Object.assign({}, S.conf, { enroll: 0, at: Date.now(), tune: c.tune || null }))); } catch (e) {}
       if (window.Faces) Faces.onConf(Object.assign({}, S.conf, { meet: c.meet && c.meet.name ? c.meet : null }));   // (24.15, «اتعرفي على وشه» on his phone: till build 85 that order was left out here and never reached her eyes)
       applyTune(c.tune); runActs(c.acts);   // 24.7
       try { if (window.FaridaName) FaridaName.conf(c.name, S.tune); } catch (e) {}   // Dec 22: her name's session / model
       try { if (window.FaridaApps) FaridaApps.conf(c.apps); } catch (e) {}   // build 84: the tablet's apps (their list's version)
       try { if (window.FaridaMeet) FaridaMeet.conf(c); } catch (e) {}   // build 85: is his last meeting's summary ready?
       try { if (window.FaridaVoices && FaridaVoices.have) FaridaVoices.have(c.vx); } catch (e) {}   // build 100: whose voices the house knows, before the first turn is sent there
-      S.confAt = Date.now(); S.confErr = ""; S.confSrc = "nas"; next = c.hot ? 1500 : placeAway() ? 20000 : 5000;   // build 150: what he changes in his app shows at once (away it costs internet: only while he is on her page there)
+      S.confAt = Date.now(); S.confErr = ""; S.confSrc = "nas"; next = window.FaridaKid && FaridaKid.on ? 60000 : c.hot ? 1500 : placeAway() ? 20000 : 5000;   // build 150: what he changes in his app shows at once (away it costs internet: only while he is on her page there)
       if (!!had !== !!S.conf.key) log("conf v" + S.conf.v + ": key " + (S.conf.key ? "set" : "none"));
     } catch (e) {
-      S.confErr = e.code === 403 ? "not paired" : "no nas"; next = 30000;
+      S.confErr = e.code === 403 ? "not paired" : "no nas"; next = 30000; if (window.FaridaKid && FaridaKid.on && !(S.conf && S.conf.key)) next = 8000;
       if (!S.conf) { const c = confCached(); if (c) { S.conf = c; S.confSrc = "cache"; applyModels(); applyTune(c.tune); log("conf from the tablet's own copy (the NAS: " + S.confErr + ")"); } }
     }
     mood();
@@ -1915,7 +1916,7 @@
   const whoIn = (x) => (String(x || "").match(/قدامك دلوقتي: [^\n(]+/g) || []).map((l) => l.slice(l.indexOf(":") + 1).trim());
   const eyesNote = (x) => "(من عينيك، معلومة بس: " + (x || "مفيش حد قدامك دلوقتي") + ")";
   const WHO_HERE = /(?:^| )(?:انا مين|مين (?:انا|ده|دي|دول|هنا|معايا|معانا|جنبي|اللي (?:قدامك|هنا|جنبي|معايا))|شايف(?:ه|اني|انا|اه|اها|اهم)|عارفاني|فاكراني|قدامك|اسمي)(?: |$)/;
-  function here() { const x = window.Faces ? Faces.context() : ""; return x ? "\n\n(من عينيك على التابلت، دي معلومة ليك مش كلام تقوليه:)\n" + x : ""; }
+  function here() { const x = window.Faces ? Faces.context() : ""; return x ? "\n\n(" + (KID ? "مين معاكي على الموبايل" : "من عينيك على التابلت") + "، دي معلومة ليك مش كلام تقوليه:)\n" + x : ""; }
   if (window.Faces) Faces.on("here", (x) => {   // she only knows it (before Dec 22 it was a text she answered: she talked by herself)
     if (S.state !== "open" || !S.live || !S.awake) return; const l = whoIn(x).filter((n) => !S.toldWho.includes(n)); if (!l.length) return;
     S.toldWho = S.toldWho.concat(l); know(eyesNote(x), "here");
@@ -2156,7 +2157,7 @@
   const placeAway = () => { try { return !!(window.Office && Office.place && Office.place() !== "home"); } catch (e) { return false; } };
   const faceNow = () => !!(window.Faces && Faces.here > 0);
   /** build 22.4: someone was seen in front in the last `ms` (her eyes' last sight of a person) */
-  const DRIVER = !!(window.FaridaCar && FaridaCar.on);   // build 132: his car has no camera and always somebody in it: she stays as ready as with a face seen just now (it waited for one that never comes)
+  const KID = !!(window.FaridaKid && FaridaKid.on), DRIVER = KID || !!(window.FaridaCar && FaridaCar.on);   // build 132: his car has no camera and always somebody in it: she stays as ready as with a face seen just now (it waited for one that never comes)
   const seenWithin = (ms) => { if (DRIVER) return true; const sn = window.Senses; return !!(sn && sn.cam === "on" && performance.now() - (sn.seenAt || -1e9) < ms); };
   const STRICT_MS = 10 * 60000;   // nobody seen for 10 min: the NAS hears her name again without the hot word (strict)
   /** his first words hold more than her name («فريدة، الجو ايه؟»): a real ask even before she answers */

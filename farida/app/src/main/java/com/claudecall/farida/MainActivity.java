@@ -117,7 +117,8 @@ public class MainActivity extends Activity {
     // her Tailscale (Dec 19, out of the house): its state goes to the page (the login QR) every 5 s until it runs, then
     // every minute (a login that expired shows up in her heartbeat to the NAS)
     final Runnable tsPoll = new Runnable() { @Override public void run() {
-        Ts.start(MainActivity.this);
+        final boolean kid = Car.kid(MainActivity.this);
+        if (!kid) Ts.start(MainActivity.this);
         new Thread(() -> {
             final String st = Ts.state();
             runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.onTs&&onTs(" + org.json.JSONObject.quote(st) + ")", null); });
@@ -216,6 +217,7 @@ public class MainActivity extends Activity {
     /** the screen at its full brightness, always (he said Dec 20: never dark while her app is open, even asleep; her
      *  sleep is drawn in the page, never by dimming): the window's own brightness = 1.0 overrides adaptive brightness */
     void fullBright() {
+        if (Car.kid(this)) return;   // her phone's own light
         // in the car too (he said Dec 26: her screen is mostly black there). Her own window only: behind the map the box's own light holds (Owner sets the whole device's on the tablet alone)
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         if (lp.screenBrightness != 1f) { lp.screenBrightness = 1f; getWindow().setAttributes(lp); }
@@ -266,7 +268,8 @@ public class MainActivity extends Activity {
         if (BlackBox.shortLives >= 3 && !rested) { rest(); return; }
         screenOff = !interactive(this) && !Car.on(this);   // 22.5: started while he has the screen off (an update, a restart): it stays off
         mute(this, screenOff);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        final boolean kid = Car.kid(this);
+        getWindow().addFlags(kid ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON   // (a phone keeps its lock)
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                 | (screenOff ? 0 : WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON));
         try {
@@ -276,7 +279,7 @@ public class MainActivity extends Activity {
         fullBright();
         wallpaperOnce(getApplicationContext());
         try { Speak.init(getApplicationContext()); } catch (Throwable t) {}
-        try { Hear.init(getApplicationContext()); } catch (Throwable t) { Diag.add("hear init: " + t); }   // 24.28: her Whisper   // build 24 p3: her offline voice, ready early
+        if (!kid) try { Hear.init(getApplicationContext()); } catch (Throwable t) { Diag.add("hear init: " + t); }   // 24.28: her Whisper   // build 24 p3: her offline voice, ready early
         if (!crashHooked) { crashHooked = true; Thread.setDefaultUncaughtExceptionHandler(crashTo(getApplicationContext(), Thread.getDefaultUncaughtExceptionHandler())); }
         // build 123, in his car («تفضل صاحية وموجودة في الbackground»): behind the map her page never learns that it's hidden, so her ears, her voice and
         // her line go on as if she were in front (KeepService, started while she was in front, keeps the mic hers). On the tablet nothing changes
@@ -288,7 +291,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.addJavascriptInterface(new Bridge(), "FaridaNative");
-        web.addJavascriptInterface(new CarBridge(this), "FaridaCarNative");   // farida-car: her hands on the car's box (does nothing out of the car)
+        if (kid) KidParts.onCreate(this, web); else web.addJavascriptInterface(new CarBridge(this), "FaridaCarNative");   // farida-car: her hands on the car's box (does nothing out of the car)
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {   // the page's process died: a new page
                 Diag.add("webview renderer gone (" + (Build.VERSION.SDK_INT >= 26 && d != null && d.didCrash() ? "crash" : "killed") + ")");
@@ -349,9 +352,9 @@ public class MainActivity extends Activity {
         setContentView(web);
         String crash = Nas.prefs(this).getString("crash", "");
         if (!crash.isEmpty()) { Diag.add("app crashed last time: " + crash); Nas.prefs(this).edit().remove("crash").apply(); }
-        Owner.apply(this);
-        Keep.woke(this, "her screen opened");   // build 72: her service and her ten minutes' bell (after his kill switch ended too)
-        AutoTap.tapState = AutoTap.keepOn(this);   // her updates confirm themselves (Huawei refused the device owner)
+        if (!kid) Owner.apply(this);
+        if (!kid) Keep.woke(this, "her screen opened");   // build 72: her service and her ten minutes' bell (after his kill switch ended too)
+        if (!kid) AutoTap.tapState = AutoTap.keepOn(this);   // her updates confirm themselves (Huawei refused the device owner)
         long tapAt = Nas.prefs(this).getLong("tap_at", 0);
         if (tapAt > 0) {
             int tv = Nas.prefs(this).getInt("tap_v", 0);
@@ -361,8 +364,7 @@ public class MainActivity extends Activity {
         immersive();
         if (!hasAll()) askAll();
         web.loadUrl(ORIGIN + "index.html");
-        ui.postDelayed(upd, 30000);
-        Ts.start(this);
+        if (!kid) { ui.postDelayed(upd, 30000); Ts.start(this); }   // (hers look after themselves: KidParts)
         ui.postDelayed(tsPoll, 3000);
         ui.postDelayed(watchdog, 60_000);
         ui.postDelayed(feedTick, 3_000);
@@ -442,7 +444,7 @@ public class MainActivity extends Activity {
     void audioMode(boolean on) {
         if (on && Meet.on()) return;   // build 85: no talk opens in a meeting
         if (talking && !on) talkEnd = System.currentTimeMillis();
-        talking = on;
+        talking = on; KidParts.talking(on);
         AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
         if (am == null) return;
         try {
@@ -574,6 +576,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] g) {
+        if (KidParts.onPermissions(this, code, g)) return;
         if (code != REQ) return;
         asking = false;
         if (!pending.isEmpty()) answerPending();
@@ -592,9 +595,10 @@ public class MainActivity extends Activity {
     static volatile boolean covered;
     /** build 72: the screen is on and something that isn't hers covers her: he is in another app (Keep never jumps over it) */
     private boolean pageLater;
-    @Override protected void onStart() { super.onStart(); up = true; }
+    @Override protected void onStart() { super.onStart(); up = true; KidParts.onStart(this); }
     @Override protected void onStop() {
-        super.onStop(); covered = false;
+        super.onStop(); covered = false; KidParts.onStop(this);
+        if (Car.kid(this)) { up = false; return; }
         if (one == null || one.get() == this) up = false;
         if (isFinishing() || isChangingConfigurations() || one == null || one.get() != this || screenOff || !interactive(this)) return;
         if (CamsActivity.live == null && !ClipActivity.busy()) { BlackBox.front(false); Away.gone(this); }
@@ -604,7 +608,7 @@ public class MainActivity extends Activity {
         if (back) { touched = went = false; ui.postDelayed(() -> goBehind(0), 700); ui.postDelayed(() -> goBehind(99), 7000); } else BlackBox.front(true);
         if (Car.on(this)) Keep.service(this);   // build 133: from Android 11 on a service that was started in the dark (a start of the box) gives no microphone behind another app; asked for again while she is in front, it does
         // (his car: she came back by herself, the map comes back over her)
-        fullBright(); Away.back(this); if (pageLater) { pageLater = false; recreate(); return; } if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
+        fullBright(); if (!Car.kid(this)) Away.back(this); if (pageLater) { pageLater = false; recreate(); return; } if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
     /** build 134, his car: she goes behind the map once her microphone is open (a request made in the dark is never answered), 6 s at most; never when he touched her meanwhile: he wants her */
     private volatile boolean touched, went;
     @Override public void onUserInteraction() { super.onUserInteraction(); touched = true; }

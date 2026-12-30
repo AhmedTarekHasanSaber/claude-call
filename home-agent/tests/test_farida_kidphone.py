@@ -23,7 +23,7 @@ class Kid(unittest.TestCase):
         self.assertIsNone(self.ask("/farida/conf.json", key="cd" * 32))   # (the tablet's, the car's, anybody's: as before)
         for p in ("/farida/cams.json", "/farida/people", "/farida/events", "/farida/out", "/farida/hb", "/farida/news.json", "/farida/news/0123456789abcdef", "/farida/stills.json", "/farida/still/a.jpg", "/farida/carplace.json",
                   "/farida/carpin.jpg", "/farida/tickets.json", "/farida/app.apk", "/farida/apps.json", "/farida/meet/x", "/farida/speaker", "/farida/hear"): self.assertEqual(self.ask(p)[0], 403, p)
-        for p in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/think", "/farida/star", "/farida/carmsg", "/farida/news", "/farida/pic", "/farida/voice", "/farida/report", "/farida/conf.json"): self.assertEqual(self.ask(p, obj={"text": "x"})[0], 403, p)
+        for p in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/think", "/farida/carmsg", "/farida/news", "/farida/pic", "/farida/voice", "/farida/report", "/farida/conf.json"): self.assertEqual(self.ask(p, obj={"text": "x"})[0], 403, p)
         self.assertEqual(self.got, [])
     def test_hers_alone(self):
         c = self.ask("/farida/conf.json")[1]; self.assertEqual((c["role"], c["call"], c["me"]), ("kid", "سلمى", {"id": "a1", "name": "سلمى", "g": 1})); self.assertEqual((c["key"], c["hear"]), ("K", {"v": 2}))
@@ -33,6 +33,10 @@ class Kid(unittest.TestCase):
     def test_her_board_to_look_at(self):
         b = self.ask("/farida/board.json")[1]; self.assertEqual((b["mine"], len(b["items"])), (True, 1)); self.assertTrue(self.ask("/farida/board.json", {"sig": b["sig"]})[1]["same"])
         o = self.ask("/farida/board.json", board={"name": "هدى", "items": [{"k": "star"}]})[1]; self.assertEqual((o["mine"], o["items"]), (False, [])); self.assertNotIn("هدى", str(o))
+    def test_a_star_won_is_hers(self):
+        with mock.patch.object(agent.farida_board, "earn", lambda g, n: self.got.append((g, n)) or ("added", {})), mock.patch.object(agent.farida_board, "counts", lambda: "1 star"), mock.patch.object(agent.farida_say, "kick", lambda: None):
+            self.assertEqual(self.ask("/farida/star", obj={"game": "read", "pid": "b2"}), (200, {"earn": "added"}))
+        self.assertEqual(self.got, [("read", ["سلمى"])]); self.assertNotIn("سلمى", " ".join(self.said))
     def test_what_she_says_is_filed_under_her(self):
         self.ask("/farida/talk", obj={"lines": [{"r": "he", "t": "أهلا", "w": "o1"}], "who": ["b2"], "place": "office", "mins": 2})
         self.assertEqual((self.got[0]["who"], self.got[0]["pal"], self.got[0]["place"]), (["a1"], 1, "home")); self.assertNotIn("w", self.got[0]["lines"][0])

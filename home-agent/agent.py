@@ -11337,6 +11337,11 @@ def _farida_kidphone(p, ip, key, qs, obj=None):
     if p == "/farida/genie": return farida_genie_in(obj)
     if p == "/farida/board.json": return 200, farida_kidphone.board(farida_board.get(), more, same, qs.get("sig", ""))
     if not isinstance(obj, dict) and post: return 400, {"error": "not json"}
+    if p == "/farida/star":   # the reading game's star: hers, whatever the page says
+        try: how, _ = farida_board.earn(obj.get("game"), [n for n in (more.get("name"),) if n])
+        except ValueError as e: return 400, {"error": str(e)}
+        if how == "added": farida_say.kick()
+        diag(f"farida board: a star won in her game on a phone: {how}; {farida_board.counts()}"); return 200, {"earn": how}
     if p == "/farida/hear": return farida_hear_in({**{k: v for k, v in obj.items() if k not in ("keep", "who", "_lan")}, "_car": True})   # (what is heard around her isn't kept, and is in none of the tablet's numbers)
     if p == "/farida/diag":
         for m in farida_kidphone.errors(who, obj, _fdiag_mask): diag("farida kid: " + m)

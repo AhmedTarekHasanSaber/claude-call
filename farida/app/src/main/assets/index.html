@@ -97,6 +97,7 @@
     started: function () {
       var miss = [], want = ["Face", "Shush", "FaridaPlug", "GeminiLive", "FaridaVoice", "FaridaTablet", "Ears", "Senses", "FaridaUI", "Lamp", "Faces", "Photo", "Fx", "Draw", "Room", "Talk"];
       if (window.FaridaCar && FaridaCar.on) want = ["Face", "Shush", "FaridaPlug", "GeminiLive", "FaridaVoice", "FaridaTablet", "Ears", "Senses", "FaridaUI", "Talk"];
+      else if (window.FaridaKid && FaridaKid.on) want = want.filter(function (x) { return x !== "Faces" && x !== "Photo"; });   // (no camera there)
       for (var i = 0; i < want.length; i++) if (!window[want[i]] || window[want[i]].stub) miss.push(want[i]);
       if (miss.length) D.add("start", "missing: " + miss.join(","));
       D.ready = true; D.miss = miss;
@@ -146,6 +147,7 @@
 </script>
 <!-- build 121: is she in his car? before every other part -->
 <script src="car.js"></script>
+<script src="kid.js"></script>
 <script src="busy.js"></script>
 <script src="polyfills.js"></script>
 <script src="glass.js"></script>
@@ -165,7 +167,7 @@
 <!-- farida-car: her three buttons in the top left corner (off, mic, sound): the car's, and since build 138 the tablet's too -->
 <script src="car-controls.js"></script>
 <script>FaridaDiag.need("FaridaPlug", "plug.js");</script>
-<script>FaridaCar.start();</script>
+<script>FaridaCar.start(); if (window.FaridaKid) FaridaKid.start();</script>
 <script src="voice/live.js"></script>
 <script src="voice/voice-core.js"></script>
 <script src="voice-tablet.js"></script>

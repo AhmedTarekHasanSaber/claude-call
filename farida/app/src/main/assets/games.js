@@ -217,7 +217,7 @@
     // Kept sentences (kept.js) all of it: in time with the numbers on her screen, and said at once however slow the line is. None there, or they can't be said for 8 s = her voice counts and
     // guesses as in build 83 (q.old)
     hide: {
-      title: "استغماية", can: () => true, face: true,
+      title: "استغماية", can: () => !(W.FaridaKid && W.FaridaKid.on), face: true,
       fresh() { G.q = { st: "hide", l: fresh("h:", PLACES.map((p, i) => i), 7).map(Number), k: 0, n: upto(said) || 10, from: 1, c: 0, more: 0, w: null, old: false }; row = null; going = 0; goes++; if (able()) W.FaridaKept.warm(["num", "call", "wait", "open", "none", "think"]); this.eyes(); },
       /** from now on her camera follows who goes where */
       eyes() { try { if (W.FaridaSeek && W.FaridaSeek.watch) W.FaridaSeek.watch(); } catch (e) { oops("seek", e); } },

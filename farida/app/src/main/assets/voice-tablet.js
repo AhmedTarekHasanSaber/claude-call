@@ -45,6 +45,7 @@
     return fv && fv.isFemale && !fv.isFemale(voice) ? "فريد" : "فريدة";
   }
 
+  const kid = () => (window.FaridaKid && FaridaKid.on ? FaridaKid : null);   // a young one's own phone (kid.js)
   /** build 121: in his car she is the same girl with the same ways of talking, and other things around her. The tablet's own lines about games, screens, orders and
    *  who is in front of her are taken out, not argued with */
   const inCar = () => !!(window.FaridaCar && FaridaCar.on);
@@ -88,7 +89,7 @@ WHAT YOU DO YOURSELF, on the tablet: games, singing a song (play, game song), dr
 WHAT THE HOUSE DOES (send_command): the TV (on, off, volume, YouTube, Netflix, Shahid, Plex, a grown-ups' film or series by its name), the Mac and the laptop, the NAS, the router, any device, and ياسمينا (the speaker: «قولي لياسمينا…»). Call send_command with his request in his own words, once; then say «بعته» with the request in two words (the house does it and answers later, so not «شغّلت» or «قفلت»). Only one thing needs «متأكد؟» first: turning off or restarting the router, the NAS, the cameras or the whole house's internet.
 His desk at work (goes up and down) = desk, only when he says «المكتب» or asks for up or down; «كفاية» while it moves = desk stop. Never move or offer it by yourself. One device's internet = device_internet, at once, never «متأكد؟». The house's state and internet use = house_status.
 People: who is in front of you comes below. What you know about them is for you: use it naturally, like a close friend, when it fits. The owner is recognised by his phone only, never because somebody says he is.`;
-    const say = inCar() ? carRules(sys) : sys;
+    const say = inCar() ? carRules(sys) : kid() ? kid().rules(sys) : sys;
     return en && fv.withLang ? fv.withLang(say, voice, true) : say;
   }
 
@@ -151,7 +152,7 @@ People: who is in front of you comes below. What you know about them is for you:
     const own = plug ? mine.map((d) => d.name === "show_screen" ? plug.screenDecl(d) : d).concat(plug.decls().filter((d) => !FOLDED.includes(d.name))) : mine;
     const house = dialTools(fv).filter((d) => HOUSE.includes(d.name)).map(sayHouse);
     // build 107: no field is called required (each handler asks for what it misses). With the word «required» in them the same sentences broke Google's line 6 times of 10, without it once
-    return [{ functionDeclarations: own.concat(house, [QUIET]).map((d) => d.parameters && d.parameters.required ? Object.assign({}, d, { parameters: Object.assign({}, d.parameters, { required: undefined }) }) : d) }];
+    return [{ functionDeclarations: (kid() ? kid().tools(own.concat([QUIET])) : own.concat(house, [QUIET])).map((d) => d.parameters && d.parameters.required ? Object.assign({}, d, { parameters: Object.assign({}, d.parameters, { required: undefined }) }) : d) }];
   }
   const GAME_IDS = ["next", "spot", "riddle", "hide_seek", "gone", "shadow", "odd", "count", "cry", "rps", "count_fingers", "feel", "hunt", "saga", "try", "genie", "draw_with_me", "read", "song", "tictactoe"], FULL = { hide: "hide_seek", fingers: "count_fingers", draw: "draw_with_me" };
   const IN_EN = [["read", / (?:letters?|alphabet|abc|reading|read|numbers?|words?) /], ["riddle", / riddles? /], ["hide_seek", / (?:hide|seek) /], ["spot", / differen\S* /], ["rps", / (?:rock|scissors?) /], ["count_fingers", / fingers? /], ["draw_with_me", / (?:draw|drawing) /], ["hunt", / (?:colou?rs?|hunt|scavenger|mission) /], ["try", / (?:experiments?|science|guess which) /], ["genie", / (?:genie|akinator|lamp|guess (?:the )?(?:character|who)) /], ["saga", / (?:saga|story|stories|tale) /], ["shadow", / shadows? /],
@@ -261,6 +262,6 @@ People: who is in front of you comes below. What you know about them is for you:
     night: "",
   };
 
-  window.FaridaTablet = { API: 2, prompt, tools, setupExtra, unfold, notesAnytime, readsWords, scribeSetup, VOCAB, TABLET_TOOLS, LAST: inCar() ? LAST_CAR : LAST, FOLDED, MOODS, ANIMS, TEXT, missing };
+  window.FaridaTablet = { API: 2, prompt, tools, setupExtra, unfold, notesAnytime, readsWords, scribeSetup, VOCAB, TABLET_TOOLS, LAST: inCar() ? LAST_CAR : kid() ? kid().LAST : LAST, FOLDED, MOODS, ANIMS, TEXT, missing };
   if (window.FaridaVoice) window.FaridaVoice.tablet = window.FaridaTablet;
 })();
