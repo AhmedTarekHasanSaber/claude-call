@@ -217,6 +217,7 @@ public class MainActivity extends Activity {
      *  sleep is drawn in the page, never by dimming): the window's own brightness = 1.0 overrides adaptive brightness */
     void fullBright() {
         // in the car too (he said Dec 26: her screen is mostly black there). Her own window only: behind the map the box's own light holds (Owner sets the whole device's on the tablet alone)
+        if (Kid.build(this)) return;   // (Layan's phone: her own brightness, her battery)
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         if (lp.screenBrightness != 1f) { lp.screenBrightness = 1f; getWindow().setAttributes(lp); }
     }
@@ -266,7 +267,8 @@ public class MainActivity extends Activity {
         if (BlackBox.shortLives >= 3 && !rested) { rest(); return; }
         screenOff = !interactive(this) && !Car.on(this);   // 22.5: started while he has the screen off (an update, a restart): it stays off
         mute(this, screenOff);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (Kid.build(this)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);   // (Layan's phone: never over her lock, never turns her screen on)
+        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                 | (screenOff ? 0 : WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON));
         try {
@@ -349,7 +351,7 @@ public class MainActivity extends Activity {
         setContentView(web);
         String crash = Nas.prefs(this).getString("crash", "");
         if (!crash.isEmpty()) { Diag.add("app crashed last time: " + crash); Nas.prefs(this).edit().remove("crash").apply(); }
-        Owner.apply(this);
+        Owner.apply(this); Kid.start(this);   // (Dec 30: Layan's phone: the house's word on her places, her place on if she said yes)
         Keep.woke(this, "her screen opened");   // build 72: her service and her ten minutes' bell (after his kill switch ended too)
         AutoTap.tapState = AutoTap.keepOn(this);   // her updates confirm themselves (Huawei refused the device owner)
         long tapAt = Nas.prefs(this).getLong("tap_at", 0);
@@ -574,6 +576,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] g) {
+        if (Kid.onPermissions(this, code)) { if (web != null) web.evaluateJavascript("window.FaridaKid&&FaridaKid.placed&&FaridaKid.placed()", null); return; }
         if (code != REQ) return;
         asking = false;
         if (!pending.isEmpty()) answerPending();
@@ -788,6 +791,11 @@ public class MainActivity extends Activity {
             return inFront;
         }
         @JavascriptInterface public String role() { return Car.role(MainActivity.this); }
+        /** Dec 30, Layan's phone (Kid.java): linked to her row in «أماكني», her code, her place's one yes */
+        @JavascriptInterface public boolean kidPaired() { return Kid.paired(MainActivity.this); }
+        @JavascriptInterface public String kidPair(String code) { if (!Kid.build(MainActivity.this)) return "no"; String r = Kid.pair(MainActivity.this, String.valueOf(code)); if (r.isEmpty()) Kid.start(MainActivity.this); return r; }
+        @JavascriptInterface public String kidPlace() { return Kid.build(MainActivity.this) ? Kid.place(MainActivity.this) : ""; }
+        @JavascriptInterface public void kidAgree() { if (Kid.build(MainActivity.this)) ui.post(() -> Kid.agree(MainActivity.this)); }
         @JavascriptInterface public boolean setRole(String r) {
             final MainActivity a = MainActivity.this; if (!Car.set(a, String.valueOf(r))) return false;
             runOnUiThread(() -> { try {

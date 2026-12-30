@@ -36,6 +36,9 @@ final class Updater {
     }
 
     static SharedPreferences prefs(Context c) { return Nas.prefs(c); }
+    /** an app of hers with its own builds (dist/<own>-version.json + dist/<own>.apk), null = the tablet's (the NAS's home.json carries them):
+     *  the car's box, and Layan's phone (Dec 30, Kid) */
+    static String own(Context c) { return Car.build(c) ? "farida-car" : Kid.build(c) ? "layan" : null; }
 
     /** a build handed to the installer lately (and not refused since): never downloaded again for 6 h */
     static boolean handedLately(Context c, int v) {
@@ -75,7 +78,7 @@ final class Updater {
     /** Dec 22, he said «لما اضغط click علي ال version يروح يدور عال update»: his tap on her build number = install the
      *  NAS's newer build now. "mine" = she has it already, "busy" = one is being taken, "go" = started. */
     static String now(Context c, int v) {
-        if (Car.build(c)) {   // Dec 29 (his rule 8, every app): the car's own newest build, from the house at home; the page asks with 0 and then hears how it went with -1
+        if (own(c) != null) {   // Dec 29 (his rule 8, every app): the car's own newest build, from the house at home; the page asks with 0 and then hears how it went with -1
             if (v < 0) return "v" + lookV + (busy ? " busy" : "");
             if (busy) { hisTap = true; return "busy"; }
             lookV = -2; hisTap = true; lastGit = 0; check(c); return "look";
@@ -89,7 +92,7 @@ final class Updater {
 
     static void offer(Context c, int v) { offer(c, v, false); }
     static void offer(Context c, int v, final boolean dark) {
-        if (Car.build(c)) { lastGit = 0; check(c); return; }   // farida-car: the NAS's build is the tablet's; the car's comes from dist/farida-car*
+        if (own(c) != null) { lastGit = 0; check(c); return; }   // farida-car: the NAS's build is the tablet's; the car's comes from dist/farida-car*
         if (v <= mine(c) || busy || handedLately(c, v) || refusedLately(c, v) || System.currentTimeMillis() - lastTry < 20 * 60 * 1000) return;
         if (!dark && (MainActivity.screenOff || !MainActivity.interactive(c))) { state = "waits: the screen is off"; return; }   // 22.5: installing restarts her: later
         if (Meet.on()) { state = "waits: a meeting is on"; return; }
@@ -110,7 +113,7 @@ final class Updater {
      *  owner: otherwise Android would light the screen with its question. */
     static void night(Context c) {
         final Context app = c.getApplicationContext();
-        if (busy || Car.build(app)) return;
+        if (busy || own(app) != null) return;
         boolean dark = !MainActivity.interactive(app);
         if (dark && (!Owner.is(app) || !Keep.plugged(app))) return;
         try {
@@ -135,7 +138,7 @@ final class Updater {
         lastGit = System.currentTimeMillis();
         new Thread(() -> {
             try {
-                final boolean car = Car.build(app);
+                final boolean car = own(app) != null;
                 Nas.Res r = car ? new Nas.Res() : Nas.fetch(app, "farida/home.json", 15000, true);
                 if (r.code == 200) {   // the NAS is there: its home.json carries her new build (the page asks too; build 72: a broken page can't keep it away)
                     int nv = new org.json.JSONObject(r.text()).optInt("app", 0);
@@ -144,11 +147,12 @@ final class Updater {
                 }
                 String src = RAW, txt = null;
                 if (car) {   // Dec 29 (his rule 1): at home the house's own copy, nothing out to the internet; away, or a house with no copy: GitHub
-                    Nas.Res d = Nas.fetch(app, "dist/farida-car-version.json", 15000, false); String b = Nas.base(app);
+                    Nas.Res d = Nas.fetch(app, "dist/" + own(app) + "-version.json", 15000, false); String b = Nas.base(app);
                     if (d.code == 200 && !b.isEmpty()) { txt = d.text(); src = b + "/dist/"; }
                 }
+                if (txt == null && Kid.build(app) && !Diag.localNet(app)) { lookV = -1; return; }   // (Layan's phone: her ~80 MB never over mobile data; on a Wi-Fi)
                 if (txt == null) {
-                    HttpURLConnection h = (HttpURLConnection) new URL(RAW + (car ? "farida-car-version.json?t=" : "farida-version.json?t=") + System.currentTimeMillis() / 60000).openConnection();
+                    HttpURLConnection h = (HttpURLConnection) new URL(RAW + (car ? own(app) + "-version.json?t=" : "farida-version.json?t=") + System.currentTimeMillis() / 60000).openConnection();
                     h.setConnectTimeout(10000); h.setReadTimeout(20000); h.setUseCaches(false);
                     if (h.getResponseCode() != 200) { h.disconnect(); lookV = -1; return; }
                     java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
@@ -160,7 +164,7 @@ final class Updater {
                 String sha = j.optString("sha256", "").toLowerCase(); lookV = v;
                 if (v <= mine(app) || v == badGit || busy || handedLately(app, v) || refusedLately(app, v)) return;
                 busy = true;
-                try { fetchAndInstall(app, v, src + (car ? "farida-car.apk" : "farida.apk"), sha, false); }
+                try { fetchAndInstall(app, v, src + (car ? own(app) + ".apk" : "farida.apk"), sha, false); }
                 catch (Exception e) {
                     state = "git: " + e.getMessage();
                     Log.w(TAG, "update " + v + " from GitHub: " + e); Diag.add("update " + v + " from GitHub: " + e.getMessage());

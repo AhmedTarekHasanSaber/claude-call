@@ -47,6 +47,7 @@ final class Keep {
     /** her face again if it's gone: after a moment (one that is on its way comes first) */
     static void face(Context c, String why) {
         app = c.getApplicationContext(); cause = why;
+        if (Kid.build(app)) return;   // (Layan's phone: she never opens herself over another app; her icon opens her)
         H.removeCallbacks(go); H.postDelayed(go, 2_500);
     }
     private static final Runnable go = new Runnable() { @Override public void run() {
@@ -70,6 +71,7 @@ final class Keep {
     /** her face as the tablet's home (no name in the intent: Android then holds her as a home, not as an app over the
      *  launcher), or by name */
     static Intent homeIntent(Context c) {
+        if (Kid.build(c)) return Kid.open(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);   // (Layan's phone: never a home screen, Dec 30)
         return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(c.getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }
     static void open(Context c, boolean byName) {

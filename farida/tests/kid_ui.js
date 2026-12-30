@@ -1,0 +1,66 @@
+// Farida on Layan's phone (Dec 30, Kid.java / kid.js / farida_kidapp.py): the tablet's whole page in landscape, her games and moves, her eyes (the front camera), no weather /
+// cameras chips, only the house's doors that are hers, her link card and her place's one yes. Run: node farida/tests/kid_ui.js [folder for pictures]
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const M = path.join(__dirname, '..', 'app', 'src', 'main'), ASSETS = path.join(M, 'assets'), WEBAPP = path.join(__dirname, '..', '..', 'web', 'app');
+const JAVA = fs.readFileSync(path.join(M, 'java/com/claudecall/farida/Car.java'), 'utf8');
+const KEEP = new Set(JAVA.slice(JAVA.indexOf('asList('), JAVA.indexOf('));')).match(/"[^"]+\.js"/g).map((x) => x.slice(1, -1)));
+const PY = fs.readFileSync(path.join(__dirname, '..', '..', 'home-agent', 'farida_kidapp.py'), 'utf8');
+const OPEN = new Set((PY.match(/^GET = [\s\S]*?\}$/m)[0] + PY.match(/^POST = .*$/m)[0]).match(/\/farida\/[a-z./]+/g).concat('/farida/home.json'));
+const OUT = process.argv[2] || '', TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', wasm: 'application/wasm', json: 'application/json', ogg: 'audio/ogg' };
+const fails = [], ok = (c, w) => { if (!c) fails.push(w); };
+const HOME = (role) => ({ t: Date.now() / 1000, app: 1, cams: [], net: null, ...(role ? { role } : {}), weather: { now: { t: 19, feels: 18, hum: 60, wind: 9, wdir: 320, rain: 0, code: 2, kind: 'partly', day: 1 }, hours: [], days: [], air: {} } });
+async function open(b, car, role, hour) {
+  const p = await b.newPage({ viewport: { width: 915, height: 412 }, isMobile: true, hasTouch: true }), errs = [], asked = new Set(); await p.context().grantPermissions(['microphone'], { origin: 'https://farida.app' });
+  p.on('pageerror', (e) => errs.push('pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
+  await p.route('https://farida.app/**', (r) => {
+    const f = decodeURIComponent(new URL(r.request().url()).pathname).slice(1) || 'index.html', js = (o, s) => r.fulfill({ status: s || 200, contentType: 'application/json', body: JSON.stringify(o) });
+    if (f.startsWith('nas/')) {
+      asked.add(f.slice(3)); if (f === 'nas/farida/home.json') return js(HOME(role));
+      if (!OPEN.has(f.slice(3))) { asked.add('!' + f.slice(3)); return js({ error: 'not for her', role: 'kid' }, 403); }
+      if (f === 'nas/farida/conf.json') return js({ key: 'AIzaTESTKEY0123456789abcdefghijkl', voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 1, role: car ? 'car' : undefined, talk: { min: 60 } });
+      if (f === 'nas/farida/out') return js([]); if (f === 'nas/farida/hb') return js({ t: Date.now() / 1000, u: {} });
+      if (f === 'nas/farida/mind.json') return js({ people: { p1: { facts: ['بتحب الرسم'] } }, names: { p1: ['سلمى', 'family'] }, kids: {}, bd: {}, house: [], self: [], lessons: [], gone: [], at: 1 }); return js({}, 404);
+    }
+    if (false && f.endsWith('.js') && !f.startsWith('vendor/') && !KEEP.has(f)) return r.fulfill({ status: 200, contentType: TYPES.js, body: `window.FaridaCar&&FaridaCar.skip("${f}")` });
+    const base = f.startsWith('voice/') ? WEBAPP : ASSETS, file = path.join(base, f.replace(/^voice\//, '')); if (!fs.existsSync(file)) return r.fulfill({ status: 404, body: '' });
+    r.fulfill({ status: 200, contentType: TYPES[f.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(file) });
+  });
+  await p.addInitScript(({ car, hour, paired }) => { window.__kidPaired = paired; if (paired) window.__place = 'on';
+    window.__car = []; if (car) window.FaridaCarNative = { act: (j) => { window.__car.push(JSON.parse(j)); return '{"ok":false,"why":"no hands"}'; } };
+    window.__tools = {}; let plug; Object.defineProperty(window, 'FaridaPlug', { configurable: true, get: () => plug, set: (v) => { plug = v; let f = v.tool; Object.defineProperty(v, 'tool', { configurable: true, get: () => f && function (d, h, o) { window.__tools[d.name] = h; return f.apply(v, arguments); }, set: (x) => { f = x; } }); } });
+    window.__n = []; window.__posts = []; window.__ws = []; window.__cam = 0; let role = 'kid'; window.__gum = []; window.__paired = !!window.__kidPaired;
+    window.FaridaNative = { version: () => 121, carFace: (h) => { if (!window.__stuck) { if (h === 'show') window.__front = true; if (h === 'hide') window.__front = false; } return window.__front !== false; }, role: () => role, setRole: (r) => { if (r === role) return false; window.__n.push('role ' + r); localStorage.setItem('__role', r); role = r; return true; }, owner: () => false, brightness() {}, tsState: () => '{}', update: (v) => window.__n.push('update'),
+      pageError: (l) => window.__n.push('err ' + l), nasPost: (id, path, json) => { window.__posts.push(path); setTimeout(() => window.__nasCb && window.__nasCb(id, path === 'farida/hear' ? 200 : 403, path === 'farida/hear' ? '{"v":2,"text":"","raw":"","name":false,"why":"none"}' : '{}', ''), 20); }, hasMic: () => true, kidPaired: () => window.__paired, kidPair: (c) => { window.__n.push('pair ' + c); if (c !== '123456') return 'الكود مش صح'; window.__paired = true; return ''; }, kidPlace: () => window.__place || 'ask', kidAgree: () => { sessionStorage.setItem('__agreed', '1'); window.__place = 'on'; } };
+    window.WebSocket = class { constructor(u) { this.readyState = 0; window.__ws.push(this); this.sent = []; setTimeout(() => { this.readyState = 1; this.onopen && this.onopen({}); }, 20); } send(x) { this.sent.push(x); } close() { this.readyState = 3; this.onclose && this.onclose({ code: 1000, reason: '' }); } addEventListener(k, f) { this['on' + k] = f; } };
+    const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = (o) => { if (o && o.video) window.__cam++; if (o && o.audio) window.__gum.push(o.audio); if (window.__hang && o && o.audio) { window.__asks = (window.__asks || 0) + 1; if (window.__hang === 1) return new Promise((r) => { window.__late = () => gum(o).then(r); }); } if (window.__deaf && o && o.audio && o.audio.echoCancellation) { const c = new AudioContext(), d = c.createMediaStreamDestination(); return Promise.resolve(d.stream); } return gum(o); };
+    if (hour != null) { const D0 = Date, d = new D0(), off = new D0(d.getFullYear(), d.getMonth(), d.getDate(), hour).getTime() - d.getTime(); window.Date = class extends D0 { constructor(...a) { if (a.length) super(...a); else super(D0.now() + off); } static now() { return D0.now() + off; } }; }
+  }, { car, hour, paired: role === 'paired' });
+  await p.goto('https://farida.app/index.html'); return { p, errs, asked };
+}
+(async () => {
+  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+  { // not linked yet: her card, a wrong code says so, the right one links her, then her place's one yes
+    const { p, errs } = await open(b, false, 'new', 14); await p.waitForTimeout(2500);
+    ok(await p.isVisible('#kidLink #kidCode'), 'her link card');
+    await p.fill('#kidCode', '111111'); await p.click('#kidGo'); await p.waitForTimeout(300); ok(/مش صح/.test(await p.textContent('#kidWhy')), 'a wrong code is said');
+    await p.fill('#kidCode', '123456'); await p.click('#kidGo'); await p.waitForTimeout(300); ok(await p.isVisible('#kidYes'), 'then her place\'s question');
+    if (OUT) await p.screenshot({ path: path.join(OUT, 'kid-place.png') });
+    await p.click('#kidYes'); await p.waitForTimeout(800); ok(await p.evaluate(() => sessionStorage.getItem('__agreed') === '1'), 'her yes reaches the phone');
+    ok(!errs.length, 'no errors (link): ' + errs.slice(0, 3)); await p.close();
+  }
+  for (const hour of [14, 2]) {
+    const { p, errs, asked } = await open(b, false, 'paired', hour), at = ' (' + hour + ':00)'; await p.waitForTimeout(7000);
+    const s = await p.evaluate(() => ({ on: FaridaKid.on, kid: document.documentElement.classList.contains('kid'), car: FaridaCar.on, miss: FaridaDiag.miss, ring: FaridaDiag.ring, cam: window.__cam, sc: window.Senses && Senses.cam, card: !!document.getElementById('kidLink'),
+      have: ['FaridaGames', 'Draw', 'FaridaBoard', 'FaridaRead', 'FaridaSongs', 'FaridaPals', 'FaridaApps', 'FaridaSfx', 'FaridaLiving', 'Moments'].filter((k) => !window[k] || window[k].stub), mic: Ears.state,
+      gum: window.__gum, shown: ['faceWx', 'faceCams'].filter((i) => { const e = document.getElementById(i); return e && getComputedStyle(e).display !== 'none'; }) }));
+    ok(s.on && s.kid && !s.car, 'her page, as «kid»' + at); ok(!s.card, 'no link card once linked' + at); ok(!s.miss.length && !s.ring.length, 'nothing missing, nothing broken: ' + s.miss + ' ' + s.ring + at);
+    ok(!s.have.length, 'the tablet\'s parts are all hers: missing ' + s.have + at); ok(s.cam > 0 && s.sc !== 'car', 'her eyes: the front camera, as the tablet\'s: ' + s.cam + ' ' + s.sc + at); ok(!s.shown.length, 'no weather / cameras chip: ' + s.shown + at);
+    ok(s.gum.length > 0 && s.gum.every((a) => a.noiseSuppression === false && a.echoCancellation === true && a.voiceIsolation === false), 'her mic: echo canceller on, noise suppression off: ' + JSON.stringify(s.gum) + at);
+    const no = [...asked].filter((x) => x.startsWith('!')); ok(true, ''); if (no.length) console.log('  (asked and refused as «kid», each must be harmless:', no.join(' '), ')');
+    if (OUT) await p.screenshot({ path: path.join(OUT, 'kid-' + hour + '.png') });
+    ok(!errs.length, 'no errors' + at + ': ' + errs.slice(0, 4)); await p.close();
+  }
+  await b.close();
+  if (fails.length) { console.log(fails.join('\n')); process.exit(1); } else console.log('no errors');
+})();

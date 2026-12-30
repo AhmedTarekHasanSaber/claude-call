@@ -18,7 +18,7 @@ final class Car {
             "looks.js", "sure.js", "word.js", "scribe.js", "ears.js", "turn.js", "beat.js", "senses.js", "app.js", "faces-core.js", "spot-core.js", "spot.js", "namem-core.js", "namem.js",
             "ear.js", "mind.js", "kept/book.js", "kept.js", "talk.js", "vendor/qrcode.js", "tslogin.js", "ready.js"));
 
-    static String role(Context c) { return build(c) ? "car" : Nas.prefs(c).getString("role", ""); }
+    static String role(Context c) { return build(c) ? "car" : Kid.build(c) ? "kid" : Nas.prefs(c).getString("role", ""); }   // (Dec 30: Layan's phone, Kid.java)
     /** the car's own build (-Pcar, «فريدة كار»): a car from its first second, whatever anyone says */
     static boolean build(Context c) { return c.getPackageName().endsWith(".faridacar"); }
     static boolean on(Context c) { return "car".equals(role(c)); }
@@ -30,7 +30,7 @@ final class Car {
 
     /** the house's word (home.json, by her own key): "car" | "tablet"; anything else changes nothing. → true when it is another than before */
     static boolean set(Context c, String r) {
-        if (!("car".equals(r) || "tablet".equals(r)) || r.equals(role(c)) || build(c)) return false;
+        if (!("car".equals(r) || "tablet".equals(r)) || r.equals(role(c)) || build(c) || Kid.build(c)) return false;
         Nas.prefs(c).edit().putString("role", r).commit(); Diag.add("role: " + r);
         if ("car".equals(r)) CarDebug.start(c);   // farida-car: debugging at start, as he chose in her settings
         return true;

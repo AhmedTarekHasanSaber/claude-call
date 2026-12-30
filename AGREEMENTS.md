@@ -4045,8 +4045,15 @@ He said (through the main chat): «اعمل لي ستريك جديدة منفص�
   top right (the tablet's buttons are at the left), a tap opens them, ✕ or back closes. Test: `layan-phone/tests/page_ui.js`.
 - HER APP BECOMES THE TABLET'S FARIDA (he asked Dec 30: «المايك يكون شغال على طول … الشاشة تكون بالعرض … نفس الإمكانيات اللي موجودة على
   التابلت … متشال منها بس … الطقس والأخبار والكاميرا … زرار واحد بس اللي هو لوحة النجوم تتفرج عليه»; NO CAMERA, he said «من غير كاميرا تمام»):
-  built by the tablet thread as `farida/ -Playan` (com.claudecall.layan, targetSdk 34, the release number), her own parts from `layan-phone/kid/`
-  (same prefs: her link, place and Tailscale survive). layan-phone 163 stays on her phone until the new one is tried whole.
+  he then said «ابنيها انت على طول» and, the same hour, «عايز نفس الشكل … الديتكشن بتاع العيون … الاكسسوارز … حتى التعرف على الاشخاص … معظم
+  الشخصيات … هو ليان نفسها»: so her EYES ARE THE PHONE'S FRONT CAMERA (faces, her picture in her eyes, accessories, knowing people), the house's cameras never.
+  BUILT (build 165): `farida/ -Playan` = com.claudecall.layan, targetSdk 34 for it only, a manifest generated from the tablet's without HOME / AutoTap /
+  CarHands / Admin / calls; Kid.java + KidNas + KidPlace (163's prefs "board": her link, her place's yes, her Tailscale «farida-layan» stay); role «kid»
+  (Car.role); kid.js hides the weather and cameras chips, keeps apps + the stars board (view), her link card («أماكني» code) and her place's one yes, her
+  mic with the echo canceller and without noise suppression. On her phone she never takes HOME, never opens over her lock or over another app, never
+  forces brightness, no meetings, never «his places». Updates: dist/layan*, on a Wi-Fi only (~80 MB). The house: `farida_kidapp.py`, her key = role «kid»:
+  her memory only, ears, games, moves, people's faces (read), her own board; never cams / news / net / orders / the tablet's state; the house's words
+  (weather, internet) are not hers in /farida/think. Tests: `farida/tests/kid_ui.js`, `test_farida_kid.py` (KidRole).
 - His rule 11 (Dec 30): its number is the ONE number of all the apps (`tools/next_version.py`, versionCode = versionName); it shows
   only «الإصدار N», nothing beside it (his word Dec 30); a tap checks and installs (rule 8); every release rebuilds it at N.
 ## Breakthroughs (things that took long to find; don't search again)

@@ -35,3 +35,33 @@ class KidApp(unittest.TestCase):
         self.assertEqual(A._board_post("/board/pair", "10.0.0.9", "ab" * 20, {"code": c, "key": "ab" * 20})[0], 200)   # (Heba's app, as before)
 
 if __name__ == "__main__": unittest.main()
+
+
+class KidRole(KidApp):
+    """Dec 30 (he asked for Layan's app to be the tablet's Farida, minus the weather, the news and the cameras): her key = role «kid»"""
+    def test_role_and_gate(self):
+        import farida_kidapp as K
+        self.assertEqual(A._farida_role(KEY, "10.0.0.9"), "kid")
+        for p in ("/farida/conf.json", "/farida/hear", "/farida/talk", "/farida/moves.json", "/farida/board.json", "/farida/think", "/farida/people"): self.assertIsNone(A._farida_gate(p, "10.0.0.9", KEY), p)
+        for p in ("/farida/cams.json", "/farida/news.json", "/farida/cmd", "/farida/devices", "/farida/event.mp4", "/farida/carplace.json", "/farida/out", "/farida/still", "/farida/tickets.json"):
+            self.assertEqual(A._farida_gate(p, "10.0.0.9", KEY)[0], 403, p)
+        self.assertEqual(A._farida_role("ab" * 20, "10.0.0.9") == "kid", False)   # (another key: never hers)
+        self.assertEqual(K.home()["role"], "kid"); self.assertEqual(K.home()["cams"], [])
+
+    def test_conf_and_mind_are_hers_alone(self):
+        import farida_kidapp as K
+        c = K.conf({"key": "k" * 20, "voice": "Kore", "meet": {"x": 1}, "places": {"home": "1,2"}, "enroll": 5})
+        self.assertEqual(set(c), {"key", "voice", "role"}); self.assertEqual(c["role"], "kid")
+        view = {"people": {"p1": {"facts": ["بتحب الرسم"]}, "p0": {"facts": ["سرّه"]}}, "kids": {"p1": {"a": 1}}, "house": ["الراوتر"], "bd": {"p0": "1-1"}, "self": ["أنا فريدة"]}
+        m = K.mind(view, {"p1": {"name": "سلمى", "role": "kid"}, "p0": {"name": "طارق", "role": "owner"}}, "p1")
+        self.assertEqual(list(m["people"]), ["p1"]); self.assertEqual(m["house"], []); self.assertEqual(m["bd"], {}); self.assertEqual(list(m["names"]), ["p1"])
+        self.assertEqual(K.mind(view, {}, "")["people"], {})
+
+    def test_talk_hear_board(self):
+        import farida_kidapp as K
+        t = K.talk({"lines": [{"r": "he", "t": "ازيك"}, {"r": "she", "t": "تمام"}, {"r": "x", "t": "?"}], "who": ["p0"], "place": "office"})
+        self.assertEqual(t["lines"], [{"r": "he", "t": "ازيك"}, {"r": "she", "t": "تمام"}]); self.assertNotIn("who", t)
+        h = K.hear({"pcm": "x", "keep": 1, "who": ["p0"]}); self.assertNotIn("keep", h); self.assertNotIn("who", h); self.assertTrue(h["_car"])
+        same = lambda a, b: a.replace("ى", "ي") == b.replace("ى", "ي")
+        self.assertTrue(K.board({"name": "سلمي", "star": 2}, "سلمى", same)["mine"]); self.assertEqual(K.board({"name": "ليلى"}, "سلمى", same), {"mine": False})
+        self.assertEqual(K.mind_in({"add": {"pid": "house", "fact": "بتحب القطط"}}), {"add": "بتحب القطط"}); self.assertIsNone(K.mind_in({}))

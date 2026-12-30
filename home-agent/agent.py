@@ -18,6 +18,7 @@ import farida_apps   # Dec 23: Plex and the other apps her tablet installs by it
 import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
 import farida_pal   # Dec 29: Farida on a young one's own phone
 import kid_ui   # Dec 30: the young ones' apps' screens from the house, not a new APK (farida-koky / farida-layan)
+import farida_kidapp   # Dec 30: Layan's own Farida as role «kid» (the tablet's app built -Playan)
 import farida_places   # Dec 28: his places by name: what is said when he arrives and leaves, his phone's list
 import farida_map   # Dec 26: the house's own map of Egypt and his pin, for «بابا وصل البيت» (farida-tablet)
 import farida_car   # Dec 26: her app in his car, a second device with a key and a role of its own (asked for by farida-car)
@@ -1107,6 +1108,19 @@ def serve_clips(outside=False):
         def _farida(self, p, name=""):
             ip = self.client_address[0]
             qs = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
+            kid = farida_kidapp.who(self.headers.get("X-Farida-Key", ""))
+            if kid:   # Dec 30: a young one's own Farida (farida_kid.py): hers alone, whatever is asked
+                no = farida_kidapp.gate(p)
+                if no: return self._send(*no)
+                try:
+                    if p == "/farida/home.json": return self._send(200, farida_kidapp.home())
+                    if p == "/farida/conf.json": return self._send(200, farida_kidapp.conf(_farida_conf_out()))
+                    if p == "/farida/hb": return self._send(200, {"t": time.time(), "role": "kid"})
+                    if p in ("/farida/mind.json", "/farida/board.json"):
+                        more, names = dict(farida_places._more.get(kid) or {}), _mind_people_names()
+                        if p == "/farida/board.json": return self._send(200, farida_kidapp.board(farida_board.get(), more.get("name", ""), farida_board._same))
+                        view = _farida_mind_view(); return self._send(200, farida_kidapp.mind(view, names, farida_pal.pid_of(more.get("name"), names, farida_board._same, view["kids"])))
+                except Exception as e: return self._send(500, {"error": str(e)[:200]})
             if p == "/farida/home.json":
                 try:
                     who = _farida_role(self.headers.get("X-Farida-Key", ""), ip)
@@ -1327,6 +1341,19 @@ def serve_clips(outside=False):
             try: obj = json.loads(raw or b"{}")
             except ValueError: return self._send(400, {"error": "not json"})
             car = farida_car.is_car(self.headers.get("X-Farida-Key", "")); t_in = time.time()
+            kidh = False
+            if farida_kidapp.is_kid(self.headers.get("X-Farida-Key", "")):   # Dec 30: Layan's own Farida: filed under her, never the tablet's
+                key = self.headers.get("X-Farida-Key", "")
+                if p not in farida_kidapp.POST: return self._send(403, {"error": "not for her", "role": "kid"})   # (her phone reads the people, never writes them)
+                if p == "/farida/diag": return self._send(*farida_kidapp.diag_in(obj))
+                if p in ("/farida/talk", "/farida/mind"):
+                    if p == "/farida/mind":
+                        obj = farida_kidapp.mind_in(obj)
+                        if not obj: return self._send(400, {"error": "add or forget"})
+                    else: obj = farida_kidapp.talk(obj)
+                    return self._send(*_pal("/pal/talk" if p == "/farida/talk" else "/pal/note", ip, key, obj))
+                if p == "/farida/hear": obj = farida_kidapp.hear(obj); car = False; kidh = True
+                if p == "/farida/think" and isinstance(obj, dict): obj["_kid"] = True
             if car and p == "/farida/diag":
                 code, body, new = farida_car.diag_in(obj, _FDIAG_DEV, _fdiag_mask)
                 for m in new: diag("farida car: " + m)
@@ -1339,7 +1366,7 @@ def serve_clips(outside=False):
             if car and p == "/farida/hear" and isinstance(obj, dict): obj.pop("keep", None); obj.pop("who", None); obj["_car"] = True   # (what is heard around her there isn't kept: only her talks)
             if car and p == "/farida/talk" and isinstance(obj, dict): obj = {**{k: obj.get(k) for k in ("lines", "mins", "log")}, "_car": True}   # Dec 29 (he said «فريده العربيه ليها full access . read and write»)
             if car and p == "/farida/mind": return self._send(*_farida_car_mind(obj))
-            if p == "/farida/hear" and isinstance(obj, dict): obj["_lan"] = _via_of(ip) == "lan" and not car; obj["_car"] = car   # (Dec 25: her name's call is looked at as a voice at home only)
+            if p == "/farida/hear" and isinstance(obj, dict) and not kidh: obj["_lan"] = _via_of(ip) == "lan" and not car; obj["_car"] = car   # (Dec 25: her name's call is looked at as a voice at home only)
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
                                "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in,
                                "/farida/think": farida_think_in, "/farida/genie": farida_genie_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post, "/farida/heard": farida_heard_in, "/farida/selftest": self_test.took, "/farida/voice": farida_voice_in, "/farida/star": farida_star_in, "/farida/report": farida_report_in, "/farida/news": farida_news.vote}[p](obj)
@@ -11196,6 +11223,7 @@ def _farida_role(key, ip):
         with open(FARIDA_FILE) as fh: k = str(json.load(fh).get("key") or "")
     except (OSError, ValueError, AttributeError): k = ""
     if farida_car.is_car(key): return "car"
+    if farida_kidapp.is_kid(key): return "kid"   # Dec 30: a young one's own Farida app (farida_kid.py)
     if not key or not k: return ""
     if _farida_paired(key, ip, first=False): return "tablet"
     if not farida_car.take(key, _via_of(ip) in ("lan", "ts")): return "other"   # Dec 26: over his own tailnet too (the box joins it only by HIS sign-in on his phone)
@@ -11371,6 +11399,7 @@ def _farida_gate(path, ip, key):
     is logged once in 10 min per address and path, with the address's last number only and never the key.
     A person event's clip (build 22, "/farida/event.mp4": one path for every id) stays home Wi-Fi only too."""
     ts = _via_of(ip) != "lan"
+    if farida_kidapp.is_kid(key): return farida_kidapp.gate(path)   # Dec 30: Layan's own Farida, as «kid» (never the tablet's state)
     if farida_car.is_car(key):
         farida_car.seen(_via_of(ip)); no = farida_car.gate(path); k = ("car", path)
         if no and time.time() - _fgate_said.get(k, 0) > 600: _fgate_said[k] = time.time(); diag(f"farida car: refused {path[:24]}")
@@ -13938,6 +13967,7 @@ def farida_think_in(obj):
              if isinstance(t, dict) and t.get("r") in ("u", "m") and isinstance(t.get("t"), str)]
     if not turns or turns[-1]["r"] != "u": return 400, {"error": "no words"}
     said = turns[-1]["t"][:400]
+    if obj.get("_kid") and re.search(r"الجو|الطقس|حرار|النت|الانترنت|الإنترنت|الواي\s*فاي|الراوتر", said): return 200, {"text": "", "by": "nas"}   # (Dec 30: the house's words are his alone, never a child's phone)
     name = re.sub(r"[^\w\s\u0600-\u06FF]", "", str(obj.get("name") or "فريدة"))[:20] or "فريدة"
     call = re.sub(r"[^\w\s\u0600-\u06FF]", "", str(obj.get("call") or ""))[:20]
     # night 1: her games on the tablet need no internet: the house only says which one, the tablet plays it

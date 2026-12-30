@@ -26,6 +26,7 @@ public class BootReceiver extends BroadcastReceiver {
         // the launcher was what stayed; as its HOME she is what Android comes back to. Keep looks again (and tries by name).
         if (MainActivity.here == 0 && !Car.on(c) && (Car.tablet(c) || act.contains("REPLACED")) && Keep.mayShow(c)) Keep.open(c, false);
         Keep.woke(c, "after " + (act.contains("REPLACED") ? "an update" : "a start of the tablet"));
+        Kid.start(c);   // (Layan's phone, Dec 30: her place on again after a restart / an update)
         Ts.start(c);   // her Tailscale (its own process): reaches the house from outside too
     }
 }

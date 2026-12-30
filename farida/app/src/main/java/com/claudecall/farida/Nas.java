@@ -145,6 +145,7 @@ final class Nas {
 
     /** Her own random key (made once): the NAS gives the cameras' links only to the tablet it paired with. */
     static String key(Context c) {
+        if (Kid.build(c)) return KidNas.key(c);   // Dec 30: Layan's phone says the key of her row in «أماكني» (163's own), never a tablet's
         SharedPreferences p = prefs(c);
         String k = p.getString("key", "");
         if (k.length() < 32) {
