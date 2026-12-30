@@ -3079,6 +3079,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       `CamsActivity`: the grid's tiles have no sound at all, one takes a hardware decoder and the others the processor, 700 ms of buffer + the NAS's `wait`, a tile that hangs is tried again after 7 s. A tap
       enlarges the picture that is there and `Big` (its better stream, its sound at the NAS's `vol`) comes over it when it has one; the grid goes on beside the screen, so the way back is at once. A long
       press + drag: two cameras change places, kept by the house (`camorder`: the TV and his phone follow). lastResult `q`: each one's ms to its picture. Test: `camkey_test.js`.
+      BUILD 159, THE GRID IS HEARD (Dec 30, he said «التابلت لما بيعرض الكاميرات بيعرضها من غير صوت»): all the cameras together, each at the house's `vol`, opened by him or by an event; one alone = that one; «silent»
+      = none. A camera whose picture failed twice comes without sound. `q` has an s for each one heard. This replaces «no sound at all» above. Test: `camkey_test.js`.
     BUILD 150, EVERYTHING HE TELLS HER GETS A NUMBER; THE DOLLAR; MORE AI + ENTERPRISE ARCHITECTURE (Dec 28). He said: «أي حاجة أقول لها نفّذيها بعد كده تاخد serial … بدل ما أتصل هنا وأبلّغ في كلود، لأ أنا أبلّغها هي وهي تبعت
       على طول وتبدأ التصليح، بس يبقى في زي جدول … إيه اللي حصل وإيه اللي ما حصلش وإيه اللي خلص وما خلصش»; «كل يوم أعرف سعر الدولار … من الأخبار اللي أشوفها في الأول … والtrend بتاعه طالع والّا نازل»; «ومحتاج اكتر
       اخبار عن ال AI واخبار عن ال Enterprise Architecture برضو، وبنفس طريقة العرض».

@@ -50,6 +50,8 @@ import java.util.List;
  * and the others the processor (the TV hung past two; the second is the enlarged one's), and the Wi-Fi has 0.7 s to be late instead of 0.3. A tap enlarges the picture
  * that is already there, its better stream comes over it when it has a picture; the others go on beside the screen, so the
  * way back is at once. A long press lifts a camera: dropped on another one they change places, and the house keeps the order.
+ * Build 159 (Dec 30, he said «التابلت لما بيعرض الكاميرات بيعرضها من غير صوت»): every camera of the grid is heard, together, each
+ * at the house's own level for it (`vol`); one alone = only that one. A camera whose picture failed twice comes without its sound first.
  */
 public class CamsActivity extends Activity {
     static final String TAG = "Farida";
@@ -100,7 +102,7 @@ public class CamsActivity extends Activity {
             hw = fails < 1 && used < HW_MAX;   // (the others, and one that didn't come: the processor; a sub stream is 768x432)
             m.setHWDecoderEnabled(hw, hw);
             m.addOption(":network-caching=" + (CACHE_MS + delay));
-            m.addOption(":no-audio");   // the grid is silent: the enlarged one has the sound (Big)
+            if (fails > 1) m.addOption(":no-audio");   // build 159: all of them are heard; the picture goes first for one that doesn't come
             openAt = SystemClock.elapsedRealtime();
             m.addOption(":rtsp-tcp");
             p.setMedia(m);
@@ -117,11 +119,14 @@ public class CamsActivity extends Activity {
                             Log.i(TAG, "picture " + name);
                         }
                         break;
+                    case MediaPlayer.Event.Playing:
+                    case MediaPlayer.Event.ESAdded: sound(); break;   // (its sound begins after play(): the level is set again then)
                     case MediaPlayer.Event.EncounteredError: again("VLC error"); break;
                     case MediaPlayer.Event.EndReached: again("the stream ended"); break;
                 }
             });
-            p.play();
+            p.play(); sound();
+            for (int k = 1; k <= 5; k++) h.postDelayed(CamsActivity.this::sound, 1500L * k);
             h.removeCallbacks(stuck); h.postDelayed(stuck, STUCK_MS);
         }
 
@@ -159,7 +164,7 @@ public class CamsActivity extends Activity {
             final MediaPlayer me = p;
             p.setEventListener(ev -> {
                 if (me != p) return;
-                if (ev.type == MediaPlayer.Event.Vout && ev.getVoutCount() > 0 && !up) { up = true; fails = 0; h.removeCallbacks(stuck); h.postDelayed(() -> { if (big == this) layout(); }, 350); }
+                if (ev.type == MediaPlayer.Event.Vout && ev.getVoutCount() > 0 && !up) { up = true; fails = 0; h.removeCallbacks(stuck); sound(); h.postDelayed(() -> { if (big == this) layout(); }, 350); }
                 else if (ev.type == MediaPlayer.Event.Playing || ev.type == MediaPlayer.Event.ESAdded) sound();
                 else if (ev.type == MediaPlayer.Event.EncounteredError || ev.type == MediaPlayer.Event.EndReached) again();
             });
@@ -167,12 +172,12 @@ public class CamsActivity extends Activity {
             for (int k = 1; k <= 5; k++) h.postDelayed(CamsActivity.this::sound, 1500L * k);
             h.removeCallbacks(stuck); h.postDelayed(stuck, 12000);
         }
-        void again() { fails++; if (up) { up = false; layout(); } h.removeCallbacks(retry); h.removeCallbacks(stuck); h.postDelayed(retry, Math.min(15000, 2000L * fails)); }   // (the small one's picture stays meanwhile)
+        void again() { fails++; if (up) { up = false; layout(); sound(); } h.removeCallbacks(retry); h.removeCallbacks(stuck); h.postDelayed(retry, Math.min(15000, 2000L * fails)); }   // (the small one's picture stays meanwhile)
         void stop() { h.removeCallbacks(retry); h.removeCallbacks(stuck); if (p != null) { MediaPlayer o = p; p = null; o.setEventListener(null); o.stop(); o.detachViews(); o.release(); } }
         void close() { stop(); root.removeView(video); }
     }
     Big big;
-    void big(Tile t) { if (big != null) { Big o = big; big = null; o.close(); } if (t != null) big = new Big(t); }
+    void big(Tile t) { if (big != null) { Big o = big; big = null; o.close(); } if (t != null) big = new Big(t); sound(); }
     /** a place beside the screen: what is there goes on playing, unseen (two pictures over each other have no sure order) */
     FrameLayout.LayoutParams side(int w, int hh) { FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, hh); lp.gravity = Gravity.TOP | Gravity.LEFT; lp.leftMargin = root.getWidth() + dp(20); return lp; }
 
@@ -289,8 +294,10 @@ public class CamsActivity extends Activity {
         if (shown == 0 && s >= 10 && !"closed".equals(why) && !"stopped".equals(why) && !"off".equals(why)) Diag.add("event cameras: no picture (" + why + ", " + tiles.size() + " cameras)");
     }
 
-    /** for the house's log, numbers only: each camera's time to its picture in ms (-1 none), h = a hardware decoder */
-    String quality() { StringBuilder q = new StringBuilder(); for (Tile t : tiles) q.append(q.length() > 0 ? " " : "").append(t.ms).append(t.hw ? "h" : ""); return q.toString(); }
+    /** for the house's log, numbers only: each camera's time to its picture in ms (-1 none), h = a hardware decoder, s = its sound came */
+    String quality() { StringBuilder q = new StringBuilder(); for (Tile t : tiles) q.append(q.length() > 0 ? " " : "").append(t.ms).append(t.hw ? "h" : "").append(heard(t) ? "s" : ""); return q.toString(); }
+
+    static boolean heard(Tile t) { try { return t.p != null && t.p.getAudioTracksCount() > 0; } catch (Throwable e) { return false; } }
 
     /** he turned the screen off: nothing of hers stays up */
     void off() { end("off"); }
@@ -475,7 +482,12 @@ public class CamsActivity extends Activity {
         big(tiles.get(full));
     }
 
-    void sound() { if (big != null && big.p != null) big.p.setVolume(MainActivity.silent ? 0 : big.t.vol); }
+    /** who is heard: the grid = all of them; one alone = that one, from its better stream once that has a picture, never twice */
+    void sound() {
+        boolean no = MainActivity.silent;
+        for (Tile t : tiles) if (t.p != null) t.p.setVolume(!no && (full < 0 || t == tiles.get(full) && !(big != null && big.up)) ? t.vol : 0);
+        if (big != null && big.p != null) big.p.setVolume(!no && big.up ? big.t.vol : 0);
+    }
 
     // ---- a long press lifts a camera; dropped on another they change places (the house keeps the order: the TV and his phone follow it)
     Tile held; TextView ghost; int over0 = -1; float gx, gy;
