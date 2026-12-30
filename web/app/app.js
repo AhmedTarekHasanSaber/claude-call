@@ -3348,8 +3348,14 @@
       // rule 11 (Dec 30): the house's own dist file first at home (rule 1), GitHub away
       if (!apkInfo && Lan.base() && !/^http:\/\/100\./.test(Lan.base())) { try { const r = await fetch(Lan.base() + "/dist/version.json?t=" + Date.now(), { cache: "no-store", signal: AbortSignal.timeout(4000) }); if (r.ok) apkInfo = await r.json(); } catch (e) {} }
       if (!apkInfo) apkInfo = await (await fetch("https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/version.json?t=" + Date.now(), { cache: "no-store" })).json();
-      const lt = $("#updlatest");   // rule 11: «✓ آخر نسخة» or «فيه أحدث: M» beside the number
-      if (lt && apkInfo && apkInfo.versionCode) { const nw = apkInfo.versionCode > (s.versionCode || 0); lt.className = nw ? "updnew" : "updok"; lt.textContent = nw ? tr("فيه أحدث: ") + apkInfo.versionCode : tr("✓ آخر نسخة"); }
+      // rule 11: ✓ only on the RELEASE number (the highest of every app's dist file, Dec 30 «يبقى رقم الاصدار زي الباقيين كلهم»), else «فيه أحدث: N»
+      if (!checkApk.rel) checkApk.rel = (async () => { let best = apkInfo && apkInfo.versionCode || 0;
+        const home = Lan.base() && !/^http:\/\/100\./.test(Lan.base()) ? Lan.base() + "/dist/" : "", gh = "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/";
+        await Promise.all(["farida-version.json", "farida-car-version.json", "tv-version.json", "board-version.json", "koky-version.json", "layan-version.json"].map(async (f) => {
+          for (const b of home ? [home, gh] : [gh]) { try { const r = await fetch(b + f + "?t=" + Date.now(), { cache: "no-store", signal: AbortSignal.timeout(5000) }); if (r.ok) { const j = await r.json(); best = Math.max(best, +j.versionCode || 0); return; } } catch (e) {} } }));
+        return best; })();
+      const rel = await checkApk.rel, lt = $("#updlatest");
+      if (lt && rel) { const nw = rel > (s.versionCode || 0); lt.className = nw ? "updnew" : "updok"; lt.textContent = nw ? tr("فيه أحدث: ") + rel : tr("✓ آخر نسخة"); }
       const el = $("#updbanner");
       if (!el || !apkInfo || !(apkInfo.versionCode > (s.versionCode || 0))) return;
       el.innerHTML = `<div class="card upd"><button class="row" id="getapk"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.down || I.phone}</div>
