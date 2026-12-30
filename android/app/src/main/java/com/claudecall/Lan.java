@@ -27,10 +27,37 @@ public class Lan {
     static volatile long lanBadUntil = 0;
     static volatile android.content.Context app;
 
+    // Dec 30 (his rules 1-2, «على واي فاي البيت … local … never Tailscale / the cloud»): the phone is HOME when its network is a Wi-Fi
+    // and it has an address in the same /24 as the NAS's LAN door. Then everything goes to the LAN door only: no Tailscale, no
+    // relay, no GitHub, no ntfy while the house answers inside. Asked again on every network change (Lan.homeAt reset).
+    static volatile long homeAt; private static volatile boolean home;
+    static boolean atHome(android.content.Context c) {
+        if (c == null) return false;
+        long now = System.currentTimeMillis();
+        if (now - homeAt < 5000) return home;
+        boolean h = false;
+        try {
+            String lan = Prefs.lanBase(c); String host = lan.isEmpty() ? "" : android.net.Uri.parse(lan).getHost();
+            android.net.ConnectivityManager cm = c.getSystemService(android.net.ConnectivityManager.class);
+            android.net.Network n = cm.getActiveNetwork();
+            android.net.NetworkCapabilities nc = n == null ? null : cm.getNetworkCapabilities(n);
+            if (host != null && !host.isEmpty() && nc != null && nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) {
+                String pre = host.substring(0, Math.max(0, host.lastIndexOf('.') + 1));
+                android.net.LinkProperties lp = cm.getLinkProperties(n);
+                if (lp != null && !pre.isEmpty()) for (android.net.LinkAddress la : lp.getLinkAddresses()) {
+                    String ip = la.getAddress().getHostAddress();
+                    if (la.getAddress() instanceof java.net.Inet4Address && ip != null && ip.startsWith(pre)) { h = true; break; }
+                }
+            }
+        } catch (Exception ignored) { }
+        home = h; homeAt = now; return h;
+    }
+
     /** Returns {code, body}. GET when body is empty. */
     static String[] fetch(String url, String body, int timeoutMs) {
         android.content.Context c = app;
         String lan = c == null ? "" : Prefs.lanBase(c), ts = c == null ? "" : Prefs.tsBase(c);
+        if (!lan.isEmpty() && url != null && url.startsWith(lan + "/") && atHome(c)) return fetch1(url, body, timeoutMs);   // home: the LAN door only
         if (!lan.isEmpty() && !ts.isEmpty() && url != null && url.startsWith(lan + "/")) {
             if (System.currentTimeMillis() >= lanBadUntil) {
                 String[] r = fetch1(url, body, Math.min(timeoutMs, 1500));

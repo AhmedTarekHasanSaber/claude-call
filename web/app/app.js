@@ -804,6 +804,11 @@
       const lanOk = Lan.can() && (suffix === "cmd" || suffix === "a");
       // inside the house first (he asked, Dec 12): on the home Wi-Fi a command / an answer goes straight to the NAS (no
       // internet, faster); away from home it fails in 2.5 s and the house isn't tried again for 10 minutes
+      // Dec 30 (his rules 1-2): on the house Wi-Fi (the app says so, APK after 164) the LAN door ONLY: tried again, never ntfy
+      if (lanOk && st.home && !Lan.served) {
+        try { await Lan.req("/cc/in/" + suffix, obj, 4000); } catch (e) { if (/مفتاح/.test(e.message)) throw e; await new Promise((r) => setTimeout(r, 1500)); await Lan.req("/cc/in/" + suffix, obj, 8000); }
+        Lan.sent[obj.id] = 1; HomeLine.draw(); return;
+      }
       if (lanOk && !Lan.served && Date.now() - (Lan.awayAt || 0) > 10 * 60e3) {
         try { await Lan.req("/cc/in/" + suffix, obj, 2500); Lan.sent[obj.id] = 1; HomeLine.draw(); return; }
         catch (e) { if (/مفتاح/.test(e.message)) throw e; Lan.awayAt = Date.now(); }
@@ -1860,6 +1865,7 @@
       try {
         const st = JSON.parse(native.getState());
         if (!st.server || !st.channel) return House.get();
+        if (st.home && Lan.can()) { await viaLan(); return House.get(); }   // Dec 30: home = the house's own heartbeat only, never ntfy
         const ac = new AbortController(), to = setTimeout(() => ac.abort(), 12000);
         const r = await fetch(`${st.server}/${st.channel}-hb/json?poll=1&since=${!Lan.base() ? "12h" : House.get() ? "35m" : "60m"}`, { signal: ac.signal });
         const lines = (await r.text()).trim().split("\n").filter(Boolean);

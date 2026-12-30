@@ -47,9 +47,11 @@ public class Updater {
                 Prefs.setLastUpdateCheck(c, System.currentTimeMillis());
                 // Dec 29 (his rule 1, «local at home»): on the house Wi-Fi the house's own copy first (/dist/ on its LAN door), GitHub
                 // only away or when the house doesn't answer; the APK's sha256 is checked when the json has it
-                String lan = ListenService.lanUp ? Prefs.lanBase(c) : "", from = "";
+                boolean home = Lan.atHome(c);   // home (Dec 30, rules 1-2): the house's copy only, never GitHub
+                String lan = ListenService.lanUp || home ? Prefs.lanBase(c) : "", from = "";
                 JSONObject v = null;
                 if (!lan.isEmpty()) { try { v = json(lan + "/dist/version.json?t=" + System.currentTimeMillis(), 5000); from = lan + "/dist/"; } catch (Exception ignored) { } }
+                if (v == null && home) { if (manual) toast(ctx, Prefs.t("البيت مش بيرد دلوقتي، هجرّب تاني", "The house isn't answering now, I'll try again")); return; }
                 if (v == null) { v = json(VERSION_URL + "?t=" + System.currentTimeMillis(), 20000); from = WebSync.RAW + "dist/"; }
                 if (v.getLong("versionCode") <= currentVersion(c)) { if (manual) toast(ctx, Prefs.t("عندك آخر نسخة ✅", "You have the latest version ✅")); return; }
                 if (ListenService.callActive || !ListenService.queue.isEmpty()) return;   // never during a call
@@ -57,7 +59,7 @@ public class Updater {
                 String sha = v.optString("sha256", "");
                 File apk;
                 try { apk = download(c, from + "claude-call.apk?t=" + System.currentTimeMillis(), sha); }
-                catch (Exception e) { if (from.startsWith(WebSync.RAW)) throw e; apk = download(c, WebSync.RAW + "dist/claude-call.apk?t=" + System.currentTimeMillis(), sha); }
+                catch (Exception e) { if (from.startsWith(WebSync.RAW) || home) throw e; apk = download(c, WebSync.RAW + "dist/claude-call.apk?t=" + System.currentTimeMillis(), sha); }
                 install(c, apk, v.optLong("versionCode"));
             } catch (Exception e) {
                 if (manual) toast(ctx, Prefs.t("مقدرتش أحدّث: ", "Couldn't update: ") + e.getMessage());

@@ -123,6 +123,7 @@ public class JsBridge {
             j.put("popUpOk", ListenService.canPopUp(a));
             j.put("installOk", a.getPackageManager().canRequestPackageInstalls());
             j.put("queue", ListenService.queue.size());
+            j.put("home", Lan.atHome(a));   // Dec 30: on the house Wi-Fi = the LAN door only (the page asks no ntfy / Tailscale then)
         } catch (Exception ignored) { }
         return j.toString();
     }

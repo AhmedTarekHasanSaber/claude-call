@@ -48,7 +48,7 @@ public class WebSync {
             if (!lan.isEmpty() && Lan.allowed(lan + "/cc/manifest.json")) {
                 try { byte[] b = get(lan + "/cc/manifest.json", 2500); new JSONObject(new String(b, "UTF-8")); lanM = new String(b, "UTF-8"); mb = b; } catch (Exception ignored) { }
             }
-            try {
+            if (mb == null || !Lan.atHome(c)) try {   // home with the house's copy: never GitHub (Dec 30, rules 1-2)
                 byte[] g = get(RAW + "web/manifest.json" + q, timeoutMs);
                 if (mb == null || new JSONObject(new String(g, "UTF-8")).optInt("version", 0) > new JSONObject(lanM).optInt("version", 0)) { mb = g; lanM = null; }
             } catch (Exception e) { if (mb == null) throw e; }   // no internet: the NAS's copy is enough
@@ -64,6 +64,7 @@ public class WebSync {
                 out.getParentFile().mkdirs();
                 byte[] body = null;
                 if (lanM != null && f.startsWith("app/")) try { body = get(lan + "/cc/" + f, timeoutMs); } catch (Exception ignored) { }
+                if (body == null && lanM != null && Lan.atHome(c)) return false;   // home: wait for the house's copy, not GitHub
                 if (body == null) body = get(RAW + "web/" + f + q, timeoutMs * 2);
                 try (FileOutputStream o = new FileOutputStream(out)) { o.write(body); }
             }

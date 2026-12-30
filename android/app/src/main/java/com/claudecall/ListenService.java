@@ -288,6 +288,13 @@ public class ListenService extends Service {
     private void loop() {
         int backoff = 2;
         while (running) {
+            // home (Dec 30, his rules 1-2): no ntfy while the house answers on the Wi-Fi (lanLoop rings its calls); only when it
+            // has said nothing there for 2 minutes is ntfy opened, so a call can still ring
+            if (Lan.atHome(this) && System.currentTimeMillis() - lanSeenAt < 120_000) {
+                status = Prefs.t("على واي فاي البيت · بكلّم الـ NAS جوّه ✅", "On the home Wi-Fi · talking to the NAS inside ✅");
+                try { Thread.sleep(5000); } catch (InterruptedException ie) { break; }
+                continue;
+            }
             try {
                 String url = Prefs.server(this) + "/" + Prefs.channel(this) + "-q/json?since=" + Prefs.since(this);
                 status = Prefs.t("بيتصل بالسيرفر…", "Connecting to the server…");
@@ -337,7 +344,8 @@ public class ListenService extends Service {
                     && System.currentTimeMillis() - lastFind > 5 * 60_000) { lastFind = System.currentTimeMillis(); Lan.find(this, 8973); }
             org.json.JSONArray items = Lan.out(this, "q", since - 60);
             if (items == null) { lanUp = false; continue; }
-            lanUp = true;
+            lanUp = true; lanSeenAt = System.currentTimeMillis();
+            if (Lan.atHome(this)) try { HttpURLConnection h = current; if (h != null) h.disconnect(); } catch (Exception ignored) { }   // home: close ntfy (the loop waits)
             status = Prefs.t("على واي فاي البيت · بكلّم الـ NAS جوّه ✅", "On the home Wi-Fi · talking to the NAS inside ✅");
             since = Math.max(since, System.currentTimeMillis() / 1000.0 - 600);
             for (int i = 0; i < items.length(); i++) {
@@ -361,7 +369,7 @@ public class ListenService extends Service {
         if (lanSeen.size() > 500) lanSeen.clear();
         return lanSeen.add(id);
     }
-    static volatile boolean lanUp;
+    static volatile boolean lanUp; static volatile long lanSeenAt;
 
     /** Dec 21: the app's Tailscale got stuck when the phone left the home Wi-Fi for mobile data. A new network (Wi-Fi ↔
      *  mobile data) starts it afresh, and the home Wi-Fi address is tried again at once. */
@@ -371,7 +379,10 @@ public class ListenService extends Service {
         final Context app = getApplicationContext();
         netCb = new android.net.ConnectivityManager.NetworkCallback() {
             android.net.Network last;
+            @Override public void onLinkPropertiesChanged(android.net.Network n, android.net.LinkProperties lp) { Lan.homeAt = 0; }
+            @Override public void onLost(android.net.Network n) { Lan.homeAt = 0; }
             @Override public void onAvailable(android.net.Network n) {
+                Lan.homeAt = 0;
                 boolean changed = last != null && !n.equals(last);
                 last = n;
                 if (!changed) return;

@@ -136,7 +136,8 @@ public class PlaceWatch {
         if (secret.isEmpty()) return true;   // (nothing to sign with: nothing to retry)
         // the home Wi-Fi only while the house answers there; else Tailscale straight (never a private address on another Wi-Fi),
         // and without telling Ts it failed (a missed fix must not restart Tailscale)
-        String base = ListenService.lanUp && !lan.isEmpty() ? lan : !ts.isEmpty() ? Ts.base(ts) : "";
+        boolean home = Lan.atHome(c);   // home: the LAN door only (Dec 30, rules 1-2)
+        String base = (ListenService.lanUp || home) && !lan.isEmpty() ? lan : !ts.isEmpty() ? Ts.base(ts) : "";
         if (base.isEmpty()) { lastErr = "no way to the house"; return false; }
         JSONObject cmd = new JSONObject().put("op", "farida_fix").put("src", "phone")
             .put("vc", Updater.currentVersion(c)).put("inst", Updater.installer(c))   // the house knows which build runs (no place in these)
@@ -151,7 +152,7 @@ public class PlaceWatch {
             if ("200".equals(r1[0])) return true;
             if (r.length > 2) r = new String[]{r[0], r[1], r[2] + " / on Wi-Fi " + r1[0] + (r1.length > 2 ? " " + r1[2] : "")};
         }
-        if ("0".equals(code) && base.equals(lan) && !ts.isEmpty()) {   // (Dec 29: the Wi-Fi didn't answer: Tailscale once, the old way only knew one door)
+        if ("0".equals(code) && base.equals(lan) && !ts.isEmpty() && !home) {   // (home: never Tailscale; it is sent again later)   // (Dec 29: the Wi-Fi didn't answer: Tailscale once, the old way only knew one door)
             String[] r2 = Lan.fetch1(Ts.base(ts) + "/cc/in/cmd", o.toString(), 8000);
             if ("200".equals(r2[0])) return true;
             if (r.length > 2) r = new String[]{r[0], r[1], r[2] + " / Tailscale " + r2[0] + (r2.length > 2 ? " " + r2[2] : "")};
