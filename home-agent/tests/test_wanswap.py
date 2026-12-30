@@ -159,3 +159,65 @@ class Run(unittest.TestCase):
         self.assertEqual(agent.wan_swap_op({"to": "1"})["state"], "doing")
         agent.WAN_SWAP.clear()
         self.assertEqual(agent.wan_swap_op({"to": "0"})["state"], "failed")
+
+
+class VpnSwitch(unittest.TestCase):
+    """Dec 30: HIS switch turns the router's VPN off / on; a reboot keeps his choice; off lifts the kill switch."""
+    def router(self, script, nv):
+        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d)
+        b = os.path.join(d, "bin"); os.makedirs(b); nvd = os.path.join(d, "nv"); os.makedirs(nvd)
+        for k, v in nv.items(): open(os.path.join(nvd, k), "w").write(v + "\n")
+        fakes = {"nvram": '#!/bin/sh\nD=$FAKEDIR/nv\ncase "$1" in get) cat $D/$2 2>/dev/null ;; set) echo "${2#*=}" > $D/${2%%=*}; echo "set $2" >> $FAKEDIR/log ;; unset) rm -f $D/$2 ;; commit) echo commit >> $FAKEDIR/log ;; esac\n',
+                 "service": '#!/bin/sh\necho "svc $1" >> $FAKEDIR/log\n', "ip": '#!/bin/sh\necho "ip $*" >> $FAKEDIR/log\n', "sleep": "#!/bin/sh\n"}
+        for n, t in fakes.items(): open(os.path.join(b, n), "w").write(t); os.chmod(os.path.join(b, n), 0o755)
+        for n in ("cat", "rm", "echo", "grep", "tr"): os.symlink(BB, os.path.join(b, n))
+        subprocess.run([BB, "sh", "-c", script.replace("__U__", "1")], env={"PATH": b, "FAKEDIR": d}, check=True, timeout=20)
+        rd = lambda f: open(os.path.join(d, f)).read().strip() if os.path.exists(os.path.join(d, f)) else None
+        return {k: rd("nv/" + k) for k in ("vpn_clientx_eas", "vpn_client1_enforce", "cc_vpn_enforce")}, rd("log") or ""
+
+    @unittest.skipUnless(BB, "busybox")
+    def test_off_lifts_the_kill_switch_and_on_puts_his_settings_back(self):
+        nv, log = self.router(agent.VPN_OFF_SH, {"vpn_clientx_eas": "2,1,", "vpn_client1_enforce": "1"})
+        self.assertEqual(nv, {"vpn_clientx_eas": "2,", "vpn_client1_enforce": "0", "cc_vpn_enforce": "1"})
+        for x in ("commit", "svc stop_vpnclient1", "ip route del prohibit default table ovpnc1", "svc restart_dnsmasq"): self.assertIn(x, log)
+        nv2, log2 = self.router(agent.VPN_ON_SH, {k: v for k, v in nv.items() if v is not None})
+        self.assertEqual(nv2, {"vpn_clientx_eas": "2,1,", "vpn_client1_enforce": "1", "cc_vpn_enforce": None})
+        self.assertIn("svc start_vpnclient1", log2)
+
+    @unittest.skipUnless(BB, "busybox")
+    def test_odd_lists(self):
+        self.assertEqual(self.router(agent.VPN_OFF_SH, {"vpn_clientx_eas": "1", "vpn_client1_enforce": "1"})[0]["vpn_clientx_eas"], "")
+        self.assertEqual(self.router(agent.VPN_ON_SH, {"vpn_clientx_eas": "2"})[0]["vpn_clientx_eas"], "2,1,")
+        self.assertEqual(self.router(agent.VPN_ON_SH, {"vpn_clientx_eas": ""})[0]["vpn_clientx_eas"], "1,")
+        nv, log = self.router(agent.VPN_ON_SH, {"vpn_clientx_eas": "1,", "vpn_client1_enforce": "1"})
+        self.assertNotIn("commit", log)   # nothing changed: no flash write
+
+    def setUp(self):
+        agent.VPN_OP.clear(); agent.WAN_SWAP.clear()
+        for k in ("diag", "house_event", "problem", "problem_ok"):
+            p = mock.patch.object(agent, k, lambda *a, **kw: None); p.start(); self.addCleanup(p.stop)
+        p = mock.patch.object(agent.time, "sleep", lambda s: None); p.start(); self.addCleanup(p.stop)
+
+    def test_off_with_no_internet_after_is_a_failure(self):
+        st = {"eas": "1,", "st": "2"}
+        def rt(c, t=20):
+            if "stop_vpnclient" in c: st.update(eas="", st="0")
+            return f"eas={st['eas']}\nst={st['st']}" if c.startswith("echo eas=") else ""
+        with mock.patch.object(agent, "_rt", rt), mock.patch.object(agent, "_net_ok", lambda: False):
+            agent._vpn_set(False)
+        self.assertEqual(agent.VPN_OP["state"], "failed"); self.assertIn("النت مارجعش", agent.VPN_OP["say"])
+        with mock.patch.object(agent, "_rt", rt), mock.patch.object(agent, "_net_ok", lambda: True):
+            agent._vpn_set(False)
+            self.assertEqual(agent.VPN_OP["state"], "done")
+            look = agent.vpn_op({"look": 1})
+        self.assertEqual((look["on"], look["op"]["state"]), (False, "done"))   # the phone sees how the switch ended
+
+    def test_a_swap_never_brings_back_a_vpn_he_turned_off(self):
+        with mock.patch.object(agent, "_rt", lambda c, t=20: "eas="):
+            self.assertEqual(agent._wan_vpn_ok(), (True, []))
+        with mock.patch.object(agent, "_rt", lambda c, t=20: ""):   # no answer is not «up»
+            self.assertEqual(agent._wan_vpn_ok(), (False, []))
+
+    def test_not_during_a_swap(self):
+        agent.WAN_SWAP.update(state="doing", at=agent.time.time())
+        with self.assertRaises(ValueError): agent.vpn_op({"set": False})

@@ -456,6 +456,12 @@ Rules for whoever changes this project (a person or Claude):
   (another reboot). One swap at a time, a NAS restart finishes it (`wan_swap_resume`), the health loop rests meanwhile;
   no day is counted before the router's clock syncs (cc-wan tick waits for ntp_ready). Fable read it first (12 points, done).
   Tests: `test_wanswap.py`. A hold on the line that is already first in the order (unit 0, left only by a failover) says so.
+  HIS VPN SWITCH (Dec 30 morning, to the mobile thread: «ضيفي لي اوبشن في الصفحه بتاعه الشبكه على الموبايل … ان انا اقدر انيبل
+  او ديسيبل الفي بي ان»; on the phone to this thread: «نظبط يا فريد … فاهمه صح»): the old «the VPN is never dropped» became «only HE
+  turns it off or on». `{op:"vpn", look:1}` / `{op:"vpn", set:bool}` (his phone only, never Farida): off = client 1 out of the
+  start-at-boot list `vpn_clientx_eas` (a reboot keeps his choice) + stop + firewall restart (the kill switch lets the house out);
+  on = back in the list + start, confirmed when the tunnel is up (state 2). The house never turns it back on by itself: a line swap
+  brings back only a VPN in that list. Tests: `VpnSwitch` in `test_wanswap.py`.
 
 ## The app
 - **He arranges the app his way, and it stays** (Dec 15 «لما ادوس عالايكونات دي hold تتهز زي iphone و اعرف اعدل اماكنهم

@@ -10452,10 +10452,90 @@ def _wan_wait(want, secs, line_secs=360):
     return "line" if line else ""
 
 def _wan_vpn_ok():
-    eas = _rt("nvram get vpn_clientx_eas") or ""
-    us = [u for u in re.findall(r"\d", eas)]
-    if not eas: return False, []   # no answer = not known, never «up»
+    eas = _rt("echo eas=$(nvram get vpn_clientx_eas)")
+    if not eas.startswith("eas="): return False, []   # no answer = not known, never «up»
+    us = re.findall(r"\d", eas)
+    if not us: return True, []   # he turned the VPN off himself (Dec 30): nothing to bring back
     return all(_rt(f"nvram get vpn_client{u}_state") == "2" for u in us), us
+
+# ---- his VPN switch (Dec 30, he asked from the mobile thread: «ضيفي لي اوبشن في الصفحه بتاعه الشبكه … انيبل او ديسيبل
+# الفي بي ان», and confirmed on the phone «نظبط»). The old rule «the VPN is never dropped» became: only HE turns it off or on,
+# from his phone's switch; Claude and the house never touch it on their own (a swap brings back only a VPN he left on).
+# Off = client 1 out of the start-at-boot list (vpn_clientx_eas, so a reboot keeps his choice) + stopped + the firewall
+# restarted so its kill switch lets the house out; on = back in the list + started, confirmed when its tunnel is up.
+VPN_U = "1"
+VPN_OP = {}   # {state doing|done|failed, want, at, say}
+
+def _vpn_look():
+    out = _rt(f"echo eas=$(nvram get vpn_clientx_eas); echo st=$(nvram get vpn_client{VPN_U}_state)", 15)
+    d = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+    if "eas" not in d: return {"on": None, "vpn_state": "", "say": "الراوتر ماردّش"}
+    boot, st = VPN_U in re.findall(r"\d+", d["eas"]), d.get("st", "")
+    on = boot or st in ("1", "2")
+    return {"on": on, "vpn_state": st, "say": "الـ VPN شغال" if st == "2" else "الـ VPN بيتوصّل" if on else "الـ VPN مقفول"}
+
+def _net_ok():   # the house's internet, names included (Exclusive DNS goes away with the VPN)
+    try: socket.getaddrinfo("www.google.com", 443); return _inet_ok()
+    except OSError: return False
+
+# Merlin 386: the kill switch is a «prohibit default» route in table ovpnc1 (vpnrouting.sh), not the firewall; it stays
+# while vpn_client1_enforce=1, a reboot too. Off keeps his old setting in cc_vpn_enforce and puts it back on «on».
+VPN_OFF_SH = r"""u=__U__; e=$(nvram get vpn_clientx_eas); n=$(echo "$e" | tr ',' '\n' | grep -v -x "$u" | grep . | tr '\n' ',')
+c=0; [ "$n" != "$e" ] && { nvram set vpn_clientx_eas="$n"; c=1; }
+f=$(nvram get vpn_client${u}_enforce); [ "$f" != 0 ] && { nvram set cc_vpn_enforce="$f"; nvram set vpn_client${u}_enforce=0; c=1; }
+[ $c = 1 ] && nvram commit
+service stop_vpnclient$u; sleep 3
+ip route del prohibit default table ovpnc$u 2>/dev/null; ip route flush cache; service restart_dnsmasq; service restart_firewall
+"""
+VPN_ON_SH = r"""u=__U__; e=$(nvram get vpn_clientx_eas); c=0
+case ",$e," in *",$u,"*) ;; *) nvram set vpn_clientx_eas="${e:+${e%,},}$u,"; c=1 ;; esac
+f=$(nvram get cc_vpn_enforce); [ -n "$f" ] && { nvram set vpn_client${u}_enforce="$f"; nvram unset cc_vpn_enforce; c=1; }
+[ $c = 1 ] && nvram commit
+service start_vpnclient$u
+"""
+
+def _vpn_set(want):
+    try:
+        if want:
+            _rt(VPN_ON_SH.replace("__U__", VPN_U), 40)
+            t0 = time.time()
+            while time.time() - t0 < 100:
+                time.sleep(5)
+                if _vpn_look()["vpn_state"] == "2": break
+            v = _vpn_look(); ok = v["vpn_state"] == "2"
+            if ok:
+                for _ in range(6):
+                    if _net_ok(): break
+                    time.sleep(5)
+                ok = _net_ok()
+        else:
+            _rt(VPN_OFF_SH.replace("__U__", VPN_U), 60)
+            time.sleep(10); v = _vpn_look(); ok = v["on"] is False
+            if ok and not _net_ok():   # once more, then the truth
+                _rt(f"ip route del prohibit default table ovpnc{VPN_U} 2>/dev/null; ip route flush cache; service restart_dnsmasq", 40); time.sleep(10)
+                ok = _net_ok()
+        VPN_OP.update(on=v["on"], vpn_state=v["vpn_state"], say=v["say"], state="done" if ok else "failed")
+        if not ok: VPN_OP["say"] = (("الـ VPN مارضيش يتوصّل" if v["vpn_state"] != "2" else "الـ VPN اتوصّل بس النت مارجعش") if want
+                                    else ("الـ VPN مارضيش يتقفل" if v["on"] is not False else "الـ VPN اتقفل بس النت مارجعش")) + f" ({v['say']})"
+        house_event("net", ("شغّلت" if want else "قفلت") + " الـ VPN من التليفون" + ("" if ok else ": " + VPN_OP["say"]))
+        diag(f"vpn switch from his phone: {'on' if want else 'off'} -> {'ok' if ok else 'NOT'} ({v}); internet {'ok' if _net_ok() else 'NOT ok'}")
+        if not ok: problem("vpn_switch", "زرار الـ VPN ماكمّلش", VPN_OP["say"])
+        else: problem_ok("vpn_switch", "زرار الـ VPN كمّل", "بيتأكد من النت بعد ما يقفل أو يشغّل")
+    except Exception as e:
+        VPN_OP.update(state="failed", say="مقدرتش أكمّل: " + str(e)[:80]); diag(f"vpn switch: {str(e)[:200]}")
+
+def vpn_op(req):
+    """{look: 1} = the VPN now (+ op = the last switch: doing / done / failed); {set: true|false} = HIS switch."""
+    if "set" not in req:
+        busy = VPN_OP.get("state") == "doing" and time.time() - VPN_OP.get("at", 0) < 180
+        return {**({"on": None, "vpn_state": "", "say": VPN_OP.get("say", "")} if busy else _vpn_look()), "op": dict(VPN_OP)}
+    want = bool(req["set"])
+    with _wan_swap_lock:
+        if VPN_OP.get("state") == "doing" and time.time() - VPN_OP.get("at", 0) < 180: return {"op": dict(VPN_OP), "say": VPN_OP.get("say", "")}
+        if WAN_SWAP.get("state") == "doing": raise ValueError("الخطين بيتبدّلوا دلوقتي، استنى لما يخلصوا")
+        VPN_OP.clear(); VPN_OP.update(state="doing", want=want, at=time.time(), say="بيشغّل الـ VPN…" if want else "بيقفل الـ VPN…")
+    threading.Thread(target=_vpn_set, args=(want,), daemon=True).start()
+    return {"op": dict(VPN_OP), "say": VPN_OP["say"]}
 
 def _wan_swap_run(to, frm, step="flip"):
     nm = _line_name(to)
@@ -10535,6 +10615,7 @@ def wan_swap_op(req):
     to = str(req.get("to", ""))
     with _wan_swap_lock:
         if WAN_SWAP.get("state") == "doing" and time.time() - WAN_SWAP.get("at", 0) < 2400: return dict(WAN_SWAP)
+        if VPN_OP.get("state") == "doing" and to == "1": raise ValueError("الـ VPN بيتشغّل أو بيتقفل دلوقتي، استنى ثواني")
         if to == "1": WAN_SWAP.clear(); WAN_SWAP.update(state="doing", to=to, at=time.time(), step="read")
     if to not in ("0", "1"): raise ValueError("خط مش معروف")
     if to == "0":   # unit 0 is first in the router's order already: the router left it only because it was down (failover)
@@ -16192,6 +16273,11 @@ def devices(msg, out=None):
             try: sw = wan_swap_op(req)
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
             st({"id": rid, "kind": "devices", "swap": sw, "result": "بيبدّل" if sw.get("state") == "doing" else "✓"}); return
+        if op == "vpn":   # Dec 30: HIS switch for the router's VPN (his phone only, never Farida, never the house by itself)
+            if msg.get("_farida") or msg.get("_door") != "in": st({"id": rid, "kind": "devices", "error": "من التليفون بس"}); return
+            try: v = vpn_op(req)
+            except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+            st({"id": rid, "kind": "devices", "vpn": v, "result": v.get("say", "")}); return
         if op == "phone_app":   # Dec 29 (he said the updates still ask him to install): his phone's build, who installed it, a version waiting for a tap (memory only; a diag line when it changes)
             if msg.get("_farida") or msg.get("_door") != "in": st({"id": rid, "kind": "devices", "error": "من التليفون بس"}); return
             st({"id": rid, "kind": "devices", "result": phone_app_op(req)}); return
