@@ -13,18 +13,18 @@ function page(disk, o) {
 const flat = (t) => " " + String(t || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim() + " ";
 
 // ---- the book: every row whole, one answer, no two the same to a child, and nothing says itself
-{ const W = page({}), B = W.FaridaBook, P = W.FaridaPics, seen = {}, SOUNDS = /^(?:الأسد|البقرة|الكلب|القطر|الساعة)$/;   // (their sound or name stands in them on purpose)
+{ const W = page({}), B = W.FaridaBook, P = W.FaridaPics, seen = {}, SOUNDS = /^(?:الأسد|البقرة|الكلب|القطر|الساعة|التاني|عود الكبريت|كلمة غلط نفسها)$/;   // (their sound or name stands in them on purpose)
   ok(B.riddles.length >= 250 && B.jokes.length >= 67 && B.facts.length >= 75 && B.secrets.length >= 20, "a book: " + [B.riddles.length, B.jokes.length, B.facts.length, B.secrets.length]);
   for (const r of B.riddles) {
     const k = W.R.key(r); ok(!seen[k], "two riddles with one answer: " + r[1]); seen[k] = 1; ok(/؟$/.test(r[0]) && /[!؟]$/.test(r[3]) && r[0].length <= 88 && r[3].length <= 60, "a question, a hint, short enough to be said: " + r[1]);
     ok(!r[4] || P.by[r[4]], "its picture: " + r[1] + " " + r[4]); ok(!/[أإآةى]/.test(r[2]), "its words are written as they are heard (flat): " + r[2]); ok(W.R.is(r, flat(r[1])) && W.R.is(r, flat(r[1].replace(/^ال/, ""))), "its own answer is right, with and without «ال»: " + r[1]);
-    if (!SOUNDS.test(r[1])) { ok(!W.R.is(r, flat(r[0])), "the question doesn't say it: " + r[1]); ok(!W.R.is(r, flat(r[3])), "nor does the hint: " + r[1]); } ok(r[5] === undefined || r[5] === 1, "for the older ones or not: " + r[1]);
+    if (!SOUNDS.test(r[1])) { ok(!W.R.is(r, flat(r[0])), "the question doesn't say it: " + r[1]); ok(!W.R.is(r, flat(r[3])), "nor does the hint: " + r[1]); } ok(r[5] === undefined || r[5] === 1 || r[5] === 2, "for the older ones or not: " + r[1]);
   }
-  ok(!seen["مشط"], "the comb isn't in the book any more"); for (const [l, x] of [["jokes", 175], ["facts", 95], ["secrets", 90]]) { ok(new Set(B[l]).size === B[l].length, l + ": none twice"); for (const t of B[l]) ok(t.length <= x && !/[«»(){}\[\]A-Za-z]/.test(t) && (l === "secrets" ? !/[.!؟]$/.test(t) : /[.!؟]$/.test(t)), l + ": can be said as it is: " + t); }
+  ok(!seen["مشط"], "the comb isn't in the book any more"); for (const [l, x] of [["jokes", 175], ["jokesBig", 175], ["facts", 95], ["secrets", 90]]) { ok(new Set(B[l]).size === B[l].length, l + ": none twice"); for (const t of B[l]) ok(t.length <= x && !/[«»(){}\[\]A-Za-z]/.test(t) && (l === "secrets" ? !/[.!؟]$/.test(t) : /[.!؟]$/.test(t)), l + ": can be said as it is: " + t); }
   ok(!B.secrets.some((t) => /بتسمع|سامع|شايف|بتشوفي|بتراقب/.test(t)), "no secret frightens: she neither listens nor watches"); }
 
 // ---- every riddle once before any comes again, through updates, whoever tells them; the solved ones not even then
-{ const disk = {}; let W = page(disk), told = []; const N = W.R.rows.length; same(W.R.left(), N - 9, "the first time: the ten of before are told (nine of them are in the book)");
+{ const disk = {}; let W = page(disk), told = []; const N = W.R.rows.filter((r) => r[5] !== 2).length; same(W.R.left(), N - 9, "the first time: the ten of before are told (nine of them are in the book)");
   for (let i = 0; i < N; i++) { if (i % 40 === 39) W = page(disk, { t: W.clock + 5 * MIN }); W.clock += 3 * MIN; const k = W.R.riddle(); told.push(k); if (i % 3 === 0) W.R.solved(W.R.rows[k]); }
   same(new Set(told).size, N, "all of them, none twice, with six updates in between"); const last9 = told.slice(-9).map((i) => W.R.key(W.R.rows[i])); ok(last9.every((k) => ["بطيخه", "حفره", "سحابه", "ساعه", "شمعه", "ازازه", "بيضه", "خريطه", "جزمه"].includes(k)), "the old ones came last: " + last9);
   const again = []; for (let i = 0; i < 150; i++) { W.clock += 3 * MIN; again.push(W.R.riddle()); } const solved = new Set(told.filter((x, i) => i % 3 === 0)); ok(!again.some((i) => solved.has(i)), "the second time round: none she solved"); same(again.slice(0, 5), told.filter((x) => !solved.has(x)).slice(0, 5), "the one told longest ago comes first");
@@ -35,8 +35,12 @@ const flat = (t) => " " + String(t || "").replace(/[\u064B-\u0652\u0640]/g, "").
   for (const x of ["{", "null", "[]", JSON.stringify({ v: 9 }), JSON.stringify({ v: 1, r: 5 })]) { const V = page({ faridaBook: x }); ok(V.R.riddle() >= 0 && !!V.R.joke(), "a broken memory: " + x); }
   const V = page({}); V.localStorage.setItem = () => { throw new Error("full"); }; ok(V.R.riddle() >= 0, "no room to keep it: she still tells one"); }
 
+// ---- Dec 30: grown people in front (nobody of the house's children): theirs first, never a child's joke; a child beside them, or a face she doesn't know, never one of theirs
+{ const see = (kids) => { const W = page({}); W.Faces = { presentIds: () => Object.keys(kids) }; W.Mind = { kid: (i) => kids[i] || null, child: (i) => kids[i] ? 1 : kids[i] === null ? 0 : null }; const r = [], j = []; for (let i = 0; i < 9; i++) { W.clock += 2 * MIN; r.push(W.R.rows[W.R.riddle()][5]); j.push(W.FaridaBook.jokesBig.includes(W.R.joke())); } return [r, j]; };
+  const g = see({ a: null }), k = see({ a: null, b: { kg: 1 } }), y = see({ b: { big: 1 } }), n = see({}), w = see({ c: undefined }); ok(g[0].every((x) => x === 2) && g[1].every(Boolean), "a grown one: " + g); for (const x of [k, y, n, w]) ok(!x[0].includes(2) && !x[1].includes(true), "not for a child, nor for nobody: " + x); }
+
 // ---- the same words come twice (early, and whole): one step; what nobody asked for is taken back
-{ const W = page({}), R = W.R, m = R.mark(), a = R.riddle(); R.back(m); same(R.riddle(), a, "taken back and asked again: the same one"); same(R.left(), R.rows.length - 10, "and it counts once (beside the nine of before)"); const b = R.mark(); R.joke(); R.secret(); R.solved(R.rows[a]); R.back(b); ok(!R.M.r[R.key(R.rows[a])][1] && !Object.keys(R.M.j).length, "all of it undone"); R.back(null); R.back([999999, 5]); R.back([-1, 5]);
+{ const W = page({}), R = W.R, m = R.mark(), a = R.riddle(); R.back(m); same(R.riddle(), a, "taken back and asked again: the same one"); same(R.left(), R.rows.filter((r) => r[5] !== 2).length - 10, "and it counts once (beside the nine of before)"); const b = R.mark(); R.joke(); R.secret(); R.solved(R.rows[a]); R.back(b); ok(!R.M.r[R.key(R.rows[a])][1] && !Object.keys(R.M.j).length, "all of it undone"); R.back(null); R.back([999999, 5]); R.back([-1, 5]);
   const j = R.joke(); W.clock += 3000; same(R.joke(), j, "asked again within 8 s: the same joke"); W.clock += 9000; ok(R.joke() !== j, "later: another"); const s = new Set(); for (let i = 0; i < W.FaridaBook.jokes.length - 2; i++) { W.clock += MIN; s.add(R.joke()); } same(s.size, W.FaridaBook.jokes.length - 2, "every joke before one comes again"); ok(!s.has(j), "and the first of all waits longest"); }
 
 // ---- build 100 (the review): a memory on the tablet that is broken never throws in the middle of a game, and what can be read of it stays

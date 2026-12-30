@@ -60,16 +60,18 @@
   function small() { try { return ((W.Faces && W.Faces.presentIds && W.Faces.presentIds()) || []).some((i) => { const k = W.Mind && W.Mind.kid && W.Mind.kid(i); return !!(k && k.kg); }); } catch (e) { return false; } }
   /** build 126: a big one of the house (10+) in front, and no small child with her: only riddles that need thinking */
   function big() { try { return !!(W.FaridaTeen && W.FaridaTeen.here()); } catch (e) { return false; } }
+  /** Dec 30 (he asked): only grown people of hers in front: what she tells is a grown person's (told so by the house, or him; one whose age nobody said isn't) */
+  function grown() { try { const l = (W.Faces && W.Faces.presentIds && W.Faces.presentIds()) || []; return !!l.length && l.every((i) => (W.Mind && W.Mind.child ? W.Mind.child(i) === 0 : false) || !!(W.Faces.isOwner && W.Faces.isOwner(i))); } catch (e) { return false; } }
   function riddle(ok, said) {
-    const hard = / (?:و?صعب\S*|جامده|للكبار) /.test(flat(said)) || (!small() && big()), kg = !hard && small(); let l = rows.map((r, i) => i).filter((i) => (!ok || ok(rows[i])) && !(kg && rows[i][5]));
-    if (hard) { const h = l.filter((i) => rows[i][5] && !M.r[keyOf(rows[i])]), all = l.filter((i) => rows[i][5]); if (h.length) l = h; else if (all.length && !small() && big()) l = all; }   // (a big one: the hard ones told longest ago, never a baby's)
+    const adult = grown(), hard = / (?:و?صعب\S*|جامده|للكبار) /.test(flat(said)) || (!small() && (big() || adult)), kg = !hard && small(); let l = rows.map((r, i) => i).filter((i) => (!ok || ok(rows[i])) && !(kg && rows[i][5]) && (rows[i][5] !== 2 || adult || (/ للكبار /.test(flat(said)) && !small() && !big())));
+    if (hard) { const h2 = adult ? l.filter((i) => rows[i][5] === 2 && !M.r[keyOf(rows[i])]) : [], h = h2.length ? h2 : l.filter((i) => rows[i][5] && !M.r[keyOf(rows[i])]), all = l.filter((i) => rows[i][5]); if (h.length) l = h; else if (all.length && !small() && (big() || adult)) l = all; }   // (a big one: the hard ones told longest ago, never a baby's)
     const k = pick(M.r, l.map((i) => keyOf(rows[i]))); if (k < 0) return -1; const i = l[k], e = M.r[keyOf(rows[i])]; set(M.r, keyOf(rows[i]), [minute(), (e && e[1]) || 0]); set(last, "riddle", [now(), i]); S.told++; save(); return i;
   }
   /** solved, or she gave the answer: known, either way */
   function solved(r) { if (!r) return; const k = keyOf(r), e = M.r[k]; if (e && e[1] && minute() - e[1] < 1) return; set(M.r, k, [e ? e[0] : minute(), minute()]); S.solved++; save(); }
 
   // ---- jokes, secrets, facts, and what a story is about
-  const joke = () => one("j", B.jokes, "joke"), secret = () => one("s", B.secrets, "secret"), fact = () => one("f", B.facts, "fact");
+  const joke = () => { const a = grown() && B.jokesBig; return one("j", a || B.jokes, a ? "jokeBig" : "joke"); }, secret = () => one("s", B.secrets, "secret"), fact = () => one("f", B.facts, "fact");
   /** left to her every story was the rabbit's, and once she only asked about it (Dec 24, 22:48): another hero, place and trouble each time, and told at once */
   function story(about) {
     const x = String(about || "").replace(/[؟?!.،,]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40), who = one("w", B.story.who, "who"), p = one("p", B.story.where, "where"), t = one("t", B.story.what, "what");
@@ -113,7 +115,7 @@
     const l = Object.keys(M.r).filter((k) => k !== keyOf(OLD[0]) && M.r[k][1]).sort((a, b) => M.r[b][1] - M.r[a][1]).slice(0, 7), by = (k) => { const r = rows.find((x) => keyOf(x) === k); return r ? r[1] : k; };
     return ("فوازير زهقوا منها وماتتقالش تاني: " + [TIRED].concat(l.map(by), M.g.slice(-1)).join("، ")).slice(0, 215) + "؛ واللي عايز فزورة نادي له play بـ game riddle: عندها جديد كل مرة";
   }
-  const left = () => rows.filter((r) => !M.r[keyOf(r)]).length;
+  const left = () => rows.filter((r) => r[5] !== 2 && !M.r[keyOf(r)]).length;
   const hb = () => [S.told, S.solved, left(), S.own].join(".");
 
   load();

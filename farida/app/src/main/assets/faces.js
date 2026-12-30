@@ -1257,6 +1257,8 @@
     S, C, on(evt, fn) { (subs[evt] || []).push(fn); }, tool, context, onConf, process, push, sync, lookPics, applyDrops, picFlush, nasCopy, picFill, applyGot, keepPics, picHas, nasGet,
     /** build 20 (mind.js): the people she knows in front now (ids; no names) */
     presentIds() { const out = []; for (const t of S.tracks) if (t.pid && byId(t.pid) && !out.includes(t.pid)) out.push(t.pid); return out; },
+    /** riddles.js (Dec 30): is this one him? */
+    isOwner(pid) { const p = byId(pid); return !!(p && p.role === "owner"); },
     /** build 20 (mind.js): a fact he removed on his phone, off her own notes → removed */
     dropNote(pid, fact) { const p = byId(pid); if (!p || !(p.notes || []).length) return false; const r = C.forgetFact(p.notes, fact); if (!r.removed) return false; p.notes = r.notes; changed(p); log("a note he removed: off"); return true; },
     /** tests: a fake feed of faces [{x, y, w, h, score, clear, emb}] as one check */

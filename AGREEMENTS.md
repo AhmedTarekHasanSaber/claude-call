@@ -4097,6 +4097,8 @@ He said (through the main chat): «اعمل لي ستريك جديدة منفص�
   (Car.role); kid.js hides the weather and cameras chips, keeps apps + the stars board (view), her link card («أماكني» code) and her place's one yes, her
   mic with the echo canceller and without noise suppression. On her phone she never takes HOME, never opens over her lock or over another app, never
   forces brightness, no meetings, never «his places». Updates: dist/layan*, on a Wi-Fi only (~80 MB). The house: `farida_kidapp.py`, her key = role «kid»:
+  Dec 30 (his report #16: riddles and jokes «اصعب … مش اطفالي … ناضجه» for a grown-up of the house): `riddles.js grown()` = only people the house says are grown (or him) in front: rows with 2 and
+  `jokesBig` first, never a child's joke; a child beside them, or an age nobody said, never one of these. Test: riddles_test.
   Dec 30 (one Farida for everybody, CLAUDE.md rule 5), the house's half: each row of «أماكني» has its switches `f` (board 0 / 1 look / 2 control, cams, cal, clock, news, meet, mic, spk, face,
   loc = the old «on») and `pid` = who it is of the faces she knows (never the owner). `farida_kidapp.gate` answers by them («off»: which one is closed), cameras' links on the home Wi-Fi alone,
   meetings not yet (`SOON`: they have no owner). Ops: farida_places {sw: {id,k,v}} · {tie: {id,pid}} · {adopt: id} (the old stars-board phone). A phone linked before keeps what it had. Test: `Switches`.
