@@ -282,15 +282,21 @@
   }
   tsDraw(); setInterval(() => { if (!document.hidden && (!$("board").hidden || !$("only").hidden)) tsDraw(); }, 5000);
   placeDraw();
-  window.onResume = () => { if (!$("board").hidden) run({}, true); else if (!$("only").hidden) placeDraw(); };
+  window.onResume = () => { askLatest(); if (!$("board").hidden) run({}, true); else if (!$("only").hidden) placeDraw(); };
   window.onBack = () => false;
-  try { $("ver").textContent = "نسخة " + AR(N && N.version ? N.version() : 0); } catch (e) { /* fine */ }
+  // one number for all the apps (his rule 11, Dec 30): «الإصدار N» and whether it is the newest
+  const myV = (() => { try { return +(N && N.version ? N.version() : 0) || 0; } catch (e) { return 0; } })();
+  const verDraw = (m) => { $("ver").textContent = "الإصدار " + AR(myV) + (m > myV ? " · فيه أحدث: " + AR(m) : m ? " · ✓ آخر نسخة" : ""); };
+  window.onLatest = (m) => verDraw(+m || 0);
+  verDraw(0);
+  const askLatest = () => { try { if (N && N.latest) N.latest(); } catch (e) { /* fine */ } };
+  askLatest();
   // a tap on the build number (he asked Dec 29): is it the latest? a newer one is fetched and installed
   let upBusy = false;
   $("ver").onclick = () => { if (upBusy || !N || !N.upNow) return; upBusy = true; toast("بشوف فيه نسخة أحدث…"); N.upNow(); };
   window.onUp = (r) => {
     upBusy = false; r = String(r || "");
-    if (r === "same") toast("دي آخر نسخة ✓");
+    if (r === "same") { toast("دي آخر نسخة ✓"); verDraw(myV); }
     else if (r.startsWith("new ")) toast("بنزّل نسخة " + AR(+r.slice(4) || 0) + "، هتتركّب دلوقتي");
     else if (r === "busy") toast("التحديث شغال دلوقتي، استني شوية");
     else toast("مقدرتش أشوف التحديثات، جرّبي تاني");

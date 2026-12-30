@@ -11,7 +11,7 @@ const path = require('path');
     const out = () => JSON.parse(JSON.stringify(B));
     window.Nas = {
       version: () => 1, paired: () => S.paired, setPaired: (v) => { S.paired = v; },
-      ts: () => JSON.stringify(S.ts === 'NeedsLogin' ? { state: S.ts, url: 'https://login.tailscale.com/a/abc123def' } : { state: S.ts }), tsLogin: () => { S.tsLogins++; }, place: () => S.place, upNow: () => { S.ups = (S.ups || 0) + 1; setTimeout(() => onUp(S.upRes || 'same'), 30); }, map: () => (S.map === '' && S.place === 'on') ? 'ask' : S.map, mapSet: (y) => { S.maps.push(y); S.map = y ? 'yes' : 'no'; }, agree: () => { S.agreed++; S.place = 'on'; },
+      ts: () => JSON.stringify(S.ts === 'NeedsLogin' ? { state: S.ts, url: 'https://login.tailscale.com/a/abc123def' } : { state: S.ts }), tsLogin: () => { S.tsLogins++; }, place: () => S.place, latest: () => { S.lat = (S.lat || 0) + 1; setTimeout(() => onLatest(S.latest || 1), 20); }, upNow: () => { S.ups = (S.ups || 0) + 1; setTimeout(() => onUp(S.upRes || 'same'), 30); }, map: () => (S.map === '' && S.place === 'on') ? 'ask' : S.map, mapSet: (y) => { S.maps.push(y); S.map = y ? 'yes' : 'no'; }, agree: () => { S.agreed++; S.place = 'on'; },
       req(id, method, path, body) {
         const o = body ? JSON.parse(body) : {}; let code = 200, r;
         if (path === '/board/pair') { if (o.key) code = 400; else if (o.code === S.code) { S.paired = true; r = { ok: true, farida_board: out() }; } else { code = 403; r = { error: 'الكود غلط' }; } }
@@ -85,6 +85,9 @@ const path = require('path');
   if (await vis('#mapcard') || JSON.stringify(await p.evaluate(() => __S.maps)) !== '[false,true]') errs.push('map: her yes taken, gone');
   if (await p.$('#mapline') || await p.$('#mapflip')) errs.push('map: no line or switch under the board (Dec 29, he said «شيلي الكلمة … تحت»)');
   // the build number (Dec 29): a tap looks for a newer one; latest said, a new one said
+  // one number for all the apps (rule 11, Dec 30): «الإصدار N» and latest or not
+  if (!/الإصدار ١ · ✓ آخر نسخة/.test(await p.textContent('#ver'))) errs.push('ver: «الإصدار N · ✓ آخر نسخة»: ' + await p.textContent('#ver'));
+  await p.evaluate(() => onLatest(200)); if (!/فيه أحدث: ٢٠٠/.test(await p.textContent('#ver'))) errs.push('ver: «فيه أحدث: M»');
   await p.click('#ver'); await p.waitForTimeout(150);
   if (await p.evaluate(() => __S.ups) !== 1 || !/آخر نسخة/.test(await p.textContent('#toast'))) errs.push('ver: a tap looks, «the latest» said');
   await p.evaluate(() => { __S.upRes = 'new 14'; }); await p.click('#ver'); await p.waitForTimeout(150);

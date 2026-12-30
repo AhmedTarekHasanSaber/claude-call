@@ -93,6 +93,21 @@ public class MainActivity extends Activity {
             final Context c = MainActivity.this;
             Updater.check(c, () -> ui.post(() -> { if (web != null) web.evaluateJavascript("window.onUp&&onUp(" + org.json.JSONObject.quote(Updater.res) + ")", null); }), true, true);
         }
+        /** the newest build there is (Dec 30, his rule 11: «الإصدار N» + latest or not): the house's /dist/ first, GitHub only away
+         *  when the house doesn't answer; the answer comes back as onLatest(M), 0 = not known */
+        @JavascriptInterface public void latest() {
+            final Context c = MainActivity.this;
+            new Thread(() -> {
+                int m = 0;
+                try {
+                    Nas.Res h = Nas.call(c, "GET", "/dist/board-version.json", null);
+                    String t = h.code == 200 ? h.text : (h.code == 0 && Nas.local24() == null ? new String(Updater.get(Updater.RAW + "board-version.json?t=" + System.currentTimeMillis() / 60000, 64 * 1024), "UTF-8") : "");
+                    if (t.contains("versionCode")) m = new org.json.JSONObject(t).optInt("versionCode", 0);
+                } catch (Exception ignored) { }
+                final int mm = m;
+                ui.post(() -> { if (web != null) web.evaluateJavascript("window.onLatest&&onLatest(" + mm + ")", null); });
+            }).start();
+        }
         /** her map question (Dec 29): "ask" while her places run and she hasn't answered it; else "yes" / "no" / "" */
         @JavascriptInterface public String map() {
             Context c = MainActivity.this; String m = Place.map(c);
