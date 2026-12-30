@@ -11,7 +11,7 @@ android {
         minSdk 26
         targetSdk 34
         versionCode vc
-        versionName "2.${vc}"
+        versionName "${vc}"   // rule 11 (Dec 30): one number for all the apps, from tools/next_version.py
     }
     signingConfigs {
         release {
