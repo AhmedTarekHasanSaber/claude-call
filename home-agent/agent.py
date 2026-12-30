@@ -16,7 +16,7 @@ import farida_name   # Dec 22: her own model for «فريدة», trained on his 
 import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
 import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
 import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
-import farida_pal   # Dec 29: Farida on a young one's own phone
+import farida_kidphone, farida_pal   # Dec 29: Farida on a young one's own phone
 import kid_ui   # Dec 30: the young ones' apps' screens from the house, not a new APK (farida-koky / farida-layan)
 import farida_places   # Dec 28: his places by name: what is said when he arrives and leaves, his phone's list
 import farida_map   # Dec 26: the house's own map of Egypt and his pin, for «بابا وصل البيت» (farida-tablet)
@@ -1105,6 +1105,8 @@ def serve_clips(outside=False):
         def _farida(self, p, name=""):
             ip = self.client_address[0]
             qs = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
+            k = _farida_kidphone(p, ip, self.headers.get("X-Farida-Key", ""), qs)   # Dec 30: the tablet's Farida on a young one's own phone (farida_kidphone.py)
+            if k: return self._send(*k)
             if p == "/farida/home.json":
                 try:
                     who = _farida_role(self.headers.get("X-Farida-Key", ""), ip)
@@ -1320,6 +1322,11 @@ def serve_clips(outside=False):
             if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 64 * 1024 if p == "/farida/pic" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p in ("/farida/hear", "/farida/name", "/farida/voice")
                              else 160 * 1024 if p == "/farida/talk" else 64 * 1024 if p in ("/farida/heard", "/farida/selftest") else 16 * 1024): return self._send(413, {"error": "too big"})
             raw = self.rfile.read(n) if n else b""
+            if farida_places.more_who(self.headers.get("X-Farida-Key", "")):   # Dec 30: a young one's own phone (farida_kidphone.py)
+                try: obj = json.loads(raw or b"{}")
+                except (ValueError, RecursionError): return self._send(400, {"error": "not json"})
+                try: return self._send(*(_farida_kidphone(p, ip, self.headers.get("X-Farida-Key", ""), {}, obj) or (403, {"error": "not paired"})))
+                except Exception as e: return self._send(500, {"error": str(e)[:200]})
             no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
             if no: return self._send(*no)
             try: obj = json.loads(raw or b"{}")
@@ -11314,6 +11321,32 @@ def _pal(p, ip, key, obj=None):
     r = farida_pal.talk(obj, pid, farida_talk_in) if p == "/pal/talk" else farida_pal.note(obj, pid, farida_mind_in, (view["people"].get(pid) or {}).get("facts") or [], _mind_same)
     diag(farida_pal.counts()); return r
 
+def _farida_kidphone(p, ip, key, qs, obj=None):
+    """the tablet's page on a young one's own phone (Dec 30, farida_kidphone.py): None = not such a phone, else the whole answer. Everything not in its lists is refused here, before any other gate"""
+    who = farida_places.more_who(key)
+    if not who: return None
+    post = obj is not None; ok = farida_kidphone.allowed(p, post); farida_kidphone.seen(who, _via_of(ip), no=not ok, v=qs.get("v", ""))
+    if not ok: return 403, {"error": "not for this phone", "role": "kid"}
+    more, names, same = dict(farida_places._more.get(who) or {}), _mind_people_names(), farida_board._same
+    if p == "/farida/home.json": rel = dist_release(0); return 200, {"t": time.time(), "weather": None, "app": 0, "rel": rel, "net": None, "cams": [], "role": "kid"}
+    if p == "/farida/moves.json": return 200, {"moves": _farida_moves()}
+    if p == "/farida/name/model.json": return farida_name.model_out()
+    if p == "/farida/again": return 200, _farida_again(qs.get("id"))
+    if p == "/farida/genie.json": return 200, farida_genie.view()
+    if p == "/farida/genie/pic": b = farida_genie.pic(qs.get("id", ""), qs.get("w", ""), qs.get("n", "")); return (200, b, "image/jpeg") if b else (404, {"error": "no picture"})
+    if p == "/farida/genie": return farida_genie_in(obj)
+    if p == "/farida/board.json": return 200, farida_kidphone.board(farida_board.get(), more, same, qs.get("sig", ""))
+    if not isinstance(obj, dict) and post: return 400, {"error": "not json"}
+    if p == "/farida/hear": return farida_hear_in({**{k: v for k, v in obj.items() if k not in ("keep", "who", "_lan")}, "_car": True})   # (what is heard around her isn't kept, and is in none of the tablet's numbers)
+    if p == "/farida/diag":
+        for m in farida_kidphone.errors(who, obj, _fdiag_mask): diag("farida kid: " + m)
+        return 200, {"ok": True, "role": "kid", "ctl": {"seq": 0, "cmd": ""}}
+    view = _farida_mind_view(); pid = farida_pal.pid_of(more.get("name"), names, same, view["kids"])
+    if p == "/farida/conf.json": return 200, farida_kidphone.conf(_farida_conf_out(), more, pid)
+    if p == "/farida/mind.json": return 200, farida_kidphone.mind(view, pid)
+    r = farida_pal.talk(obj, pid, farida_talk_in) if p == "/farida/talk" else farida_pal.note(farida_kidphone.note(obj), pid, farida_mind_in, (view["people"].get(pid) or {}).get("facts") or [], _mind_same)
+    diag(farida_pal.counts()); return r
+
 def _board_no(ip, what):
     k = (ip, what)
     if time.time() - _board_said.get(k, 0) > 600: _board_said[k] = time.time(); diag(f"board phone: refused {what} to .{str(ip).rsplit('.', 1)[-1]} (not let in)")
@@ -12646,6 +12679,7 @@ def farida_cmd(what):
     if what == "arrive" or what.startswith("arrive "): return farida_arrive_test(what[7:])
     if what in ("map", "map get"): return farida_map.get() if what == "map get" else farida_map.state() + "\n" + json.dumps(farida_places.farida_route.state())
     if what == "pin" or what.startswith("pin "): return farida_map.pin(what[4:])
+    if what == "kidphone": return farida_kidphone.counts()
     if what in ("car", "car forget"): return farida_car.forget() if what == "car forget" else farida_car.view()
     if what == "genie" or what.startswith("genie "): return farida_genie.cmd(what[6:])   # Dec 29: «الجنية فريدة»: counts; "genie get id|article|name;;…" = these pictures now; "genie del <name>"
     if what == "news" or what.startswith("news "): return farida_news.cmd(what[5:])   # Dec 28: the morning bulletin: how far it is; "news make", "news heads"
