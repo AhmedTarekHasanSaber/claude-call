@@ -174,14 +174,14 @@ async function open(b, ctx, query, google) {
   await wait(1500);
   const bt = await page.evaluate(async () => {
     const S = Talk.S, st0 = S.state; S.state = 'idle';
-    const feed = (gen, secs) => { for (let i = 0; i < secs * Beat.FPS; i++) Beat._c.push(gen(i / Beat.FPS)); };
+    const feed = (gen, secs) => { for (let i = 0; i < secs * Beat.FPS; i++) Beat._c.push(gen(i / Beat.FPS) ** 2); };
     let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const talk = () => { let next = 0, until = 0, amp = 0; return (t) => { if (t >= next) { next = t + .14 + rnd() * .2; until = t + .08 + rnd() * .1; amp = .1 + rnd() * .3; } return (t < until ? amp : 0) + .01 + .01 * rnd(); }; };
     const ev = () => { Ears.n = (Ears.n || 0) + 50; Beat._every(); };
-    const sp = talk(); ev(); feed(sp, 9); for (let k = 0; k < 6; k++) { feed(sp, 1); ev(); }
+    ev(); feed(() => .0006 + .0002 * rnd(), 3); const sp = talk(); ev(); feed(sp, 9); for (let k = 0; k < 6; k++) { feed(sp, 1); ev(); }
     const afterTalk = Beat.on;
     const song = (t) => { const ph = t % .5; return .05 + .5 * Math.exp(-ph * 18) + .02 * rnd(); };
-    feed(song, 9); for (let k = 0; k < 6; k++) { feed(song, 1); ev(); }
+    feed(song, 12); for (let k = 0; k < 24 && !Beat.on; k++) { feed(song, 1); ev(); }
     const on = Beat.on, bpm = Beat.bpm, n = Beat.n;
     await new Promise((ok) => setTimeout(ok, 1300));
     const bobbing = Beat.on;

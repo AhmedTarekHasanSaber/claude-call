@@ -18,7 +18,7 @@ android {
         minSdk 24
         targetSdk 28   // never higher while her tablet is Android 10 (build 80): Android 10 lets an app switch the Wi-Fi on only when it is made for 9 or older, its owner app too (tried: «setWifiEnabled not allowed» at 34)
         versionCode vc
-        versionName "1.${vc}"
+        versionName "${vc}"   // rule 11 (Dec 30): one number for all the apps, tools/next_version.py
         // 64-bit ARM only (build 9): the MatePad runs her 64-bit (her Tailscale, libgojni.so, exists only for arm64-v8a
         // and reached Running on it, Dec 19 23:15), so the 32-bit libVLC was ~20 MB of every update for nothing
         ndk { abiFilters 'arm64-v8a' }

@@ -126,7 +126,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
     const st = await page.evaluate((PARTS) => ({ ready: FaridaDiag.ready, miss: FaridaDiag.miss, gone: PARTS.filter((n) => !window[n] || window[n].stub),
       up: FaridaPlug.updated, perr: window.__perr.slice(), perrs: FaridaPlug.errors.slice(), ver: document.getElementById('ver').textContent }), PARTS);
     check(st.ready && st.miss.length === 0 && st.gone.length === 0, 'A: an old WebView: plug and every part loaded: ' + JSON.stringify(st));
-    check(st.up && st.up.from === 8 && st.up.to === 9 && st.ver === 'v9', 'A: the update 8 → 9 is seen, v9 on her face: ' + JSON.stringify([st.up, st.ver]));
+    check(st.up && st.up.from === 8 && st.up.to === 9 && /^الإصدار 9/.test(st.ver), 'A: the update 8 → 9 is seen, v9 on her face: ' + JSON.stringify([st.up, st.ver]));
     check(errs.length === 0 && st.perr.length === 0 && st.perrs.length === 0, 'A: no errors: ' + JSON.stringify(errs.concat(st.perr, st.perrs)).slice(0, 800));
     await ctx.close();
   }
@@ -210,7 +210,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   if (process.env.SHOT) { await page.waitForTimeout(400); await page.screenshot({ path: process.env.SHOT, clip: { x: 0, y: 680, width: 520, height: 120 } }); await page.screenshot({ path: process.env.SHOT.replace('.png', '-full.png') }); }
   const strip = await page.evaluate(() => { const s = document.getElementById('strip'), kids = s ? [...s.children].filter((c) => getComputedStyle(c).display !== 'none').map((c) => { const r = c.getBoundingClientRect(); return { id: c.id, t: c.textContent, top: Math.round(r.top), left: Math.round(r.left), h: Math.round(r.height) }; }) : []; const fc = document.getElementById('faceClock').getBoundingClientRect(); kids.clock = { r: Math.round(innerWidth - fc.right), b: Math.round(innerHeight - fc.bottom) }; return { kids, clock: kids.clock }; });
   { const k = strip.kids;
-  check(k.length >= 3 && k[1].top === k[2].top && k[1].h === k[2].h && k[2].left > k[1].left && k[0].left > 1200 && k[0].top < 110 && /^v\d+/.test(k[0].t) && /^\d+دقيقةمن \d+$/.test(k[1].t) && /^[\d.]+ميجا$/.test(k[2].t), 'E: bottom left: the minutes and the internet as two rings; her build at the top right (build 158): ' + JSON.stringify(k));
+  check(k.length >= 3 && k[1].top === k[2].top && k[1].h === k[2].h && k[2].left > k[1].left && k[0].left > 1080 && k[0].top < 110 && /^الإصدار \d+/.test(k[0].t) && /^\d+دقيقةمن \d+$/.test(k[1].t) && /^[\d.]+ميجا$/.test(k[2].t), 'E: bottom left: the minutes and the internet as two rings; her build at the top right (build 158): ' + JSON.stringify(k));
   check(strip.clock.r >= 0 && strip.clock.r < 30 && strip.clock.b < 30, 'E: her clock sits in the bottom right corner: ' + JSON.stringify(strip.clock)); }
   check(/الشغل/.test(said) && tie1.kind === 'work' && tie1.worn === 'tie' && tie1.px > 600, 'E: he said they are at work → she wears a tie, drawn under her eyes: ' + JSON.stringify([said, tie1]));
   await page.evaluate(() => { window.__feed = { bat: { level: 62, charging: true, plugged: 'ac', temp: 31 }, net: { type: 'wifi', via: 'lan', at: FaridaPlug.now().getTime(), h24: true }, mob: 0, lux: -1, t: Date.now() }; window.onNativeFeed(JSON.parse(FaridaNative.diag())); });

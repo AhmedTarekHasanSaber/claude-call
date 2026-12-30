@@ -2129,6 +2129,15 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     His phone's «اسمها» row (faridaCards, learn) says, while her own spotter is not armed, why: her name clearer than
     any other sound (pos_mid > neg_top: «ممكن تصحى عليه لو الحد نزل (محتاج موافقتك)») or still mixed up. Lowering the
     line is HIS call (a false wake = her talking at night). Test farida_ins_ui.
+    BUILD 163, SHE REALLY DANCES (Dec 30, he said «فريدة لما بتسمع أغنية مش بترقص عليها»). Measured on real recordings at a room's
+    level: the detector below never danced (it wanted −38 dB AFTER the noise filter, which removes music) and never found the beat
+    of an Arabic or a children's song. Now (`beat.js`): the raw microphone in four bands per 20 ms (`ears.js` `bander`, event
+    `bands`), the rises go into an autocorrelation that fades over 14 s; a song = a lag whose 1-4 times agree and stand .2 over the
+    usual one for five looks (.35 = at once, from 8 s), under 31 % of holes (talk), 8 dB over the quiet room. NEVER TO THE QURAN OR
+    THE CALL TO PRAYER: 55 recordings gave none; it is why the line isn't lower, and a song with no clear beat gets no dance (13 of
+    26 songs did). Touch the line only with such recordings measured again (never in git). The dance: four figures of eight steps on the beat
+    (side to side, a step here and there, hops, a swing), her eyes in their place, as long as the song (4 min at most, 40 s rest).
+    The last 8 s alone must hold the beat too (`judge`, `fresh` .3): a recitation right after a song stops her within 8 s, she never starts on it. Never in the prayer's calm minutes. Heartbeat `bt` = dances . bpm . best score ×100 . why. Test beat_test.js, touch_ui 15.
     24.26 (versionCode 48, night of Dec 21): a song in the room = she dances: her eyes bob on its beat for up to 45 s,
     then 5 min rest (beat.js, looks only, NO sound, on the tablet only). The mic's 20 ms level (ears.js) → log envelope
     → onsets → each second the autocorrelation of the last 8 s over 60–176 BPM (Scheirer 1998 / Ellis 2007); the lag
@@ -3098,6 +3107,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       BUILD 159, THE GRID IS HEARD (Dec 30, he said «التابلت لما بيعرض الكاميرات بيعرضها من غير صوت»): all the cameras together, each at the house's `vol`, opened by him or by an event; one alone = that one; «silent»
       = none. A camera whose picture failed twice comes without sound. `q` has an s for each one heard. This replaces «no sound at all» above.
       BUILD 160: THE ONE HE ENLARGES IS HEARD EVEN WHILE SHE IS SILENT («لو في ميوت معمول وأنا دوست على كاميرا أكبرها الصوت يشتغل حتى لو أنا عامل ميوت»); small again = the silence is back; «silent» said anew while it is big = quiet. Test: `camkey_test.js`.
+      BUILD 163: THE GRID PLAYS ONE CAMERA'S SOUND (he said Dec 30 «صوت الكاميرات كلها شغال وحاجة تتكلم الصوت بيتكلم مرتين او 3 مرات … زي ايكو»; it replaces 159's «all together»):
+      the one the house hears somebody at (`farida/speaker`, every 0.6 s while the grid is up and she isn't silent). Enlarged = its own sound, as in 160.
     BUILD 150, EVERYTHING HE TELLS HER GETS A NUMBER; THE DOLLAR; MORE AI + ENTERPRISE ARCHITECTURE (Dec 28). He said: «أي حاجة أقول لها نفّذيها بعد كده تاخد serial … بدل ما أتصل هنا وأبلّغ في كلود، لأ أنا أبلّغها هي وهي تبعت
       على طول وتبدأ التصليح، بس يبقى في زي جدول … إيه اللي حصل وإيه اللي ما حصلش وإيه اللي خلص وما خلصش»; «كل يوم أعرف سعر الدولار … من الأخبار اللي أشوفها في الأول … والtrend بتاعه طالع والّا نازل»; «ومحتاج اكتر
       اخبار عن ال AI واخبار عن ال Enterprise Architecture برضو، وبنفس طريقة العرض».

@@ -63,7 +63,7 @@ public class CamsActivity extends Activity {
     LibVLC vlc;
     FrameLayout root;
     TextView msg;
-    int full = -1;
+    volatile int full = -1;
     final Runnable idle = () -> end("long");
     static volatile CamsActivity live;   // the open one, so the page can close it by voice
 
@@ -72,12 +72,12 @@ public class CamsActivity extends Activity {
     static volatile String lastResult = "";   // how the last event's view ended ("" until one did)
     static volatile long startAt;             // the bridge started one a moment ago (not live yet)
     final List<String> events = new ArrayList<>();   // the event's window(s) it shows (none: he asked for the cameras)
-    boolean over;                             // lastResult is written
+    volatile boolean over;                             // lastResult is written
     volatile boolean his;                              // he asked for the cameras while it was up: it doesn't close with the event
     volatile boolean on;                               // put on by his phone's button (Dec 23, build 78)
     volatile boolean stay;                    // build 105: his face opened them (camkey.js): they stay until HE leaves them
     long t0, firstAt, touchAt, nasAt;         // elapsedRealtime: opened, the first camera's picture, his last touch, the NAS's last word
-    int shown;                                // cameras whose picture came
+    volatile int shown;                                // cameras whose picture came
 
     /** the cameras are up, or the bridge started them a moment ago */
     static boolean busy() { return live != null || (startAt != 0 && SystemClock.elapsedRealtime() - startAt < 5000); }
@@ -113,7 +113,7 @@ public class CamsActivity extends Activity {
                 switch (ev.type) {
                     case MediaPlayer.Event.Vout:
                         if (ev.getVoutCount() > 0 && !seen) {
-                            seen = true; fails = 0; status.setVisibility(View.GONE); h.removeCallbacks(stuck);
+                            seen = true; fails = 0; sound(); status.setVisibility(View.GONE); h.removeCallbacks(stuck);
                             ms = SystemClock.elapsedRealtime() - openAt;
                             if (!ever) { ever = true; if (++shown == 1) firstAt = SystemClock.elapsedRealtime(); }
                             Log.i(TAG, "picture " + name);
@@ -234,7 +234,7 @@ public class CamsActivity extends Activity {
                     msg.setText(w != null ? w : "مفيش كاميرات في البيت لسه"); return;
                 }
                 msg.setVisibility(View.GONE);
-                build(cams);
+                build(cams); new Thread(this::speaker, "farida-speaker").start();
             });
         }).start();
         if (!events.isEmpty()) {
@@ -484,10 +484,25 @@ public class CamsActivity extends Activity {
 
     /** build 160 (Dec 30, he said «لو في ميوت معمول وأنا دوست على كاميرا أكبرها الصوت يشتغل حتى لو أنا عامل ميوت»): his finger enlarged this one: it is heard over «silent», till it is small again or he says «silent» anew */
     volatile boolean tapped;
-    /** who is heard: the grid = all of them; one alone = that one, from its better stream once that has a picture, never twice */
+    /** build 163 (Dec 30, he said «صوت الكاميرات كلها شغال وحاجة تتكلم الصوت بيتكلم مرتين او 3 مرات … زي ايكو»): the grid plays ONE camera's sound, the one the house hears somebody
+     *  at (farida/speaker, asked every 0.6 s while the grid is up; the house stops listening by itself 12 s after the last question). No word yet = the first one; no word any more = the one it was */
+    volatile String spk = "";
+    void speaker() {
+        while (!over && !isFinishing() && !isDestroyed()) {
+            long t0 = SystemClock.elapsedRealtime(); boolean bad = false;
+            if (full < 0 && shown > 1 && !MainActivity.silent) {
+                Nas.Res r = Nas.fetch(getApplicationContext(), "farida/speaker", 3000, true); bad = r.code != 200;
+                if (!bad) try { String c = new JSONObject(r.text()).optString("cam"); if (!c.isEmpty() && !c.equals(spk)) h.post(() -> { for (Tile t : tiles) if (t.name.equals(c)) { spk = c; sound(); } }); } catch (Exception ignored) { }
+            }
+            SystemClock.sleep(Math.max(100, (bad ? 4000 : 600) - (SystemClock.elapsedRealtime() - t0)));
+        }
+    }
+    /** who is heard: the grid = one of them, the one somebody speaks at; one alone = that one, from its better stream once that has a picture, never twice */
     void sound() {
         boolean no = MainActivity.silent && !(full >= 0 && tapped);
-        for (Tile t : tiles) if (t.p != null) t.p.setVolume(!no && (full < 0 || t == tiles.get(full) && !(big != null && big.up)) ? t.vol : 0);
+        Tile one = null; for (Tile t : tiles) if (t.name.equals(spk)) one = t;
+        if (one == null) for (Tile t : tiles) if (one == null && t.p != null && t.seen) one = t;   // no word yet: the first one with a picture
+        for (Tile t : tiles) if (t.p != null) t.p.setVolume(!no && (full < 0 ? t == one : t == tiles.get(full) && !(big != null && big.up)) ? t.vol : 0);
         if (big != null && big.p != null) big.p.setVolume(!no && big.up ? big.t.vol : 0);
     }
 

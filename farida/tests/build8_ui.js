@@ -124,7 +124,7 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
       op: +getComputedStyle(document.getElementById('ver')).opacity, readyCalls: window.__ready.length, talk: !!window.Talk && !Talk.stub, perr: window.__perr.slice() }));
     check(st.old && st.ready && st.miss.length === 0 && st.readyCalls === 1 && st.talk, 'A: an old WebView: every part started, the native side told: ' + JSON.stringify(st));
     check(st.at === 'function', 'A: the polyfills stand in for what it lacks (Array.at): ' + st.at);
-    check(st.ver === 'v8' && st.op > .1, 'A: her version shows on her face: ' + JSON.stringify([st.ver, st.op]));
+    check(/^الإصدار 8/.test(st.ver) && st.op > .1, 'A: her version shows on her face: ' + JSON.stringify([st.ver, st.op]));
     check(errs.length === 0 && st.perr.length === 0, 'A: no errors on the old WebView: ' + JSON.stringify(errs.concat(st.perr)).slice(0, 600));
     await page.evaluate(() => { Talk.S.idleMs = 2500; });
     nas.said = 'يا فريدة الساعة كام';
@@ -162,7 +162,7 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
 
   // B. her build number on her face (he said «فريدة مفتوحة ومش مكتوب version»)
   const vb = await page.evaluate(() => ({ face: document.body.classList.contains('face'), t: document.getElementById('ver').textContent, op: +getComputedStyle(document.getElementById('ver')).opacity }));
-  check(vb.face && vb.t === 'v8' && vb.op > .1, 'B: «v8» shows on her full face: ' + JSON.stringify(vb));
+  check(vb.face && /^الإصدار 8/.test(vb.t) && vb.op > .1, 'B: «الإصدار 8» shows on her full face: ' + JSON.stringify(vb));
 
   // C. her errors reach the native side (→ the NAS), masked; a file that fails leaves a stand-in
   await page.evaluate(() => { setTimeout(() => { const o = null; o.boom('AIzaSyFAKEFAKEFAKEFAKEFAKEFAKE12345 from 192.168.1.20'); }, 0); });

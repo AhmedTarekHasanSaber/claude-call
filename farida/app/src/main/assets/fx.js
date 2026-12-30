@@ -102,7 +102,7 @@
         for (const p of o.p) { const y = p.y + p.vy * s, x = p.x + p.vx * s + Math.sin(s * 3 + p.r) * 14;
           ctx.save(); ctx.translate(x, y); ctx.rotate(p.r + p.vr * s); ctx.fillStyle = `rgba(${p.c},${t > .8 ? (1 - t) * 5 : 1})`;
           ctx.fillRect(-p.w / 2, -p.h / 2 * Math.abs(Math.cos(s * 4 + p.r)), p.w, p.h * Math.abs(Math.cos(s * 4 + p.r)) + 1); ctx.restore(); } } },
-    music: { dur: 3600, start(o) { const f = F(); f.set("happy", 3000); for (let i = 0; i < 5; i++) at(i * 480, () => f.bounce());
+    music: { dur: 3600, start(o) { const f = F(); if (!(window.Beat && Beat.on)) f.set("happy", 3000); if (!(window.Beat && Beat.on)) for (let i = 0; i < 5; i++) at(i * 480, () => f.bounce());
         o.e = eyes(); o.p = Array.from({ length: 7 }, (_, i) => ({ d: i * .1, side: i % 2 ? 1 : -1, g: i % 3 ? "♪" : "♫", sw: R(0, 6) })); },
       draw(o, t) { ctx.textAlign = "center"; for (const p of o.p) { const k = Math.max(0, (t - p.d) / (1 - p.d)); if (!k) continue; const e = o.e[p.side < 0 ? 0 : 1];
         ctx.font = `600 ${Math.round(H * (.06 + .02 * k))}px sans-serif`; ctx.fillStyle = `rgba(${CYAN},${bump(k) * .9})`;
@@ -371,7 +371,7 @@
     if (!E || E.state !== "on" || !isFinite(E.floorDb)) { loudFor = 0; return; }
     base = base == null ? E.floorDb : Math.min(E.floorDb, base + .02);   // the quiet room, creeping up slowly
     loudFor = E.floorDb > base + 12 && E.floorDb > -50 ? loudFor + 1 : 0;
-    if (loudFor >= 25 && Date.now() - lastMusic > 10 * 60000 && X.idleOn && quietNow() && !F().dozing && !(window.Beat && Beat.on)) {
+    if (loudFor >= 25 && Date.now() - lastMusic > 10 * 60000 && X.idleOn && quietNow() && !F().dozing && window.Beat && !Beat.on && Beat.song(Beat.last)) {   // (build 163: a song by her beat, never just a loud room: it could be the Quran)
       lastMusic = Date.now(); loudFor = 0; X.play("music", { why: "song in the room" });
     }
   }, 1000);

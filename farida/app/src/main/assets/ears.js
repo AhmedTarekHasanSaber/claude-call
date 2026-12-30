@@ -19,7 +19,7 @@
   const ring = new Array(RING);                  // Int16Array frames; frame #n lives at n % RING
   const rawPw = new Float32Array(RING).fill(-1); // frame #n's mean square before the chain, at n % RING (-1 = not known)
   const postLv = new Float32Array(RING).fill(-100);   // frame #n's level after the chain (dB), at n % RING (Dec 22, turn.js)
-  const subs = { start: [], end: [], frame: [] };
+  const subs = { start: [], end: [], frame: [], bands: [] };
   let acc = new Float32Array(0), rs = { rate: RATE, pos: 0, tail: 0, lp: null };   // the frames being cut, the resampler
   let rawNext = 0, srcGen = 0, srcN = 0, pushWin = null;   // the frame the next pre-chain level is for; this mic's start
   const vad = { floor: null, hist: [], rfloor: null, rhist: [], lastRaw: -1, lastRawN: -9, speech: false, startN: 0, lastSpeechN: 0, by: { post: 0, raw: 0 } };
@@ -121,6 +121,24 @@
       },
     };
   }
+
+  /** build 161 (beat.js): the same microphone before the chain in four bands (under 250 Hz, to 700, to 2200, over), the mean square of each 20 ms: a drum rises in all of them
+   *  at once. A second-order filter at each edge; it runs inside the worklet too (its text goes there), so nothing from outside */
+  function bander(rate) {
+    const W = rate / 50, F = [], out4 = [0, 0, 0, 0]; let c = 0, edge = W;
+    const mk = (hp, f) => { const w = 2 * Math.PI * f / rate, cs = Math.cos(w), al = Math.sin(w) / 1.414, a0 = 1 + al, b1 = (hp ? -(1 + cs) : 1 - cs) / a0; return [Math.abs(b1) / 2, b1, -2 * cs / a0, (1 - al) / a0, 0, 0]; };
+    for (const e of [[0, 250], [250, 700], [700, 2200], [2200, 0]]) F.push([e[0] ? mk(true, e[0]) : null, e[1] ? mk(false, e[1]) : null].filter(Boolean));
+    return (raw) => {
+      const out = [];
+      for (let i = 0; i < raw.length; i++) {
+        let x = raw[i]; if (!(x > -4 && x < 4)) x = 0;
+        for (let k = 0; k < 4; k++) { let v = x; for (const f of F[k]) { const o = f[0] * v + f[4]; f[4] = f[1] * v - f[2] * o + f[5]; f[5] = f[0] * v - f[3] * o; v = o; } out4[k] += v * v; }
+        if (++c >= edge) { out.push(out4.map((v) => v / W)); out4.fill(0); edge += W; if (c > 1e8) { c = 0; edge = W; } }
+      }
+      return out;
+    };
+  }
+  const bandsIn = (l) => { for (let i = 0; i < l.length; i++) emit("bands", l[i]); };
 
   // pre-chain levels come in order, one per frame from rawNext on; far from the frames (a source that stalled or ran
   // ahead) = they start again at the next frame, and what was skipped is «not known»
@@ -264,14 +282,15 @@
 
   // ---- the mic
   // input 0 = after the chain (the frames), input 1 = the mic before it (only its level per frame goes out)
-  const WORKLET = `const windower = ${windower.toString()};
+  const WORKLET = `const windower = ${windower.toString()}; const bander = ${bander.toString()};
   class EarsTap extends AudioWorkletProcessor {
-    constructor(){ super(); this.b = new Float32Array(2048); this.n = 0; this.r = []; this.w = windower(sampleRate); }
+    constructor(){ super(); this.b = new Float32Array(2048); this.n = 0; this.r = []; this.w = windower(sampleRate); this.q = bander(sampleRate); this.f = []; }
     process(inputs){ const ch = inputs[0] && inputs[0][0]; if (!ch) return true;
       const raw = inputs[1] && inputs[1][0];
       const lv = this.w.take(ch.length, raw && raw.length === ch.length ? raw : null);
       for (let i = 0; i < lv.length; i++) this.r.push(lv[i]);
-      for (let i = 0; i < ch.length; i++) { this.b[this.n++] = ch[i]; if (this.n === this.b.length) { this.port.postMessage({ a: this.b.slice(0), r: this.r }); this.r = []; this.n = 0; } }
+      if (raw && raw.length === ch.length) { const l = this.q(raw); for (let i = 0; i < l.length; i++) this.f.push(l[i]); }
+      for (let i = 0; i < ch.length; i++) { this.b[this.n++] = ch[i]; if (this.n === this.b.length) { this.port.postMessage({ a: this.b.slice(0), r: this.r, f: this.f }); this.r = []; this.f = []; this.n = 0; } }
       return true; } }
   registerProcessor('ears-tap', EarsTap);`;
   let ctx = null, retry = 0, forceScript = false, curStream = null, resting = !!(window.FaridaScreen && (FaridaScreen.away || FaridaScreen.meet)), backAt = 0;
@@ -361,7 +380,7 @@
       let tapped = false;
       const onBlock = (d) => {
         if (gen !== srcGen) return;   // an old mic's last blocks
-        if (d && d.a) { if (d.r) rawIn(d.r); feed(d.a, rate); } else feed(d, rate);
+        if (d && d.a) { if (d.r) rawIn(d.r); feed(d.a, rate); if (d.f) bandsIn(d.f); } else feed(d, rate);
       };
       if (ctx.audioWorklet && window.AudioWorkletNode && !forceScript && !/[?&]noworklet\b/.test(location.search)) {
         try {
@@ -385,12 +404,12 @@
           const mg = ctx.createChannelMerger(2);
           out.connect(mg, 0, 0); src.connect(mg, 0, 1);
           sp = ctx.createScriptProcessor(2048, 2, 1);
-          const win = windower(rate);
+          const win = windower(rate), bnd = bander(rate);
           sp.onaudioprocess = (e) => {
             if (gen !== srcGen) return;
             const b = e.inputBuffer, a = b.getChannelData(0).slice(0);
             rawIn(win.take(a.length, b.numberOfChannels > 1 ? b.getChannelData(1) : null));
-            feed(a, rate);
+            feed(a, rate); if (b.numberOfChannels > 1) bandsIn(bnd(b.getChannelData(1)));
           };
           mg.connect(sp); Ears.rawTap = rawName || "script";
         } catch (e) {

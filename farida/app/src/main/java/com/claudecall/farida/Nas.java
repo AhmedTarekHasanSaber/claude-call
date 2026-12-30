@@ -354,13 +354,14 @@ final class Nas {
         String b = base(c), k = withKey ? key(c) : null;
         // the cameras answer on the house's Wi-Fi only: there, always the Wi-Fi address (even right after a miss)
         String saved = prefs(c).getString("nas", "");
-        if (path.startsWith("farida/cams.json") && !saved.isEmpty() && onNetOf(c, saved)) b = saved;
+        if ((path.startsWith("farida/cams.json") || path.startsWith("farida/speaker")) && !saved.isEmpty() && onNetOf(c, saved)) b = saved;
         if (b.isEmpty()) { saw(new Res()); return new Res(); }
         Res r = get(b + "/" + path, timeoutMs, k);
         r.ts = viaTs(b);
         if (r.code == 0 && r.ts) { Ts.forgetForward(); Ts.missed(); }
         else if (r.ts) Ts.reached();
         if (r.code == 0 && !r.ts) {   // the Wi-Fi NAS didn't answer: Tailscale (out of the house?), else look on this Wi-Fi
+            if (path.startsWith("farida/speaker")) return r;   // (asked every 0.6 s: one late answer moves nothing)
             lanFailed(c);
             String t = tsBase(c);
             String b2 = t;
