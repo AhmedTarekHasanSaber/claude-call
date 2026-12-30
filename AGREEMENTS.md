@@ -56,6 +56,12 @@ Rules for whoever changes this project (a person or Claude):
 - **The cameras' order on a board like the TV's screen** (Dec 28, again Dec 29 «مربعات … سامبل صوره في كل مربع»): «الكاميرات» →
   «ترتيب الكاميرات وأساميها» (the board above the list, one page; he said Dec 29): the TV's columns (1 / 2 / 3), a still in each box (`cam_stills`, home Wi-Fi / Tailscale
   only), empty «كاميرا جديدة» boxes fill the last row; long press + drag = `camorder` (TV, tablet, clips). Test: `camboard_ui.js`.
+- **One camera's sound at a time** (Dec 30: «الصوت بيتكلم مرتين او 3 مرات … زي ايكو»): cameras can't be synced closer than an
+  echo, so the screens play the camera somebody speaks at, named by the NAS from each camera's level above its own background
+  (`speaker_pick`, `/live/speaker` for Farida TV 37+, `/farida/speaker` for the tablet), read from the relay only while a screen
+  asks; the remote's arrows give him the choice for 20 s; an enlarged camera plays its own. Test: `OneCameraSpeaksAtATime`.
+- **The live view takes the relay straight** (Dec 30 «بطيئة جدا وبتفضل تفصل»): never the levelled lvl_ copies (`LIVE_LEVELLED`
+  off); the loudness evened by each tile's volume. Test: `LiveViewStraightFromTheRelay`.
 - **«متزعجنيش» = the TV's MUTE key BEFORE the picture** (Dec 29: «استعمل زرار mute … اسرع من انك تخفض الصوت … هياخر عرض
   الفيديو»): an event's live view or clip under it presses mute first (`_dnd_mute_first`, `tv.sh mute on|off`, read
   before pressing: a toggle), never the slow volume walk; the mute we pressed is lifted when the TV goes back, his own
