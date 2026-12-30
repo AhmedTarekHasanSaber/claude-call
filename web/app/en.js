@@ -2396,6 +2396,7 @@ I18N.add({
 "مكالمات قديمة من محادثات Claude": "Old calls from Claude chats",
 "مكالمة": "call",
 "مكالمة بعدها اشتغلت عادي": "call worked fine afterwards",
+"مكالمة ما بعد الاجتماع بترن على طول، والموبايل بيعرف بالاجتماع وانت بره البيت": "The call after a meeting rings at once, and the phone knows about a meeting while you are away",
 "مكالمة منتظرة": "Call waiting",
 "مكالمة واردة": "Incoming call",
 "مكالمة واردة تجريبية": "Test incoming call",

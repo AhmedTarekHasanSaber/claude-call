@@ -1,6 +1,7 @@
 {
- "versionCode": 165,
+ "versionCode": 166,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "في البيت بيكلّم البيت على الواي فاي بس · تعديلات أكتر من غير تحديث",
- "sha256": "3a1029670fb7d2691f6ee491aee9cf60759fae027a5852a934373e4ffe260483"
+ "notes": "مكالمة ما بعد الاجتماع بترن على طول، والموبايل بيعرف بالاجتماع وانت بره البيت",
+ "sha256": "a2c75b7a3c665c78294017755d2425cb0cce621fb52307f321e87137148813f9",
+ "versionName": "166"
 }
