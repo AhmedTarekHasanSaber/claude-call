@@ -235,7 +235,7 @@
   window.onResume = () => { if ($("pair").hidden) { if (N && N.paired && !N.paired()) { pairShow("الموبايل ده اتفصل من البيت: اربطه تاني بكود جديد من «أماكني»"); return; } placeDraw(); read(); } };
   window.onBack = () => starsShut();
 
-  // ---- its version, ONE number for all the apps (his rule 11, Dec 30): «الإصدار N» + «✓ آخر نسخة» or «فيه أحدث: M» against its own dist file;
+  // ---- its version, ONE number for all the apps (his rule 11, Dec 30): «الإصدار N» + «✓ آخر نسخة» only at the RELEASE number (the highest of all the apps), else «فيه أحدث: M»;
   //      a tap looks for an update at once (his rule 8, Dec 29, «زي تطبيق هبة»)
   let mineV = 0; try { mineV = N && N.version ? N.version() : 0; } catch (e) { /* fine */ }
   function verDraw(newest) {
@@ -251,7 +251,7 @@
   $("ver").onclick = () => { if (upBusy || !N || !N.upNow) return; upBusy = true; toast("بشوف فيه نسخة أحدث…"); N.upNow(); };
   window.onUp = (r) => {
     upBusy = false; r = String(r || "");
-    if (r === "same") { toast("دي آخر نسخة ✓"); verDraw(mineV); }
+    if (r === "same") { toast("دي آخر نسخة ✓"); askNewest(); }
     else if (r.startsWith("new ")) verDraw(+r.slice(4) || 0), toast("بنزّل نسخة " + AR(+r.slice(4) || 0) + "، هتتركّب دلوقتي");
     else if (r === "busy") toast("التحديث شغال دلوقتي، استني شوية");
     else toast("مقدرتش أشوف التحديثات، جرّبي تاني");

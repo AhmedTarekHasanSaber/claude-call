@@ -29,18 +29,25 @@ final class Updater {
     /** the last look's answer, for a tap on the build number (Dec 29): "same" | "new <v>" | "fail" | "busy" */
     static volatile String res = "";
 
-    /** his rule 11 (Dec 30): the newest build of THIS app, for «✓ آخر نسخة» / «فيه أحدث: M» beside its number: asked of the house at
-     *  home (/dist/ on its LAN door), GitHub away or when the house holds none; -1 = no answer. Never installs anything; call it off the UI thread. */
+    /** his rule 11 (Dec 30): the RELEASE number, the highest versionCode of all the apps' dist/*version.json, for «✓ آخر نسخة» /
+     *  «فيه أحدث: M» beside its number: at home asked of the house (/dist/ on its LAN door: the apps it keeps), away GitHub (all of them);
+     *  -1 = no answer. Never installs anything; call it off the UI thread. */
+    static final String[] HOUSE = { "version.json", "board-version.json", "layan-version.json", "koky-version.json", "farida-car-version.json" };
+    static final String[] ALL = { "version.json", "board-version.json", "layan-version.json", "koky-version.json", "farida-car-version.json", "farida-version.json", "tv-version.json" };
     static int newest(final Context c) {
-        try {
-            String home = Nas.prefs(c).getString("nas", ""), pre = Nas.local24();
-            if (!home.isEmpty() && pre != null && home.startsWith("http://" + pre)) {
-                Nas.Res hr = Nas.http(c, home + "/dist/layan-version.json", "GET", null, 2500);
-                if (hr.code == 200) return new JSONObject(hr.text).optInt("versionCode", -1);
-                if (hr.code != 404 && hr.code != 0) return -1;
+        int best = -1;
+        String home = Nas.prefs(c).getString("nas", ""), pre = Nas.local24();
+        if (!home.isEmpty() && pre != null && home.startsWith("http://" + pre)) {
+            boolean any = false;
+            for (String f : HOUSE) {
+                try { Nas.Res hr = Nas.http(c, home + "/dist/" + f, "GET", null, 2500); if (hr.code == 200) { any = true; best = Math.max(best, new JSONObject(hr.text).optInt("versionCode", -1)); } } catch (Exception e) { /* the next */ }
             }
-            return new JSONObject(new String(get(RAW + "layan-version.json?t=" + System.currentTimeMillis() / 60000, 64 * 1024), "UTF-8")).optInt("versionCode", -1);
-        } catch (Exception e) { return -1; }
+            if (any) return best;
+        }
+        for (String f : ALL) {
+            try { best = Math.max(best, new JSONObject(new String(get(RAW + f + "?t=" + System.currentTimeMillis() / 60000, 64 * 1024), "UTF-8")).optInt("versionCode", -1)); } catch (Exception e) { /* the next */ }
+        }
+        return best;
     }
 
     static void check(final Context c) { check(c, null, false, false); }
