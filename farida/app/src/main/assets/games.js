@@ -498,17 +498,19 @@
   function live() { if (!timer && W.setInterval) timer = W.setInterval(() => { try { tick(); } catch (e) { W.FaridaDiag && W.FaridaDiag.add && W.FaridaDiag.add("games", e); } }, 250); }
 
   /** nobody plays: does he ask for a game? */
+  const shut = (k) => !!(W.FaridaKid && W.FaridaKid.shut && W.FaridaKid.shut(k));   // a person's phone: closed from his (kid.js)
   function wants(t) {
     const run = RUN.test(t), here = PLACE.test(t); t = t.replace(PLACE, "").replace(RUN, " "); const w = t.trim().split(" "); if (w.length > 12) return null; const near = now() - offered < 30000, by = asksFor(t, w, near);
     if (by && GAMES[by].can()) { offered = 0; return start(by); }
-    if (NOTNOW.test(t)) return null; if (w.length <= 8 && (WHICH.test(t) || ((run || / (?:وريني|ورينا|فين) /.test(t)) && ALLOF.test(t)))) { offered = now(); return say("which"); }
+    if (by && W.FaridaKid && W.FaridaKid.gameOf && shut(W.FaridaKid.gameOf(by))) return own("دي مقفولة على الموبايل ده دلوقتي. {تحبي|تحب|تحبوا} نعمل إيه تاني؟");
+    if (NOTNOW.test(t)) return null; if (!shut("games") && w.length <= 8 && (WHICH.test(t) || ((run || / (?:وريني|ورينا|فين) /.test(t)) && ALLOF.test(t)))) { offered = now(); return say("which"); }
     if ((run || here || / (?:عايز|عايزه|عايزين|عاوز|عاوزه|عاوزين) /.test(t)) && ONE.test(t)) return start(next());
     if (/^ (?:(?:يا|فريده|طب|طيب|يلا|ممكن|بقي) )*(?:هاتي?(?: ?(?:لي|لنا|لينا))?|العبي) لعبه (?:تانيه|جديده|غيرها|غير دي|كمان)(?: (?:يا|فريده|بقي))* $/.test(t)) return start(next());   // build 115 («هاتي لعبة» alone may be a toy)
     if (near && w.length <= 5 && (ANYOF.test(t) || YES.test(t)) && !NO.test(t)) { offered = 0; return start(next()); }
     if (W.FaridaSure && W.FaridaSure.play && W.FaridaSure.play(t, w)) return start(next());
     const P = W.FaridaPals, id = P && P.agreed ? P.agreed(t) : ""; if (id && id !== "song") return start(id === "next" ? next() : id);   // a child says yes to what she called with (pals.js)
     if (GAMES.riddle.can() && R.offers(t) === "riddle") return start("riddle");   // build 100: Google offered one by itself («أقولك فزورة؟»), and «قولي»، «آه» or «كمان واحدة» had it make one up: always the comb
-    if (P && P.friend && P.friend() && /^ (?:(?:يا|فريده|انا|احنا|طب) )*(?:زهقان\S*|زهقت|زهقنا)(?: (?:اوي|قوي|يا|فريده|خالص|جدا|كده|بجد))* $/.test(t)) { offered = now(); return say("bored"); }   // a bored child: which game?, not a talk about it
+    if (!shut("games") && P && P.friend && P.friend() && /^ (?:(?:يا|فريده|انا|احنا|طب) )*(?:زهقان\S*|زهقت|زهقنا)(?: (?:اوي|قوي|يا|فريده|خالص|جدا|كده|بجد))* $/.test(t)) { offered = now(); return say("bored"); }   // a bored child: which game?, not a talk about it
     return null;
   }
   /** «كمان ولا لعبة تانية؟», and this is a yes to it: said as an answer, not a talk that begins with «ماشي» («ماشي، تيجي نعمل…», Dec 25: another ten questions fell on a

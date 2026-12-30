@@ -100,7 +100,17 @@ async function open(b, car, role, hour, who) {
     const nav = p.waitForEvent('load'); await p.evaluate(() => location.reload()); await nav; await p.waitForTimeout(6000); s = await look();
     ok(!s.board && s.muted && s.silent && s.cam === 'closed' && !s.gum && !s.cams && !s.big, 'switches: closed, from the first moment: ' + JSON.stringify(s)); ok(await p.evaluate(() => { Talk.micMute(false); Shush.off('x'); return Ears.muted && Shush.silent; }), 'and nothing on her phone opens them');
     if (OUT) await p.screenshot({ path: path.join(OUT, 'kid-closed.png') });
-    s = await turn(F); ok(s.board && !s.muted && !s.silent && s.gum > 0 && s.cams > 0, 'switches: opened again, all is back: ' + JSON.stringify(s)); ok(!s.miss.length && !s.ring.length, 'switches: nothing missing: ' + s.miss + ' ' + s.ring); ok(!errs.length, 'switches: no errors: ' + errs.slice(0, 4)); await p.close();
+    s = await turn(F); ok(s.board && !s.muted && !s.silent && s.gum > 0 && s.cams > 0, 'switches: opened again, all is back: ' + JSON.stringify(s));
+    // Dec 30, 23:20: drawing, riddles, jokes, stories, the 20 questions, the other games. A house that sends none of them = open; each closed by itself; all closed = no door of hers opens any
+    const fun = () => p.evaluate(async () => { const G = FaridaGames, U = (t) => FaridaSure.of(t), can = (i) => (G.GAMES[i].can() ? 1 : 0), g = (n, a) => { const r = FaridaPlug.check({ name: n, args: a || {} }); return r ? String(r.result).slice(0, 60) : ''; };
+      const o = { shut: ['draw', 'riddle', 'joke', 'story', 'q20', 'games'].filter(FaridaKid.shut).join(), can: ['draw', 'riddle', 'saga', 'read', 'spot', 'hide'].map(can).join(''), ink: Ink.can(), joke: U('قوليلي نكتة'), rid: U('قوليلي فزورة'), tale: U('احكيلي حدوتة'), bed: !!FaridaBed.line(' احكيلي حدوته قبل النوم '),
+        draw: g('draw', { svg: '<svg/>' }), clear: g('draw', { clear: true }), pad: g('draw_with_me', { on: true }), ttt: g('tictactoe'), game: g('game', { id: 'spot' }), read: g('game', { id: 'read' }), end: g('game', { id: 'end' }), facts: FaridaPlug.contextFacts().join('|') };
+      const said = (t) => { const r = G.hear(t); const x = r && (r.say || r); G.end('test'); return typeof x === 'string' ? x : ''; }; o.spot = said('يلا نلعب لعبة الاختلافات'); return o; });
+    let y = await fun(); ok(!y.shut && y.can.startsWith('1111') && y.ink && /النكتة دي/.test(y.joke) && /الفزورة دي/.test(y.rid) && /حدوتة/.test(y.tale) && y.bed && !y.draw && !y.game && !/مقفول على الموبايل/.test(y.facts) && y.spot && !/مقفولة/.test(y.spot), 'fun: an older house = all open: ' + JSON.stringify(y));
+    await turn(Object.assign({}, F, { draw: 1, riddle: 0, joke: 1, story: 1, q20: 1, games: 1 })); y = await fun(); ok(y.shut === 'riddle' && /^1011/.test(y.can) && /مقفولة/.test(y.rid) && /النكتة دي/.test(y.joke) && y.bed && !y.game && /الفوازير/.test(y.facts) && !/النكت،/.test(y.facts), 'fun: the riddles alone: ' + JSON.stringify(y));
+    await turn(Object.assign({}, F, { draw: 0, riddle: 0, joke: 0, story: 0, q20: 0, games: 0 })); y = await fun();
+    ok(y.can === '000000' && !y.ink && [y.joke, y.rid, y.tale, y.draw, y.pad, y.ttt, y.game, y.read, y.spot].every((x) => /مقفولة/.test(x)) && !y.bed && !y.clear && !y.end, 'fun: all closed: ' + JSON.stringify(y));
+    s = await turn(F); y = await fun(); ok(!y.shut && y.ink && /النكتة دي/.test(y.joke), 'fun: open again'); ok(!s.miss.length && !s.ring.length, 'switches: nothing missing: ' + s.miss + ' ' + s.ring); ok(!errs.length, 'switches: no errors: ' + errs.slice(0, 4)); await p.close();
   }
   await b.close();
   if (fails.length) { console.log(fails.join('\n')); process.exit(1); } else console.log('no errors');

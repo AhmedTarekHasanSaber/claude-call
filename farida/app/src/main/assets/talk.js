@@ -1473,7 +1473,7 @@
   //      whose name she says is in front of her, the hello stays Google's (the name is in it)
   const BROKE_MS = 10 * 60000, unwell = () => !!S.brokeOn || Date.now() - (S.brokeAt || 0) < BROKE_MS;
   function lettersSaid(t) {
-    const F = window.FaridaGames, R = window.FaridaRead; if (!t || !F || !R || !R.hello || S.gated || S.test || S.tune.games === false || (window.Kids && Kids.open && !F.busy)) return "";
+    const F = window.FaridaGames, R = window.FaridaRead; if (!t || !F || !R || !R.hello || !F.GAMES.read.can() || S.gated || S.test || S.tune.games === false || (window.Kids && Kids.open && !F.busy)) return "";
     const w = nameRight(t); let x = ""; try { x = R.wish(w) ? w : F.busy ? "" : R.agreed(w, lastOfHers()); } catch (e) { log("letters: " + e.message); } return x && (unwell() || !R.nicked()) ? x : "";
   }
   /** what she said last, if nothing but his answer came after it, and not long ago */
@@ -3348,6 +3348,7 @@
   function drawAsked(u, txt) {
     const A = window.FaridaAdds, I = window.Ink, F = window.FaridaLooks; if (!A || !A.asked || !I || !I.wish || S.gated || S.test) return ""; const t = nameRight(txt), d = S.drawn, now = Date.now(), her = " " + plain(S.herLast || "") + " ";
     let q = null; try { q = A.asked(t, { there: I.there(), moves: !!(F && ((l) => l && l.ask)(F.of(txt, "", false, false))), last: d && d.u !== u && now - d.at < DRAWN_MS ? d : null, offer: OFFERS.test(her) && /[؟?]/.test(S.herLast || "") }); } catch (e) { log("draw me: " + (e && e.stack || e)); }
+    if (q && window.FaridaKid && FaridaKid.shut && FaridaKid.shut("draw")) { u.toDraw = null; return FaridaKid.closed("draw") + "\n\n"; }   // a person's phone: closed from his
     if (!q || !drawReady(S.doubt)) { u.toDraw = null; return ""; } u.toDraw = q; if (!S.doubt) { clearTimeout(u.drawT); u.drawT = setTimeout(() => drawDo(u), 500); } return A.askNote(q) + "\n\n";
   }
   /** 1 = her face is there to draw on and nothing else plays on it; 2 = a clock or the weather is up: it gives way, in half a second (never while it isn't sure that she was called:

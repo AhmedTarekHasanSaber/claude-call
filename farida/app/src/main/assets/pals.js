@@ -85,6 +85,9 @@
     { k: "trps", big: 1, en: "you want a rock paper scissors match", ar: "عايزة ماتش حجرة ورقة مقص", go: "نادي play بـ game rps دلوقتي من غير ما تقولي اختيارك", need: () => !!W.Rps, game: "rps" },
     { k: "tdraw", big: 1, en: "you want to draw something together, her idea", ar: "عايزة ترسموا حاجة سوا من فكرت{ها|ه|هم}", go: "اسألي{ها|ه|هم} ترسموا إيه، في جملة قصيرة", game: "draw" },
   ];
+  /** a person's phone: what is closed from his (kid.js) is never what she calls with */
+  const KIND = { story: "story", riddle: "riddle", triddle: "riddle", draw: "draw", tdraw: "draw", read: "q20", rps: "games", trps: "games", spot: "games", hide: "games", play: "games" };
+  const may = (x) => !(KIND[x.k] && W.FaridaKid && W.FaridaKid.shut && W.FaridaKid.shut(KIND[x.k])) && (!x.need || x.need());
   const ALL_THEMES = THEMES.concat(TEEN_THEMES), thOf = (k) => ALL_THEMES.find((x) => x.k === k);
   /** a big one (10+): talked to as a grown-up friend, never like a small child */
   const bigOf = (pid) => { const k = kidOf(pid); return !!(k && k.big); };
@@ -155,12 +158,12 @@
     // a child of the kindergarten: his wish of Dec 24, once a visit (two hours): after the child's own news, and not on a day she has played a round of it already (then the others as ever)
     if (k.big || bigOf(id)) {   // build 126: a big one: her own themes, a challenge one call in three
       S.nc = (S.nc || 0) + 1; if (S.nc % 3 === 1 && k.lastTh !== "tchal" && W.FaridaTeen) return TEEN_THEMES[0];
-      const l = TEEN_THEMES.filter((x) => (!x.need || x.need()) && x.k !== k.lastTh), top = Math.min(...l.map((x) => S.th[x.k] || 0)), old = l.filter((x) => (S.th[x.k] || 0) === top);
+      const l = TEEN_THEMES.filter((x) => may(x) && x.k !== k.lastTh), top = Math.min(...l.map((x) => S.th[x.k] || 0)), old = l.filter((x) => (S.th[x.k] || 0) === top);
       return old[Math.floor(Math.random() * old.length)];
     }
     const y = W.Mind && W.Mind.kid && W.Mind.kid(id); if (y && y.kg && can("read") && k.lastTh !== "read" && !(now() - (k.readAt || -1e12) < 120 * MIN) && !readToday(id)) { k.readAt = now(); return THEMES.find((x) => x.k === "read"); }
-    S.nc = (S.nc || 0) + 1; if (S.nc % 3 === 1 && k.lastTh !== "play") return THEMES.find((x) => x.k === "play");   // «تعالي العبي معايا»: his own words, one call in three
-    const l = THEMES.filter((x) => (!x.need || x.need()) && x.k !== k.lastTh && x.k !== "play"), top = Math.min(...l.map((x) => S.th[x.k] || 0)), old = l.filter((x) => (S.th[x.k] || 0) === top);
+    S.nc = (S.nc || 0) + 1; if (S.nc % 3 === 1 && k.lastTh !== "play" && may({ k: "play" })) return THEMES.find((x) => x.k === "play");   // «تعالي العبي معايا»: his own words, one call in three
+    const l = THEMES.filter((x) => may(x) && x.k !== k.lastTh && x.k !== "play"), top = Math.min(...l.map((x) => S.th[x.k] || 0)), old = l.filter((x) => (S.th[x.k] || 0) === top);
     return old[Math.floor(Math.random() * old.length)];
   }
   /** measured Dec 23 on her voice (68 calls, made-up names): «two little sentences, the second one is the question» 12 of 12 for one child («… عاملة إيه؟ تيجي نرسم

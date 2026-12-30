@@ -38,6 +38,24 @@
     if (!again) again = setInterval(function () { if (!(W.Talk && W.Talk.S && W.Talk.S.state !== "idle")) { clearInterval(again); again = 0; X.reload(); } }, 1500);
     return true;
   };
+  // Dec 30, 23:20 (he asked: drawing on the screen, riddles, jokes, stories, the 20 questions with the star and the other games, each a switch under the person's name). An older house sends
+  // none of them: open, as before. Shut = her tools, her own doors for his words (games.js, sure.js, ink.js, talk.js) and what she offers by herself (pals.js), and she is told so
+  var MORE = { draw: "الرسم على الشاشة", riddle: "الفوازير", joke: "النكت", story: "الحواديت", q20: "لعبة الأسئلة اللي بنجمة (الحروف والكلمات والأرقام)", games: "بقية الألعاب" };
+  var GAME = { riddle: "riddle", saga: "story", read: "q20", draw: "draw" }, TOOL = { draw: "draw", ink_answer: "draw", draw_with_me: "draw", tictactoe: "games", rps: "games", hide_seek: "games", count_fingers: "games" };
+  X.shut = function (k) { return !!f && !!MORE[k] && f[k] === 0; };
+  X.gameOf = function (id) { return GAME[id] || "games"; };
+  X.closed = function (k) { return "(«" + MORE[k] + "» مقفولة على الموبايل ده دلوقتي: ماتعمليهاش بنفسك ولا بأي طريقة تانية. قوليله ده بلطف في جملة قصيرة، واقترحي حاجة تانية تعملوها.)"; };
+  D.addEventListener("DOMContentLoaded", function () {
+    var P = W.FaridaPlug, G = W.FaridaGames && W.FaridaGames.GAMES;
+    if (G) Object.keys(G).forEach(function (id) { var can = G[id].can; G[id].can = function () { return !X.shut(X.gameOf(id)) && can.apply(G[id], arguments); }; });
+    if (!P || P.stub) return;
+    if (P.guard) P.guard(function (fc, i) {
+      var a = i.args, k = i.name === "game" ? (a.id === "end" || a.id === "next" ? "" : X.gameOf(a.id)) : TOOL[i.name];
+      if (i.name === "draw" && a.clear || i.name === "draw_with_me" && a.on === false) return null;   // (taking one away is always allowed)
+      return k && X.shut(k) ? { result: X.closed(k) } : null;
+    });
+    if (P.context) P.context("closed", function () { var l = Object.keys(MORE).filter(X.shut).map(function (k) { return MORE[k]; }); return l.length ? "مقفول على الموبايل ده، ماتعمليهوش ولا تعرضيه ولو طلبوه قولي بلطف إنه مقفول: " + l.join("، ") : ""; }, 1);
+  });
   tell();
   X.reload = function () { location.reload(); };
   D.documentElement.className += " kid";

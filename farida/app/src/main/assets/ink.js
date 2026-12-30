@@ -73,6 +73,7 @@
   /** may his finger draw now: her full face, nothing of draw.js / a photo / the sky on top, not mid-smoke */
   function canInk() {
     if (!window.Face || !Face.full) return false;
+    if (window.FaridaKid && FaridaKid.shut && FaridaKid.shut("draw")) return false;   // a person's phone: closed from his
     if (window.Draw && Draw.busy) return false;
     if (window.Photo && Photo.busy) return false;
     if (window.FaridaAsleep) return false;

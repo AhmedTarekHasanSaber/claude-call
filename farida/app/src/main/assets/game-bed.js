@@ -51,5 +51,5 @@
       if (!NOT.test(t) && ((FOR.test(t) && ASK.test(t)) || PUT.test(t) || CANT2.test(t) || (CANT.test(t) && kid()))) return tale(t, 1);
       if (pend && now() - pend.at < 9000) pend = null; return null;
     } };
-  function on() { return !W.FaridaMeet || !W.FaridaMeet.on; }
+  function on() { return (!W.FaridaMeet || !W.FaridaMeet.on) && !(W.FaridaKid && W.FaridaKid.shut && W.FaridaKid.shut("story")); }
 })();
