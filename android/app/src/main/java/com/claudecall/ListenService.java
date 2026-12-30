@@ -43,7 +43,7 @@ public class ListenService extends Service {
 
     private volatile boolean running;
     private Thread worker;
-    private HttpURLConnection current;
+    private volatile HttpURLConnection current;
 
     private static volatile Notification notif;
     static volatile boolean placeFg; private static volatile ListenService self;
@@ -290,7 +290,7 @@ public class ListenService extends Service {
         while (running) {
             // home (Dec 30, his rules 1-2): no ntfy while the house answers on the Wi-Fi (lanLoop rings its calls); only when it
             // has said nothing there for 2 minutes is ntfy opened, so a call can still ring
-            if (Lan.atHome(this) && System.currentTimeMillis() - lanSeenAt < 120_000) {
+            if (Lan.atHome(this) && System.currentTimeMillis() - lanSeenAt < 30_000) {   // (the NAS sends to ntfy after 12-30 s the phone didn't take it)
                 status = Prefs.t("على واي فاي البيت · بكلّم الـ NAS جوّه ✅", "On the home Wi-Fi · talking to the NAS inside ✅");
                 try { Thread.sleep(5000); } catch (InterruptedException ie) { break; }
                 continue;
@@ -323,6 +323,7 @@ public class ListenService extends Service {
                 }
             } catch (Exception e) {
                 if (!running) break;
+                if (Lan.homeSure(this)) continue;   // closed on purpose: the house answers inside
                 status = Prefs.t("مفيش اتصال، هحاول تاني… (", "No connection, trying again… (") + e.getMessage() + ")";
                 try { Thread.sleep(backoff * 1000L); } catch (InterruptedException ie) { break; }
                 backoff = Math.min(backoff * 2, 60);
@@ -345,6 +346,7 @@ public class ListenService extends Service {
             org.json.JSONArray items = Lan.out(this, "q", since - 60);
             if (items == null) { lanUp = false; continue; }
             lanUp = true; lanSeenAt = System.currentTimeMillis();
+            Updater.checkAsync(this, false); WebSync.syncThrottled(this);   // (both throttled: at home ntfy is closed, so they are woken here)
             if (Lan.atHome(this)) try { HttpURLConnection h = current; if (h != null) h.disconnect(); } catch (Exception ignored) { }   // home: close ntfy (the loop waits)
             status = Prefs.t("على واي فاي البيت · بكلّم الـ NAS جوّه ✅", "On the home Wi-Fi · talking to the NAS inside ✅");
             since = Math.max(since, System.currentTimeMillis() / 1000.0 - 600);

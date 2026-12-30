@@ -53,11 +53,14 @@ public class Lan {
         home = h; homeAt = now; return h;
     }
 
+    /** home AND the house answered on its LAN door in the last minute (a guest Wi-Fi with the same /24 is not «home») */
+    static boolean homeSure(android.content.Context c) { return atHome(c) && System.currentTimeMillis() - ListenService.lanSeenAt < 60_000; }
+
     /** Returns {code, body}. GET when body is empty. */
     static String[] fetch(String url, String body, int timeoutMs) {
         android.content.Context c = app;
         String lan = c == null ? "" : Prefs.lanBase(c), ts = c == null ? "" : Prefs.tsBase(c);
-        if (!lan.isEmpty() && url != null && url.startsWith(lan + "/") && atHome(c)) return fetch1(url, body, timeoutMs);   // home: the LAN door only
+        if (!lan.isEmpty() && url != null && url.startsWith(lan + "/") && homeSure(c)) return fetch1(url, body, timeoutMs);   // home: the LAN door only
         if (!lan.isEmpty() && !ts.isEmpty() && url != null && url.startsWith(lan + "/")) {
             if (System.currentTimeMillis() >= lanBadUntil) {
                 String[] r = fetch1(url, body, Math.min(timeoutMs, 1500));

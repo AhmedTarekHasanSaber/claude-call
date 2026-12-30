@@ -806,7 +806,12 @@
       // internet, faster); away from home it fails in 2.5 s and the house isn't tried again for 10 minutes
       // Dec 30 (his rules 1-2): on the house Wi-Fi (the app says so, APK after 164) the LAN door ONLY: tried again, never ntfy
       if (lanOk && st.home && !Lan.served) {
-        try { await Lan.req("/cc/in/" + suffix, obj, 4000); } catch (e) { if (/مفتاح/.test(e.message)) throw e; await new Promise((r) => setTimeout(r, 1500)); await Lan.req("/cc/in/" + suffix, obj, 8000); }
+        try { await Lan.req("/cc/in/" + suffix, obj, 9000); }
+        catch (e) {
+          if (/مفتاح/.test(e.message)) throw e;
+          await new Promise((r) => setTimeout(r, 1500));
+          try { await Lan.req("/cc/in/" + suffix, obj, 9000); } catch (e2) { if (!/مفتاح/.test(e2.message)) throw e2; }   // (a 403 now = the first one got there after all: the same id)
+        }
         Lan.sent[obj.id] = 1; HomeLine.draw(); return;
       }
       if (lanOk && !Lan.served && Date.now() - (Lan.awayAt || 0) > 10 * 60e3) {

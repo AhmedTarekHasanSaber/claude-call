@@ -44,13 +44,13 @@ public class Updater {
         busy = true;
         new Thread(() -> {
             try {
-                Prefs.setLastUpdateCheck(c, System.currentTimeMillis());
                 // Dec 29 (his rule 1, «local at home»): on the house Wi-Fi the house's own copy first (/dist/ on its LAN door), GitHub
                 // only away or when the house doesn't answer; the APK's sha256 is checked when the json has it
-                boolean home = Lan.atHome(c);   // home (Dec 30, rules 1-2): the house's copy only, never GitHub
+                boolean home = Lan.homeSure(c);   // home (Dec 30, rules 1-2): the house's copy only, never GitHub
                 String lan = ListenService.lanUp || home ? Prefs.lanBase(c) : "", from = "";
                 JSONObject v = null;
                 if (!lan.isEmpty()) { try { v = json(lan + "/dist/version.json?t=" + System.currentTimeMillis(), 5000); from = lan + "/dist/"; } catch (Exception ignored) { } }
+                Prefs.setLastUpdateCheck(c, System.currentTimeMillis() - (v != null || !home ? 0 : 50 * 60_000L));   // (the house didn't answer: asked again in 10 min)
                 if (v == null && home) { if (manual) toast(ctx, Prefs.t("البيت مش بيرد دلوقتي، هجرّب تاني", "The house isn't answering now, I'll try again")); return; }
                 if (v == null) { v = json(VERSION_URL + "?t=" + System.currentTimeMillis(), 20000); from = WebSync.RAW + "dist/"; }
                 if (v.getLong("versionCode") <= currentVersion(c)) { if (manual) toast(ctx, Prefs.t("عندك آخر نسخة ✅", "You have the latest version ✅")); return; }

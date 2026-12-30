@@ -136,7 +136,7 @@ public class PlaceWatch {
         if (secret.isEmpty()) return true;   // (nothing to sign with: nothing to retry)
         // the home Wi-Fi only while the house answers there; else Tailscale straight (never a private address on another Wi-Fi),
         // and without telling Ts it failed (a missed fix must not restart Tailscale)
-        boolean home = Lan.atHome(c);   // home: the LAN door only (Dec 30, rules 1-2)
+        boolean home = Lan.homeSure(c);   // home: the LAN door only (Dec 30, rules 1-2)
         String base = (ListenService.lanUp || home) && !lan.isEmpty() ? lan : !ts.isEmpty() ? Ts.base(ts) : "";
         if (base.isEmpty()) { lastErr = "no way to the house"; return false; }
         JSONObject cmd = new JSONObject().put("op", "farida_fix").put("src", "phone")
