@@ -4040,7 +4040,7 @@ He said (through the main chat): «اعمل لي ستريك جديدة منفص�
   built by the tablet thread as `farida/ -Playan` (com.claudecall.layan, targetSdk 34, the release number), her own parts from `layan-phone/kid/`
   (same prefs: her link, place and Tailscale survive). layan-phone 163 stays on her phone until the new one is tried whole.
 - His rule 11 (Dec 30): its number is the ONE number of all the apps (`tools/next_version.py`, versionCode = versionName); it shows
-  «الإصدار N» + «✓ آخر نسخة» only at the RELEASE number (the highest of all dist/*version.json; `Updater.newest()`: the house at home, GitHub away), else «فيه أحدث: M»; every release rebuilds it at N.
+  only «الإصدار N», nothing beside it (his word Dec 30); a tap checks and installs (rule 8); every release rebuilds it at N.
 ## Breakthroughs (things that took long to find; don't search again)
 - A Farida page test that depends on the time of day must set `FaridaPlug.clock`: the real clock can fall inside a
   prayer's 3 calm minutes (build 9's gift test failed at 05:13 Cairo, just after Fajr) (Dec 20).

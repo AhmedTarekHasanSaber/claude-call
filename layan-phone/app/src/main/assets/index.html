@@ -240,8 +240,8 @@
   let mineV = 0; try { mineV = N && N.version ? N.version() : 0; } catch (e) { /* fine */ }
   function verDraw(newest) {
     const n = +newest || 0;
-    $("ver").textContent = "الإصدار " + AR(mineV) + (n > mineV ? " · فيه أحدث: " + AR(n) : n > 0 ? " · ✓ آخر نسخة" : "");
-    $("ver").className = "ver" + (n > mineV ? " warn" : n > 0 ? " ok" : "");
+    $("ver").textContent = "الإصدار " + AR(mineV);   // (his word, Dec 30: on Layan's app only «الإصدار N», nothing beside it; n is no longer drawn)
+    $("ver").className = "ver";
   }
   verDraw(0);
   window.onNewest = (n) => { if (n > 0) verDraw(n); };

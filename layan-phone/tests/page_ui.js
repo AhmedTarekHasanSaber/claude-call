@@ -95,10 +95,8 @@ const path = require('path'), fs = require('fs');
   if (!(await vis('#tscard'))) errs.push('ts: needs his QR, its card over her face');
   await p.evaluate(() => { __S.ts = 'Running'; }); await p.waitForTimeout(5400);
   if (await vis('#tsqr') || await vis('#tscard') || !/شغال/.test(await p.textContent('#tsst'))) errs.push('ts: running, said, no card over her face');
-  // his rule 11: «الإصدار N» + «✓ آخر نسخة», or «فيه أحدث: M»
-  if (!(await p.evaluate(() => __S.newests)) || !/الإصدار ١/.test(await p.textContent('#ver')) || !/آخر نسخة/.test(await p.textContent('#ver'))) errs.push('ver: «الإصدار N ✓ آخر نسخة»');
-  await p.evaluate(() => onNewest(170)); if (!/فيه أحدث: ١٧٠/.test(await p.textContent('#ver'))) errs.push('ver: «فيه أحدث: M»');
-  await p.evaluate(() => onNewest(1));
+  // his word (Dec 30): only «الإصدار N», nothing beside it, whatever the release is
+  await p.evaluate(() => onNewest(170)); if ((await p.textContent('#ver')).trim() !== 'الإصدار ١') errs.push('ver: only «الإصدار N»');
   // the build number (his rule 8): a tap looks at once; the latest said, a newer one said
   await p.click('#ver'); await p.waitForTimeout(150);
   if (await p.evaluate(() => __S.ups) !== 1 || !/آخر نسخة/.test(await p.textContent('#toast'))) errs.push('ver: a tap looks, «the latest» said');
