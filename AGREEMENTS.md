@@ -657,6 +657,8 @@ Rules for whoever changes this project (a person or Claude):
   never opened (a hello held while it rang and nobody answered, a report answered by a button) no longer writes
   `lastCallDiag` (live.js `stop`): that was the stuck «المايك مكانش بيوصل صوت». The mic counts as a problem only when it
   was open and silent ≥ 5 s, or he talked ≥ 20 s and nothing was understood (`micBad`). Test: `phone_issues_ui.js`.
+- Dec 30 (calls review): a Gemini drop AFTER he answered (only the goodbye cut) is no problem, in «المشاكل» or the call's log;
+  before his answer it still is. After noon the call's prompt says no «صباح…» (`vibe`). Test: `goodbye_drop_ui.js`.
 
 ## The split screen's sound follows the motion (he said Dec 15)
 - «الصوت مش واضح خالص… المفروض الصوت يشتغل من الكاميرا اللي فيها motion و كل ما الـ motion يروح لكاميرا تانيه ينقل صوت

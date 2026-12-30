@@ -6414,7 +6414,8 @@
           onError: async (info) => {
             mark("gemini error " + JSON.stringify(info));
             if (state === "ringing") { if (pre) { pre.live.stop(); pre = null; } return; }  // pre-opened session dropped before answer
-            logGeminiError(Object.assign({ where: "mid-call", seconds: liveStart ? Math.round((Date.now() - liveStart) / 1000) : 0 }, info));
+            // he had answered already and only the goodbye was cut: nothing was lost, so it is no problem in «المشاكل» nor in the call's review (Dec 30, 2 calls)
+            if (!answered || isDial) logGeminiError(Object.assign({ where: "mid-call", seconds: liveStart ? Math.round((Date.now() - liveStart) / 1000) : 0 }, info));
             closeSegment();
             const old = live; live = null; if (old) old.stop();
             if (state === "ended" || answered) { if (answered) finish(true); return; }
