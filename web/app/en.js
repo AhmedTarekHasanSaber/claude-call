@@ -337,6 +337,7 @@ I18N.add({
 "أمر المكتب مش مفهوم": "Desk command not understood",
 "أمر للبيت": "Command to the house",
 "أمسحه من أماكني؟ موبايله هيبطّل يبلّغ البيت": "Remove them from My places? Their phone stops telling the house",
+"أمسحها من أماكني؟ موبايلها هيبطّل يبلّغ البيت": "Delete her from My places? Her phone will stop telling the house",
 "أمسحها؟": "Delete it?",
 "أنا عارف": "I know",
 "أنا هنا دلوقتي": "I'm here now",

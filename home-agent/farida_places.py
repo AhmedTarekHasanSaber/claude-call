@@ -81,20 +81,24 @@ def _auto(k, go, n, who):
 
 def _her():   # her phone as a whole: his switch, beside the places (mode 600)
     return os.path.join(os.path.dirname(farida_car.PLACES), "farida_her.json")
-def her_on():
+def _her_read():
     try:
-        with open(_her()) as fh: return bool(json.load(fh).get("on", True))
-    except (OSError, ValueError, AttributeError): return True
-def her_set(on):
+        with open(_her()) as fh: d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError): return {}
+def her_on(): d = _her_read(); return bool(d.get("on", True)) and not d.get("gone")
+def her_gone(): return bool(_her_read().get("gone"))   # Dec 30 (he said «امسح هبه اللي فوق»): her slot taken off his page and the map; off with it
+def her_set(on, gone=None):
+    gone = her_gone() if gone is None else bool(gone); on = bool(on) and not gone
     fd = os.open(_her() + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as fh: json.dump({"on": bool(on)}, fh)
+    with os.fdopen(fd, "w") as fh: json.dump({"on": on, **({"gone": True} if gone else {})}, fh)
     os.replace(_her() + ".tmp", _her())
     if not on:
         seen_drop("her")
         _forget("her")
-    return "✓ مكان موبايلها شغال" if on else "✓ مكان موبايلها اتقفل"
-def her():   # for his page: his switch, and how long ago her phone spoke (minutes; None = never)
-    t = _st["her"]["t"]; return {"on": her_on(), "ago": int((time.time() - t) / 60) if t else None}
+    return "✓ اتمسح" if gone else "✓ مكان موبايلها شغال" if on else "✓ مكان موبايلها اتقفل"
+def her():   # for his page: his switch, and how long ago her phone spoke (minutes; None = never); gone = he took her slot off
+    t = _st["her"]["t"]; return {"on": her_on(), "ago": int((time.time() - t) / 60) if t else None, **({"gone": True} if her_gone() else {})}
 
 def _forget(who):
     seen_drop(who)
@@ -380,6 +384,7 @@ def where(w=1000, h=900, now=None):
     """his page's map: {map, home, people}: dots on the picture, never a point"""
     now = now or time.time(); H = point("home"); people, pts = [], []; seen_old(now); till = time.time() + 10   # (what all the ways together may take)
     for who in WHO:
+        if who == "her" and her_gone(): continue   # (he took her slot off: not on the map)
         with _phl: x = dict(_seen[who]) if who in _seen else None
         o = {"who": who, "at": None, "home": False, "t": 0, "src": "", "place": "", "eta": "", "why": "off" if not on(who) else "" if x else "ask" if who != "him" and _st[who]["t"] else "never", **({"name": _more[who]["name"], "g": _more[who].get("g", 0)} if who in _more else {"name": names()[who]} if names().get(who) else {})}; people.append(o)
         if x and not o["why"]:

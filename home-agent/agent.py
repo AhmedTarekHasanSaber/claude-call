@@ -10689,6 +10689,7 @@ def farida_places_op(req):
     res = code = ""
     if isinstance(req.get("set"), dict): res = farida_places.save(req["set"])
     elif req.get("del"): res = farida_places.drop(str(req["del"]))
+    elif isinstance(req.get("her"), dict) and req["her"].get("gone") is True: res = farida_places.her_set(False, gone=True); diag("farida places: the second phone's slot taken off his page"); _places_kick.set()
     elif isinstance(req.get("her"), dict) and "on" in req["her"]: res = farida_places.her_set(req["her"]["on"]); diag("farida places: the second phone " + ("on" if req["her"]["on"] else "off")); _places_kick.set()
     elif isinstance(req.get("names"), dict): res = farida_places.names_set(req["names"]); diag("farida places: a name changed"); _places_kick.set()
     elif isinstance(req.get("pic"), dict): res = farida_places.pic_put(req["pic"]); diag(f"farida places: pictures: {len(farida_places.pics())} here")

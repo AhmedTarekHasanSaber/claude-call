@@ -44,7 +44,7 @@ let herWhy = '', noWhere = false;
           for (const k of ['arrive', 'leave']) { if (!x[k]) x[k] = { on: x.on, text: '', auto: k === 'arrive' ? x.in : x.out };
             if ((k + '_on') in lc.set) x[k].on = lc.set[k + '_on']; if ((k + '_text') in lc.set) x[k].text = lc.set[k + '_text']; } }
         if (lc.del) pl = pl.filter((y) => y.id !== lc.del);
-        if (lc.her) herSt.on = lc.her.on;
+        if (lc.her) { if (lc.her.gone) { herSt.gone = true; herSt.on = false; } else herSt.on = lc.her.on; }
         if (lc.set && lc.set.id) { const x = pl.find((y) => y.id === lc.set.id); if (x) { x.her = x.her || { arrive: { on: false, text: '', auto: 'ماما وصلت' }, leave: { on: false, text: '', auto: 'ماما مشيت' } };
           for (const k of ['arrive', 'leave']) { if (('her_' + k + '_on') in lc.set) x.her[k].on = lc.set['her_' + k + '_on']; if (('her_' + k + '_text') in lc.set) x.her[k].text = lc.set['her_' + k + '_text']; } } }
         if (lc.pic) { if (lc.pic.jpg) plPics[lc.pic.k === 'me' ? 'him' : lc.pic.k] = String(lc.pic.jpg.length); else delete plPics[lc.pic.k === 'me' ? 'him' : lc.pic.k]; }
@@ -251,5 +251,10 @@ let herWhy = '', noWhere = false;
     if (!/الخريطة هتظهر هنا أول ما البيت ياخد التحديث بتاعها/.test(t) || /HIDDEN/.test(t) || !/غيّر الصورة/.test(t)) errs.push('no map yet: ' + t); }
   await p.$eval('#fplmap', (e) => e.scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-pmap-old.png') });
+  // Dec 30 («امسح هبه اللي فوق»): her slot has its own delete; gone = off the persons page
+  await goPpl();
+  p.once('dialog', (d) => d.accept()); await p.click('.fplk[data-k=her] [data-k=del]').catch(() => errs.push('no delete on her row')); await p.waitForTimeout(1800);
+  if (!lp().her || lp().her.gone !== true) errs.push('her delete sent: ' + JSON.stringify(lp()));
+  if (await p.$('.fplk[data-k=her]')) errs.push('her row still there after delete');
   console.log(errs.join('\n') || 'no errors'); await b.close();
 })();

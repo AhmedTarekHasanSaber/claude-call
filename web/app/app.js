@@ -4379,14 +4379,14 @@
       let addG = 1;
       const peopleDraw = () => { const e = Q("#fplmore"); if (!e) return;
         const COLS = { me: "#5aa9ff", her: "#b48cff", k1: "#ff8fd0", k2: "#4fd6d2", k3: "#ffd166", k4: "#c7d2e8" };
-        const rows = [{ id: "me", who: "him", name: nameOf("him") }, ...(her ? [{ id: "her", who: "her", name: nameOf("her"), on: her.on, ago: her.ago, linked: true, g: 1 }] : []), ...(more || []).map((k) => Object.assign({ who: k.id }, k))];
+        const rows = [{ id: "me", who: "him", name: nameOf("him") }, ...(her && !her.gone ? [{ id: "her", who: "her", name: nameOf("her"), on: her.on, ago: her.ago, linked: true, g: 1 }] : []), ...(more || []).map((k) => Object.assign({ who: k.id }, k))];
         const stOf = (k) => k.id === "me" ? `<span id="fplmest"></span>` : `<small class="wrap ${k.linked ? "" : "warn"}">${esc(!k.linked ? tr(+k.g === 1 ? "موبايلها لسه ماتربطش" : "موبايله لسه ماتربطش")
           : k.ago == null ? tr("لسه ماكلّمش البيت") : tr("آخر مرة كلّم البيت") + " " + FI.ago(+k.ago * 60))}</small>`;
         const canName = (k) => /^k/.test(k.id) || !!names;
         e.innerHTML = rows.map((k) => { const f = +k.g === 1, isK = /^k[1-4]$/.test(k.id); return `<div class="fplk" data-k="${k.id}" style="--who:${COLS[k.id]}"><div class="row">${face(k.id)}
             <div class="ri"><b data-noi18n dir="auto">${esc(k.name || "")}</b>${stOf(k)}
             <div class="chips"><button class="chip" data-k="pic">${esc(tr("غيّر الصورة"))}</button>${canName(k) ? `<button class="chip" data-k="name">${esc(tr("غيّر الاسم"))}</button>` : ""}
-              ${isK ? `<button class="chip" data-k="g">${esc(tr(f ? "بنت" : "ولد"))}</button><button class="chip" data-k="code">${esc(tr(k.linked ? "كود جديد" : "كود الربط"))}</button><button class="chip" data-k="del">${esc(tr("امسحه"))}</button>` : ""}</div><div class="fplcode" hidden></div></div>
+              ${isK ? `<button class="chip" data-k="g">${esc(tr(f ? "بنت" : "ولد"))}</button><button class="chip" data-k="code">${esc(tr(k.linked ? "كود جديد" : "كود الربط"))}</button><button class="chip" data-k="del">${esc(tr("امسحه"))}</button>` : k.id === "her" ? `<button class="chip" data-k="del">${esc(tr("امسحها"))}</button>` : ""}</div><div class="fplcode" hidden></div></div>
             ${k.id === "me" ? "" : `<button class="sw ${k.on ? "on" : ""}" data-k="on" aria-label="${esc(k.name || "")}"></button>`}</div></div>`; }).join("")
           + (more && more.length < 4 ? `<div class="fplkadd"><div class="fbin"><input id="fplkname" maxlength="20" dir="auto" placeholder="${esc(tr("اسمه أو اسمها"))}"></div>
             <div class="chips">${[[1, "بنت"], [0, "ولد"]].map(([g, t]) => `<button class="chip${addG === g ? " on" : ""}" data-addg="${g}">${esc(tr(t))}</button>`).join("")}
@@ -4403,6 +4403,7 @@
               send(/^k/.test(k.id) ? { more: { set: { id: k.id, name: n } } } : { names: { [k.who]: n } }); }
             else if (a === "g") send({ more: { set: { id: k.id, g: +k.g === 1 ? 0 : 1 } } });
             else if (a === "code") { b.disabled = true; await send({ more: { code: k.id } }); b.disabled = false; }
+            else if (a === "del" && k.id === "her") { if (confirm(tr("أمسحها من أماكني؟ موبايلها هيبطّل يبلّغ البيت"))) send({ her: { gone: true } }); }   // (Dec 30 «امسح هبه اللي فوق»)
             else if (a === "del" && confirm(tr("أمسحه من أماكني؟ موبايله هيبطّل يبلّغ البيت"))) { const o = pics(); delete o[k.id]; try { localStorage.setItem(PIC, JSON.stringify(o)); } catch (er) {} send({ more: { del: k.id } }); } }; }); }); };
       // the stars board's way (a code typed in the other phone's app on the home Wi-Fi): one card on the first page
       const pairDraw = () => { const e = m.querySelector("#fplpair"); if (!e) return;
@@ -4415,7 +4416,7 @@
         e.querySelectorAll("[data-pk]").forEach((b) => { b.onclick = async () => { b.disabled = true; await send({ more: { code: b.dataset.pk } }); b.disabled = false; }; });
         const nw = e.querySelector("#fplpairnew"); if (nw) nw.onclick = () => pplOpen(true); };
       const navDraw = () => { const a = m.querySelector("#fplnppl"), b = m.querySelector("#fplnpl");
-        if (a) a.textContent = String(1 + (her ? 1 : 0) + (more || []).length) + " " + tr("· الصور والأسماء والربط");
+        if (a) a.textContent = String(1 + (her && !her.gone ? 1 : 0) + (more || []).length) + " " + tr("· الصور والأسماء والربط");
         if (b) b.textContent = String(list.length) + " " + tr("· اللوجو واللينك والكلام"); };
       const codeShow = (id, code) => setTimeout(() => { [QA(`.fplk[data-k="${id}"] .fplcode`), QA("#fplpaircode")].flat().forEach((c) => { c.hidden = false;
         const k = (more || []).find((y) => y.id === id); if (c.id === "fplpaircode" && k) c.dataset.who = k.name || "";
@@ -4430,7 +4431,7 @@
           <small class="wrap ${x.have ? "" : "warn"}">${esc(tr(x.have ? "مكانه محفوظ في البيت" : "لسه مالوش مكان: حط لينكه تحت"))}</small>
           <div class="chips"><button class="chip" data-a="name">${esc(tr("غيّر اسمه"))}</button>${x.own ? "" : `<button class="chip" data-a="del">${esc(tr("امسحه"))}</button>`}</div></div></div>
           <div class="fplwho fplme"><small class="fqh">${face("me")}${esc(tr("موبايلي"))}</small>${leg(x, "arrive", "أبلّغ لما أوصل")}${leg(x, "leave", "أبلّغ لما أمشي")}${tests(x, "him")}</div>
-          ${her ? `<div class="fplwho fplherlegs"><small class="fqh">${face("her")}<span data-noi18n>${esc(nameOf("her"))}</span></small>${leg(Object.assign({ have: x.have }, x.her || {}), "arrive", "أبلّغ لما توصل", "her_")}${leg(Object.assign({ have: x.have }, x.her || {}), "leave", "أبلّغ لما تمشي", "her_")}${tests(x, "her")}</div>` : ""}
+          ${her && !her.gone ? `<div class="fplwho fplherlegs"><small class="fqh">${face("her")}<span data-noi18n>${esc(nameOf("her"))}</span></small>${leg(Object.assign({ have: x.have }, x.her || {}), "arrive", "أبلّغ لما توصل", "her_")}${leg(Object.assign({ have: x.have }, x.her || {}), "leave", "أبلّغ لما تمشي", "her_")}${tests(x, "her")}</div>` : ""}
           ${(more || []).filter((k) => k.on).map((k) => { const o = Object.assign({ have: x.have }, (x.more || {})[k.id] || {}), f = +k.g === 1;
             return `<div class="fplwho fplklegs" data-kw="${k.id}"><small class="fqh">${face(k.id)}<span data-noi18n dir="auto">${esc(k.name || "")}</span></small>${leg(o, "arrive", KTX("arrive", f), k.id + "_")}${leg(o, "leave", KTX("leave", f), k.id + "_")}${tests(x, k.id)}</div>`; }).join("")}
           <div class="fpllink"><div class="fbin"><input data-t="link" maxlength="300" dir="ltr" placeholder="${esc(tr(x.have ? "لينك جديد من خرايط جوجل" : "لينك المكان من خرايط جوجل"))}"></div>

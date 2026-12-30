@@ -34,6 +34,12 @@ class Where(unittest.TestCase):
         agent.farida_fix_her(fix(12.05, 23.0)); self.assertIsNone(self.who("her")["at"])   # (she took it back)
         agent.farida_fix_her(fix(12.05, 23.0, map=True)); agent.farida_fix_her({**fix(12.05, 23.0), "acc": 5000}); self.assertNotIn("her", P._seen)   # (with a fix worth nothing too)
         agent.farida_fix_her(fix(12.05, 23.0, map=True)); P.her_set(False); self.assertEqual(self.who("her")["why"], "off"); self.assertNotIn("her", P._seen); self.assertNotIn('"her"', open(P.SEEN).read())
+    def test_her_slot_taken_off(self):   # Dec 30 «امسح هبه اللي فوق»: off his page's map, her phone refused, her switch can't bring her back
+        agent.farida_fix_her(fix(12.05, 23.0, map=True)); self.assertTrue(self.who("her")["at"])
+        r = agent.farida_places_op({"her": {"gone": True}})
+        self.assertNotIn("her", [p["who"] for p in P.where()["people"]]); self.assertTrue(r["farida_her"].get("gone")); self.assertFalse(P.her_on()); self.assertNotIn("her", P._seen)
+        agent.farida_fix_her(fix(12.05, 23.0, map=True)); self.assertNotIn("her", P._seen)
+        P.her_set(True); self.assertFalse(P.her_on())
     def test_far_away_and_never(self):
         self.assertEqual((self.who("him")["why"], self.who("him")["at"]), ("never", None))
         P.seen(fix(14.5, 23.2)); h = self.who("him"); self.assertEqual((h["at"], h["why"]), (None, "far")); self.assertTrue(h["eta"]); self.assertTrue(P.where()["home"])
