@@ -3686,3 +3686,15 @@ class DoNotDisturbSilencesFirst(unittest.TestCase):
              mock.patch.object(agent, "dnd_now", return_value="sound"), mock.patch.dict(agent.EVLIVE, {"on": 0}):
             agent._dnd_mute_first()   # he opened it himself: it plays as usual
         self.assertEqual(calls, [])
+
+
+class LiveViewStraightFromTheRelay(unittest.TestCase):
+    """Dec 30 «بطيئة جدا وبتفضل تفصل وتروح وتيجي»: the live view takes the relay straight, never the levelled copies (a
+    second pull from each camera, started when watched, probed at the event's moment)."""
+    def test_no_levelled_path(self):
+        agent._lvl["ok"] = {"Cam2"}
+        with mock.patch.object(agent, "_lvl_refresh") as ref, mock.patch.object(agent, "_tv_url", side_effect=lambda u, lan: u):
+            out = agent._live_cams({"Cam2": "rtsp://127.0.0.1:8554/cam2"}, {"Cam2": "Cam2"}, "192.168.3.2")
+        agent._lvl["ok"] = set()
+        ref.assert_not_called()
+        self.assertEqual(out[0]["lo"], "rtsp://127.0.0.1:8554/cam2")

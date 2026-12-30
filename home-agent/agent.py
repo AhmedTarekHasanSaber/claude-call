@@ -3691,13 +3691,18 @@ def _live_cams(urls, labels, lan=None):
     if lan is None:
         try: lan = lan_ip(open("/data/tv_ip").read().strip())
         except OSError: lan = ""
-    _lvl_refresh()   # (Dec 27) a camera whose levelled path opens is taken from it: every camera at one loudness
-    lv = _lvl["ok"]
+    # (Dec 27) the levelled paths evened the sound, but each one is a second pull from the camera started only when watched,
+    # and probing them all at the moment of an event made the live view slow and drop (he said Dec 30 «بطيئة جدا وبتفضل تفصل
+    # وتروح وتيجي … بتوريني الكاميرا بعد الحدث»): the live view takes the relay straight again, the sound evened by each tile's
+    # own volume (`cam_vol`)
+    lv = set()
+    if LIVE_LEVELLED: _lvl_refresh(); lv = _lvl["ok"]
     pick = [(n, _tv_url(f"rtsp://127.0.0.1:8554/{_lvl_path(n)}" if n in lv else u, lan)) for n, u in pick]
     # lag: how far the relay runs behind what the camera films, so Claude TV's clock shows the cameras' time (Dec 15)
     nas = f"http://{lan}:{FACE_PORT}" if lan else ""   # Claude TV keeps it for its clips screen (v8)
     return [{"n": n, "l": labels.get(n) or n, "lo": u, "hi": _hi(u), "lag": round(RING_LAG.get(n, 0) + LIVE_TV_EXTRA, 1), "vol": 100 if n in lv else cam_vol(n), "wait": cam_wait(n), "nas": nas} for n, u in pick]
 
+LIVE_LEVELLED = False   # Dec 30: off (see `_live_cams`)
 LEVEL_DONE = "/data/cam_level.done"   # the cameras whose levelled relay path works, and for which set of cameras
 _lvl = {"ok": set(), "t": 0, "busy": False}
 
@@ -3790,6 +3795,8 @@ def _live_app(urls, labels):
     if not cams: return None
     b64 = base64.b64encode(json.dumps(cams, ensure_ascii=False).encode()).decode()
     _tv_take("live view")
+    # (Dec 30) the mute is pressed while the TV wakes, not after: reading its state takes seconds that held the picture back
+    mt = threading.Thread(target=_dnd_mute_first, daemon=True, name="dnd-mute"); mt.start()
     if not tv("status").startswith("on"):
         r = tv("on", t=100)
         if "TV is on" not in r: return "التلفزيون مش بيفتح"
@@ -3797,7 +3804,7 @@ def _live_app(urls, labels):
     up, out = "", ""
     for k in range(2):   # it must really be in front: else once more from scratch
         if k: tv("close", TV_APP); time.sleep(2)
-        if not k: _dnd_mute_first()
+        if not k: mt.join(3)   # done already when the TV had to wake; else the picture waits 3 s at most
         out = tv("live", b64)
         for _ in range(6):
             time.sleep(2); up = tv("focus")
@@ -3806,6 +3813,7 @@ def _live_app(urls, labels):
     else:
         cam_log(f"live view: Claude TV didn't come up ({_mask(up[:60] or out[-80:])})"); return None
     _vol_after(lambda: (_tv_vol0(), _live_vol())[1], lambda v: f"live view sound: TV volume {v}" + (" (do not disturb)" if str(v) == "0" else ""))   # his volume noted, then the live one: after the picture (he said Dec 15)
+    if EVLIVE.get("on"): cam_log(f"event live: Claude TV in front {time.time() - EVLIVE['on']:.0f} s after the start mark")   # (Dec 30) the «on the TV … s» line comes after the 25-s picture check
     seen, why, t0 = set(), "", time.time()
     while time.time() - t0 < 25 and len(seen) < len(cams):   # a picture from each camera (or at least one) in 25 s
         time.sleep(3); seen, why = _tv_app_seen()
