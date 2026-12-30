@@ -38,7 +38,7 @@ final class Updater {
     static SharedPreferences prefs(Context c) { return Nas.prefs(c); }
     /** an app of hers with its own builds (dist/<own>-version.json + dist/<own>.apk), null = the tablet's (the NAS's home.json carries them):
      *  the car's box, and Layan's phone (Dec 30, Kid) */
-    static String own(Context c) { return Car.build(c) ? "farida-car" : Kid.build(c) ? "layan" : null; }
+    static String own(Context c) { return Car.build(c) ? "farida-car" : Kid.build(c) ? Kid.who(c) : null; }
 
     /** a build handed to the installer lately (and not refused since): never downloaded again for 6 h */
     static boolean handedLately(Context c, int v) {

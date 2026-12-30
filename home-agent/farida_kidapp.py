@@ -45,6 +45,14 @@ def conf(c):
     return out
 
 
+def _nobody_else(lines, names, pid):
+    """Farida's lines of herself and what she learnt, without any that names somebody of the house who isn't her"""
+    who = [str(v.get("name") or "").strip() for k, v in (names or {}).items() if k != pid and isinstance(v, dict)]
+    who += [n.split()[0] for n in who if len(n.split()) > 1]
+    text = lambda l: l if isinstance(l, str) else str((l or {}).get("t") or (l or {}).get("fact") or l) if isinstance(l, dict) else str(l)
+    return [l for l in lines or [] if not any(len(n) > 1 and re.search(rf"(?<!\w)[ولبف]?{re.escape(n)}(?!\w)", text(l)) for n in who)]
+
+
 def mind(view, names, pid):
     """her memory: what the house knows of HER and of Farida herself; nothing of him, of the house or of anybody else"""
     ppl = view.get("people") or {}
@@ -52,12 +60,19 @@ def mind(view, names, pid):
     return {"people": ({pid: {"facts": me.get("facts") or [], "bond": me.get("bond") or [], "ask": me.get("ask") or []}} if pid else {}),
             "names": ({pid: [str((names.get(pid) or {}).get("name") or "")[:40], (names.get(pid) or {}).get("role") or ""]} if pid and pid in names else {}),
             "kids": ({pid: (view.get("kids") or {})[pid]} if pid and pid in (view.get("kids") or {}) else {}),
-            "bd": {}, "house": [], "self": view.get("self") or [], "lessons": view.get("lessons") or [], "gone": [], "at": view.get("at", 0), "role": "kid"}
+            "bd": {}, "house": [], "self": _nobody_else(view.get("self"), names, pid), "lessons": _nobody_else(view.get("lessons"), names, pid), "gone": [], "at": view.get("at", 0), "role": "kid"}
 
 
 def board(b, mine, same):
     """the stars board, only when it is hers (the house's own name match), never a change"""
     return dict(b, mine=True) if b.get("name") and mine and same(b.get("name"), mine) else {"mine": False}
+
+
+HEAR_MIN = 40   # a noisy place around her phone never stands in the way of the tablet's own ears
+def noisy(now=None):
+    now = now or time.time(); h = S.setdefault("hear", collections.deque(maxlen=HEAR_MIN))
+    if len(h) == HEAR_MIN and now - h[0] < 60: return True
+    h.append(now); return False
 
 
 def hear(obj):

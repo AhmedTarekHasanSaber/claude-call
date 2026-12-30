@@ -12,13 +12,15 @@ def car = project.hasProperty('car')
 // very Farida as com.claudecall.layan over her app 163 (same key, a higher number). Kid.java / KidNas / KidPlace on the phone, farida_kidapp.py at home.
 // targetSdk 34 here only (her updates install with no tap: USER_ACTION_NOT_REQUIRED); the tablet stays at 28. Its manifest is the tablet's, minus the
 // calls, the device's own controls and the home screen (generated below, never a second copy in git).
-def layan = project.hasProperty('layan')
+// Koky's phone (he asked Dec 30: «عامل زي التابلت بالضبط»): the same with -Pkoky, as com.claudecall.koky over her app 165, and no stars board (kid.js).
+def girl = project.hasProperty('koky') ? 'koky' : project.hasProperty('layan') ? 'layan' : null
+def layan = girl != null   // (a young one's phone, either of the two)
 
 android {
     namespace 'com.claudecall.farida'
     compileSdk 34
     defaultConfig {
-        applicationId car ? 'com.claudecall.faridacar' : layan ? 'com.claudecall.layan' : 'com.claudecall.farida'
+        applicationId car ? 'com.claudecall.faridacar' : layan ? 'com.claudecall.' + girl : 'com.claudecall.farida'
         manifestPlaceholders = [appLabel: 'فريدة']   // (one name on every app, the car's too: he said Dec 29 «والاسم فريدة»)
         minSdk 24
         targetSdk layan ? 34 : 28   // never higher while her tablet is Android 10 (build 80): Android 10 lets an app switch the Wi-Fi on only when it is made for 9 or older, its owner app too (tried: «setWifiEnabled not allowed» at 34)
@@ -71,7 +73,14 @@ if (layan) {
     m = m.replace('</application>', '''    <service android:name=".KidPlace" android:foregroundServiceType="location" android:exported="false" />
     </application>''')
     ['CALL_PHONE', 'AutoTap', 'CarHands', 'CarSettings', 'category.HOME', 'BIND_DEVICE_ADMIN'].each { w -> if (m.contains(w)) throw new GradleException('layan manifest still has ' + w) }
-    def out = layout.buildDirectory.file('generated/layan-manifest/AndroidManifest.xml').get().asFile
+    // the launcher entry keeps the component's name of her old app (com.claudecall.<girl>.Farida): her icon stays where she put it
+    def entry = '(?s)<intent-filter>\\s*<action android:name="android\\.intent\\.action\\.MAIN" />\\s*<category android:name="android\\.intent\\.category\\.LAUNCHER" />.*?</intent-filter>'
+    if (!(m =~ entry)) throw new GradleException('no launcher entry')
+    m = m.replaceFirst(entry, '').replace('</application>', '''    <activity-alias android:name="com.claudecall.''' + girl + '''.Farida" android:targetActivity="com.claudecall.farida.MainActivity" android:label="فريدة" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+    </application>''')
+    def out = layout.buildDirectory.file('generated/' + girl + '-manifest/AndroidManifest.xml').get().asFile
     out.parentFile.mkdirs(); out.setText(m, 'UTF-8')
     android.sourceSets.main.manifest.srcFile(out)
 }

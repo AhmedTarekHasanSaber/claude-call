@@ -278,7 +278,9 @@
   // said «الزراير دي تنور و تطفي اون و اوف … دوست عليه تاني يرجع لشاشه وش فريده»: the clock went back to her face by itself after 2 min)
   let mode = "face", lastTouch = Date.now(), holdUntil = 0, kept = "";
   const inMeet = () => !!(window.FaridaScreen && FaridaScreen.meet);
+  const notHers = (m) => !!(window.FaridaKid && FaridaKid.off && FaridaKid.off(m));   // Dec 30 (kid.js): a screen a young one's phone doesn't have
   function go(m) {
+    if (notHers(m)) return;
     if (m === mode || (inMeet() && m !== "face")) return;   // build 85: in a meeting her face is all there is (one she was fetching just then doesn't come either)
     mode = m; kept = "";
     $("clock").classList.toggle("on", m === "clock");
@@ -304,6 +306,7 @@
   let showing = Promise.resolve();
   function show(name, opts) {
     name = { date: "clock", time: "clock", camera: "cameras", cams: "cameras", home: "face" }[name] || name;
+    if (notHers(name)) return Promise.resolve(false);
     const sp = plugSpec(name);   // build 9: a part's screen, with its own hold
     if (!["clock", "weather", "cameras", "face"].includes(name) && !sp) return Promise.resolve(false);
     const hold = (opts && opts.hold) || (sp ? sp.hold : name === "weather" ? 75000 : 120000);

@@ -18,6 +18,7 @@
 //  · Privacy: the name and the reasons stay in this page's memory: never localStorage, never a log, never a -diag line (counts only).
 (function (W) {
   "use strict";
+  if (W.FaridaKid && W.FaridaKid.off && W.FaridaKid.off("board.js")) return;   // (a phone with no stars board at all, Dec 30: kid.js)
   const D = W.document, P = W.FaridaPlug, NAT = W.FaridaNative || null;
   if (!P || !D) return;
   const POLL_MS = 20000, FAST_MS = 4000, SEEN_KEY = "boardSeen";

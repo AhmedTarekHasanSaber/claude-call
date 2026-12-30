@@ -56,6 +56,13 @@ class KidRole(KidApp):
         m = K.mind(view, {"p1": {"name": "سلمى", "role": "kid"}, "p0": {"name": "طارق", "role": "owner"}}, "p1")
         self.assertEqual(list(m["people"]), ["p1"]); self.assertEqual(m["house"], []); self.assertEqual(m["bd"], {}); self.assertEqual(list(m["names"]), ["p1"])
         self.assertEqual(K.mind(view, {}, "")["people"], {})
+        n = {"p1": {"name": "سلمى"}, "p2": {"name": "كريم حسن"}}; v = {"self": ["بحب الضحك", "سلمى بتضحكني", "بحب أرغي مع كريم"], "lessons": ["أرد بسرعة", {"t": "ماقولش لكريم كده"}]}
+        m = K.mind(v, n, "p1"); self.assertEqual((m["self"], m["lessons"]), (["بحب الضحك", "سلمى بتضحكني"], ["أرد بسرعة"]))   # (nobody else's name reaches her phone)
+
+    def test_a_noisy_place_is_not_heard_for_ever(self):
+        import farida_kidapp as K
+        K.S.pop("hear", None); self.addCleanup(lambda: K.S.pop("hear", None))
+        self.assertEqual([K.noisy(100.0 + i) for i in range(41)], [False] * 40 + [True]); self.assertFalse(K.noisy(161.0))
 
     def test_talk_hear_board(self):
         import farida_kidapp as K

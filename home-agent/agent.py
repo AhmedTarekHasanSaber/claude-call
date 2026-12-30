@@ -34,6 +34,7 @@ import farida_board_tv   # Dec 27: a new star / X on the TV too, like the tablet
 import farida_tickets   # build 150 (Dec 28): what he wants put right or new in her, each with its number (farida-tablet)
 import farida_review   # Dec 28: what he says is wrong in her, and her talks read once an hour (farida-tablet)
 import farida_lab   # Dec 25: the turns she heard, in numbers: what the voices' limits rest on in HIS house (farida-tablet)
+import farida_dnd   # Dec 30: his phone does not ring while she is in meeting mode (farida-tablet)
 import farida_meet   # Dec 23: meeting mode: what was said is written down in the house, and its summary (farida-tablet)
 import live_bench   # Dec 22: her voice's models / setups measured on Google's side with made-up sentences (farida-tablet)
 
@@ -1359,7 +1360,9 @@ def serve_clips(outside=False):
                         if not obj: return self._send(400, {"error": "add or forget"})
                     else: obj = farida_kidapp.talk(obj)
                     return self._send(*_pal("/pal/talk" if p == "/farida/talk" else "/pal/note", ip, key, obj))
-                if p == "/farida/hear": obj = farida_kidapp.hear(obj); car = False; kidh = True
+                if p == "/farida/hear":
+                    if farida_kidapp.noisy(): return self._send(200, {"v": 2, "text": "", "name": False, "stale": True})
+                    obj = farida_kidapp.hear(obj); car = False; kidh = True
                 if p == "/farida/think" and isinstance(obj, dict): obj["_kid"] = True
             if car and p == "/farida/diag":
                 code, body, new = farida_car.diag_in(obj, _FDIAG_DEV, _fdiag_mask)
@@ -1473,7 +1476,7 @@ def lan_get(path, outside=False):
         ntfy.lan_read(parts[1])   # the phone is on the Wi-Fi: what it reads here stays off the internet (ntfy.LOCAL_FIRST)
         items = ntfy.kept(parts[1], since)
         if outside: items = [dict(x, m=p) for x, p in ((x, ntfy.public(x["m"])) for x in items) if p is not None]   # (the door from the internet: what only the house may read stays here too)
-        return 200, {"t": time.time(), "items": items}, None
+        return 200, {"t": time.time(), "items": items, **({"dnd": farida_dnd.until()} if parts[1] == "q" else {})}, None   # (dnd: his phone's own check of the meeting)
     if parts and parts[0] == "kidui": return (404, {"error": "no"}, None) if outside else kid_ui.get(parts[1:], qs)   # (Dec 30: Malika's / Layan's screen from the house; never on the door from the internet)
     if parts and parts[0] in ("app", "manifest.json"):
         rel = "/".join(parts)
@@ -8454,7 +8457,7 @@ def heartbeat_loop():
                                 "lines": [{"n": x["name"], "on": x["on"], "left": x["left_gb"], "gb": x["gb"] or ((x.get("anchor") or {}).get("left") or 0), "today": x["today_gb"], "gw": x.get("gw", ""), "day": x.get("day", 15)} for x in u.get("lines") or []]}
             # the phone on the Wi-Fi reads every one (/cc/out/hb); ntfy gets one each 15 min or when the problems change,
             # so the heartbeat takes ≤ 96 of ntfy's 250 a day (Dec 12 it took 288 and the NAS went quiet at 14:11)
-            key = json.dumps(hb["problems"])
+            hb["dnd"] = farida_dnd.until(); key = json.dumps([hb["problems"], bool(hb["dnd"])])
             if ntfy.phone_home(): ntfy.keep("hb", hb)   # he is home: the phone reads it on the Wi-Fi
             elif time.time() - hb_sent[0] >= 870 or key != hb_sent[1]:
                 if ntfy.publish("hb", hb): hb_sent[:] = [time.time(), key]
@@ -12714,6 +12717,7 @@ def farida_cmd(what):
     if what == "faces": return farida_faces_lab.report(_farida_people())   # Dec 26: numbers only
     if what == "birthdays": return farida_bday.counts()   # Dec 26: counts only
     if what == "board": return farida_board.counts() + "\n" + farida_say.counts()   # Dec 24: the stars board, counts only
+    if what == "dnd": return farida_dnd.counts()   # Dec 30: his calls held while she is in a meeting (counts only)
     if what == "meet" or what.startswith("meet "): return farida_meet.cmd(what[4:])   # Dec 23: the meetings, counts only (never a title or a word); try = does the scribe start, and how fast
     if what == "reload":   # her page again (no adb needed: her own channel, on the Wi-Fi or over Tailscale on mobile data)
         seq = farida_ctl("reload")
@@ -16997,6 +17001,7 @@ if __name__ == "__main__":
     threading.Thread(target=photos_watch_loop, daemon=True).start()    # Dec 23: the screensaver shows but gets no photos = heal it now
     threading.Thread(target=photos_tv_loop, daemon=True).start()       # Dec 18: keep our photo screensaver set as the TV's daydream
     threading.Thread(target=ears_loop, daemon=True).start()
+    farida_dnd.setup(on=farida_meet.busy, send=lambda q: ntfy.publish("q", q), out=lambda q: (ntfy.keep("q", q), ntfy._post("q", q)), answer=lambda a: ntfy.publish("a", a), url=lambda: f"{ntfy.SERVER}/{ntfy.CHANNEL}-q" if ntfy.CHANNEL else "", diag=diag); threading.Thread(target=farida_dnd.watch, daemon=True).start(); ntfy.GATE[0] = farida_dnd.gate; threading.Thread(target=farida_dnd.loop, daemon=True).start()   # Dec 30: in a meeting his phone doesn't ring
     threading.Thread(target=farida_meet.loop, daemon=True).start()   # build 85: the meetings' pieces to words, their summaries
     farida_say.setup(conf=_farida_conf, heard=_say_heard, diag=diag, busy=lambda: bool(farida_meet.holds())); threading.Thread(target=farida_say.loop, daemon=True).start(); threading.Thread(target=farida_places_loop, daemon=True, name="places-voice").start()   # build 100: the stars board's sentences in her voice
     farida_news.setup(diag=diag, gem=_gem_json, wx=_news_wx, house=_news_house, name=lambda: _farida_conf().get("call"), busy=lambda: bool(farida_meet.holds()), model=AGENT_MODEL, phone=lambda: PHONE_APP.get("vc"), send=lambda m: ntfy.publish("q", {**WHO, **m})); threading.Thread(target=farida_news.loop, daemon=True, name="news").start()   # Dec 28: his morning bulletin

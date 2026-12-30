@@ -447,6 +447,7 @@
   }
   /** what became of her star, and once more? A child whose face she doesn't know has no board: «قولوا لبابا» (the reviewer's point 9) */
   function tail(q) {
+    if (W.FaridaKid && W.FaridaKid.off && W.FaridaKid.off("board.js")) { q.st = "asked"; X.state.ask = true; X.state.good = X.state.at = now(); return step([["", K.own("كلهم صح! النجمة دي بتاعت{ك|ك|كم}!")], say("end")]); }   // (no stars board on her phone: nothing is said of one)
     const g = sex(), r = q.star1, k = r === "added" ? "added" : pidOf(q) && (r === "other" || r === "enough") ? "mine" : "tell"; q.st = "asked"; X.state.ask = true; X.state.good = X.state.at = now();
     // (the board has had its stars of today: she says so; the review of build 103: «كسبتي نجمة معايا» alone, and no star on the board, was a riddle)
     if (k === "mine" && r === "enough") return step([["", K.own("{كسبتي|كسبت|كسبتوا} نجمة معايا! لوحة النجوم خدت نجوم النهارده كلها، فالنجمة دي هتفضل معايا أنا!")], say("end")]);

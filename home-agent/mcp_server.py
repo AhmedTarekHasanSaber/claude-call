@@ -125,7 +125,11 @@ def call(args, sid=""):
     # how the caller was told apart (no names: the -diag topic goes out): by its chat name, the MCP session, or neither
     d = HOOKS.get("diag")
     if d: d(f"mcp call {qid}: caller by {'chat' if chat and args.get('chat') else 'session' if sid else 'nothing'}, " + ("Farida's" if farida else "waits for his switch"))
-    if not ntfy.publish("q", q): return _text("مقدرتش أوصل لسيرفر المكالمات. جرّب تاني بعد شوية.", True)
+    sent = ntfy.publish("q", q)
+    if sent == "held":   # Dec 30: the tablet is in meeting mode: his phone doesn't ring (farida_dnd.py)
+        return _text("في اجتماع: التابلت على وضع الاجتماع، فموبايله مارنّش. الكلام ده هيوصله في مكالمة واحدة أول ما الاجتماع يخلص. ماتتصلش تاني دلوقتي"
+                     + (f"؛ ولو لسه محتاج رده بعد الاجتماع نادِ get_answer بـ call_id «{qid}»، ولو مفيش رد اسأله تاني." if kind == "decision" else "."))
+    if not sent: return _text("مقدرتش أوصل لسيرفر المكالمات. جرّب تاني بعد شوية.", True)
     if kind != "decision": return _text(f"اتصلت بيه وبلّغته. (call_id {qid})")
     a = ntfy.wait_answer(qid, WAIT)
     if not a: return _text(f"لسه مارّدش. نادِ get_answer بـ call_id «{qid}» بعد شوية، وماترنّش تاني على نفس السؤال.")

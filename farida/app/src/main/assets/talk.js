@@ -3537,7 +3537,7 @@
       if (!ok && window.FaridaCamKey && FaridaCamKey.wants && FaridaCamKey.wants(fc)) return FaridaCamKey.guard(fc) || { result: "(الكاميرات ماتفتحتش دلوقتي. ماتقوليش إنك فتحتيها: قولي في جملة قصيرة إنها ماتفتحتش ويطلبها تاني.)" };   // build 105: the key ran out on the way to the door (never «مش موجودة»)
       if (ok && n === "prayer" && window.Prayer && Prayer.answer) { try { return { result: "ok: الشاشة قدامه. " + Prayer.answer({ which: "all" }) }; } catch (e) {} }
       if (ok && n === "board" && window.FaridaHow && window.FaridaBoard && FaridaBoard.v) return { result: "ok: لوحة النجوم قدامه دلوقتي. " + FaridaHow.count(FaridaBoard.v) + " لو هتقولي عدد، ده هو بالظبط." };   // (build 100: she had said five, the board held two)
-      return { result: ok ? "ok: الشاشة قدامه دلوقتي" : "الشاشة دي مش موجودة. الموجود: " + ["clock", "weather", "cameras", "face"].concat(window.FaridaPlug ? FaridaPlug.screens() : []).join(", ") + ".", scheduling: "SILENT" };
+      return { result: ok ? "ok: الشاشة قدامه دلوقتي" : "الشاشة دي مش موجودة. الموجود: " + ["clock", "weather", "cameras", "face"].filter((m) => !(window.FaridaKid && FaridaKid.off && FaridaKid.off(m))).concat(window.FaridaPlug ? FaridaPlug.screens() : []).join(", ") + ".", scheduling: "SILENT" };
     }
     if (fc.name === "sing") {   // build 91: his words asked for it in a way songs.js doesn't know («تعرفي تغني؟ طب ورينا»)
       const F = window.FaridaSongs; if (!F || !F.ready) return { result: "لسه مفيش أغاني بمزيكا: غنّي إنتي سطرين صغيرين بصوتك." };

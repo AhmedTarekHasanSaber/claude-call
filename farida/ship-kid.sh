@@ -1,0 +1,20 @@
+#!/bin/sh
+# farida/ship-kid.sh <layan|koky> <versionCode> "<notes>": a young one's own build of the same Farida (-Playan / -Pkoky), into dist/<who>.apk + dist/<who>-version.json.
+# Run it after the tablet's build, with the same number (rule 11): her phone updates itself from these two files only (Updater.java). Pack the page first (tools/farida_ui_pack.py).
+# Needs ANDROID_HOME, CC_KEYSTORE and the keystore's password in the environment, as the tablet's build does.
+set -e
+cd "$(dirname "$0")/.."; W=$1; N=$2; case "$W" in layan|koky) ;; *) echo "layan or koky"; exit 1;; esac; [ "$N" -gt 0 ]
+[ "$(python3 -I -S -c "import json,sys;print(json.load(open(sys.argv[1]))['versionCode'])" "dist/$W-version.json")" -lt "$N" ] || { echo "her number is already $N or above"; exit 1; }
+android/gradlew -q -p farida assembleRelease -PversionCode="$N" -P"$W"
+A=farida/app/build/outputs/apk/release/app-release.apk
+T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+"$T/aapt2" dump badging "$A" | grep -q "^package: name='com.claudecall.$W' versionCode='$N'" || { echo "not her build $N"; exit 1; }
+sign() { "$T/apksigner" verify --print-certs "$1" 2>/dev/null | grep -m1 "SHA-256 digest"; }
+[ -n "$(sign "$A")" ] && [ "$(sign "$A")" = "$(sign "dist/$W.apk")" ] || { echo "another signature: her phone would refuse it"; exit 1; }
+cp "$A" "dist/$W.apk"
+python3 -I -S - "$W" "$N" "$3" <<'P'
+import hashlib, json, sys
+w = sys.argv[1]
+json.dump({"versionCode": int(sys.argv[2]), "sha256": hashlib.sha256(open(f"dist/{w}.apk", "rb").read()).hexdigest(), "notes": sys.argv[3]}, open(f"dist/{w}-version.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+P
+echo "$W $N: $(du -m "dist/$W.apk" | cut -f1) MB"

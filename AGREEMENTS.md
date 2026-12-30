@@ -3645,6 +3645,18 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     home alone (mode 600), answered as `farida_names`, on his map (`name`) and at the head of what the house says («… وصل البيت»).
     A build made again under its own number (another sha256) is taken by the house too, once (`dist_sync_once`, `test_dist.py`); /farida/ui.json, /farida/ui.zip go to the tablet, the car and Layan's phone.
 
+  - **In a meeting his phone doesn't ring (Dec 30).** «لما فريدة تابلت تتحط على وضع الاجتماع، فريدة موبايل تعمل دو نوت ديسترب … مستقبلش اي مكالمات بقى من فريدة او رن او حاجة». In the
+    house, no APK: every ring goes through `ntfy.publish("q")` (the house's calls, call_phone of every chat), and `farida_dnd.gate` holds it there while `farida_meet.busy()`: not kept for his phone on the Wi-Fi,
+    not sent outside. Half a minute after the end ONE call: a single held one as it was (its buttons work), several in one report «بعد الاجتماع»; a chat he hasn't switched on is never spoken by the house.
+    call_phone answers «في اجتماع» and says not to ring again; a NAS job that needs his yes in a meeting is refused at once and says it waits for him. Held calls survive a restart (`/data/farida_held.json`, 600).
+    `house farida dnd` = counts only. A tablet that goes silent in a meeting frees his phone after 10-15 minutes. The Claude on his own computers (`bridge/`, straight to ntfy): in a meeting only, `dnd` (epoch s, 0 = no meeting, 25 min ahead and moving) is in `/cc/out/q` and the heartbeat for his phone's own check
+    (its next real release); till then the house listens to that topic, takes such a call off his phone at once (its «cancel», before the hello is ready, so before the ring), answers «blocked» (the program asks on the computer) and holds it with the others. Test: `test_farida_dnd.py`.
+- **Koky's phone is the tablet's Farida too (he asked Dec 30: «عايزه عامل زي التابلت بالضبط … ما عدا الحاجات اللي بتحتاج أدمن … مش عايز الكاميرات … ولا اللوحة بتاعة النجوم والإكس … ولا الطقس ولا
+  الساعة … الشخصية بتاعة التابلت بالضبط … الوش اللي بيأكسس الكاميرا … نفس الذاكرة … مش عايز مايك لازم تدوس عليه»)**: the same build as Layan's, `-Pkoky` (com.claudecall.koky over her app, the same key,
+  her link / place / Tailscale kept: prefs "board", node «farida-koky»). This replaces the Dec 29 rules for her app (no camera, mic by a tap, no games). `Kid.who` says whose phone it is, `kid.js`
+  `FaridaKid.off(name)` what it doesn't have: both have no weather and no house cameras, Koky's also no stars board (no part, no button, no word, no star «on the board» after the reading game) and no clock.
+  At home both are role «kid» (`farida_kidapp.py`). Built by `farida/ship-kid.sh koky N`; her icon keeps its place (the launcher entry is com.claudecall.<girl>.Farida). Test: `kid_ui.js` (its koky part).
+
 ## فريدة in the car (he asked Dec 26, thread «Farida Car»)
 - The car is let in over HIS TAILNET too (Dec 26, he was out of the house): `house farida pair car` opens 10 min for the first new Farida asking from
   the home Wi-Fi OR Tailscale (100.64/10); the box joins the tailnet only by his own sign-in on his phone (the QR on her screen), so it is still his act.

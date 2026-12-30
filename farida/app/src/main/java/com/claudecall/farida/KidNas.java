@@ -20,6 +20,7 @@ final class KidNas {
     static final int PORT = 8973;
     private static final Object LOCK = new Object();
     private static long lastFind;
+    private static String lastFound = "";   // (what the last look found on this network: "" = no house here)
 
     static final class Res { int code; String text = ""; String via = ""; boolean sent; }
 
@@ -47,6 +48,7 @@ final class KidNas {
             if (r0.sent) { r0.via = "none"; return r0; }
             String f0 = find(c);
             if (!f0.isEmpty()) { r0 = http(c, f0 + path, method, body, 2500); r0.via = r0.code > 0 ? "lan" : "none"; return r0; }
+            // no house anywhere on this Wi-Fi: the same /24 somewhere else, not hers, so her Tailscale below (Koky's app had this)
         }
         String own = raw.isEmpty() ? "" : Ts.base(raw);   // the app's own Tailscale (build 6), then the Tailscale app's way (the raw address)
         String[] tries = {"", own, raw};
@@ -73,7 +75,7 @@ final class KidNas {
             h = (HttpURLConnection) new URL(url).openConnection();
             h.setConnectTimeout(ms); h.setReadTimeout(ms + 4000);
             h.setRequestMethod("POST".equals(method) ? "POST" : "GET");
-            if (url.contains("/board/") || url.contains("/pal/")) { h.setRequestProperty("X-Board-Key", key(c)); h.setRequestProperty("X-Board-V", String.valueOf(build(c))); h.setRequestProperty("X-Board-P", KidPlace.word(c)); h.setRequestProperty("X-Board-App", "layan"); }   // (which app: the house can tell a child's phone from Heba's)   // (its build: the house says which one her phone has)   // its key to the board alone, never to the Wi-Fi's search
+            if (url.contains("/board/") || url.contains("/pal/")) { h.setRequestProperty("X-Board-Key", key(c)); h.setRequestProperty("X-Board-V", String.valueOf(build(c))); h.setRequestProperty("X-Board-P", KidPlace.word(c)); h.setRequestProperty("X-Board-App", Kid.who(c)); }   // (which app: the house can tell a child's phone from Heba's)   // (its build: the house says which one her phone has)   // its key to the board alone, never to the Wi-Fi's search
             if ("POST".equals(method)) {
                 byte[] b = (body == null ? "{}" : body).getBytes("UTF-8");
                 h.setDoOutput(true); h.setRequestProperty("Content-Type", "application/json");
@@ -116,7 +118,7 @@ final class KidNas {
         if (pre == null) return "";
         synchronized (LOCK) {
             long now = System.currentTimeMillis();
-            if (now - lastFind < 180000) return prefs(c).getString("nas", "");
+            if (now - lastFind < 180000) return lastFound;
             lastFind = now;
             final String[] found = {""};
             java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(64);
@@ -137,6 +139,7 @@ final class KidNas {
             ex.shutdown();
             try { ex.awaitTermination(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
             ex.shutdownNow();
+            lastFound = found[0];
             if (!found[0].isEmpty()) prefs(c).edit().putString("nas", found[0]).apply();
             return found[0];
         }

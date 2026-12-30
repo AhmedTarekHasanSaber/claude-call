@@ -7,7 +7,7 @@ words back to Claude as the new instruction. No answer in 3 minutes -> block.
 """
 import json, os, re, sys, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ntfy, signing
+import farida_dnd, ntfy, signing
 
 SAFE_TOOLS = {"Read", "Glob", "Grep", "WebSearch", "TodoWrite", "Task"}
 # Commands that only look at things. Anything with a write/side effect is asked on the phone.
@@ -180,6 +180,7 @@ def main():
     # «متسألنيش تاني» is offered only where it is kept: a command that can lose data always asks
     options, decisions = (["أيوه", "لأ"], ["approve", "deny"]) if danger else (
         ["أيوه", "أيوه، ومتسألنيش تاني على " + ("، ".join(keys_for(tool, inp))[:60] or "ده"), "لأ"], ["approve", "approve_always", "deny"])
+    if farida_dnd.flagged(): return out("deny", "صاحب البيت في اجتماع دلوقتي وموبايله مابيرنّش. ماتعملش أي حاجة بتغيّر، وقول في الآخر إن الخطوة دي مستنياه بعد الاجتماع.")
     ntfy.publish("q", {"id": qid, "title": "الـ NAS", "source": "nas", "icon": "🗄️", "topic": "decision", "question": describe(tool, inp),
                        "options": options, "decisions": decisions, "kind": "confirm", "noAlways": danger})
     a = ntfy.wait_answer(qid, int(os.environ.get("AGENT_ASK_TIMEOUT", "180")))

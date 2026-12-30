@@ -60,5 +60,5 @@
   }
   W.FaridaHow = { of, count, stars, exes, whyOf,
     /** with what is true now: who is in front, the board as it stands, where she is */
-    line: (text) => { const P = W.FaridaPals, B = W.FaridaBoard, O = W.Office; let kid = null, away = false; try { kid = P && P.friend ? P.friend() : null; away = !!(O && O.place && O.place() !== "home"); } catch (e) { /* as if nobody were known */ } return of(text, { kid, v: B && B.v, away }); } };
+    line: (text) => { if (W.FaridaKid && W.FaridaKid.off && W.FaridaKid.off("board.js")) return null; const P = W.FaridaPals, B = W.FaridaBoard, O = W.Office; let kid = null, away = false; try { kid = P && P.friend ? P.friend() : null; away = !!(O && O.place && O.place() !== "home"); } catch (e) { /* as if nobody were known */ } return of(text, { kid, v: B && B.v, away }); } };
 })(window);

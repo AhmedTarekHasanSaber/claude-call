@@ -34,7 +34,7 @@ public class TsService extends Service {
         write(tries, String.valueOf(n + 1));   // cleared once it has lived 40 s
         final String d = dir.getAbsolutePath();
         new Thread(() -> {
-            try { tsn.Tsn.serve(d, Car.build(this) ? "farida-car" : Kid.build(this) ? "farida-layan" : "farida-tablet", CTL); }   // farida-car: the box is its own node «farida-car» on his tailnet
+            try { tsn.Tsn.serve(d, Car.build(this) ? "farida-car" : Kid.build(this) ? "farida-" + Kid.who(this) : "farida-tablet", CTL); }   // farida-car: the box is its own node «farida-car» on his tailnet
             catch (Throwable e) { write(new File(d, "crash.txt"), "serve: " + e); }   // (a 32-bit tablet: no arm64 library)
         }, "tsnet").start();
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> tries.delete(), 40_000);

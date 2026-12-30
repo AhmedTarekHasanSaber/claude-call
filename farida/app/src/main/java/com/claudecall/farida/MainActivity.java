@@ -811,6 +811,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String role() { return Car.role(MainActivity.this); }
         /** Dec 30, Layan's phone (Kid.java): linked to her row in «أماكني», her code, her place's one yes */
+        @JavascriptInterface public String kidWho() { return Kid.who(MainActivity.this); }
         @JavascriptInterface public boolean kidPaired() { return Kid.paired(MainActivity.this); }
         @JavascriptInterface public String kidPair(String code) { if (!Kid.build(MainActivity.this)) return "no"; String r = Kid.pair(MainActivity.this, String.valueOf(code)); if (r.isEmpty()) Kid.start(MainActivity.this); return r; }
         @JavascriptInterface public String kidPlace() { return Kid.build(MainActivity.this) ? Kid.place(MainActivity.this) : ""; }

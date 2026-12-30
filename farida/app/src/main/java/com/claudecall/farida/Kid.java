@@ -8,16 +8,18 @@ import android.os.Build;
 
 import org.json.JSONObject;
 
-/** Dec 30, Layan's phone (he asked: «نفس الإمكانيات اللي موجودة على التابلت … متشال منها بس … الطقس والأخبار والكاميرا … لوحة النجوم
+/** Dec 30, a young one's own phone: Layan's (`-Playan`) and Koky's (`-Pkoky`: the same, with no stars board at all: kid.js). Layan's (he asked: «نفس الإمكانيات اللي موجودة على التابلت … متشال منها بس … الطقس والأخبار والكاميرا … لوحة النجوم
  *  تتفرج عليه»; «من غير كاميرا»): this very app built `-Playan` as com.claudecall.layan, over her app 163. The house knows it by the key of
  *  her row in «أماكني» (KidNas, the prefs "board" of 163: her link, her place's yes and her Tailscale stay) and answers it as «kid»
  *  (farida_kidapp.py). Her eyes are the front camera, as the tablet's (he said so the same day); the house's cameras are never hers. */
 final class Kid {
     private Kid() { }
-    static final String PKG = "com.claudecall.layan";
+    static final String PKG = "com.claudecall.";
+    /** "layan" | "koky", "" = not a young one's phone: her dist file, her Tailscale node, her X-Board-App */
+    static String who(Context c) { String p = c.getPackageName(); return p.equals(PKG + "layan") ? "layan" : p.equals(PKG + "koky") ? "koky" : ""; }
     static final int ASK_LOC = 41, ASK_BG = 42;
 
-    static boolean build(Context c) { return PKG.equals(c.getPackageName()); }
+    static boolean build(Context c) { return !who(c).isEmpty(); }
 
     static Intent open(Context c) { return new Intent(c, MainActivity.class).setPackage(c.getPackageName()); }
 

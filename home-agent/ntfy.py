@@ -100,7 +100,9 @@ def lan_read(topic: str):
 def phone_home():
     return time.time() - LAN_READ.get("q", 0) < HOME_FOR
 
+GATE = [None]   # Dec 30 (farida_dnd.gate): True = he is in a meeting, the call is held in the house
 def publish(suffix: str, payload: dict, title: str = ""):
+    if suffix == "q" and GATE[0] and GATE[0](payload): return "held"   # (true like «sent»: nobody tries again)
     keep(suffix, payload)
     if suffix in LOCAL_FIRST and phone_home():
         if suffix == "hb": return True
