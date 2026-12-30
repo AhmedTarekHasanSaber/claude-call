@@ -22,7 +22,7 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
   `ListenService.pendingRing`, 8 s at most); the hello plays the moment he answers. Never ring first and talk later. Dec 13: the WHOLE hello is held and checked
   to be real sound before the ring, and plays as one buffer (see AGREEMENTS, `hello_ui.js`).
 - One app: no separate copy, no address to type; inside the house nothing goes out to the internet.
-- The router's VPN is HIS switch (Dec 30, he asked for it on the Network page and confirmed «نظبط»: it replaced «the VPN is never dropped»): only he turns it off / on from his phone (`vpn_op`); Claude and the house never touch it on their own, and a swap brings back only a VPN he left on; don't change the Wi-Fi channel; the Husky camera is a house camera like the others (Dec 27: «اشتغل عالهاسكي», the old «leave it alone» was only while it was broken); no paid APIs.
+- The router's VPN is HIS switch (Dec 30, he asked for it on the Network page and confirmed «نظبط»: it replaced «the VPN is never dropped»): only he turns it off / on from his phone (`vpn_op` = the router page's «Service state», start at boot left his); Claude and the house never touch it on their own; don't change the Wi-Fi channel; the Husky camera is a house camera like the others (Dec 27: «اشتغل عالهاسكي», the old «leave it alone» was only while it was broken); no paid APIs.
 - The router's own MAC rules are his: leave them. TarekAIBrain moves off the NAS to the Dynabook and ollama on the NAS
   stops (he said Dec 13, see AGREEMENTS); its traces on the NAS go only after it works well on the Dynabook.
 - Never type or ask for passwords or secrets in chat. The desk project: no safety/security changes.
