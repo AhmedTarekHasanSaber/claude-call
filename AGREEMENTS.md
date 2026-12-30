@@ -3667,7 +3667,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - **One phone APK for anybody (Dec 30, build 170, «نفس ال apk»)**: `-Pphone` = com.claudecall.faridaphone, dist/farida-phone.*; no name in it, who the
   holder is = her code in «أماكني». Before his switches come it has no board, clock, weather or cameras. The apps of before (layan, koky) offer it once the
   house holds it, only on a tap, home Wi-Fi only, sha256 + the same signature as themselves (`Kid.ours`), then Android's own question to remove them
-  (`Kid.move`, `Kid.bye`). Her row's switches stay; a new code puts the old key out. Tests: `kid_ui.js`, `test_farida_kid.py`.
+  (`Kid.move`, `Kid.bye`). Her row's switches stay; a new code puts the old key out. Tests: `kid_ui.js`, `test_farida_kid.py`. One download
+  at a time (`Updater.claim`): two taps on a slow Wi-Fi wrote two into one file and it broke at its end (Layan's phone, 167).
 - **Koky's phone is the tablet's Farida too (he asked Dec 30: «عايزه عامل زي التابلت بالضبط … ما عدا الحاجات اللي بتحتاج أدمن … مش عايز الكاميرات … ولا اللوحة بتاعة النجوم والإكس … ولا الطقس ولا
   الساعة … الشخصية بتاعة التابلت بالضبط … الوش اللي بيأكسس الكاميرا … نفس الذاكرة … مش عايز مايك لازم تدوس عليه»)**: the same build as Layan's, `-Pkoky` (com.claudecall.koky over her app, the same key,
   her link / place / Tailscale kept: prefs "board", node «farida-koky»). This replaces the Dec 29 rules for her app (no camera, mic by a tap, no games). `Kid.who` says whose phone it is, `kid.js`

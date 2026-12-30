@@ -90,13 +90,16 @@ final class Updater {
         return busy ? "go" : String.valueOf(state);
     }
 
+    /** one download at a time (Dec 30: his taps on a slow Wi-Fi began two, both wrote into the same file, and it came out broken at its very end) */
+    private static synchronized boolean claim() { if (busy) return false; return busy = true; }
     static void offer(Context c, int v) { offer(c, v, false); }
     static void offer(Context c, int v, final boolean dark) {
         if (own(c) != null) { lastGit = 0; check(c); return; }   // farida-car: the NAS's build is the tablet's; the car's comes from dist/farida-car*
         if (v <= mine(c) || busy || handedLately(c, v) || refusedLately(c, v) || System.currentTimeMillis() - lastTry < 20 * 60 * 1000) return;
         if (!dark && (MainActivity.screenOff || !MainActivity.interactive(c))) { state = "waits: the screen is off"; return; }   // 22.5: installing restarts her: later
         if (Meet.on()) { state = "waits: a meeting is on"; return; }
-        busy = true; lastTry = System.currentTimeMillis();
+        if (!claim()) return;
+        lastTry = System.currentTimeMillis();
         final Context app = c.getApplicationContext();
         new Thread(() -> {
             try { install(app, v, dark); }
@@ -163,8 +166,7 @@ final class Updater {
                 org.json.JSONObject j = new org.json.JSONObject(txt);
                 int v = j.optInt("versionCode", 0);
                 String sha = j.optString("sha256", "").toLowerCase(); lookV = v;
-                if (v <= mine(app) || v == badGit || busy || handedLately(app, v) || refusedLately(app, v)) return;
-                busy = true;
+                if (v <= mine(app) || v == badGit || handedLately(app, v) || refusedLately(app, v) || !claim()) return;
                 try { fetchAndInstall(app, v, src + (car ? own(app) + ".apk" : "farida.apk"), sha, false); }
                 catch (Exception e) {
                     state = "git: " + e.getMessage();
