@@ -12,7 +12,7 @@ GET = {"/farida/home.json", "/farida/conf.json", "/farida/mind.json", "/farida/h
        "/farida/ui.json", "/farida/ui.zip",   # (her page without an APK, signed: Dec 30)
        "/farida/people"}   # (her eyes know the people of the house, as the tablet's: he said Dec 30 «حتى التعرف على الاشخاص»; read only: her phone never writes them)
 POST = {"/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think"}
-CONF = ("key", "voice", "lang", "call", "v", "models", "hear", "talk")
+CONF = ("key", "voice", "lang", "call", "v", "models", "hear", "talk", "apps")   # apps: the apps' chip (Plex, the games …) on her phone too, he said Dec 30
 S = {"asked": 0, "no": 0, "t": 0.0, "v": 0, "lines": collections.deque(maxlen=30), "said": {}}
 
 
@@ -29,6 +29,7 @@ def gate(path, now=None):
     """None = her phone may ask for this, else (403, body)"""
     S["t"] = now or time.time()
     if path in GET or path in POST: S["asked"] += 1; return None
+    if re.fullmatch(r"/farida/board/[0-9a-f]{16}\.ogg", path): S["asked"] += 1; return None   # (a star's reason in her voice, as the tablet's)
     S["no"] += 1
     return 403, {"error": "not for her", "role": "kid"}
 
@@ -64,8 +65,10 @@ def mind(view, names, pid):
 
 
 def board(b, mine, same):
-    """the stars board, only when it is hers (the house's own name match), never a change"""
-    return dict(b, mine=True) if b.get("name") and mine and same(b.get("name"), mine) else {"mine": False}
+    """the stars board as the tablet shows it (he said Dec 30 «نفس الstructure اللي موجود في التابلت»: her stars and X's, a touch says why),
+    when it is hers or nobody's yet; another child's board = an empty one for her (never its reasons); never a change"""
+    if b.get("name") and not (mine and same(b.get("name"), mine)): return dict(b, items=[], star=0, x=0, last=None, mine=False)
+    return dict(b, mine=True)
 
 
 HEAR_MIN = 40   # a noisy place around her phone never stands in the way of the tablet's own ears

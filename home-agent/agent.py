@@ -1121,9 +1121,13 @@ def serve_clips(outside=False):
                     if p == "/farida/home.json": return self._send(200, farida_kidapp.home())
                     if p == "/farida/conf.json": return self._send(200, farida_kidapp.conf(_farida_conf_out()))
                     if p == "/farida/hb": return self._send(200, {"t": time.time(), "role": "kid"})
+                    bs = re.fullmatch(r"/farida/board/([0-9a-f]{16})\.ogg", p)
+                    if bs: snd = farida_say.sound(bs.group(1)); return self._send(200, snd, "audio/ogg") if snd else self._send(404, {"error": "not ready"})
                     if p in ("/farida/mind.json", "/farida/board.json"):
                         more, names = dict(farida_places._more.get(kid) or {}), _mind_people_names()
-                        if p == "/farida/board.json": return self._send(200, farida_kidapp.board(farida_board.get(), more.get("name", ""), farida_board._same))
+                        if p == "/farida/board.json":   # (the tablet's own view: its counts, its items, each one's sound; `sig` = unchanged)
+                            v = farida_say.view(farida_kidapp.board(farida_board.get(), more.get("name", ""), farida_board._same)); sig = hashlib.sha1(json.dumps(v, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+                            return self._send(200, {"same": True, "sig": sig} if qs.get("sig") == sig else dict(v, sig=sig))
                         view = _farida_mind_view(); return self._send(200, farida_kidapp.mind(view, names, farida_pal.pid_of(more.get("name"), names, farida_board._same, view["kids"])))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
             if p == "/farida/home.json":

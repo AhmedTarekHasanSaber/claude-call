@@ -70,5 +70,8 @@ class KidRole(KidApp):
         self.assertEqual(t["lines"], [{"r": "he", "t": "ازيك"}, {"r": "she", "t": "تمام"}]); self.assertNotIn("who", t)
         h = K.hear({"pcm": "x", "keep": 1, "who": ["p0"]}); self.assertNotIn("keep", h); self.assertNotIn("who", h); self.assertTrue(h["_car"])
         same = lambda a, b: a.replace("ى", "ي") == b.replace("ى", "ي")
-        self.assertTrue(K.board({"name": "سلمي", "star": 2}, "سلمى", same)["mine"]); self.assertEqual(K.board({"name": "ليلى"}, "سلمى", same), {"mine": False})
+        self.assertTrue(K.board({"name": "سلمي", "star": 2}, "سلمى", same)["mine"]); o = K.board({"name": "ليلى", "star": 3, "x": 1, "items": [{"k": "star", "why": "سر"}]}, "سلمى", same)   # another child's: an empty board, never its reasons
+        self.assertEqual((o["mine"], o["star"], o["x"], o["items"]), (False, 0, 0, []))
+        self.assertTrue(K.board({"name": "", "star": 1, "items": [1]}, "سلمى", same)["mine"])   # nobody's yet: the tablet's board, as it shows it
+        self.assertIsNone(K.gate("/farida/board/0123456789abcdef.ogg")); self.assertEqual(K.gate("/farida/board/x.ogg")[0], 403)   # (a star's reason in her voice)
         self.assertEqual(K.mind_in({"add": {"pid": "house", "fact": "بتحب القطط"}}), {"add": "بتحب القطط"}); self.assertIsNone(K.mind_in({}))

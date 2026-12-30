@@ -8,7 +8,7 @@
   // whose phone: "layan" or "koky" (the build's own name, Kid.java). Neither has the weather nor the house's cameras; Koky's has no stars board at all, not even to look at, and no clock (he asked Dec 30:
   // «عامل زي التابلت بالضبط … ولا اللوحة بتاعة النجوم والإكس … ولا الطقس ولا الساعة»); everything else is the same for both
   var who = ""; try { who = on && NAT.kidWho ? String(NAT.kidWho()) : ""; } catch (e) { /* an older build: Layan's */ }
-  var OFF = !on ? [] : who === "koky" ? ["weather", "cameras", "board.js", "clock"] : ["weather", "cameras"];
+  var OFF = !on ? [] : who === "koky" ? ["weather", "cameras", "board.js", "clock"] : ["weather", "cameras", "clock"];   // (Layan's: no clock either, he said Dec 30 «مش عايزين الساعة»)
   var X = W.FaridaKid = { on: on, who: who, off: function (f) { return OFF.indexOf(f) >= 0; }, placed: function () { } };
   if (!on) return;
   D.documentElement.className += " kid";
@@ -29,7 +29,7 @@
     };
   }
   var css = D.createElement("style");
-  css.textContent = "html.kid #faceWx,html.kid #faceCams,html.kid #camKey,html.kid #camSeek{display:none!important}" + (who === "koky" ? "html.kid #faceBoard,html.kid #faceClock{display:none!important}" : "") +
+  css.textContent = "html.kid #faceWx,html.kid #faceCams,html.kid #camKey,html.kid #camSeek{display:none!important}" + (who === "koky" ? "html.kid #faceBoard,html.kid #faceClock{display:none!important}" : "html.kid #faceClock{display:none!important}") +
     "#kidLink{position:fixed;inset:0;z-index:99990;background:#06080c;color:#eef2f6;display:flex;align-items:center;justify-content:center;direction:rtl;font:600 4.4vh/1.4 Manrope,system-ui,sans-serif}" +
     "#kidLink .bx{width:min(84vw,120vh);text-align:center}#kidLink h1{font-size:6vh;margin:0 0 2vh}#kidLink p{margin:0 0 3vh;color:#aeb8c4;font-size:3.6vh}" +
     "#kidLink input{direction:ltr;width:60%;font:700 7vh/1.2 Manrope,system-ui,sans-serif;text-align:center;letter-spacing:1.4vh;background:#11161e;color:#fff;border:1px solid #2a3442;border-radius:2.4vh;padding:1.6vh}" +
