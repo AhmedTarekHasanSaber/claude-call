@@ -3554,7 +3554,7 @@
     // Dec 21 (he asked: «فريده سعات بتتعرف عالناس غلط فخلي في option اعمل move لصوره من شخص لشخص تاني صح»)
     async picMove(id, k, to) { const b = await this.lan({ op: "farida_pic_move", id, k, to, lite: 1 }, this.PPL_OFF); return [b.result || "✓ الصورة اتنقلت، وفريدة هتعرفه صح", b.farida_pics || {}]; },
     // Dec 28 «أماكني» (he said «عايز السيتنج بتاع الاماكن ديت موجوده عندي على فريده موبايل»): the NAS keeps the points, the answer never has one
-    async places(q) { const b = await this.lan({ op: "farida_places", ...(q || {}) }, this.PPL_OFF); return [b.result || "", Array.isArray(b.farida_places) ? b.farida_places : [], b.farida_her, b.farida_where, b.farida_more, b.farida_more_code, b.farida_pl_pics]; },
+    async places(q) { const b = await this.lan({ op: "farida_places", ...(q || {}) }, this.PPL_OFF); return [b.result || "", Array.isArray(b.farida_places) ? b.farida_places : [], b.farida_her, b.farida_where, b.farida_more, b.farida_more_code, b.farida_pl_pics, b.farida_names]; },
     async picDel(id, k) { const b = await this.lan({ op: "farida_pic_del", id, k, lite: 1 }, this.PPL_OFF); return [b.result || "✓ فريدة شالت الصورة دي", b.farida_pics || {}]; },
     async mind() { return (await this.lan({ op: "farida_mind" }, this.PPL_OFF)).farida_mind || {}; },
     async mindDel(what, fact) { const b = await this.lan({ op: "farida_mind_del", what, fact }, this.PPL_OFF); return [b.result || "✓ فريدة نسيت دي", b.farida_mind || {}]; },
@@ -4250,17 +4250,37 @@
     // A point goes straight from the phone's fix to the NAS (home Wi-Fi / Tailscale) and is kept nowhere here, logged nowhere.
     const placesOpen = () => {
       const m = document.createElement("div");
-      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fplaces"><div><h3>أماكني</h3><small class="wrap fhst" id="fplst">بجيبها من الـ NAS…</small>
-        <div class="card fcard fplmap" id="fplmap" hidden></div><div class="card fcard fpltry" id="fpltry"></div>
-        <div class="card fcard" id="fplshare"></div><div class="card fcard" id="fplher" hidden></div><div class="card fcard fplmore" id="fplmore" hidden></div><div class="card fcard" id="fpll"></div>
-        <div class="sec" id="fplh">ضيف مكان</div><div class="card fcard fpladd">
-          <div class="fbin"><input id="fplname" maxlength="30" dir="auto" placeholder="اسمه (مثلا: النادي)"></div>
-          <div class="fbin"><input id="fpllink" maxlength="300" dir="ltr" placeholder="لينك المكان من خرايط جوجل"></div>
-          <div class="fbadd"><button class="opt" id="fplbylink">ضيفه باللينك</button><button class="opt" id="fplhere">${P.pin} أنا هنا دلوقتي</button></div>
-          <small class="wrap" id="fplwhy">فريدة بتقول «بابا وصل…» و«بابا مشي من…» لما توصل المكان أو تمشي منه. المكان نفسه بيفضل في البيت بس.</small></div></div></div>`;
+      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fplaces"><div><h3>أماكني</h3><small class="wrap fhst fplstl" id="fplst">بجيبها من الـ NAS…</small>
+        <div class="card fcard fplmap" id="fplmap" hidden></div>
+        <div class="fplnav"><button class="fplgo" id="fplgoppl"><div class="ic pro" style="--c1:#b48cff;--c2:color-mix(in srgb,#b48cff 62%,#000)">${P.users || P.user}</div><b>الأشخاص</b><small id="fplnppl"></small></button>
+          <button class="fplgo" id="fplgopl"><div class="ic pro" style="--c1:#e0763f;--c2:color-mix(in srgb,#e0763f 62%,#000)">${P.pin}</div><b>الأماكن</b><small id="fplnpl"></small></button></div>
+        <div class="card fcard fpltry" id="fpltry"></div>
+        <div class="sec">موبايل تاني يبلّغ مكانه</div><div class="card fcard fplpair" id="fplpair"></div></div></div>`;
       document.body.appendChild(m);
       let list = [];
-      const st = (t, cls) => { const e = m.querySelector("#fplst"); if (e) { e.className = "wrap fhst " + (cls || ""); e.textContent = t; } };
+      // Dec 30 (he said «عايزك تنظم لي لوحة اماكني … زرار يبقى فيه الشخصيات كلها وتبقى ليها نفس السيتنجز … وزرار تاني للاماكن … وحط لي فيها
+      // سيتنجز زي اللي موجودة في لوحة النجوم، ان انا اقدر اربطها باي موبايل تاني»): the map on top, two buttons (people / places) that open
+      // their own pages, «جرّب», and a card to link another phone by a code, like the stars board's
+      let pp = null, ps = null, names = null;
+      const Q = (sel) => m.querySelector(sel) || (pp && pp.isConnected && pp.querySelector(sel)) || (ps && ps.isConnected && ps.querySelector(sel));
+      const QA = (sel) => [m, pp, ps].filter((x) => x && x.isConnected).flatMap((x) => [...x.querySelectorAll(sel)]);
+      const nameOf = (w) => (names && names[w]) || tr(w === "her" ? "هبة" : "بابا");
+      const pplOpen = (add) => { if (pp && pp.isConnected) return; pp = document.createElement("div");
+        pp.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fplaces fplppl"><div><h3>${esc(tr("الأشخاص"))}</h3><small class="wrap fhst fplstl"></small>
+          <small class="wrap fhst">${esc(tr("كل واحد بصورته واسمه، وموبايله بيبلّغ البيت بمكانه"))}</small><div class="card fcard fplmore" id="fplmore"></div></div></div>`;
+        document.body.appendChild(pp); draw(); if (add) setTimeout(() => { const i = Q("#fplkname"); if (i) i.focus(); }, 400); };
+      const plOpen = () => { if (ps && ps.isConnected) return; ps = document.createElement("div");
+        ps.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fplaces fplpls"><div><h3>${esc(tr("الأماكن"))}</h3><small class="wrap fhst fplstl"></small>
+          <small class="wrap fhst">${esc(tr("كل مكان بلوجو واسمه ولينكه، ومين يتبلّغ عنه لما يوصل أو يمشي"))}</small><div class="card fcard" id="fpll"></div>
+          <div class="sec" id="fplh">${esc(tr("ضيف مكان"))}</div><div class="card fcard fpladd">
+          <div class="fbin"><input id="fplname" maxlength="30" dir="auto" placeholder="${esc(tr("اسمه (مثلا: النادي)"))}"></div>
+          <div class="fbin"><input id="fpllink" maxlength="300" dir="ltr" placeholder="${esc(tr("لينك المكان من خرايط جوجل"))}"></div>
+          <div class="fbadd"><button class="opt" id="fplbylink">${esc(tr("ضيفه باللينك"))}</button><button class="opt" id="fplhere">${P.pin} ${esc(tr("أنا هنا دلوقتي"))}</button></div>
+          <small class="wrap" id="fplwhy">${esc(tr("فريدة بتقول «بابا وصل…» و«بابا مشي من…» لما توصل المكان أو تمشي منه. المكان نفسه بيفضل في البيت بس."))}</small></div></div></div>`;
+        document.body.appendChild(ps); bindAdd(); draw(); };
+      m.querySelector("#fplgoppl").onclick = () => pplOpen();
+      m.querySelector("#fplgopl").onclick = () => plOpen();
+      const st = (t, cls) => [m, pp, ps].forEach((x) => { const e = x && x.isConnected && x.querySelector(".fplstl"); if (e) { e.className = "wrap fhst fplstl " + (cls || ""); e.textContent = t; } });
       const why = (er) => /[\u0600-\u06FF]/.test(er.message) ? er.message : /home door/.test(er.message) ? tr("أماكنك بتتظبط من واي فاي البيت أو Tailscale بس") : tr("الـ NAS مقبلش التغيير ده");
       // Dec 28 (he said «كل مكان … اختيار أبلّغ عند الوصول، واختيار أبلّغ عند المغادرة … واختيار أحط فيه اللينك … وكل option فيهم ليه رسالة
       // … automatic … أو custom»): per place two switches, each with its own words (empty = hers), and its own link. An older house
@@ -4320,13 +4340,6 @@
           if (confirm(tr("أشيل الصورة؟"))) { delete o[b.dataset.face]; localStorage.setItem(PIC, JSON.stringify(o)); dirty(b.dataset.face, 1); draw(); share(); whereShow(null); picSync(b.dataset.face); } }, 600); };
         b.onpointerup = b.onpointerleave = () => clearTimeout(tm);
         b.onclick = (ev) => { ev.stopPropagation(); if (!held) pickFace(b.dataset.face); }; });
-      const herDraw = () => { const e = m.querySelector("#fplher"); if (!e) return; e.hidden = !her; if (!her) return;
-        const ago = her.ago == null ? tr("لسه ماكلّمش البيت") : tr("آخر مرة كلّم البيت") + " " + FI.ago(+her.ago * 60);
-        e.innerHTML = `<div class="row">${face("her")}<div class="ri"><b>${esc(tr("مكان موبايل هبة"))}</b><small class="wrap">${esc(ago)}</small></div>
-          <button class="sw ${her.on ? "on" : ""}" id="fplhersw" aria-label="${esc(tr("مكان موبايل هبة"))}"></button></div>`;
-        wireFaces(e);
-        const sw = e.querySelector("#fplhersw"); sw.onclick = async () => { const on = !sw.classList.contains("on"); sw.classList.toggle("on", on);
-          if (!(await send({ her: { on } }))) sw.classList.toggle("on", !on); }; };
       // Dec 29 (he said «زرار جرّب … لغاية دلوقتي برضه مش ظاهرة»): one «جرّب» under the map, whatever place has a point or not
       let tryPl = "", tryWho = "him";
       const tryDraw = () => { const e = m.querySelector("#fpltry"); if (!e) return; if (!list.length) { e.hidden = true; return; } e.hidden = false;
@@ -4345,34 +4358,52 @@
       // her / his phone (typed in its app on the home Wi-Fi); the name is kept on the house only, the photo on this phone only
       const KTX = (k, f) => ({ arrive: f ? "أبلّغ لما توصل" : "أبلّغ لما يوصل", leave: f ? "أبلّغ لما تمشي" : "أبلّغ لما يمشي" })[k];
       let addG = 1;
-      const moreDraw = () => { const e = m.querySelector("#fplmore"); if (!e) return; e.hidden = !more; if (!more) return;
-        e.innerHTML = `<div class="row"><div class="ic pro" style="--c1:#ff8fd0;--c2:color-mix(in srgb,#ff8fd0 62%,#000)">${P.users || P.user}</div><div class="ri"><b>${esc(tr("ناس تانية من البيت"))}</b>
-          <small class="wrap">${esc(tr("كل واحد بموبايله، وبيتربط بكود من هنا"))}</small></div></div>
-          ${more.map((k) => { const f = +k.g === 1; return `<div class="fplk" data-k="${k.id}" style="--who:${({ k1: "#ff8fd0", k2: "#4fd6d2", k3: "#ffd166", k4: "#c7d2e8" })[k.id]}"><div class="row">${face(k.id)}
-            <div class="ri"><b data-noi18n dir="auto">${esc(k.name || "")}</b><small class="wrap ${k.linked ? "" : "warn"}">${esc(!k.linked ? tr(f ? "موبايلها لسه ماتربطش" : "موبايله لسه ماتربطش")
-              : k.ago == null ? tr("لسه ماكلّمش البيت") : tr("آخر مرة كلّم البيت") + " " + FI.ago(+k.ago * 60))}</small>
-            <div class="chips"><button class="chip" data-k="code">${esc(tr(k.linked ? "كود جديد" : "كود الربط"))}</button><button class="chip" data-k="name">${esc(tr("غيّر اسمه"))}</button>
-              <button class="chip" data-k="g">${esc(tr(f ? "بنت" : "ولد"))}</button><button class="chip" data-k="del">${esc(tr("امسحه"))}</button></div><div class="fplcode" hidden></div></div>
-            <button class="sw ${k.on ? "on" : ""}" data-k="on" aria-label="${esc(k.name || "")}"></button></div></div>`; }).join("")}
-          ${more.length < 4 ? `<div class="fplkadd"><div class="fbin"><input id="fplkname" maxlength="20" dir="auto" placeholder="${esc(tr("اسمه أو اسمها"))}"></div>
+      const peopleDraw = () => { const e = Q("#fplmore"); if (!e) return;
+        const COLS = { me: "#5aa9ff", her: "#b48cff", k1: "#ff8fd0", k2: "#4fd6d2", k3: "#ffd166", k4: "#c7d2e8" };
+        const rows = [{ id: "me", who: "him", name: nameOf("him") }, ...(her ? [{ id: "her", who: "her", name: nameOf("her"), on: her.on, ago: her.ago, linked: true, g: 1 }] : []), ...(more || []).map((k) => Object.assign({ who: k.id }, k))];
+        const stOf = (k) => k.id === "me" ? `<span id="fplmest"></span>` : `<small class="wrap ${k.linked ? "" : "warn"}">${esc(!k.linked ? tr(+k.g === 1 ? "موبايلها لسه ماتربطش" : "موبايله لسه ماتربطش")
+          : k.ago == null ? tr("لسه ماكلّمش البيت") : tr("آخر مرة كلّم البيت") + " " + FI.ago(+k.ago * 60))}</small>`;
+        const canName = (k) => /^k/.test(k.id) || !!names;
+        e.innerHTML = rows.map((k) => { const f = +k.g === 1, isK = /^k[1-4]$/.test(k.id); return `<div class="fplk" data-k="${k.id}" style="--who:${COLS[k.id]}"><div class="row">${face(k.id)}
+            <div class="ri"><b data-noi18n dir="auto">${esc(k.name || "")}</b>${stOf(k)}
+            <div class="chips"><button class="chip" data-k="pic">${esc(tr("غيّر الصورة"))}</button>${canName(k) ? `<button class="chip" data-k="name">${esc(tr("غيّر الاسم"))}</button>` : ""}
+              ${isK ? `<button class="chip" data-k="g">${esc(tr(f ? "بنت" : "ولد"))}</button><button class="chip" data-k="code">${esc(tr(k.linked ? "كود جديد" : "كود الربط"))}</button><button class="chip" data-k="del">${esc(tr("امسحه"))}</button>` : ""}</div><div class="fplcode" hidden></div></div>
+            ${k.id === "me" ? "" : `<button class="sw ${k.on ? "on" : ""}" data-k="on" aria-label="${esc(k.name || "")}"></button>`}</div></div>`; }).join("")
+          + (more && more.length < 4 ? `<div class="fplkadd"><div class="fbin"><input id="fplkname" maxlength="20" dir="auto" placeholder="${esc(tr("اسمه أو اسمها"))}"></div>
             <div class="chips">${[[1, "بنت"], [0, "ولد"]].map(([g, t]) => `<button class="chip${addG === g ? " on" : ""}" data-addg="${g}">${esc(tr(t))}</button>`).join("")}
-            <button class="chip pmgo" id="fplkadd">${P.plus || ""} ${esc(tr("ضيف حد من البيت"))}</button></div></div>` : ""}`;
-        wireFaces(e);
+            <button class="chip pmgo" id="fplkadd">${P.plus || ""} ${esc(tr("ضيف حد من البيت"))}</button></div></div>` : "");
+        wireFaces(e); share();
         e.querySelectorAll("[data-addg]").forEach((b) => { b.onclick = () => { addG = +b.dataset.addg; e.querySelectorAll("[data-addg]").forEach((y) => y.classList.toggle("on", y === b)); }; });
         const ad = e.querySelector("#fplkadd"); if (ad) ad.onclick = () => { const n = (e.querySelector("#fplkname").value || "").trim().slice(0, 20);
           if (!n) { toast(tr("اكتب الاسم الأول")); return; } send({ more: { set: { name: n, g: addG, on: true } } }); };
-        e.querySelectorAll(".fplk").forEach((r) => { const k = more.find((y) => y.id === r.dataset.k); if (!k) return;
+        e.querySelectorAll(".fplk").forEach((r) => { const k = rows.find((y) => y.id === r.dataset.k); if (!k) return;
           r.querySelectorAll("[data-k]").forEach((b) => { if (b === r) return; b.onclick = async () => { const a = b.dataset.k;
-            if (a === "on") { const on = !b.classList.contains("on"); b.classList.toggle("on", on); if (!(await send({ more: { set: { id: k.id, on } } }))) b.classList.toggle("on", !on); }
-            else if (a === "name") { const n = (prompt(tr("الاسم الجديد"), k.name || "") || "").trim().slice(0, 20); if (n && n !== k.name) send({ more: { set: { id: k.id, name: n } } }); }
+            if (a === "pic") pickFace(k.id);
+            else if (a === "on") { const on = !b.classList.contains("on"); b.classList.toggle("on", on); if (!(await send(k.id === "her" ? { her: { on } } : { more: { set: { id: k.id, on } } }))) b.classList.toggle("on", !on); }
+            else if (a === "name") { const n = (prompt(tr("الاسم الجديد"), k.name || "") || "").trim().slice(0, 20); if (!n || n === k.name) return;
+              send(/^k/.test(k.id) ? { more: { set: { id: k.id, name: n } } } : { names: { [k.who]: n } }); }
             else if (a === "g") send({ more: { set: { id: k.id, g: +k.g === 1 ? 0 : 1 } } });
             else if (a === "code") { b.disabled = true; await send({ more: { code: k.id } }); b.disabled = false; }
             else if (a === "del" && confirm(tr("أمسحه من أماكني؟ موبايله هيبطّل يبلّغ البيت"))) { const o = pics(); delete o[k.id]; try { localStorage.setItem(PIC, JSON.stringify(o)); } catch (er) {} send({ more: { del: k.id } }); } }; }); }); };
-      const codeShow = (id, code) => setTimeout(() => { const c = m.querySelector(`.fplk[data-k="${id}"] .fplcode`); if (!c) return; c.hidden = false;
-        c.innerHTML = `<b dir="ltr">${esc(code.replace(/^(\d{3})(\d{3})$/, "$1 $2"))}</b><small class="wrap">${esc(tr("اكتبه في تطبيق موبايله وهو على واي فاي البيت، في خلال 10 دقايق"))}</small>`; }, 0);
+      // the stars board's way (a code typed in the other phone's app on the home Wi-Fi): one card on the first page
+      const pairDraw = () => { const e = m.querySelector("#fplpair"); if (!e) return;
+        const ks = more || [];
+        e.innerHTML = `<div class="row"><div class="ic pro" style="--c1:#1fbf62;--c2:color-mix(in srgb,#1fbf62 62%,#000)">${P.phone || P.wifi || P.user}</div><div class="ri"><b>${esc(tr("اربط موبايل تاني"))}</b>
+          <small class="wrap">${esc(tr(more ? "اختار مين، وهيطلعلك كود تكتبه في تطبيق «فريدة» على موبايله وهو على واي فاي البيت" : "البيت لسه ماخدش التحديث اللي بيربط موبايلات تانية"))}</small></div></div>
+          ${more ? `<div class="chips">${ks.map((k) => `<button class="chip${k.linked ? " on" : ""}" data-pk="${k.id}" data-noi18n>${esc(k.name || "")}${k.linked ? " ✓" : ""}</button>`).join("")}
+            ${ks.length < 4 ? `<button class="chip pmgo" id="fplpairnew">${P.plus || ""} ${esc(tr("حد جديد"))}</button>` : ""}</div>
+            <div class="fplcode" id="fplpaircode" hidden></div>` : ""}`;
+        e.querySelectorAll("[data-pk]").forEach((b) => { b.onclick = async () => { b.disabled = true; await send({ more: { code: b.dataset.pk } }); b.disabled = false; }; });
+        const nw = e.querySelector("#fplpairnew"); if (nw) nw.onclick = () => pplOpen(true); };
+      const navDraw = () => { const a = m.querySelector("#fplnppl"), b = m.querySelector("#fplnpl");
+        if (a) a.textContent = String(1 + (her ? 1 : 0) + (more || []).length) + " " + tr("· الصور والأسماء والربط");
+        if (b) b.textContent = String(list.length) + " " + tr("· اللوجو واللينك والكلام"); };
+      const codeShow = (id, code) => setTimeout(() => { [QA(`.fplk[data-k="${id}"] .fplcode`), QA("#fplpaircode")].flat().forEach((c) => { c.hidden = false;
+        const k = (more || []).find((y) => y.id === id); if (c.id === "fplpaircode" && k) c.dataset.who = k.name || "";
+        c.innerHTML = `<b dir="ltr">${esc(code.replace(/^(\d{3})(\d{3})$/, "$1 $2"))}</b><small class="wrap">${esc(tr("اكتبه في تطبيق موبايله وهو على واي فاي البيت، في خلال 10 دقايق"))}</small>`; }); }, 0);
       const draw = () => {
-        herDraw(); moreDraw(); tryDraw();
-        const box = m.querySelector("#fpll"); if (!box) return;
+        peopleDraw(); pairDraw(); navDraw(); tryDraw();
+        const box = Q("#fpll"); if (!box) return;
         box.innerHTML = list.length ? list.map((x) => `<div class="fplrow" data-id="${esc(x.id)}"><div class="row">${pics()["pl:" + x.id]
           ? `<button class="fpllogo has" data-face="pl:${esc(x.id)}" aria-label="${esc(tr("لوجو المكان"))}"><img alt="" src="${esc(pics()["pl:" + x.id])}"></button>`
           : `<button class="ic pro fpllogo" data-face="pl:${esc(x.id)}" aria-label="${esc(tr("لوجو المكان"))}" style="--c1:#e0763f;--c2:color-mix(in srgb,#e0763f 62%,#000)">${x.own ? P.home : P.pin}<span>${P.cam}</span></button>`}
@@ -4380,7 +4411,7 @@
           <small class="wrap ${x.have ? "" : "warn"}">${esc(tr(x.have ? "مكانه محفوظ في البيت" : "لسه مالوش مكان: حط لينكه تحت"))}</small>
           <div class="chips"><button class="chip" data-a="name">${esc(tr("غيّر اسمه"))}</button>${x.own ? "" : `<button class="chip" data-a="del">${esc(tr("امسحه"))}</button>`}</div></div></div>
           <div class="fplwho fplme"><small class="fqh">${face("me")}${esc(tr("موبايلي"))}</small>${leg(x, "arrive", "أبلّغ لما أوصل")}${leg(x, "leave", "أبلّغ لما أمشي")}${tests(x, "him")}</div>
-          ${her ? `<div class="fplwho fplherlegs"><small class="fqh">${face("her")}${esc(tr("موبايل هبة"))}</small>${leg(Object.assign({ have: x.have }, x.her || {}), "arrive", "أبلّغ لما توصل", "her_")}${leg(Object.assign({ have: x.have }, x.her || {}), "leave", "أبلّغ لما تمشي", "her_")}${tests(x, "her")}</div>` : ""}
+          ${her ? `<div class="fplwho fplherlegs"><small class="fqh">${face("her")}<span data-noi18n>${esc(nameOf("her"))}</span></small>${leg(Object.assign({ have: x.have }, x.her || {}), "arrive", "أبلّغ لما توصل", "her_")}${leg(Object.assign({ have: x.have }, x.her || {}), "leave", "أبلّغ لما تمشي", "her_")}${tests(x, "her")}</div>` : ""}
           ${(more || []).filter((k) => k.on).map((k) => { const o = Object.assign({ have: x.have }, (x.more || {})[k.id] || {}), f = +k.g === 1;
             return `<div class="fplwho fplklegs" data-kw="${k.id}"><small class="fqh">${face(k.id)}<span data-noi18n dir="auto">${esc(k.name || "")}</span></small>${leg(o, "arrive", KTX("arrive", f), k.id + "_")}${leg(o, "leave", KTX("leave", f), k.id + "_")}${tests(x, k.id)}</div>`; }).join("")}
           <div class="fpllink"><div class="fbin"><input data-t="link" maxlength="300" dir="ltr" placeholder="${esc(tr(x.have ? "لينك جديد من خرايط جوجل" : "لينك المكان من خرايط جوجل"))}"></div>
@@ -4406,6 +4437,7 @@
       let lastWr = null, wrAsked = false;
       const whereShow = (wr) => { const c = m.querySelector("#fplmap"); if (!c) return; c.hidden = false; if (wr) lastWr = wr; else if (wrAsked) wr = lastWr;
         const none = !wr ? (wrAsked ? "الخريطة هتظهر هنا أول ما البيت ياخد التحديث بتاعها" : "بجيب الخريطة…") : "";
+        if (wr && names) (wr.people || []).forEach((p) => { if (!p.name && names[p.who]) p.name = names[p.who]; });
         if (!wr) wr = { people: [{ who: "him" }, ...(her && her.on ? [{ who: "her" }] : []), ...(more || []).filter((k) => k.on).map((k) => ({ who: k.id, name: k.name }))] };
         const pk = Object.assign({}, pics()); for (const x of list) if (pk["pl:" + x.id]) pk["@" + x.name] = pk["pl:" + x.id];   // (the house says a place by its name)
         c.innerHTML = PlaceMap.html(wr, pk, none); PlaceMap.paint(c, wr, pk); wireFaces(c);
@@ -4416,7 +4448,8 @@
         if (sent && wr && (wr.people || []).some((p) => p.who === "him" && p.why === "never")) setTimeout(() => whereGet().then((w2) => { if (w2) whereShow(w2); }), 4000); }));
       const whereT = setInterval(() => { if (!m.isConnected) { clearInterval(whereT); return; } if (!document.hidden) FaridaTab.fixWord().catch(() => {}).then(() => whereGet()).then(whereShow); }, 60000);
       const send = async (q, done) => {
-        try { const [res, l, h, , mo, code, pp] = await FaridaTab.places(q); if (pp && typeof pp === "object" && !syncing) { const first = !stamps; stamps = pp; if (first) setTimeout(() => picSync(), 300); } list = l; her = h && typeof h === "object" ? h : null; more = Array.isArray(mo) ? mo.filter((k) => k && /^k[1-4]$/.test(k.id)) : null;
+        try { const [res, l, h, , mo, code, pst, nms] = await FaridaTab.places(q); if (pst && typeof pst === "object" && !syncing) { const first = !stamps; stamps = pst; if (first) setTimeout(() => picSync(), 300); }
+          names = nms && typeof nms === "object" ? nms : null; list = l; her = h && typeof h === "object" ? h : null; more = Array.isArray(mo) ? mo.filter((k) => k && /^k[1-4]$/.test(k.id)) : null;
           if (code && q && q.more && q.more.code) codeShow(q.more.code, String(code)); draw(); st(res || (list.length ? tr("دي أماكنك") : tr("مفيش أماكن لسه")), /^✓/.test(res) ? "ok" : ""); if (done) done(); return true; }
         catch (er) { st(why(er), "warn"); toast(why(er)); return false; }
       };
@@ -4438,17 +4471,19 @@
         if (a === "name") { const n = (prompt(tr("الاسم الجديد"), x.name || "") || "").trim(); if (n && n !== x.name) send({ set: { id: x.id, name: n.slice(0, 30) } }); return; }
         if (a === "del" && confirm(tr("فريدة هتنسى المكان ده خالص. أمسحه؟"))) send({ del: x.id });
       };
-      const fresh = () => { m.querySelector("#fplname").value = ""; m.querySelector("#fpllink").value = ""; };
-      const named = () => { const n = m.querySelector("#fplname").value.trim(); if (!n) { toast(tr("اكتب اسم المكان الأول")); m.querySelector("#fplname").focus(); } return n.slice(0, 30); };
-      m.querySelector("#fplbylink").onclick = () => {
-        const link = m.querySelector("#fpllink").value.trim();
+      const bindAdd = () => {
+      const fresh = () => { Q("#fplname").value = ""; Q("#fpllink").value = ""; };
+      const named = () => { const n = Q("#fplname").value.trim(); if (!n) { toast(tr("اكتب اسم المكان الأول")); Q("#fplname").focus(); } return n.slice(0, 30); };
+      Q("#fplbylink").onclick = () => {
+        const link = Q("#fpllink").value.trim();
         if (!/^https?:\/\/\S+$/i.test(link)) { toast(tr("حط لينك المكان من خرايط جوجل (شارك ← انسخ اللينك)")); return; }
         const name = named(); if (name) { st(tr("بسأل الـ NAS…")); send({ set: { name, link } }, fresh); }
       };
-      m.querySelector("#fplhere").onclick = async (e) => {
+      Q("#fplhere").onclick = async (e) => {
         const name = named(); if (!name) return;
         const b = e.currentTarget; b.disabled = true;
         try { const f = await fixNow(); if (f) await send({ set: Object.assign({ name }, f) }, fresh); } finally { b.disabled = false; }
+      };
       };
       // the phone itself tells the house where he is (PlaceWatch, APK 49): needs «Allow all the time»; his switch turns it off
       // APK 51: what the phone itself did (no place): the last fix, the last send to the house and why it failed
@@ -4457,14 +4492,13 @@
           : +w.ok >= 0 ? tr("آخر مرة البيت استلم مكانك") + " " + ago(w.ok) + (+w.fails ? " · " + tr("فشل") + " " + w.fails + (w.err ? " (" + w.err + ")" : "") : "")
           : +w.sent >= 0 ? tr("لسه البيت مااستلمش مكانك") + (w.err ? ": " + w.err : "") : +w.got >= 0 ? tr("الموبايل عرف مكانه وهيبعته") : tr("لسه الموبايل ماعرفش مكانه");
         return `<small class="wrap ${ok ? "ok" : "warn"}" id="fplpw" data-noi18n>${esc(txt)}</small>`; };
-      const share = () => { const e = m.querySelector("#fplshare"); if (!e) return; let g = {}; try { g = JSON.parse(native.getState() || "{}"); } catch (er) {}
-        if (!("placeAlways" in g)) { e.remove(); return; }
+      const share = () => { const e = Q("#fplmest"); if (!e) return; let g = {}; try { g = JSON.parse(native.getState() || "{}"); } catch (er) {}
+        if (!("placeAlways" in g)) { e.innerHTML = `<small class="wrap">${esc(tr("ده موبايلك"))}</small>`; return; }
         const was = always; always = !!g.placeAlways; if (was === false && always) { try { native.placeWatchAgain(); } catch (er) {} }
-        e.innerHTML = `<div class="row">${face("me")}<div class="ri"><b>${esc(tr("الموبايل يقول للبيت إنت فين"))}</b><small class="wrap ${g.placeAlways ? "" : "warn"}">${esc(tr(g.placeAlways
+        e.innerHTML = `<small class="wrap ${g.placeAlways ? "" : "warn"}">${esc(tr(g.placeAlways
           ? "هو أصدق حاجة: لو مش معاك، التابلت أو فريدة كار" : "محتاج «السماح طول الوقت» للمكان: دوس «اسمح» واختارها من الإعدادات"))}</small>
           ${g.placeAlways && g.placeWatch ? pwLine(g.placeWatch) : ""}
-          ${g.placeAlways ? "" : `<div class="chips"><button class="chip" id="fplallow">${esc(tr("اسمح"))}</button></div>`}</div>
-          </div>`;
+          ${g.placeAlways ? "" : `<div class="chips"><button class="chip" id="fplallow">${esc(tr("اسمح"))}</button></div>`}`;
         // (Dec 29, his rule 7 «NOTHING he didn't ask for», his own example «a button to stop sharing the GPS»: that switch is gone;
         // one turned off before is turned back on, since nobody asked for an off)
         if (g.placeAlways && g.placeShare === false) { try { native.setPlaceShare(true); } catch (er) {} }

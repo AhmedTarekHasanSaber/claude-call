@@ -1192,3 +1192,8 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 
 /* rule 11 (Dec 30): beside the version number */
 #updlatest{font-style:normal;font-size:.8em;font-weight:600;margin-inline-start:6px}#updlatest.updok{color:#1fbf62}#updlatest.updnew{color:#ff9f0a}
+/* Dec 30 («نظّم لي لوحة أماكني»): two buttons under the map, people / places, each opens its own page */
+.fplnav{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.fplgo{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;border:0;border-radius:22px;background:rgba(var(--fg),.07);color:inherit;font-family:inherit;text-align:start}
+.fplgo b{font-size:17px}.fplgo small{opacity:.7;font-size:12.5px;line-height:1.4}
+.fplpair .fplcode{margin:4px 14px 14px;padding:10px 12px;border-radius:12px;background:#0f2a1c}.fplpair .fplcode b{font-size:30px;letter-spacing:4px;display:block;color:#5fd38d}.fplpair .fplcode small{display:block}

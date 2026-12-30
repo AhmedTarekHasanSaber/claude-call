@@ -13,7 +13,7 @@ let herWhy = '', noWhere = false;
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
-  const cmds = [], posted = [], outs = [], places = []; let window_her = true; const herSt = { on: true, ago: 12 }; let moreSt = [], moreCode = ''; const plPics = { her: 'old' };
+  const cmds = [], posted = [], outs = [], places = []; let window_her = true; const herSt = { on: true, ago: 12 }; let moreSt = [], moreCode = ''; const plPics = { her: 'old' }; let namesSt = { him: 'بابا', her: 'هبة' };
   let pl = [{ id: 'home', name: 'البيت', have: true, on: true, own: true, in: 'بابا وصل البيت', out: 'بابا مشي من البيت',
       arrive: { on: true, text: '', auto: 'بابا وصل البيت' }, leave: { on: false, text: 'بابا خرج', auto: 'بابا مشي من البيت' } },
     { id: 'work', name: 'الشغل', have: false, on: false, own: true, in: '', out: '' },
@@ -47,12 +47,13 @@ let herWhy = '', noWhere = false;
           for (const k of ['arrive', 'leave']) { if (('her_' + k + '_on') in lc.set) x.her[k].on = lc.set['her_' + k + '_on']; if (('her_' + k + '_text') in lc.set) x.her[k].text = lc.set['her_' + k + '_text']; } } }
         if (lc.pic) { if (lc.pic.jpg) plPics[lc.pic.k === 'me' ? 'him' : lc.pic.k] = String(lc.pic.jpg.length); else delete plPics[lc.pic.k === 'me' ? 'him' : lc.pic.k]; }
         moreCode = '';
+        if (lc.names) Object.assign(namesSt, lc.names);
         if (lc.more && lc.more.set) { const q = lc.more.set; let k = q.id && moreSt.find((y) => y.id === q.id);
           if (!k) { k = { id: 'k' + (moreSt.length + 1), name: '', g: 1, on: true, linked: false, ago: null }; moreSt.push(k); } Object.assign(k, q, { id: k.id }); }
         if (lc.more && lc.more.del) moreSt = moreSt.filter((y) => y.id !== lc.more.del);
         if (lc.more && lc.more.code) moreCode = '482913';
         if (lc.set && lc.set.id && 'k1_arrive_on' in lc.set) { const x = pl.find((y) => y.id === lc.set.id); x.more = { k1: { arrive: { on: lc.set.k1_arrive_on, text: '', auto: '' }, leave: { on: false, text: '', auto: '' } } }; }
-        m = { id: last.id, kind: 'devices', farida_places: pl, farida_more: moreSt, farida_pl_pics: Object.assign({}, plPics), ...(lc.pic ? { result: '✓ اتحفظت' } : {}), ...(moreCode ? { farida_more_code: moreCode } : {}), ...(lc.more ? { result: '✓ اتحفظ' } : {}), ...(window_her ? { farida_her: herSt } : {}), ...(lc.where && !noWhere ? { farida_where: WHERE(lc.where) } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
+        m = { id: last.id, kind: 'devices', farida_places: pl, farida_more: moreSt, farida_pl_pics: Object.assign({}, plPics), farida_names: Object.assign({}, namesSt), ...(lc.pic ? { result: '✓ اتحفظت' } : {}), ...(moreCode ? { farida_more_code: moreCode } : {}), ...(lc.more ? { result: '✓ اتحفظ' } : {}), ...(window_her ? { farida_her: herSt } : {}), ...(lc.where && !noWhere ? { farida_where: WHERE(lc.where) } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
       if (lc.op === 'farida_place_test') { places.push(lc); m = { id: last.id, kind: 'devices', result: '✓ ظهر على التلفزيون: «بابا وصل الشغل»' }; }
       if (lc.op === 'farida_people') m = { id: last.id, kind: 'devices', farida_people: people };
       if (lc.op === 'farida_learn') { if (lc.name) people.push({ id: 'p9', name: lc.name, role: lc.role, pics: 0, notes: 0, who: lc.who, how: lc.how });
@@ -111,6 +112,13 @@ let herWhy = '', noWhere = false;
   // his switch off (not «allowed all the time» yet): the page sends no fix of its own
   if (cmds.some((o) => /farida_fix/.test(o.command))) errs.push('a fix went with his switch off');
   const lp = () => places[places.length - 1] || {};
+  // Dec 30 («نظّم لي لوحة أماكني»): people and places each on their own page, opened from two buttons under the map
+  const top = async () => { for (let i = 0; i < 3 && (await p.$('.fplppl, .fplpls')); i++) { await p.click('.sheetback button'); await p.waitForTimeout(600); } };
+  const goPl = async () => { if (await p.$('.fplpls')) return; await top(); await p.click('#fplgopl'); await p.waitForTimeout(800); };
+  const goPpl = async () => { if (await p.$('.fplppl')) return; await top(); await p.click('#fplgoppl'); await p.waitForTimeout(800); };
+  if (!/الأشخاص/.test(await p.$eval('#fplgoppl', (e) => e.textContent).catch(() => '')) || !/الأماكن/.test(await p.$eval('#fplgopl', (e) => e.textContent).catch(() => ''))) errs.push('no people / places buttons');
+  if (await p.$('.fplaces:not(.fplpls) .fplrow')) errs.push('the places are still on the first page');
+  await goPl();
   if ((await p.$$('.fplaces .fplrow')).length !== 3) errs.push('rows: ' + (await p.$$('.fplaces .fplrow')).length);
   if (await p.$('.fplrow[data-id=home] [data-a=del]')) errs.push('home can be deleted');
   // two switches each, with their own words; an older house (no arrive / leave) shows its one switch as both
@@ -121,17 +129,20 @@ let herWhy = '', noWhere = false;
   if ((await p.$$('.fplrow[data-id=p1ab] .fplleg .sw.on')).length !== 2) errs.push('an older house: its one switch is not both');
   if (!(await p.$eval('.fplrow[data-id=work] .fplleg .sw', (e) => e.disabled))) errs.push('a place with no point can be switched on');
   if (!(await p.$eval('.fplrow[data-id=work] .sw[data-a=her_arrive]', (e) => e.disabled))) errs.push('her switch on a place with no point');
-  // the phone itself: «Allow all the time» first
+  // the phone itself: «Allow all the time» first (in his own row of «الأشخاص»)
+  await goPpl(); if (!(await p.$('.fplk[data-k=me] #fplmest'))) errs.push('his row has no phone line');
   if (!(await p.$('#fplallow'))) errs.push('no «اسمح» for the phone telling the house');
   await p.click('#fplallow'); if (!(await p.evaluate(() => window.__askedAlways))) errs.push('«اسمح» did not ask Android');
   await p.evaluate(() => { window.__always = 1; }); await p.waitForTimeout(6500);
   // Dec 29 (PlaceWatch's own sends never reached the house): with the switch on, opening «أماكني» sends the phone's fix through the page
-  { const n0 = cmds.length; await p.click('.sheetback button').catch(() => {}); await p.waitForTimeout(700); await p.click('.ftile[data-t=places]'); await p.waitForTimeout(6000);
+  { const n0 = cmds.length; await top(); await p.click('.sheetback button').catch(() => {}); await p.waitForTimeout(700); await p.click('.ftile[data-t=places]'); await p.waitForTimeout(6000);
     const fx = cmds.slice(n0).map((o) => JSON.parse(o.command)).filter((c) => c.op === 'farida_fix');
     if (fx.length !== 1 || fx[0].la !== 30.0987654 || fx[0].src !== 'phone' || !(fx[0].acc === 20)) errs.push('the page\'s fix: ' + JSON.stringify(fx).replace(/[0-9]{2}\.[0-9]+/g, '<n>'));
     const ls = await p.evaluate(() => JSON.stringify(localStorage)); if (/30\.09|31\.23/.test(ls)) errs.push('a place kept on the page'); }
+  await goPpl();
   if (!/البيت استلم مكانك/.test(await p.$eval('#fplpw', (e) => e.textContent).catch(() => ''))) errs.push('what the phone did is not shown');
   await p.waitForTimeout(400); await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places.png'), fullPage: true });
+  await goPl();
   await p.click('.fplrow[data-id=home] .fplleg .sw[data-a=leave]'); await p.waitForTimeout(1500);
   if (!lp().set || lp().set.id !== 'home' || lp().set.leave_on !== true) errs.push('leave switch: ' + JSON.stringify(lp()));
   await p.fill('.fplrow[data-id=home] input[data-t=arrive]', 'طارق رجع'); await p.dispatchEvent('.fplrow[data-id=home] input[data-t=arrive]', 'change'); await p.waitForTimeout(1500);
@@ -153,24 +164,35 @@ let herWhy = '', noWhere = false;
   p.once('dialog', (d) => d.accept()); await p.click('.fplrow[data-id=p1ab] [data-a=del]'); await p.waitForTimeout(1500);
   if (lp().del !== 'p1ab' || await p.$('.fplrow[data-id=p1ab]')) errs.push('delete: ' + JSON.stringify(lp()));
   // Dec 28 night: his wife's phone: its switch, when it last spoke to the house, and her two switches per place
-  if (!/12 دقيقة/.test(await p.$eval('#fplher', (e) => e.textContent).catch(() => ''))) errs.push('her phone row: ' + await p.$eval('#fplher', (e) => e.textContent).catch(() => 'none'));
-  await p.click('#fplhersw'); await p.waitForTimeout(1500);
+  await goPpl();
+  if (!/12 دقيقة/.test(await p.$eval('.fplk[data-k=her]', (e) => e.textContent).catch(() => ''))) errs.push('her phone row: ' + await p.$eval('.fplk[data-k=her]', (e) => e.textContent).catch(() => 'none'));
+  // the same settings for everyone: photo and name on each row
+  for (const k of ['me', 'her']) if (!(await p.$(`.fplk[data-k=${k}] [data-k=pic]`)) || !(await p.$(`.fplk[data-k=${k}] [data-k=name]`))) errs.push('no photo / name on ' + k);
+  p.once('dialog', (d) => d.accept('أم ليان')); await p.click('.fplk[data-k=her] [data-k=name]'); await p.waitForTimeout(1500);
+  if (!lp().names || lp().names.her !== 'أم ليان') errs.push('her rename: ' + JSON.stringify(lp()));
+  if (!/أم ليان/.test(await p.$eval('.fplk[data-k=her]', (e) => e.textContent))) errs.push('her new name not shown');
+  await p.click('.fplk[data-k=her] .sw[data-k=on]'); await p.waitForTimeout(1500);
   if (!lp().her || lp().her.on !== false) errs.push('her phone switch: ' + JSON.stringify(lp()));
+  await goPl();
   await p.click('.fplrow[data-id=home] .sw[data-a=her_arrive]'); await p.waitForTimeout(1500);
   if (!lp().set || lp().set.her_arrive_on !== true || lp().set.id !== 'home') errs.push('her arrive switch: ' + JSON.stringify(lp()));
   await p.fill('.fplrow[data-id=home] input[data-t=her_leave]', 'ماما خرجت'); await p.dispatchEvent('.fplrow[data-id=home] input[data-t=her_leave]', 'change'); await p.waitForTimeout(1500);
   if (!lp().set || lp().set.her_leave_text !== 'ماما خرجت') errs.push('her leave words: ' + JSON.stringify(lp()));
   // Dec 28: a photo for each person (on the phone only) and a new name for every place, home too
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
-  const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#fplher [data-face=her]')]);
+  await goPpl();
+  const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('.fplk[data-k=her] [data-face=her]')]);
   await fc.setFiles({ name: 'heba.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(800);
   const pic = await p.evaluate(() => (JSON.parse(localStorage.getItem('cc_pplpic') || '{}').her || '').slice(0, 15));
   if (pic !== 'data:image/jpeg') errs.push('her photo not kept: ' + pic);
-  if ((await p.$$('.fplherlegs .fplface img')).length < 1 || !(await p.$('#fplher .fplface img'))) errs.push('her photo not shown');
+  if (!(await p.$('.fplk[data-k=her] .fplface img'))) errs.push('her photo not shown');
+  await goPl(); if ((await p.$$('.fplherlegs .fplface img')).length < 1) errs.push('her photo not on the places');
   // Dec 29 («مش لاقي مكان أغيّر منه صورة كل شخص على الخريطة» / «كل مكان … لوجو … بالضغط على الايكون»): from the map's row and the place's icon
+  await top();
   if (!(await p.$('#fplmap .pmrow [data-face=me] '))) errs.push('no photo button on the map rows');
   { const [f2] = await Promise.all([p.waitForEvent('filechooser'), p.click('#fplmap .pmpic[data-face=me]')]); await f2.setFiles({ name: 'me.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(800);
     if (!(await p.$('#fplmap .pmrow .pmface[data-face=me] img'))) errs.push('his photo not on the map row'); }
+  await goPl();
   { const [f3] = await Promise.all([p.waitForEvent('filechooser'), p.click('.fplrow[data-id=work] .fpllogo')]); await f3.setFiles({ name: 'work.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(800);
     if (!(await p.$('.fplrow[data-id=work] .fpllogo.has img'))) errs.push('the place logo not shown');
     const k = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('cc_pplpic') || '{}')).sort().join(',')); if (!/pl:work/.test(k)) errs.push('logo not kept: ' + k); }
@@ -188,14 +210,21 @@ let herWhy = '', noWhere = false;
   p.once('dialog', (d) => d.accept('بيت العيلة')); await p.click('.fplrow[data-id=home] .chip[data-a=name]'); await p.waitForTimeout(1500);
   if (!lp().set || lp().set.name !== 'بيت العيلة' || lp().set.id !== 'home') errs.push('home rename: ' + JSON.stringify(lp()));
   // Dec 29 («ضيفلي شخصين كمان للاماكن»): a name, girl / boy, a code to link, a switch on each place, a «جرّب» chip
+  await goPpl();
   await p.fill('#fplkname', 'سلمى'); await p.click('#fplmore [data-addg="1"]'); await p.click('#fplkadd'); await p.waitForTimeout(1800);
   { const q = places.filter((x) => x.more).pop(); if (!q || q.more.set.name !== 'سلمى' || q.more.set.g !== 1) errs.push('add more: ' + JSON.stringify(q)); }
   if (!(await p.$('#fplmore .fplk[data-k=k1]'))) errs.push('no k1 row');
   await p.click('#fplmore .fplk[data-k=k1] [data-k=code]'); await p.waitForTimeout(1800);
   { const t = await p.$eval('#fplmore .fplk[data-k=k1] .fplcode', (e) => (e.hidden ? 'HIDDEN ' : '') + e.textContent).catch(() => 'none'); if (!/482 913/.test(t) || /HIDDEN/.test(t)) errs.push('code: ' + t); }
+  // the stars board's way on the first page: a chip per person, the code there too
+  await top(); await p.click('#fplpair [data-pk=k1]'); await p.waitForTimeout(1800);
+  { const t = await p.$eval('#fplpaircode', (e) => (e.hidden ? 'HIDDEN ' : '') + e.textContent).catch(() => 'none'); if (!/482 913/.test(t) || /HIDDEN/.test(t)) errs.push('pair code: ' + t); }
+  await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places-main.png'), fullPage: true });
+  await goPl();
   await p.click('.fplrow[data-id=work] .fplklegs[data-kw=k1] [data-a=k1_arrive]'); await p.waitForTimeout(1800);
   { const q = places.filter((x) => x.set && 'k1_arrive_on' in x.set).pop(); if (!q || q.set.id !== 'work' || q.set.k1_arrive_on !== true) errs.push('k1 switch: ' + JSON.stringify(q)); }
   if (!(await p.$('#fpltry [data-tw=k1]'))) errs.push('no k1 in «جرّب»');
+  await goPpl(); await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places-ppl.png'), fullPage: true }); await goPl();
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places-more.png'), fullPage: true });
   // Dec 29: «جرّب» sends the house's test of the same news, and a second try within 30 s waits
   await p.click('.fplrow[data-id=home] .fplme [data-test=arrive]'); await p.waitForTimeout(1800);
@@ -211,7 +240,7 @@ let herWhy = '', noWhere = false;
   if (places.filter((x) => x.op === 'farida_place_test').length !== 1) errs.push('a second try within 30 s was sent');
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places-her.png'), fullPage: true });
   // an older house (no map yet): the card is there all the same, in words, with the photos
-  noWhere = true; await p.click('.sheetback button').catch(() => {}); await p.waitForTimeout(700); await p.click('.ftile[data-t=places]'); await p.waitForTimeout(7000);
+  noWhere = true; await top(); await p.click('.sheetback button').catch(() => {}); await p.waitForTimeout(700); await p.click('.ftile[data-t=places]'); await p.waitForTimeout(7000);
   { const t = await p.$eval('#fplmap', (e) => (e.hidden ? 'HIDDEN ' : '') + e.textContent.replace(/\s+/g, ' ')).catch(() => 'none');
     if (!/الخريطة هتظهر هنا أول ما البيت ياخد التحديث بتاعها/.test(t) || /HIDDEN/.test(t) || !/غيّر الصورة/.test(t)) errs.push('no map yet: ' + t); }
   await p.$eval('#fplmap', (e) => e.scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);
