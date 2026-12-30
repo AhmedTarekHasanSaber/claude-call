@@ -10,7 +10,7 @@ NVMe; after a restart they are taken again), and gives:
                                         it trusts this list only when it came through its own Tailscale)
   GET /cc/kidui/<app>/<path>          → the file
 The APK keeps its own copy as the fallback: the house unreachable or a file missing = the screen it came with."""
-import hashlib, json, threading, time, urllib.error, urllib.request
+import hashlib, hmac, json, re, threading, time, urllib.error, urllib.request
 
 REPO = "AhmedTarekHasanSaber/claude-call"
 APPS = {"koky": "koky-phone/ui.json", "layan": "layan-phone/ui.json"}
@@ -80,14 +80,31 @@ def loop(diag=print, every=600):
         time.sleep(every)
 
 
-def get(parts):
-    """/cc/kidui/<app>/<path…> → (code, body, content type)"""
+def _phone_h(k):
+    """the stored hash of the phone whose id (sha256 of that hash) is k, "" = none: the house signs the list with it"""
+    import farida_places
+    if not re.fullmatch(r"[0-9a-f]{64}", str(k or "")): return ""
+    for v in list(farida_places._more.values()):
+        h = str(v.get("h") or "")
+        if h and hmac.compare_digest(hashlib.sha256(h.encode()).hexdigest(), k): return h
+    return ""
+
+def get(parts, qs=None):
+    """/cc/kidui/<app>/<path…> → (code, body, content type). manifest.json?n=<nonce>&k=<phone id> → {"m": the list as text, "s": HMAC(that
+    phone's hash, n|m)}: signed by the house (Dec 30, his rule: at home the app talks to the LAN door at once, never Tailscale), so whoever
+    else answers on a Wi-Fi can't hand her a list"""
+    qs = qs or {}
     if len(parts) < 2 or parts[0] not in APPS: return 404, {"error": "no"}, None
     app, path = parts[0], "/".join(parts[1:])
     with _lock: cur = _mem.get(app)
     if not cur: return 503, {"error": "not taken yet"}, None
     if path == "manifest.json":
-        return 200, {"files": dict(cur["sha"]), "min": cur["min"], "t": cur["t"]}, None
+        m = {"files": dict(cur["sha"]), "min": cur["min"], "t": cur["t"]}
+        if "n" not in qs: return 200, m, None
+        n, h = str(qs.get("n", "")), _phone_h(qs.get("k"))
+        if not re.fullmatch(r"[0-9a-f]{32}", n) or not h: return 403, {"error": "no"}, None
+        t = json.dumps(m, sort_keys=True, separators=(",", ":"))
+        return 200, {"m": t, "s": hmac.new(h.encode(), (n + "|" + t).encode(), hashlib.sha256).hexdigest()}, None
     b = cur["files"].get(path)
     if b is None: return 404, {"error": "no"}, None
     ext = path.rsplit(".", 1)[-1]

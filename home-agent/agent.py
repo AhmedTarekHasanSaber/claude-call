@@ -1438,7 +1438,7 @@ def lan_get(path, outside=False):
         items = ntfy.kept(parts[1], since)
         if outside: items = [dict(x, m=p) for x, p in ((x, ntfy.public(x["m"])) for x in items) if p is not None]   # (the door from the internet: what only the house may read stays here too)
         return 200, {"t": time.time(), "items": items}, None
-    if parts and parts[0] == "kidui": return (404, {"error": "no"}, None) if outside else kid_ui.get(parts[1:])   # (Dec 30: Malika's / Layan's screen from the house; never on the door from the internet)
+    if parts and parts[0] == "kidui": return (404, {"error": "no"}, None) if outside else kid_ui.get(parts[1:], qs)   # (Dec 30: Malika's / Layan's screen from the house; never on the door from the internet)
     if parts and parts[0] in ("app", "manifest.json"):
         rel = "/".join(parts)
         if rel not in _webapp_files() and rel != "app/": return 404, {"error": "no"}, None

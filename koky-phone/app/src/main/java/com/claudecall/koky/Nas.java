@@ -20,6 +20,7 @@ final class Nas {
     static final int PORT = 8973;
     private static final Object LOCK = new Object();
     private static long lastFind;
+    private static String lastFound = "";   // (what the last look found on this network: "" = no house here)
 
     static final class Res { int code; String text = ""; String via = ""; boolean sent; byte[] bytes; }
 
@@ -41,7 +42,8 @@ final class Nas {
         String lan = prefs(c).getString("nas", ""), raw = prefs(c).getString("ts", ""), pre = local24();
         if (pre == null || !lan.startsWith("http://" + pre)) lan = "";   // the home Wi-Fi door only on the same /24 it was found on
         String own = raw.isEmpty() ? "" : Ts.base(raw);   // the app's own Tailscale (build 6), then the Tailscale app's way (the raw address)
-        String[] tries = {lan, own, raw};
+        // his rule of Dec 30 (every Farida app): on the house Wi-Fi the LAN door alone, NEVER Tailscale there; Tailscale only away
+        String[] tries = !lan.isEmpty() ? new String[]{lan, "", ""} : new String[]{"", own, raw};
         Res r = null;
         for (int k = 0; k < tries.length; k++) {
             String b = tries[k];
@@ -53,17 +55,15 @@ final class Nas {
         }
         String f = find(c);
         if (!f.isEmpty() && !f.equals(lan)) { r = http(c, f + path, method, body, 2500); if (r.code > 0) { r.via = "lan"; return r; } }
+        if (!lan.isEmpty() && f.isEmpty() && (r == null || !r.sent))   // the house doesn't answer on this Wi-Fi at all: it isn't the house's (the same /24 elsewhere), so her Tailscale
+            for (String b : new String[]{own, raw}) {
+                if (b.isEmpty()) continue;
+                r = http(c, b + path, method, body, 10000);
+                if (r.code > 0) { r.via = "ts"; return r; }
+                if (r.sent) break;
+            }
         if (r == null) { r = new Res(); }
         r.via = "none";
-        return r;
-    }
-
-    /** a GET through the app's own Tailscale only (the house's WireGuard identity), never the Wi-Fi's /24: what must be trusted */
-    static Res callTs(Context c, String path) {
-        String raw = prefs(c).getString("ts", ""), own = raw.isEmpty() ? "" : Ts.base(raw);
-        if (own.isEmpty()) { Res r = new Res(); r.via = "none"; return r; }
-        Res r = http(c, own + path, "GET", null, 10000);
-        r.via = r.code > 0 ? "ts" : "none";
         return r;
     }
 
@@ -131,13 +131,19 @@ final class Nas {
         return r.code == 200 && r.text.contains("\"ok\"") && r.text.contains("\"agent\"");
     }
 
+    /** a new network (Ts.watchNet): the house looked for on it at once, so at home she is on the LAN door with no tap */
+    static void netChanged(Context c) {
+        synchronized (LOCK) { lastFind = 0; }
+        new Thread(() -> find(c)).start();
+    }
+
     /** asks /cc/ping on the phone's /24, 64 at a time, at most once in 30 s; the NAS's Tailscale address comes with its answer */
     static String find(Context c) {
         String pre = local24();
         if (pre == null) return "";
         synchronized (LOCK) {
             long now = System.currentTimeMillis();
-            if (now - lastFind < 180000) return prefs(c).getString("nas", "");
+            if (now - lastFind < 180000) return lastFound;
             lastFind = now;
             final String[] found = {""}, tsSaid = {""};
             java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(64);
@@ -159,6 +165,7 @@ final class Nas {
             try { ex.awaitTermination(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
             ex.shutdownNow();
             if (!found[0].isEmpty()) prefs(c).edit().putString("nas", found[0]).apply();
+            lastFound = found[0];
             tsTake(c, tsSaid[0]);
             return found[0];
         }

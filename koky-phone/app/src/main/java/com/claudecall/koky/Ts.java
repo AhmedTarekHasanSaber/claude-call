@@ -39,7 +39,7 @@ final class Ts {
             cm.registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
                 Network seen;
                 @Override public void onAvailable(Network n) {
-                    if (seen != null && !seen.equals(n)) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> restart(), 4000);
+                    if (seen != null && !seen.equals(n)) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { restart(); Nas.netChanged(app); }, 4000);
                     seen = n;
                 }
             });

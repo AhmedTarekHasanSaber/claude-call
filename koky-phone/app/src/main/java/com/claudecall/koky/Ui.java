@@ -15,9 +15,10 @@ import java.util.Iterator;
 /** Her screen from the house (Dec 30, his core rule: an update goes to the screen, an APK only for what really needs it).
  *  The house keeps the page and Farida's talking part (home-agent/kid_ui.py, /cc/kidui/koky/…); the app takes a new set,
  *  checks it, and serves it under https://farida.app/ from the next open; the APK's own assets stay the fallback.
- *  - TRUST: the list of files and their sha256 comes ONLY through the app's own Tailscale (the house's WireGuard identity),
- *    never from whoever answers on a Wi-Fi's /24; the files themselves may come over the home Wi-Fi, each checked
- *    against that list. Not linked to Tailscale yet = no new screen (the APK's own).
+ *  - TRUST: the list of files and their sha256 comes the way every call goes (his rule of Dec 30: the LAN door at once on
+ *    the house Wi-Fi, never Tailscale there; her own Tailscale away), SIGNED by the house for her phone: HMAC(the hash of
+ *    her key that the house keeps, nonce|list); her key itself is never sent for it. Whoever else answers on a Wi-Fi can't
+ *    sign it, so it is refused; each file is then checked against that list.
  *  - A whole set or none: each set lives in its own folder ui/<sig>; `uiCur` names the one in use, read ONCE when the
  *    page opens (`pin`), so a set taken while she looks never mixes with the one on her screen.
  *  - A set needs the APK it was made for (`min` of its list), and a new APK drops a set made under an older one.
@@ -70,9 +71,17 @@ final class Ui {
     static synchronized boolean sync(Context c) {
         try {
             if (!Nas.prefs(c).getBoolean("paired", false)) return false;
-            Nas.Res r = Nas.callTs(c, "/cc/kidui/" + APP + "/manifest.json");   // (the list only through Tailscale: see TRUST above)
+            String key = Nas.prefs(c).getString("key", "");
+            if (key.isEmpty()) return false;
+            String h = sha(key.getBytes(StandardCharsets.UTF_8)), n = nonce();
+            Nas.Res r = Nas.call(c, "GET", "/cc/kidui/" + APP + "/manifest.json?n=" + n + "&k=" + sha(h.getBytes(StandardCharsets.UTF_8)), null);   // (the LAN door at home, her Tailscale away: see TRUST)
             if (r.code != 200) return false;
-            JSONObject m = new JSONObject(r.text), files = m.optJSONObject("files");
+            JSONObject w = new JSONObject(r.text);
+            String mt = w.optString("m", ""), sg = w.optString("s", "");
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(h.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            if (mt.isEmpty() || !MessageDigest.isEqual(hex(mac.doFinal((n + "|" + mt).getBytes(StandardCharsets.UTF_8))).getBytes(StandardCharsets.UTF_8), sg.getBytes(StandardCharsets.UTF_8))) return false;   // not signed by the house for her phone
+            JSONObject m = new JSONObject(mt), files = m.optJSONObject("files");
             if (files == null || files.length() == 0) return false;
             if (m.optInt("min", 0) > Nas.build(c)) return false;   // made for a newer APK: it waits for that APK
             String sig = sha(files.toString().getBytes(StandardCharsets.UTF_8)).substring(0, 16);
@@ -103,6 +112,15 @@ final class Ui {
             Nas.prefs(c).edit().putString("uiCur", sig).putInt("uiBuild", Nas.build(c)).putInt("uiTry", 0).apply();   // (shown from the next open)
             return true;
         } catch (Throwable t) { return false; }
+    }
+
+    static String nonce() {
+        byte[] b = new byte[16]; new java.security.SecureRandom().nextBytes(b); return hex(b);
+    }
+    static String hex(byte[] b) {
+        StringBuilder s = new StringBuilder();
+        for (byte x : b) s.append(String.format("%02x", x & 0xff));
+        return s.toString();
     }
 
     static String sha(byte[] b) throws Exception {
