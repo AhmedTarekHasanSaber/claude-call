@@ -8,9 +8,9 @@ def fix(la, lo, **k): return {"la": la, "lo": lo, "acc": 20, "age": 0, **k}
 class Where(unittest.TestCase):
     def setUp(self):
         d = tempfile.mkdtemp(); j = lambda n: os.path.join(d, n)
-        for o, k, v in ((farida_car, "PLACES", j("p.json")), (P, "SEEN", j("seen.json")), (P, "KEEP", j("at.json")), (farida_map, "have", lambda z=14: True), (P.farida_route, "way", lambda *a: None), (farida_map, "_draw", lambda *a: {"w": a[2], "h": a[3], "areas": [], "roads": [], "names": []}), (agent, "diag", mock.Mock())):
+        for o, k, v in ((farida_car, "PLACES", j("p.json")), (P, "SEEN", j("seen.json")), (P, "SEEN_DISK", j("seen-disk.json")), (P, "KEEP", j("at.json")), (farida_map, "have", lambda z=14: True), (P.farida_route, "way", lambda *a: None), (farida_map, "_draw", lambda *a: {"w": a[2], "h": a[3], "areas": [], "roads": [], "names": []}), (agent, "diag", mock.Mock())):
             m = mock.patch.object(o, k, v); m.start(); self.addCleanup(m.stop)
-        P._seen.clear(); self.addCleanup(P._seen.clear); [P._st[w].update(at="", cand="", t=0.0, near={}) for w in P.WHO]
+        P._seen.clear(); self.addCleanup(P._seen.clear); P._seen_disk.update(at=0.0, dirty=False); [P._st[w].update(at="", cand="", t=0.0, near={}) for w in P.WHO]
         P.save({"id": "home", "la": 12.1, "lo": 23.1}); P.save({"id": "work", "la": 12.2, "lo": 23.2})
     def who(self, w, **k): return next(x for x in P.where(**k)["people"] if x["who"] == w)
     def test_both_on_one_picture_beside_the_home(self):
@@ -37,15 +37,24 @@ class Where(unittest.TestCase):
     def test_far_away_and_never(self):
         self.assertEqual((self.who("him")["why"], self.who("him")["at"]), ("never", None))
         P.seen(fix(14.5, 23.2)); h = self.who("him"); self.assertEqual((h["at"], h["why"]), (None, "far")); self.assertTrue(h["eta"]); self.assertTrue(P.where()["home"])
-    def test_one_point_in_ram_for_two_days(self):
+    def test_one_point_kept_a_month(self):
         P.seen(fix(12.2, 23.2)); P.seen(fix(12.15, 23.2)); d = json.load(open(P.SEEN)); self.assertEqual(d["him"]["la"], 12.15); self.assertEqual(stat.S_IMODE(os.stat(P.SEEN).st_mode), 0o600)
-        P._seen.clear(); P._seen_file(True); self.assertTrue(self.who("him")["at"]); self.assertEqual(self.who("him", now=time.time() + 49 * 3600)["why"], "never"); self.assertEqual(json.load(open(P.SEEN)), {})
+        P._seen.clear(); P._seen_file(True); self.assertTrue(self.who("him")["at"]); self.assertEqual(self.who("him", now=time.time() + 31 * 86400)["why"], "never"); self.assertEqual(json.load(open(P.SEEN)), {})
         P.seen({"la": "x", "lo": 1}); P.seen(fix(12.2, 23.2, acc=5000)); self.assertEqual(P._seen, {})
     def test_never_out_of_the_house_and_one_answer_kept(self):
         a = {"id": "1", "kind": "devices", "farida_where": {}}; self.assertIsNone(ntfy.public(a)); ntfy.keep("st", a); ntfy.drop_key("st", "farida_where", 80); self.assertTrue([1 for x in ntfy.kept("st", 0) if "farida_where" in x["m"]])
         ntfy.drop_key("st", "farida_where"); self.assertFalse([1 for x in ntfy.kept("st", 0) if "farida_where" in x["m"]])
         self.assertNotIn("12.", str(agent.diag.call_args_list))
-    def test_gone_after_two_days_by_itself(self): P.seen(fix(12.2, 23.2)); P.seen_old(time.time() + 47 * 3600); self.assertIn("him", P._seen); P.seen_old(time.time() + 49 * 3600); self.assertEqual((P._seen, json.load(open(P.SEEN))), ({}, {}))
+    def test_gone_after_a_month_by_itself(self): P.seen(fix(12.2, 23.2)); P.seen_old(time.time() + 29 * 86400); self.assertIn("him", P._seen); P.seen_old(time.time() + 31 * 86400); self.assertEqual((P._seen, json.load(open(P.SEEN)), json.load(open(P.SEEN_DISK))), ({}, {}, {}))
+    def test_stale_stays_at_its_last_place_after_a_restart(self):   # Dec 30 «لو بطّل يبعت … يبان في آخر مكان … من كام ساعة»
+        P.seen(fix(12.2, 23.2), now=time.time() - 6 * 3600); self.assertEqual(stat.S_IMODE(os.stat(P.SEEN_DISK).st_mode), 0o600)
+        os.remove(P.SEEN); P._seen.clear(); P._seen_file(True)   # (the container restarted: RAM is empty, the disk copy is there)
+        h = self.who("him"); self.assertTrue(h["at"]); self.assertEqual((h["why"], h["place"]), ("", "الشغل")); self.assertAlmostEqual(h["t"], time.time() - 6 * 3600, delta=3)
+    def test_the_disk_copy_is_written_rarely(self):   # the NVMe rule: at most every 30 minutes, at once only when one is taken away
+        P.seen(fix(12.2, 23.2)); t0 = os.stat(P.SEEN_DISK).st_mtime_ns; time.sleep(.02); P.seen(fix(12.15, 23.2))
+        self.assertEqual(os.stat(P.SEEN_DISK).st_mtime_ns, t0); self.assertEqual(json.load(open(P.SEEN_DISK))["him"]["la"], 12.2); self.assertEqual(json.load(open(P.SEEN))["him"]["la"], 12.15)
+        P.seen_flush(); self.assertEqual(json.load(open(P.SEEN_DISK))["him"]["la"], 12.15)
+        P.seen(fix(12.05, 23.0, map=True), who="her"); P.seen_drop("her"); self.assertNotIn("her", json.load(open(P.SEEN_DISK)))
     def test_no_home_or_no_wide_map(self):
         big = []; d = lambda *a: big.append(a[4]) or {"w": 1}
         with mock.patch.object(farida_map, "_draw", d):

@@ -10351,7 +10351,7 @@ def farida_places_loop():
         except Exception as e: diag("farida places: her voice: " + type(e).__name__)
         try: farida_places.ways_ready()   # (the way of each of his places to the home, made once, kept in RAM)
         except Exception as e: diag("farida places: the ways: " + type(e).__name__)
-        _places_kick.wait(900); _places_kick.clear(); farida_places.seen_old()
+        _places_kick.wait(900); _places_kick.clear(); farida_places.seen_old(); farida_places.seen_flush()   # (Dec 30: the last places on the disk, at most each 30 min)
 _places_kick = threading.Event()
 
 def farida_fix(req, lan=False, who="him"):

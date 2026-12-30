@@ -301,26 +301,44 @@ def _kept(read=False):
 # ---- where each of them was last (Dec 29, he asked for a page in «أماكني»: «الخريطة والشخصيتين بابا و[ماما] موجودين فين على الخريطة بالنسبة للبيت، وتجيب الكرنت لوكيشن بتاعهم واخر مرة جاب اللوكيشن من كام ساعة»).
 # ONE point each, the last; in RAM only (/dev/shm, 600), gone after two days or when her switch goes off; never a log, never a list, never ntfy. Hers only after she said yes to THIS on her own phone
 # («map» in her fix: her first yes was for the announcements alone).
-SEEN, SEEN_KEEP, _seen = "/dev/shm/farida-phone-seen.json", 48 * 3600, {}
-def _seen_file(read=False):
+SEEN, SEEN_KEEP, _seen = "/dev/shm/farida-phone-seen.json", 30 * 86400, {}
+# Dec 30 (he asked: a phone that stops sending stays at its LAST place, «آخر مكان من N ساعة», on every screen, until a new one comes): the
+# last point outlives the agent's restart too. RAM first; the disk copy (mode 600, beside his places) is written at most every 30 minutes, at
+# once when one is taken away (her switch off, a person deleted), and when the agent stops. Kept a month, then gone.
+SEEN_DISK, SEEN_DISK_EVERY, _seen_disk = os.path.join(os.path.dirname(farida_car.PLACES), "farida_seen.json"), 1800, {"at": 0.0, "dirty": False}
+def _seen_load(f):
+    with open(f) as fh: d = json.load(fh)
+    return {w: {"la": float(x["la"]), "lo": float(x["lo"]), "t": float(x["t"]), "lan": bool(x["lan"]), "src": str(x["src"])[:8]} for w, x in d.items() if w in WHO or re.fullmatch(r"k[1-4]", w)}
+def _seen_put(f, d):
+    fd = os.open(f + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh: json.dump(d, fh)
+    os.replace(f + ".tmp", f)
+def _seen_file(read=False, disk=False):
     try:
         if read:
-            with open(SEEN) as fh: d = json.load(fh)
-            _seen.update({w: {"la": float(x["la"]), "lo": float(x["lo"]), "t": float(x["t"]), "lan": bool(x["lan"]), "src": str(x["src"])[:8]} for w, x in d.items() if w in WHO})
-        else:
-            fd = os.open(SEEN + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w") as fh: json.dump(_seen, fh)
-            os.replace(SEEN + ".tmp", SEEN)
+            for f in (SEEN, SEEN_DISK):
+                try: d = _seen_load(f)
+                except (OSError, ValueError, KeyError, TypeError, AttributeError): continue
+                for w, x in d.items():
+                    if w not in _seen or x["t"] > _seen[w]["t"]: _seen[w] = x
+            return
+        _seen_put(SEEN, _seen); _seen_disk["dirty"] = True
+        if disk or time.time() - _seen_disk["at"] >= SEEN_DISK_EVERY: seen_flush()
     except (OSError, ValueError, KeyError, TypeError, AttributeError): pass
+def seen_flush():
+    """the disk copy, if anything changed since the last one (the agent's stop, and every 30 minutes at most)"""
+    if not _seen_disk["dirty"]: return
+    try: _seen_put(SEEN_DISK, dict(_seen)); _seen_disk.update(at=time.time(), dirty=False)
+    except (OSError, ValueError, TypeError): pass
 def seen_drop(who):
     with _phl:
-        if _seen.pop(who, None): _seen_file()
+        if _seen.pop(who, None): _seen_file(disk=True)   # (taken away: off the disk at once too)
 def seen_old(now=None):
     """two days old = gone, also when nobody opens the page (every hour, and when the file is read)"""
     with _phl:
         old = [w for w, x in _seen.items() if (now or time.time()) - x["t"] > SEEN_KEEP]
         for w in old: _seen.pop(w)
-        if old: _seen_file()
+        if old: _seen_file(disk=True)
 def seen(o, lan=False, who="him", src="phone", now=None):
     """a fix → the last place of him / her"""
     if who != "him" and not o.get("map"): return seen_drop(who)   # (not yes, or no longer: whatever the fix is worth)
@@ -442,3 +460,4 @@ def settle(now=None, who="him"):
         return ("leave", cur) if c == "out" else ("arrive", c)
 
 _more_read(); _kept(True); _seen_file(True); seen_old()
+import atexit as _ae_seen; _ae_seen.register(seen_flush)
