@@ -2129,6 +2129,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     His phone's «اسمها» row (faridaCards, learn) says, while her own spotter is not armed, why: her name clearer than
     any other sound (pos_mid > neg_top: «ممكن تصحى عليه لو الحد نزل (محتاج موافقتك)») or still mixed up. Lowering the
     line is HIS call (a false wake = her talking at night). Test farida_ins_ui.
+    HIS NAMES FOR THE FIRST TWO (Dec 30, «زرار يبقى فيه الشخصيات كلها … اقدر اغير اسمهم صورتهم»): `farida_places` op `names: {him | her}` ("" = back to «بابا» / «ماما»), kept at
+    home alone (mode 600), answered as `farida_names`, on his map (`name`) and at the head of what the house says («… وصل البيت»). THE RELEASE: home.json `rel` = the highest number of all the apps the house
+    holds; the tablet and the car show «✓ آخر نسخة» only when they are at it (rule 11).
     BUILD 163, SHE REALLY DANCES (Dec 30, he said «فريدة لما بتسمع أغنية مش بترقص عليها»). Measured on real recordings at a room's
     level: the detector below never danced (it wanted −38 dB AFTER the noise filter, which removes music) and never found the beat
     of an Arabic or a children's song. Now (`beat.js`): the raw microphone in four bands per 20 ms (`ears.js` `bander`, event
@@ -3812,8 +3815,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - The debugging keeper (he asked Dec 26 «يفتح ال usb & wireless debug automatic»): `farida-car/keeper`
   (com.claudecall.faridacar, `dist/farida-car-keeper.apk`) turns USB and Wireless debugging back on at boot, when
   opened and whenever they go off; it needs `adb shell pm grant com.claudecall.faridacar android.permission.WRITE_SECURE_SETTINGS`
-  once. Wireless debugging still lets in only a computer paired by its code (the Dynabook). Its job moves into her car
-  profile later.
+  once. Wireless debugging still lets in only a computer paired by its code (the Dynabook). Its job is
+  inside her car app since build 121 (`CarDebug.java`), the same package, so her app took its place on the box; the file
+  `dist/farida-car-keeper.apk` is gone since Dec 30 (he said «ادمج برنامج العربية التاني جوه فريدة»): ONE app on the box.
 - The car's screen (demo `farida-car/demo/index.html?s=idle|listen|speak|door|confirm|offline`, her own face.js): the
   eyes in the middle, one line of what she said in big letters under them, one big mic button, a small card for what
   happened (green done, amber the door, red needs his «أكيد»), the house and the internet as two dots with words.

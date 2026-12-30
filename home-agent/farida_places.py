@@ -40,7 +40,31 @@ def say(k, go=False, v=None, who="him"):
     v = v if v is not None else raw().get(k) or {}; own = str(v.get(LEGS[who][go is True][1]) or "")
     return own if own and go != NEAR else auto(k, go, name(k, v), who)
 
+# (Dec 30, his page of the persons: «اقدر اغير اسمهم») his own names for the first two, {him, her}, mode 600 beside the places; none = «بابا» / «ماما» as always
+_names = {"d": None}
+def _names_file(): return os.path.join(os.path.dirname(farida_car.PLACES), "farida_names.json")
+def names():
+    if _names["d"] is None or _names.get("f") != _names_file():
+        try:
+            with open(_names_file(), encoding="utf8") as fh: d = json.load(fh)
+        except (OSError, ValueError): d = {}
+        _names.update(d={k: str(v)[:20] for k, v in d.items() if k in ("him", "her") and v} if isinstance(d, dict) else {}, f=_names_file())
+    return {k: _names["d"].get(k, "") for k in ("him", "her")}
+def names_set(o):
+    """{him: "…"} / {her: "…"}, "" = back to «بابا» / «ماما» → what to tell him"""
+    with farida_car._lock:
+        d = names()
+        for k in ("him", "her"):
+            if k in o: d[k] = " ".join(re.sub(r"[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>«»\"]", " ", str(o[k] or "")).split())[:20]
+        fd = os.open(_names_file() + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf8") as fh: json.dump({k: v for k, v in d.items() if v}, fh, ensure_ascii=False)
+        os.replace(_names_file() + ".tmp", _names_file()); _names["d"] = None
+    return "✓ اتحفظ"
+
 def auto(k, go, n, who="him"):
+    t = _auto(k, go, n, who); w = names().get(who)
+    return w + t[4:] if w else t   # («بابا …» / «ماما …»: the same line with his name for them)
+def _auto(k, go, n, who):
     if who in _more:   # Dec 29: one of the house he added, by the name he typed
         w, f = _more[who]["name"], _more[who].get("g") == 1
         if go == NEAR: return f"{w} {'داخلة' if f else 'داخل'} على {n}"
@@ -357,7 +381,7 @@ def where(w=1000, h=900, now=None):
     now = now or time.time(); H = point("home"); people, pts = [], []; seen_old(now); till = time.time() + 10   # (what all the ways together may take)
     for who in WHO:
         with _phl: x = dict(_seen[who]) if who in _seen else None
-        o = {"who": who, "at": None, "home": False, "t": 0, "src": "", "place": "", "eta": "", "why": "off" if not on(who) else "" if x else "ask" if who != "him" and _st[who]["t"] else "never", **({"name": _more[who]["name"], "g": _more[who].get("g", 0)} if who in _more else {})}; people.append(o)
+        o = {"who": who, "at": None, "home": False, "t": 0, "src": "", "place": "", "eta": "", "why": "off" if not on(who) else "" if x else "ask" if who != "him" and _st[who]["t"] else "never", **({"name": _more[who]["name"], "g": _more[who].get("g", 0)} if who in _more else {"name": names()[who]} if names().get(who) else {})}; people.append(o)
         if x and not o["why"]:
             p = (x["la"], x["lo"]); d = {k: _dist(p, q) for k in known() for q in [point(k)] if q}; k = min(d, key=d.get) if d else ""; k = k if k and d[k] < R.get(k, 250) + 150 else ""
             home = bool(H) and (x["lan"] or k == "home"); p = H if home else p; km = farida_map.away(p, H) if H else 0

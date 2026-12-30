@@ -10640,10 +10640,11 @@ def farida_places_op(req):
     if isinstance(req.get("set"), dict): res = farida_places.save(req["set"])
     elif req.get("del"): res = farida_places.drop(str(req["del"]))
     elif isinstance(req.get("her"), dict) and "on" in req["her"]: res = farida_places.her_set(req["her"]["on"]); diag("farida places: the second phone " + ("on" if req["her"]["on"] else "off")); _places_kick.set()
+    elif isinstance(req.get("names"), dict): res = farida_places.names_set(req["names"]); diag("farida places: a name changed"); _places_kick.set()
     elif isinstance(req.get("pic"), dict): res = farida_places.pic_put(req["pic"]); diag(f"farida places: pictures: {len(farida_places.pics())} here")
     elif isinstance(req.get("more"), dict): res, code = farida_places.more_op(req["more"]); diag(f"farida places: {len(farida_places.more())} more of the house"); _places_kick.set()
-    if res and not {"her", "more", "pic"} & set(req): _places_kick.set(); diag(f"farida places: {'one saved' if 'set' in req else 'one taken away'}, {len(farida_places.known())} kept")
-    return {"farida_places": farida_places.listed(), "farida_her": farida_places.her(), "farida_more": farida_places.more(), "farida_pl_pics": farida_places.pics(), **({"farida_more_code": code} if code else {}), **({"result": res} if res else {})}
+    if res and not {"her", "more", "pic", "names"} & set(req): _places_kick.set(); diag(f"farida places: {'one saved' if 'set' in req else 'one taken away'}, {len(farida_places.known())} kept")
+    return {"farida_places": farida_places.listed(), "farida_her": farida_places.her(), "farida_names": farida_places.names(), "farida_more": farida_places.more(), "farida_pl_pics": farida_places.pics(), **({"farida_more_code": code} if code else {}), **({"result": res} if res else {})}
 
 def _arr_pic(what, a=None):
     """the arrival card's pictures (Dec 29: what he puts in «أماكني» shows on the screens): who = whose it is (his own from there, else the one kept before), place = the place's logo, home = the home's; b"" = none"""
@@ -11067,6 +11068,10 @@ DIST_DIR = "/data/dist"
 DIST_APPS = {"version.json": "claude-call.apk", "board-version.json": "board.apk", "layan-version.json": "layan.apk",
              "koky-version.json": "koky.apk", "farida-car-version.json": "farida-car.apk"}   # (the tablet has /farida/app.apk, the TV its own push)
 
+def dist_release(app=0):
+    """the release (rule 11, Dec 30): the highest number of all the apps the house holds, the tablet's (`app`) too"""
+    return max([int(app or 0)] + [int(_dist_held(vj).get("versionCode") or 0) for vj in DIST_APPS])
+
 def _dist_held(vj):
     try: return json.load(open(os.path.join(DIST_DIR, vj)))
     except (OSError, ValueError): return {}
@@ -11185,7 +11190,7 @@ def _farida_home(ip, v=0, ts="", fc="", tk="", upd=False):
     try: app = int(json.load(open(FARIDA_APK_INFO)).get("versionCode") or 0) if os.path.exists(FARIDA_APK) else 0
     except (OSError, ValueError): app = 0
     with _wx_lock: wx, at = _wx["data"], _wx["at"]
-    return {"t": time.time(), "weather": wx, "wx_at": at, "app": app, "net": _farida_net(ip),
+    return {"t": time.time(), "weather": wx, "wx_at": at, "app": app, "rel": dist_release(app), "net": _farida_net(ip),
             "cams": [{"n": c["name"], "l": c["label"]} for c in _portal_cams()]}
 
 def _farida_role(key, ip):
@@ -11212,7 +11217,7 @@ def _farida_home_car(ip, who, qs):
         with open(FARIDA_APK_INFO) as fh: app = int(json.load(fh).get("versionCode") or 0) if os.path.exists(FARIDA_APK) else 0
     except (OSError, ValueError): app = 0
     with _wx_lock: wx, at = _wx["data"], _wx["at"]
-    return {"t": time.time(), "weather": wx, "wx_at": at, "app": app, "net": None, "cams": [], **({"role": "car"} if who == "car" else {})}
+    return {"t": time.time(), "weather": wx, "wx_at": at, "app": app, "rel": dist_release(app), "net": None, "cams": [], **({"role": "car"} if who == "car" else {})}
 
 def _farida_paired(key, ip, first=True):
     """Trust on first use: the first tablet that asks with its own random key is the one (its hash kept here); any other
