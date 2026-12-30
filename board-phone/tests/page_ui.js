@@ -85,9 +85,8 @@ const path = require('path');
   if (await vis('#mapcard') || JSON.stringify(await p.evaluate(() => __S.maps)) !== '[false,true]') errs.push('map: her yes taken, gone');
   if (await p.$('#mapline') || await p.$('#mapflip')) errs.push('map: no line or switch under the board (Dec 29, he said «شيلي الكلمة … تحت»)');
   // the build number (Dec 29): a tap looks for a newer one; latest said, a new one said
-  // one number for all the apps (rule 11, Dec 30): «الإصدار N» and latest or not
-  if (!/الإصدار ١ · ✓ آخر نسخة/.test(await p.textContent('#ver'))) errs.push('ver: «الإصدار N · ✓ آخر نسخة»: ' + await p.textContent('#ver'));
-  await p.evaluate(() => onLatest(200)); if (!/فيه أحدث: ٢٠٠/.test(await p.textContent('#ver'))) errs.push('ver: «فيه أحدث: M»');
+  // his word (Dec 30): only «الإصدار N», nothing beside it
+  if ((await p.textContent('#ver')).trim() !== 'الإصدار ١') errs.push('ver: only «الإصدار N»: ' + await p.textContent('#ver'));
   await p.click('#ver'); await p.waitForTimeout(150);
   if (await p.evaluate(() => __S.ups) !== 1 || !/آخر نسخة/.test(await p.textContent('#toast'))) errs.push('ver: a tap looks, «the latest» said');
   await p.evaluate(() => { __S.upRes = 'new 14'; }); await p.click('#ver'); await p.waitForTimeout(150);

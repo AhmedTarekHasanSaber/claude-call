@@ -47,7 +47,6 @@
   .pair input{text-align:center;letter-spacing:10px;font-size:28px;direction:ltr}
   .pair .btn{width:100%;margin-top:12px;background:var(--star)}
   .ver{color:#5c5d62;font-size:12px;text-align:center;margin-top:24px}
-  .ver .amb{color:#e0a040;font-weight:600}
   .in{animation:in .42s cubic-bezier(.22,1,.36,1)}@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 </style>
 </head>
@@ -283,21 +282,17 @@
   }
   tsDraw(); setInterval(() => { if (!document.hidden && (!$("board").hidden || !$("only").hidden)) tsDraw(); }, 5000);
   placeDraw();
-  window.onResume = () => { askLatest(); if (!$("board").hidden) run({}, true); else if (!$("only").hidden) placeDraw(); };
+  window.onResume = () => { if (!$("board").hidden) run({}, true); else if (!$("only").hidden) placeDraw(); };
   window.onBack = () => false;
-  // one number for all the apps (his rule 11, Dec 30): «الإصدار N» and whether it is the newest
+  // one number for all the apps (his rule 11); Dec 30 his word: ONLY «الإصدار N», nothing beside it (a tap still looks and installs)
   const myV = (() => { try { return +(N && N.version ? N.version() : 0) || 0; } catch (e) { return 0; } })();
-  const verDraw = (m) => { $("ver").innerHTML = "الإصدار " + AR(myV) + (m > myV ? " · <b class=amb>فيه أحدث: " + AR(m) + "</b>" : m ? " · ✓ آخر نسخة" : ""); };
-  window.onLatest = (m) => verDraw(+m || 0);
-  verDraw(0);
-  const askLatest = () => { try { if (N && N.latest) N.latest(); } catch (e) { /* fine */ } };
-  askLatest();
+  $("ver").textContent = "الإصدار " + AR(myV);
   // a tap on the build number (he asked Dec 29): is it the latest? a newer one is fetched and installed
   let upBusy = false;
   $("ver").onclick = () => { if (upBusy || !N || !N.upNow) return; upBusy = true; toast("بشوف فيه نسخة أحدث…"); N.upNow(); };
   window.onUp = (r) => {
     upBusy = false; r = String(r || "");
-    if (r === "same") { toast("دي آخر نسخة ✓"); verDraw(myV); }
+    if (r === "same") toast("دي آخر نسخة ✓");
     else if (r.startsWith("new ")) toast("بنزّل نسخة " + AR(+r.slice(4) || 0) + "، هتتركّب دلوقتي");
     else if (r === "busy") toast("التحديث شغال دلوقتي، استني شوية");
     else toast("مقدرتش أشوف التحديثات، جرّبي تاني");
