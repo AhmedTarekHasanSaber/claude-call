@@ -3352,17 +3352,10 @@
       if (!apkInfo && Lan.base() && !/^http:\/\/100\./.test(Lan.base())) { try { const r = await fetch(Lan.base() + "/dist/version.json?t=" + Date.now(), { cache: "no-store", signal: AbortSignal.timeout(4000) }); if (r.ok) apkInfo = await r.json(); } catch (e) {} }
       if (!apkInfo) apkInfo = await (await fetch("https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/version.json?t=" + Date.now(), { cache: "no-store" })).json();
       // rule 11: ✓ only on the RELEASE number (the highest of every app's dist file, Dec 30 «يبقى رقم الاصدار زي الباقيين كلهم»), else «فيه أحدث: N»
-      if (!checkApk.rel) checkApk.rel = (async () => { let best = apkInfo && apkInfo.versionCode || 0;
-        const home = Lan.base() && !/^http:\/\/100\./.test(Lan.base()) ? Lan.base() + "/dist/" : "", gh = "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/";
-        await Promise.all(["farida-version.json", "farida-car-version.json", "tv-version.json", "board-version.json", "koky-version.json", "layan-version.json"].map(async (f) => {
-          for (const b of home ? [home, gh] : [gh]) { try { const r = await fetch(b + f + "?t=" + Date.now(), { cache: "no-store", signal: AbortSignal.timeout(5000) }); if (r.ok) { const j = await r.json(); best = Math.max(best, +j.versionCode || 0); return; } } catch (e) {} } }));
-        return best; })();
-      const rel = await checkApk.rel, lt = $("#updlatest");
-      if (lt && rel) { const nw = rel > (s.versionCode || 0); lt.className = nw ? "updnew" : "updok"; lt.textContent = nw ? tr("فيه أحدث: ") + rel : tr("✓ آخر نسخة"); }
       const el = $("#updbanner");
       if (!el || !apkInfo || !(apkInfo.versionCode > (s.versionCode || 0))) return;
       el.innerHTML = `<div class="card upd"><button class="row" id="getapk"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.down || I.phone}</div>
-        <div class="ri"><b>فيه إصدار جديد (${apkInfo.versionCode})</b><small class="wrap">${esc(apkInfo.notes || "")} · ${esc(tr(s.installer === "self"
+        <div class="ri"><b>فيه إصدار جديد (${apkInfo.versionCode})</b><small class="wrap">${esc(tr(apkInfo.notes || ""))} · ${esc(tr(s.installer === "self"
           ? "بيتثبّت لوحده من جوه التطبيق" : "التطبيق بيثبّته من جواه: دوس «تحديث» مرة واحدة لما Android يسألك، والجاي هيتثبّت لوحده"))}</small></div></button></div>`;
       // Dec 28 (he said «كل الapplication يبقى الinstallation بتاعها من جواها على طول»): never a link to a file; the app's own updater
       $("#getapk").onclick = () => { try { native.checkUpdate(); } catch (e) {} };
@@ -5286,7 +5279,7 @@
       <div class="sec">عن التطبيق</div>
       <div class="card">
         <button class="row" id="upd"><div class="ic pro" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.update}</div>
-          <div class="ri"><b>الإصدار ${s.versionCode} · الواجهة ${s.uiVersion >= 0 ? s.uiVersion : "المدمجة"} <em id="updlatest"></em></b><small>الواجهة بتتحدث لوحدها. دوس عشان تشيك على تحديث التطبيق</small></div></button>
+          <div class="ri"><b>الإصدار ${s.versionCode}</b><small>الواجهة بتتحدث لوحدها. دوس عشان تشيك على تحديث التطبيق</small></div></button>
       </div>`;
   }
 

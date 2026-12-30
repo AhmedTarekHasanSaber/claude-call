@@ -972,6 +972,7 @@ I18N.add({
 "المكالمات كلها في «السجل»": "all calls are in “Log”",
 "المكالمة تفتح على الشاشة كلها": "Call opens full screen",
 "المكالمة خلصت وإنت ودّعته خلاص": "The call is over and you already said goodbye",
+"المكالمة مابقتش بتجيلك معاها رسالة بنفس الكلام · الرقم الموحّد لكل التطبيقات": "A call no longer comes with a message of the same words · one version number for all the apps",
 "المكان ده لسه مالوش مكان محفوظ: حط لينكه تحت، أو «أنا هنا دلوقتي» وإنت فيه، وبعدها تجرّبه": "This place has no saved location yet: add its link below, or «I'm here now» while you're there, then try it",
 "المكتب": "Desk",
 "المكتب بيتحرك…": "The desk is moving…",
