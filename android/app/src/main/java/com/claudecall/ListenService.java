@@ -524,8 +524,7 @@ public class ListenService extends Service {
             Notification m = new Notification.Builder(c, CH_WAIT)
                     .setSmallIcon(android.R.drawable.sym_call_missed)
                     .setContentTitle(Prefs.t("مكالمة فايتة من ", "Missed call from ") + q.title)
-                    .setContentText(Prefs.t("كنت مشغول. دوس لما تفضى وهو يكمّلك: ", "You were busy. Tap when you're free and it will carry on: ") + (q.text == null ? "" : q.text))
-                    .setStyle(new Notification.BigTextStyle().bigText(Prefs.t("كنت مشغول. دوس لما تفضى وهو يكمّلك.\n", "You were busy. Tap when you're free and it will carry on.\n") + (q.text == null ? "" : q.text)))
+                    .setContentText(Prefs.t("كنت مشغول. دوس لما تفضى وهو يكمّلك", "You were busy. Tap when you're free and it will carry on"))   // Dec 30: a call is a call only, never its words in a notice
                     .setCategory(Notification.CATEGORY_MISSED_CALL)
                     .setContentIntent(pi).setAutoCancel(true).build();
             c.getSystemService(NotificationManager.class).notify(("busy" + q.id).hashCode(), m);
