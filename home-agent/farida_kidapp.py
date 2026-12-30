@@ -110,8 +110,9 @@ def diag_in(obj, now=None):
     """her failures, in RAM (a few lines: the kind and its first words, never what was said to her)"""
     now = now or time.time(); n = 0
     if isinstance(obj, dict):
-        S["v"] = int(obj.get("v") or 0) if str(obj.get("v") or "").isdigit() else S["v"]
-        st = "build %d, page %s, update: %s" % (S["v"], str(obj.get("ui") or "-")[:12], re.sub(r"[\x00-\x1f]", " ", str(obj.get("upd") or "-"))[:80])
+        d = obj.get("dev") if isinstance(obj.get("dev"), dict) else obj   # (Diag.java sends them under "dev")
+        S["v"] = int(d.get("v") or 0) if str(d.get("v") or "").isdigit() else S["v"]
+        st = "build %d, page %s, update: %s" % (S["v"], str(d.get("ui") or "-")[:12], re.sub(r"[\x00-\x1f]", " ", str(d.get("upd") or "-"))[:80])
         if st != S.get("st"): S["st"] = st; S["told"] = st   # (the house writes it to its diag once per change: agent.py)
         for e in (obj.get("errors") or obj.get("page_errors") or [])[:10] if isinstance(obj.get("errors") or obj.get("page_errors"), list) else []:
             t = re.sub(r"[\x00-\x1f]", " ", str(e if not isinstance(e, dict) else e.get("m") or e.get("msg") or e))[:160]

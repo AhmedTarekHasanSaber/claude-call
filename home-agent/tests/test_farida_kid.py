@@ -63,7 +63,7 @@ class KidRole(KidApp):
         import farida_kidapp as K
         K.S.pop("st", None); K.S.pop("told", None)
         K.diag_in({"v": 167, "ui": 10, "upd": "waits: the screen is off"}); self.assertEqual(K.S.pop("told"), "build 167, page 10, update: waits: the screen is off")
-        K.diag_in({"v": 167, "ui": 10, "upd": "waits: the screen is off"}); self.assertNotIn("told", K.S)   # (once per change)
+        K.diag_in({"dev": {"v": 167, "ui": 10, "upd": "waits: the screen is off"}}); self.assertNotIn("told", K.S)   # (once per change)
 
     def test_a_noisy_place_is_not_heard_for_ever(self):
         import farida_kidapp as K
