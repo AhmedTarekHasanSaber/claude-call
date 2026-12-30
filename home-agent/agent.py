@@ -1021,6 +1021,11 @@ def serve_clips(outside=False):
             if self.path.split("?")[0] == "/clips.json" and not outside:   # Claude TV's clips screen (v8): the same list as the phone's
                 try: return self._send(200, {"clips": [{k: c.get(k) for k in ("name", "t", "dur", "cams", "night", "mix")} for c in _clips_list()]})
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
+            if self.path.split("?")[0] == "/live/speaker" and not outside:   # Dec 30: which camera's sound Claude TV plays (the TV only)
+                try: tvip = open("/data/tv_ip").read().strip()
+                except OSError: tvip = ""
+                if not tvip or self.client_address[0] != tvip: return self._send(403, {"error": "the TV only"})
+                return self._send(200, speaker_now(), cache="no-store")
             if self.path.split("?")[0] == "/live.json" and not outside:   # Claude TV's live view opened from its own menu (TV 29)
                 try: tvip = open("/data/tv_ip").read().strip()
                 except OSError: tvip = ""
@@ -1172,6 +1177,10 @@ def serve_clips(outside=False):
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
                 return self._send(200, {"moves": _farida_moves()})
+            if p == "/farida/speaker":   # Dec 30: which camera's sound her cameras play (the paired tablet)
+                no = _farida_gate("/farida/cams.json", ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                return self._send(200, speaker_now(), cache="no-store")
             if p in ("/farida/cams.json", "/farida/conf.json", "/farida/hb", "/farida/out", "/farida/people", "/farida/mind.json", "/farida/events"):   # the paired tablet on the Wi-Fi only
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))   # (camera links can carry a password; conf = his Gemini key)
                 if no: return self._send(*no)
@@ -3774,6 +3783,69 @@ def cam_level_once():
         with open(LEVEL_DONE, "w") as f: f.write(",".join(ok) + "\n" + key + "\n")
     except OSError: pass
     _lvl["t"] = 0; _lvl_refresh()
+
+# ---- Dec 30: ONE camera's sound at a time, the one somebody speaks at (he said «الصوت بيتكلم مرتين او 3 مرات … زي ايكو»):
+# the cameras run a few hundred ms apart and drift, so two of them playing the same voice is an echo whatever the sync.
+# While a screen shows the cameras and asks (`/live/speaker` for the TV, `/farida/speaker` for the tablet, about every
+# half second), the NAS reads each camera's sound level from its relay (audio only, RAM, nothing written) and names the
+# camera whose sound stands furthest above its own background; the screens play that one alone.
+SPEAK = {"cam": "", "since": 0, "asked": 0, "lv": {}, "base": {}, "run": False}
+SPEAK_IDLE = 12      # s with nobody asking: the readers stop
+SPEAK_OVER = 8.0     # dB above its own background = somebody speaks there
+SPEAK_HOLD = 1.5     # s the chosen camera keeps the sound before another may take it
+SPEAK_FRESH = 1.2    # s a reading counts
+
+def speaker_pick(lv, base, cur, since, now):
+    """The camera to hear: the one furthest above its own background (≥ SPEAK_OVER), the current one kept for SPEAK_HOLD s
+    and while it still speaks or none speaks louder. lv/base: {cam: dB}."""
+    score = {c: lv[c] - base.get(c, lv[c]) for c in lv}
+    best = max(score, key=score.get) if score else ""
+    if not best or score[best] < SPEAK_OVER: return cur   # nobody speaks: the last one stays
+    if cur and cur in score and (now - since < SPEAK_HOLD or score[cur] >= score[best] - 3): return cur
+    return best
+
+def _speak_read(cam, url):
+    """One camera's sound level from the relay, every ~0.25 s, while somebody asks (ffmpeg astats, audio only)."""
+    # (the levels come on stderr: a pipe from «file=-» is held in ffmpeg's buffer for seconds)
+    cmd = ["nice", "-n", "8", "ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-rtsp_transport", "tcp", "-i", url, "-vn", "-sn", "-dn",
+           "-af", "aresample=8000,asetnsamples=2000,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level",
+           "-f", "null", "-"]
+    while SPEAK["run"]:
+        try:
+            pr = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
+            for ln in pr.stderr:
+                if not SPEAK["run"]: break
+                m = re.search(r"RMS_level=(-?[\d.]+|-inf)", ln)
+                if not m: continue
+                db = -80.0 if m.group(1) == "-inf" else max(-80.0, float(m.group(1)))
+                SPEAK["lv"][cam] = (db, time.time())
+                b = SPEAK["base"].get(cam)   # its background: follows a drop fast, a rise slowly (a voice doesn't move it)
+                SPEAK["base"][cam] = db if b is None else b + (db - b) * (0.3 if db < b else 0.01)
+            pr.kill(); pr.wait(3)
+        except Exception as e: diag(f"speaker {cam}: {type(e).__name__}")
+        if SPEAK["run"]: time.sleep(2)
+
+def _speak_loop():
+    try:
+        try: urls = {n: u for n, u in (json.load(open(RTSP_FILE, encoding="utf-8")) or {}).items() if u and n not in _off_cams()}
+        except (OSError, ValueError): urls = {}
+        for n, u in list(urls.items())[:MAX_TILES]: threading.Thread(target=_speak_read, args=(n, u), daemon=True, name="speak").start()
+        while time.time() - SPEAK["asked"] < SPEAK_IDLE:
+            now = time.time()
+            lv = {c: v[0] for c, v in list(SPEAK["lv"].items()) if now - v[1] < SPEAK_FRESH}
+            c = speaker_pick(lv, SPEAK["base"], SPEAK["cam"], SPEAK["since"], now)
+            if c != SPEAK["cam"]: SPEAK["cam"], SPEAK["since"] = c, now
+            time.sleep(0.25)
+    finally:
+        SPEAK["run"] = False; SPEAK["lv"].clear()
+
+def speaker_now():
+    """What a screen showing the cameras asks: {"cam": the camera to hear ("" = keep its own), "on": readers running}."""
+    SPEAK["asked"] = time.time()
+    if not SPEAK["run"]:
+        SPEAK["run"] = True; SPEAK["since"] = 0
+        threading.Thread(target=_speak_loop, daemon=True, name="speak-loop").start()
+    return {"cam": SPEAK["cam"], "on": bool(SPEAK["lv"])}
 
 def live_cams_now():
     """Dec 27 he opened the live view from the TV's own menu and saw 4 of 5 (Husky missing): Claude TV showed the list the

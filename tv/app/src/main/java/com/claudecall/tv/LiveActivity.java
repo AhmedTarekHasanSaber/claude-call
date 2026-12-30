@@ -118,7 +118,14 @@ public class LiveActivity extends Activity {
 
         void say(String s) { status.setText(s); status.setVisibility(View.VISIBLE); }
 
-        boolean isLoud() { int i = tiles.indexOf(this); return full >= 0 ? i == full : box.hasFocus() || (focused() < 0 && i == 0); }
+        boolean isLoud() {
+            int i = tiles.indexOf(this);
+            if (full >= 0) return i == full;
+            // Dec 30 (TV 34): the camera somebody speaks at, named by the NAS (one sound at a time: two cameras = an echo);
+            // the remote's own pick wins for 20 s after he moved
+            if (speaker != null && !speaker.isEmpty() && System.currentTimeMillis() - pickedAt > 20000 && hasTile(speaker)) return name.equals(speaker);
+            return box.hasFocus() || (focused() < 0 && i == 0);
+        }
 
         void release() {
             h.removeCallbacks(retry); h.removeCallbacks(stuck);
@@ -411,6 +418,36 @@ public class LiveActivity extends Activity {
 
     int focused() { for (int k = 0; k < tiles.size(); k++) if (tiles.get(k).box.hasFocus()) return k; return -1; }
 
+    volatile String speaker = null; long pickedAt = 0; boolean asking = false;
+    boolean hasTile(String n) { for (Tile t : tiles) if (t.name.equals(n)) return true; return false; }
+    /** Every ~600 ms while the grid shows more than one camera: which one's sound to play (the NAS's `/live/speaker`). */
+    final Runnable ask = new Runnable() { @Override public void run() {
+        h.removeCallbacks(this);
+        if (isFinishing()) return;
+        h.postDelayed(this, 600);
+        if (asking || tiles.size() < 2 || full >= 0) return;
+        String nas = getSharedPreferences("tv", MODE_PRIVATE).getString("nas", null);
+        if (nas == null || !nas.startsWith("http")) return;
+        asking = true;
+        new Thread(() -> {
+            String who = null;
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(nas + "/live/speaker").openConnection();
+                c.setConnectTimeout(1500); c.setReadTimeout(1500);
+                if (c.getResponseCode() == 200) {
+                    java.io.InputStream in = c.getInputStream(); java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[1024]; int n; while ((n = in.read(buf)) > 0) bo.write(buf, 0, n); in.close();
+                    who = new JSONObject(bo.toString("UTF-8")).optString("cam", "");
+                }
+            } catch (Exception e) { /* the NAS away: the old way (the remote's pick) */ }
+            final String w = who;
+            h.post(() -> {
+                asking = false;
+                if (w != null && !w.isEmpty() && !w.equals(speaker)) { speaker = w; Log.i(TAG, "sound from " + w); sound(); }
+            });
+        }).start();
+    } };
+
     void sound() { for (Tile t : tiles) if (t.p != null) t.p.setVolume(t.isLoud() ? t.vol : 0); }
 
     /** The remote's volume keys (he said Dec 15 «زرار الصوت فالبرنامج بتاع التلفزيون مش بيشتغل»): the TV's own
@@ -427,6 +464,8 @@ public class LiveActivity extends Activity {
     }
 
     @Override public boolean onKeyDown(int code, KeyEvent e) {
+        if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)
+            { pickedAt = System.currentTimeMillis(); h.post(this::sound); }   // he picks the sound himself for 20 s
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE
                 || code == KeyEvent.KEYCODE_MUTE) return volumeKey(code);
         if (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_INFO || code == KeyEvent.KEYCODE_GUIDE) {
@@ -459,10 +498,11 @@ public class LiveActivity extends Activity {
         super.onBackPressed();
     }
 
-    @Override protected void onResume() { super.onResume(); hideBars(); }
+    @Override protected void onResume() { super.onResume(); hideBars(); h.post(ask); }
 
     @Override protected void onStop() {   // off the screen = nothing pulls the cameras
         super.onStop();
+        h.removeCallbacks(ask);
         for (Tile t : tiles) t.release();
         if (!isFinishing()) { Log.i(TAG, "left the screen"); finish(); }
     }

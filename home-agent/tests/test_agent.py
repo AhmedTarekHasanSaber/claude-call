@@ -3698,3 +3698,20 @@ class LiveViewStraightFromTheRelay(unittest.TestCase):
         agent._lvl["ok"] = set()
         ref.assert_not_called()
         self.assertEqual(out[0]["lo"], "rtsp://127.0.0.1:8554/cam2")
+
+
+class OneCameraSpeaksAtATime(unittest.TestCase):
+    """Dec 30 «الصوت بيتكلم مرتين او 3 مرات … زي ايكو»: the screens play one camera's sound, the one somebody speaks at."""
+    def test_the_one_above_its_own_background(self):
+        base = {"Car Cam": -24, "Husky": -73, "Cam2": -50}
+        # Car Cam is the loudest as a number, but Husky jumps 15 dB above its own quiet: Husky speaks
+        self.assertEqual(agent.speaker_pick({"Car Cam": -23, "Husky": -58, "Cam2": -49}, base, "", 0, 100), "Husky")
+
+    def test_nobody_speaks_keeps_the_last(self):
+        self.assertEqual(agent.speaker_pick({"Car Cam": -24, "Husky": -72}, {"Car Cam": -24, "Husky": -73}, "Cam2", 0, 100), "Cam2")
+
+    def test_held_a_moment_and_while_it_still_speaks(self):
+        base = {"A": -50, "B": -50}
+        self.assertEqual(agent.speaker_pick({"A": -40, "B": -30}, base, "A", 99.5, 100), "A")    # just taken: held
+        self.assertEqual(agent.speaker_pick({"A": -32, "B": -30}, base, "A", 90, 100), "A")      # still speaks about as loud
+        self.assertEqual(agent.speaker_pick({"A": -45, "B": -30}, base, "A", 90, 100), "B")      # another speaks clearly louder
