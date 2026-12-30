@@ -34,7 +34,7 @@
     P.screen("arrive", { el, from: [0, .8], hold: HOLD, onShow: () => { clearTimeout(tone); el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); }, onHide: () => { back(); el.classList.remove("go"); tone = setTimeout(wipe, 1500); } });
   }
   /** nothing of the place stays in the page */
-  function wipe() { if (P.shown() === "arrive") return; cv.width = cv.height = 1; el.querySelector(".pin i").style.backgroundImage = ""; el.querySelector("b").textContent = el.querySelector("small").textContent = ""; S.last = null; el.querySelector(".home").hidden = true; el.classList.remove("logo"); el.querySelector(".alogo").hidden = true; el.querySelector(".alogo").style.backgroundImage = el.querySelector(".home").style.backgroundImage = ""; el.querySelector(".home").classList.remove("pic"); for (const q of [".pin", ".dot", ".home"]) el.querySelector(q).style.left = el.querySelector(q).style.top = ""; }
+  function wipe() { if (P.shown() === "arrive") return; cv.width = cv.height = 1; el.querySelectorAll(".pin i").forEach((e, j) => { if (j) e.remove(); else e.style.backgroundImage = ""; }); el.querySelector("b").textContent = el.querySelector("small").textContent = ""; S.last = null; el.querySelector(".home").hidden = true; el.classList.remove("logo"); el.querySelector(".alogo").hidden = true; el.querySelector(".alogo").style.backgroundImage = el.querySelector(".home").style.backgroundImage = ""; el.querySelector(".home").classList.remove("pic"); for (const q of [".pin", ".dot", ".home"]) el.querySelector(q).style.left = el.querySelector(q).style.top = ""; }
 
   const AREA = ["land", "grey", "green", "water"];
   function draw(m) {
@@ -75,8 +75,15 @@
   /** Dec 29 («يظهر دايمًا location البيت فين بالنسبة للمكان بتاعه»): the pin and the home where the house put them on its picture; none given = the place in the middle, as before */
   function put(m) {
     const w = innerWidth, h = innerHeight, k = m ? Math.max(w / m.w, h / m.h) : 1, at = (q, p) => { const e = el.querySelector(q).style; e.left = p ? (w - m.w * k) / 2 + p[0] * k + "px" : ""; e.top = p ? (h - m.h * k) / 2 + p[1] * k + "px" : ""; };
+    faces(w, h, m && m.at ? (w - m.w * k) / 2 + m.at[0] * k : w / 2);
     at(".pin", m && m.at); at(".dot", m && m.at); at(".home", m && m.home); el.querySelector(".home").hidden = !(m && m.home);
     el.querySelector(".pin i").style.borderColor = m && /^#[0-9a-f]{6}$/.test(m.color) ? m.color : "";
+  }
+  /** Dec 30 (he asked: several of the house together = one card with all of them): their faces side by side over the one point, inside the screen */
+  function faces(w, h, x) {
+    const l = [...el.querySelectorAll(".pin i")], n = l.length, vh = h / 100, s = n > 4 ? 11 : 15, half = (n - 1) * s / 2 + 9.5; let dx = 0;
+    if (n > 1) dx = Math.max(half * vh + vh - x, 0) || Math.min(w - half * vh - vh - x, 0);
+    l.forEach((e, j) => { e.style.left = n > 1 ? "calc(" + ((j - (n - 1) / 2) * s) + "vh + " + Math.round(dx) + "px)" : ""; e.style.zIndex = n > 1 ? n - j : ""; });
   }
   const ago = (t) => { const m = Math.floor(Math.max(0, Date.now() / 1000 - t) / 60); return m < 1 ? "دلوقتي" : m === 1 ? "من دقيقة" : m === 2 ? "من دقيقتين" : m < 11 ? "من " + m + " دقايق" : m < 60 ? "من " + m + " دقيقة" : "من أكتر من ساعة"; };
   const json = async (p) => { const r = await fetch("nas/farida/" + p, { cache: "no-store" }); if (!r.ok) throw new Error(p + " " + r.status); return r.json(); };
@@ -99,11 +106,12 @@
     if (!a || !a.say || (id && a.id && a.id !== id) || Date.now() / 1000 - a.t > 1200) return no("old");
     let m = null; try { m = await json("carmap.json?v=2"); if (!m || !m.roads) m = null; } catch (e) { m = null; }   // (no map at the house yet: the card and the pin all the same)
     w = S.not(); if (w) return no(w); clearTimeout(tone);
-    const i = el.querySelector(".pin i"); i.innerHTML = '<svg viewBox="0 0 256 256"><path d="M230.93,220a8,8,0,0,1-6.93,4H32a8,8,0,0,1-6.92-12c15.23-26.33,38.7-45.21,66.09-54.16a72,72,0,1,1,73.66,0c27.39,8.95,50.86,27.83,66.09,54.16A8,8,0,0,1,230.93,220Z"/></svg>'; i.style.backgroundImage = "";
+    el.querySelectorAll(".pin i").forEach((e, j) => { if (j) e.remove(); }); const i = el.querySelector(".pin i"); i.innerHTML = '<svg viewBox="0 0 256 256"><path d="M230.93,220a8,8,0,0,1-6.93,4H32a8,8,0,0,1-6.92-12c15.23-26.33,38.7-45.21,66.09-54.16a72,72,0,1,1,73.66,0c27.39,8.95,50.86,27.83,66.09,54.16A8,8,0,0,1,230.93,220Z"/></svg>'; i.style.backgroundImage = "";
     // (Dec 29: the pictures he puts in «أماكني»: whose it is in the pin, the place's logo on the card, the home's on its mark)
     const pic = (of, put) => new Promise((ok) => { const p = new Image(), t = setTimeout(() => { p.onload = null; ok(false); }, 3000); p.onload = () => { clearTimeout(t); put("url(" + p.src + ")"); ok(true); }; p.onerror = () => { clearTimeout(t); ok(false); }; p.src = "nas/farida/carpin.jpg?t=" + Math.round(a.t) + of; });
     const lg = el.querySelector(".alogo"), hm = el.querySelector(".home"); lg.hidden = true; el.classList.remove("logo"); hm.classList.remove("pic"); hm.style.backgroundImage = "";
-    await Promise.all([a.pin && pic("", (u) => { i.innerHTML = ""; i.style.backgroundImage = u; }), a.logo && pic("&of=place", (u) => { lg.style.backgroundImage = u; lg.hidden = false; el.classList.add("logo"); }),
+    const more = (Array.isArray(a.whos) ? a.whos.slice(1, 6) : []).map((x, j) => { const e = i.cloneNode(true); i.parentNode.appendChild(e); return a.pins && a.pins[j + 1] && pic("&of=w" + (j + 1), (u) => { e.innerHTML = ""; e.style.backgroundImage = u; }); });
+    await Promise.all([...more, a.pin && pic("", (u) => { i.innerHTML = ""; i.style.backgroundImage = u; }), a.logo && pic("&of=place", (u) => { lg.style.backgroundImage = u; lg.hidden = false; el.classList.add("logo"); }),
       a.hlogo && pic("&of=home", (u) => { hm.style.backgroundImage = u; hm.classList.add("pic"); })]);
     el.querySelector("b").textContent = a.say; el.querySelector("small").textContent = (m && m.eta ? m.eta + " · " : "") + ago(a.t); el.querySelector(".osm").textContent = m ? "© OpenStreetMap" : "";
     put(m); S.words = draw(m); S.last = { map: !!m }; S.n++; S.why = "";

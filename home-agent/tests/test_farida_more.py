@@ -40,6 +40,7 @@ class More(unittest.TestCase):
             for i, n in enumerate(("me", "her", k, "pl:work", "pl:home")): o = put(n, b64(J(i)))
             self.assertEqual(set(o["farida_pl_pics"]), {"him", "her", k, "pl:work", "pl:home"}); self.assertEqual([A._arr_pic(x) for x in ("who", "place", "home")], [J(0), J(3), J(4)])
             C.msg_in({"kind": "arrive", "place": "home", "_src": "phone", "_who": k}); self.assertEqual([A._arr_pic(x) for x in ("who", "place")], [J(2), J(4)])
+            both = dict(C.arrive(), whos=[k, "him"], who=k); self.assertEqual([A._arr_pic(x, both) for x in ("who", "w0", "w1", "w2")], [A._arr_pic("who", both), A._arr_pic("who", both), A._arr_pic("who", dict(both, who="him")), b""]); self.assertNotEqual(A._arr_pic("w0", both), A._arr_pic("w1", both))   # (several of them on one card: each one's own picture)
             for f in os.listdir(P._pic_dir()): self.assertEqual(os.stat(os.path.join(P._pic_dir(), f)).st_mode & 0o777, 0o600)
             for n, b in (("pl:../x", b64(J(1))), ("k4", b64(J(1))), ("pl:p9999", b64(J(1))), ("her", b64(b"GIF89a")), ("her", "@@"), ("her", b64(b"\xff\xd8\xff" + b"0" * 250000 + b"\xff\xd9"))): self.assertRaises(ValueError, put, n, b)
             self.assertEqual(P.pic_jpg("../places"), b""); A.farida_places_op({"more": {"del": k}}); A.farida_places_op({"del": "work"}); o = put("me", ""); self.assertEqual(set(o["farida_pl_pics"]), {"her", "pl:home"})

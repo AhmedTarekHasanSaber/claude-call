@@ -1190,11 +1190,11 @@ def serve_clips(outside=False):
                 no = _farida_gate("/farida/carplace.json", ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
                 farida_place_shown(self.path)
-                a = farida_car.arrive(); return self._send(200, dict(a, pin=bool(_arr_pic("who", a)), logo=bool(_arr_pic("place", a)), hlogo=bool(_arr_pic("home", a))) if a else {})
+                a = farida_car.arrive(); return self._send(200, dict(a, **({"pins": [bool(_arr_pic(f"w{i}", a)) for i in range(len(a["whos"]))]} if a.get("whos") else {}), pin=bool(_arr_pic("who", a)), logo=bool(_arr_pic("place", a)), hlogo=bool(_arr_pic("home", a))) if a else {})
             if p in ("/farida/carmap.json", "/farida/carpin.jpg"):   # the lines of the map round it, and his picture
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
-                if p.endswith("jpg"): b = _arr_pic("place" if "of=place" in self.path else "home" if "of=home" in self.path else "who"); return self._send(200, b, "image/jpeg") if b else self._send(404, {"error": "no picture"})
+                if p.endswith("jpg"): b = _arr_pic(m1.group(1) if (m1 := re.search(r"&of=(w\d)$", self.path)) else "place" if "of=place" in self.path else "home" if "of=home" in self.path else "who"); return self._send(200, b, "image/jpeg") if b else self._send(404, {"error": "no picture"})
                 a = farida_car.arrive(); return self._send(200, (a and (farida_map.both(a, farida_places.point("home"), way=farida_places.way(_tv_way_from(a), wait=5)) if "v=2" in self.path else farida_map.view(a["lat"], a["lon"]))) or {})   # (v=2: her tablet from build 152; the road starts at the saved place, made ahead: at once, as on the TV)
             cmm = re.fullmatch(r"/farida/carmsg/([0-9a-f]{12})", p)
             if cmm:   # Dec 26: his voice from the car, for the paired tablet to play (the car itself is refused by its own list)
@@ -10741,6 +10741,9 @@ def farida_places_op(req):
 def _arr_pic(what, a=None):
     """the arrival card's pictures (Dec 29: what he puts in «أماكني» shows on the screens): who = whose it is (his own from there, else the one kept before), place = the place's logo, home = the home's; b"" = none"""
     a = a or farida_car.arrive(); w = a.get("who") or "him"
+    if re.fullmatch(r"w\d", what):   # (Dec 30: several of them together: the one at that place in `whos`)
+        l = a.get("whos") or []; w = l[int(what[1])] if int(what[1]) < len(l) else ""; what = "who"
+        if not w: return b""
     if what == "who": return farida_places.pic_jpg(w) or (farida_map.pin_jpg() if w == "him" else b"")
     return farida_places.pic_jpg("home" if what == "home" else a.get("place"))
 
