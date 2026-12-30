@@ -3080,7 +3080,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       enlarges the picture that is there and `Big` (its better stream, its sound at the NAS's `vol`) comes over it when it has one; the grid goes on beside the screen, so the way back is at once. A long
       press + drag: two cameras change places, kept by the house (`camorder`: the TV and his phone follow). lastResult `q`: each one's ms to its picture. Test: `camkey_test.js`.
       BUILD 159, THE GRID IS HEARD (Dec 30, he said «التابلت لما بيعرض الكاميرات بيعرضها من غير صوت»): all the cameras together, each at the house's `vol`, opened by him or by an event; one alone = that one; «silent»
-      = none. A camera whose picture failed twice comes without sound. `q` has an s for each one heard. This replaces «no sound at all» above. Test: `camkey_test.js`.
+      = none. A camera whose picture failed twice comes without sound. `q` has an s for each one heard. This replaces «no sound at all» above.
+      BUILD 160: THE ONE HE ENLARGES IS HEARD EVEN WHILE SHE IS SILENT («لو في ميوت معمول وأنا دوست على كاميرا أكبرها الصوت يشتغل حتى لو أنا عامل ميوت»); small again = the silence is back; «silent» said anew while it is big = quiet. Test: `camkey_test.js`.
     BUILD 150, EVERYTHING HE TELLS HER GETS A NUMBER; THE DOLLAR; MORE AI + ENTERPRISE ARCHITECTURE (Dec 28). He said: «أي حاجة أقول لها نفّذيها بعد كده تاخد serial … بدل ما أتصل هنا وأبلّغ في كلود، لأ أنا أبلّغها هي وهي تبعت
       على طول وتبدأ التصليح، بس يبقى في زي جدول … إيه اللي حصل وإيه اللي ما حصلش وإيه اللي خلص وما خلصش»; «كل يوم أعرف سعر الدولار … من الأخبار اللي أشوفها في الأول … والtrend بتاعه طالع والّا نازل»; «ومحتاج اكتر
       اخبار عن ال AI واخبار عن ال Enterprise Architecture برضو، وبنفس طريقة العرض».

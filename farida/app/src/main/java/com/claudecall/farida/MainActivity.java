@@ -745,9 +745,9 @@ public class MainActivity extends Activity {
         /** how the cameras' last view ended ("" until one did): {"ids", "his", "ok", "n", "of", "why", "s", "at"} */
         @JavascriptInterface public String camsResult() { return CamsActivity.lastResult; }
         @JavascriptInterface public void silent(boolean on) {   // «shh» (shush.js): no sound at all, the cameras' and the clips' too
-            MainActivity.silent = on;
+            final boolean anew = on && !MainActivity.silent; MainActivity.silent = on;
             runOnUiThread(() -> {
-                CamsActivity c = CamsActivity.live; if (c != null) c.sound();
+                CamsActivity c = CamsActivity.live; if (c != null) { if (anew) c.tapped = false; c.sound(); }
                 ClipActivity v = ClipActivity.live; if (v != null) v.sound();
             });
         }

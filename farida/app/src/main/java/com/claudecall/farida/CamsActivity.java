@@ -462,11 +462,11 @@ public class CamsActivity extends Activity {
         if (k < 0 || k >= tiles.size()) return;
         Tile t = tiles.get(k);
         if (full < 0) {
-            full = k;
+            full = k; tapped = true;
             layout();
             big(t);
         } else {
-            full = -1;
+            full = -1; tapped = false;
             big(null);
             layout();
         }
@@ -482,9 +482,11 @@ public class CamsActivity extends Activity {
         big(tiles.get(full));
     }
 
+    /** build 160 (Dec 30, he said «لو في ميوت معمول وأنا دوست على كاميرا أكبرها الصوت يشتغل حتى لو أنا عامل ميوت»): his finger enlarged this one: it is heard over «silent», till it is small again or he says «silent» anew */
+    volatile boolean tapped;
     /** who is heard: the grid = all of them; one alone = that one, from its better stream once that has a picture, never twice */
     void sound() {
-        boolean no = MainActivity.silent;
+        boolean no = MainActivity.silent && !(full >= 0 && tapped);
         for (Tile t : tiles) if (t.p != null) t.p.setVolume(!no && (full < 0 || t == tiles.get(full) && !(big != null && big.up)) ? t.vol : 0);
         if (big != null && big.p != null) big.p.setVolume(!no && big.up ? big.t.vol : 0);
     }
