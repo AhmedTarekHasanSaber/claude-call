@@ -89,10 +89,10 @@ final class Updater {
                 if (shown && !evenShown) return;   // on the screen: asked again when she leaves it (upAt not written)
                 Nas.prefs(c).edit().putLong("upAt", now).apply();
                 if (!evenShown && v == Nas.prefs(c).getInt("stuck", 0)) { Nas.prefs(c).edit().putBoolean("needTap", true).apply(); return; }
-                byte[] apk = get(apkAt + v, 40 * 1024 * 1024);
-                MessageDigest md = MessageDigest.getInstance("SHA-256"); StringBuilder s = new StringBuilder();
-                for (byte x : md.digest(apk)) s.append(String.format("%02x", x & 0xff));
-                if (!s.toString().equals(j.optString("sha256", "").toLowerCase())) return;
+                // Dec 30: her next app is the tablet's whole Farida (~75 MB): streamed to a file, never held in memory, no 40 MB cap (164 stopped there in silence)
+                java.io.File f = new java.io.File(c.getCacheDir(), "up.apk"); f.delete();
+                String got = fetch(apkAt + v, f, 250L * 1024 * 1024);
+                if (!got.equals(j.optString("sha256", "").toLowerCase())) { f.delete(); return; }
                 PackageInstaller pi = c.getPackageManager().getPackageInstaller();
                 for (PackageInstaller.SessionInfo old : pi.getMySessions()) { try { pi.abandonSession(old.getSessionId()); } catch (Throwable ignored) { } }
                 PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
@@ -100,7 +100,8 @@ final class Updater {
                 if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
                 int id = pi.createSession(p);
                 try (PackageInstaller.Session ss = pi.openSession(id)) {
-                    try (OutputStream o = ss.openWrite("layan.apk", 0, apk.length)) { o.write(apk); ss.fsync(o); }
+                    try (OutputStream o = ss.openWrite("layan.apk", 0, f.length()); InputStream in = new java.io.FileInputStream(f)) { byte[] b = new byte[1 << 16]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); ss.fsync(o); }
+                    f.delete();
                     if ((shown && !evenShown) || talking) { ss.abandon(); return; }   // she came back while it downloaded: not under her finger
                     Intent i = new Intent(c, Installed.class).putExtra("v", v);
                     int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
@@ -110,6 +111,19 @@ final class Updater {
             } catch (Throwable ignored) {
             } finally { busy = false; if (done != null) done.run(); }
         }).start();
+    }
+
+    /** the file to f, its sha256 back (hex) */
+    static String fetch(String url, java.io.File f, long max) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        h.setConnectTimeout(15000); h.setReadTimeout(60000);
+        MessageDigest md = MessageDigest.getInstance("SHA-256"); long size = 0;
+        try (InputStream in = h.getInputStream(); OutputStream o = new java.io.FileOutputStream(f)) {
+            byte[] b = new byte[65536]; int n;
+            while ((n = in.read(b)) > 0) { o.write(b, 0, n); md.update(b, 0, n); size += n; if (size > max) throw new Exception("too big"); }
+        } finally { h.disconnect(); }
+        StringBuilder s = new StringBuilder(); for (byte x : md.digest()) s.append(String.format("%02x", x & 0xff));
+        return s.toString();
     }
 
     static byte[] get(String url, int max) throws Exception {
