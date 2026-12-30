@@ -38,3 +38,9 @@ class TvName(unittest.TestCase):
         import re
         man = open(os.path.join(os.path.dirname(__file__), "..", "..", "tv", "app", "src", "main", "AndroidManifest.xml"), encoding="utf-8").read()
         self.assertEqual(set(re.findall(r'android:label="([^"]*)"', man)), {"فريدة"})
+
+    def test_one_entry_on_the_tv_home(self):
+        # Dec 30: one app «فريدة» per device, everything inside it: only LiveActivity is on the TV's home screen
+        man = open(os.path.join(os.path.dirname(__file__), "..", "..", "tv", "app", "src", "main", "AndroidManifest.xml"), encoding="utf-8").read()
+        self.assertEqual(man.count("LEANBACK_LAUNCHER"), 1)
+        self.assertLess(man.index("LEANBACK_LAUNCHER"), man.index(".ClipsActivity"))
