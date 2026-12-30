@@ -81,3 +81,47 @@ class KidRole(KidApp):
         self.assertTrue(K.board({"name": "", "star": 1, "items": [1]}, "سلمى", same)["mine"])   # nobody's yet: the tablet's board, as it shows it
         self.assertIsNone(K.gate("/farida/board/0123456789abcdef.ogg")); self.assertEqual(K.gate("/farida/board/x.ogg")[0], 403)   # (a star's reason in her voice)
         self.assertEqual(K.mind_in({"add": {"pid": "house", "fact": "بتحب القطط"}}), {"add": "بتحب القطط"}); self.assertIsNone(K.mind_in({}))
+
+
+class Switches(KidApp):
+    """Dec 30 (he asked: one Farida on every person's phone, what each has switched from «أماكني»)"""
+    def g(self, p, **k):
+        import farida_kidapp as K
+        return K.gate(p, f=P.switches(self.k), **k)
+    def test_each_switch_opens_and_shuts_its_own_paths(self):
+        for sw, p in (("mic", "/farida/hear"), ("face", "/farida/people"), ("cams", "/farida/cams.json"), ("cams", "/farida/still/x.jpg"), ("news", "/farida/news.json"), ("news", "/farida/news/0123456789abcdef.ogg"), ("board", "/farida/board.json")):
+            A.farida_places_op({"sw": {"id": self.k, "k": sw, "v": 0}}); self.assertEqual(self.g(p, post=p.endswith("hear"))[1].get("off"), sw, p)
+            A.farida_places_op({"sw": {"id": self.k, "k": sw, "v": 1}}); self.assertIsNone(self.g(p, post=p.endswith("hear")), p)
+        self.assertEqual(self.g("/farida/cams.json", lan=False)[0], 403)   # (a camera's link can carry a password)
+        self.assertEqual(A._farida_gate("/farida/cams.json", "10.0.0.9", KEY), None)
+        for p in ("/farida/meet", "/farida/tickets.json", "/farida/out", "/farida/events", "/farida/cmd", "/farida/devices", "/farida/speaker"): self.assertEqual(self.g(p)[0], 403, p)
+        self.assertEqual(self.g("/farida/news", post=True)[0], 403)   # (his 👍 👎 are his alone)
+    def test_the_board_is_changed_only_by_the_phone_he_gave_it_to(self):
+        self.assertEqual(self.g("/farida/board", post=True)[0], 403); A.farida_places_op({"sw": {"id": self.k, "k": "board", "v": 2}}); self.assertIsNone(self.g("/farida/board", post=True)); self.assertIsNone(self.g("/farida/board.json"))
+    def test_the_location_switch_is_the_old_one(self):
+        A.farida_places_op({"sw": {"id": self.k, "k": "loc", "v": 0}}); self.assertFalse(P.on(self.k)); self.assertEqual(P.switches(self.k)["loc"], 0)
+    def test_bad_switches(self):
+        for o in ({"id": "k9", "k": "mic", "v": 1}, {"id": self.k, "k": "nope", "v": 1}, {"id": self.k, "k": "mic", "v": 2}, {"id": self.k, "k": "board", "v": 3}, {"id": self.k, "k": "mic", "v": "1"}):
+            with self.assertRaises(ValueError): P.switch(o)
+    def test_todays_phone_keeps_what_it_has(self):
+        self.assertEqual(P.switches(self.k)["board"], 1); P.as_today(self.k, "koky"); self.assertEqual(P.switches(self.k)["board"], 0); P.as_today(self.k, "layan"); self.assertEqual(P.switches(self.k)["board"], 0)   # (once)
+    def test_who_the_phone_is(self):
+        import farida_kidapp as K
+        names = {"p0": {"name": "طارق", "role": "owner"}, "p1": {"name": "سلمى"}, "p2": {"name": "هدى", "role": "family"}}; same = lambda a, b: a == b
+        with mock.patch.object(A, "_mind_people_names", return_value=names):
+            A.farida_places_op({"tie": {"id": self.k, "pid": "p2"}})
+            with self.assertRaises(ValueError): A.farida_places_op({"tie": {"id": self.k, "pid": "p0"}})   # (never him)
+        self.assertEqual(K.pid(self.k, P._more[self.k], names, {"p2": [False, None]}, same), "p2")   # (a grown one too: his own choice)
+        self.assertEqual(K.pid(self.k, dict(P._more[self.k], pid="gone"), names, {}, same), "")
+        self.assertEqual(P.more()[-1]["pid"], "p2")
+    def test_the_boards_phone_becomes_hers(self):
+        old = "cd" * 20; B.pair(B.pair_code(), old); A.farida_places_op({"more": {"set": {"name": "هدى", "g": 1}}}); k = P.WHO[-1]
+        A.farida_places_op({"adopt": k}); self.assertEqual(P.more_who(old), k); self.assertTrue(B.key_ok(old)); f = P.switches(k); self.assertEqual((f["board"], f["mic"], f["face"], f["spk"]), (2, 0, 0, 0))
+    def test_two_phones_never_share_a_state(self):
+        import farida_kidapp as K
+        K.R.clear(); K.diag_in({"v": 167}, row="k1"); K.diag_in({"v": 168}, row="k2"); self.assertEqual((K.of("k1")["v"], K.of("k2")["v"]), (167, 168))
+        for i in range(41): K.noisy(100.0 + i, "k1")
+        self.assertFalse(K.noisy(141.0, "k2")); K.R.clear()
+    def test_her_page_hears_her_switches(self):
+        import farida_kidapp as K
+        f = K.conf({"key": "x" * 20}, P.switches(self.k))["f"]; self.assertEqual(f["mic"], 1); self.assertNotIn("meet", f)

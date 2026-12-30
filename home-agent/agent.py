@@ -1115,20 +1115,22 @@ def serve_clips(outside=False):
             qs = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
             kid = farida_kidapp.who(self.headers.get("X-Farida-Key", ""))
             if kid:   # Dec 30: a young one's own Farida (farida_kid.py): hers alone, whatever is asked
-                no = farida_kidapp.gate(p)
+                f = farida_places.switches(kid); no = farida_kidapp.gate(p, f=f, lan=_via_of(ip) == "lan")
                 if no: return self._send(*no)
                 try:
+                    if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
+                    if p == "/farida/news.json": return self._send(200, farida_news.view())   # (never «told» for the house: that is his own hearing of it)
                     if p == "/farida/home.json": return self._send(200, farida_kidapp.home())
-                    if p == "/farida/conf.json": return self._send(200, farida_kidapp.conf(_farida_conf_out()))
+                    if p == "/farida/conf.json": return self._send(200, farida_kidapp.conf(_farida_conf_out(), f))
                     if p == "/farida/hb": return self._send(200, {"t": time.time(), "role": "kid"})
                     bs = re.fullmatch(r"/farida/board/([0-9a-f]{16})\.ogg", p)
                     if bs: snd = farida_say.sound(bs.group(1)); return self._send(200, snd, "audio/ogg") if snd else self._send(404, {"error": "not ready"})
                     if p in ("/farida/mind.json", "/farida/board.json"):
                         more, names = dict(farida_places._more.get(kid) or {}), _mind_people_names()
                         if p == "/farida/board.json":   # (the tablet's own view: its counts, its items, each one's sound; `sig` = unchanged)
-                            v = farida_say.view(farida_kidapp.board(farida_board.get(), more.get("name", ""), farida_board._same)); sig = hashlib.sha1(json.dumps(v, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+                            v = farida_say.view(dict(farida_board.get(), mine=True) if f.get("board") == 2 else farida_kidapp.board(farida_board.get(), more.get("name", ""), farida_board._same)); sig = hashlib.sha1(json.dumps(v, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
                             return self._send(200, {"same": True, "sig": sig} if qs.get("sig") == sig else dict(v, sig=sig))
-                        view = _farida_mind_view(); return self._send(200, farida_kidapp.mind(view, names, farida_pal.pid_of(more.get("name"), names, farida_board._same, view["kids"])))
+                        view = _farida_mind_view(); return self._send(200, farida_kidapp.mind(view, names, farida_kidapp.pid(kid, more, names, view["kids"], farida_board._same)))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
             if p == "/farida/home.json":
                 try:
@@ -1360,10 +1362,15 @@ def serve_clips(outside=False):
             kidh = False
             if farida_kidapp.is_kid(self.headers.get("X-Farida-Key", "")):   # Dec 30: Layan's own Farida: filed under her, never the tablet's
                 key = self.headers.get("X-Farida-Key", "")
-                if p not in farida_kidapp.POST: return self._send(403, {"error": "not for her", "role": "kid"})   # (her phone reads the people, never writes them)
+                row = farida_kidapp.who(key); no = farida_kidapp.gate(p, f=farida_places.switches(row), lan=_via_of(ip) == "lan", post=True)   # (her phone reads the people, never writes them)
+                if no: return self._send(*no)
+                if p == "/farida/board":   # Dec 30: the phone he gave the stars board's control to: the board's own ops, as from his page
+                    try: out = farida_board.other(obj if isinstance(obj, dict) else {})
+                    except ValueError as e: return self._send(400, {"error": str(e)})
+                    farida_say.kick(); diag(f"farida phone: the stars board · {farida_board.counts()}"); return self._send(200, out)
                 if p == "/farida/diag":
-                    r = farida_kidapp.diag_in(obj); t = farida_kidapp.S.pop("told", None)
-                    if t: diag(f"farida kid phone: {t}")   # Dec 30: what her phone runs and where its update stands, on a change only
+                    r = farida_kidapp.diag_in(obj, row=row); t = farida_kidapp.of(row).pop("told", None)
+                    if t: diag(f"farida phone {row}: {t}")   # Dec 30: what her phone runs and where its update stands, on a change only
                     return self._send(*r)
                 if p in ("/farida/talk", "/farida/mind"):
                     if p == "/farida/mind":
@@ -1372,7 +1379,7 @@ def serve_clips(outside=False):
                     else: obj = farida_kidapp.talk(obj)
                     return self._send(*_pal("/pal/talk" if p == "/farida/talk" else "/pal/note", ip, key, obj))
                 if p == "/farida/hear":
-                    if farida_kidapp.noisy(): return self._send(200, {"v": 2, "text": "", "name": False, "stale": True})
+                    if farida_kidapp.noisy(row=row): return self._send(200, {"v": 2, "text": "", "name": False, "stale": True})
                     obj = farida_kidapp.hear(obj); car = False; kidh = True
                 if p == "/farida/think" and isinstance(obj, dict): obj["_kid"] = True
             if car and p == "/farida/diag":
@@ -1441,7 +1448,7 @@ def serve_clips(outside=False):
                 except ValueError: obj = None
                 if not isinstance(obj, dict): return self._send(400, {"error": "not json"})
                 if self.headers.get("X-Board-App", "") in ("layan", "koky"): obj["kid"] = 1   # (a young one's own app says so in its header too: never a board key)
-                return self._send(*_board_post(self.path.split("?")[0], self.client_address[0], self.headers.get("X-Board-Key", ""), obj, self.headers.get("X-Board-V", "") + "|" + self.headers.get("X-Board-P", "")))
+                return self._send(*_board_post(self.path.split("?")[0], self.client_address[0], self.headers.get("X-Board-Key", ""), obj, self.headers.get("X-Board-V", "") + "|" + self.headers.get("X-Board-P", ""), self.headers.get("X-Board-App", "")))
             if not self.path.startswith("/cc/in/"): return self._send(404, {"error": "no"})
             try:
                 n = int(self.headers.get("Content-Length") or 0)
@@ -10734,9 +10741,13 @@ def farida_places_op(req):
     elif isinstance(req.get("her"), dict) and "on" in req["her"]: res = farida_places.her_set(req["her"]["on"]); diag("farida places: the second phone " + ("on" if req["her"]["on"] else "off")); _places_kick.set()
     elif isinstance(req.get("names"), dict): res = farida_places.names_set(req["names"]); diag("farida places: a name changed"); _places_kick.set()
     elif isinstance(req.get("pic"), dict): res = farida_places.pic_put(req["pic"]); diag(f"farida places: pictures: {len(farida_places.pics())} here")
+    elif isinstance(req.get("sw"), dict): res = farida_places.switch(req["sw"]); diag("farida places: a switch of one of the house " + ("on" if req["sw"].get("v") else "off"))   # Dec 30: {id, k, v}
+    elif isinstance(req.get("tie"), dict): res = farida_places.tie(req["tie"], _mind_people_names())   # {id, pid}: whose phone it is among the faces she knows
+    elif isinstance(req.get("adopt"), str):   # the stars board's phone (paired before «أماكني») is this row's
+        l = {x.get("h") for x in farida_board._keys()}; res = farida_places.adopt(req["adopt"], l.pop() if len(l) == 1 else "")
     elif isinstance(req.get("more"), dict): res, code = farida_places.more_op(req["more"]); diag(f"farida places: {len(farida_places.more())} more of the house"); _places_kick.set()
-    if res and not {"her", "more", "pic", "names"} & set(req): _places_kick.set(); diag(f"farida places: {'one saved' if 'set' in req else 'one taken away'}, {len(farida_places.known())} kept")
-    return {"farida_places": farida_places.listed(), "farida_her": farida_places.her(), "farida_names": farida_places.names(), "farida_more": farida_places.more(), "farida_pl_pics": farida_places.pics(), **({"farida_more_code": code} if code else {}), **({"result": res} if res else {})}
+    if res and not {"her", "more", "pic", "names", "sw", "tie", "adopt"} & set(req): _places_kick.set(); diag(f"farida places: {'one saved' if 'set' in req else 'one taken away'}, {len(farida_places.known())} kept")
+    return {"farida_places": farida_places.listed(), "farida_her": farida_places.her(), "farida_names": farida_places.names(), "farida_more": farida_places.more(), "farida_soon": list(farida_kidapp.SOON), "farida_board_phones": len(farida_board._keys()), "farida_pl_pics": farida_places.pics(), **({"farida_more_code": code} if code else {}), **({"result": res} if res else {})}
 
 def _arr_pic(what, a=None):
     """the arrival card's pictures (Dec 29: what he puts in «أماكني» shows on the screens): who = whose it is (his own from there, else the one kept before), place = the place's logo, home = the home's; b"" = none"""
@@ -11476,8 +11487,8 @@ def _pal(p, ip, key, obj=None):
     who = farida_places.more_who(key)
     if not who: return _board_no(ip, "her talk")
     more, names = dict(farida_places._more.get(who) or {}), _mind_people_names()
-    if p == "/pal/me.json": return 200, farida_pal.me(more, _farida_conf_out(), names, _farida_mind_view(), farida_board._same)
-    view = _farida_mind_view(); pid = farida_pal.pid_of(more.get("name"), names, farida_board._same, view["kids"])
+    if p == "/pal/me.json": return 200, farida_pal.me(more, _farida_conf_out(), names, (v := _farida_mind_view()), farida_board._same, pid=farida_kidapp.pid(who, more, names, v["kids"], farida_board._same))
+    view = _farida_mind_view(); pid = farida_kidapp.pid(who, more, names, view["kids"], farida_board._same)
     r = farida_pal.talk(obj, pid, farida_talk_in) if p == "/pal/talk" else farida_pal.note(obj, pid, farida_mind_in, (view["people"].get(pid) or {}).get("facts") or [], _mind_same)
     diag(farida_pal.counts()); return r
 
@@ -11486,7 +11497,7 @@ def _board_no(ip, what):
     if time.time() - _board_said.get(k, 0) > 600: _board_said[k] = time.time(); diag(f"board phone: refused {what} to .{str(ip).rsplit('.', 1)[-1]} (not let in)")
     return 403, {"error": "not paired"}
 
-def _board_post(p, ip, key, obj, build=""):
+def _board_post(p, ip, key, obj, build="", app=""):
     """POST /board/pair {code, key} (the home Wi-Fi only: the code he shows on his phone) · /board/op {op, …} (the same ops as his, the board's own only).
     Diag lines carry counts only, never her name or a reason."""
     if p == "/board/pair":
@@ -11499,6 +11510,7 @@ def _board_post(p, ip, key, obj, build=""):
     who = farida_places.more_who(key)   # Dec 29: one of the house he added: its place and nothing else (asked first: her place goes the «أماكني» way when she has both)
     board = farida_board.key_ok(key)   # Dec 30 (he asked): Heba's phone, the board's own, also linked in «أماكني» like the others: the board stays hers
     if not (board or who and p == "/board/fix"): return _board_no(ip, "op")
+    if who and app: farida_places.as_today(who, app)   # (what today's app of that phone has, once)
     if board: farida_board.phone_seen(key, build)   # (a young one's phone is no board phone in `house farida board`)
     if p == "/board/fix":   # her place (Dec 28, after HER yes in her app; on / off is his, from his app): the house's news for her; no diag, no point kept or answered
         if obj.get("ask"): f = None   # («is it on?», with no place in it, while his switch has it off)
@@ -11521,7 +11533,8 @@ def _farida_gate(path, ip, key):
     is logged once in 10 min per address and path, with the address's last number only and never the key.
     A person event's clip (build 22, "/farida/event.mp4": one path for every id) stays home Wi-Fi only too."""
     ts = _via_of(ip) != "lan"
-    if farida_kidapp.is_kid(key): return farida_kidapp.gate(path)   # Dec 30: Layan's own Farida, as «kid» (never the tablet's state)
+    kid = farida_kidapp.who(key)
+    if kid: return farida_kidapp.gate(path, f=farida_places.switches(kid), lan=not ts)   # Dec 30: Layan's own Farida, as «kid» (never the tablet's state)
     if farida_car.is_car(key):
         farida_car.seen(_via_of(ip)); no = farida_car.gate(path); k = ("car", path)
         if no and time.time() - _fgate_said.get(k, 0) > 600: _fgate_said[k] = time.time(); diag(f"farida car: refused {path[:24]}")

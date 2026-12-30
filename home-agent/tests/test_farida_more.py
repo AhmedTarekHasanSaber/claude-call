@@ -69,8 +69,8 @@ class Together(More):
         a, b = self.add("ليان"), self.add("مليكة"); out = []
         import time; it = lambda w: {"id": "i" + w, "t": time.time(), "kind": "arrive", "lat": 10.0, "lon": 20.0, "place": "home", "name": "", "who": w, "say": "x"}
         with mock.patch.object(A, "farida_car_msg_out", side_effect=out.append), mock.patch.object(A, "PLACE_GROUP_S", 0.3):
-            A._place_group("arrive", "home", a, it(a)); A._place_group("arrive", "home", b, it(b)); A._place_group("leave", "work", "him", it("him"))
-            import time; time.sleep(0.8)
+            A._place_group("arrive", "home", a, it(a)); A._place_group("leave", "work", "him", it("him")); time.sleep(.1); A._place_group("arrive", "home", b, it(b))   # (a clear moment apart: each group has a timer of its own)
+            time.sleep(0.8)
         self.assertEqual(len(out), 2); many = [x for x in out if x.get("whos")][0]
         self.assertEqual((many["whos"], many["who"], many["say"]), ([a, b], a, "ليان ومليكة وصلوا البيت")); self.assertEqual(C.arrive()["whos"], [a, b])
         self.assertFalse([x for x in out if x["who"] == "him"][0].get("whos")); self.assertFalse(C.ARRIVE.get("whos") and C.ARRIVE["who"] == "him")

@@ -370,10 +370,11 @@ body.sumpage #note { visibility: hidden; } body.sumpage #note.say { visibility: 
   function render(o) {
     const bx = page.bx, was = bx.scrollTop, F = D.createDocumentFragment(), s = o.state, add = (n) => F.appendChild(n);
     if (s === "done") {
-      add(mk("h1", "", str(o.title) || "ملخص الاجتماع")); add(mk("p", "when", whenOf(o))); if (str(o.gist)) add(mk("p", "gist", str(o.gist)));
+      add(mk("h1", "", str(o.title) || "ملخص الاجتماع")); add(mk("p", "when", [whenOf(o), +o.acc ? "الدقة حوالي " + Math.round(+o.acc) + "%" : ""].filter(Boolean).join("، "))); if (str(o.gist)) add(mk("p", "gist", str(o.gist)));
       const sect = (ic, name, items, cls) => { if (!items.length) return; const b = mk("section", cls), h = mk("h2"); h.innerHTML = ph(ic); h.appendChild(mk("span", "", name)); b.appendChild(h); items.forEach((n) => b.appendChild(n)); add(b); }, its = (a) => list(a).map(str).filter(Boolean).map((t) => mk("div", "it", t));
       sect("list-bullets", "أهم النقط", its(o.points)); sect("seal-check", "اتفقنا على", its(o.decisions));
       sect("check-square", "المطلوب", list(o.tasks).map((x) => { x = x && typeof x === "object" ? x : { what: x }; const w = str(x.what); if (!w) return null; const n = mk("div", "it", w), who = str(x.who), when = str(x.when); if (who || when) { const m = mk("small"); if (who) m.appendChild(mk("span", "", "على " + who)); if (when) m.appendChild(mk("span", "", when)); n.appendChild(m); } return n; }).filter(Boolean));
+      sect("users", "Key persons", list(o.persons).map((x) => { const w = str(x && x.name), does = str(x && x.does); if (!w) return null; const n = mk("div", "it", w); if (does) { const m = mk("small"); m.appendChild(mk("span", "", does)); n.appendChild(m); } return n; }).filter(Boolean));   // (Dec 30, he asked: whom it was with, and what each does)
       sect("calendar-dots", "المواعيد", its(o.dates)); sect("question", "لسه محتاج رد", its(o.questions), "ask");
       if (F.childNodes.length < 3) add(state("notebook", "ماطلعش من الكلام حاجة تتلخّص"));
       if (st.last && st.last.id === page.id && st.seen !== page.id) { st.state = "done"; seen(); }

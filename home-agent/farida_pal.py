@@ -26,9 +26,9 @@ def pid_of(name, names, same, kids):
     return l[0] if len(l) == 1 else ""
 
 
-def me(more, conf, names, view, same, now=None):
+def me(more, conf, names, view, same, now=None, pid=None):
     """GET /pal/me.json. more = her row in «أماكني» ({name, g})"""
-    now = now or time.time(); _today(now); S["asked"] += 1; pid = pid_of(more.get("name"), names, same, view.get("kids") or {}); p = (view.get("people") or {}).get(pid) or {}
+    now = now or time.time(); _today(now); S["asked"] += 1; pid = pid_of(more.get("name"), names, same, view.get("kids") or {}) if pid is None else pid; p = (view.get("people") or {}).get(pid) or {}
     kid = (view.get("kids") or {}).get(pid) or [None, None]; bd = (view.get("bd") or {}).get(pid)
     girl = bool(kid[1]) if kid[1] is not None else more.get("g") == 1
     return {"key": conf.get("key") or "", "voice": conf.get("voice") or "Kore", "models": (conf.get("talk") or {}).get("models") or [], "min": (conf.get("talk") or {}).get("min") or 90, "name": more.get("name") or "", "girl": girl, "small": bool(kid[0]) and (len(kid) < 3 or kid[2] != 3),

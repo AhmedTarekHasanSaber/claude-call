@@ -127,6 +127,23 @@ class Pieces(Base):
         self.assertEqual(self.events, [120.0])   # one silent line for the logbook
         self.assertEqual(os.stat(os.path.join(fm.DIR, ID + ".json")).st_mode & 0o777, 0o600); self.assertEqual(self.file()["state"], "done")
 
+    def test_how_right_it_is_and_whom_it_was_with(self):
+        """Dec 30 (he asked): a % outside, the people and what each does inside, and the next meeting knows them"""
+        seen = []
+        def ask(system, user, shape=None):
+            if shape: return {}
+            seen.append(user); return fm._shape(dict(GOOD, persons=[{"name": "سلمى", "does": "ماسكة الحسابات"}, {"name": "كريم؟", "does": None}, "x", {"does": "y"}]))
+        with mock.patch.object(fm, "_claude", ask):
+            self.whole(4); self.go(60); o = fm.get("/farida/meet/" + ID, {})[1]
+            self.assertEqual(o["persons"], [{"name": "سلمى", "does": "ماسكة الحسابات"}, {"name": "كريم؟", "does": ""}])
+            m = fm.M[ID]; self.assertEqual(sum(x[0] for x in m["c"].values()), 16); self.assertIsNone(o["acc"])   # (16 words say nothing)
+            m["words"], m["c"] = 100, {0: [100, 90.0]}; hi = fm.accuracy(m); m["c"] = {0: [100, 50.0]}; lo = fm.accuracy(m); self.assertTrue(5 <= lo < hi <= 95, (lo, hi))
+            m["c"] = {0: [40, 36.0]}; self.assertIsNone(fm.accuracy(m)); m["c"] = {0: [100, 90.0]}; m["skip"] = {1, 2}; self.assertLess(fm.accuracy(m), hi)   # (half of it never came)
+            row = fm.phone({"op": "farida_meets"})["farida_meets"][0]; self.assertEqual(row["persons"], ["سلمى", "كريم؟"]); self.assertIn("acc", row)
+            self.assertEqual([(p["name"], p["n"]) for p in fm.known()], [("سلمى", 1)]); self.assertEqual(fm.known(ID), []); self.assertNotIn("أسامي", seen[0]); self.assertFalse(any("سلمى: " in x for x in seen))
+            del seen[:]; two = "b" * 12; self.whole(4, two); self.go(60); self.assertTrue(seen and all("- سلمى: ماسكة الحسابات" in x for x in seen))
+            fm.phone({"op": "farida_meet_del", "mid": ID}); fm.phone({"op": "farida_meet_del", "mid": two}); self.assertEqual(fm.known(), [])   # (a deleted one takes its names along)
+
     def test_short_neighbours_go_together(self):
         """whisper pays for 30 s whatever it gets: pieces of 10 s wait a little for each other while the meeting is on"""
         self.meet("start"); self.t += 30

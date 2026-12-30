@@ -2979,6 +2979,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
         Deleted on his phone = gone from the NAS, the tablet and its sound.
       · Wispr Flow itself (his link) can't be hers: Android 13 or newer (the tablet is 10) and always its maker's cloud.
       · Fable read it before it shipped: 12 points, all done (the last one: whoever stands at the tablet can open the card; phone only, if he says so).
+      Dec 30 (he asked: «ضيفلي من بره عالاجتماع نسبه دقه استخلاص الاجتماع كام فال %»; «من جوه … section جديد key person … ولو عرفت تعرف كل واحد بيعمل ايه اكتب جنبه فجمله بسيطه»;
+        «ممكن تتشارك اسماء الشخصيات دي»): `acc` = an ESTIMATE from the scribe's own doubt, worth MEASURED on 16 clips whose words are known (`ACC`; 4 points off on average, 10 at the
+        most), shown as «الدقة حوالي N%»; a meeting written before it has none. `persons` [{name, does}] in the summary: whoever was spoken to by name or said who they are, «؟» on a name not
+        sure; «does» only from what was said. `known()`: the names and roles of the finished meetings go to the next one's summary and correction (the NAS's Claude only; read from the
+        meetings' own files, so a deleted meeting takes its names along). Never in a log. Test: `test_how_right_it_is_and_whom_it_was_with`, meet_ui.
       Tests: `meet_test.js` (the page), `meet_java_test.js` (the recorder, the way home, every way the sounds may be), `meet_ui.js` (the real page), `test_farida_meet.py`. Heartbeat `meet` = on . meetings
       today . minutes . pieces still on the tablet . why the last one ended. `house farida meet [try | sum | fetch]`: counts only.
     24.55 (versionCode 78, Dec 23, his «المشاكل اللي تحت دخلها كلها جوا زرار المشاكل / و خليها مفهومه … في زراير المفروض تنور او تطفي لانها ممكن تعكس ال actions زي
@@ -4092,6 +4097,9 @@ He said (through the main chat): «اعمل لي ستريك جديدة منفص�
   (Car.role); kid.js hides the weather and cameras chips, keeps apps + the stars board (view), her link card («أماكني» code) and her place's one yes, her
   mic with the echo canceller and without noise suppression. On her phone she never takes HOME, never opens over her lock or over another app, never
   forces brightness, no meetings, never «his places». Updates: dist/layan*, on a Wi-Fi only (~80 MB). The house: `farida_kidapp.py`, her key = role «kid»:
+  Dec 30 (one Farida for everybody, CLAUDE.md rule 5), the house's half: each row of «أماكني» has its switches `f` (board 0 / 1 look / 2 control, cams, cal, clock, news, meet, mic, spk, face,
+  loc = the old «on») and `pid` = who it is of the faces she knows (never the owner). `farida_kidapp.gate` answers by them («off»: which one is closed), cameras' links on the home Wi-Fi alone,
+  meetings not yet (`SOON`: they have no owner). Ops: farida_places {sw: {id,k,v}} · {tie: {id,pid}} · {adopt: id} (the old stars-board phone). A phone linked before keeps what it had. Test: `Switches`.
   her memory only, ears, games, moves, people's faces (read), her own board; never cams / news / net / orders / the tablet's state; the house's words
   (weather, internet) are not hers in /farida/think. Tests: `farida/tests/kid_ui.js`, `test_farida_kid.py` (KidRole).
 - His rule 11 (Dec 30): its number is the ONE number of all the apps (`tools/next_version.py`, versionCode = versionName); it shows

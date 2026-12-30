@@ -8,7 +8,7 @@
 #  - the NVMe first (he said Dec 13): the text is written at most once a minute while there is something new, and at the end;
 #  - RAM: 7.7 GB, mostly used. Her name's ears (farida-ears, ~0.9 GB) rest while a meeting is written down (she is deaf to her name in
 #    one anyway), their RAM goes to the scribe, and they come back whatever happened. No room even so = the pieces wait on the tablet.
-import difflib, hashlib, itertools, json, os, re, shutil, struct, subprocess, threading, time, urllib.error, urllib.parse, urllib.request
+import difflib, hashlib, itertools, json, math, os, re, shutil, struct, subprocess, threading, time, urllib.error, urllib.parse, urllib.request
 
 DIR = os.environ.get("FARIDA_MEET_DIR", "/data/farida_meet")
 ROOM = os.environ.get("FARIDA_MEET_ROOM", "/tmp/farida-meet-room")   # the empty folder Claude works in: nothing of a meeting is ever in it
@@ -268,13 +268,13 @@ def _ssh(cmd, timeout=120):
     return p.returncode == 0, (p.stdout + p.stderr).strip()[-160:]
 
 # ---- the meetings and their files
-KEPT = ("redo", "fixed", "at", "ms", "n", "state", "why", "v", "sum", "by", "err", "tries", "next", "seen", "news", "words", "told")
+KEPT = ("redo", "fixed", "at", "ms", "n", "state", "why", "v", "sum", "by", "err", "tries", "next", "seen", "news", "words", "told", "c")
 
 def _meeting(mid, at, now):
     """t: {piece: [[ms from the start, words]…]} ([] = nobody spoke in it; None = on the disk only); p: {piece: [offset, length]}; skip: never came, or bad: the scribe couldn't take it, five times; n: how many
     there are in all, once it ended; disk: the pieces whose words are in the file that was really written"""
     return {"id": mid, "at": at, "ms": 0, "n": None, "state": "on", "why": "", "v": "", "sum": None, "by": "", "err": "", "tries": 0, "next": 0.0, "seen": now, "news": now,
-            "words": 0, "told": False, "redo": 0, "fixed": None, "t": {}, "p": {}, "skip": set(), "bad": set(), "disk": set(), "wrote": 0.0, "dirty": False, "gap": None, "used": now, "came": now}
+            "words": 0, "told": False, "redo": 0, "fixed": None, "c": {}, "t": {}, "p": {}, "skip": set(), "bad": set(), "disk": set(), "wrote": 0.0, "dirty": False, "gap": None, "used": now, "came": now}
 
 def _read(mid):
     try:
@@ -282,6 +282,7 @@ def _read(mid):
         m = _meeting(mid, 0, 0.0); m.update({k: d[k] for k in KEPT if k in d})
         m["t"] = {int(n): [[int(a), str(w)] for a, w in x] for n, x in d["t"].items()}
         m["p"] = {int(n): [int(a), int(b)] for n, (a, b) in d["p"].items()}; m["skip"], m["bad"] = ({int(n) for n in d[k]} for k in ("skip", "bad"))
+        m["c"] = {int(n): [int(a), float(b)] for n, (a, b) in (d.get("c") or {}).items()}
         m.update(disk=set(m["t"]) | m["skip"], wrote=os.path.getmtime(_file(mid)))
         return m if m["state"] in STATES else None
     except (OSError, ValueError, KeyError, TypeError, AttributeError): return None
@@ -356,7 +357,7 @@ def redo(m, now):
     try:
         if m["words"] or not os.path.exists(old): shutil.copyfile(_file(m["id"]), old); os.chmod(old, 0o600)   # (an empty one never goes over words)
     except OSError: return False
-    m.update(redo=now, fixed=None, state="writing", t={}, disk=set(), skip=set(), bad=set(), words=0, tries=0, next=0.0, news=now, dirty=True)
+    m.update(redo=now, fixed=None, state="writing", c={}, t={}, disk=set(), skip=set(), bad=set(), words=0, tries=0, next=0.0, news=now, dirty=True)
     return _save(m, now, force=True)
 
 def _old(m):
@@ -369,6 +370,17 @@ def _from_old(m, left):
     old = _old(m); m["t"].update({n: old[n] for n in left if n in old}); m["words"] = _count(m)
     _say(f"written again, but {len(left)} pieces' sound didn't come back: their old words stay")
 
+# Dec 30 (he asked: «نسبه دقه استخلاص الاجتماع كام فال %» on each meeting, outside): how much of what was said is likely written right. The scribe says how sure it is of each line
+# (lp); what that is worth was MEASURED on talk whose right words are known (ACC below), so it is an estimate from numbers, never a mark a model gives itself
+def accuracy(m):
+    """→ 5 … 95 (%), None = not known (written before Dec 30, or too few words)"""
+    c = m.get("c") or {}; n = sum(x[0] for x in c.values()); words = m["words"] or 0
+    if n < 30 or n < words * .5: return None
+    a = ACC[0] + ACC[1] * sum(x[1] for x in c.values()) / n
+    lost = len(m["skip"]) / m["n"] if m["n"] else 0   # (a piece that never came is talk that isn't there)
+    return int(round(max(5, min(95, 100 * a * (1 - lost)))))
+
+ACC = (-.54, 1.5)   # measured Dec 30: 8 clips of Egyptian talk, each close and in a room (16): right words = -.54 + 1.5 × how sure it was; on a clip left out it is 4 points off on average, 10 at the most
 def _count(m): return sum(len(w.split()) for x in m["t"].values() for _, w in x)
 
 def _left(m):
@@ -463,7 +475,7 @@ def _piece(qs, raw):
 def _out(m, text=False):
     s, left = m["sum"] or {}, _left(m); ms = sum(m["p"].get(n, (0, 20000))[1] for n in left)
     d = {"id": m["id"], "at": int(m["at"]), "ms": m["ms"] or max([0, *(a + b for a, b in m["p"].values())]), "state": m["state"], "title": s.get("title", ""), "gist": s.get("gist", ""),
-         **{k: s.get(k, []) for k in ("points", "decisions", "tasks", "dates", "questions")}, "words": m["words"], "left": len(left),
+         **{k: s.get(k, []) for k in ("points", "decisions", "tasks", "dates", "questions")}, "persons": s.get("persons", []), "acc": accuracy(m), "words": m["words"], "left": len(left),
          "eta_s": round(ms / 1000 * S["x"]) if left and S["x"] else 0 if not left else None}
     if m["state"] == "err": d["err"] = m["err"]
     if m["skip"]: d["lost"] = len(m["skip"])   # pieces that never came, or held no sound
@@ -494,7 +506,7 @@ def conf(now=None):
 
 # ---- his phone (agent.devices: the home Wi-Fi / Tailscale only)
 def _list():
-    return [{"id": m["id"], "at": int(m["at"]), "mins": round(_out(m)["ms"] / 60000), "state": m["state"], "title": (m["sum"] or {}).get("title", ""), "words": m["words"]}
+    return [{"id": m["id"], "at": int(m["at"]), "mins": round(_out(m)["ms"] / 60000), "state": m["state"], "title": (m["sum"] or {}).get("title", ""), "words": m["words"], "acc": accuracy(m), "persons": [x["name"] for x in (m["sum"] or {}).get("persons", [])]}
             for m in sorted(M.values(), key=lambda m: -m["at"])]
 
 def phone(req):
@@ -749,6 +761,10 @@ def _write_down(m, ns):
         for s, _e, w in segs:   # each line to the piece it began in, at its own time in the meeting
             i = next((i for i, z in enumerate(ends) if s * 1000 < z - 100), len(ns) - 1)
             new[ns[i]].append([m["p"][ns[i]][0] + max(0, int(s * 1000) - (ends[i - 1] if i else 0)), w])
+        lp = {round(float(g["s"]), 2): float(g.get("lp") or 0) for g in a["segments"] if isinstance(g, dict) and "s" in g}; sure = {n: [0, 0.0] for n in ns}
+        for s, _e, w in segs:
+            i = next((i for i, z in enumerate(ends) if s * 1000 < z - 100), len(ns) - 1); k = len(w.split()); sure[ns[i]][0] += k; sure[ns[i]][1] += k * math.exp(min(0.0, lp.get(round(s, 2), -1.0)))
+        m["c"].update({n: [k, round(x, 2)] for n, (k, x) in sure.items() if k})
         for n in ns: m["t"][n] = new[n]; q.pop(n, None)
         if not q: Q.pop(m["id"], None)
         m["words"] = _count(m); m["dirty"] = True; m["used"] = _now()
@@ -819,7 +835,8 @@ Rules:
 - Amounts, dates, times and percentages exactly as they were said.
 - Simple spoken Egyptian Arabic (عامية مصرية بسيطة), short sentences. Technical words said in English may stay in English.
 Answer with ONE JSON object, nothing before it and nothing after it:
-{"title": "what it was about, 8 words at most", "gist": "the heart of it in 2-4 sentences", "points": ["the main things that were said, 12 at most"], "decisions": ["what was agreed"], "tasks": [{"who": "as said, or \\"\\"", "what": "what is to be done", "when": "as said, or \\"\\""}], "dates": ["each date or time that was set, and what it is for"], "questions": ["what stayed open"]}
+{"title": "what it was about, 8 words at most", "gist": "the heart of it in 2-4 sentences", "points": ["the main things that were said, 12 at most"], "decisions": ["what was agreed"], "tasks": [{"who": "as said, or \\"\\"", "what": "what is to be done", "when": "as said, or \\"\\""}], "dates": ["each date or time that was set, and what it is for"], "questions": ["what stayed open"], "persons": [{"name": "as said", "does": "one short simple sentence: what this person does or takes care of, or \\"\\""}]}
+«persons» = the people who seem to be IN the meeting: somebody spoken to by name, or who said who they are. Not somebody only talked about, no nickname like «يا باشا», and a name you aren't sure of gets «؟» after it. «does» only from what was said here, or from the known people listed with the transcript when it is clearly the same person; else "".
 A list with nothing in it is []. If hardly anything can be understood, say so in «gist» and leave the lists empty."""
 MERGE = "These are the minutes of the parts of ONE long meeting, in order, each made from its transcript by the rules above. Put them together into the minutes of the whole meeting: the same JSON, nothing twice, a later decision replaces the earlier one it changes."
 
@@ -842,6 +859,7 @@ def _shape(o):
     s = {"title": one(o.get("title"), 80), "gist": one(o.get("gist"), 1500)}
     for k in ("points", "decisions", "dates", "questions"): s[k] = [y for y in (one(x, 500) for x in many(k)) if y][:25]
     s["tasks"] = [y for y in ({w: one(x.get(w), 300 if w == "what" else 80) for w in ("who", "what", "when")} if isinstance(x, dict) else {"who": "", "what": one(x, 300), "when": ""} for x in many("tasks")) if y["what"]][:25]
+    s["persons"] = [y for y in ({"name": one(x.get("name"), 40), "does": one(x.get("does"), 160)} for x in many("persons") if isinstance(x, dict)) if y["name"]][:20]
     if not s["gist"] and not s["points"]: raise ValueError("an empty summary")
     s["title"] = s["title"] or "اجتماع"
     return s
@@ -905,13 +923,13 @@ def _parts(text, size):
             out[-1] += y + "\n"
     return [x for x in out if x.strip()]
 
-def _sum(text, ask, size, mins):
+def _sum(text, ask, size, mins, who=""):
     """→ the summary of the whole talk; a long one in parts, then the parts together (in steps, when they are too many for one answer)"""
     l, end, one = _parts(text, size), time.time() + SUM_ALL_S, ask; many = len(l) > 1
     def ask(system, user):
         if time.time() > end: raise RuntimeError("timeout")   # (an update of the NAS waits for it)
         return one(system, user)
-    l = [ask(SYSTEM, _marked(x, f"The transcript of a meeting of about {mins} minutes" + (f", part {i + 1} of {len(l)}:" if many else ":"))) for i, x in enumerate(l)]
+    l = [ask(SYSTEM, _marked(who + x if who else x, f"The transcript of a meeting of about {mins} minutes" + (f", part {i + 1} of {len(l)}:" if many else ":"))) for i, x in enumerate(l)]
     while len(l) > 1:
         js, step = [json.dumps(x, ensure_ascii=False) for x in l], []
         for x in js:
@@ -919,6 +937,23 @@ def _sum(text, ask, size, mins):
             else: step.append([x])
         l = [ask(SYSTEM + "\n" + MERGE, _marked("\n".join(x), "The minutes of the parts:")) if len(x) > 1 else json.loads(x[0]) for x in step]
     return l[0]
+
+# ---- whom his meetings are with (he said Dec 30 «ممكن تتشارك اسماء الشخصيات دي لسهوله التعرف عليهم و علي ادوارهم»): the names and what each does, from the meetings that are done, given to
+#      the next one's summary and correction. Nothing of its own is written: they are read from the meetings' own files (one he deletes takes its names along). To the NAS's Claude only
+def known(but="", most=40):
+    """→ [{name, does, n: in how many meetings}], the newest word on each, the ones met most often first"""
+    out = {}
+    for m in sorted(M.values(), key=lambda m: m["at"]):
+        if m["id"] == but or not m["sum"] or m["state"] != "done": continue
+        for p in m["sum"].get("persons", []):
+            k = _norm(p["name"])
+            if not k or "؟" in p["name"] or "?" in p["name"]: continue
+            o = out.setdefault(k, {"name": p["name"], "does": "", "n": 0}); o["n"] += 1; o["does"] = p["does"] or o["does"]
+    return sorted(out.values(), key=lambda o: -o["n"])[:most]
+
+def _known_text(but=""):
+    l = known(but)
+    return "People of his earlier meetings (material too; they may or may not be in this one, a name that SOUNDS like one of these is probably that person):\n" + "\n".join("- " + p["name"] + (": " + p["does"] if p["does"] else "") for p in l) + "\n\n" if l else ""
 
 # ---- the exact text (he said Dec 30 «تحري الدقه فاي اجتماع حتي لو هتتاخر فالوقت، الدقه رقم ١»): the machine's words read once more by the NAS's Claude, who knows by now what the
 #      meeting was about. It gives back only the lines it changes, and a line that is no longer like what was heard is not taken: it may mend a word, never write a new talk
@@ -928,7 +963,7 @@ For every line where you are confident that a word was misheard, write the line 
 - Egyptian colloquial stays Egyptian colloquial: never into فصحى, no better style, no punctuation or spelling changes for their own sake.
 - An English technical word, a product or a company written in broken Arabic letters: write it as it is known (in Latin letters when that is how it is written).
 - Never add what was not said, never complete a cut sentence, never leave words out, never join or split lines. Numbers, amounts and dates stay as they are unless the talk itself says them otherwise.
-- A name of a person: only when the same name is written right elsewhere in the talk.
+- A name of a person: only when the same name is written right elsewhere in the talk, or is one of the people of his earlier meetings listed above it.
 - Not sure? Leave the line alone. A line that makes no sense and that you can't mend stays as it is.
 Answer with ONE JSON object, nothing before it and nothing after it: {"lines": {"12": "the whole corrected line", …}} with ONLY the lines you changed; {"lines": {}} when there are none."""
 FIX_PART, FIX_ALL_S = 7000, 3000   # letters of talk in one answer; all of a meeting's
@@ -997,18 +1032,19 @@ def _summarise(m):
         s, by, why = (m["sum"], "claude", "") if again else (None, "", "")
         if words < 12 and not again: s, by = _shape({"title": "كلام قليل", "gist": re.sub(r"\[[\d:…]+\]\s*", "", text).replace("\n", " ")}), "itself"   # so little that it is its own summary: nobody makes more of it
         fixed = None
+        with _lock: ppl = _known_text(m["id"])
         for who, ask, size in (("claude", _claude, PART), ("dyna", _dyna, PART_DYNA)) if s is None else ():
-            try: s, by = _sum(text, ask, size, max(1, mins)), who; break
+            try: s, by = _sum(text, ask, size, max(1, mins), ppl), who; break
             except Exception as e: why = why or str(e) or type(e).__name__
         if by == "claude" and (not m["fixed"] or m["fixed"][2]):   # what it was about is known now: the words are read again with it, and the summary is made of the right ones
-            t, fixed = _fix(m, json.dumps({k: s[k] for k in ("title", "gist", "points")}, ensure_ascii=False))
+            t, fixed = _fix(m, json.dumps({k: s[k] for k in ("title", "gist", "points")}, ensure_ascii=False) + ("\n" + ppl if ppl else ""))
             with _lock:
                 if M.get(m["id"]) is not m or m["state"] != "summing": return
                 if fixed[0]: m["t"] = t; m["words"] = _count(m); text = _talk(m)
                 m["fixed"] = fixed   # (with the words: started again now, it isn't done twice)
                 m["dirty"] = True
             if fixed[0]:
-                try: s = _sum(text, _claude, PART, max(1, mins))
+                try: s = _sum(text, _claude, PART, max(1, mins), ppl)
                 except Exception: pass   # (the first one stays)
         with _lock:
             if M.get(m["id"]) is not m or m["state"] != "summing": return   # forgotten, or more of it came meanwhile (then it is summed up again)

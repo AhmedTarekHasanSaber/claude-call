@@ -14,6 +14,15 @@ GET = {"/farida/home.json", "/farida/conf.json", "/farida/mind.json", "/farida/h
 POST = {"/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think"}
 CONF = ("key", "voice", "lang", "call", "v", "models", "hear", "talk", "apps")   # apps: the apps' chip (Plex, the games …) on her phone too, he said Dec 30
 S = {"asked": 0, "no": 0, "t": 0.0, "v": 0, "lines": collections.deque(maxlen=30), "said": {}}
+R = {}   # each phone's own state, by its row (never one phone's build or ears' budget counted on another's)
+# Dec 30, one Farida for every person: what a switch of his («أماكني») opens at the house; what isn't here follows no switch. A camera's link can carry a password: the home Wi-Fi alone.
+NEED = {"/farida/hear": "mic", "/farida/name": "mic", "/farida/name/model.json": "mic", "/farida/again": "mic", "/farida/people": "face", "/farida/board.json": "board",
+        "/farida/news": "news", "/farida/news.json": "news", "/farida/cams.json": "cams", "/farida/stills.json": "cams", "/farida/still": "cams"}
+LAN = ("/farida/cams.json",)
+SOON = ("meet",)   # shown to him as not ready: a meeting has no owner yet, a phone with it would read all of his
+
+
+def of(row): return R.setdefault(row, {})
 
 
 def who(key):
@@ -25,13 +34,24 @@ def who(key):
 def is_kid(key): return bool(who(key))
 
 
-def gate(path, now=None):
-    """None = her phone may ask for this, else (403, body)"""
-    S["t"] = now or time.time()
-    if path in GET or path in POST: S["asked"] += 1; return None
-    if re.fullmatch(r"/farida/board/[0-9a-f]{16}\.ogg", path): S["asked"] += 1; return None   # (a star's reason in her voice, as the tablet's)
+def need(path):
+    """the switch a path stands behind, "" = none"""
+    if re.fullmatch(r"/farida/board/[0-9a-f]{16}\.ogg", path): return "board"
+    if re.fullmatch(r"/farida/news/[0-9a-f]{16}\.(?:ogg|jpg|more)", path): return "news"
+    if re.fullmatch(r"/farida/still/[A-Za-z0-9_\-]{1,40}\.jpg", path): return "cams"
+    return NEED.get(path, "")
+
+
+def gate(path, now=None, f=None, lan=True, post=False):
+    """None = this phone may ask for it, else (403, body). f = its switches (farida_places.switches); none given = what a phone had before them"""
+    import farida_places
+    f = farida_places.SW_DEF if f is None else f; S["t"] = now or time.time(); n = need(path)
+    if post: ok = path in POST and (not n or bool(f.get(n))) or path == "/farida/board" and f.get("board") == 2
+    elif n: ok = bool(f.get(n)) and (lan or path not in LAN)
+    else: ok = path in GET or path in POST
+    if ok: S["asked"] += 1; return None
     S["no"] += 1
-    return 403, {"error": "not for her", "role": "kid"}
+    return 403, {"error": "not for her", "role": "kid", **({"off": n} if n and not f.get(n) else {})}
 
 
 def home(app=0):
@@ -39,9 +59,10 @@ def home(app=0):
     return {"t": time.time(), "weather": None, "wx_at": 0, "app": int(app or 0), "net": None, "cams": [], "role": "kid"}
 
 
-def conf(c):
-    """her settings: the voice's key and voice, never the tablet's buttons, faces, meetings or his places"""
+def conf(c, f=None):
+    """her settings: the voice's key and voice, never the tablet's buttons, faces, meetings or his places; f = her switches, which her page follows as they change"""
     out = {k: c[k] for k in CONF if k in c}; out["role"] = "kid"
+    if f is not None: out["f"] = {k: v for k, v in f.items() if k not in SOON}
     if isinstance(c.get("name"), dict): out["name"] = {"rec": None, "mv": c["name"].get("mv", 0)}
     return out
 
@@ -72,8 +93,8 @@ def board(b, mine, same):
 
 
 HEAR_MIN = 40   # a noisy place around her phone never stands in the way of the tablet's own ears
-def noisy(now=None):
-    now = now or time.time(); h = S.setdefault("hear", collections.deque(maxlen=HEAR_MIN))
+def noisy(now=None, row=""):
+    now = now or time.time(); h = (of(row) if row else S).setdefault("hear", collections.deque(maxlen=HEAR_MIN))
     if len(h) == HEAR_MIN and now - h[0] < 60: return True
     h.append(now); return False
 
@@ -106,18 +127,26 @@ def mind_in(obj):
     return None
 
 
-def diag_in(obj, now=None):
+def diag_in(obj, now=None, row=""):
     """her failures, in RAM (a few lines: the kind and its first words, never what was said to her)"""
-    now = now or time.time(); n = 0
+    now = now or time.time(); n = 0; o = of(row) if row else S
     if isinstance(obj, dict):
         d = obj.get("dev") if isinstance(obj.get("dev"), dict) else obj   # (Diag.java sends them under "dev")
-        S["v"] = int(d.get("v") or 0) if str(d.get("v") or "").isdigit() else S["v"]
-        st = "build %d, page %s, update: %s" % (S["v"], str(d.get("ui") or "-")[:12], re.sub(r"[\x00-\x1f]", " ", str(d.get("upd") or "-"))[:80])
-        if st != S.get("st"): S["st"] = st; S["told"] = st   # (the house writes it to its diag once per change: agent.py)
+        o["v"] = S["v"] = int(d.get("v") or 0) if str(d.get("v") or "").isdigit() else o.get("v", 0)
+        st = "build %d, page %s, update: %s" % (o["v"], str(d.get("ui") or "-")[:12], re.sub(r"[\x00-\x1f]", " ", str(d.get("upd") or "-"))[:80])
+        if st != o.get("st"): o["st"] = st; o["told"] = st   # (the house writes it to its diag once per change: agent.py)
         for e in (obj.get("errors") or obj.get("page_errors") or [])[:10] if isinstance(obj.get("errors") or obj.get("page_errors"), list) else []:
             t = re.sub(r"[\x00-\x1f]", " ", str(e if not isinstance(e, dict) else e.get("m") or e.get("msg") or e))[:160]
             if t: S["lines"].append((int(now), t)); n += 1
     return 200, {"ok": True, "kept": n}
+
+
+def pid(row, more, names, kids, same):
+    """who of the people she knows this phone's owner is: his own choice on the row, else (as before) the young one of the same name; "" = nobody"""
+    import farida_pal
+    p = str((more or {}).get("pid") or "")
+    if p: return p if p in names and (names[p] or {}).get("role") != "owner" else ""
+    return farida_pal.pid_of((more or {}).get("name"), names, same, kids)
 
 
 def counts():

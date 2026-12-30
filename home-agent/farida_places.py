@@ -151,9 +151,58 @@ def _more_write():
     fd = os.open(_more_file() + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf8") as fh: json.dump(_more, fh, ensure_ascii=False)
     os.replace(_more_file() + ".tmp", _more_file()); _more_all()
+# Dec 30 (his big ask: one Farida on every person's phone; what each one has is switched from «أماكني», with no APK): a row's switches and who it is of the people Farida knows.
+# "f" {switch: 0 | 1, board: 0 nothing · 1 to look · 2 to change}; the location's switch is the row's old "on"; "pid" = the person of the faces (his choice, never the owner).
+SW = ("board", "cams", "cal", "clock", "news", "meet", "mic", "spk", "face", "loc")
+SW_DEF = {"board": 1, "cams": 0, "cal": 0, "clock": 0, "news": 0, "meet": 0, "mic": 1, "spk": 1, "face": 1}   # (what a linked phone had before the switches)
+def switches(k):
+    """{switch: 0 | 1 (board to 2)} of a row; {} = nobody's"""
+    v = _more.get(k)
+    if not v: return {}
+    f = v.get("f") if isinstance(v.get("f"), dict) else {}
+    return {**{x: int(f[x]) if isinstance(f.get(x), int) else d for x, d in SW_DEF.items()}, "loc": int(on(k))}
+def settled(k): return isinstance((_more.get(k) or {}).get("f"), dict)
+def as_today(k, app):
+    """a phone of today said which app it is: what it has now is written on its row once (Koky's: no stars board)"""
+    if k not in _more or settled(k) or app not in ("layan", "koky"): return
+    with farida_car._lock: _more[k]["f"] = {"board": 0 if app == "koky" else 1}; _more_write()
+def switch(o):
+    """his page: {id, k, v} → what to tell him"""
+    k, x, v = str(o.get("id") or ""), str(o.get("k") or ""), o.get("v")
+    if k not in _more: raise ValueError("الشخص ده مش موجود")
+    if x not in SW or isinstance(v, float) or not isinstance(v, (bool, int)) or not 0 <= int(v) <= (2 if x == "board" else 1): raise ValueError("زرار مش معروف")
+    with farida_car._lock:
+        if x == "loc": _more[k]["on"] = bool(v)
+        else: _more[k]["f"] = dict(_more[k].get("f") or {}, **{x: int(v)})
+        _more_write()
+    if x == "loc" and not v: _forget(k)
+    return "✓ اتفتح" if v else "✓ اتقفل"
+def tie(o, people):
+    """his page: {id, pid} = this phone's owner is that person of the faces ("" = nobody). people = {pid: {role}}"""
+    k, p = str(o.get("id") or ""), str(o.get("pid") or "")
+    if k not in _more: raise ValueError("الشخص ده مش موجود")
+    if p and (p not in people or (people[p] or {}).get("role") == "owner"): raise ValueError("اختار حد من اللي فريدة عارفاهم")
+    with farida_car._lock:
+        for r in _more.values():
+            if p and r.get("pid") == p: r.pop("pid")   # (one person is one row)
+        _more[k].pop("pid", None)
+        if p: _more[k]["pid"] = p
+        _more_write()
+    return "✓ اتربط"
+def adopt(k, h):
+    """the phone that has the stars board (its key's hash) is this row's: it keeps its board, and everything else of hers is off till he opens it"""
+    if k not in _more: raise ValueError("الشخص ده مش موجود")
+    if not re.fullmatch(r"[0-9a-f]{64}", str(h or "")): raise ValueError("مفيش موبايل واحد عليه لوحة النجوم")
+    with farida_car._lock:
+        for r in _more.values():
+            if r.get("h") == h: r.pop("h")
+        _more[k]["h"] = h
+        if not settled(k): _more[k]["f"] = {**{x: 0 for x in SW_DEF}, "board": 2}
+        _more_write()
+    return "✓ اتربط"
 def more(now=None):
     """for his page: [{id, name, g, on, linked, ago (minutes since that phone spoke; None = never)}]"""
-    now = now or time.time(); return [{"id": k, "name": _more[k]["name"], "g": int(fem(k)), "on": on(k), "linked": bool(_more[k].get("h")), "ago": int((now - _st[k]["t"]) / 60) if _st[k]["t"] else None} for k in WHO[2:]]
+    now = now or time.time(); return [{"id": k, "name": _more[k]["name"], "g": int(fem(k)), "on": on(k), "linked": bool(_more[k].get("h")), "f": switches(k), "pid": _more[k].get("pid") or "", "ago": int((now - _st[k]["t"]) / 60) if _st[k]["t"] else None} for k in WHO[2:]]
 def more_op(o, now=None):
     """his page: {set: {id?, name?, g?, on?}} | {del: id} | {code: id} → (what to tell him, the code or "")"""
     now = now or time.time()
