@@ -567,7 +567,7 @@ def _script(name, body):   # onto the ears' folder, only when it changed
 def _fill(cmd): return cmd.replace("__DIR__", EARS_HOST).replace("__NAME__", NAME).replace("__PORT__", str(PORT)).replace("__CAP__", str(CAP_MB)).replace("__NEED__", str(NEED_MB)).replace("__MODEL__", MODEL)
 
 def _fetch(now, force=False):
-    """the model (0.8 GB, once) at a quiet time: long before the first meeting. At most one try in 6 h, whatever restarts here; what is cut goes on from where it stopped"""
+    """the model (3 GB, once) at a quiet time: long before the first meeting. At most one try in 6 h, whatever restarts here; what is cut goes on from where it stopped"""
     if _model_there(): return "there"
     f = os.path.join(EARS, "models", MODEL + ".try")
     try: ago = now - os.path.getmtime(f)
@@ -579,7 +579,7 @@ def _fetch(now, force=False):
         os.utime(f, (now, now)); _script("scribe_get.py", GET_PY)
     except OSError as e: return f"no room for it: {e.strerror}"
     ok, said = _ssh(_fill(FETCH).replace("__GET__", json.dumps({"base": "https://huggingface.co/", "from": FROM, "files": FILES, "to": "/ears/models/" + MODEL})))
-    _say("the model is being fetched (once, 0.8 GB)" if ok else "the model wasn't fetched: " + said)
+    _say("the model is being fetched (once, 3 GB)" if ok else "the model wasn't fetched: " + said)
     return "fetching" if ok else said
 
 def _ping():

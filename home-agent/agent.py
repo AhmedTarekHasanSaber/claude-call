@@ -1195,7 +1195,7 @@ def serve_clips(outside=False):
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
                 if p.endswith("jpg"): b = _arr_pic("place" if "of=place" in self.path else "home" if "of=home" in self.path else "who"); return self._send(200, b, "image/jpeg") if b else self._send(404, {"error": "no picture"})
-                a = farida_car.arrive(); return self._send(200, (a and (farida_map.both(a, farida_places.point("home"), way=farida_places.way((a["lat"], a["lon"]), wait=8)) if "v=2" in self.path else farida_map.view(a["lat"], a["lon"]))) or {})   # (v=2: her tablet from build 152)
+                a = farida_car.arrive(); return self._send(200, (a and (farida_map.both(a, farida_places.point("home"), way=farida_places.way(_tv_way_from(a), wait=5)) if "v=2" in self.path else farida_map.view(a["lat"], a["lon"]))) or {})   # (v=2: her tablet from build 152; the road starts at the saved place, made ahead: at once, as on the TV)
             cmm = re.fullmatch(r"/farida/carmsg/([0-9a-f]{12})", p)
             if cmm:   # Dec 26: his voice from the car, for the paired tablet to play (the car itself is refused by its own list)
                 no = _farida_gate("/farida/carmsg/", ip, self.headers.get("X-Farida-Key", ""))

@@ -96,6 +96,11 @@ class ArrivalCardNotBlank(unittest.TestCase):
             self.assertEqual(A._tv_way_from({"lat": 10.501, "lon": 20.501, "place": "uni"}), (10.5, 20.5))
             self.assertEqual(A._tv_way_from({"lat": 10.9, "lon": 20.9, "place": "uni"}), (10.9, 20.9))   # (not there: from the fix)
 
+    def test_the_tablets_map_takes_the_same_road_and_answers_in_time(self):
+        with open(os.path.join(os.path.dirname(self.A.__file__), "agent.py"), encoding="utf-8") as f: s = f.read()
+        l = next(x for x in s.split("\n") if '"v=2" in self.path' in x)
+        self.assertIn("way=farida_places.way(_tv_way_from(a), wait=5)", l)   # (the saved place's road, made ahead; the tablet's own ask gives up after a few seconds)
+
     def test_her_words_and_the_taa(self):
         P = self.A.farida_places; old = dict(P._more)
         try:
