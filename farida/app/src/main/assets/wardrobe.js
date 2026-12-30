@@ -38,8 +38,8 @@
     badge: { t: "كارنيه الشغل", c: [[NAVY, SKY], [TEAL, GOLD], [WINE, CREAM]], draw(a, b) {   // Dec 30 night (his ticket #14): her name on it, and the work's own name and logo from «أماكني» (the house's, never in git)
       path("M-12 24.6L-1.6 35.4M12 24.6L1.6 35.4", null, css(a), 2); const card = "M-10 36.4Q-10 35 -8.6 35H8.6Q10 35 10 36.4V51.8Q10 53.2 8.6 53.2H-8.6Q-10 53.2 -10 51.8Z";
       path(card, down(35, 53.4, WHITE, [208, 216, 232])); inside(card, () => path("M-10 35H10V40.4H-10Z", css(a)));
-      const say = (t, y, max, size, col, bold) => { if (!t || !c.fillText) return; let f = size; c.font = (bold ? "bold " : "") + f + "px sans-serif"; while (f > 1.2 && c.measureText && c.measureText(t).width > max) { f -= .2; c.font = (bold ? "bold " : "") + f + "px sans-serif"; }
-        c.fillStyle = col; c.textAlign = "center"; c.textBaseline = "middle"; try { c.direction = "rtl"; } catch (e) { /* old WebView */ } c.fillText(t, 0, y); };
+      const say = (t, y, max, size, col, bold) => { if (!t || !c.fillText) return; inside(card, () => { c.scale(.1, .1); let f = size * 10; const F = () => { c.font = (bold ? "bold " : "") + Math.round(f) + "px sans-serif"; }; F();   // (drawn ten times bigger, then scaled down: a WebView's smallest font never swells it)
+        while (f > 12 && c.measureText && c.measureText(t).width > max * 10) { f -= 2; F(); } c.fillStyle = col; c.textAlign = "center"; c.textBaseline = "middle"; try { c.direction = "rtl"; } catch (e) { /* old WebView */ } c.fillText(t, 0, y * 10); }); };
       const L0 = BADGE.logo; if (L0 && L0.width) { const r = Math.min(7.4 / L0.width, 6.6 / L0.height), w = L0.width * r, h = L0.height * r; path("M-4.6 40.9H4.6V48.1H-4.6Z", css(WHITE)); try { c.drawImage(L0, -w / 2, 44.5 - h / 2, w, h); } catch (e) { /* not drawable yet */ } }
       else for (const s of [-1, 1]) oval(s * 2.2, 44.2, 1.4, 1.9, css([42, 196, 188]));
       say(BADGE.name, 37.7, 18, 2.6, css(WHITE), true); say("فريدة", 50.6, 18, 3.2, css(D(a, .2)), true); if (!BADGE.name) path("M-4.4 37.7H4.4", null, css(b), 1.2); } },
@@ -121,6 +121,7 @@
   const next = (set) => { const l = [...new Set(set)].filter((x) => x !== S.on || set.length === 1); return l.sort((a, b) => (S.used[a] || 0) - (S.used[b] || 0))[0] || ""; };
   const JOB = /(^|\+)(tie|bowtie|badge)/;
   function tick() {
+    if (/(^|\+)badge/.test(S.on) && (!BADGE.name || !BADGE.logo)) { try { badgeNow(); } catch (e) { err(e, "badge"); } }   // (a house that didn't answer: asked again, every 5 or 30 min, while she wears it)
     const t = now(); if (W.FaridaCar && W.FaridaCar.on) return;   // (in the car her eyes are calm)
     const F = W.Face; if (F && F.meeting) return; const s = situation(), k = s ? s.key : "", pl = place();
     if (S.bareAt && S.bareAt !== pl) { S.bareTill = 0; S.bareAt = ""; }
@@ -145,9 +146,9 @@
     const t = now(); if (t - BADGE.at < 30 * MIN || typeof W.fetch !== "function") return; BADGE.at = t;
     const drop = () => { for (const k of Object.keys(kept)) if (/^badge/.test(k)) delete kept[k]; };
     W.fetch("nas/farida/carplace.json?badge=1", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
-      if (!j) return; const n = String(j.name || "").slice(0, 28); if (n !== BADGE.name) { BADGE.name = n; drop(); }
+      if (!j) { BADGE.at = t - 25 * MIN; return; } const n = String(j.name || "").slice(0, 28); if (n !== BADGE.name) { BADGE.name = n; drop(); }
       if (!j.logo) { if (BADGE.logo) { BADGE.logo = null; drop(); } return; }
-      const im = new W.Image(); im.onload = () => { BADGE.logo = im; drop(); }; im.src = "nas/farida/carpin.jpg?of=work&t=" + Math.floor(t / 60000);
+      const im = new W.Image(); im.onload = () => { BADGE.logo = im; drop(); }; im.onerror = () => { BADGE.at = now() - 25 * MIN; }; im.src = "nas/farida/carpin.jpg?of=work&t=" + Math.floor(t / 60000);
     }).catch(() => { BADGE.at = t - 25 * MIN; });   // (the house didn't answer: again in 5 min)
   }
   const kept = {}, LOW = /^(tie|bowtie|badge|pearls|scarf)$/, box = (n) => (LOW.test(n) ? [-34, 22, 68, 32] : /^(glasses|muffs|phones)$/.test(n) ? [-54, -47, 108, 74] : [-46, -48, 96, 44]);   // only its own corner is copied with every frame (the tablet is slow)
