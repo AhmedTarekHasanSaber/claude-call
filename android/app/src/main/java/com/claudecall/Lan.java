@@ -138,7 +138,9 @@ public class Lan {
             String id = "r-" + Long.toString(System.nanoTime(), 36); long ts = System.currentTimeMillis();
             String[] r = fetch(base + "/cc/out/" + topic + "?since=" + since + "&id=" + id + "&ts=" + ts + "&sig=" + sign(secret, id, ts, "out:" + topic), null, 6000);
             if (!"200".equals(r[0])) return null;
-            return new JSONObject(r[1]).optJSONArray("items");
+            JSONObject o = new JSONObject(r[1]);
+            if ("q".equals(topic) && o.has("dnd")) ListenService.dndUntil = o.optLong("dnd", 0);   // meeting mode (Dec 30)
+            return o.optJSONArray("items");
         } catch (Exception e) { return null; }
     }
 

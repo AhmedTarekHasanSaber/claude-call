@@ -470,8 +470,20 @@ public class ListenService extends Service {
     static boolean ringPending() { return pendingRing != null; }
 
     /** Shows the incoming-call notification (full screen when locked) for the head of the queue. */
+    // Dec 30 (he asked: in meeting mode no call or ring from Farida): the house says until when (`dnd`, epoch seconds, in its /cc/out/q
+    // answer, moved on while the meeting goes); a call meanwhile waits in the queue (it doesn't expire) and rings after. A call the
+    // house cancels meanwhile leaves the queue (decidedElsewhere), so nothing rings twice.
+    static volatile long dndUntil;
+    static boolean inMeeting() { return dndUntil * 1000L > System.currentTimeMillis(); }
+    private static final android.os.Handler dndH = new android.os.Handler(android.os.Looper.getMainLooper());
     public static void ring(Context c) {
         long now = System.currentTimeMillis();
+        if (inMeeting()) {
+            for (Question x : queue) x.receivedAt = now;   // (held: fresh when the meeting ends)
+            final Context app = c.getApplicationContext();
+            dndH.removeCallbacksAndMessages(null); dndH.postDelayed(() -> ring(app), 30_000);
+            return;
+        }
         queue.removeIf(x -> now - x.receivedAt > 10 * 60 * 1000L);
         Question q = queue.peek();
         if (q == null) return;
