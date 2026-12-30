@@ -266,11 +266,14 @@ let herWhy = '', noWhere = false;
   // Dec 30 (one Farida app, each person's switches from «أماكني»): the switches, the board's three states, «قريب», «ده مين؟», adopt
   await goPpl();
   { const r = '.fplk[data-k=k1] '; const t = await p.$eval(r + '.fplsw', (e) => e.textContent).catch(() => '');
-    if (!/التحكم في لوحة النجوم · مقفولة/.test(t) || !/الاجتماعات · قريب/.test(t) || /الموقع/.test(t)) errs.push('the switches: ' + t);
+    if (!/اللي في تطبيقه · 4\/8/.test(t) || /الساعة/.test(t)) errs.push('the switches closed: ' + t);
+    await p.click(r + '[data-k=fsw]'); await p.waitForTimeout(400);
+    { const t2 = await p.$eval(r + '.fplsw', (e) => e.textContent);
+      if (!/على الشاشة/.test(t2) || !/اللعب والحكايات/.test(t2) || !/التحكم في لوحة النجوم · مقفولة/.test(t2) || !/الاجتماعات · قريب/.test(t2) || !/الفوازير · قريب/.test(t2) || /الموقع/.test(t2)) errs.push('the switches open: ' + t2); }
     if (!(await p.$(r + '[data-fs=meet][disabled]'))) errs.push('«قريب» not disabled');
     await p.click(r + '[data-fs=board]'); await p.waitForTimeout(1200);
     if (!lp().sw || lp().sw.k !== 'board' || lp().sw.v !== 1) errs.push('board switch: ' + JSON.stringify(lp()));
-    if (!/لوحة النجوم · يتفرج/.test(await p.$eval(r + '.fplsw', (e) => e.textContent))) errs.push('board shows 1');
+    if (!/لوحة النجوم · يتفرج/.test(await p.$eval(r + '.fplsw', (e) => e.textContent))) errs.push('board shows 1 and stays open');
     await p.click(r + '[data-fs=cams]'); await p.waitForTimeout(1200);
     if (!lp().sw || lp().sw.k !== 'cams' || lp().sw.v !== 0) errs.push('cams switch: ' + JSON.stringify(lp()));
     if (!(await p.$(r + '[data-k=adopt]'))) errs.push('no adopt on an unlinked row');

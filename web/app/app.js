@@ -4386,12 +4386,19 @@
       // Dec 30 (he said: ONE Farida app on every person's device, and what each one has is switched from here): each one's switches,
       // «ده مين؟» (which of the people Farida knows by face this device is), and her old stars-board phone handed to a row. Shown only
       // when the house sends them (f / pid); «قريب» = a switch the house hasn't made yet. «الموقع» is the row's own on/off above.
-      const FSW = [["board", "التحكم في لوحة النجوم"], ["cams", "الكاميرات"], ["cal", "النتيجة"], ["clock", "الساعة"], ["news", "نشرة الأخبار"], ["meet", "الاجتماعات"], ["mic", "المايك"], ["spk", "السماعات"], ["face", "الكاميرا (تعرف اللي قدامها)"]];
+      // (Dec 30, he said «نظم شويه … الزراير مرتبه»: in groups, closed behind one line per person that says how many are on)
+      const FGRP = [["على الشاشة", [["clock", "الساعة"], ["cal", "النتيجة"], ["news", "نشرة الأخبار"], ["cams", "الكاميرات"], ["board", "التحكم في لوحة النجوم"]]],
+        ["تسمع وتتكلم وتشوف", [["mic", "المايك"], ["spk", "السماعات"], ["face", "الكاميرا (تعرف اللي قدامها)"]]],
+        ["اللعب والحكايات", [["draw", "الرسم عالشاشة"], ["riddle", "الفوازير"], ["joke", "النكت"], ["story", "الحواديت"], ["q20", "لعبة الـ ٢٠ سؤال والنجمة"], ["games", "بقية الألعاب"]]],
+        ["الشغل", [["meet", "الاجتماعات"]]]];
+      const FSW = FGRP.flatMap((g) => g[1]), fOpen = new Set();
       const BOARD3 = ["مقفولة", "يتفرج", "يتحكم"];
       const swHtml = (k) => { if (!k.f || typeof k.f !== "object") return ""; const soon = Array.isArray(raw.farida_soon) ? raw.farida_soon : [];
         const who = k.pid && fppl ? (fppl.find((y) => y.id === k.pid) || {}).name : "";
-        return `<div class="fplsw"><small class="fqh">${esc(tr("اللي في تطبيقه"))}</small><div class="chips">${FSW.map(([w, t]) => { const v = +k.f[w] || 0, sn = soon.includes(w);
-            return `<button class="chip${v ? " on" : ""}${sn ? " soon" : ""}" data-fs="${w}"${sn ? " disabled" : ""}>${esc(tr(t))}${w === "board" ? " · " + esc(tr(BOARD3[v] || BOARD3[0])) : ""}${sn ? " · " + esc(tr("قريب")) : ""}</button>`; }).join("")}</div>
+        const has = (w) => w in k.f && !soon.includes(w), nOn = FSW.filter(([w]) => has(w) && +k.f[w]).length, nAll = FSW.filter(([w]) => has(w)).length, op = fOpen.has(k.id);
+        return `<div class="fplsw"><button class="chip fswhead${op ? " on" : ""}" data-k="fsw">${esc(tr("اللي في تطبيقه"))} · ${nOn}/${nAll} ${op ? "▴" : "▾"}</button>
+          ${op ? FGRP.map(([g, ws]) => `<small class="fqh fswg">${esc(tr(g))}</small><div class="chips">${ws.map(([w, t]) => { const v = +k.f[w] || 0, sn = !has(w);   // (one the house doesn't have yet: «قريب»)
+            return `<button class="chip${v && !sn ? " on" : ""}${sn ? " soon" : ""}" data-fs="${w}"${sn ? " disabled" : ""}>${esc(tr(t))}${w === "board" && !sn ? " · " + esc(tr(BOARD3[v] || BOARD3[0])) : ""}${sn ? " · " + esc(tr("قريب")) : ""}</button>`; }).join("")}</div>`).join("") : ""}
           <div class="chips"><button class="chip${k.linked && !k.pid ? " pmgo" : ""}" data-k="tie">${esc(k.pid ? tr("ده مين؟") + ": " + (who || tr("متعرّف")) : tr("ده مين؟"))}</button>${+raw.farida_board_phones === 1 && !k.linked ? `<button class="chip" data-k="adopt">${esc(tr("موبايل لوحة النجوم يبقى بتاعه"))}</button>` : ""}</div></div>`; };
       const tiePick = async (k) => {
         try { if (!fppl) fppl = await FaridaTab.people(); } catch (er) { toast(why(er)); return; }
@@ -4430,6 +4437,7 @@
             else if (a === "name") { const n = (prompt(tr("الاسم الجديد"), k.name || "") || "").trim().slice(0, 20); if (!n || n === k.name) return;
               send(/^k/.test(k.id) ? { more: { set: { id: k.id, name: n } } } : { names: { [k.who]: n } }); }
             else if (a === "g") send({ more: { set: { id: k.id, g: +k.g === 1 ? 0 : 1 } } });   // (the house's guess from the name until he chooses)
+            else if (a === "fsw") { if (fOpen.has(k.id)) fOpen.delete(k.id); else fOpen.add(k.id); peopleDraw(); }
             else if (a === "tie") tiePick(k);
             else if (a === "adopt") { if (confirm(tr("موبايل لوحة النجوم القديم يبقى بتاع") + " " + (k.name || "") + "؟")) send({ adopt: k.id }); }
             else if (a === "code") { b.disabled = true; await send({ more: { code: k.id } }); b.disabled = false; }

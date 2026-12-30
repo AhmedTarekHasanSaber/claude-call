@@ -1198,3 +1198,4 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fplgo b{font-size:17px}.fplgo small{opacity:.7;font-size:12.5px;line-height:1.4}
 .fplpair .fplcode{margin:4px 14px 14px;padding:10px 12px;border-radius:12px;background:#0f2a1c}.fplpair .fplcode b{font-size:30px;letter-spacing:4px;display:block;color:#5fd38d}.fplpair .fplcode small{display:block}
 .fplsw{margin-top:8px}.fplsw .chip.soon{opacity:.45}
+.fswg{display:block;margin:8px 2px 2px;opacity:.75}.fswhead{font-weight:600}
