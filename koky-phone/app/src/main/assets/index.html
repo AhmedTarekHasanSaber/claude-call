@@ -207,6 +207,8 @@
     else toast("مقدرتش أشوف التحديثات، جرّبي تاني");
   };
   if (N && N.paired && N.paired()) homeShow(); else pairShow("");
+  // the screen came up WITH her face and her talk in it (not just this script): the house's copy of it is good (Ui.java)
+  try { if (N && N.uiOk && window.Pal && window.Face && (!linked() || palUp)) N.uiOk(); } catch (e) { }
 })();
 </script>
 </body>

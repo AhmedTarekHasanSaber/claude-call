@@ -17,6 +17,7 @@ import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
 import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
 import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
 import farida_pal   # Dec 29: Farida on a young one's own phone
+import kid_ui   # Dec 30: the young ones' apps' screens from the house, not a new APK (farida-koky / farida-layan)
 import farida_places   # Dec 28: his places by name: what is said when he arrives and leaves, his phone's list
 import farida_map   # Dec 26: the house's own map of Egypt and his pin, for «بابا وصل البيت» (farida-tablet)
 import farida_car   # Dec 26: her app in his car, a second device with a key and a role of its own (asked for by farida-car)
@@ -1437,6 +1438,7 @@ def lan_get(path, outside=False):
         items = ntfy.kept(parts[1], since)
         if outside: items = [dict(x, m=p) for x, p in ((x, ntfy.public(x["m"])) for x in items) if p is not None]   # (the door from the internet: what only the house may read stays here too)
         return 200, {"t": time.time(), "items": items}, None
+    if parts and parts[0] == "kidui": return (404, {"error": "no"}, None) if outside else kid_ui.get(parts[1:])   # (Dec 30: Malika's / Layan's screen from the house; never on the door from the internet)
     if parts and parts[0] in ("app", "manifest.json"):
         rel = "/".join(parts)
         if rel not in _webapp_files() and rel != "app/": return 404, {"error": "no"}, None
@@ -16959,6 +16961,7 @@ if __name__ == "__main__":
     threading.Timer(30, tv_origin_resume).start()
     threading.Thread(target=event_start_loop, daemon=True).start()   # a clip round a restart cut off: its waiting events, then the TV back
     threading.Thread(target=webapp_mirror, daemon=True).start()
+    threading.Thread(target=kid_ui.loop, kwargs={"diag": diag}, daemon=True).start()
     wan_swap_resume()   # a swap the NAS's own restart cut in the middle (Dec 29): before the health loop looks
     threading.Thread(target=router_health, daemon=True).start()
     threading.Thread(target=alive_loop, daemon=True).start()

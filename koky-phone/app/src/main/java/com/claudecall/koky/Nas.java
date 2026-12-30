@@ -21,7 +21,7 @@ final class Nas {
     private static final Object LOCK = new Object();
     private static long lastFind;
 
-    static final class Res { int code; String text = ""; String via = ""; boolean sent; }
+    static final class Res { int code; String text = ""; String via = ""; boolean sent; byte[] bytes; }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("board", Context.MODE_PRIVATE); }
 
@@ -58,6 +58,15 @@ final class Nas {
         return r;
     }
 
+    /** a GET through the app's own Tailscale only (the house's WireGuard identity), never the Wi-Fi's /24: what must be trusted */
+    static Res callTs(Context c, String path) {
+        String raw = prefs(c).getString("ts", ""), own = raw.isEmpty() ? "" : Ts.base(raw);
+        if (own.isEmpty()) { Res r = new Res(); r.via = "none"; return r; }
+        Res r = http(c, own + path, "GET", null, 10000);
+        r.via = r.code > 0 ? "ts" : "none";
+        return r;
+    }
+
     static Res http(Context c, String url, String method, String body, int ms) {
         Res r = new Res();
         HttpURLConnection h = null;
@@ -65,7 +74,7 @@ final class Nas {
             h = (HttpURLConnection) new URL(url).openConnection();
             h.setConnectTimeout(ms); h.setReadTimeout(ms + 4000);
             h.setRequestMethod("POST".equals(method) ? "POST" : "GET");
-            if (url.contains("/board/") || url.contains("/pal/")) { h.setRequestProperty("X-Board-Key", key(c)); h.setRequestProperty("X-Board-V", String.valueOf(build(c))); h.setRequestProperty("X-Board-P", Place.word(c)); }   // (its build: the house says which one her phone has)   // its key to the board alone, never to the Wi-Fi's search
+            if ((url.contains("/board/") || url.contains("/pal/")) && !url.contains("/cc/kidui/")) { h.setRequestProperty("X-Board-Key", key(c)); h.setRequestProperty("X-Board-V", String.valueOf(build(c))); h.setRequestProperty("X-Board-P", Place.word(c)); }   // (its build: the house says which one her phone has)   // its key to the board alone, never to the Wi-Fi's search
             if ("POST".equals(method)) {
                 byte[] b = (body == null ? "{}" : body).getBytes("UTF-8");
                 h.setDoOutput(true); h.setRequestProperty("Content-Type", "application/json");
@@ -77,8 +86,9 @@ final class Nas {
             InputStream in = r.code >= 400 ? h.getErrorStream() : h.getInputStream();
             if (in != null) {
                 ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
-                while ((n = in.read(buf)) > 0 && o.size() < 512 * 1024) o.write(buf, 0, n);
-                in.close(); r.text = o.toString("UTF-8");
+                int most = url.contains("/cc/kidui/") ? 2 * 1024 * 1024 : 512 * 1024;   // (a file of her screen: up to 2 MB, as the house keeps)
+                while ((n = in.read(buf)) > 0 && o.size() <= most) o.write(buf, 0, n);
+                in.close(); r.bytes = o.size() > most ? null : o.toByteArray(); r.text = o.toString("UTF-8");
             }
         } catch (Exception e) { r.code = 0; }
         finally { if (h != null) h.disconnect(); }

@@ -26,7 +26,7 @@ const path = require('path'), fs = require('fs');
     S.ME = { key: 'K', voice: 'Kore', models: ['m1'], name: 'Kid', girl: true, small: false, known: true, facts: [], bond: [], ask: [] };
     window.Nas = {
       awake: (on) => { (S.awake = S.awake || []).push(on); },
-      net: () => String(3 * 1024 * 1024), quit: () => { S.quit = (S.quit || 0) + 1; },
+      net: () => String(3 * 1024 * 1024), quit: () => { S.quit = (S.quit || 0) + 1; }, uiOk: () => { S.uiOk = (S.uiOk || 0) + 1; },
       version: () => 161, latest: () => S.latest || 0, paired: () => S.paired, setPaired: (v) => { S.paired = v; keep(); },
       ts: () => JSON.stringify(S.ts === 'NeedsLogin' ? { state: S.ts, url: 'https://login.tailscale.com/a/abc123def' } : { state: S.ts }),
       place: () => S.place, upNow: () => { S.ups++; setTimeout(() => onUp(S.upRes || 'same'), 30); },
@@ -97,6 +97,7 @@ const path = require('path'), fs = require('fs');
   // reopened: straight home, never a board op
   await p.reload(); await p.waitForTimeout(500);
   if (!(await vis('#face')) || await vis('#pair')) errs.push('reopened: her face');
+  if (!(await p.evaluate(() => __S.uiOk))) errs.push('the screen tells the app it came up (uiOk)');
   const paths = await p.evaluate(() => __S.paths);
   if (paths.some((x) => !/^(POST \/board\/pair|GET \/pal\/me\.json|POST \/pal\/(talk|note))$/.test(x))) errs.push('only pairing and her talk: ' + paths.join(','));
   if (!(await vis('#tscard'))) errs.push('Tailscale needs his QR: its card shows over her face');
@@ -105,6 +106,9 @@ const path = require('path'), fs = require('fs');
   // unlinked on the NAS (her place got a 403: the app forgot it is paired): back to pairing in words
   await p.evaluate(() => { __S.paired = false; onResume(); }); await p.waitForTimeout(300);
   if (!(await vis('#pair')) || !/اتفصل/.test(await p.textContent('#pairst')) || false) errs.push('unlinked: back to pairing, in words');
+  // the screen the house serves (ui.json) is THIS screen: rerun tools/kid_ui_release.py koky-phone after a change to it
+  const UI = JSON.parse(fs.readFileSync(path.join(ROOT, 'koky-phone/ui.json'), 'utf8'));
+  for (const [k, it] of Object.entries(UI.files)) if (it.src.startsWith('koky-phone/') && require('crypto').createHash('sha256').update(fs.readFileSync(path.join(ROOT, it.src))).digest('hex') !== it.sha256) errs.push('ui.json not released for ' + k + ': python3 tools/kid_ui_release.py koky-phone');
   await b.close();
   console.log(errs.length ? 'FAILS:\n' + errs.join('\n') : 'no errors'); process.exit(errs.length ? 1 : 0);
 })();

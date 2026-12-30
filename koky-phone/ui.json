@@ -1,0 +1,38 @@
+{
+ "_": "Malika's screen, served by the house (home-agent/kid_ui.py); the APK's assets are the fallback. A new file of the page goes here too.",
+ "min": 165,
+ "files": {
+  "index.html": {
+   "src": "koky-phone/app/src/main/assets/index.html",
+   "sha256": "b5f79fef633e6d55b1b5c07b3ef108ba3e0a7ec6a22be4eeac058364d262dd48"
+  },
+  "vendor/qrcode.js": {
+   "src": "koky-phone/app/src/main/assets/vendor/qrcode.js",
+   "sha256": "18ae399f81182bc9de916e9c77b195df20cc58d6f2d55a62b085a299f1bf1780"
+  },
+  "pal/pal.js": {
+   "src": "farida/pal/pal.js",
+   "sha256": "2ef1ad82e36ba33a926a067c418528f6daed0a95d48062604f179e892fce6dc5"
+  },
+  "pal/pal.css": {
+   "src": "farida/pal/pal.css",
+   "sha256": "da010593ea3a423f2e6753cac379a6e047efdaf427e646b5dd8c65a1c28fc70c"
+  },
+  "pal/face.js": {
+   "src": "farida/app/src/main/assets/face.js",
+   "sha256": "e66f6fbaf466a0c5e0ab44a7e81a19a33cbe4b1dca1cfb521b8fca4e77520fe3"
+  },
+  "pal/rings.js": {
+   "src": "farida/app/src/main/assets/rings.js",
+   "sha256": "e7573c0e0863fd3e95bc75421216ee18126afcc74c53b36b77edb7bb5401827a"
+  },
+  "pal/car-controls.js": {
+   "src": "farida/app/src/main/assets/car-controls.js",
+   "sha256": "6275d27ea764ea365722dbb1f2e3388e234e61bbb10167c9650f7542bc5de07c"
+  },
+  "pal/live.js": {
+   "src": "web/app/live.js",
+   "sha256": "26bfa75160847a01e59eb68cb2759d531984692d5fceb9fd89fcaafe9c4c2c15"
+  }
+ }
+}

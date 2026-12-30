@@ -33,6 +33,7 @@ public class MainActivity extends Activity {
     /** build 5 (farida/pal/README.md): the page is served from the app's assets under this address, never file:// (there the voice's sound module is refused) */
     static final String ORIGIN = "https://farida.app/";
     private PermissionRequest micAsk;
+    private int loads; private volatile boolean uiOkSeen;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -49,6 +50,11 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
         s.setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String url) {   // (the house's copy of her screen: no ok from it in 8 s = a strike, Ui.strike)
+                if (!Ui.onHouseCopy()) return;
+                final int seen = ++loads;
+                ui.postDelayed(() -> { if (seen == loads && !uiOkSeen && !isFinishing()) Ui.strike(MainActivity.this); }, 8000);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !r.getUrl().toString().startsWith(ORIGIN); }   // (it never leaves its own page)
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString();
@@ -58,7 +64,8 @@ public class MainActivity extends Activity {
                 if (path.isEmpty()) path = "index.html";
                 if (path.contains("..")) return none();
                 try {
-                    InputStream in = getAssets().open(path);
+                    InputStream in = Ui.open(path);   // (Dec 30: the house's copy of her screen first, the APK's own as the fallback)
+                    if (in == null) in = getAssets().open(path);
                     WebResourceResponse res = new WebResourceResponse(mime(path), "utf-8", in);
                     Map<String, String> h = new HashMap<>(); h.put("Cache-Control", "no-store"); res.setResponseHeaders(h);
                     return res;
@@ -77,6 +84,7 @@ public class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Bridge(), "Nas");
+        Ui.pin(this);
         web.loadUrl(ORIGIN + "index.html");
         setContentView(web);
         Ts.start(this);   // build 6: its own Tailscale, the way home from outside
@@ -92,6 +100,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onStart() { super.onStart(); Updater.shown = true; UpJob.plan(this);
+        final Context app = getApplicationContext(); new Thread(() -> Ui.sync(app)).start();   // (her screen from the house: taken now, shown at the next open)
         Updater.check(this, () -> ui.post(() -> { if (web != null) web.evaluateJavascript("window.verDraw&&verDraw()", null); }), false, false); }   // (rule 11: is it the newest? asked on every open; never installs on her screen)
 
     /** she left the board: the moment a newer build may go in without closing it under her finger */
@@ -130,6 +139,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void agree() { ui.post(() -> placeTo(true)); }
         /** a tap on the build number (he asked Dec 29): look now, and the newer build is installed at once (her own tap) */
         /** the newest versionCode of its own dist file the last check saw (0 = not known yet) */
+        /** the page came up: the house's copy of the screen is good */
+        @JavascriptInterface public void uiOk() { uiOkSeen = true; Ui.ok(MainActivity.this); }
         @JavascriptInterface public int latest() { return Nas.prefs(MainActivity.this).getInt("remoteV", 0); }
         @JavascriptInterface public void upNow() {
             final Context c = MainActivity.this;
@@ -179,6 +190,12 @@ public class MainActivity extends Activity {
             if (cur != last || newDay) p.edit().putString("all_day", day).putLong("all_base", base).putLong("all_last", cur).putLong("all_acc", acc).apply();
             return acc + Math.max(0, cur - base);
         } catch (Throwable t) { return -1; }
+    }
+
+    static void del(java.io.File f) {
+        if (f == null || !f.exists()) return;
+        java.io.File[] k = f.listFiles(); if (k != null) for (java.io.File x : k) del(x);
+        f.delete();
     }
 
     static WebResourceResponse none() {
