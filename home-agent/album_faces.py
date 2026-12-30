@@ -27,7 +27,7 @@ PER_PERSON = 24         # faces a named group lends the cameras (the newest phot
 ICONS = 60              # groups that get a picture for his phone (the biggest first)
 
 S = {"loaded": False, "on": True, "done": {}, "faces": [], "lab": {}, "hide": [], "groups": [], "icons": {},
-     "at": 0, "ran": 0, "busy": False, "last": "", "gv": 0, "extra": None, "notauto": {}}
+     "at": 0, "ran": 0, "busy": False, "last": "", "gv": 0, "extra": None, "notauto": {}, "rv": 0}
 LOCK = threading.RLock()
 # a face: [fid, photo id, photo date (epoch s, 0 = unknown), sure, x, y, w, h, q8]
 
@@ -40,7 +40,7 @@ def _load(path=None):
         try:
             with open(path, encoding="utf-8") as fh: o = json.load(fh)
             if isinstance(o, dict):
-                for k in ("on", "done", "faces", "lab", "hide", "groups", "icons", "at", "ran", "last", "gv", "notauto"):
+                for k in ("on", "done", "faces", "lab", "hide", "groups", "icons", "at", "ran", "last", "gv", "notauto", "rv"):
                     if k in o: S[k] = o[k]
         except (OSError, ValueError): pass
 
@@ -48,7 +48,7 @@ def _load(path=None):
 def save(path=None):
     path = path or PATH
     with LOCK:
-        o = {k: S.get(k, {}) for k in ("on", "done", "faces", "lab", "hide", "groups", "icons", "at", "ran", "last", "gv", "notauto")}
+        o = {k: S.get(k, {}) for k in ("on", "done", "faces", "lab", "hide", "groups", "icons", "at", "ran", "last", "gv", "notauto", "rv")}
         S["extra"] = None
     tmp = path + ".tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -85,6 +85,9 @@ def run(photos, read, until, look=None, log=print, limit=None):
             g = set(gone)
             for p in gone: S["done"].pop(p, None)
             S["faces"] = [f for f in S["faces"] if f[1] not in g]
+        if S.get("rv") != RETRY_V:   # a new way of reading photos: the ones that couldn't be read are tried once more
+            for p in [p for p, v in S["done"].items() if v == -1]: S["done"].pop(p, None)
+            S["rv"] = RETRY_V
         todo = [p for p in sorted(photos) if p not in S["done"]]
     n, new, why = 0, 0, ""
     try:
@@ -181,6 +184,7 @@ def regroup(people=(), cluster=None, log=print):
     return groups
 
 
+RETRY_V = 1        # the way photos are read (1: HEIC too, Dec 30); a new one tries the unread photos once more
 GROUP_V = 4        # the way of grouping (2: split groups put together, Dec 24; 3: by the joined group's own middle, Dec 28; 4: a group of two relatives split by the people Farida knows, Dec 29); a new one regroups once
 MERGE_TH = 0.55   # two groups whose middles are this alike are one person (Dec 24: the first night gave 286 groups)
 TIGHT = 0.55      # a face this alike to its group's middle belongs to it; a group with fewer than half such is a mix

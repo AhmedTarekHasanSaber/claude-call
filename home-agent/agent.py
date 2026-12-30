@@ -7780,7 +7780,12 @@ def eyes_loop():
 def _album_raw(path):
     r = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", "cat -- " + shlex.quote(path)], capture_output=True, timeout=60)
     b = r.stdout
-    return b if b and 64 < len(b) <= 64 * 1024 * 1024 else None
+    if not (b and 64 < len(b) <= 64 * 1024 * 1024): return None
+    # Dec 30: ~2500 of the album's photos were never looked at: iPhone HEIC (and .jpg files that are really HEIC), which
+    # this ffmpeg can't open; the screensaver's HEIC reader turns them into a JPEG first (in RAM)
+    if b[4:8] == b"ftyp" and b[8:12] in (b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"mif1", b"msf1"):
+        return _heif_jpeg(b)
+    return b
 
 def _album_read(path):
     """one photo of the album at 1280 px (its longer side), into RAM only (the original is read, never written)"""
@@ -7814,6 +7819,7 @@ def album_once(limit=None, until=None):
     """the album's new photos looked at, then the groups and their pictures again"""
     ph = _album_photos()
     if not ph or not cam_eyes.ST.get("ok"): return 0
+    if not (_heif["ok"] or _heif_ready()): return 0   # (Dec 30: without the HEIC reader the iPhone photos would be marked unreadable)
     n = album_faces.run(ph, _album_read, until or time.time() + 6 * 3600, log=cam_log, limit=limit)
     if n or not album_faces.S["groups"] or album_faces.S.get("gv") != album_faces.GROUP_V:   # (a new way of grouping: again)
         if album_faces.regroup(_farida_people(), log=cam_log) is not None:
