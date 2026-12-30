@@ -1426,7 +1426,7 @@
   //      off by voice too, as by his two taps. The whole sentence must be that («اعملي ميوت للتلفزيون» isn't). «انميوت» needs no name; «اتكلمي» does (people say it to each other in a meeting)
   const SWORD = "(?:يا|فريد[هة]|فريد|طب|طيب|يلا|خلاص|بقي|بقى|دلوقتي|لو|سمحتي|سمحت|ممكن|من|فضلك|تاني|معانا|معايا|انتي|انت|حبيبتي|عادي|please|now|كده|بس)", UNMUTE = "(?:(?:اعملي |اعمل )?(?:ان|انا|ال|un)[ -]?(?:ميوت|ميوتي|مويت|mute)|(?:شيلي|شيل|فكي|فك|الغي|اقفلي|اقفل|بطلي) (?:ال)?(?:ميوت|mute|صامت|سايلنت)|(?:رجعي|رجع|افتحي|افتح|شغلي|شغل) (?:صوتك|الصوت))";
   const RE_UN = new RegExp("^(?:" + SWORD + " )*" + UNMUTE + "(?: " + SWORD + ")*$"), RE_TALK = new RegExp("^(?:" + SWORD + " )*(?:اتكلمي|اتكلم|تكلمي|تكلم)(?: " + SWORD + ")*$");
-  const RE_MUTE = new RegExp("^(?:" + SWORD + " )*(?:(?:اعملي |اعمل |خليكي |خليك |ادخلي |حطي نفسك )?(?:علي )?(?:ال)?(?:ميوت|ميوتي|mute|سايلنت|صامت|silent)|(?:اقفلي|اقفل|اكتمي|اكتم) (?:صوتك|الصوت))(?: " + SWORD + ")*$");
+  const RE_MUTE = new RegExp("^(?:" + SWORD + " )*(?:(?:اعملي |اعمل |خليكي |خليك |ادخلي |حطي نفسك )?(?:نفسك )?(?:علي )?(?:ال)?(?:ميوت|ميوتي|ميوط|مويت|ميووت|mute|سايلنت|صامت|silent)(?: (?:لنفسك|نفسك|خالص))?|(?:اقفلي|اقفل|اكتمي|اكتم) (?:صوتك|الصوت))(?: (?:" + SWORD + "|ميوت|ميوتي|ميوط|mute))*$");   // (Dec 30 night, his ticket #11: «ميوت يا فريدة ميوت»: the word said twice)
   /** "on" (be silent) | "off" (her voice back) | "" */
   function voiceSwitch(t) {
     const p = plain(t); if (!p || !window.Shush || p.split(" ").length > 8) return "";

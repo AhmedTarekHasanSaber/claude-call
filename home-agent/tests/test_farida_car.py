@@ -405,6 +405,16 @@ class FaridaCar(unittest.TestCase):
             car.msg_in({"kind": "near", "place": "work", "_src": "phone"}); agent.farida_tv_arrive(); self.assertTrue(calls[-1][5].endswith("/pin.jpg"))
         car.ARRIVE.update(who="her"); self.assertFalse(self.ask("/farida/carplace.json", TAB)[1].get("pin"))
 
+    def test_her_work_badge_from_his_places(self):   # Dec 30 night, his ticket #14: «الكارنيه … عليه اسمك و … الشعار … وتلبسيه وانت في الشغل»
+        self.ask("/farida/home.json", TAB)
+        with mock.patch.object(agent.farida_places, "raw", return_value={"work": {"p": "1.0,2.0", "name": "مكتب تجربة"}}), mock.patch.object(agent.farida_places, "pic_jpg", side_effect=lambda k: b"\xff\xd8L" if k == "work" else b""):
+            self.assertEqual(self.ask("/farida/carplace.json?badge=1", TAB), (200, {"name": "مكتب تجربة", "logo": True}))
+            rq = urllib.request.Request(f"http://127.0.0.1:{self.port}/farida/carpin.jpg?of=work", headers={"X-Farida-Key": TAB})
+            with urllib.request.urlopen(rq, timeout=5) as r: self.assertEqual(r.read(), b"\xff\xd8L")
+            self.assertEqual(self.ask("/farida/carplace.json?badge=1", "")[0], 403)
+        with mock.patch.object(agent.farida_places, "raw", return_value={}), mock.patch.object(agent.farida_places, "pic_jpg", return_value=b""):
+            self.assertEqual(self.ask("/farida/carplace.json?badge=1", TAB)[1], {"name": "", "logo": False}); self.assertEqual(self.ask("/farida/carpin.jpg?of=work", TAB)[0], 404)
+
     def test_the_places_of_his_phone(self):   # «وعايز السيتنج بتاع الاماكن ديت موجوده عندي على فريده موبايل»
         P = self._pl(); r = agent.farida_places_op({}); self.assertEqual([(x["id"], x["have"], x["on"]) for x in r["farida_places"]], [("home", True, True), ("work", True, True), ("shop", False, True)])
         r = agent.farida_places_op({"set": {"name": "النادي", "link": "https://www.google.com/maps/place/X/@12.9,23.9,17z/data=!3m1!4b1!4m5!3m4!1s0!8m2!3d12.333333!4d23.333333"}}); x = r["farida_places"][-1]

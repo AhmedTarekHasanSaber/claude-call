@@ -3682,6 +3682,14 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     · THE GIRLS' OLD SMALL APPS (Dec 30, «نزل دلوقتي»): up to 165 (Koky) / 164 (Layan) they can't take a file over 40 MB, so the house gives such a phone the bridge first and the whole app
       once it says it has it (`KID_BRIDGE`, `kid_app_seen`, `_bridge_file` in agent.py); one that never said its build is offered the two in turn, an hour each. Test: `test_dist.py`.
 
+
+    · THE NIGHT OF DEC 30 (his cycles «لحد الساعه ٦ الصبح», his tickets, shipped in the UI bundle, no APK):
+      #16 his elder girl's riddles and jokes: 8 hard riddles more (level 2) and her own jokes (`jokesTeen` in riddles-w.js), the grown riddles first
+      while she is in front without the little one (`riddles.js`; test `teen_test.js` §6).
+      #11 «ميوت» didn't mute: «ميوت يا فريدة ميوت» (the word said twice), «اعملي ميوت لنفسك», «ميوط» now mute (`RE_MUTE`, talk.js; engine_test build 146).
+      #14 her work badge: «فريدة» on it, and the WORK's own name and logo from his «أماكني» (`carplace.json?badge=1` + `carpin.jpg?of=work`, the paired tablet only, paths build 139 already signs; never in git),
+      drawn in her own lines, worn at work only like the tie (wardrobe.js `BADGE`; tests `wardrobe_test.js`, `test_farida_car` badge).
+      #10 «ابعتيها لكلود / دوّريلي وابعتيلي»: she sends his question to the house (send_command «دوّر وابعتلي الرد: …») instead of «مقدرش» (voice-tablet.js).
 ## فريدة in the car (he asked Dec 26, thread «Farida Car»)
 - The car is let in over HIS TAILNET too (Dec 26, he was out of the house): `house farida pair car` opens 10 min for the first new Farida asking from
   the home Wi-Fi OR Tailscale (100.64/10); the box joins the tailnet only by his own sign-in on his phone (the QR on her screen), so it is still his act.

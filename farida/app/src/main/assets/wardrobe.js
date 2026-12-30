@@ -35,7 +35,14 @@
       const body = "M-3.4 31.5L3.4 31.5L7.2 46L0 51.5L-7.2 46Z"; path(body, down(31, 52, L(a, .12), D(a, .25))); inside(body, () => { for (let i = 0; i < 4; i++) path(`M-9 ${36 + i * 5.4}L9 ${30.4 + i * 5.4}`, null, css(b, .8), 1.5); });
       path("M-5 24.6Q0 26 5 24.6L3.6 32Q0 33.2 -3.6 32Z", down(24, 33, L(a, .28), a), css(D(a, .35), .5), .4); } },
     bowtie: { t: "بابيون", c: [[RED, WHITE], [NAVY, GOLD], [VIOLET, CREAM], [INK, WHITE]], draw(a, b) { for (const s of [-1, 1]) at(0, 32, 0, [s, 1], () => { const d = "M1 0Q8 -8.4 16.4 -6.6Q18.4 0 16.4 6.6Q8 8.4 1 0Z"; path(d, down(-8, 8, L(a, .2), D(a, .2))); inside(d, () => { for (const [x, y] of [[8, -3], [13, -2.6], [10.6, 1.4], [15, 2.4], [7, 3.4]]) oval(x, y, .9, .9, css(b, .85)); }); }); path("M-3 28.6Q0 27.6 3 28.6L3 35.4Q0 36.4 -3 35.4Z", down(28, 36, L(a, .35), a)); } },
-    badge: { t: "كارنيه الشغل", c: [[NAVY, SKY], [TEAL, GOLD], [WINE, CREAM]], draw(a, b) { path("M-12 24.6L-1 37M12 24.6L1 37", null, css(a), 2); path("M-7.6 37Q-7.6 36 -6.6 36H6.6Q7.6 36 7.6 37V50.4Q7.6 51.6 6.4 51.6H-6.4Q-7.6 51.6 -7.6 50.4Z", down(36, 52, WHITE, [208, 216, 232])); path("M-7.6 37Q-7.6 36 -6.6 36H6.6Q7.6 36 7.6 37V40H-7.6Z", css(a)); for (const s of [-1, 1]) oval(s * 2.2, 44, 1.4, 1.9, css([42, 196, 188])); path("M-4.4 48.8H4.4", null, css(b), 1.2); } },
+    badge: { t: "كارنيه الشغل", c: [[NAVY, SKY], [TEAL, GOLD], [WINE, CREAM]], draw(a, b) {   // Dec 30 night (his ticket #14): her name on it, and the work's own name and logo from «أماكني» (the house's, never in git)
+      path("M-12 24.6L-1.6 35.4M12 24.6L1.6 35.4", null, css(a), 2); const card = "M-10 36.4Q-10 35 -8.6 35H8.6Q10 35 10 36.4V51.8Q10 53.2 8.6 53.2H-8.6Q-10 53.2 -10 51.8Z";
+      path(card, down(35, 53.4, WHITE, [208, 216, 232])); inside(card, () => path("M-10 35H10V40.4H-10Z", css(a)));
+      const say = (t, y, max, size, col, bold) => { if (!t || !c.fillText) return; let f = size; c.font = (bold ? "bold " : "") + f + "px sans-serif"; while (f > 1.2 && c.measureText && c.measureText(t).width > max) { f -= .2; c.font = (bold ? "bold " : "") + f + "px sans-serif"; }
+        c.fillStyle = col; c.textAlign = "center"; c.textBaseline = "middle"; try { c.direction = "rtl"; } catch (e) { /* old WebView */ } c.fillText(t, 0, y); };
+      const L0 = BADGE.logo; if (L0 && L0.width) { const r = Math.min(7.4 / L0.width, 6.6 / L0.height), w = L0.width * r, h = L0.height * r; path("M-4.6 40.9H4.6V48.1H-4.6Z", css(WHITE)); try { c.drawImage(L0, -w / 2, 44.5 - h / 2, w, h); } catch (e) { /* not drawable yet */ } }
+      else for (const s of [-1, 1]) oval(s * 2.2, 44.2, 1.4, 1.9, css([42, 196, 188]));
+      say(BADGE.name, 37.7, 18, 2.6, css(WHITE), true); say("فريدة", 50.6, 18, 3.2, css(D(a, .2)), true); if (!BADGE.name) path("M-4.4 37.7H4.4", null, css(b), 1.2); } },
     pearls: { t: "عقد لؤلؤ", c: [[CREAM, GOLD], [WHITE, SKY], [[255, 214, 226], PINK]], draw(a, b) { for (let i = -7; i <= 7; i++) { const x = i * 3.7; dot(x, 38 - x * x * .0165, 2.05, a); } dot(0, 42.6, 2.9, b); } },
     scarf: { t: "كوفية", c: [[RED, WHITE], [SKY, CREAM], [ORANGE, NAVY], [VIOLET, PINK], [MINT, WHITE]], draw(a, b) {
       const tail = "M8 33L18.6 31.6L22 49.6L11.4 51.4Z"; path(tail, down(31, 52, a, D(a, .2))); inside(tail, () => { for (const y of [38, 45]) path(`M6 ${y + 1.6}L24 ${y - 1}`, null, css(b), 2.2); }); for (let i = 0; i < 5; i++) path(`M${12.3 + i * 2.3} ${51 - i * .4}l.3 2.4`, null, css(a), .9);
@@ -104,6 +111,7 @@
   const parts = (name) => (name ? name.split("+") : []);
   function put(name, key, why) {
     const t = now(); if (name === S.on) { S.key = key; S.why = why || S.why; return; }
+    if (/(^|\+)badge/.test(name)) { try { badgeNow(); } catch (e) { err(e, "badge"); } }
     S.from = S.on; S.fromCols = S.cols; S.on = name; S.key = key; S.why = why || ""; S.since = t; S.moved = performance.now(); S.n++; S.cols = {};
     for (const x of parts(name)) { const i = S.turn[x] || 0; S.cols[x] = i % ITEMS[x].c.length; S.turn[x] = i + 1; } if (name) { S.used[name] = t; save(); }
     const F = W.Face; if (name && F && !F.stub && !F.sleeping && !W.FaridaAsleep && !silent()) { try { F.look(0, /^(tie|bowtie|badge|pearls|scarf)/.test(name) ? .7 : -.7, 700); setTimeout(() => { try { if (S.on === name && !(W.FaridaGames && W.FaridaGames.on)) { F.blink(); F.bounce(); } } catch (e) { /* fine */ } }, 620); } catch (e) { err(e, "look"); } }
@@ -131,6 +139,17 @@
   const talking = () => { try { return !!(W.Talk && W.Talk.S && W.Talk.S.live); } catch (e) { return false; } };
 
   // ---------------------------------------------------------------- drawn with every frame of her face
+  /** Dec 30 night (ticket #14): her badge's words and logo, from the house (`carplace.json?badge=1` + `carpin.jpg?of=work`, paths her app already signs), taken when she puts it on, at most every 30 min */
+  const BADGE = { name: "", logo: null, at: 0 };
+  function badgeNow() {
+    const t = now(); if (t - BADGE.at < 30 * MIN || typeof W.fetch !== "function") return; BADGE.at = t;
+    const drop = () => { for (const k of Object.keys(kept)) if (/^badge/.test(k)) delete kept[k]; };
+    W.fetch("nas/farida/carplace.json?badge=1", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (!j) return; const n = String(j.name || "").slice(0, 28); if (n !== BADGE.name) { BADGE.name = n; drop(); }
+      if (!j.logo) { if (BADGE.logo) { BADGE.logo = null; drop(); } return; }
+      const im = new W.Image(); im.onload = () => { BADGE.logo = im; drop(); }; im.src = "nas/farida/carpin.jpg?of=work&t=" + Math.floor(t / 60000);
+    }).catch(() => { BADGE.at = t - 25 * MIN; });   // (the house didn't answer: again in 5 min)
+  }
   const kept = {}, LOW = /^(tie|bowtie|badge|pearls|scarf)$/, box = (n) => (LOW.test(n) ? [-34, 22, 68, 32] : /^(glasses|muffs|phones)$/.test(n) ? [-54, -47, 108, 74] : [-46, -48, 96, 44]);   // only its own corner is copied with every frame (the tablet is slow)
   function picture(name, col, u, ready) {   // the thing on its own small canvas, made once for this size
     const id = name + col, k = kept[id]; if (k && k.u === u) return k.cv; if (ready) return null;
@@ -191,6 +210,6 @@
   const word = () => parts(S.on).map((x) => { const a = ITEMS[x].c[S.cols[x] || 0][0], n = CN.find((q) => q[0] === a); return ITEMS[x].t + (n ? " (لونها " + n[1] + ")" : ""); }).join(" و");
   const fact = () => (S.on ? "إنتي لابسة على الشاشة " + word() + (S.why ? " " + S.why : "") : "");
 
-  W.FaridaWardrobe = { ITEMS, SETS, S, CFG, tick, put, paint, ask, situation, word, fact, next, person, picture, box, get worn() { return S.on; }, hb: () => (S.on || "-") + "." + (S.key || "-") + "." + S.n + "." + place() };
+  W.FaridaWardrobe = { ITEMS, SETS, S, CFG, BADGE, badgeNow, tick, put, paint, ask, situation, word, fact, next, person, picture, box, get worn() { return S.on; }, hb: () => (S.on || "-") + "." + (S.key || "-") + "." + S.n + "." + place() };
   try { if (P) { P.context("wear", fact, 21); P.on("place", () => { S.cand = ""; }); P.ui(() => { setInterval(() => { try { tick(); } catch (e) { err(e, "tick"); } }, 1000); }); } } catch (e) { err(e, "start"); }
 })(typeof window === "undefined" ? globalThis : window);

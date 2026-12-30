@@ -58,9 +58,13 @@ function house(store) {
   { const w = { localStorage: { s: {}, getItem(k) { return this.s[k] || null; }, setItem(k, v) { this.s[k] = v; } } }; w.window = w; vm.createContext(w);
     for (const f of ["riddles-w.js", "teen.js", "riddles.js"]) vm.runInContext(fs.readFileSync(path.join(A, f), "utf8"), w, { filename: f });
     let here = ["mk"]; w.Faces = { presentIds: () => here }; w.Mind = { kid: (p) => (p === "mk" ? { g: 1, big: 1, kg: 0 } : p === "ma" ? { g: 1, big: 0, kg: 2 } : null) };
-    const R = w.FaridaRiddles; let hard = 0; for (let i = 0; i < 40; i++) { const k = R.riddle(null, "قولي فزورة"); if (R.rows[k][5]) hard++; }
+    const R = w.FaridaRiddles, first = []; let hard = 0; for (let i = 0; i < 40; i++) { const k = R.riddle(null, "قولي فزورة"); first.push(k); if (R.rows[k][5]) hard++; }
     ok(hard === 40, "a big one: 40 hard riddles of 40: " + hard);
-    here = ["mk", "ma"]; let easy = 0; for (let i = 0; i < 20; i++) { const k = R.riddle(null, "قولي فزورة"); if (!R.rows[k][5]) easy++; } ok(easy === 20, "a small one with her: the easy ones: " + easy); }
+    here = ["mk", "ma"]; let easy = 0; for (let i = 0; i < 20; i++) { const k = R.riddle(null, "قولي فزورة"); if (!R.rows[k][5]) easy++; } ok(easy === 20, "a small one with her: the easy ones: " + easy);
+    // ticket #16 (Dec 30 night, «خلي الفوازير بتاعه اصعب و النكت كمان مش اطفالي»): the grown ones (2) first for her, and her own jokes
+    const N2 = R.rows.filter((r) => r[5] === 2).length; ok(N2 >= 19 && first.slice(0, N2).every((k) => R.rows[k][5] === 2), "a big one: the hardest ones come first: " + N2);
+    here = ["mk"]; let t0 = Date.now(); vm.runInContext("Date", w).now = () => (t0 += 60000); const B = w.FaridaBook, J = new Set(); for (let i = 0; i < 6; i++) J.add(R.joke()); ok(B.jokesTeen.length >= 15 && [...J].every((t) => B.jokesTeen.includes(t)) && !B.jokesTeen.some((t) => B.jokes.includes(t)), "a big one: a big one's jokes, none of a child's: " + J.size);
+    here = ["mk", "ma"]; ok(B.jokes.includes(R.joke()), "a small one with her: a child's joke"); }
   console.log(bad.length ? bad.slice(0, 12).map((x) => " - " + x).join("\n") + "\n" + bad.length + " of " + n + " failed" : "no errors (" + n + " checks)");
   process.exitCode = bad.length ? 1 : 0;
 })();

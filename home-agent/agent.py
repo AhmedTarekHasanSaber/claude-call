@@ -1191,12 +1191,13 @@ def serve_clips(outside=False):
             if p == "/farida/carplace.json":   # Dec 26: his last arrival for her map with his pin (the paired tablet; the car is refused by its own list)
                 no = _farida_gate("/farida/carplace.json", ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
+                if "badge=1" in self.path: return self._send(200, {"name": str((farida_places.raw().get("work") or {}).get("name") or "")[:28], "logo": bool(farida_places.pic_jpg("work"))})   # Dec 30 night (his ticket #14): her work badge's name and logo, from «أماكني» (never in git); under a path her app already signs
                 farida_place_shown(self.path)
                 a = farida_car.arrive(); return self._send(200, dict(a, **({"pins": [bool(_arr_pic(f"w{i}", a)) for i in range(len(a["whos"]))]} if a.get("whos") else {}), pin=bool(_arr_pic("who", a)), logo=bool(_arr_pic("place", a)), hlogo=bool(_arr_pic("home", a))) if a else {})
             if p in ("/farida/carmap.json", "/farida/carpin.jpg"):   # the lines of the map round it, and his picture
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
-                if p.endswith("jpg"): b = _arr_pic(m1.group(1) if (m1 := re.search(r"&of=(w\d)$", self.path)) else "place" if "of=place" in self.path else "home" if "of=home" in self.path else "who"); return self._send(200, b, "image/jpeg") if b else self._send(404, {"error": "no picture"})
+                if p.endswith("jpg"): b = farida_places.pic_jpg("work") if "of=work" in self.path else _arr_pic(m1.group(1) if (m1 := re.search(r"&of=(w\d)$", self.path)) else "place" if "of=place" in self.path else "home" if "of=home" in self.path else "who"); return self._send(200, b, "image/jpeg") if b else self._send(404, {"error": "no picture"})
                 a = farida_car.arrive(); return self._send(200, (a and (farida_map.both(a, farida_places.point("home"), way=farida_places.way(_tv_way_from(a), wait=5)) if "v=2" in self.path else farida_map.view(a["lat"], a["lon"]))) or {})   # (v=2: her tablet from build 152; the road starts at the saved place, made ahead: at once, as on the TV)
             cmm = re.fullmatch(r"/farida/carmsg/([0-9a-f]{12})", p)
             if cmm:   # Dec 26: his voice from the car, for the paired tablet to play (the car itself is refused by its own list)
