@@ -4029,6 +4029,8 @@ He said (by voice): «عايزك تعملي لي board على التابلت ب�
   تاني»: 10 min, 5 tries, typed in her app on the home Wi-Fi; the NAS keeps the keys' sha256, mode 600; «افصل الموبايلات التانية» lets them all out).
   Routes `/board/v.json`, `/board/pair`, `/board/op` on the LAN door only (home Wi-Fi / Tailscale, never the outside door); its key goes to /board/ alone;
   a change is never sent twice. Diag lines: counts only. Tests: `test_farida_board.py` OtherPhone, `board-phone/tests/page_ui.js`, `web/tests/board_ui.js`.
+- AT NIGHT ON THE TABLET TOO (Dec 30, he said «خلي صوت اللوحة يشتغل بالليل على التابلت كمان»): a new star / X plays yay / aww and her reason is said at any
+  hour (23-6 it was drawn and written only); board.js, `farida/tests/board_ui.js` «at night too». The daily recap of the board stays off at night.
 - ON THE TV TOO, LIKE AN ANNOUNCEMENT (Dec 27, he said «عايز ال naughty board تظهر عالتلفزيون مع كل نجمه او x زياده زي مابتظهر عالتابلت بالظبط
   كانها announcment»): a new star / X opens Farida TV's board (`BoardActivity`, TV 25) like the tablet's: the week's stars and X, the sun / the rain
   cloud, the new one popping in with yay / aww (the tablet's files), then Farida's card saying its reason in her own voice, then the TV goes back.
