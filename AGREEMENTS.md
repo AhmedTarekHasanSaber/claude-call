@@ -464,6 +464,8 @@ Rules for whoever changes this project (a person or Claude):
   After a stop the house must have internet: if the kill switch's route (prohibit default, table ovpnc1) still holds it, only
   that route is lifted till the next start. `look` = {on (state 1/2), state, say, why?, op}. His phone only, never Farida;
   the house never switches it by itself. Tests: `VpnSwitch` in `test_wanswap.py`.
+  IT WORKED ON THE REAL ROUTER (Dec 30 08:51, his hold): order «wan lan» → «lan wan», reboot, internet back on the 140 line at
+  08:54:54 (under 4 min), the VPN up, his names / plans / days moved with their units (diag «wan order … moved»).
 
 ## The app
 - **He arranges the app his way, and it stays** (Dec 15 «لما ادوس عالايكونات دي hold تتهز زي iphone و اعرف اعدل اماكنهم
