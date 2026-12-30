@@ -149,6 +149,10 @@ const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'ال
   // settings: only what changed, batched
   await p.$eval('.ftr[data-tk=idle_s] input', (r) => { r.value = 25; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); });
   await p.click('.dsw[data-tk=greet]'); await p.click('.dsw[data-tk=listen]'); await p.click('.chips[data-tk=barge] .chip[data-tv=hard]'); await p.click('.dsw[data-tk=nudge]'); await p.click('.dsw[data-tk=touch]'); await p.click('.dsw[data-tk=dance]'); await p.click('.dsw[data-tk=mirror]'); await p.waitForTimeout(1800);
+  { // Dec 30 (he said «الزراير ديت … مش بتنور»): the lit choice must LOOK lit (computed colour), inside a page (.sheet) too
+    const bg = await p.$$eval('.chips[data-tk=barge] .chip', (a) => a.map((e) => [e.dataset.tv, getComputedStyle(e).backgroundColor, !!e.closest('.sheet')]));
+    const on = bg.find((x) => x[0] === 'hard'), off = bg.filter((x) => x[0] !== 'hard');
+    if (!on || off.some((x) => x[1] === on[1])) errs.push('the chosen chip is not lit: ' + JSON.stringify(bg)); }
   const tn = cmds.map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_tune');
   if (tn.length !== 1 || JSON.stringify(tn[0].tune) !== JSON.stringify({ idle_s: 25, greet: false, listen: false, barge: 'hard', nudge: false, touch: false, dance: false, mirror: false })) errs.push('tune: ' + JSON.stringify(tn));
   // ready modes: one tap sends several settings, the chip lights
@@ -187,7 +191,7 @@ const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'ال
   { const tn = cmds.map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_tune').pop(); if (!tn || tn.tune.sounds !== 'soft') errs.push('sounds: ' + JSON.stringify(tn)); }
   // build 83-85: games, her apps (the open one lit), meetings
   ins = JSON.parse(JSON.stringify(FULL)); await p.click('#finsget'); await p.waitForTimeout(1500);
-  if ((await p.$$('.fgames .fact[data-cmd=game]')).length !== 17) errs.push('games: ' + (await p.$$('.fgames .fact')).length);
+  if ((await p.$$('.fgames .fact[data-cmd=game]')).length !== 18) errs.push('games: ' + (await p.$$('.fgames .fact')).length);
   if ((await p.$$('.fapps .chip')).length !== 2 || !(await p.$('.fapps .chip.on'))) errs.push('apps: only hers, the open one lit');
   await p.click('.fapps .fact[data-arg=youtube]'); await p.waitForTimeout(1200);
   if (last().cmd !== 'app' || last().arg !== 'youtube') errs.push('app: ' + JSON.stringify(last()));

@@ -4776,7 +4776,8 @@
         r.oninput = show; r.onchange = () => { show(); setTune(box, k, +r.value); };
       });
       box.querySelectorAll(".ftune .chips[data-tk]").forEach((g) => g.querySelectorAll(".chip").forEach((c) => { c.onclick = () => {
-        if (editing() || c.classList.contains("on")) return;
+        if (editing()) return;
+        if (c.classList.contains("on")) { toast(tr("ده المختار دلوقتي ✓")); return; }   // (a tap on the lit one said nothing: it looked broken)
         g.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c)); setTune(box, g.dataset.tk, c.dataset.tv);
       }; }));
       box.querySelectorAll(".dsw[data-tk]").forEach((s) => { s.onclick = () => {

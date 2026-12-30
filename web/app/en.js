@@ -1482,6 +1482,7 @@ I18N.add({
 "ده اختبار كامل": "This is a full test",
 "ده اختبار من Claude Call": "This is a test from Claude Call",
 "ده الـ NAS نفسه": "This is the NAS itself",
+"ده المختار دلوقتي ✓": "This is the current choice ✓",
 "ده ترتيبها على التلفزيون والتابلت.": "this is its order on the TV and the tablet.",
 "ده حد فريدة عارفاه؟": "Someone Farida already knows?",
 "ده شكلها على التلفزيون والتابلت": "that's how they look on the TV and the tablet",

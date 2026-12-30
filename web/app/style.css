@@ -261,6 +261,8 @@ input[type=time]{background:var(--card2,#2c2c2e);color:var(--text);border:0;bord
 .times{display:flex;align-items:center;gap:4px;margin-top:6px;color:#bbb;font-size:14px}
 small.wrap,.air small{white-space:normal;overflow:visible;text-overflow:clip}
 .sheet .chip{background:rgba(var(--fg),.12)!important}
+/* Dec 30 (he said «الزراير ديت … مش بتنور»): the choice lit inside a page too (Farida's settings in .ffolder; devsheet keeps its green) */
+.sheet .fcard .chip.on,.sheet .ftune .chip.on{background:var(--accent)!important;color:var(--text)}
 .sheet small.wrap,.home small.wrap{white-space:normal!important}
 .rec .who{font-size:15px;margin-bottom:3px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .rec .who b{font-weight:600}
