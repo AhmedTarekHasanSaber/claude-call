@@ -117,9 +117,14 @@ const KEY = (c) => c.repeat(16);
   await page.waitForFunction(() => !FaridaBoard.arriving, null, { timeout: 90000 }).catch(() => {});
   await page.evaluate(() => { FaridaPlug.hide && FaridaPlug.hide(); go('face'); Talk.sleep('lights'); }); await page.waitForTimeout(800);
   check(await page.evaluate(() => Talk.S.asleep), 'she is asleep before the X');
+  await page.evaluate(() => { FaridaPlug.night = () => true; });   // and at night: Dec 30 «خلي صوت اللوحة يشتغل بالليل على التابلت كمان»
+  const z2 = await page.evaluate(() => window.__tts.length);
   board = Object.assign({}, board, { ver: board.ver + 10, x: board.x + 1, items: board.items.concat([{ id: 'z2', k: 'x', why: 'رمت الأكل', at: 100 }]) });
   const pl4 = await page.evaluate(async () => { const l = []; const o = FaridaSfx.play; FaridaSfx.play = (id, x) => { l.push(id); return o.call(FaridaSfx, id, x); }; await FaridaBoard.poll(); await new Promise((r) => setTimeout(r, 1500)); return l; });
   check(pl4.includes('aww') && (await page.evaluate(() => FaridaPlug.shown() === 'board' && !Talk.S.asleep)), 'asleep: a new X wakes her and shows at once: ' + pl4);
+  await page.waitForTimeout(3500);
+  check(await page.evaluate((n) => window.__tts.slice(n).some((t) => t.includes('رمت الأكل')) || FaridaBoard.quick > 0, z2), 'at night too, aww and its reason said aloud');
+  await page.evaluate(() => { FaridaPlug.night = () => false; });
   await page.waitForFunction(() => !FaridaBoard.arriving, null, { timeout: 60000 }).catch(() => {}); await page.waitForTimeout(1200);
   check(await page.evaluate(() => FaridaPlug.shown() !== 'board' && Talk.S.asleep), 'then the board goes and her eyes close again: ' + (await page.evaluate(() => [FaridaPlug.shown(), Talk.S.asleep, FaridaBoard.hb()].join())));
   check(await page.evaluate(() => /\.asleep$/.test(FaridaBoard.hb())), 'the heartbeat says what it came over: ' + (await page.evaluate(() => FaridaBoard.hb())));

@@ -278,7 +278,7 @@
           if (!first && !shownNow()) break;   // somebody left the board (a touch, a swipe, his phone): what is left waits for its next showing
           draw(round.map((x) => x.id)); B.popped += round.length;
           const last = round[round.length - 1], good = last.k === "star";
-          try { if (W.FaridaSfx && !(P.night && P.night())) W.FaridaSfx.play(good ? "yay" : "aww", { vol: .9 }); } catch (e) { diag(e, "sfx"); }   // (23-6: drawn and written, no sound)
+          try { if (W.FaridaSfx) W.FaridaSfx.play(good ? "yay" : "aww", { vol: .9 }); } catch (e) { diag(e, "sfx"); }   // (at any hour: he said Dec 30 «خلي صوت اللوحة يشتغل بالليل على التابلت كمان»; 23-6 was silent)
           try { if (W.Face) { W.Face.set(good ? "joy" : "sad", 3000); if (good) W.Face.bounce(); } } catch (e) { diag(e, "face"); }
           keepSeen(B.v.items.map((x) => x.id));
           setTimeout(() => weather(good ? 30 : 24), 900);
@@ -291,7 +291,7 @@
             clearTimeout(whyT); why.className = "bwhy on " + (x.k === "star" ? "s" : "x"); why.textContent = x.why;
             try { if (W.Face) W.Face.set(x.k === "star" ? "joy" : "sad", 2600); } catch (e) { diag(e, "face"); }
             const q0 = B.quick, T = W.Talk, live0 = T && T.S && T.S.state;
-            if (!(P.night && P.night())) await Promise.race([say(x, Date.now()), wait(12000)]);   // at night (23-6) the reason is written, not said
+            await Promise.race([say(x, Date.now()), wait(12000)]);   // her reason, said at any hour (Dec 30, his word; 23-6 it was only written)
             const ts = Date.now(), least = Math.max(3500, line(x).length * 75), live = B.quick === q0 && live0 !== undefined;
             if (live) for (let i = 0; i < 20 && !spk; i++) await wait(400);   // her live voice comes a few seconds later: wait for it to begin
             await wait(1200);
