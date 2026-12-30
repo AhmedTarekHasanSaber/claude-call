@@ -970,6 +970,7 @@ I18N.add({
 "المفتوح الأول": "Open ones first",
 "المكالمات رجعت ✓": "Calls are back ✓",
 "المكالمات كلها في «السجل»": "all calls are in “Log”",
+"المكالمة الفايتة من غير كلامها · الإصدار الموحّد 164": "A missed call without its words · the shared version 164",
 "المكالمة تفتح على الشاشة كلها": "Call opens full screen",
 "المكالمة خلصت وإنت ودّعته خلاص": "The call is over and you already said goodbye",
 "المكالمة مابقتش بتجيلك معاها رسالة بنفس الكلام · الرقم الموحّد لكل التطبيقات": "A call no longer comes with a message of the same words · one version number for all the apps",
