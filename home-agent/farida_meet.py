@@ -1105,7 +1105,7 @@ def view():
                 "detector": p.get("vad") or "ok", "speed": {"x_real_time": round(S["x"], 2) if S["x"] else None, "asked": S["n"], "sound_min": round(S["sec"] / 60, 1), "work_min": round(S["ms"] / 60000, 1)},
                 "kept": len(l), "summing": bool(S["sum"]), "deleted_ids": len(S["gone"]), "try": {k: v for k, v in S["try"].items() if k != "at"}, "form": S["form"],
                 "meetings": [{"ago_h": round((now - m["at"]) / 3600, 1), "mins": round(_out(m)["ms"] / 60000), "state": m["state"], "why": m["why"], "pieces": m["n"] if m["n"] is not None else len(m["p"]), "left": len(_left(m)),
-                              "lost": len(m["skip"]), "words": m["words"], "by": m["by"], "tries": m["tries"], "fixed": m["fixed"], "redo": round((now - m["redo"]) / 60) if m["redo"] else 0} for m in l[:8]]}
+                              "lost": len(m["skip"]), "words": m["words"], "by": m["by"], "acc": accuracy(m), "persons": len((m["sum"] or {}).get("persons") or []), "tries": m["tries"], "fixed": m["fixed"], "redo": round((now - m["redo"]) / 60) if m["redo"] else 0} for m in l[:8]]}
 
 def cmd(what=""):
     """house farida meet: how the scribe, the RAM, the queue and the last meetings stand; try: does it start, and how fast (nothing is kept); sum: a talk that never was,

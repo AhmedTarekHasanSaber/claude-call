@@ -153,8 +153,8 @@ def _more_write():
     os.replace(_more_file() + ".tmp", _more_file()); _more_all()
 # Dec 30 (his big ask: one Farida on every person's phone; what each one has is switched from «أماكني», with no APK): a row's switches and who it is of the people Farida knows.
 # "f" {switch: 0 | 1, board: 0 nothing · 1 to look · 2 to change}; the location's switch is the row's old "on"; "pid" = the person of the faces (his choice, never the owner).
-SW = ("board", "cams", "cal", "clock", "news", "meet", "mic", "spk", "face", "loc")
-SW_DEF = {"board": 1, "cams": 0, "cal": 0, "clock": 0, "news": 0, "meet": 0, "mic": 1, "spk": 1, "face": 1}   # (what a linked phone had before the switches)
+SW = ("board", "cams", "cal", "clock", "news", "meet", "mic", "spk", "face", "loc", "draw", "riddle", "joke", "story", "q20", "games")   # (the last six: he asked at 23:20)
+SW_DEF = {"board": 1, "cams": 0, "cal": 0, "clock": 0, "news": 0, "meet": 0, "mic": 1, "spk": 1, "face": 1, "draw": 1, "riddle": 1, "joke": 1, "story": 1, "q20": 1, "games": 1}   # (what a linked phone had before the switches)
 def switches(k):
     """{switch: 0 | 1 (board to 2)} of a row; {} = nobody's"""
     v = _more.get(k)
