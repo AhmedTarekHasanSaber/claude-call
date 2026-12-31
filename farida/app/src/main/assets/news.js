@@ -292,10 +292,10 @@
   const HERE = /^ (?:(?:رجعي|هاتي|كملي|شغلي|خلي|انقلي)(?:ها|هالي)?|تاني|بقي| )+ (?:علي التابلت|عالتابلت|ع التابلت|علي التاب|عالتاب|عندك|هنا) $/; let tvTill = 0, tvWhy = "";
   /** → true: the TV has it and she is quiet | false (tvWhy says why, in his words) */
   async function toTv() {
-    tvWhy = ""; if (person() || !home()) { tvWhy = "النشرة بتطلع على التلفزيون من التابلت في البيت بس"; return false; } if (held() === "meeting") { tvWhy = "إحنا في اجتماع"; return false; }
+    tvWhy = ""; if (!home()) { tvWhy = "النشرة بتطلع على التلفزيون من البيت بس"; return false; } if (held() === "meeting") { tvWhy = "إحنا في اجتماع"; return false; }
     if (old()) await load(); if (old()) { tvWhy = "نشرة المسا لسه مش جاهزة"; return false; } if (!ready() && !(await load())) { tvWhy = "النشرة لسه مش جاهزة"; return false; }
     const x = shown(), r = await post("farida/news", { tv: 1, at: x ? x.id || x.k : "" }), b = r.b;
-    if (!b || !b.ok) { tvWhy = b && b.why === "cameras" ? "الكاميرات على التلفزيون دلوقتي" : b && b.why === "not ready" ? "النشرة لسه مش جاهزة" : "ماعرفتش أوصل للبيت"; diag((b && b.why) || "the house: " + r.code, "tv"); return false; }
+    if (!b || !b.ok) { tvWhy = b && b.why === "cameras" ? "الكاميرات على التلفزيون دلوقتي" : b && b.why === "not ready" ? "النشرة لسه مش جاهزة" : b && b.why === "meeting" ? "إحنا في اجتماع" : r.code === 403 ? "النشرة بتطلع على التلفزيون من البيت بس" : "ماعرفتش أوصل للبيت"; diag((b && b.why) || "the house: " + r.code, "tv"); return false; }
     tvTill = now() + 15 * 60000; C.tv = (C.tv || 0) + 1; log("on the TV"); const i = cur ? here(cur) : -1; if (cur) stop("said"); else heard(); watch(i); if (W.toast) W.toast("ثواني والنشرة تطلع على التلفزيون"); return true;
   }
   /** how it goes there: over = his «كفاية» is no more about it; it never came up = he is told why, and what he was hearing goes on here */

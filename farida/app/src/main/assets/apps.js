@@ -54,26 +54,56 @@
 .apt .ring .b { stroke: #22282b; } .apt .ring .f { stroke: #3cf2e6; stroke-dasharray: 100; transition: stroke-dashoffset .6s linear; }
 .apt small { font: 600 2.3vh/1.2 Manrope, system-ui, sans-serif; color: #9aa4ab; min-height: 2.8vh; }
 .apt.off { color: #a9b1b6; } .apt.err small { color: #f0aa3c; }
+/* Dec 31 (he asked, of the grid: «ضيفلي ايكون فيه كل العاب فريده … بس صغر الايكونات شويه بحيث الالعاب و البرامج كلها تبقي فشاشه واحده»): her own games beside the apps, all on one screen */
+#screen-apps .grid.all { grid-template-columns: repeat(7, 1fr); left: 3vw; right: 3vw; top: 19vh; bottom: 3vh; gap: 1.5vh .9vw; }
+.grid.all .apt { gap: .9vh; border-radius: 2.4vh; font-size: 2.25vh; padding: 0 .3vw; } .grid.all .apt b { max-width: 100%; white-space: nowrap; }
+.grid.all .apt .ic { width: 9.6vh; height: 9.6vh; } .grid.all .apt .ic img, .grid.all .apt .ic.yt, .grid.all .apt .ic.al, .apt .ic.gm, .apt .ic.sh { border-radius: 2.2vh; }
+.grid.all .apt small { font-size: 1.8vh; min-height: 0; } .grid.all .apt small:empty { display: none; }
+#screen-apps.go .grid.all .apt { transition-delay: calc(var(--i) * 14ms); }
+.apt .ic.gm { background: var(--b); } .apt .ic.gm > svg.g { width: 62%; height: 62%; fill: var(--c); }
+.apt .ic.sh { background: #14343c; color: #fff; font: 800 3vh/1 Manrope, system-ui, sans-serif; }
+@media (max-height: 520px) { .grid.all .apt { font-size: 3.1vh; } .grid.all .apt small { font-size: 2.6vh; } .grid.all .apt .ic { width: 8.8vh; height: 8.8vh; } }
 #screen-apps .none { grid-column: 1 / -1; align-self: center; text-align: center; font: 600 3.4vh/1.6 Manrope, system-ui, sans-serif; color: #9aa4ab; }
 #faceApps { left: auto; right: 12px; bottom: calc(10px + 13.2vh); transform: translateY(2vh); display: none; align-items: center; }
 #faceApps.on { display: flex; } body.face #faceApps { transform: none; }
 #faceApps svg { width: 3.6vh; height: 3.6vh; margin: -.6vh 0; fill: currentColor; }
 #faceWx:empty + #faceApps { bottom: calc(10px + 6.6vh); }`;
+  // her games (games.js), the ones he named first; X-O only here, by a finger: she never offers it herself
+  const GI = [["rps", "scissors"], ["genie", "magic-wand"], ["spot", "magnifying-glass"], ["read", "book-open-text"], ["riddle", "question"], ["hide", "person-simple-run"], ["feel", "mask-happy"], ["fingers", "hand-palm"], ["draw", "paint-brush"],
+    ["gone", "ghost"], ["shadow", "cat"], ["odd", "detective"], ["count", "stack"], ["cry", "speaker-high"], ["hunt", "palette"], ["saga", "book-open"], ["try", "flask"], ["ttt", "hash"]], HUE = [["#3cf2e6", "#0f3a38"], ["#7cc4ff", "#12304a"], ["#b79bff", "#2a2150"], ["#ff9ecb", "#46203a"]];
+  /** the games there are now: what his switches shut on a person's phone isn't there (kid.js) */
+  function games() {
+    const G = W.FaridaGames && W.FaridaGames.GAMES, K = W.FaridaKid; if (!G) return [];
+    return GI.filter(([id]) => (id === "ttt" ? !!W.Draw : !!G[id]) && !(K && K.shut && K.gameOf && K.shut(K.gameOf(id)))).map(([id, ic]) => ({ id, ic, name: id === "ttt" ? "إكس أو" : G[id].title }));
+  }
+  const gtile = (g, i) => { const h = HUE[i % HUE.length]; return `<button class="apt" data-game="${g.id}" style="--i:${i};--c:${h[0]};--b:${h[1]}"><span class="ic gm">${ph(g.ic).replace("<svg", '<svg class="g"')}</span><b>${g.name}</b><small></small></button>`; };
+  /** a finger on a game: her face, and she begins it; what keeps it from beginning is said */
+  let gameT = 0;
+  function game(id) {
+    cancel(); clearTimeout(gameT); const T = W.Talk, s = T && T.S, G = W.FaridaGames, Q = W.Shush && W.Shush.silent, mic = !!(W.Ears && W.Ears.muted), t0 = Date.now(); if (!T || !s || !G) return;
+    const face = () => { if (W.FaridaUI && FaridaUI.mode !== "face") FaridaUI.go("face"); }, log = (r) => { try { console.log("apps: game " + id + ": " + r); } catch (e) {} };
+    if (id === "ttt" || (id === "draw" && (Q || mic))) { if (G.busy) G.end("another game"); face(); W.Draw.tool(id === "ttt" ? "tictactoe" : "draw_with_me", id === "ttt" ? { action: "start" } : {}, s.live); log("ok"); return; }   // (a finger's games: no voice needed)
+    if (Q || mic) { log(Q ? "silent" : "mic"); say(Q ? "فريدة ساكتة دلوقتي: رجّعوا صوتها الأول وبعدين العبوا" : "مايك فريدة مقفول: افتحوه الأول وبعدين العبوا"); return; }
+    if (!G.GAMES[id].can()) { log("can't"); say("اللعبة دي مش هتنفع دلوقتي، جرّبوا واحدة تانية"); return; }
+    face();
+    const go = () => { let ok = false; try { ok = T.phoneGame(id); } catch (e) { err(e, "game"); } if (ok) { S.games = (S.games || 0) + 1; return log("ok"); } if (Date.now() - t0 < 4000) { gameT = setTimeout(go, 250); return; } log("no: " + s.state); say("اللعبة مابدأتش، دوسوا عليها تاني"); };   // (a talk that is opening or closing: a moment)
+    go();
+  }
   function tile(a, i) {
-    const on = a.state === "on", yt = a.id === "youtube", busy = a.state === "get" || a.state === "inst";
-    const ic = yt ? ph("youtube-logo").replace("<svg", '<svg class="g"') : on ? `<img alt="" src="app-icon/${a.id}.png">` : ph("download-simple").replace("<svg", '<svg class="g"');
+    const on = a.state === "on", yt = a.id === "youtube", sh = on && a.id === "shahid", busy = a.state === "get" || a.state === "inst";
+    const ic = sh ? "شاهد" : yt ? ph("youtube-logo").replace("<svg", '<svg class="g"') : on ? `<img alt="" src="app-icon/${a.id}.png">` : ph("download-simple").replace("<svg", '<svg class="g"');
     const ring = busy ? `<svg class="ring" viewBox="0 0 120 120"><circle class="b" cx="60" cy="60" r="54" pathLength="100"/><circle class="f" cx="60" cy="60" r="54" pathLength="100" style="stroke-dashoffset:${100 - (a.state === "inst" ? 100 : a.pct || 0)}"/></svg>` : "";
-    return `<button class="apt${on ? "" : " off"}${a.state === "err" ? " err" : ""}" data-id="${a.id}" style="--i:${i}"><span class="ic${yt ? " yt" : ""}">${ic}${ring}</span><b></b><small></small></button>`;
+    return `<button class="apt${on ? "" : " off"}${a.state === "err" ? " err" : ""}" data-id="${a.id}" style="--i:${i}"><span class="ic${yt ? " yt" : sh ? " sh" : ""}">${ic}${ring}</span><b></b><small></small></button>`;
   }
   let drawn = "";
   /** the same tiles: only their words and rings move (a download says so once a second) */
   function draw() {
     const chip = $("faceApps"); if (chip) chip.classList.toggle("on", S.apps.length > 0);
     if (!el) return;
-    const g = el.querySelector(".grid"), shape = S.apps.map((a) => a.id + ":" + (a.state === "get" || a.state === "inst" ? "busy" : a.state)).join(",");
+    const g = el.querySelector(".grid"), gm = games(), shape = gm.map((x) => x.id).join() + "|" + S.apps.map((a) => a.id + ":" + (a.state === "get" || a.state === "inst" ? "busy" : a.state)).join(",");
     if (shape !== drawn) {
-      const al = W.FaridaAlbum ? 1 : 0, n = S.apps.length + al; drawn = shape; g.classList.toggle("few", S.apps.length > 0 && n <= 4); g.classList.toggle("many", n > 6);
-      g.innerHTML = S.apps.length ? S.apps.map(tile).join("") + (al ? `<button class="apt" data-id="album" style="--i:${n - 1}"><span class="ic al">${ph("images").replace("<svg", '<svg class="g"')}</span><b>صورنا</b><small></small></button>` : "") : `<div class="none">البرامج لسه بتوصل من البيت…</div>`;
+      const al = W.FaridaAlbum ? 1 : 0, n = S.apps.length + al; drawn = shape; const all = gm.length > 0; g.classList.toggle("all", all); g.classList.toggle("few", !all && S.apps.length > 0 && n <= 4); g.classList.toggle("many", !all && n > 6);
+      g.innerHTML = S.apps.length || all ? S.apps.map(tile).join("") + (al ? `<button class="apt" data-id="album" style="--i:${n - 1}"><span class="ic al">${ph("images").replace("<svg", '<svg class="g"')}</span><b>صورنا</b><small></small></button>` : "") + gm.map((x, i) => gtile(x, n + i)).join("") : `<div class="none">البرامج لسه بتوصل من البيت…</div>`;
     }
     S.apps.forEach((a) => {
       const t = g.querySelector(`[data-id="${a.id}"]`); if (!t) return;
@@ -85,9 +115,9 @@
     const st = D.createElement("style"); st.textContent = CSS; (D.head || D.documentElement).appendChild(st);
     el = D.createElement("section"); el.setAttribute("aria-label", "Apps");
     el.innerHTML = '<div class="grid"></div>';   // (her eyes: plug.js puts them top centre)
-    el.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest(".apt"); if (!t) return; t.classList.add("press"); setTimeout(() => t.classList.remove("press"), 160); setTimeout(() => (t.dataset.id === "album" ? W.FaridaUI && FaridaUI.show("album") : open(t.dataset.id, "tap")), 130); });
+    el.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest(".apt"); if (!t) return; t.classList.add("press"); setTimeout(() => t.classList.remove("press"), 160); setTimeout(() => (t.dataset.game ? game(t.dataset.game) : t.dataset.id === "album" ? W.FaridaUI && FaridaUI.show("album") : open(t.dataset.id, "tap")), 130); });
     P.screen("apps", { el, from: [.8, .7], hold: 60000, label: "البرامج والتطبيقات اللي على التابلت",
-      onShow: () => { read(); el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); }, onHide: () => el.classList.remove("go") });
+      onShow: () => { read(); draw(); el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); }, onHide: () => el.classList.remove("go") });
     const chip = $("faceApps");
     if (chip) { chip.innerHTML = ph("squares-four"); chip.addEventListener("click", () => W.FaridaUI && (FaridaUI.chip || FaridaUI.show)("apps")); }
   }
@@ -207,7 +237,7 @@
 
   // ---------------- the tablet's part
   W.FaridaApps = {
-    S, asked, here, finds, line, go, open, soon, cancel, back, how, took, flat, heard, other, tv: (t) => tvIn(flat(t)),
+    S, asked, here, finds, line, go, open, game, games, soon, cancel, back, how, took, flat, heard, other, tv: (t) => tvIn(flat(t)),
     /** the list's version came with her settings (every 20 s): the tablet looks at it when it changed (Apps.look) */
     conf(v) { try { if (v && NAT && NAT.appsLook) NAT.appsLook(String(v)); } catch (e) { err(e, "apps conf"); } },
     /** for her heartbeat: opened . by voice . how many are ready . of how many */

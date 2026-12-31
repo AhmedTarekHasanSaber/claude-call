@@ -4416,7 +4416,7 @@
       // «ده مين؟» (which of the people Farida knows by face this device is), and her old stars-board phone handed to a row. Shown only
       // when the house sends them (f / pid); «قريب» = a switch the house hasn't made yet. «الموقع» is the row's own on/off above.
       // (Dec 30, he said «نظم شويه … الزراير مرتبه»: in groups, closed behind one line per person that says how many are on)
-      const FGRP = [["على الشاشة", [["clock", "الساعة"], ["cal", "النتيجة"], ["news", "نشرة الأخبار"], ["cams", "الكاميرات (العرض والأحداث)"], ["board", "التحكم في لوحة النجوم"], ["pray", "مواعيد الصلاة"], ["dress", "اللبس والأكسسوارات"], ["apps", "البرامج (Plex وغيره)"]]],
+      const FGRP = [["على الشاشة", [["clock", "الساعة"], ["cal", "النتيجة"], ["news", "نشرة الأخبار"], ["cams", "الكاميرات"], ["board", "التحكم في لوحة النجوم"], ["pray", "مواعيد الصلاة"], ["dress", "اللبس والأكسسوارات"], ["apps", "البرامج (Plex وغيره)"]]],
         ["تسمع وتتكلم وتشوف", [["mic", "المايك"], ["spk", "السماعات"], ["face", "الكاميرا (تعرف اللي قدامها)"], ["photo", "التصوير"]]],
         ["اللعب والحكايات", [["draw", "الرسم عالشاشة"], ["riddle", "الفوازير"], ["joke", "النكت"], ["story", "الحواديت"], ["q20", "لعبة الـ ٢٠ سؤال والنجمة"], ["games", "بقية الألعاب"], ["song", "الأغاني"], ["sfx", "المؤثرات الصوتية"]]],
         ["الشغل", [["meet", "الاجتماعات"]]]];
