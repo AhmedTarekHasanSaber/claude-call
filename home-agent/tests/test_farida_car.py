@@ -447,4 +447,51 @@ class FaridaCar(unittest.TestCase):
         self.let_in(); car.S["t"] = time.time() - 3600; self.diag.clear(); self.ask("/farida/home.json?v=121"); self.assertTrue(any("60 min" in x for x in self.diag)); self.assertFalse(agent._fprob["open"])
 
 
+
+class CarBulletin(unittest.TestCase):
+    """Dec 31: «لما اقول لاي فريده شغليلي النشره عالعربيه تشتغل بالظبط زي نشره التابلت بس علي العربيه»"""
+    def setUp(self): car.ACTS.clear(); car.S["fetched"] = 0
+
+    def test_words(self):
+        for t in ("شغليلي النشرة عالعربية", "شغلي الأخبار على العربية", "حطي النشره في العربيه"): self.assertEqual(car.news_said(t), "on", t)
+        self.assertEqual(car.news_said("اقفلي النشرة في العربية"), "off")
+        for t in ("شغلي قناة العربية", "شغلي النشرة على التلفزيون", "شغلي النشرة", "افتحي العربية", "النشرة شغالة في العربية؟", "شغلي اخبار العربية", "شغلي النشرة العربية",
+                  "شغلي النشرة باللغة العربية", "هاتيلي اخر اخبار الدول العربية", "شغلي الاخبار العربية والعالمية", "لما اركب العربية شغلي النشرة", "شغلي النشرة في العربية بكرة الصبح"):
+            self.assertIsNone(car.news_said(t), t)
+
+    def test_car_off(self):
+        car.S["t"] = 0
+        ok, said = car.news_order("شغليلي النشرة عالعربية", wait=0)
+        self.assertFalse(ok); self.assertEqual(car.acts(), [])
+
+    def test_reaches_the_car_only(self):
+        car.S["t"] = time.time()
+        ok, _ = car.news_order("شغليلي النشرة عالعربية", wait=0)
+        self.assertTrue(ok)
+        c = car.conf({"key": "k", "acts": [{"id": 1, "cmd": "sleep", "arg": ""}]})
+        self.assertEqual([a["cmd"] for a in c["acts"]], ["news_on"])   # (never the tablet's own orders)
+        self.assertEqual(car.S["fetched"], c["acts"][-1]["id"])
+        self.assertIsNone(car.gate("/farida/news"))
+        self.assertFalse(car.risky("/farida/cmd", {"text": "شغليلي النشرة عالعربية"}))
+
+    def test_the_box_says_it_began(self):
+        car.S["t"] = time.time(); car.NEWS_ACK.clear()
+        def box():   # the box takes its list, then says the bulletin began
+            for _ in range(40):
+                c = car.conf({"key": "k"})
+                if c.get("acts"): break
+                time.sleep(.1)
+            car.msg_in({"kind": "news", "id": c["acts"][-1]["id"], "ok": True})
+        th = threading.Thread(target=box); th.start()
+        ok, said = car.news_order("شغليلي النشرة عالعربية", wait=10); th.join()
+        self.assertTrue(ok, said)
+
+    def test_nobody_took_it(self):
+        car.S["t"] = time.time()
+        with mock.patch.object(car.time, "sleep", lambda s: None):
+            ok, said = car.news_order("شغليلي النشرة عالعربية", wait=0.01)
+        self.assertFalse(ok); self.assertEqual(car.acts(), [])   # (never later by itself)
+
+
 if __name__ == "__main__": unittest.main()
+

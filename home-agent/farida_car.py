@@ -9,7 +9,7 @@ No plate, no name here or in a log; a place only his last arrival, in RAM (he as
 import collections, hashlib, hmac, json, os, re, threading, time, uuid
 
 FILE, WINDOW = "/data/farida_car.json", 600
-GET = {"/farida/conf.json", "/farida/hb", "/farida/out", "/farida/again", "/farida/name/model.json", "/farida/mind.json", "/farida/ui.json", "/farida/ui.zip"}
+GET = {"/farida/conf.json", "/farida/hb", "/farida/out", "/farida/again", "/farida/name/model.json", "/farida/mind.json", "/farida/ui.json", "/farida/ui.zip", "/farida/news"}   # (news = his bulletin, Dec 31: news.json, its sounds and pictures, never the cameras' part)
 POST = {"/farida/diag", "/farida/hear", "/farida/think", "/farida/cmd", "/farida/devices", "/farida/carmsg", "/farida/talk", "/farida/mind"}
 CONF = ("key", "voice", "lang", "call", "v", "models", "hear", "talk")
 _lock = threading.Lock()
@@ -97,7 +97,49 @@ def conf(c):
     import farida_places
     p = farida_places.conf()
     if p: out["places"] = p
+    a = acts()
+    if a: out["acts"] = a; S["fetched"] = max(S.get("fetched", 0), a[-1]["id"])
     return out
+
+# ---- the car's own orders from the house (Dec 31, he said «لما اقول لاي فريده شغليلي النشره عالعربيه تشتغل بالظبط زي نشره التابلت بس علي العربيه»):
+# its own list, never the tablet's (conf.acts, as the tablet's; an id is the time in ms, so a restart of the house never goes back under the box's last one). RAM only.
+ACTS, ACT_AGE = collections.deque(maxlen=6), 90   # (an order nobody took in 90 s is gone: nothing plays later by itself)
+NEWS_ACK = {}   # news_on's id → (did it begin, why not), said by the box
+def act(cmd, now=None):
+    now = now or time.time(); i = max(int(now), (ACTS[-1]["id"] + 1) if ACTS else 0)   # (seconds, as the tablet's: a house restart never goes back under the box's last one)
+    ACTS.append({"id": i, "cmd": str(cmd), "arg": "", "t": now}); return i
+def acts(now=None):
+    now = now or time.time(); return [{"id": x["id"], "cmd": x["cmd"], "arg": x["arg"]} for x in list(ACTS) if now - x["t"] < ACT_AGE]
+def _unact(i):
+    for x in list(ACTS):
+        if x["id"] == i: ACTS.remove(x)
+
+_CARW = re.compile(r" (?:(?:علي|ع|في|ف|جوه) (?:ال)?(?:عربيه|عربيتي)|(?:عال|عل|فال|فل)عربيه|(?:in|on) (?:the |my )?car) ")   # (a word before it: «العربية» alone is a channel, a language)
+_NNOT = re.compile(r" (?:قناه|القناه|قنوات|يوتيوب|youtube|عن|مش|ما\S+ش|بلاش|هل|ليه|امتي|مين|ايه|شغاله|الجزيره|الحدث|سكاي|cnn|bbc|تلفزيون|تليفزيون|tv|تابلت|لما|بعد|قبل|بكره|كل|لغه|باللغه|الدول|بتاعتي) ")
+def news_said(text):
+    """an order's own words → "on" | "off" | None: only his bulletin, on the car, now (a channel «العربية» is a channel only with «قناة»)"""
+    t = re.split(r"\n\(", str(text or ""))[0]
+    t = re.sub(r"[\u064B-\u0652\u0640]", "", t).translate(str.maketrans("أإآةى", "اااهي")).lower(); t = " " + " ".join(re.sub(r"[^\w\s]", " ", t).split()) + " "
+    if len(t.split()) > 14 or not farida_news_tv._NEWS.search(t) or not _CARW.search(t) or _NNOT.search(t): return None
+    if farida_news_tv._OFF.search(t): return "off"
+    return "on" if farida_news_tv._PUT.search(t) else None
+
+def news_order(text, wait=45, now=None):
+    """his order to play it in the car / stop it there → None (not this) | (did it reach the car, the words for him)"""
+    q = news_said(text)
+    if not q: return None
+    t0 = now or time.time()
+    if t0 - S["t"] > 120: return False, "فريدة اللي في العربية مش شغالة دلوقتي، فالنشرة مااتبعتتش. شغّل العربية واطلبها تاني."
+    i = act("news_on" if q == "on" else "news_off", t0); end = time.time() + wait
+    if wait <= 0: return True, "اتبعتت للعربية."
+    while time.time() < end and S.get("fetched", 0) < i: time.sleep(1)
+    if S.get("fetched", 0) < i: _unact(i); return False, "العربية ماردتش، فالنشرة ماوصلتش لها."
+    if q == "off": return True, "قفلت النشرة في العربية."
+    end = time.time() + 15
+    while time.time() < end and i not in NEWS_ACK: time.sleep(1)
+    if i not in NEWS_ACK: return False, "العربية خدت الطلب بس ماقالتش إن النشرة اشتغلت: يمكن لسه ماخدتش النسخة اللي فيها النشرة."
+    ok, why = NEWS_ACK[i]
+    return (True, "النشرة اشتغلت في العربية.") if ok else (False, "النشرة مااشتغلتش في العربية" + (": " + why if why else "") + ".")
 
 def _flat(t): return " " + re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", re.sub(r"[\u064B-\u0652\u0640]", "", str(t or "")).translate(str.maketrans("أإآةى", "اااهي")).lower())).strip() + " "
 _CAMS = re.compile(r"كام[يا]*ر|كمير|camera|cctv| (?:ال)?بث | (?:ال)?(?:لايف|live) | cams? ")
@@ -119,7 +161,7 @@ def risky(path, obj):
         a = [str(x) for x in obj.get("args") or []] if isinstance(obj.get("args"), list) else []
         return obj.get("op") == "act" and (obj.get("what") in ("pause", "sched") or (obj.get("what") == "desk" and (a[:1] or [""])[0] not in ("status", "stop")))
     t = _flat(str(obj.get("text") or "") + " " + str(obj.get("said") or ""))
-    if farida_news_tv.said(str(obj.get("text") or "")): return False   # Dec 31: his bulletin on the TV: nothing is cut or sent
+    if farida_news_tv.said(str(obj.get("text") or "")) or news_said(obj.get("text")): return False   # Dec 31: his bulletin on the TV: nothing is cut or sent
     return bool(_HEAVY.search(t)) or not (_ASK.search(t) or (_FUN.search(t) and _DO.search(t)))
 
 CAM_ASK = True   # «مين دخل على الكاميرات» answered in words: his own yes on the phone, Dec 26, 22:35 («اه اعملي الحاجتين»)
@@ -182,6 +224,12 @@ def msg_in(obj, now=None):
     now = now or time.time()
     if not isinstance(obj, dict): return 400, {"error": "not json"}, "", None
     kind = obj.get("kind")
+    if kind == "news":   # Dec 31: the box says whether his bulletin really began (an answer to news_on, nothing else)
+        try: i = int(obj.get("id") or 0)
+        except (TypeError, ValueError): i = 0
+        if i: NEWS_ACK[i] = (obj.get("ok") is True, re.sub(r"[^\w ]", "", str(obj.get("why") or ""))[:40])
+        while len(NEWS_ACK) > 6: NEWS_ACK.pop(next(iter(NEWS_ACK)))
+        return 200, {"ok": True}, "", None
     if kind not in ("text", "voice", "place", "arrive", "leave", "near"): return 400, {"error": "kind: text, voice, place, arrive, leave or near"}, "", None
     text, it = _clean(obj.get("text")), {"id": uuid.uuid4().hex[:12], "t": now, "kind": kind}
     if kind == "voice":

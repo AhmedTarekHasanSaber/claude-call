@@ -1186,7 +1186,7 @@ def serve_clips(outside=False):
             if p == "/farida/news.json" or p.startswith("/farida/news/"):   # Dec 28: the morning bulletin: what is ready of it, its sounds and pictures (the paired tablet)
                 no = _farida_gate("/farida/news", ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
-                if p == "/farida/news.json": return self._send(200, farida_news.view(qs.get("told", ""), cams=_via_of(ip) == "lan" and not farida_car.is_car(self.headers.get("X-Farida-Key", ""))))
+                if p == "/farida/news.json": return self._send(200, farida_news.view(qs.get("told", ""), cams=_via_of(ip) == "lan" and not farida_car.is_car(self.headers.get("X-Farida-Key", "")), priv=not farida_car.is_car(self.headers.get("X-Farida-Key", ""))))
                 if re.fullmatch(r"/farida/news/[0-9a-f]{16}\.more", p):   # build 156, «المزيد»: the whole story from the other papers, begun by his finger
                     v = farida_news.farida_newsmore.view(p[13:29]); return self._send(200, v) if v else self._send(404, {"error": "not today's"})
                 b = farida_news.blob(p[13:]) if _via_of(ip) == "lan" and not kid or not farida_news.is_print(p[13:]) else None; return self._send(200, *b) if b else self._send(404, {"error": "not ready"})
@@ -8011,6 +8011,7 @@ def handle(prompt: str, resume: str = None, origin: str = None, cid: str = ""):
     b = None if resume or origin else _farida_bday(prompt)   # Dec 26: «سجلي عيد ميلاد … يوم …» / «عيد ميلاد … إمتى؟» from his phone: kept and answered at home
     if b: report(b, None); return
     tvn = None if resume else farida_news_tv.order(prompt)   # Dec 31: «شغلي نشرة الأخبار على التلفزيون» from any Farida: the tablet's own bulletin there
+    if not tvn and not resume: tvn = farida_car.news_order(prompt)   # Dec 31: «شغليلي النشرة عالعربية» from any Farida: the tablet's own bulletin in his car
     if tvn and origin not in ("car", "farida"):   # (from his phone: he sees it on the TV; the phone rings only when it didn't come up)
         if not tvn[0]: report(tvn[1], None)
         return

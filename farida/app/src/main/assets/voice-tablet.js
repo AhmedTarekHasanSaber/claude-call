@@ -146,7 +146,7 @@ People: who is in front of you comes below. What you know about them is for you:
   function dialTools(fv) { return fv && fv.DIAL_TOOLS && fv.DIAL_TOOLS[0] ? fv.DIAL_TOOLS[0].functionDeclarations : []; }
   /** her own tools, the parts' (plug.js; those folded into hers aside), the house's (the phone's own declarations), stay_quiet */
   function tools(model) {
-    if (inCar()) return [{ functionDeclarations: dialTools(FV()).filter((d) => HOUSE.includes(d.name)).map(sayHouse).concat(window.FaridaPlug ? FaridaPlug.decls().filter((d) => ["my_face"].concat(window.FaridaCarTools ? FaridaCarTools.names : []).includes(d.name)) : [], [QUIET]) }];
+    if (inCar()) return [{ functionDeclarations: dialTools(FV()).filter((d) => HOUSE.includes(d.name)).map(sayHouse).concat(window.FaridaPlug ? FaridaPlug.decls().filter((d) => ["my_face", "news_bulletin"].concat(window.FaridaCarTools ? FaridaCarTools.names : []).includes(d.name)) : [], [QUIET]) }];
     const fv = FV(), plug = window.FaridaPlug, mine = second(model) ? TABLET_TOOLS.filter((d) => !OF_PEOPLE.includes(d.name)).map((d) => d.name === "people" ? PEOPLE1 : d) : TABLET_TOOLS;
     const own = plug ? mine.map((d) => d.name === "show_screen" ? plug.screenDecl(d) : d).concat(plug.decls().filter((d) => !FOLDED.includes(d.name))) : mine;
     const house = dialTools(fv).filter((d) => HOUSE.includes(d.name)).map(sayHouse);

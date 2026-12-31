@@ -326,6 +326,10 @@ def _votes():
 def vote(obj):
     """POST /farida/news {id, v: 1 | -1 | 0 = taken back}: his thumb on one of today's stories; {id, share: true}: its link to his phone"""
     if isinstance(obj, dict) and "tv" in obj: return 200, _h["ontv"](obj, obj.get("_kid") is not True) if _h.get("ontv") else {"ok": False, "why": "no tv"}
+    if isinstance(obj, dict) and "car" in obj:   # Dec 31: «شغليلي النشرة عالعربية» said to the tablet: the car plays its own copy ({car: 0} = off there)
+        import farida_car
+        r = farida_car.news_order("شغلي النشرة على العربية" if obj.get("car") else "اقفلي النشرة على العربية", wait=0)
+        return 200, {"ok": bool(r and r[0] is not False), "why": "" if r and r[0] is not False else "car off"}
     if isinstance(obj, dict) and obj.get("share") is True: return share(str(obj.get("id")))
     i, v = (obj.get("id"), obj.get("v")) if isinstance(obj, dict) else (None, None)
     if type(v) is not int or v not in (1, 0, -1) or not isinstance(i, str): return 400, {"error": "id and v"}
@@ -572,7 +576,7 @@ def prints(d):
 def _name(d): return str(d.get("day") or "") + ("-eve" if d.get("ed") else "")   # which bulletin it is: the tablet says it back once he has heard it
 
 
-def view(told="", house=True, cams=True, his=True):   # house = the part of the house itself; cams = its cameras' pictures (at home only, never in the car)
+def view(told="", house=True, cams=True, his=True, priv=True):   # priv = False: the car (Dec 31): his bulletin without what happened at home; house = the part of the house itself; cams = its cameras' pictures (at home only, never in the car)
     """GET /farida/news.json: only what is whole (every piece of it recorded). `told` = the day the tablet says he has heard: the hello isn't made anew after it"""
     with _lock:
         d = _load(); today = time.strftime("%F"); mine = {x["id"]: x["v"] for x in _votes()}
@@ -580,7 +584,7 @@ def view(told="", house=True, cams=True, his=True):   # house = the part of the 
         if d.get("day") != today: return {"day": today, "ready": False, "items": []}
         out = []
         for r in rows(d):
-            if r.get("priv") and not house or not his and r["k"] in ("hello", "eve", "road") or r["k"] == "road" and not house: continue   # (his = False: a person's own phone, Dec 31: no hello with HIS name, no thumbs of his)
+            if r.get("priv") and (not house or not priv) or not his and r["k"] in ("hello", "eve", "road") or r["k"] == "road" and not house: continue   # (his = False: a person's own phone, Dec 31: no hello with HIS name, no thumbs of his)
             s = [key(p) for p in parts(r["say"])]
             if s and all(_has(k + ".ogg") for k in s):
                 out.append({"k": r["k"], "h": r["h"], "say": r["say"], "more": r.get("more") or "", "src": r.get("src") or "", "s": s, "pic": r["id"] if r.get("id") and _has(r["id"] + ".jpg") else "", **({"id": r["id"], "v": mine.get(r["id"], 0) if his else 0} if r["k"] in CATS else {}), **({"priv": 1} if r.get("priv") else {}), **({"usd": r["usd"]} if r.get("usd") else {}), **({"road": r["road"]} if r.get("road") else {}), **({"prints": l} if r["k"] == "house" and cams and (l := prints(d)) else {})})

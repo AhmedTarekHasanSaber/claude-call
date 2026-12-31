@@ -4033,6 +4033,14 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   for the TV and the tablet (`{pic:{k, jpg}}`, through the home door / Tailscale only, never ntfy; 360×360 JPEG): what the house
   lacks (`farida_pl_pics`) goes one by one when «أماكني» opens, a change or removal at once («ظهرت على الشاشات» only on the house's
   result), a failed one waits in `cc_pplpic_dirty`; an older house gets nothing.
+- HIS BULLETIN IN THE CAR (he said Dec 31: «عايز اوبشن لما اقول لاي فريده شغليلي النشره عالعربيه تشتغل بالظبط زي نشره التابلت بس علي العربيه»):
+  the very same bulletin as the tablet's (`news.js` is in the car's `Car.KEEP`, its tool `news_bulletin` is the car's too), played on the box, only when HE asks
+  (the box has no camera: never by itself in the morning; never the cameras' part, never the house's private part: `FaridaHis` isn't in the car).
+  Asked from ANY Farida: in the car itself («شغليلي النشرة») it plays there; said to the tablet («… عالعربية», tool `do: car`) or to the phone's / anyone's Farida
+  (the words reach the house as an order: `farida_car.news_said` / `news_order`, hooked in `handle()` beside the TV's), the house puts `news_on` on the CAR'S OWN
+  list (`farida_car.ACTS`, its conf.acts, never the tablet's; ids are ms so a house restart never goes back), the box takes it within 20 s and plays it; «اقفلي النشرة في
+  العربية» = `news_off`. The car not seen for 2 min = «فريدة اللي في العربية مش شغالة دلوقتي» (nothing waits for later). «قناة العربية» is a channel, never the car.
+  Tests: `test_farida_car.py` CarBulletin, `car_ui.js` (her tools, the bulletin's paths are hers).
 
 ## فريدة on Koky's phone (he asked Dec 29, thread «Farida Koky»)
 He said (to the main chat): «… وستريك جديدة تانية منفصلة اسمها فريدة كوكي … جهز لي الاي بي كي فايل اللي هيروح لموبايلاتهم», and «خليه بيفولو نفس
