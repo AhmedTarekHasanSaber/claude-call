@@ -4276,9 +4276,36 @@
         <div class="fplnav"><button class="fplgo" id="fplgoppl"><div class="ic pro" style="--c1:#b48cff;--c2:color-mix(in srgb,#b48cff 62%,#000)">${P.users || P.user}</div><b>الأشخاص</b><small id="fplnppl"></small></button>
           <button class="fplgo" id="fplgopl"><div class="ic pro" style="--c1:#e0763f;--c2:color-mix(in srgb,#e0763f 62%,#000)">${P.pin}</div><b>الأماكن</b><small id="fplnpl"></small></button></div>
         <div class="card fcard fpltry" id="fpltry"></div>
+        <div class="sec">زحمة الطريق (TomTom)</div><div class="card fcard fplroad" id="fplroad"><small class="wrap">بجيبها من البيت…</small></div>
         <div class="sec">موبايل تاني يبلّغ مكانه</div><div class="card fcard fplpair" id="fplpair"></div></div></div>`;
       document.body.appendChild(m);
       let list = [];
+      // Dec 31 (he said yes to TomTom with his own free account, «اعملي دمج لتوم توم … وابعتلي لينك اعمل عليه أكونت»): the way home → his work and home → hers
+      // in the morning bulletin. His key goes to the house only (the home door / Tailscale, never ntfy), is never kept on the phone, and the field is cleared after
+      const road = async (o, said) => {
+        const c = m.querySelector("#fplroad"); if (!c) return;
+        let d;
+        try { const b = await FaridaTab.lan(Object.assign({ op: "farida_road" }, o || {}), FaridaTab.PPL_OFF); d = b.farida_road || {}; if (b.result) said = b.result; }
+        catch (e) { c.innerHTML = `<small class="wrap warn">${esc(FI.arErr(e.message, "مش لاقي الـ NAS"))}</small><div class="fbadd"><button class="opt" id="fprtt">${esc(tr("افتح موقع TomTom"))}</button><button class="opt" id="fpragain">${esc(tr("جرّب تاني"))}</button></div>`;
+          c.querySelector("#fprtt").onclick = () => Native.openUrl("https://my.tomtom.com"); c.querySelector("#fpragain").onclick = () => road(); return; }
+        const pl = Array.isArray(d.places) ? d.places : [], to = d.to || {};
+        const pick = (w, t) => `<label class="fprpick"><small>${esc(t)}</small><select data-rw="${w}"><option value="">${esc(tr("ولا مكان"))}</option>${pl.map((x) => `<option value="${esc(x.id)}"${String(to[w] || "") === String(x.id) ? " selected" : ""} data-noi18n>${esc(x.name || x.id)}</option>`).join("")}</select></label>`;
+        c.innerHTML = `<small class="wrap ${d.key ? "ok" : ""}">${esc(tr(d.key ? "✓ المفتاح محفوظ في البيت" : "لسه مفيش مفتاح: اعمل أكونت ببلاش على TomTom وهات المفتاح منه"))}</small>
+          <div class="fbadd"><button class="opt" id="fprtt">${esc(tr("افتح موقع TomTom"))}</button></div>
+          <div class="fbin"><input id="fprkey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="${esc(tr("المفتاح"))}"></div>
+          <div class="fbadd"><button class="opt" id="fprsave">${esc(tr("حفظ"))}</button>${d.key ? `<button class="opt" id="fprdel">${esc(tr("امسح المفتاح"))}</button>` : ""}</div>
+          ${pick("him", tr("شغلي"))}${pick("her", tr("شغل") + " " + nameOf("her"))}
+          ${d.key ? `<div class="fbadd"><button class="opt" id="fprtry">${esc(tr("جرّب دلوقتي"))}</button></div>` : ""}
+          ${d.today ? `<small class="wrap" dir="auto" data-noi18n>${esc(String(d.today))}</small>` : ""}${said ? `<small class="wrap fprsaid" dir="auto" data-noi18n>${esc(String(said))}</small>` : ""}`;
+        const busy = (b) => c.querySelectorAll("button,select,input").forEach((x) => { x.disabled = b; });
+        const go = async (q) => { busy(true); await road(q); };
+        c.querySelector("#fprtt").onclick = () => Native.openUrl("https://my.tomtom.com");
+        c.querySelector("#fprsave").onclick = () => { const i = c.querySelector("#fprkey"), k = i.value.trim(); i.value = ""; if (k) go({ key: k }); };
+        const dl = c.querySelector("#fprdel"); if (dl) dl.onclick = () => { if (confirm(tr("أمسح مفتاح TomTom من البيت؟"))) go({ key: "" }); };
+        const tt = c.querySelector("#fprtry"); if (tt) tt.onclick = () => go({ try: 1 });
+        c.querySelectorAll("[data-rw]").forEach((x) => { x.onchange = () => go({ to: { [x.dataset.rw]: x.value } }); });
+      };
+      setTimeout(() => road(), 50);
       // Dec 30 (he said «عايزك تنظم لي لوحة اماكني … زرار يبقى فيه الشخصيات كلها وتبقى ليها نفس السيتنجز … وزرار تاني للاماكن … وحط لي فيها
       // سيتنجز زي اللي موجودة في لوحة النجوم، ان انا اقدر اربطها باي موبايل تاني»): the map on top, two buttons (people / places) that open
       // their own pages, «جرّب», and a card to link another phone by a code, like the stars board's

@@ -16,6 +16,7 @@ let herWhy = '', noWhere = false;
   const b = await chromium.launch(); const errs = [];
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
   const cmds = [], posted = [], outs = [], places = []; let window_her = true; const herSt = { on: true, ago: 12 }; let moreSt = [], moreCode = ''; const plPics = { her: 'old' }; let namesSt = { him: 'بابا', her: 'هبة' };
+const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 'w1', name: 'الشغل' }, { id: 'w2', name: 'النادي' }], today: '' };
   let pl = [{ id: 'home', name: 'البيت', have: true, on: true, own: true, in: 'بابا وصل البيت', out: 'بابا مشي من البيت',
       arrive: { on: true, text: '', auto: 'بابا وصل البيت' }, leave: { on: false, text: 'بابا خرج', auto: 'بابا مشي من البيت' } },
     { id: 'work', name: 'الشغل', have: false, on: false, own: true, in: '', out: '' },
@@ -38,6 +39,8 @@ let herWhy = '', noWhere = false;
       const o = JSON.parse(body); if (sig(o.id, o.ts, o.command) !== o.sig) return [403, '{}']; cmds.push(o);
       const last = o, lc = JSON.parse(o.command);
       let m = { id: last && last.id, kind: 'devices', state: { problems: [] } };
+      if (lc.op === 'farida_road') { roads.push(lc); if ('key' in lc) RD.key = !!lc.key; if (lc.to) Object.assign(RD.to, lc.to);
+        m = { id: last.id, kind: 'devices', farida_road: RD, ...(lc.try ? { result: 'من البيت لشغلك 25 دقيقة، الطريق زحمة شوية' } : {}) }; outs.push({ t: now, m }); return [200, '{"ok":true}']; }
       if (lc.op === 'farida_places') { places.push(lc);
         if (lc.set && !lc.set.id) pl.push({ id: 'pz', name: lc.set.name, have: true, on: true, own: false, in: 'بابا وصل ' + lc.set.name, out: 'بابا مشي من ' + lc.set.name });
         if (lc.set && lc.set.id) { const x = pl.find((y) => y.id === lc.set.id); if (lc.set.name) x.name = lc.set.name; if (lc.set.link || lc.set.la) x.have = true;
@@ -286,5 +289,19 @@ let herWhy = '', noWhere = false;
   p.once('dialog', (d) => d.accept()); await p.click('.fplk[data-k=her] [data-k=del]').catch(() => errs.push('no delete on her row')); await p.waitForTimeout(1800);
   if (!lp().her || lp().her.gone !== true) errs.push('her delete sent: ' + JSON.stringify(lp()));
   if (await p.$('.fplk[data-k=her]')) errs.push('her row still there after delete');
+  // Dec 31 (he said yes to TomTom): the key goes to the house once, the field is cleared, nothing kept on the phone; his work and hers are picked from his places
+  { const has = await p.$('#fplroad'); if (!has) errs.push('no TomTom card');
+    else { const t0 = await p.$eval('#fplroad', (e) => e.textContent);
+      if (!/لسه مفيش مفتاح/.test(t0) || !/شغلي/.test(t0)) errs.push('road card: ' + t0);
+      await p.evaluate(() => { document.querySelector('#fprkey').value = 'SECRETKEY123'; document.querySelector('#fprsave').click(); }); await p.waitForTimeout(1500);
+      const rk = roads[roads.length - 1] || {};
+      if (rk.key !== 'SECRETKEY123') errs.push('key not sent: ' + JSON.stringify(rk));
+      if (await p.$eval('#fprkey', (e) => e.value)) errs.push('key field not cleared');
+      if (await p.evaluate(() => JSON.stringify(localStorage).includes('SECRETKEY123'))) errs.push('the key kept on the phone');
+      if (!/المفتاح محفوظ في البيت/.test(await p.$eval('#fplroad', (e) => e.textContent))) errs.push('key saved not shown');
+      await p.evaluate(() => { const x = document.querySelector('#fplroad [data-rw=her]'); x.value = 'w2'; x.dispatchEvent(new Event('change')); }); await p.waitForTimeout(1500);
+      if (!(roads[roads.length - 1].to || {}).her) errs.push('her work not sent: ' + JSON.stringify(roads[roads.length - 1]));
+      await p.evaluate(() => document.querySelector('#fprtry').click()); await p.waitForTimeout(1500);
+      if (!/25 دقيقة/.test(await p.$eval('#fplroad', (e) => e.textContent))) errs.push('try result not shown'); } }
   console.log(errs.join('\n') || 'no errors'); await b.close();
 })();

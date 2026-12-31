@@ -1200,3 +1200,4 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fplsw{margin-top:8px}.fplsw .chip.soon{opacity:.45}
 .fswg{display:block;margin:8px 2px 2px;opacity:.75}.fswhead{font-weight:600}
 .fmq{width:100%;box-sizing:border-box;margin:6px 0;padding:10px 12px;border-radius:12px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;font:inherit}
+.fprpick{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 2px}.fprpick select{flex:1;max-width:60%;padding:8px;border-radius:10px;background:transparent;color:inherit;border:1px solid var(--line,#ccc);font:inherit}.fprsaid{margin-top:6px}
