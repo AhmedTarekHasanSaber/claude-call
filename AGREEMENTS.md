@@ -3702,6 +3702,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       call in the same ask, or one with no words of his within 90 s of a photo, is refused (engine_test). His words heard back in a script nobody in the house speaks (Hebrew,
       Cyrillic…, no Arabic in them) = «ماسمعتش كويس، تاني؟», never a guess. A big one asking «معلومة» hears `factsTeen` (true ones only). Her colour is the purple of her own
       secret: what taste.js says never contradicts riddles-w.js `secrets`. More thinking riddles; three more moves (snail, crab, balloon: «انفخي بلونة» only, «بالونة» is the day's eyes).
+      Pages 32-35: a photo that failed is never told as taken; her own turn with no words of his never takes one; «كمان واحدة» right after her photo = one more. After two
+      «ماسمعتش» at foreign letters (a TV) she stays quiet. A taste note only for a real question about hers, never an invitation («تحبي نلعب؟»). The reading game: one
+      «ماسمعتش» on a card after one her ears missed. Ten more jokes for a big one. shush_ui no longer fails by the hour (her night cap was read as eye colour).
 ## فريدة in the car (he asked Dec 26, thread «Farida Car»)
 - The car is let in over HIS TAILNET too (Dec 26, he was out of the house): `house farida pair car` opens 10 min for the first new Farida asking from
   the home Wi-Fi OR Tailscale (100.64/10); the box joins the tailnet only by his own sign-in on his phone (the QR on her screen), so it is still his act.
