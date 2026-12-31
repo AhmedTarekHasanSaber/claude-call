@@ -3807,6 +3807,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     exception to «no point leaves the house»: only a point of the street about 700 m from the home, never the home itself, and the work; no name goes with it. The key: from his app at home only (`farida_road`),
     on the NAS alone (mode 600), in no answer, log or git; whose work is where is kept there too, never in git. Asked every 9 min of a working morning (5:00-10:30, not Friday / Saturday); older than 25 min is
     not told; never on a person's phone. Tests: `test_farida_road.py`, `news_ui.js` part R.
+  - **The bulletin on the TV, only when he says so (Dec 31, he said: on the tablet by default so the house isn't disturbed, and «شغّليها على التلفزيون», before it or in the middle of it, opens it on the TV for the whole
+    house, the night's prints too; page 42, `home-agent/farida_news_tv.py`)**: the house draws every story as a short film ahead (her recorded voice, the picture, the words, her eyes), in RAM only, and plays them as one in
+    the clips' player from the story she was at; the tablet goes quiet. A TV that is off is woken and put back, what was on it goes on after; the volume is 20 and his own comes back; the cameras come first. «كفاية» ends
+    it, «رجّعيها على التابلت» brings it back at the same story. Never by itself, never from a person's phone or the car, never as a test. Tests: `test_farida_news_tv.py`, `news_ui.js` (T).
   - **Every option of a person's Farida is a switch of his (Dec 31, his goal, CLAUDE.md rule 5; page 41)**: what ran on a person's phone with no switch has one now: `song` songs, `photo` photos, `apps` the apps (Plex …),
     `pray` prayer times, `sfx` sound effects, `dress` what she wears. Open by default (what the phones had); shut = her tools, her own doors and her chips for it. A new option ships with its key in `farida_places.SW`,
     its name in kid.js `MORE` and its row in his app («أماكني», the mobile thread). Tests: `kid_ui.js` («six …»), `test_farida_kid.py`.

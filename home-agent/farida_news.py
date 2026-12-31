@@ -10,6 +10,7 @@ house's ears). In the morning the tablet (news.js) only plays it: no talk minute
   - the disks: one small file for each sound and picture, ~4 MB a day, yesterday's go; mode 600; no word of the house in a log, counts only."""
 import audioop, concurrent.futures, email.utils, hashlib, html, ipaddress, json, os, re, secrets, shutil, socket, subprocess, threading, time, urllib.parse, urllib.request
 
+import farida_road
 import farida_say
 
 DIR = os.environ.get("FARIDA_NEWS", "/data/farida_news")
@@ -324,6 +325,7 @@ def _votes():
 
 def vote(obj):
     """POST /farida/news {id, v: 1 | -1 | 0 = taken back}: his thumb on one of today's stories; {id, share: true}: its link to his phone"""
+    if isinstance(obj, dict) and "tv" in obj: return 200, _h["ontv"](obj) if _h.get("ontv") else {"ok": False, "why": "no tv"}
     if isinstance(obj, dict) and obj.get("share") is True: return share(str(obj.get("id")))
     i, v = (obj.get("id"), obj.get("v")) if isinstance(obj, dict) else (None, None)
     if type(v) is not int or v not in (1, 0, -1) or not isinstance(i, str): return 400, {"error": "id and v"}
@@ -523,10 +525,36 @@ BYE_EVE = ["ودي كانت أهم أخبار النهارده. لو خبر من
 HI_EVE = ["مساء الخير{}! دي أهم حاجات حصلت في مصر النهارده.", "مساء الفل{}! يلا أقولك البلد كان فيها إيه النهارده.", "مساء النور{}! جمعتلك أهم أخبار مصر النهارده، وشوية من بره."]
 
 
+# the way to work right now (Dec 31, farida_road.py): asked again every 9 min of a working morning, kept in RAM only; what is on is the last one whose words are recorded, never one older than STALE
+_road = {"on": None, "t": 0.0, "n": 0, "day": ""}
+def _road_now(d, now=None):
+    w, now = _road["on"], now or time.time(); return w if w and not d.get("ed") and d.get("day") == time.strftime("%F", time.localtime(now)) and 0 <= now - w["card"]["t"] < farida_road.STALE else None
+
+
+def _road_step(now, connect=None):
+    if now - _road["t"] < farida_road.EVERY or not farida_road.due(now): return
+    _road["t"] = now; day = time.strftime("%F", time.localtime(now))
+    if _road["day"] != day: _road.update(day=day, n=0)
+    r = farida_road.once(now)
+    if not r: _diag("the way to work: " + farida_road._st["why"]); return
+    t = farida_road.say(r)
+    for p in parts(t):
+        if _has(key(p) + ".ogg"): continue
+        if _road["n"] >= 24: return
+        _road["n"] += 1
+        try: b = record(p, connect)
+        except farida_say.Later: b = b""
+        if not b: _road["t"] = now - farida_road.EVERY + 120; return   # (the one before stays while it is fresh)
+        _save(key(p) + ".ogg", b)
+    first = _road["on"] is None; _road["on"] = {"h": farida_road.head(r), "say": t, "card": farida_road.card(r)}
+    if first: _diag(f"the way to work: {len(r['l'])} ways, ready")
+
+
 def rows(d):
     """the bulletin in its order: [{k, h, say, more, src, id, priv}]"""
     items = d.get("items") or []; out = []
     if d.get("hello"): out.append({"k": "eve" if d.get("ed") else "hello", "h": "مساء الخير" if d.get("ed") else "صباح الخير", "say": d["hello"], "id": "hello"})
+    if (w := _road_now(d)): out.append({"k": "road", "h": w["h"], "say": w["say"], "id": "road", "src": "TomTom", "road": w["card"]})
     if d.get("house"): out.append({"k": "house", "h": "البيت من امبارح بالليل", "say": d["house"], "id": "house", "priv": True})
     if d.get("usd") and not d.get("ed"): h, s, m = usd_say(d["usd"]); out.append({"k": "usd", "h": h, "say": s, "more": m, "src": "متوسط السوق", "id": "usd", "usd": d["usd"]})
     last = ""
@@ -552,10 +580,10 @@ def view(told="", house=True, cams=True, his=True):   # house = the part of the 
         if d.get("day") != today: return {"day": today, "ready": False, "items": []}
         out = []
         for r in rows(d):
-            if r.get("priv") and not house or not his and r["k"] in ("hello", "eve"): continue   # (his = False: a person's own phone, Dec 31: no hello with HIS name, no thumbs of his)
+            if r.get("priv") and not house or not his and r["k"] in ("hello", "eve", "road") or r["k"] == "road" and not house: continue   # (his = False: a person's own phone, Dec 31: no hello with HIS name, no thumbs of his)
             s = [key(p) for p in parts(r["say"])]
             if s and all(_has(k + ".ogg") for k in s):
-                out.append({"k": r["k"], "h": r["h"], "say": r["say"], "more": r.get("more") or "", "src": r.get("src") or "", "s": s, "pic": r["id"] if r.get("id") and _has(r["id"] + ".jpg") else "", **({"id": r["id"], "v": mine.get(r["id"], 0) if his else 0} if r["k"] in CATS else {}), **({"priv": 1} if r.get("priv") else {}), **({"usd": r["usd"]} if r.get("usd") else {}), **({"prints": l} if r["k"] == "house" and cams and (l := prints(d)) else {})})
+                out.append({"k": r["k"], "h": r["h"], "say": r["say"], "more": r.get("more") or "", "src": r.get("src") or "", "s": s, "pic": r["id"] if r.get("id") and _has(r["id"] + ".jpg") else "", **({"id": r["id"], "v": mine.get(r["id"], 0) if his else 0} if r["k"] in CATS else {}), **({"priv": 1} if r.get("priv") else {}), **({"usd": r["usd"]} if r.get("usd") else {}), **({"road": r["road"]} if r.get("road") else {}), **({"prints": l} if r["k"] == "house" and cams and (l := prints(d)) else {})})
         news = sum(1 for x in out if x["k"] in CATS)
         return {"day": today, "ready": bool(d.get("done")) and news >= 5, "at": d.get("at"), "items": out, **({"ed": "eve"} if d.get("ed") else {}), **({"usd": dict(zip(("h", "say", "more"), usd_say(d["usd"])))} if d.get("usd") else {})}
 
@@ -730,6 +758,9 @@ def once(now=None, connect=None, get=None):
         except farida_say.Later: pass
         if not d.get("done") or all(_has(key(p) + ".ogg") for t in new for p in parts(t)):
             with _lock: d["hello"], d["house"] = new; _keep(d); _sweep(d)
+    if not d.get("ed"):
+        try: _road_step(now, connect)
+        except Exception as e: _diag("the way to work: " + type(e).__name__)
     todo = [p for r in rows(d) for p in parts(r["say"]) if not _has(key(p) + ".ogg") and _st["tries"].get(key(p), 0) < 2]
     pic = next((x for x in d["items"] if x.get("pic") and x["id"] not in _st["pics"] and not _has(x["id"] + ".jpg")), None)
     if pic:

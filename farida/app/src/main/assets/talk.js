@@ -1444,10 +1444,11 @@
   /** who calls her is heard: her song ends, her bulletin (build 146) waits */
   const singOff = () => { if (window.FaridaSongs && FaridaSongs.on) FaridaSongs.stop("talk"); if (newsOn()) FaridaNews.wait("talk"); };
   /** build 146: his words for the bulletin («قوليلي الأخبار»، «كفاية» while it waits …): {news} | null */
-  function newsSaid(t) { const N = window.FaridaNews; if (!t || S.test || !N || DRIVER) return null; const q = N.asked(nameRight(t)); return q && (q.stop || q.next || N.open || N.ready()) ? { news: q } : null; }
+  function newsSaid(t) { const N = window.FaridaNews; if (!t || S.test || !N || DRIVER) return null; const q = N.asked(nameRight(t)); return q && (q.stop || q.next || q.tv || q.back || N.open || N.ready()) ? { news: q } : null; }
   function newsNow(q, said) {
-    const N = window.FaridaNews, h = q.stop ? "" : N.held(); if (h) { S.toSing = null; log("no news now: " + h); return false; }
+    const N = window.FaridaNews, h = q.stop || q.tv ? "" : N.held(); if (h) { S.toSing = null; log("no news now: " + h); return false; }
     const open1 = S.state !== "idle"; S.toSing = null; log("the news: " + Object.keys(q)[0]); if (open1) { tl("news"); if (S.cur && words(S.cur.words).length) S.real = true; close("the news"); }
+    if (q.tv) { N.toTv().then((ok) => { if (!ok && said && S.state === "idle" && !silentNow()) open(null, { text: "(النشرة ماطلعتش على التلفزيون: " + N.tvWhy + ". قوليله ده في جملة قصيرة وبس.)\n\n" + said }, "news"); }, () => {}); return true; }   // Dec 31: «شغّليها على التلفزيون»
     if (!q.play && !q.go) { N.act(q); return true; }
     setTimeout(() => { if (S.state === "idle") N.go("voice").then((ok) => { if (!ok) { log("no news: " + N.no); if (said && S.state === "idle" && !silentNow()) open(null, { text: said }, "news"); } }, () => {}); }, open1 ? 250 : 0); return true;
   }

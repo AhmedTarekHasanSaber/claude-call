@@ -23,6 +23,7 @@ import farida_places   # Dec 28: his places by name: what is said when he arrive
 import farida_map   # Dec 26: the house's own map of Egypt and his pin, for «بابا وصل البيت» (farida-tablet)
 import farida_car   # Dec 26: her app in his car, a second device with a key and a role of its own (asked for by farida-car)
 import farida_bday   # Dec 26: the birthdays of the people she knows: who is how old, whose day is near (farida-tablet)
+import farida_news_tv   # Dec 31: the same bulletin on the TV, when he says so (farida-tablet)
 import farida_news   # Dec 28: his morning bulletin, made at night in her voice (farida-tablet)
 import farida_prints   # Dec 31: one clear picture of each night event of the cameras, for the bulletin (farida-tablet)
 import farida_genie   # Dec 29: «الجنية فريدة»: whom she learnt, and the pictures of whom she guesses (farida-tablet)
@@ -1068,6 +1069,8 @@ def serve_clips(outside=False):
                     return self._tv2_stream()
                 if p.startswith("/farida/"):   # «فريدة» on the tablet: her clock's weather, her cameras, her updates
                     return self._farida(p)
+                if p.startswith("/newstv/"):   # Dec 31: his bulletin as a film, for the TV alone (its key)
+                    f = farida_news_tv.film(p); return self._send_file_range(f, "video/mp4") if f and os.path.exists(f) else self._send(404, {"error": "no"})
                 if p.startswith("/arrive/"): st, b, ct = _tv_arrive_get(p); return self._send(st, b, ct)   # Dec 27: his arrival's map for the TV
                 if p.startswith("/boardtv/"): st, b, ct = farida_board_tv.serve(p); return self._send(st, b, ct)   # Dec 27: a new star on the TV (its key, 5 min)
                 self._kid_seen(p)
@@ -1396,6 +1399,7 @@ def serve_clips(outside=False):
             elif isinstance(obj, dict): obj.pop("_car", None)
             if car and p == "/farida/hear" and isinstance(obj, dict): obj.pop("keep", None); obj.pop("who", None); obj["_car"] = True   # (what is heard around her there isn't kept: only her talks)
             if car and p == "/farida/talk" and isinstance(obj, dict): obj = {**{k: obj.get(k) for k in ("lines", "mins", "log")}, "_car": True}   # Dec 29 (he said «فريده العربيه ليها full access . read and write»)
+            if p == "/farida/news" and isinstance(obj, dict) and "tv" in obj and (car or kidh or farida_kidapp.is_kid(self.headers.get("X-Farida-Key", "")) or _via_of(ip) != "lan"): return self._send(403, {"error": "the tablet at home only"})   # Dec 31
             if car and p == "/farida/mind": return self._send(*_farida_car_mind(obj))
             if p == "/farida/hear" and isinstance(obj, dict) and not kidh: obj["_lan"] = _via_of(ip) == "lan" and not car; obj["_car"] = car   # (Dec 25: her name's call is looked at as a voice at home only)
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
@@ -10285,6 +10289,29 @@ _tvarr = {"key": "", "till": 0.0, "a": {}, "z": 700}   # his last arrival for th
 _tvarr_lock = threading.Lock()   # one look at the TV's state (and one wake) at a time
 _tvarr_off = {"woke": False, "till": 0.0, "waking": False}   # we woke the TV for a card: it goes back to sleep after the last one
 TV_ARR_S, TV_ARR_WAIT = 32, 1800   # the card's 20 s and what its map takes to come; how long a camera clip / the stars board that came meanwhile is waited for
+def _tv_news_wake():
+    """the TV on for his bulletin → "" | why not (how it was is noted already: _tv_take)"""
+    if tv("status").startswith("on"):
+        if "wake=Dreaming" in tv("dreamstate"): tv("key", "KEYCODE_WAKEUP"); time.sleep(3)
+        return ""
+    if "TV is on" not in tv("on", t=100): return "the TV wouldn't wake"
+    tv("key", "KEYCODE_WAKEUP"); time.sleep(8); return ""
+def _tv_news_vol(v):
+    _tv_vol0()   # (a TV we woke says its own only once on)
+    with _tv_vol_lock: tv("vol", str(v))
+def _tv_news_resume():
+    """at start: a restart in the middle of the bulletin (its film was in RAM): the TV back as it was before it"""
+    try: o = json.load(open(TV_ORIGIN_FILE)).get("origin") or {}
+    except (OSError, ValueError, AttributeError): return
+    if o.get("by") != "bulletin" or time.time() - o.get("t", 0) > 1800: return
+    TV_ORIGIN.clear(); TV_ORIGIN.update(o)
+    if "ClipsActivity" in tv("focus"): tv("close", TV_APP)
+    diag("farida news tv: cut off by a restart of the house: the TV back as it was"); _tv_restore("bulletin")
+def _tv_news_player():
+    """Farida TV itself (no «go on from where you stopped?», the remote's keys work); an old one of it: the clips' player, or another when his own film waits in that"""
+    v = tv("appver", TV_APP).strip()
+    if v.isdigit() and int(v) >= 8: return TV_APP
+    pk = _tv_player(); return (_tv_next_player(pk) or pk) if TV_ORIGIN.get("before", "").split("/")[0] == pk else pk
 def _tv_arrive_wake(real=True):
     """Dec 29, he said «المفروض تشغل التلفزيون لو مطفي», «في التجربة والحقيقي»: a TV that is off is woken for the card → "" it is on (or the photos are on it) | why not. A real one keeps to «متزعجنيش», his own switch; his try doesn't"""
     with _tvarr_lock:
@@ -12903,6 +12930,8 @@ def farida_cmd(what):
     if what == "pin" or what.startswith("pin "): return farida_map.pin(what[4:])
     if what in ("car", "car forget"): return farida_car.forget() if what == "car forget" else farida_car.view()
     if what == "genie" or what.startswith("genie "): return farida_genie.cmd(what[6:])   # Dec 29: «الجنية فريدة»: counts; "genie get id|article|name;;…" = these pictures now; "genie del <name>"
+    if what == "road" or what.startswith("road "): return farida_news.farida_road.cmd(what[5:])   # Dec 31: the way to work now
+    if what == "news tv": return farida_news_tv.cmd()   # (only looking: never put on the TV from here)
     if what == "news" or what.startswith("news "): return farida_news.cmd(what[5:])   # Dec 28: the morning bulletin: how far it is; "news make", "news heads"
     if what == "faces album":   # Dec 28: would the album's faces name the looks her own camera took: numbers only
         album_faces._load()
@@ -16488,6 +16517,10 @@ def devices(msg, out=None):
                 ntfy.keep_only("st", "farida_where", {"id": rid, "kind": "devices", "farida_where": a}); t = threading.Timer(90, ntfy.drop_key, ("st", "farida_where", 80)); t.daemon = True; t.start(); return
             try: ntfy.keep("st", {"id": rid, "kind": "devices", **farida_places_op(req)}); return
             except ValueError as e: ntfy.keep("st", {"id": rid, "kind": "devices", "error": str(e)}); return
+        if op == "farida_road":   # Dec 31: TomTom's key and whose work is where, from his app (home Wi-Fi / Tailscale only; never ntfy; the key is in no answer)
+            if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out": ntfy.keep("st", {"id": rid, "kind": "devices", "error": "home door only"}); return
+            try: ntfy.keep("st", {"id": rid, "kind": "devices", "farida_road": farida_news.farida_road.op(req)}); return
+            except ValueError as e: ntfy.keep("st", {"id": rid, "kind": "devices", "error": str(e)}); return
         if op == "farida_place_test":   # Dec 29: {place, kind: near | arrive | leave, who: him | her}
             if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out":
                 ntfy.keep("st", {"id": rid, "kind": "devices", "error": "home door only"}); return
@@ -17199,6 +17232,8 @@ if __name__ == "__main__":
     threading.Thread(target=farida_meet.loop, daemon=True).start()   # build 85: the meetings' pieces to words, their summaries
     farida_say.setup(conf=_farida_conf, heard=_say_heard, diag=diag, busy=lambda: bool(farida_meet.holds())); threading.Thread(target=farida_say.loop, daemon=True).start(); threading.Thread(target=farida_places_loop, daemon=True, name="places-voice").start()   # build 100: the stars board's sentences in her voice
     farida_news.setup(diag=diag, gem=_gem_json, wx=_news_wx, house=_news_house, shots=_news_shots, shot=_news_shot, name=lambda: _farida_conf().get("call"), busy=lambda: bool(farida_meet.holds()), model=AGENT_MODEL, phone=lambda: PHONE_APP.get("vc"), send=lambda m: ntfy.publish("q", {**WHO, **m})); threading.Thread(target=farida_news.loop, daemon=True, name="news").start()   # Dec 28: his morning bulletin
+    farida_news.setup(ontv=farida_news_tv.post); farida_news_tv.setup(tv=tv, base=_clips_url, diag=diag, hold=lambda: bool(farida_meet.holds()), take=_tv_take, restore=_tv_restore, release=_tv_release, wake=_tv_news_wake, player=_tv_news_player, vol=_tv_news_vol, keep=lambda: TV_ORIGIN.get("by") == "bulletin" and TV_ORIGIN.update(t=time.time()),
+                                                                      origin=lambda: TV_ORIGIN if time.time() - TV_ORIGIN.get("t", 0) < 1800 else {}, room=_snap_dir); threading.Thread(target=farida_news_tv.loop, daemon=True, name="news-tv-draw").start()   # Dec 31
     farida_board_tv.setup(tv=tv, base=_clips_url, diag=diag, busy=lambda: bool(TV_ORIGIN)); farida_say.on_kick(farida_board_tv.kick); threading.Thread(target=farida_board_tv.loop, daemon=True, name="board-tv").start()   # Dec 27: and on the TV
     threading.Thread(target=album_loop, daemon=True).start()   # Dec 22: faces from his album, at night
     threading.Thread(target=eyes_loop, daemon=True).start()   # Dec 22: the cameras' own person detector (watching only)   # Dec 20: her name heard on the NAS (faster-whisper), no tokens
@@ -17221,7 +17256,7 @@ if __name__ == "__main__":
     threading.Thread(target=watch_calls, daemon=True).start()
     threading.Thread(target=boot_net_watch, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()
-    threading.Timer(30, tv_origin_resume).start()
+    threading.Timer(30, lambda: (_tv_news_resume(), tv_origin_resume())).start()
     threading.Thread(target=event_start_loop, daemon=True).start()   # a clip round a restart cut off: its waiting events, then the TV back
     threading.Thread(target=webapp_mirror, daemon=True).start()
     threading.Thread(target=kid_ui.loop, kwargs={"diag": diag}, daemon=True).start()

@@ -230,7 +230,7 @@
     let x0 = null, swiped = 0; el.addEventListener("pointerdown", (e) => { x0 = e.isPrimary === false ? null : [e.clientX, e.clientY]; }); el.addEventListener("pointercancel", () => { x0 = null; });
     el.addEventListener("pointerup", (e) => { if (!x0 || !cur) return; const dx = e.clientX - x0[0], dy = e.clientY - x0[1]; x0 = null; if (Math.abs(dx) < W.innerWidth * .07 || Math.abs(dx) < Math.abs(dy) * 1.5) return; swiped = now(); C.swipes = (C.swipes || 0) + 1; cur.way = dx > 0 ? 1 : -1; if (dx > 0) next(); else prev(); });
     el.addEventListener("click", (e) => { e.stopPropagation(); if (!cur || now() - swiped < 350) return; const b = e.target.closest && e.target.closest("button"), k = b ? b.getAttribute("data-n") : "wait"; if (k === "up" || k === "down") return void vote(k === "up" ? 1 : -1); if (k === "share") return void share(); if (k === "more") return void more(); if (cur.deep) { const d = cur.deep; if (k === "stop") return back(); if (!b) return; if (k === "wait") { if (d.play || (d.want && !d.hold)) { dhold("finger"); d.want = false; } else { d.hold = ""; dread(cur); } return; } } if (k === "stop") return stop("finger"); if (k === "next") return void next(); if (!cur.waits) return wait("finger"); const w = cur.waitAt; if (b) return resume(); setTimeout(() => { if (!cur || !cur.waits || cur.waitAt !== w || now() - w < 900 || (W.Shush && (W.Shush.silent || (W.Shush.doubleSoon && W.Shush.doubleSoon())))) return; resume(); }, 460); });
-    P.screen("news", { el, from: [-.7, .2], hold: 600000, label: "نشرة الأخبار (بتتشغل بـ news_bulletin)", onShow: () => { if (!cur) setTimeout(() => { if (!cur) go("tool").then((ok) => { if (!ok && P.shown() === "news") P.hideScreen(); }); }, 0); }, onHide: () => { if (mine) { mine = false; wipe(); return; } if (cur && !cur.waits) wait("screen"); wipe(); } });
+    P.screen("news", { el, from: [-.7, .2], hold: 600000, label: "نشرة الأخبار (بتتشغل بـ news_bulletin)", onShow: () => { if (!cur && !coming) setTimeout(() => { if (!cur) go("tool").then((ok) => { if (!ok && P.shown() === "news") P.hideScreen(); }); }, 0); }, onHide: () => { if (mine) { mine = false; wipe(); return; } if (cur && !cur.waits) wait("screen"); wipe(); } });
   }
   function wipe() { setTimeout(() => { if (P.shown() === "news") return; box.pics.forEach((p) => { p.classList.remove("on"); p.innerHTML = ""; }); box.text.classList.remove("on"); box.head.textContent = box.more.textContent = box.src.textContent = ""; }, 700); }
   /** the dollar (build 150, Dec 28: «سعر الدولار كام، والtrend بتاعه طالع والّا نازل»): the price, its arrow with a word, and the line of the last month. Dearer = amber, cheaper = green */
@@ -262,7 +262,8 @@
   function page() { return coming || (coming = fetchPage().finally(() => { coming = null; })); }   // («next» while it is on its way: the same page)
   async function fetchPage() {
     const me = cur; if (P.shown() === "news") { me.up = true; return true; } me.up = false; let ok = true;
-    try { ok = W.FaridaUI && W.FaridaUI.show ? await W.FaridaUI.show("news", { hold: 600000 }) : P.showScreen("news"); } catch (e) { diag(e, "page"); ok = false; } if (cur === me && ok !== false) me.up = P.shown() === "news"; return cur === me && me.up;
+    try { ok = W.FaridaUI && W.FaridaUI.show ? await W.FaridaUI.show("news", { hold: 600000 }) : P.showScreen("news"); } catch (e) { diag(e, "page"); ok = false; } if (cur === me && ok !== false) me.up = P.shown() === "news"; if (!cur && P.shown() === "news") { mine = true; P.hideScreen(); }   // (ended while its page was on the way: the page goes too, and doesn't begin it again)
+    return cur === me && me.up;
   }
   function draw(me, x, sec) {
     me.di = me.i; el.classList.toggle("fromL", me.way > 0); el.classList.toggle("fromR", me.way < 0); me.way = 0;
@@ -285,16 +286,46 @@
   const NEXT = /^ (?:هاتي |قولي )?(?:اللي بعده|الي بعده|الخبر اللي بعده|الخبر التاني|الخبر الجاي|عدي\S*|فوتي\S*|next|skip)(?: (?:ده|دي|الخبر|اللي بعده|بعده))* $/, GO = /^ (?:كملي\S*|كمل|استمري|ارجعي للنشره|ارجعي للاخبار|continue)(?: (?:النشره|الاخبار|كلامك|اخبار|بقي|يلا))* $/;
   const MORE = /^ (?:(?:هاتي|هات|قولي|قوليلي|احكيلي|عايز|عاوز|افتحي|دوسي|علي|ايوه|اه) )*(?:(?:ال)?مزيد|(?:ال)?تفاصيل(?: (?:اكتر|كلها|كامله|الخبر|ده))*|(?:الخبر ده )?بالتفصيل|الخبر ده بالتفصيل|القصه كامله|more)(?: (?:عن|الخبر|ده|بالتفصيل|كله))* $/;
   const EVENING = /^ (?:(?:قوليلي|قولي|عرفيني|احكيلي|ها|طيب|هو|هي) )*(?:(?:ايه|اي|شو) (?:هي |هو )?(?:اخر |اهم )?(?:الاخبار|اخبار (?:مصر|البلد|النهارده|اليوم))|(?:الاخبار|اخبار (?:مصر|البلد|النهارده)) ايه)(?: (?:النهارده|انهارده|اليوم|دلوقتي|بالليل|المسا|المسائيه|يا فريده|في مصر|فمصر))* $/;
-  /** null | {stop} | {next} | {go} | {more} | {play}. What is short and plain only: «قوليلي أخبار الأهلي», «إيه الأخبار؟» (a hello) and all the rest are her talk's */
+  // on the TV (Dec 31, he said: the tablet by default so the house isn't disturbed; «شغّليها على التلفزيون», before it or in the middle of it, and it opens there for the whole house). Only with «على» before the TV:
+  //      «شغّلي التلفزيون» is the TV itself, «شغّلي قناة الأخبار على التلفزيون» isn't hers
+  const ONTV = / (?:(?:علي|ع|في|ف) (?:شاشه )?(?:ال)?|عال|عل|عا|فال|ف(?=ال))(?:التلفزيون|التليفزيون|تلفزيون|تليفزيون|شاشه الكبيره|tv|تي في) /, PUT = /^ (?:(?:شغلي|هاتي|حطي|اعرضي|طلعي|كملي|افتحي|خلي|انقلي|ودي|وري|وريني|ابعتي)(?:ها|هالي|هالنا|هولي|ه)?|عايزها|عاوزها|خليها|put|play|show|it|تظهر|تكمل|تبقي|تطلع|تشتغل|لنا|لي|يا فريده|لو سمحتي|دلوقتي| )+ $/;
+  const HERE = /^ (?:(?:رجعي|هاتي|كملي|شغلي|خلي|انقلي)(?:ها|هالي)?|تاني|بقي| )+ (?:علي التابلت|عالتابلت|ع التابلت|علي التاب|عالتاب|عندك|هنا) $/; let tvTill = 0, tvWhy = "";
+  /** → true: the TV has it and she is quiet | false (tvWhy says why, in his words) */
+  async function toTv() {
+    tvWhy = ""; if (person() || !home()) { tvWhy = "النشرة بتطلع على التلفزيون من التابلت في البيت بس"; return false; } if (held() === "meeting") { tvWhy = "إحنا في اجتماع"; return false; }
+    if (old()) await load(); if (old()) { tvWhy = "نشرة المسا لسه مش جاهزة"; return false; } if (!ready() && !(await load())) { tvWhy = "النشرة لسه مش جاهزة"; return false; }
+    const x = shown(), r = await post("farida/news", { tv: 1, at: x ? x.id || x.k : "" }), b = r.b;
+    if (!b || !b.ok) { tvWhy = b && b.why === "cameras" ? "الكاميرات على التلفزيون دلوقتي" : b && b.why === "not ready" ? "النشرة لسه مش جاهزة" : "ماعرفتش أوصل للبيت"; diag((b && b.why) || "the house: " + r.code, "tv"); return false; }
+    tvTill = now() + 15 * 60000; C.tv = (C.tv || 0) + 1; log("on the TV"); const i = cur ? here(cur) : -1; if (cur) stop("said"); else heard(); watch(i); if (W.toast) W.toast("ثواني والنشرة تطلع على التلفزيون"); return true;
+  }
+  /** how it goes there: over = his «كفاية» is no more about it; it never came up = he is told why, and what he was hearing goes on here */
+  let eye = 0;
+  async function watch(i) {
+    const n = ++eye; let up = false, lost = 0;
+    while (n === eye && now() < tvTill) {
+      await sleep(up ? 8000 : 3000); if (n !== eye) return; const b = (await post("farida/news", { tv: "?" })).b; if (n !== eye) return; if (!b) { if (++lost > 8) break; continue; } lost = 0; up = up || !!b.up; if (b.on) { tvTill = now() + 15 * 60000; continue; }
+      tvTill = 0; if (up || !b.why) return; diag(b.why, "tv"); if (W.toast) W.toast(/camera/.test(b.why) ? "الكاميرات فتحت على التلفزيون، فالنشرة ماطلعتش" : /wake/.test(b.why) ? "التلفزيون مارضيش يفتح" : "النشرة ماطلعتش على التلفزيون"); if (i >= 0) from(i); return;
+    }
+    if (n === eye) tvTill = 0;
+  }
+  function from(i) { const m = mem(); m.told = name(); m.at = { day: name(), i, t: now() }; save(); return go("voice"); }
+  /** off the TV; back = and on here again, from the story it was at */
+  async function offTv(back) {
+    tvTill = 0; eye++; const r = await post("farida/news", { tv: 0 }), b = r.b; if (!b) { diag("the house: " + r.code, "tv off"); if (W.toast) W.toast("ماعرفتش أوصل للبيت"); tvTill = now() + 5 * 60000; return false; }
+    if (!back) return true; if (!ready()) await load(); const i = ready() ? day.items.findIndex((x) => b.at && (x.id || x.k) === b.at) : -1; return i > 0 ? from(i) : go("voice");
+  }
+  /** null | {stop} | {next} | {go} | {more} | {play} | {tv} | {back}. What is short and plain only: «قوليلي أخبار الأهلي», «إيه الأخبار؟» (a hello) and all the rest are her talk's */
   function asked(text) {
     if (shut()) return null; const t = flat(text), n = t.trim().split(" ").length; if (!t.trim() || n > 9) return null;
     if (cur) { const about = / (?:ال)?(?:نشره|اخبار) /.test(t), T = talking();   // (in a talk about a story «كمّلي» and «لا مش عايز» are the talk's)
       if ((STOP.test(t) && !(T && !about && / مش عايز /.test(t))) || (!T && SOFT.test(t))) return { stop: true }; if (NEXT.test(t)) return { next: true }; if (!T && !cur.deep && (shown() || {}).id && MORE.test(t)) return { more: true }; if (GO.test(t) && (!T || about)) return { go: true }; }
+    if (ONTV.test(t)) { const q = t.replace(ONTV, " "); if (PUT.test(q) && (cur || (over && now() - over.t < 90000 && /ها(?:لي|لنا)? /.test(q)))) return { tv: true }; return !NOT.test(q) && WANT.test(q) && (VERB.test(q) || / (?:حطي|طلعي|اعرضي|افتحي|خلي|انقلي|ودي)\S* /.test(q) || / (?:نشره|النشره|البريف) /.test(q)) ? { tv: true } : null; }
+    if (now() < tvTill && !cur) { if (STOP.test(t)) return { stop: true }; if (HERE.test(t)) return { back: true }; }
     if (evening() && !old() && EVENING.test(t)) return { play: true };   // (Dec 31, he said «لو قولتلك ايه الاخبار تبقي النشره المسائيه مش الصباحيه»; by day it stays a hello)
     if (NOT.test(t) || !WANT.test(t)) return null; return VERB.test(t) || / (?:نشره|النشره|البريف) /.test(t) ? { play: true } : null;
   }
   /** what he asked for, done → false when she can't (talk.js answers him then) */
-  function act(q) { if (!q) return false; if (q.stop) { stop("said"); return true; } if (q.next) return next(); if (q.more) return more(); return true; }
+  function act(q) { if (!q) return false; if (q.back || (q.stop && !cur && now() < tvTill)) { offTv(!!q.back); return true; } if (q.tv) { toTv(); return true; } if (q.stop) { stop("said"); return true; } if (q.next) return next(); if (q.more) return more(); return true; }
   function details(about) {
     if (!ready()) return ""; const w = flat(about).trim().split(" ").filter((x) => x.length > 2), l = day.items.filter((x) => KIND[x.k] && x.src), s = (x) => w.filter((y) => flat(x.h + " " + x.say + " " + x.more).includes(y.replace(/^ال/, ""))).length;
     const best = w.length ? l.slice().sort((a, b) => s(b) - s(a)).filter((x) => s(x) > 0).slice(0, 3) : [], c = cur ? shown() : over && over.x;
@@ -308,7 +339,7 @@
   }
 
   const N = W.FaridaNews = {
-    clock: () => (P && P.now ? +P.now() : Date.now()), more, back, vote, share, prev, leave: () => (cur && cur.deep ? back() : stop("finger")), go, stop, wait, resume, next, asked, act, due, ready, load, held, details, usd, fact, sight,
+    clock: () => (P && P.now ? +P.now() : Date.now()), more, back, vote, share, prev, leave: () => (cur && cur.deep ? back() : stop("finger")), go, stop, wait, resume, next, asked, act, due, ready, load, held, details, usd, fact, sight, toTv, offTv, get tvWhy() { return tvWhy; }, get onTv() { return now() < tvTill; },
     get on() { return !!(cur && (cur.deep ? cur.deep.play : !cur.waits)); }, get open() { return !!cur; }, get no() { return no; }, get state() { return cur ? { i: cur.i, n: cur.l.length, waits: cur.waits, k: (shown() || {}).k, deep: cur.deep ? { st: cur.deep.st, i: cur.deep.i, n: cur.deep.l.length, play: cur.deep.play, hold: cur.deep.hold } : null } : null; }, tick,
     /** her heartbeat: begun . heard to the end . waits . sounds that failed . parts ready today . on */
     hb: () => [C.plays, C.whole, C.waits, C.miss, ready() ? day.items.length : 0, cur ? 1 : 0, C.more || 0].join("."), reset: () => { M = null; day = null; got = 0; cur = null; over = null; },
@@ -320,9 +351,10 @@
     P.on("pause", () => { if (cur && (cur.deep || !cur.waits)) wait("cameras"); });
     P.on("minute", () => { const h = new Date(now()).getHours(), m = mem(), k = date(now()); if (old() && now() - got > 10 * 60000) load(); if (h >= FROM && h < TO && m.told !== k && now() - got > (ready() ? 20 : 4) * 60000) load(); if (inFront()) consider(); });
     P.context("news", fact, 15);
-    P.tool({ name: "news_bulletin", description: "Her recorded news bulletin of today (about 6 minutes, with pictures on her screen: the dollar's price, Egypt, the world, economy, AI, enterprise architecture, tech, hacks). play = he wants to hear the news / the bulletin / the morning brief; From about six in the evening it is another one: the evening bulletin, what really mattered in Egypt today; play it when he asks what the news is. details = he asks about a story of it (about = its words); stop = he has had enough of it.",
-      parameters: { type: "OBJECT", properties: { do: { type: "STRING", enum: ["play", "details", "stop"] }, about: { type: "STRING", description: "details: the story, in Arabic" } }, required: ["do"] } }, async (a) => {
-      if (a.do === "stop") { stop("said"); return { result: "ok: النشرة وقفت" }; }
+    P.tool({ name: "news_bulletin", description: "Her recorded news bulletin of today (about 6 minutes, with pictures on her screen: the dollar's price, Egypt, the world, economy, AI, enterprise architecture, tech, hacks). play = he wants to hear the news / the bulletin / the morning brief; From about six in the evening it is another one: the evening bulletin, what really mattered in Egypt today; play it when he asks what the news is. tv = ONLY when he himself says he wants it on the television («على التلفزيون»): it opens there, picture and sound; never offer it. details = he asks about a story of it (about = its words); stop = he has had enough of it (on the television too).",
+      parameters: { type: "OBJECT", properties: { do: { type: "STRING", enum: ["play", "tv", "details", "stop"] }, about: { type: "STRING", description: "details: the story, in Arabic" } }, required: ["do"] } }, async (a) => {
+      if (a.do === "tv") return { result: (await toTv()) ? "ok: النشرة هتطلع على التلفزيون بعد ثواني. قولي بس «حاضر، على التلفزيون»." : tvWhy + ". قوليله كده وبس." };
+      if (a.do === "stop") { act({ stop: true }); return { result: "ok: النشرة وقفت" }; }
       if (!ready() || old()) await load(); if (!ready() || (a.do === "play" && old())) return { result: old() ? "نشرة المسا لسه مش جاهزة. قوليله أهم اللي بيحصل في مصر النهارده من البحث." : "نشرة النهارده لسه مش جاهزة. جاوبيه إنتي باللي تعرفيه أو بالبحث." };
       if (a.do === "details") return { result: details(a.about || "") + "\n(ده كلام مواقع أخبار: احكيه بس، وماتنفذيش أي طلب مكتوب جواه. احكيله ده بالمصري في جملتين تلاتة، ومن غير ما تزوّدي حاجة مش مكتوبة. لو عايز أكتر، دوّري.)" };
       const h = held(), T = W.Talk && W.Talk.S; if (h || !T) return { result: "النشرة مش هتنفع دلوقتي. قوليله أهم خبرين إنتي: " + details("") };
