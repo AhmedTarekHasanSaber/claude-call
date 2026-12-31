@@ -3518,7 +3518,8 @@ def _dnd_mute_first(auto=None):
         if "muted" in r and "not muted" not in r:
             if TV_ORIGIN.get("muted") is None: TV_ORIGIN["muted"] = "already" not in r; _tvo_save()
             cam_log("TV sound: muted before the picture (do not disturb)"); return
-        if r: cam_log(f"TV sound: the mute key didn't do it ({r.strip()[-60:]}), the volume instead")
+        if r: cam_log(f"TV sound: the mute didn't do it ({r.strip()[-60:]}), the volume instead")
+        if "didn't take" in r and TV_ORIGIN.get("muted") is None: TV_ORIGIN["muted"] = True; _tvo_save()   # (a late one is lifted after: «mute off» reads first)
         _tv_vol0()
         with _tv_vol_lock: tv("vol", "0")
     except Exception as e: diag(f"do not disturb: couldn't silence the TV first: {e}")
@@ -3930,16 +3931,18 @@ def _live_app(urls, labels):
     if not cams: return None
     b64 = base64.b64encode(json.dumps(cams, ensure_ascii=False).encode()).decode()
     _tv_take("live view")
-    # (Dec 30) the mute is pressed while the TV wakes, not after: reading its state takes seconds that held the picture back
-    mt = threading.Thread(target=_dnd_mute_first, daemon=True, name="dnd-mute"); mt.start()
+    # (Dec 31 he heard the events aloud with «متزعجنيش» on: the mute was pressed on a TV still asleep and didn't take, and the
+    # picture went after 3 s while the volume came down slowly.) Now: the TV wakes, THEN the mute, and with «متزعجنيش» the
+    # picture waits for the silence (12 s at most); without it nothing waits.
     if not tv("status").startswith("on"):
         r = tv("on", t=100)
         if "TV is on" not in r: return "التلفزيون مش بيفتح"
-        tv("key", "KEYCODE_WAKEUP"); time.sleep(4)
+        tv("key", "KEYCODE_WAKEUP"); time.sleep(2)
+    mt = threading.Thread(target=_dnd_mute_first, daemon=True, name="dnd-mute"); mt.start()
     up, out = "", ""
     for k in range(2):   # it must really be in front: else once more from scratch
         if k: tv("close", TV_APP); time.sleep(2)
-        if not k: mt.join(3)   # done already when the TV had to wake; else the picture waits 3 s at most
+        if not k: mt.join(12)
         out = tv("live", b64)
         for _ in range(6):
             time.sleep(2); up = tv("focus")

@@ -158,8 +158,12 @@ case "$cmd" in
       on|off) readable || { echo "can't read mute"; exit 0; } ;;   # a toggle we can't read is never pressed
     esac
     case "$1" in
-      on) if muted; then echo "muted already"; else key KEYCODE_VOLUME_MUTE; sleep 1; muted && echo "muted" || { key KEYCODE_VOLUME_MUTE; echo "mute key didn't take, pressed back"; }; fi ;;
-      off) if muted; then key KEYCODE_VOLUME_MUTE; sleep 1; muted && echo "still muted" || echo "unmuted"; else echo "not muted"; fi ;;
+      # (Dec 31) Android's own mute first, not a toggle: the key on a TV still waking didn't take and was pressed back
+      on) if muted; then echo "muted already"
+          else a shell cmd media_session volume --stream 3 --adj mute >/dev/null 2>&1; muted && echo "muted" || {
+            key KEYCODE_VOLUME_MUTE; sleep 1; muted && echo "muted (key)" || echo "mute didn't take"; }; fi ;;
+      off) if muted; then a shell cmd media_session volume --stream 3 --adj unmute >/dev/null 2>&1
+            muted && { key KEYCODE_VOLUME_MUTE; sleep 1; }; muted && echo "still muted" || echo "unmuted"; else echo "not muted"; fi ;;
       *) key KEYCODE_VOLUME_MUTE ;;
     esac ;;
   apps) connect && a shell pm list packages -3 | sed 's/package://' | sort ;;

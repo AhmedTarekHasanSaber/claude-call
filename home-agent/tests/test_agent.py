@@ -3667,6 +3667,17 @@ class DoNotDisturbSilencesFirst(unittest.TestCase):
             agent._unmute_back(dict(agent.TV_ORIGIN))
         self.assertIn(("mute", "off"), calls)
 
+    def test_a_mute_that_didnt_take_goes_to_zero_and_is_lifted_after(self):   # Dec 31: aloud with «متزعجنيش» on
+        calls = []
+        def tv(*a, **k): calls.append(a); return "mute didn't take" if a == ("mute", "on") else ""
+        with mock.patch.object(agent, "tv", side_effect=tv), mock.patch.object(agent, "dnd_now", return_value="sound"), \
+             mock.patch.object(agent, "_tvo_save"), mock.patch.dict(agent.EVLIVE, {"on": 1}), \
+             mock.patch.dict(agent.TV_ORIGIN, {"vol0": "12", "was_on": True}, clear=True):
+            agent._dnd_mute_first()
+            self.assertIn(("vol", "0"), calls)
+            agent._unmute_back(dict(agent.TV_ORIGIN))
+        self.assertIn(("mute", "off"), calls)   # (it reads first: pressed only if a late mute took)
+
     def test_his_own_mute_stays(self):
         calls = []
         def tv(*a, **k): calls.append(a); return "muted already" if a == ("mute", "on") else ""
