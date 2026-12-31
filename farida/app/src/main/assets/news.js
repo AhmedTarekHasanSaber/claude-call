@@ -23,12 +23,15 @@
   const mode = () => { const U = W.FaridaUI; return (U && U.mode) || "face"; };
   const alone = () => { try { return !!(W.FaridaHis && W.FaridaHis.alone()); } catch (e) { return false; } };
   const home = () => { try { return !W.Office || !W.Office.place || W.Office.place() === "home"; } catch (e) { return false; } };
+  /** a person's own phone (Dec 31): his switch «النشرة» there; only when asked for (never by itself in the morning), nothing of his: no name, no house, no thumbs, no share */
+  const person = () => !!(W.FaridaKid && W.FaridaKid.on), shut = () => person() && W.FaridaKid.shut("news");
   /** why she can't be heard now ("" = she can): the same rules as her songs */
   function held() { let h = ""; try { h = W.FaridaSongs && W.FaridaSongs.held ? W.FaridaSongs.held() : ""; } catch (e) { h = ""; } if (h) return h; if (W.FaridaSongs && W.FaridaSongs.on) return "song"; if (W.FaridaGames && W.FaridaGames.busy) return "game";
     try { const s = W.Timers && !W.Timers.stub && W.Timers.state && W.Timers.state(); if (s && (s.board || s.on)) return "timer"; } catch (e) { /* fine */ } return ""; }
 
   // ---- what the house has for today
   async function load() {
+    if (shut()) { no = "closed"; return false; }
     if (asking) return asking;
     asking = (async () => {
       const t = date(now()), ac = new AbortController(), k = setTimeout(() => ac.abort(), 9000);
@@ -56,7 +59,7 @@
   const inFront = () => { try { return !!(P && P.lastSeen && now() - P.lastSeen("owner") < 15000); } catch (e) { return false; } };
   /** (morning.js asks) her bulletin is what comes now, not the silent card */
   function due() {
-    if (!inFront()) return false; sight(); const t = now(), h = new Date(t).getHours(), m = mem();
+    if (person() || !inFront()) return false; sight(); const t = now(), h = new Date(t).getHours(), m = mem();
     return m.want === date(t) && t - (m.wantAt || 0) < FRESH && t - (m.failAt || 0) > 3 * 60000 && m.told !== m.want && h >= FROM && h < TO && ready() && home() && !(P.night && P.night());
   }
   function consider() {
@@ -69,7 +72,7 @@
   /** → true when it begins. why: "morning" | "voice" | "tool" */
   async function go(why) {
     if (cur) { if (cur.waits) resume(); return true; }
-    no = held(); if (no) return false; if (old()) await load(); if (old() && why !== "morning") { no = "the evening one is not ready"; return false; } if (!ready() && !(await load())) { no = no || "not ready"; return false; } if (cur) return true;
+    no = shut() ? "closed" : held(); if (no) return false; if (old()) await load(); if (old() && why !== "morning") { no = "the evening one is not ready"; return false; } if (!ready() && !(await load())) { no = no || "not ready"; return false; } if (cur) return true;
     const m = mem(), k = name(), back = m.told === k && m.at && m.at.day === k && now() - m.at.t < 20 * 60000 ? m.at.i : 0, me = cur = { l: day.items.slice(), i: Math.min(back, day.items.length - 1), n: 0, why, waits: "", at: now(), miss: 0 };
     over = null; C.plays++; log("begins (" + why + ") at " + me.i); P && P.emit && P.emit("news", { on: true }); run(me); return true;
   }
@@ -275,7 +278,7 @@
   const EVENING = /^ (?:(?:قوليلي|قولي|عرفيني|احكيلي|ها|طيب|هو|هي) )*(?:(?:ايه|اي|شو) (?:هي |هو )?(?:اخر |اهم )?(?:الاخبار|اخبار (?:مصر|البلد|النهارده|اليوم))|(?:الاخبار|اخبار (?:مصر|البلد|النهارده)) ايه)(?: (?:النهارده|انهارده|اليوم|دلوقتي|بالليل|المسا|المسائيه|يا فريده|في مصر|فمصر))* $/;
   /** null | {stop} | {next} | {go} | {more} | {play}. What is short and plain only: «قوليلي أخبار الأهلي», «إيه الأخبار؟» (a hello) and all the rest are her talk's */
   function asked(text) {
-    const t = flat(text), n = t.trim().split(" ").length; if (!t.trim() || n > 9) return null;
+    if (shut()) return null; const t = flat(text), n = t.trim().split(" ").length; if (!t.trim() || n > 9) return null;
     if (cur) { const about = / (?:ال)?(?:نشره|اخبار) /.test(t), T = talking();   // (in a talk about a story «كمّلي» and «لا مش عايز» are the talk's)
       if ((STOP.test(t) && !(T && !about && / مش عايز /.test(t))) || (!T && SOFT.test(t))) return { stop: true }; if (NEXT.test(t)) return { next: true }; if (!T && !cur.deep && (shown() || {}).id && MORE.test(t)) return { more: true }; if (GO.test(t) && (!T || about)) return { go: true }; }
     if (evening() && !old() && EVENING.test(t)) return { play: true };   // (Dec 31, he said «لو قولتلك ايه الاخبار تبقي النشره المسائيه مش الصباحيه»; by day it stays a hello)

@@ -544,7 +544,7 @@ def prints(d):
 def _name(d): return str(d.get("day") or "") + ("-eve" if d.get("ed") else "")   # which bulletin it is: the tablet says it back once he has heard it
 
 
-def view(told="", house=True, cams=True):   # house = the part of the house itself; cams = its cameras' pictures (at home only, never in the car)
+def view(told="", house=True, cams=True, his=True):   # house = the part of the house itself; cams = its cameras' pictures (at home only, never in the car)
     """GET /farida/news.json: only what is whole (every piece of it recorded). `told` = the day the tablet says he has heard: the hello isn't made anew after it"""
     with _lock:
         d = _load(); today = time.strftime("%F"); mine = {x["id"]: x["v"] for x in _votes()}
@@ -552,10 +552,10 @@ def view(told="", house=True, cams=True):   # house = the part of the house itse
         if d.get("day") != today: return {"day": today, "ready": False, "items": []}
         out = []
         for r in rows(d):
-            if r.get("priv") and not house: continue
+            if r.get("priv") and not house or not his and r["k"] in ("hello", "eve"): continue   # (his = False: a person's own phone, Dec 31: no hello with HIS name, no thumbs of his)
             s = [key(p) for p in parts(r["say"])]
             if s and all(_has(k + ".ogg") for k in s):
-                out.append({"k": r["k"], "h": r["h"], "say": r["say"], "more": r.get("more") or "", "src": r.get("src") or "", "s": s, "pic": r["id"] if r.get("id") and _has(r["id"] + ".jpg") else "", **({"id": r["id"], "v": mine.get(r["id"], 0)} if r["k"] in CATS else {}), **({"priv": 1} if r.get("priv") else {}), **({"usd": r["usd"]} if r.get("usd") else {}), **({"prints": l} if r["k"] == "house" and cams and (l := prints(d)) else {})})
+                out.append({"k": r["k"], "h": r["h"], "say": r["say"], "more": r.get("more") or "", "src": r.get("src") or "", "s": s, "pic": r["id"] if r.get("id") and _has(r["id"] + ".jpg") else "", **({"id": r["id"], "v": mine.get(r["id"], 0) if his else 0} if r["k"] in CATS else {}), **({"priv": 1} if r.get("priv") else {}), **({"usd": r["usd"]} if r.get("usd") else {}), **({"prints": l} if r["k"] == "house" and cams and (l := prints(d)) else {})})
         news = sum(1 for x in out if x["k"] in CATS)
         return {"day": today, "ready": bool(d.get("done")) and news >= 5, "at": d.get("at"), "items": out, **({"ed": "eve"} if d.get("ed") else {}), **({"usd": dict(zip(("h", "say", "more"), usd_say(d["usd"])))} if d.get("usd") else {})}
 

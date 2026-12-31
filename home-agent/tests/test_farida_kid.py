@@ -89,12 +89,13 @@ class Switches(KidApp):
         import farida_kidapp as K
         return K.gate(p, f=P.switches(self.k), **k)
     def test_each_switch_opens_and_shuts_its_own_paths(self):
-        for sw, p in (("mic", "/farida/hear"), ("face", "/farida/people"), ("cams", "/farida/cams.json"), ("cams", "/farida/still/x.jpg"), ("news", "/farida/news.json"), ("news", "/farida/news/0123456789abcdef.ogg"), ("board", "/farida/board.json")):
+        for sw, p in (("mic", "/farida/hear"), ("face", "/farida/people"), ("cams", "/farida/cams.json"), ("cams", "/farida/still/x.jpg"), ("news", "/farida/news.json"), ("news", "/farida/news/0123456789abcdef.ogg"), ("news", "/farida/news/0123456789abcdef.more"),
+                      ("cams", "/farida/speaker"), ("meet", "/farida/meet"), ("meet", "/farida/meet/0123456789ab"), ("board", "/farida/board.json")):
             A.farida_places_op({"sw": {"id": self.k, "k": sw, "v": 0}}); self.assertEqual(self.g(p, post=p.endswith("hear"))[1].get("off"), sw, p)
             A.farida_places_op({"sw": {"id": self.k, "k": sw, "v": 1}}); self.assertIsNone(self.g(p, post=p.endswith("hear")), p)
-        self.assertEqual(self.g("/farida/cams.json", lan=False)[0], 403)   # (a camera's link can carry a password)
+        for p in ("/farida/cams.json", "/farida/still/x.jpg", "/farida/stills.json", "/farida/speaker"): self.assertEqual(self.g(p, lan=False)[0], 403)   # (a camera's link can carry a password)
         self.assertEqual(A._farida_gate("/farida/cams.json", "10.0.0.9", KEY), None)
-        for p in ("/farida/meet", "/farida/tickets.json", "/farida/out", "/farida/events", "/farida/cmd", "/farida/devices", "/farida/speaker"): self.assertEqual(self.g(p)[0], 403, p)
+        for p in ("/farida/tickets.json", "/farida/out", "/farida/events", "/farida/cmd", "/farida/devices"): self.assertEqual(self.g(p)[0], 403, p)
         self.assertEqual(self.g("/farida/news", post=True)[0], 403)   # (his 👍 👎 are his alone)
     def test_the_board_is_changed_only_by_the_phone_he_gave_it_to(self):
         self.assertEqual(self.g("/farida/board", post=True)[0], 403); A.farida_places_op({"sw": {"id": self.k, "k": "board", "v": 2}}); self.assertIsNone(self.g("/farida/board", post=True)); self.assertIsNone(self.g("/farida/board.json"))
@@ -122,6 +123,17 @@ class Switches(KidApp):
         ask("star", {"game": "read", "pid": '"farida_board'}); self.assertEqual(B.get()["star"], 1)   # (the words inside a value are no order)
         self.assertNotEqual(ask("star", add, key="cd" * 20)[0], 200); self.assertEqual(B.get()["star"], 1)   # (somebody else's key: nothing)
         turn(0); self.assertEqual((ask("board.json")[0], ask("star", add)[0]), (403, 403)); self.assertFalse(any("رتبت" in x or "ساعدت" in x for x in self.said))
+    def test_the_meetings_are_the_houses_on_every_copy(self):
+        """Dec 31, he said: his switch «الاجتماعات» on a person's phone = the same meetings for all; shut = not a word of them"""
+        import farida_kidapp as K
+        c = {"meeting": {"id": "a" * 12, "state": "done"}, "meet_del": []}
+        self.assertEqual(K.conf({}, {"meet": 1}, c)["meeting"]["id"], "a" * 12); self.assertNotIn("meeting", K.conf({}, {"meet": 0}, c)); self.assertNotIn("meeting", K.conf({}, None, c))
+        for path in ("/farida/meet", "/farida/meet/" + "a" * 12): self.assertIsNone(K.gate(path, f={"meet": 1})); self.assertEqual(K.gate(path, f={"meet": 0})[0], 403)
+    def test_her_bulletin_has_nothing_of_his(self):
+        import farida_news as N, time
+        r = [{"k": "hello", "h": "h", "say": "صباح الخير يا طارق", "id": "hello"}, {"k": "house", "h": "h", "say": "البيت كان هادي بالليل.", "id": "house", "priv": True}, {"k": "eg", "h": "h", "say": "خبر مهم من مصر النهارده.", "id": "0" * 16}]
+        with mock.patch.object(N, "_load", return_value={"day": time.strftime("%F"), "done": 1}), mock.patch.object(N, "rows", return_value=r), mock.patch.object(N, "_has", return_value=True), mock.patch.object(N, "_votes", return_value=[{"id": "0" * 16, "v": 1}]):
+            self.assertEqual([(x["k"], x.get("v")) for x in N.view(house=False, cams=False, his=False)["items"]], [("eg", 0)]); self.assertEqual(len(N.view()["items"]), 3); self.assertEqual(N.view()["items"][2]["v"], 1)
     def test_the_location_switch_is_the_old_one(self):
         A.farida_places_op({"sw": {"id": self.k, "k": "loc", "v": 0}}); self.assertFalse(P.on(self.k)); self.assertEqual(P.switches(self.k)["loc"], 0)
     def test_bad_switches(self):
@@ -155,6 +167,6 @@ class Switches(KidApp):
         self.assertFalse(K.noisy(141.0, "k2")); K.R.clear()
     def test_her_page_hears_her_switches(self):
         import farida_kidapp as K
-        f = K.conf({"key": "x" * 20}, P.switches(self.k))["f"]; self.assertEqual(f["mic"], 1); self.assertNotIn("meet", f)
+        f = K.conf({"key": "x" * 20}, P.switches(self.k))["f"]; self.assertEqual(f["mic"], 1); self.assertEqual([f[x] for x in ("meet", "cams", "news", "cal")], [0] * 4); self.assertEqual(K.SOON, ())   # (Dec 31: none of them is «قريب» any more)
         for x in ("draw", "riddle", "joke", "story", "q20", "games"):   # (he asked Dec 30, 23:20: open like before, each closed by itself)
             self.assertEqual(f[x], 1); A.farida_places_op({"sw": {"id": self.k, "k": x, "v": 0}}); self.assertEqual(K.conf({}, P.switches(self.k))["f"][x], 0)

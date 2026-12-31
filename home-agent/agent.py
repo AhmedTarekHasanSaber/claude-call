@@ -1120,9 +1120,9 @@ def serve_clips(outside=False):
                 if no: return self._send(*no)
                 try:
                     if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
-                    if p == "/farida/news.json": return self._send(200, farida_news.view(house=False, cams=False))   # (never «told» for the house: that is his own hearing of it)
+                    if p == "/farida/news.json": return self._send(200, farida_news.view(house=False, cams=False, his=False))   # (never «told» for the house: that is his own hearing of it)
                     if p == "/farida/home.json": return self._send(200, farida_kidapp.home())
-                    if p == "/farida/conf.json": return self._send(200, farida_kidapp.conf(_farida_conf_out(), f if farida_places.settled(kid) else None))
+                    if p == "/farida/conf.json": return self._send(200, farida_kidapp.conf(_farida_conf_out(), f if farida_places.settled(kid) else None, farida_meet.conf() if f.get("meet") else None))
                     if p == "/farida/hb": return self._send(200, {"t": time.time(), "role": "kid"})
                     bs = re.fullmatch(r"/farida/board/([0-9a-f]{16})\.ogg", p)
                     if bs: snd = farida_say.sound(bs.group(1)); return self._send(200, snd, "audio/ogg") if snd else self._send(404, {"error": "not ready"})
@@ -1183,7 +1183,7 @@ def serve_clips(outside=False):
                 if p == "/farida/news.json": return self._send(200, farida_news.view(qs.get("told", ""), cams=_via_of(ip) == "lan" and not farida_car.is_car(self.headers.get("X-Farida-Key", ""))))
                 if re.fullmatch(r"/farida/news/[0-9a-f]{16}\.more", p):   # build 156, «المزيد»: the whole story from the other papers, begun by his finger
                     v = farida_news.farida_newsmore.view(p[13:29]); return self._send(200, v) if v else self._send(404, {"error": "not today's"})
-                b = farida_news.blob(p[13:]) if _via_of(ip) == "lan" or not farida_news.is_print(p[13:]) else None; return self._send(200, *b) if b else self._send(404, {"error": "not ready"})
+                b = farida_news.blob(p[13:]) if _via_of(ip) == "lan" and not kid or not farida_news.is_print(p[13:]) else None; return self._send(200, *b) if b else self._send(404, {"error": "not ready"})
             if p == "/farida/tickets.json":   # build 150: the table of what he told her to have put right (the paired tablet)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)

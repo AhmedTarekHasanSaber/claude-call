@@ -346,7 +346,8 @@
       await anim(card, [{ transform: `translate(${lx * 46}vw, ${ly * 40}vh) scale(.1) rotate(${lx * 30}deg)`, opacity: 0 },
         { transform: "translate(0,0) scale(1.08) rotate(0)", opacity: 1, offset: .75 }, { transform: "scale(1)", opacity: 1 }], 620, "cubic-bezier(.2,.8,.3,1.1)");
       Face.set("happy", 1400);
-      if (window.Office && Office.conn && Office.conn() && Office.conn() !== "home") { stills(keep, !his); setTimeout(() => card.classList.remove("on"), 900); }   // build 23: away = stills
+      if (window.FaridaKid && FaridaKid.on && window.Office && Office.conn && Office.conn() && Office.conn() !== "home") { toast("الكاميرات بتفتح على واي فاي البيت بس"); setTimeout(() => card.classList.remove("on"), 900); }   // (a person's phone, Dec 31: never out of the house)
+      else if (window.Office && Office.conn && Office.conn() && Office.conn() !== "home") { stills(keep, !his); setTimeout(() => card.classList.remove("on"), 900); }   // build 23: away = stills
       else if (NAT && NAT.cams) { UI.camsAt = Date.now(); if (!his && NAT.camsStay) NAT.camsStay(); else if (keep && NAT.camsOn) NAT.camsOn(); else NAT.cams(); setTimeout(() => card.classList.remove("on"), 900); }   // (105: his face's stay; his phone's as before)
       else { toast("الكاميرات بتشتغل على التابلت بس"); setTimeout(() => card.classList.remove("on"), 1600); }
       return true;

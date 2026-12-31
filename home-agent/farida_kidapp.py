@@ -16,10 +16,10 @@ CONF = ("key", "voice", "lang", "call", "v", "models", "hear", "talk", "apps")  
 S = {"asked": 0, "no": 0, "t": 0.0, "v": 0, "lines": collections.deque(maxlen=30), "said": {}}
 R = {}   # each phone's own state, by its row (never one phone's build or ears' budget counted on another's)
 # Dec 30, one Farida for every person: what a switch of his («أماكني») opens at the house; what isn't here follows no switch. A camera's link can carry a password: the home Wi-Fi alone.
-NEED = {"/farida/hear": "mic", "/farida/name": "mic", "/farida/name/model.json": "mic", "/farida/again": "mic", "/farida/people": "face", "/farida/board.json": "board",
-        "/farida/news": "news", "/farida/news.json": "news", "/farida/cams.json": "cams", "/farida/stills.json": "cams", "/farida/still": "cams"}
-LAN = ("/farida/cams.json",)
-SOON = ("meet", "cams", "news", "cal")   # shown to him as «قريب»: a meeting has no owner yet (a phone with it would read all of his), the others have no screen on a person's phone yet
+NEED = {"/farida/hear": "mic", "/farida/name": "mic", "/farida/name/model.json": "mic", "/farida/again": "mic", "/farida/meet": "meet", "/farida/people": "face", "/farida/board.json": "board",
+        "/farida/news": "news", "/farida/news.json": "news", "/farida/cams.json": "cams", "/farida/stills.json": "cams", "/farida/still": "cams", "/farida/speaker": "cams"}
+LAN = ("/farida/cams.json", "/farida/stills.json", "/farida/still", "/farida/speaker")   # (Dec 31: the house's cameras on a person's phone: the home Wi-Fi alone, the pictures too)
+SOON = ()   # switches shown to him as «قريب» (Dec 31, he asked for the four that were: the meetings, the bulletin, the cameras and the calendar their screens)
 
 
 def of(row): return R.setdefault(row, {})
@@ -38,6 +38,7 @@ def need(path):
     """the switch a path stands behind, "" = none"""
     if re.fullmatch(r"/farida/board/[0-9a-f]{16}\.ogg", path): return "board"
     if re.fullmatch(r"/farida/news/[0-9a-f]{16}\.(?:ogg|jpg|more)", path): return "news"
+    if re.fullmatch(r"/farida/meet/[0-9a-f]{12}", path): return "meet"
     if re.fullmatch(r"/farida/still/[A-Za-z0-9_\-]{1,40}\.jpg", path): return "cams"
     return NEED.get(path, "")
 
@@ -47,7 +48,7 @@ def gate(path, now=None, f=None, lan=True, post=False):
     import farida_places
     f = farida_places.SW_DEF if f is None else f; S["t"] = now or time.time(); n = need(path)
     if post: ok = path in POST and (not n or bool(f.get(n))) or path == "/farida/board" and f.get("board") == 2
-    elif n: ok = bool(f.get(n)) and (lan or path not in LAN)
+    elif n: ok = bool(f.get(n)) and (lan or not path.startswith(LAN))
     else: ok = path in GET or path in POST
     if ok: S["asked"] += 1; return None
     S["no"] += 1
@@ -59,9 +60,10 @@ def home(app=0):
     return {"t": time.time(), "weather": None, "wx_at": 0, "app": int(app or 0), "net": None, "cams": [], "role": "kid"}
 
 
-def conf(c, f=None):
+def conf(c, f=None, meet=None):
     """her settings: the voice's key and voice, never the tablet's buttons, faces, meetings or his places; f = her switches, which her page follows as they change"""
     out = {k: c[k] for k in CONF if k in c}; out["role"] = "kid"
+    if f and f.get("meet"): out.update(meet or {})   # (his switch: the house's meetings, the same on every copy)
     if f is not None: out["f"] = {k: v for k, v in f.items() if k not in SOON}
     if isinstance(c.get("name"), dict): out["name"] = {"rec": None, "mv": c["name"].get("mv", 0)}
     return out

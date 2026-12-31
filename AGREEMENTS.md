@@ -3795,6 +3795,12 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   - **The stars board on a person's phone, his switch 0 / 1 / 2 (he complained Dec 31, page 39)**: «مقفولة» = no board anywhere, off the screen at once; «يتفرج» = the tablet's own board (stars, X's, their reasons),
     whoever's name is on it, to look at; «يتحكم» = the same and Heba's control (`kid-board.js`: give a star / an X with a reason, take one away and put it back, change a reason). The writes go as
     `farida/star` with the board's `farida_board_…` op (the installed apps carry that path, so no APK); the house checks the switch at every one. Tests: `kid_ui.js` («board …»), `test_the_boards_three_values_over_the_door_itself`.
+  - **The cameras, the calendar, the bulletin and the meetings on a person's phone (Dec 31, he asked: «و الحجات المتاخره نزلها فالنسخه الجديده زي: الكاميرات، النتيجه، النشره، الاجتماعات», page 40)**: the four that
+    said «قريب» in «أماكني» work now, each by his switch, shut till he opens it; shut = the house refuses it and the page has no way in. Cameras = the chip on her face, the home Wi-Fi alone; a switch only says
+    «it is on this device», so HIS FACE stays the key (he answered Dec 31). Calendar (`kid-cal.js`) = a chip with today's number → the month, Saturday first, the Hijri day under each. Bulletin = only when asked («شغلي النشرة»), without his name, the
+    house's part, the camera prints, 👍 👎 and share. Meetings = two fingers held, as the tablet, and the same
+    meetings on every copy (one house); shut = the two fingers do nothing there and not a word of a meeting reaches it.
+    Tests: `kid_ui.js` («four …»), `test_the_meetings_are_the_houses_on_every_copy`, `test_her_bulletin_has_nothing_of_his`.
   · EGYPT'S NEWS THAT REALLY MATTERS + THE EVENING BULLETIN (Dec 31: «عايز اعرف رؤس الاخبار المؤثره فعلا اللي بتحصل فمصر … عمرو اديب و شريف … تتعلم بيختاروا الاخبار المهمه ازاي»; «عايز نشره تانيه بالليل لو طلبت منك
     فالغالب هتبقي الساعه ٧ بالليل … لو قولتلك ايه الاخبار تبقي النشره المسائيه مش الصباحيه و يبقي فيها الاخبار المصريه دي … اكتر و متبقاش زي نشره الصبح»): every day the house gathers what «الحكاية» (Amr Adib) and «يحدث في
     مصر» (Sherif Amer) talked about (`shows.json`) and what most of Egypt's papers lead with (LEAD); the writer learns the KIND of story from them, not their entertainment. The evening one is made at 17:45, 14-16 stories,

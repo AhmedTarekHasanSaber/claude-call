@@ -18,7 +18,8 @@
   const say = (t) => { try { W.toast && W.toast(t); } catch (e) {} };
   const err = (e, w) => { try { P && P.err ? P.err(e, w) : W.FaridaDiag && FaridaDiag.add("meet", e, w); } catch (x) {} };
   const log = (t) => { try { NAT && NAT.log && NAT.log("meet: " + t); } catch (e) {} };
-  const can = () => !!(NAT && NAT.meetStart && NAT.meetStop);
+  const shut = () => { try { return !!(W.FaridaKid && FaridaKid.on && FaridaKid.shut("meet")); } catch (e) { return false; } };   // (a person's phone, Dec 31: only with his switch)
+  const can = () => !!(NAT && NAT.meetStart && NAT.meetStop) && !shut();
   /** ph: "" | "starting" | "on" | "ending"; home = the newest meeting the NAS told of */
   const S = { ph: "", by: "", stopFor: "", stopAt: 0, now: null, pushAt: 0, endAt: 0, home: null, muteAt: 0, ready: false };
   // kept on the tablet: counts, times and states; never a word of a meeting, not its title either
@@ -40,6 +41,7 @@
   /** by = "hold" | "phone" | "voice" → is she in one (or on her way into it)? */
   function start(by) {
     if (S.ph) return S.ph !== "ending";
+    if (shut()) { say("وضع الاجتماع مقفول على الموبايل ده"); return false; }
     if (!can()) { say("وضع الاجتماع محتاج نسخة أجدد من التطبيق"); return false; }
     S.ph = "starting"; S.by = by; S.stopFor = ""; S.now = null; S.muteAt = 0; log("start (" + by + ")");
     try { if (NAT.camsClose) NAT.camsClose(); } catch (e) { err(e, "meet cams"); }   // (the cameras were over her: his phone asked)
