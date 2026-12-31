@@ -93,15 +93,34 @@ class Switches(KidApp):
         return K.gate(p, f=P.switches(self.k), **k)
     def test_each_switch_opens_and_shuts_its_own_paths(self):
         for sw, p in (("mic", "/farida/hear"), ("face", "/farida/people"), ("cams", "/farida/cams.json"), ("cams", "/farida/still/x.jpg"), ("news", "/farida/news.json"), ("news", "/farida/news/0123456789abcdef.ogg"), ("news", "/farida/news/0123456789abcdef.more"),
-                      ("cams", "/farida/speaker"), ("meet", "/farida/meet"), ("meet", "/farida/meet/0123456789ab"), ("board", "/farida/board.json")):
+                      ("cams", "/farida/speaker"), ("cams", "/farida/events"), ("cams", "/farida/event.jpg"), ("cams", "/farida/event.mp4"), ("meet", "/farida/meet"), ("meet", "/farida/meet/0123456789ab"), ("board", "/farida/board.json")):
             A.farida_places_op({"sw": {"id": self.k, "k": sw, "v": 0}}); self.assertEqual(self.g(p, post=p.endswith("hear"))[1].get("off"), sw, p)
             A.farida_places_op({"sw": {"id": self.k, "k": sw, "v": 1}}); self.assertIsNone(self.g(p, post=p.endswith("hear")), p)
-        for p in ("/farida/cams.json", "/farida/still/x.jpg", "/farida/stills.json", "/farida/speaker"): self.assertEqual(self.g(p, lan=False)[0], 403)   # (a camera's link can carry a password)
+        for p in ("/farida/cams.json", "/farida/still/x.jpg", "/farida/stills.json", "/farida/speaker", "/farida/events", "/farida/event.jpg", "/farida/event.mp4"): self.assertEqual(self.g(p, lan=False)[0], 403)   # (a camera's link can carry a password)
         self.assertEqual(A._farida_gate("/farida/cams.json", "10.0.0.9", KEY), None)
-        for p in ("/farida/tickets.json", "/farida/out", "/farida/events", "/farida/cmd", "/farida/devices"): self.assertEqual(self.g(p)[0], 403, p)
+        for p in ("/farida/tickets.json", "/farida/out", "/farida/cmd", "/farida/devices"): self.assertEqual(self.g(p)[0], 403, p)
         self.assertIsNone(self.g("/farida/news", post=True)); self.assertEqual(self.g("/farida/news", post=True, lan=False)[0], 403)   # (Dec 31: only to put the bulletin on the TV, at home; the thumbs: over the door, below)
     def test_the_board_is_changed_only_by_the_phone_he_gave_it_to(self):
         self.assertEqual(self.g("/farida/board", post=True)[0], 403); A.farida_places_op({"sw": {"id": self.k, "k": "board", "v": 2}}); self.assertIsNone(self.g("/farida/board", post=True)); self.assertIsNone(self.g("/farida/board.json"))
+    def test_what_the_cameras_caught_comes_up_on_her_phone_only_with_the_cameras_switch(self):
+        """Dec 31, he: «لو فتحت الكاميرات معناها برضو ان لو ظهر ايفنت يظهر عندهم. فاوبشن الكاميرات كله باكج واحدة»"""
+        import json, socket, threading, time, urllib.error, urllib.request
+        s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
+        it = {"id": "a" * 12, "t": time.time(), "at": time.time(), "cam": "باب", "label": "باب", "img": b"jpg", "name": "x.mp4", "from": 0, "till": 5}
+        import collections
+        for o, n, v in ((A, "FACE_PORT", port), (A, "CLIPS", self.d.name), (A, "_farida_live", lambda: {"id": "b" * 12, "at": 1, "last": 2}), (A, "_farida_acts_out", lambda: [{"id": 9}]), (A, "_via_of", lambda ip: "lan")): p = mock.patch.object(o, n, v); p.start(); self.addCleanup(p.stop)
+        p = mock.patch.dict(A._fev, {"q": collections.deque([it]), "asked": 0.0, "via": ""}); p.start(); self.addCleanup(p.stop); threading.Thread(target=A.serve_clips, daemon=True).start()
+        def ask(path):
+            for _ in range(40):
+                try:
+                    with urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:%d/farida/%s" % (port, path), headers={"X-Farida-Key": KEY}), timeout=10) as a: return a.status, a.read()
+                except urllib.error.HTTPError as e: return e.code, e.read()
+                except OSError: time.sleep(.1)
+        A.farida_places_op({"sw": {"id": self.k, "k": "cams", "v": 0}})
+        for x in ("events?since=0", "event/%s.jpg" % it["id"], "event/%s.mp4" % it["id"]): self.assertEqual(ask(x)[0], 403, x)
+        A.farida_places_op({"sw": {"id": self.k, "k": "cams", "v": 1}}); c, b = ask("events?since=0"); o = json.loads(b)
+        self.assertEqual((c, [x["id"] for x in o["items"]], o["live"]["id"], "act" in o), (200, [it["id"]], "b" * 12, False)); self.assertEqual(A._fev["asked"], 0.0)
+        self.assertEqual(ask("event/%s.jpg" % it["id"]), (200, b"jpg"))
     def test_the_boards_three_values_over_the_door_itself(self):
         """Dec 31, his complaint of the switch in «أماكني»: 0 = no board, 1 = the tablet's board to look at, 2 = the same and its control, over «farida/star» (the path the installed apps carry)"""
         import json, socket, threading, time, urllib.error, urllib.request, farida_say

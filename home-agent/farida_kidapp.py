@@ -17,8 +17,9 @@ S = {"asked": 0, "no": 0, "t": 0.0, "v": 0, "lines": collections.deque(maxlen=30
 R = {}   # each phone's own state, by its row (never one phone's build or ears' budget counted on another's)
 # Dec 30, one Farida for every person: what a switch of his («أماكني») opens at the house; what isn't here follows no switch. A camera's link can carry a password: the home Wi-Fi alone.
 NEED = {"/farida/hear": "mic", "/farida/name": "mic", "/farida/name/model.json": "mic", "/farida/again": "mic", "/farida/meet": "meet", "/farida/people": "face", "/farida/board.json": "board",
-        "/farida/news": "news", "/farida/news.json": "news", "/farida/cams.json": "cams", "/farida/stills.json": "cams", "/farida/still": "cams", "/farida/speaker": "cams"}
-LAN = ("/farida/cams.json", "/farida/stills.json", "/farida/still", "/farida/speaker")   # (Dec 31: the house's cameras on a person's phone: the home Wi-Fi alone, the pictures too)
+        "/farida/news": "news", "/farida/news.json": "news", "/farida/cams.json": "cams", "/farida/stills.json": "cams", "/farida/still": "cams", "/farida/speaker": "cams",
+        "/farida/events": "cams", "/farida/event.jpg": "cams", "/farida/event.mp4": "cams"}   # (Dec 31, he: «اوبشن الكاميرات كله باكج واحدة»: open = the view AND what happens in front of the house comes up there too; shut = neither)
+LAN = ("/farida/cams.json", "/farida/stills.json", "/farida/still", "/farida/speaker", "/farida/event")   # (Dec 31: the house's cameras on a person's phone: the home Wi-Fi alone, the pictures too)
 SOON = ()   # switches shown to him as «قريب» (Dec 31, he asked for the four that were: the meetings, the bulletin, the cameras and the calendar their screens)
 
 
@@ -40,6 +41,7 @@ def need(path):
     if re.fullmatch(r"/farida/news/[0-9a-f]{16}\.(?:ogg|jpg|more)", path): return "news"
     if re.fullmatch(r"/farida/meet/[0-9a-f]{12}", path): return "meet"
     if re.fullmatch(r"/farida/still/[A-Za-z0-9_\-]{1,40}\.jpg", path): return "cams"
+    if re.fullmatch(r"/farida/event/[0-9a-f]{12}(?:-all)?\.(?:jpg|mp4)", path): return "cams"
     return NEED.get(path, "")
 
 

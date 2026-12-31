@@ -1123,6 +1123,7 @@ def serve_clips(outside=False):
                 if no: return self._send(*no)
                 try:
                     if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
+                    if p == "/farida/events": return self._send(200, _farida_events(qs.get("since"), ip, qs.get("mix", ""), tablet=False))
                     if p == "/farida/news.json": return self._send(200, farida_news.view(house=False, cams=False, his=False))   # (never «told» for the house: that is his own hearing of it)
                     if p == "/farida/home.json": return self._send(200, farida_kidapp.home())
                     if p == "/farida/conf.json":
@@ -11819,12 +11820,13 @@ def _fev_pub(x, lan):   # what she may see of an item: never its clip's name, ne
     return {"id": x["id"], "t": x["t"], "at": x["at"], "cam": _cam_id(x["cam"]), "label": x["label"], "jpg": bool(x["img"]),
             "vid": bool(lan and os.path.isfile(os.path.join(CLIPS, x["name"]))), "from": x["from"], "till": x["till"]}
 
-def _farida_events(since, ip, mix=""):
+def _farida_events(since, ip, mix="", tablet=True):
     """GET /farida/events: the items added after `since` (NAS time, 0 = all kept), oldest first, the newest 20 at most.
     vid only for a read on the home Wi-Fi while the clip is still there. «now» is never older than an item already
     served, and an item added later is always newer than it, so since=now misses nothing and repeats nothing; except
     after the NAS's clock stepped back (more than 5 s behind the newest t): then «now» is the clock itself (her clock
     offset, so each event's age, comes from it), while t still only goes up (her cursor is the newest t she got).
+    tablet=False (Dec 31): a person's phone whose cameras he opened: never his orders to the tablet, never counted as her asking.
     On the home Wi-Fi also «live» (an event is on now: `_farida_live`) and, asked for with &mix=<id>, «mix» (`_farida_mix`)."""
     try: since = float(since or 0)
     except (TypeError, ValueError, OverflowError): since = 0.0
@@ -11832,11 +11834,11 @@ def _farida_events(since, ip, mix=""):
     via = _via_of(ip); off = os.path.exists(FEV_OFF); now = time.time()
     with _fev["lock"]:
         _fev_prune(now)
-        _fev["asked"], _fev["via"] = now, via
+        if tablet: _fev["asked"], _fev["via"] = now, via
         if _fev["last_t"] - now < 5: now = max(now, _fev["last_t"]); _fev["last_t"] = now
         items = [] if off else [x for x in _fev["q"] if x["t"] > since][-FEV_FEED:]
     out = {"now": now, "items": [_fev_pub(x, via == "lan") for x in items]}
-    w = _farida_acts_out()
+    w = _farida_acts_out() if tablet else None
     if w: out["act"] = w[-1]["id"]   # an order of his phone waits: she reads it at once (Dec 23: it waited up to 20 s, its «done» up to 5 min)
     if via == "lan":
         out["live"] = None if off else _farida_live()
