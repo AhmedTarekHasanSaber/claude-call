@@ -720,14 +720,14 @@
   const hisNow = (live) => { const u = S.cur; return !!(S.turn || S.paused || (live.words && S.waitAt && u && u.parts && u.parts.length && (!u.asked || owed(u)))); };
   /** her sound, once it may be heard: her speaker is ready, her name is sure, the talk isn't the gated one */
   function letOut(live) {
-    if (!live || S.live !== live || S.gated || S.doubt || S.toMeet || !live.begun || hisNow(live)) return;
+    if (!live || S.live !== live || S.gated || S.doubt || S.toMeet || !live.begun || (hisNow(live) && !S.soft)) return;   // (only softer: the rest of the same answer goes on)
     const l = S.held.splice(0), u = S.toHear, now = Date.now();
     // the cushion is there for sound that comes late; what waited here for the end of his turn is a cushion already, and so is Google's first message
     // (Dec 23, 16 answers of 16: .96 s of her at once, the rest close behind): she is heard .06 s after it came
     const have = l.reduce((a, p) => a + p.length / 24000, 0), c = live.cushion; if (have > .15) live.cushion = Math.max(.06, c - have);
     l.forEach((p, i) => { live._playPcm(p); if (!i && live.cushion < c) live.cushion = c; });
     if (l.length && live.doneSoon) { live.doneSoon = false; setTimeout(() => { if (S.live === live) herTurnDone(live); }, live.remainingMs + 200); }   // it was whole before it could be heard
-    if (l.length && S.cur) houseDo(S.cur);
+    if (l.length && S.cur && !S.soft) houseDo(S.cur);
     if (l.length && u) { S.toHear = null; tl("aloud"); if (hisOf(u)) latAdd("r", now - S.hearFrom); if (u.first) latAdd("a", now - S.openedAt); }
   }
   function connectLive(live) {   // her own order of voices, not the last one that worked
@@ -830,7 +830,7 @@
       if (role === "me" && VX() && (ask || S.cur)) FaridaVoices.said(ask || S.cur, S.tr[S.tr.length - 1]);   // build 98
       if (role === "me" && window.Mind) for (const id of Mind.whoIds()) if (!S.trWho.includes(id)) S.trWho.push(id);
     }
-    if (role !== "me") { if (!S.gated) { S.aiTurn += txt; ownName(S.live); taleMove(S.live); facesSaid(S.live, S.aiTurn); feelSaid(S.live); kidShape(S.live); } return; }
+    if (role !== "me") { if (!S.gated) { S.aiTurn += txt; softEcho(); ownName(S.live); taleMove(S.live); facesSaid(S.live, S.aiTurn); feelSaid(S.live); kidShape(S.live); } return; }
     S.ownerSaid += txt; if (txt.trim()) S.heard = true;
     const u = ask || S.cur; if (u) { if (!u.words) tl("w"); u.words += txt; if (u.nameOnly && moreThanName(u.words)) u.nameOnly = false; }
     if (S.gated) { S.gateText += " " + txt; if (nameIn(S.gateText)) wake("her name (live)"); return; }
@@ -1045,7 +1045,7 @@
     S.turn = { from, next: from, kind, hot: -1, his: null, job: null }; S.turns++;
     const had = S.penJob; S.penJob = null;   // the moment her name was heard in (S.hunch) is being written already: it goes on
     if (live.words) { const l = more && S.cur.parts[S.cur.parts.length - 1], j = S.turn.job = had && had === pen.cur ? had : l && pen.more(l, from) ? l : pen.begin(from); j.live = live; j.u = S.cur; if (j === l) j.fin = false; else S.cur.parts.push(j); if (first && S.openWhy === "her name" && !S.doubt && S.sureBy !== "trust") j.spoken = true; } else if (had) pen.drop();
-    S.streaming = true; S.waitAt = 0; S.waitReal = 0; S.barge = null; tl("he"); if (Date.now() - fingerAt < 400) tl("finger");
+    S.streaming = true; S.waitAt = 0; S.waitReal = 0; S.barge = null; tl("he"); if (Date.now() - fingerAt < 400) tl("finger"); softEcho();
     pump(); return true;
   }
   const newAsk = (from, before) => ({ first: false, nameOnly: false, words: "", from, tools: 0, spoke: false, at1: 0, parts: [], asked: "", before });
@@ -1163,7 +1163,7 @@
   function hisAfterAll(j) {
     const t = S.hum; S.hum = null; S.humAt = 0; if (S.state !== "open" || S.turn || !S.live) return;
     if (t.skip != null && !j.closed) { j.sent = Math.max(t.skip, Ears.n - 200, Ears.oldest()); t.skip = null; }   // what he said while she had gone on over him goes too
-    j.fin = false; claim(j); t.from = Math.max(t.from, Ears.n - 75); t.hot = -1; t.his = null; S.turn = t; S.streaming = true; S.waitAt = S.waitReal = 0; S.barge = null; tl("he"); log("a word in the noise: his turn"); pauseHer(S.live);
+    j.fin = false; claim(j); t.from = Math.max(t.from, Ears.n - 75); t.hot = -1; t.his = null; S.turn = t; S.streaming = true; S.waitAt = S.waitReal = 0; S.barge = null; tl("he"); log("a word in the noise: his turn"); pauseHer(S.live, true);
   }
   /** words where nobody seemed to speak: whose ask are they? He went on before she answered = the same one, else a new one */
   function claim(j) {
@@ -1343,6 +1343,7 @@
     if (j.lagN && !j.lagIn) { j.lagIn = true; S.lags = S.lags.concat({ ms: j.lagN * 20, lv: loudOfHim(u) }).slice(-8); }
     if (S.gated) { if (nameIn(t)) { S.gateText = t; wake("her name (live)"); } return; }
     if (S.hum && S.hum.job === j) hisAfterAll(j);
+    if (S.soft && t && S.turn && S.turn.job && S.turn.job.u === u && !maybeHers(j, t)) pauseHer(S.live, true);
     if (S.doubt && S.cur === u && callsHer(t)) sure("google");
   }
   /** a turn of his is written for good */
@@ -1350,6 +1351,7 @@
     if (S.hunch && S.hunch.job === j) return hunchNow();
     const live = S.live; let u = j.u; if (!u) return; if (!live || j.live !== live) { j.fin = true; return; }   // her voice's line is being opened again: his words are kept for it
     if (t) wasHim(j); if (t && S.cur !== u && !u.asked) { u = claim(j); if (!S.turn) S.waitAt = Date.now(); }   // taken for a cough, and there were words after all
+    if (S.soft && t && S.cur === u) pauseHer(live, true);
     if (t && !(j.hint && sameWords(j.hint, t))) j.doneAt = Date.now(); j.fin = true; lost(j, t || ""); if (t) onWords("me", (u.words ? " " : "") + t, u);
     if (S.live === live && S.cur === u) ask(u);
   }
@@ -1730,10 +1732,27 @@
     live.old = true; sendJs(live, { realtimeInput: { activityStart: {} } }); sendJs(live, { realtimeInput: { text } }); return sendJs(live, { realtimeInput: { activityEnd: {} } });
   }
   /** her voice waits (he talks) … and goes on, or what was left of it is dropped (he said something) */
-  function pauseHer(live) { if (S.paused || (S.steady || 0) > Date.now() || !live.outCtx || !(live.speaking || live.remainingMs > 0)) return; S.paused = true; S.stoodAt = Date.now(); try { live.outCtx.suspend().catch(() => {}); } catch (e) {} }
+  //  Her voice «cuts in the middle of a word and comes back» (open since Dec 23). His evening of Dec 31, read off her own marks: 12 of the 25 times her voice stopped, nobody had said a word;
+  //  it stood still 1.5 s (2.3 at most) and went on from the same letter. So a sound in the room only makes her speak SOFTER (S.soft); she stops when a word of it is written, as before, and a
+  //  cough, a door, a laugh across the room never stops her. Marks: «low» = softer, «still» = a word came and she stopped. S.tune.soften === false = she stops at any sound, as till page 52
+  const SOFT = .2, SOFT_ECHO = 2600;
+  const loudness = (live, v) => { const g = live.outGain && live.outGain.gain; if (!g) return false; try { const t = live.outCtx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, .03); } catch (e) { g.value = v; } return true; };
+  function pauseHer(live, word) {
+    if (S.soft && word) { S.soft = false; tl("still"); try { live.outCtx.suspend().catch(() => {}); } catch (e) {} return; }   // somebody does speak: now she waits, and goes on or not as ever
+    if (S.paused || (S.steady || 0) > Date.now() || !live.outCtx || !(live.speaking || live.remainingMs > 0)) return; S.paused = true; S.stoodAt = Date.now();
+    if (!word && S.tune.soften !== false && loudness(live, SOFT)) { S.soft = true; tl("low"); return; }
+    try { live.outCtx.suspend().catch(() => {}); } catch (e) {}
+  }
+  /** one or two words that she is saying herself just now: maybe her own voice in the room, maybe a child who says it after her. She isn't stopped for it; it is asked as his when his turn is over */
+  function maybeHers(j, t) { const w = plain(t).split(" ").filter(Boolean), e = " " + (j.echo || []).join(" ") + " "; return w.length < 3 && e.includes(" " + w.join(" ") + " "); }
+  /** she speaks on, softly, while what is heard goes to her pen: three and more of her own words in their order are hers, coming back through the room (scribe.js) */
+  function softEcho() { const j = S.soft && S.turn && S.turn.job; if (!j) return; j.echo = plain(S.aiTurn).split(" ").filter(Boolean).slice(-60); j.echoMin = 3; j.echoTill = Date.now() + SOFT_ECHO; }
   function goOn(live, drop) {
     if (drop && live.sources && live.sources.length) { if (S.paused) S.bargeAt = Date.now(); live._flush(); }
-    if (S.paused) { S.paused = false; try { live.outCtx.resume().catch(() => {}); } catch (e) {} if (!drop) tl("on"); }
+    if (S.paused) {
+      const low = S.soft; S.paused = S.soft = false; loudness(live, 1); if (!low) try { live.outCtx.resume().catch(() => {}); } catch (e) {} if (!drop) tl("on");
+      if (low && !drop && live.doneSoon && !S.held.length) { live.doneSoon = false; setTimeout(() => { if (S.live === live) herTurnDone(live); }, live.remainingMs + 200); }   // (her answer ended while she spoke softly)
+    }
     if (!drop && S.held.length && !hisNow(live)) { heardHer(); letOut(live); }   // what came of it meanwhile
   }
   /** a talk is open and he isn't in a turn: did he start one? His own level (from his turns before) keeps the TV out */
@@ -1814,7 +1833,7 @@
     // 24.6: each talk starts with no command sent yet (a request repeated in a later talk isn't «already sent»)
     S.steady = S.hearTill = S.keptTill = 0; if (!re) { S.hisTold = false; S.ownerSaid = ""; S.sentCmds = []; S.tells = []; S.asks = []; S.tapU = null; S.hisLv = S.callLv = null; S.tr = []; S.trWho = window.Mind ? Mind.whoIds() : []; S.trPlace = window.Mind ? Mind.place() : "home"; S.tl = []; S.tlAt = Date.now(); S.cur = null; S.heBye = 0; S.loose = 0; S.noisy = false; S.herLast = ""; }
     S.nameOnly = why0 === "her name" && (o.nameOnly != null ? !!o.nameOnly : !moreThanName(S.wakeText)); S.nameBare = S.nameOnly && (o.nameBare != null ? !!o.nameBare : bareName(S.wakeText)); S.nameTo = o.nameTo || from || 0; S.wakeText = "";
-    S.readyAt = 0; S.herDoneAt = 0; S.turn = null; S.streaming = false; S.waitAt = S.waitReal = 0; S.quietN = 0; S.nudged = false; S.hushed = S.dbtEnd = S.paused = false; S.toHear = null; S.notes = {}; S.roomLv = S.tvLv = null; S.tvN = S.herN = 0; S.img = null; S.nowAt = Date.now(); S.openKick = kick || null;
+    S.readyAt = 0; S.herDoneAt = 0; S.turn = null; S.streaming = false; S.waitAt = S.waitReal = 0; S.quietN = 0; S.nudged = false; S.hushed = S.dbtEnd = S.paused = S.soft = false; S.toHear = null; S.notes = {}; S.roomLv = S.tvLv = null; S.tvN = S.herN = 0; S.img = null; S.nowAt = Date.now(); S.openKick = kick || null;
     S.sendFrom = from == null ? (window.Ears ? Ears.n : 0) : from;
     if (why0 === "her name" || why0 === "tap") S.hushTill = 0;
     if (!re && window.FaridaVoices) FaridaVoices.begin();   // build 98
@@ -1952,7 +1971,7 @@
     if (wasAwake && !back && !S.test && window.FaridaRiddles) { try { FaridaRiddles.heard(S.tr); } catch (e) { log("riddles: " + e.message); } }   // build 100: a riddle Google told by itself is told
     if (!back) { if (wasAwake && !S.test && S.tr.length > 1) S.last = { at: Date.now(), lines: S.tr.slice(-8), who: S.trWho || [], place: S.trPlace, his: !!S.hisTold }; S.tr = []; }
     if (pen && !(back && owes(S.penJob))) { pen.drop(); S.penJob = null; } S.hum = null;   // (a line that broke in the middle of his turn: what was written of it stays)
-    S.endAt = Date.now(); S.live = null; S.state = "idle"; S.streaming = false; S.paused = false; S.gated = false; S.doubt = false; S.held = []; S.awake = false; S.barge = null; S.taleOf = ""; S.lastEnd = why0;
+    S.endAt = Date.now(); S.live = null; S.state = "idle"; S.streaming = false; S.paused = S.soft = false; S.gated = false; S.doubt = false; S.held = []; S.awake = false; S.barge = null; S.taleOf = ""; S.lastEnd = why0;
     S.turn = null; S.waitAt = 0; S.notes = {}; S.img = null; S.toHear = null; S.toolBusy = 0; S.toSing = null;
     if (!back) {
       if (S.tells.some((x) => x.key === "later") && why0 !== "shush") S.onWake = S.waited.concat(S.onWake).slice(-4);   // never said: it waits for her next name
