@@ -207,10 +207,10 @@ def _chapter1(j, wait):
     end = time.time() + wait
     while True:
         if _st["more"] is not j or _st["stop"]: return {}   # (he went back meanwhile)
-        v = M.view(j["x"]["id"]) or {"st": "fail", "parts": []}; pp = v["parts"]
+        v = M.view(j["x"]["id"], part=True) or {"st": "fail", "parts": []}; pp = v["parts"]
         while j["j"] < len(pp) and not pp[j["j"]]["ok"] and v["st"] == "done": j["j"] += 1   # (a part her voice couldn't say)
         if j["j"] < len(pp) and pp[j["j"]]["ok"]:
-            y, n = pp[j["j"]], j["j"]; f = make({"k": j["x"]["k"], "kind": y["h"], "h": j["x"]["h"], "s": y["s"], "pic": j["x"].get("pic") or "", "src": "، ".join((y.get("src") or [])[:3])}, n, len(pp)); j["j"] += 1
+            y, n = pp[j["j"]], j["j"]; f = make({"k": j["x"]["k"], "kind": y["h"], "h": j["x"]["h"], "s": y["s"], "pic": j["x"].get("pic") or "", "src": "، ".join((y.get("src") or [])[:3])}, n, max(len(pp), 6 if v["st"] == "write" else 1)); j["j"] += 1
             if not f: continue
             o = "more%d.mp4" % (n % 2); d = folder(); r = _run(["-i", f, "-c", "copy", "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart", os.path.join(d, "w" + o)], 60); os.remove(f)
             if r.returncode or _st["more"] is not j: continue

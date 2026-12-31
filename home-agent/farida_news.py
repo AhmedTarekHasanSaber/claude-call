@@ -238,15 +238,41 @@ def _json_in(t):
     return o
 
 
-def _claude(system, user, timeout=420):
+def _claude(system, user, timeout=420, on=None):
     """no tools, no MCP, nobody's settings, one turn, the words by stdin (as farida_meet.py does): what a site writes can never make it do anything"""
     room = os.path.join(DIR, "room"); os.makedirs(room, mode=0o700, exist_ok=True)
     env = dict(os.environ, HOME_AGENT_MODE="report", ENABLE_CLAUDEAI_MCP_SERVERS="false", CLAUDE_CODE_SKIP_PROMPT_HISTORY="1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
-    p = subprocess.run(["claude", "-p", "--output-format", "json", "--max-turns", "1", "--model", _h["model"], "--tools", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--setting-sources", "",
-                        "--disable-slash-commands", "--no-session-persistence", "--system-prompt", system], input=user, cwd=room, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout, env=env)
-    o = json.loads(p.stdout or "{}")
+    how = ["--output-format", "json"] if on is None else ["--output-format", "stream-json", "--verbose", "--include-partial-messages"]
+    cmd = ["claude", "-p", *how, "--max-turns", "1", "--model", _h["model"], "--tools", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence", "--system-prompt", system]
+    if on is None: o = json.loads(subprocess.run(cmd, input=user, cwd=room, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout, env=env).stdout or "{}")
+    else: o = _told(cmd, user, room, env, timeout, on)
     if not isinstance(o, dict) or not o.get("result") or o.get("is_error"): raise RuntimeError("no answer")
     return _json_in(o["result"])
+
+
+def _told(cmd, user, room, env, timeout, on):
+    """the same, told while it is written: on(all its words so far) at the end of each thing → its last word (Dec 31: he waits for «المزيد» with the TV paused)"""
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=room, env=env, encoding="utf-8", errors="replace"); end = threading.Timer(timeout, p.kill); end.daemon = True; end.start()
+    def give():
+        try: p.stdin.write(user); p.stdin.close()
+        except (OSError, ValueError): pass
+    threading.Thread(target=give, daemon=True).start(); buf, last = "", {}
+    try:
+        for line in p.stdout:
+            try: o = json.loads(line)
+            except ValueError: continue
+            if not isinstance(o, dict): continue
+            if o.get("type") == "result": last = o
+            e = o.get("event") if o.get("type") == "stream_event" else None; t = ((e or {}).get("delta") or {}).get("text")
+            if (e or {}).get("type") == "message_start": buf = ""
+            if t:
+                buf += t
+                if "}" in t: on(buf)
+        return last
+    finally:
+        end.cancel()
+        if p.poll() is None: p.kill()
+        p.wait(); p.stdout.close()
 
 
 def _gem(system, user): return _json_in(json.dumps(_h["gem"](system + "\n\n" + user, SCHEMA)))

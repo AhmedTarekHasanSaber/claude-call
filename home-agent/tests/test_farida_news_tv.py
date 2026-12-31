@@ -142,12 +142,12 @@ class TV(unittest.TestCase):
             T._st["his"] = False; self.assertEqual(T.remote(p + "up", q(st[2] + 9)), {}); T._st["his"] = True
         self.assertEqual(got, [{"id": "e" * 16, "v": 1}, {"id": "e" * 16, "v": -1}]); self.assertIn("مفيش", T.remote(p + "ok", q(0))["say"])
         v = [{"st": "write", "parts": []}, {"st": "voice", "parts": [{"h": "الخلاصة", "t": "كلام", "src": ["موقع"], "s": [A], "ok": True}, {"h": "وبعدين؟", "t": "كلام", "src": [], "s": [C], "ok": False}]}]
-        with mock.patch.object(T.M, "view", lambda i: v[0] if len(v) > 1 and v.pop(0)["st"] == "write" else v[0]):
+        with mock.patch.object(T.M, "view", lambda i, **k: v[0] if len(v) > 1 and v.pop(0)["st"] == "write" else v[0]):
             r = T.remote(p + "ok", q(st[2] + 9)); f = T.film(r["play"][len("http://nas:1"):]); self.assertAlmostEqual(T._dur(f), 1.45, delta=.3); self.assertEqual(T._story(), "e" * 16)
             with mock.patch.object(T.time, "sleep", lambda s: self.nap(.01)), mock.patch.object(T, "_chapter", lambda j, w, g=T._chapter: g(j, .1)): self.assertEqual(T.remote(p + "on", q(st[2] + 9, 1))["again"], 3)
             v[0]["parts"][1]["ok"] = True; v[0]["st"] = "done"; self.assertIn("play", T.remote(p + "on", q(st[2] + 9, 1))); self.assertEqual(T.remote(p + "on", q(st[2] + 9, 1)), {}, "over: back to the bulletin")
             T.remote(p + "ok", q(st[2] + 9)); self.assertEqual(T.remote(p + "back", q(st[2] + 9)), {}); self.assertIsNone(T._st["more"]); self.assertEqual(T.remote(p + "on", q(0)), {})
-        with mock.patch.object(T.M, "view", lambda i: {"st": "fail", "parts": []}): self.assertIn("مالقيتش", T.remote(p + "ok", q(st[2] + 9))["say"])
+        with mock.patch.object(T.M, "view", lambda i, **k: {"st": "fail", "parts": []}): self.assertIn("مالقيتش", T.remote(p + "ok", q(st[2] + 9))["say"])
         self.focus = "com.google.launcher/x"; self.over(); self.assertIsNone(T.remote(p + "next", q(0))); self.nap(.2); self.assertFalse([x for x in os.listdir(T.folder()) if x.endswith(".mp4")])
 
     def test_on_again_after_a_cameras_event(self):
