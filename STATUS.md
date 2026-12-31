@@ -556,3 +556,17 @@ Open:
 - Dec 26 22:10: he said «امنع رفعها للسحابه» for the H7c (Car Cam): `carcam_cloud_off_once` blocks aliyuncs.com (EZVIZ's
   cloud storage) on that camera only through `block_name` / cc-block.sh; the NAS still reads it at home over RTSP.
   The EZVIZ app away from home may stop showing it; outside viewing is our app over Tailscale.
+
+## Heba's app: handoff (Dec 31, from the archived thread «Farida Heba» to «Farida . بقيه الموبيلات»)
+He said Dec 31: «هعمل archive للمحادثه دي … ادمجلي معلوماتها تحت Farida . بقيه الموبيلات … هيبقي هوا apk واحد لكل الموبيلات التانيه و اقدر اتحكم فالمميزات … من Farida Mobile».
+- The app: `board-phone/`, package `com.claudecall.board`, signed with the house key (cert SHA-256 370441da…aa8f), dist `dist/board.apk` + `dist/board-version.json` (`versionCode`, `sha256`). On main: 172 (70fe3c8).
+- Its build: decrypt the keystore into the scratchpad (`openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -in android/signing/claudecall.jks.enc -out <scratch>/ks.jks -pass env:CC_KEYSTORE_PASS`), then
+  `ANDROID_HOME=~/android-sdk CC_KEYSTORE=<scratch>/ks.jks android/gradlew -q -p board-phone assembleRelease -PversionCode=N` (N = the release, rule 11). Tests: `node board-phone/tests/page_ui.js`, `node board-phone/tests/only_ui.js` («no errors»).
+- Its page comes from the house: `/board/ui.json` (the NAS fetches `board-phone/app/src/main/assets/index.html` from main every 10 min, `_board_ui_fresh`), so UI changes need no APK.
+- Updates: hourly + when she leaves the app, in the background (PackageInstaller, no tap); a tap on «الإصدار N» checks at once. Build 170: big builds (≤150 MB) streamed to a file, resumed by Range, Wi-Fi only (`Nas.toFile`, `Updater.part`), the file sha-checked, kept till installed.
+  Build 172: the download screen of every app (CLAUDE.md rule 8): «فريدة الجديدة بتنزل», the live percent, a bar, «12 من 75 ميجا», the time left from the real speed, then «بتتركّب دلوقتي» (`Updater.state()` "%pc|got|total" / "in" through `N.upState()`, `#upnew` in index.html).
+- The stars board on her phone follows HER row's switch in «أماكني» (f.board 0 none / 1 look / 2 control): the house decides in `_board_level` (`_board_get` / `_board_post`, 403 «اللوحة للفرجة بس» on a write below 2), the page hides the edit parts at 1 (`#board.look`), the board at 0.
+  The same control already lives in the one Farida app for the other phones: `farida/app/src/main/assets/kid-board.js` (2b88325, tablet thread), the house's gate `farida_kidapp` (`/farida/board` POST only at f.board == 2).
+- OPEN: her phone was last seen on build 167 (the house holds 172); it never reported why updates don't install. He was told to install 172 once by hand from `dist/board.apk` and to allow «install unknown apps» for it; check her build in `house farida board` / -diag afterwards.
+- OPEN: moving her phone to the one Farida app (his goal: one APK for all the other phones). Build 170+ can download it (≈80 MB). Her deletion of the top «أماكني» slot was done by the mobile thread («امسحها», c17be9f).
+- This thread could not message other threads (cloud-session trust card refused); everything above was told to him in words.
