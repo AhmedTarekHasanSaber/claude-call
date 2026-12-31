@@ -215,6 +215,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
        meeting mode there, meetings off = the two fingers do nothing on that device; the bulletin on = the same bulletin on that device (on for the devices he ticks).
      - THE GOAL (he said Dec 31): EVERY option a person's Farida has (any kind, today's and every new one) is an ON / OFF switch under that person in «أماكني», so ONE version goes on any device,
        is tied to a person's name and gets exactly the rights he gives (e.g. the mother controls the stars board, the girls only look at it, or no board at all). A new option ships with its switch.
+     - The bulletin ON THE TV (he said Dec 31): by default the news plays on the tablet only, at his own volume (so the house isn't disturbed); when he says «شغّليها على التلفزيون» (before or during it) the bulletin opens on the TV, picture and sound, for the whole house to hear, and the tablet goes quiet. Never on the TV by itself.
      - LINKING: when a new device is linked with the place code he also ASSIGNS it to one of his people in «أماكني»; Farida then knows who it is, ties it to that person's pictures already recognised by face, and applies that person's switches.
      The TV (no face, rule 10) and his own phone app stay their own apps.
   6. All the apps share ONE memory and ONE personality: the house's Farida (no app keeps a memory or a character of its own).
