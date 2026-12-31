@@ -26,14 +26,16 @@
   };
   const store = (v) => { try { v ? localStorage.setItem(KEY, String(v)) : localStorage.removeItem(KEY); } catch (e) {} };
   // Dec 22: the crossed-out speaker in a circle under her minutes while silent (style.css #sil): no sound, the mic as it was
-  const badge = (on) => { try { const el = document.getElementById("sil"); if (el) { el.classList.toggle("on", !!on); el.setAttribute("data-nodbl", "1"); } } catch (e) {} };
+  // Dec 31 (his rule): made silent by the button at the top left, that button's light is the only sign (kept over a restart)
+  const BY = "shushBy", byBtn = () => { try { return localStorage.getItem(BY) === "b"; } catch (e) { return false; } };
+  const badge = (on) => { try { const el = document.getElementById("sil"); if (el) { el.classList.toggle("on", !!on && !byBtn()); el.setAttribute("data-nodbl", "1"); } } catch (e) {} };
   const nat = (on) => { badge(on); try { NAT && NAT.silent && NAT.silent(!!on); } catch (e) {} };
 
   /** silent now. `quiet`: she was already silent before the app restarted (no animation, orange at once). */
   S.on = function (why, quiet) {
     if (S.silent) return false;
     S.silent = true; S.since = Date.now(); S.why = why || ""; S.shownAt = Date.now(); S.ons++;
-    store(S.since);
+    store(S.since); if (!quiet) try { / button$/.test(S.why) ? localStorage.setItem(BY, "b") : localStorage.removeItem(BY); } catch (e) {}
     try { window.Talk && Talk.hush && Talk.hush(); } catch (e) { log("hush: " + e.message); }
     try { window.Face && Face.silent(true, quiet); } catch (e) {}
     nat(true);

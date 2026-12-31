@@ -197,9 +197,9 @@ async function askedHer(page) {
   check(await page.evaluate(() => Face.dozing && Face.expression === 'asleep'), 'asleep: motion doesn\'t open her eyes: ' + await page.evaluate(() => Face.expression));
   // 5. the minutes counter: open time only, today, on her screen and in her heartbeat
   const mn = await page.evaluate(() => ({ ms: Talk.budget().openMs, txt: document.getElementById('mins').textContent }));
-  check(mn.ms > 1500 && /^\d+دقيقةمن 90$/.test(mn.txt), 'the open minutes are counted: ' + JSON.stringify(mn));
+  check(mn.ms > 1500 && /^\d+دقيقة$/.test(mn.txt), 'the open minutes are counted: ' + JSON.stringify(mn));
   await page.evaluate(() => { const b = Talk.budget(); b.openMs = 12 * 60000; localStorage.setItem('talkBudget', JSON.stringify(b)); Talk.minutes(); });
-  check(await page.evaluate(() => document.getElementById('mins').textContent === '12دقيقةمن 90' && Talk.hb().min === 12 && Talk.hb().of === '-'), '«١٢ دقيقة كلام» (24.22: no cap of ours)');
+  check(await page.evaluate(() => document.getElementById('mins').textContent === '12دقيقة' && Talk.hb().min === 12 && Talk.hb().of === '-'), '«١٢ دقيقة كلام» (24.22: no cap of ours)');
   check(await page.evaluate(() => { document.body.classList.add('face'); const o = getComputedStyle(document.getElementById('mins')).opacity; return o; }) !== null, 'mins element');
   const hbs = await page.evaluate(() => decodeURIComponent(window.faridaHb()));
   check(/fc=cam:\w+,/.test(hbs) && /mdl:/.test(hbs) && /sc:/.test(hbs) && /tk=wake:asleep,/.test(hbs) && /min:12,of:-,/.test(hbs) && /gq:-,/.test(hbs), 'her heartbeat carries the faces and the talk: ' + hbs);
@@ -389,7 +389,7 @@ async function askedHer(page) {
       window.__ws.length = 0; });
     await p2.waitForTimeout(1200);
     check(lim.cap === false && lim.forty.why === '' && lim.talks.why === '' && lim.mins.why === '' && lim.lots.why === '' && lim.lots.eyes !== 'quota'
-      && lim.back.why === '' && lim.back.eyes !== 'quota' && /^\d+دقيقةمن 90$/.test(lim.chip) && lim.m.of === null,
+      && lim.back.why === '' && lim.back.eyes !== 'quota' && /^\d+دقيقة$/.test(lim.chip) && lim.m.of === null,
       '24.22: no cap of ours: 900 talks and 300 minutes still talk, the chip shows the minutes alone: ' + JSON.stringify(lim));
     check(ref.gq && ref.gq.min === 300 && ref.gq.ses === 900 && ref.gq.code === 1011 && ref.gq.d === 1 && /^\d{4}$/.test(ref.gq.at) && /^300\./.test(ref.hb) && ref.why === 'day' && ref.st === 'idle' &&
       ref.tried === ref.all && ref.left === 0, "24.22: Google's own refusal (of every voice) stops her and is kept (minutes, talks, code, time): " + JSON.stringify(ref));

@@ -210,7 +210,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   if (process.env.SHOT) { await page.waitForTimeout(400); await page.screenshot({ path: process.env.SHOT, clip: { x: 0, y: 680, width: 520, height: 120 } }); await page.screenshot({ path: process.env.SHOT.replace('.png', '-full.png') }); }
   const strip = await page.evaluate(() => { const s = document.getElementById('strip'), kids = s ? [...s.children].filter((c) => getComputedStyle(c).display !== 'none').map((c) => { const r = c.getBoundingClientRect(); return { id: c.id, t: c.textContent, top: Math.round(r.top), left: Math.round(r.left), h: Math.round(r.height) }; }) : []; const fc = document.getElementById('faceClock').getBoundingClientRect(); kids.clock = { r: Math.round(innerWidth - fc.right), b: Math.round(innerHeight - fc.bottom) }; return { kids, clock: kids.clock }; });
   { const k = strip.kids;
-  check(k.length >= 3 && k[1].top === k[2].top && k[1].h === k[2].h && k[2].left > k[1].left && k[0].left > 1080 && k[0].top < 110 && /^الإصدار \d+/.test(k[0].t) && /^\d+دقيقةمن \d+$/.test(k[1].t) && /^[\d.]+ميجا$/.test(k[2].t), 'E: bottom left: the minutes and the internet as two rings; her build at the top right (build 158): ' + JSON.stringify(k));
+  check(k.length >= 3 && k[1].top === k[2].top && k[1].h === k[2].h && k[2].left > k[1].left && k[0].left > 1080 && k[0].top < 110 && /^الإصدار \d+/.test(k[0].t) && /^\d+دقيقة$/.test(k[1].t) && /^[\d.]+ميجا$/.test(k[2].t), 'E: bottom left: the minutes and the internet as two rings; her build at the top right (build 158): ' + JSON.stringify(k));
   check(strip.clock.r >= 0 && strip.clock.r < 30 && strip.clock.b < 30, 'E: her clock sits in the bottom right corner: ' + JSON.stringify(strip.clock)); }
   check(/الشغل/.test(said) && tie1.kind === 'work' && tie1.worn === 'tie' && tie1.px > 600, 'E: he said they are at work → she wears a tie, drawn under her eyes: ' + JSON.stringify([said, tie1]));
   await page.evaluate(() => { window.__feed = { bat: { level: 62, charging: true, plugged: 'ac', temp: 31 }, net: { type: 'wifi', via: 'lan', at: FaridaPlug.now().getTime(), h24: true }, mob: 0, lux: -1, t: Date.now() }; window.onNativeFeed(JSON.parse(FaridaNative.diag())); });
@@ -708,7 +708,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
     return r;
   });
   check(mu.tapSame, 'I15: a closed mic is not a dead mic (the worklet stays): ' + JSON.stringify(mu));
-  check(mu.off && /^\d+دقيقةمن \d+$/.test(mu.txt) && mu.pe === 'none' && mu.kept === '1' && mu.hb1 === '1.' + (mu.n0 + 1) + '.0' && mu.state, 'I15: his phone closes her mic (build 146: no chip for it): ' + JSON.stringify(mu));
+  check(mu.off && /^\d+دقيقة$/.test(mu.txt) && mu.pe === 'none' && mu.kept === '1' && mu.hb1 === '1.' + (mu.n0 + 1) + '.0' && mu.state, 'I15: his phone closes her mic (build 146: no chip for it): ' + JSON.stringify(mu));
   check(mu.on && mu.hb2 === '0.' + (mu.n0 + 2), 'I15: and opens it again: ' + JSON.stringify(mu));
   // I16. 24.15 («زرار عند الشخصيه ادوس عليه عشان فريده تتعرف علي وش الشخص … عدسه كده كانها محقق»): conf.meet makes her
   //      wait for that person; the next clear face (not his) becomes them with his words about them; the lens shows

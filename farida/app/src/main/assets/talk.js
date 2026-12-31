@@ -179,7 +179,7 @@
   function minutes() {
     const b = budget(), used = Math.ceil(b.openMs / 60000);
     const el = $("mins");
-    if (el && window.FaridaRings) { const k = used / BUDGET.audioMin; FaridaRings.set(el, k, String(used), "دقيقة", k >= .9 ? "bad" : k >= .7 ? "warn" : ""); FaridaRings.cap(el, "من " + BUDGET.audioMin); }   // build 150: his phone's number under it, in his words «تقرا من الconfiguration … ولو اتغيّرت تسمّع هنا على طول»
+    if (el && window.FaridaRings) { const k = used / BUDGET.audioMin; FaridaRings.set(el, k, String(used), "دقيقة", k >= .9 ? "bad" : k >= .7 ? "warn" : ""); }   // (out of his phone's number, at once when it changes; the line «من 90» under it is gone: he said so Dec 31)
     return { min: used, of: CAP ? BUDGET.audioMin : null, sessions: b.sessions, max: CAP ? BUDGET.sessions : null, checks: b.checks };
   }
   function saveBudget(b) { try { localStorage.setItem("talkBudget", JSON.stringify(b)); } catch (e) {} }
@@ -3003,25 +3003,28 @@
   // one touch of that little chip had closed it at 16:40, it stayed closed over an update, and for three hours nothing said so: she greeted
   // people, asked them questions and heard nobody. Now a closed mic can't be missed: a crossed-out ear beside her eyes and a big
   // button (ear.js), his phone knows it and opens it (`mic_on`), and she calls no child and asks no question she couldn't hear the answer of.
-  const MUTE_KEY = "faridaMicOff", MUTE_AT = "faridaMicAt";
+  const MUTE_KEY = "faridaMicOff", MUTE_AT = "faridaMicAt", MUTE_BY = "faridaMicBy";
+  /** Dec 31 (his rule: a tap on a top-left button shows no other notice anywhere, its own light is the only sign): closed by that button, over a restart too. By his phone, his voice, his order: the ear and the big button say it as before */
+  const micByBtn = () => { try { return micShut() && localStorage.getItem(MUTE_BY) === "b"; } catch (e) { return false; } };
   const micShut = () => !!(window.Ears && Ears.muted);
   function micFor() { let t = 0; try { t = +localStorage.getItem(MUTE_AT) || 0; } catch (e) {} return micShut() && t ? Math.max(0, Date.now() - t) : 0; }
   function micMute(off, quiet, by) {
     if (!window.Ears) return false; if (!off && window.FaridaKid && FaridaKid.no && FaridaKid.no("mic")) return false;   // (closed from his phone: opened there)
     Ears.muted = !!off; S.mutN = (S.mutN || 0) + (quiet ? 0 : 1); if (!quiet) S.mutTold = false;
     try {
+      if (!quiet) { if (off && / button$/.test(by || "")) localStorage.setItem(MUTE_BY, "b"); else localStorage.removeItem(MUTE_BY); }
       if (!off) { localStorage.removeItem(MUTE_KEY); localStorage.removeItem(MUTE_AT); }
       else { localStorage.setItem(MUTE_KEY, "1"); if (!quiet) localStorage.setItem(MUTE_AT, String(Date.now())); }
     } catch (e) {}
     if (off) dropHunch("mic closed"); if (off && S.state !== "idle") close("mic closed");
     minutes();
-    if (!quiet) { log("mic " + (off ? "closed" : "opened") + " by " + (by || "a tap")); flashNote(off ? "" : "فتحت المايك: رجعت أسمع", 4000); try { Face.set(off ? "sleepy" : "curious", 1500); } catch (e) {} }
+    if (!quiet) { log("mic " + (off ? "closed" : "opened") + " by " + (by || "a tap")); flashNote(off || / button$/.test(by || "") ? "" : "فتحت المايك: رجعت أسمع", 4000); try { Face.set(off ? "sleepy" : "curious", 1500); } catch (e) {} }
     try { if (window.EarSign) EarSign.look(); } catch (e) {}
     return true;
   }
   /** a hello while her mic is closed: no question (she can't hear the answer), and once for each time it is closed (`ask`) she asks for it to be opened */
   function shutKick(kick, ask) {
-    const extra = "\n(المايك بتاعك مقفول دلوقتي، فمش هتسمعي رد: ماتسأليش أي سؤال، تحية قصيرة بس." + (ask ? " وقولي في آخرها إن المايك مقفول ومش سامعة حد، ويلمسوا الودن اللي على الشاشة عشان يفتحوه." : "") + ")";
+    const extra = "\n(المايك بتاعك مقفول دلوقتي، فمش هتسمعي رد: ماتسأليش أي سؤال، تحية قصيرة بس." + (ask && !micByBtn() ? " وقولي في آخرها إن المايك مقفول ومش سامعة حد، ويلمسوا الودن اللي على الشاشة عشان يفتحوه." : "") + ")";
     const add = (t) => String(t || "") + extra; return kick && typeof kick === "object" ? Object.assign({}, kick, { text: add(kick.text), again: null }) : add(kick);
   }
   function muteHook() {
@@ -3806,7 +3809,7 @@
     if (S.state !== "open" || !S.awake || S.gated || !S.live) return false;
     tell(text, key ? "plug-" + key : ""); S.lastAct = Date.now(); return true;
   };
-  window.Talk = { tl, hisVoice, HIS, toThem, touchOpens, noNetSaid, seenWithin, air, sayReady, soloOff, near, READY, drawAsked, gameLine, phoneGame, newShapes, moveShow, facesSaid, micMute, micShut, micFor, S, WR, EARS, speakerChain, lineOpts, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, localAnswer, makeFaces, anyMove, cartoon, warmUp, warmTick, warmNo, dropWarm, WARM, voices, tell, know, sure, doubtNow, hunchNow, beginTurn, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, nasGet, night,
+  window.Talk = { tl, hisVoice, HIS, toThem, touchOpens, noNetSaid, seenWithin, air, sayReady, soloOff, near, READY, drawAsked, gameLine, phoneGame, newShapes, moveShow, facesSaid, micMute, micShut, micByBtn, micFor, S, WR, EARS, speakerChain, lineOpts, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, localAnswer, makeFaces, anyMove, cartoon, warmUp, warmTick, warmNo, dropWarm, WARM, voices, tell, know, sure, doubtNow, hunchNow, beginTurn, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, nasGet, night,
     social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, gqGet, get CAP() { return CAP; }, sleep, wakeUp, check, checkWait,
     // build 23: the wake pipeline, for tests and her report
     Q, EARS, nearMiss, nearOf, callsHer, nameRight, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,

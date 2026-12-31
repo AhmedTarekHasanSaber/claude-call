@@ -23,8 +23,7 @@
   C.setMic = function (off, by) { if (!(W.Talk && Talk.micMute)) return false; Talk.micMute(!!off, false, by || "car button"); C.draw(); return true; };
   C.camOff = function () { return !!(W.Senses && Senses.camShut && Senses.camShut()); };
   C.setCam = function (off, by) {
-    if (!(W.Senses && Senses.shut)) return false; var ok = Senses.shut(!!off, by || "his button");
-    if (!ok && Senses.camHis && Senses.camHis()) C.tip("الكاميرا مقفولة من «أماكني»"); C.draw(); return ok;
+    if (!(W.Senses && Senses.shut)) return false; var ok = Senses.shut(!!off, by || "his button"); C.draw(); return ok;
   };
   C.off = function () {
     if (C.tab && W.FaridaUI && FaridaUI.quitNow) { FaridaUI.quitNow("his button"); return true; }   // the tablet: her eyes close first, and open again if it couldn't
