@@ -1003,6 +1003,7 @@
   // ---------------------------------------------------------------- start
   try {
     P.context("time", function () { return timeText(now()) + " («" + timeSay(now()) + "»)"; }, 0);
+    P.context("version", function () { var v = P.ver(); return v ? "رقم نسختك «الإصدار " + v + "»، لو اتسألتي عليه" : ""; }, 96);   // (Dec 30, 10:09 she told him «134» while he had 160: her number is known, never guessed)
     var prevFeed = W.onNativeFeed;   // Java's push of the native feed (INTEGRATION.md)
     W.onNativeFeed = function (o) {
       if (typeof prevFeed === "function") { try { prevFeed(o); } catch (e) { err(e, "onNativeFeed"); } }

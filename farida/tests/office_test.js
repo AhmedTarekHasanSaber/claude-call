@@ -101,7 +101,7 @@ async function main() {
     ok(O.ownerSeenAgo() === Infinity, "his face: not seen yet = Infinity");
     eq(P.errors, [], "no plug errors at load");
     const facts = P.contextFacts();
-    ok(facts.length === 2 && facts[1] === "إنتي في البيت، مع صاحب البيت وأهله وممكن العيال: خليكي فرفوشة وهزّري وخفّي دمك، بكلام يناسب الأطفال دايمًا (من غير ألفاظ ولا حاجة تخوّف)", "the prompt's facts: the time, then «إنتي في البيت»: " + JSON.stringify(facts));
+    ok(facts.filter((f) => !/^رقم نسختك/.test(f)).length === 2 && facts[1] === "إنتي في البيت، مع صاحب البيت وأهله وممكن العيال: خليكي فرفوشة وهزّري وخفّي دمك، بكلام يناسب الأطفال دايمًا (من غير ألفاظ ولا حاجة تخوّف)", "the prompt's facts: the time, then «إنتي في البيت»: " + JSON.stringify(facts));
     ok(P.contextLine().indexOf("إنتي في البيت") > 0, "and the context line has it");
   }
   // a hostile WebView: localStorage throws; no plug at all; plug's stand-in
