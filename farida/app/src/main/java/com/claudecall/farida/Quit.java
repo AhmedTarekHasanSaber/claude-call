@@ -159,11 +159,11 @@ final class Quit {
         try {
             ContentResolver r = c.getContentResolver();
             String cur = Settings.Secure.getString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-            if (!AutoTap.listed(cur)) return "not on";
+            if (!AutoTap.listed(c, cur)) return "not on";
             if (c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != PackageManager.PERMISSION_GRANTED) return "kept (no permission)";
             List<String> keep = new ArrayList<>();
             for (String x : cur.split(":"))
-                if (!x.isEmpty() && !x.equalsIgnoreCase(AutoTap.SHORT) && !x.equalsIgnoreCase(AutoTap.LONG)) keep.add(x);
+                if (!x.isEmpty() && !AutoTap.mine(c, x)) keep.add(x);
             Settings.Secure.putString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, String.join(":", keep));
             AutoTap.tapState = "off (kill switch)";
             return "off";

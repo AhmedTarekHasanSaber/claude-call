@@ -44,7 +44,6 @@ import java.util.regex.Pattern;
 public class AutoTap extends AccessibilityService {
     static final String TAG = "Farida";
     static final String SHORT = "com.claudecall.farida/.AutoTap";
-    static final String LONG = "com.claudecall.farida/com.claudecall.farida.AutoTap";
     static volatile String tapState = "-";   // for her report (Diag.dev): on (bound) | listed | turned on | off | err
     static volatile boolean connected;       // the system has bound it (onServiceConnected .. onUnbind)
     private static volatile AutoTap me;
@@ -120,7 +119,7 @@ public class AutoTap extends AccessibilityService {
     // starts; read only for these words with her name in them. The installer's windows are never touched by it.
     static final Pattern REC = Pattern.compile("(?i)(smart recovery|serious error|الاسترداد الذكي|الاستعاده الذكيه|خطا (خطير|فادح|جسيم))"), CANCEL = Pattern.compile("(?i)^(cancel|الغاء)$");
     private int recN; private long recSaid;
-    static void covered() { final AutoTap a = me; if (a != null) a.ui.post(() -> { a.recN = 0; a.ui.removeCallbacks(a.rec); a.ui.postDelayed(a.rec, 350); }); }
+    static void covered() { final AutoTap a = me; if (a != null && !Kid.build(a)) a.ui.post(() -> { a.recN = 0; a.ui.removeCallbacks(a.rec); a.ui.postDelayed(a.rec, 350); }); }
     private final Runnable rec = new Runnable() { @Override public void run() {
         try { recover(); } catch (Throwable t) { Log.w(TAG, "recovery: " + t); }
         if (MainActivity.covered || recN < 12) ui.postDelayed(this, ++recN < 12 ? 1500 + recN * 600 : 20_000);
@@ -308,11 +307,14 @@ public class AutoTap extends AccessibilityService {
 
     // ---- kept on (the NAS turns it on over adb; with WRITE_SECURE_SETTINGS she puts it back herself)
 
-    static boolean listed(String cur) {
+    static boolean listed(Context c, String cur) {
         if (cur == null) return false;
-        for (String x : cur.split(":")) if (x.equalsIgnoreCase(SHORT) || x.equalsIgnoreCase(LONG)) return true;
+        for (String x : cur.split(":")) if (mine(c, x)) return true;
         return false;
     }
+    /** Dec 31, a person's phone (Xiaomi, he asked to try it with a cable): the same class under that build's own name */
+    static String name(Context c) { return c.getPackageName() + "/com.claudecall.farida.AutoTap"; }
+    static boolean mine(Context c, String x) { return x.equalsIgnoreCase(name(c)) || (c.getPackageName().equals("com.claudecall.farida") && x.equalsIgnoreCase(SHORT)); }
 
     /** the system has it bound now (what «on» means in her report; the setting alone isn't enough) */
     static boolean bound(Context c) {
@@ -321,7 +323,7 @@ public class AutoTap extends AccessibilityService {
             AccessibilityManager am = (AccessibilityManager) c.getSystemService(Context.ACCESSIBILITY_SERVICE);
             if (am == null) return false;
             for (AccessibilityServiceInfo i : am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK))
-                if (i.getId() != null && listed(i.getId())) return true;
+                if (i.getId() != null && listed(c, i.getId())) return true;
         } catch (Throwable ignored) { }
         return false;
     }
@@ -333,11 +335,11 @@ public class AutoTap extends AccessibilityService {
         try {
             ContentResolver r = c.getContentResolver();
             String cur = Settings.Secure.getString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-            boolean in = listed(cur), on = Settings.Secure.getInt(r, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1;
+            boolean in = listed(c, cur), on = Settings.Secure.getInt(r, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1;
             if (in && on) return bound(c) ? "on" : "listed";
             if (c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != PackageManager.PERMISSION_GRANTED) return in ? "listed" : "off";
             if (!in) Settings.Secure.putString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-                    cur == null || cur.isEmpty() || "null".equals(cur) ? LONG : cur + ":" + LONG);
+                    cur == null || cur.isEmpty() || "null".equals(cur) ? name(c) : cur + ":" + name(c));
             Settings.Secure.putInt(r, Settings.Secure.ACCESSIBILITY_ENABLED, 1);
             return "turned on";
         } catch (Throwable t) { Log.w(TAG, "autotap keepOn: " + t); return "err"; }

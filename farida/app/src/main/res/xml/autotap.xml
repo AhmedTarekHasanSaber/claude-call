@@ -4,7 +4,7 @@
      AppGallery check only its one «continue» id (AutoTap.java). Phone Manager is left out: it has «تحديث» buttons of its own. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/autotap_desc"
-    android:packageNames="com.android.packageinstaller,com.google.android.packageinstaller,com.huawei.android.packageinstaller,com.huawei.appmarket"
+    android:packageNames="com.android.packageinstaller,com.google.android.packageinstaller,com.huawei.android.packageinstaller,com.huawei.appmarket,com.miui.packageinstaller,com.miui.global.packageinstaller"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"

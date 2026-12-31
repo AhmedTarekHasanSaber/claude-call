@@ -60,10 +60,11 @@ if (layan) {
     def m = file('src/main/AndroidManifest.xml').getText('UTF-8')
     m = m.replaceAll('(?s)<!--.*?-->', '')   // (its comments: the checks below read only what Android reads)
     ['CALL_PHONE', 'READ_CONTACTS', 'ANSWER_PHONE_CALLS', 'WRITE_SETTINGS', 'SET_WALLPAPER', 'REQUEST_DELETE_PACKAGES', 'SYSTEM_ALERT_WINDOW', 'WRITE_SECURE_SETTINGS', 'CHANGE_WIFI_STATE', 'WRITE_EXTERNAL_STORAGE'].each { p ->
+        if (p == 'WRITE_SECURE_SETTINGS' && girl == 'phone') return   // (Dec 31: given over a cable only, `house farida phone usb`: she keeps AutoTap on by it)
         m = m.replaceAll('(?s)<uses-permission android:name="android\\.permission\\.' + p + '"[^>]*/>', '')
     }
     m = m.replace('<category android:name="android.intent.category.HOME" />', '')   // (her phone's own launcher stays hers)
-    ['AutoTap', 'CarHands'].each { s -> m = m.replaceAll('(?s)<service\\s+android:name="\\.' + s + '".*?</service>', '') }
+    (girl == 'phone' ? ['CarHands'] : ['AutoTap', 'CarHands']).each { s -> m = m.replaceAll('(?s)<service\\s+android:name="\\.' + s + '".*?</service>', '') }
     m = m.replaceAll('(?s)<activity android:name="\\.CarSettings"[^>]*/>', '')
     m = m.replaceAll('(?s)<receiver\\s+android:name="\\.Admin".*?</receiver>', '')
     m = m.replace('<service android:name=".KeepService" android:exported="false"', '<service android:name=".KeepService" android:foregroundServiceType="microphone" android:exported="false"')
@@ -75,7 +76,7 @@ if (layan) {
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />''')
     m = m.replace('</application>', '''    <service android:name=".KidPlace" android:foregroundServiceType="location" android:exported="false" />
     </application>''')
-    ['CALL_PHONE', 'AutoTap', 'CarHands', 'CarSettings', 'category.HOME', 'BIND_DEVICE_ADMIN'].each { w -> if (m.contains(w)) throw new GradleException('layan manifest still has ' + w) }
+    (girl == 'phone' ? [] : ['AutoTap']).plus(['CALL_PHONE', 'CarHands', 'CarSettings', 'category.HOME', 'BIND_DEVICE_ADMIN']).each { w -> if (m.contains(w)) throw new GradleException('layan manifest still has ' + w) }
     // the launcher entry keeps the component's name of her old app (com.claudecall.<girl>.Farida): her icon stays where she put it
     def entry = '(?s)<intent-filter>\\s*<action android:name="android\\.intent\\.action\\.MAIN" />\\s*<category android:name="android\\.intent\\.category\\.LAUNCHER" />.*?</intent-filter>'
     if (!(m =~ entry)) throw new GradleException('no launcher entry')
