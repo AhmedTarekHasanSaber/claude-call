@@ -1325,7 +1325,7 @@ it("«ايه الصوت ده؟» right after a sound of hers: she is told at tha
 }, ["words"]);
 it("her taste is one taste: «لونك المفضل إيه؟» brings her own, told at that moment (idea 10, Dec 31)", async () => {
   const W = await home(); require("vm").runInContext(require("fs").readFileSync(require("path").join(__dirname, "..", "app", "src", "main", "assets", "taste.js"), "utf8"), W.win, { filename: "taste.js" }); call(W, "فريدة لونك المفضل ايه", 1500, -30, { sure: true }); await W.run(6000);
-  ok(W.G.turns.some((x) => /التركواز/.test(x.all || x.text)), "told: " + JSON.stringify(W.G.turns.map((x) => x.all || x.text)));
+  ok(W.G.turns.some((x) => /الموف/.test(x.all || x.text)), "told: " + JSON.stringify(W.G.turns.map((x) => x.all || x.text)));
 }, ["words"]);
 it("the tablet's own apps: a tap, then «بليكس» alone opens Plex (Dec 30, 21:37 it got «مش قادرة أفتح»)", async () => {
   const W = apps(await home()); W.G.answer = () => ({ words: "حاضر، أهو بيفتح", ms: 700, sec: 1.2 }); W.T.open(null, "(لمسك)", "tap"); await W.run(4000); W.N.hear = () => ({ text: "بليكس", name: false, sure: false }); W.say("بليكس", 900, -26); await W.run(7000);
