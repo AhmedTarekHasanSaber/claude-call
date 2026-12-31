@@ -66,6 +66,9 @@
   rooster: 200-2000 birds .3; 1500 swish .35; 2350 rooster 1; 3000 ding .35 1.3; 3900 rooster .7 1.15; 4400 giggle .5
   cow: 200-1500 clop .4 .8; 400 ringbell .3; 1000 ringbell .3 1.1; 1550-2600 chew .6; 2700 cow 1; 3800 flutter .5; 4750 sneeze .8 .8; 4900 flutter .6 1.2; 5000 giggle .55
   horse: 200-2100 gallop .8; 2600 horse 1; 3050 thud .5; 3500 cheer .3; 4300-5400 gallop .7
+  octopus: 300-5600 bubbles .35; 500 splash .5 1.1; 1400 squeak .35 1.5; 1800 squeak .35 1.6; 2200 squeak .35 1.7; 2700 squeak .35 1.8; 3500 swish .7; 3600 yay .5; 5300 bloop .5 .8
+  parrot: 200 wings .7; 900 flutter .5; 1350 swish .35 1.3; 2150 swish .35 1.4; 3150 parrot 1; 3600 parrot .8 1.1; 4050 wings .6; 4100 giggle .55 1.3
+  kite: 300-2200 wind .35; 900 swish .35; 2550 gust .7; 2700-4000 whoosh .5; 3400 yay .4; 4700 swish .3
   dragon: 350 roar .5 1.5; 1250 sniff .6 .8; 1850 poof .6; 2350 aww .4; 3000 sniff .7 .7; 3700-5900 bubbles .7; 3750 blow .5; 4500 pop .3 1.4; 5100 pop .3 1.6; 5250 giggle .5; 5700 pop .3 1.5
   sheep: 120 poof .35; 450 sheep .95; 1107 jingle .25 1.2; 1300-2650 chew .5; 2700 slurp .5 1.7; 3150 swish .35; 3640 pop .6; 3990 sheep .85 1.15; 3990 ding .25 1.6
   // food, bath, weather (moves-food.js)

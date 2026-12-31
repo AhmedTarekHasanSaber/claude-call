@@ -220,4 +220,64 @@
         }); });
       if (neigh > .05) { const hx = X + u * 30, hy = Y - u * 52 - rear * u * 10; for (let i = 0; i < 3; i++) { k.arc(hx, hy, u * (6 + i * 6) * (.6 + .4 * neigh), -.7, .7); k.line(k.rgb(C.gold, neigh * (1 - i * .25)), u * 1.4); } k.say("هيهيهيييه!", hx + u * 20, hy - u * 14, u * 7, C.orange, neigh); }
     } });
+
+  // octopus (his idea bank: «أخطبوط بيسلّم بتمن إيدين»): the sea comes up, bubbles; an octopus rises, waves hello with one arm after another, all eight, then a big wave of all of them, and sinks with a blush
+  const OC = "255,128,160", OC2 = "214,82,124";
+  M.add("octopus", "أخطبوط", { dur: 6200,
+    start(o, k) { k.mood("curious", 1300); o.on(1400, () => k.mood("happy", 1600)); o.on(3300, () => { k.mood("joy", 1300); k.bounce(); }); o.on(4800, () => k.mood("wink", 700)); o.on(5400, () => k.mood("happy", 600)); },
+    draw(o, t, ms, k) {
+      const u = k.u, W0 = k.W, H = k.H, q = pop(t, .02, .1), sea = span(t, 0, .09, .9, .985), up = k.ease(k.seg(t, .06, .22)) * (1 - k.inOut(k.seg(t, .84, .95))), all = k.bump(k.seg(t, .55, .74)), who = k.seg(t, .22, .54) * 8;
+      stay(t, .55, { y: -.14 }); const X = W0 * .5, Y = H * (1.15 - .4 * up);
+      if (sea > 0) { ctx.save(); ctx.globalAlpha *= sea; ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W0; x += W0 / 24) ctx.lineTo(x, H * .62 + sin(x / W0 * 9 + ms / 500) * u * 2); ctx.lineTo(W0, H); ctx.closePath(); k.fill(k.down(H * .6, H, "70,150,230", "30,70,150"));
+        for (let i = 0; i < 9; i++) { const a = (ms / 2600 + i / 9) % 1, x = W0 * (.08 + i * .11) + sin(ms / 400 + i) * u * 2; k.oval(x, H * (1 - .38 * a), u * (1 + i % 3 * .6)); k.line(k.rgb(C.white, .6 * (1 - a)), u * .5); } ctx.restore(); }
+      k.at(X, Y, 0, [u * .55 * q, u * .55 * q], () => {
+        for (let i = 0; i < 8; i++) { const side = i < 4 ? -1 : 1, j = i < 4 ? i : 7 - i, x0 = side * (10 + j * 7), hello = k.bump(k.seg(who, i, i + 1.4)), lift = Math.max(hello, all), w = sin(ms / 260 + i * .9);
+          const ex = x0 + side * (22 + j * 9) * (1 - .4 * lift), ey = 46 + j * 4 - 90 * lift, cx = x0 + side * (14 + 10 * w) , cy = 40 - 40 * lift + 10 * w;
+          ctx.beginPath(); ctx.moveTo(x0, 14); ctx.quadraticCurveTo(cx, cy, ex + side * 6 * sin(ms / 120 + i) * lift, ey); k.line(k.rgb(OC2), 13 - j); ctx.beginPath(); ctx.moveTo(x0, 14); ctx.quadraticCurveTo(cx, cy, ex + side * 6 * sin(ms / 120 + i) * lift, ey); k.line(k.rgb(OC), 9 - j);
+          if (lift > .3) for (let d = 0; d < 3; d++) { const f = .45 + d * .18, px = k.lerp(x0, ex, f), py = k.lerp(14, ey, f); k.oval(px - side * 2, py, 1.6); k.fill(k.rgb("255,214,226")); } }
+        k.oval(0, -14, 40, 38); k.fill(k.ball(-10, -26, 46, OC)); for (const [x, y, r] of [[-18, -34, 5], [14, -40, 4], [22, -20, 3.4]]) { k.oval(x, y, r); k.fill(k.rgb(OC2, .55)); }
+        for (const s of [-1, 1]) { k.oval(s * 13, -10, 7, 8); k.fill("#fff"); k.oval(s * 13 + 1.5, -9, 4); k.fill(k.rgb(C.ink)); k.oval(s * 13 + 2.6, -10.5, 1.3); k.fill("#fff"); }
+        k.curve(-9, 6, 0, 12 + 4 * all, 9, 6); k.line(k.rgb(OC2), 3); cheeks(24, 2, 5, .5 + .4 * span(t, .8, .84, .93, .97)); });
+      if (all > .2) k.say("أهلًا أهلًا!", X, Y - u * 58, u * 7, C.white, all);
+    } });
+
+  // parrot (his idea bank: «ببغاء بيقلد نظرتها»): a parrot flies in to a branch at her side; she looks left, he looks left; she looks up, so does he; he says «فريدة! فريدة!»; she laughs, he flaps and laughs her laugh
+  const PA = "84,196,108", PA2 = "40,140,80", PR = "236,70,70", PB = "70,140,230";
+  M.add("parrot", "ببغاء", { dur: 6000,
+    start(o, k) { k.mood("curious", 1200); o.on(1300, () => k.look(-.9, 0, 450)); o.on(2100, () => k.look(0, -.8, 450)); o.on(2900, () => k.look(0, 0, 400)); o.on(3100, () => k.mood("surprised", 700)); o.on(4000, () => { k.mood("giggle", 1300); k.bounce(); }); o.on(5300, () => k.mood("happy", 600)); },
+    draw(o, t, ms, k) {
+      const u = k.u, W0 = k.W, H = k.H, q = pop(t, .02, .1), inn = k.ease(k.seg(t, .02, .18)), lk = k.inOut(k.seg(t, .22, .27)) * (1 - k.inOut(k.seg(t, .35, .39))), lu = k.inOut(k.seg(t, .36, .4)) * (1 - k.inOut(k.seg(t, .48, .52))), talk = span(t, .52, .54, .64, .66), flap = span(t, .66, .68, .84, .86) + (1 - inn), branch = span(t, 0, .08, .92, .985);
+      stay(t, .62, { x: -.1, y: -.04 }); const X = k.lerp(W0 * 1.1, W0 * .78, inn), Y = k.lerp(H * .2, H * .52, inn);
+      if (branch > 0) { ctx.save(); ctx.globalAlpha *= branch; ctx.beginPath(); ctx.moveTo(W0, H * .6); ctx.quadraticCurveTo(W0 * .82, H * .57, W0 * .64, H * .62); k.line(k.rgb("130,86,56"), u * 3.4); for (const [a, b, r] of [[.7, .6, -.6], [.9, .585, .5], [.62, .63, .9]]) { k.oval(a * W0, b * H, u * 4, u * 1.8, r); k.fill(k.rgb("92,170,100")); } ctx.restore(); }
+      k.at(X, Y, 0, [u * .5 * q, u * .5 * q], () => {
+        ctx.beginPath(); ctx.moveTo(-4, 26); ctx.lineTo(-14, 64); ctx.lineTo(-2, 62); ctx.lineTo(4, 26); ctx.closePath(); k.fill(k.down(26, 64, PB, PR));
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 5, 22); ctx.lineTo(s * 6, 30); k.line(k.rgb("90,90,100"), 2.6); }
+        k.oval(0, 4, 16, 24); k.fill(k.ball(-4, -4, 24, PA));
+        k.at(6, -6, -.3 - 1.2 * flap * Math.abs(sin(ms / 70)), 1, () => { k.oval(4, 12, 9, 20, -.2); k.fill(k.down(-8, 32, PA2, PB)); });
+        k.at(0, -20, -.5 * lk * 0 + .35 * lk * -1 + (-.4 * lu), [1 - 2 * lk > 0 ? 1 : -1, 1], () => {
+          k.oval(0, 0, 14, 13); k.fill(k.ball(-3, -4, 16, PA)); k.oval(-6, 0, 7, 6); k.fill(k.rgb("255,250,240")); k.oval(-6, -.5, 2.6); k.fill(k.rgb(C.ink)); k.oval(-5.2, -1.4, .8); k.fill("#fff");
+          ctx.beginPath(); ctx.moveTo(-10, 2); ctx.quadraticCurveTo(-22, 2, -18, 12 + 2 * talk * Math.abs(sin(ms / 90))); ctx.quadraticCurveTo(-14, 8, -10, 8); ctx.closePath(); k.fill(k.rgb("250,200,80"));
+          for (let i = 0; i < 3; i++) { k.oval(4 + i * 3, -12 - i * 2, 3, 6, .5); k.fill(k.rgb(PR)); } });
+      });
+      if (talk > .05) { const r = Math.floor(ms / 520) % 2; k.say("فريدة! فريدة!", X - u * 10, Y - u * 26 - r * u * 2, u * 6.4, C.gold, talk); }
+      if (flap > .3 && inn >= 1) k.say("ههههه!", X - u * 6, Y - u * 24, u * 6, C.white, Math.min(1, flap));
+    } });
+
+  // kite (his idea bank: «طيارة ورق»): a kite rises on its string from the bottom corner, sways, its tail of bows waving; a gust: it loops round twice; her eyes follow it; it floats down again
+  const KT = [ "255,110,120", "255,206,84", "110,190,255", "150,120,240" ];
+  M.add("kite", "طيارة ورق", { dur: 6000,
+    start(o, k) { k.mood("curious", 1200); k.look(.6, .6, 500); o.on(1300, () => k.look(.3, -.7, 900)); o.on(2700, () => { k.mood("surprised", 600); k.look(0, -.9, 300); }); o.on(3400, () => { k.mood("joy", 1100); k.bounce(); }); o.on(4600, () => k.look(.4, .5, 900)); o.on(5300, () => k.mood("happy", 600)); },
+    draw(o, t, ms, k) {
+      const u = k.u, W0 = k.W, H = k.H, q = pop(t, .02, .1), sky = span(t, 0, .08, .92, .985), rise = k.ease(k.seg(t, .04, .36)) * (1 - k.inOut(k.seg(t, .78, .95))), loop = k.inOut(k.seg(t, .44, .66)) * TAU * 2, gust = k.bump(k.seg(t, .42, .68));
+      stay(t, .55, { x: -.16, y: .1 });
+      if (sky > 0) { ctx.save(); ctx.globalAlpha *= sky; for (const [a, b, w] of [[.2, .18, 26], [.62, .1, 20], [.88, .3, 16]]) k.cloud(W0 * a + sin(ms / 3000 + a * 9) * u * 3, H * b, u * w, k.rgb(C.white, .85)); if (gust > .05) for (let i = 0; i < 4; i++) { const y = H * (.2 + i * .1), x = ((ms / 2 + i * 170) % (W0 * 1.4)) - W0 * .2; k.curve(x, y, x + u * 10, y - u * 3, x + u * 22, y); k.line(k.rgb(C.white, .7 * gust), u * 1); } ctx.restore(); }
+      const hx = W0 * .98, hy = H * 1.02, kx = k.lerp(W0 * .9, W0 * .68, rise) + sin(ms / 700) * u * 5 + cos(loop) * u * 14 * gust, ky = k.lerp(H * .95, H * .32, rise) + sin(ms / 520) * u * 3 + sin(loop) * u * 14 * gust;
+      if (rise > 0) { ctx.beginPath(); ctx.moveTo(hx, hy); ctx.quadraticCurveTo(k.lerp(hx, kx, .5) + u * 8, k.lerp(hy, ky, .5) + u * 10, kx, ky + u * 9); k.line(k.rgb(C.white, .7), u * .5);
+        k.at(kx, ky, .15 * sin(ms / 400) + loop, u * .5 * q, () => {
+          const pts = [[0, -26], [18, -2], [0, 30], [-18, -2]]; for (let i = 0; i < 4; i++) { k.poly([[0, 0], pts[i], pts[(i + 1) % 4]]); k.fill(k.rgb(KT[i])); } k.poly(pts); k.line(k.rgb(C.ink, .5), 1.6); ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(0, 30); ctx.moveTo(-18, -2); ctx.lineTo(18, -2); k.line(k.rgb(C.ink, .45), 1.2);
+          for (const s of [-1, 1]) { k.oval(s * 6, -4, 2.6, 3.4); k.fill(k.rgb(C.ink)); } k.curve(-5, 6, 0, 10, 5, 6); k.line(k.rgb(C.ink), 1.6);
+          let px = 0, py = 30; ctx.beginPath(); ctx.moveTo(px, py); for (let i = 1; i <= 6; i++) { const nx = 9 * sin(ms / 200 + i * .9) * (1 + gust), ny = 30 + i * 11; ctx.lineTo(nx, ny); px = nx; py = ny; } k.line(k.rgb(C.ink, .5), 1.2);
+          for (let i = 1; i <= 5; i++) { const bx = 9 * sin(ms / 200 + i * .9) * (1 + gust), by = 30 + i * 11; for (const s of [-1, 1]) { k.poly([[bx, by], [bx + s * 6, by - 3.4], [bx + s * 6, by + 3.4]]); k.fill(k.rgb(KT[i % 4])); } } });
+      }
+    } });
 })(typeof window === "undefined" ? globalThis : window);
