@@ -131,3 +131,25 @@ class SeveralTogether(unittest.TestCase):
         import os
         j = open(os.path.join(os.path.dirname(__file__), "../../tv/app/src/main/java/com/claudecall/tv/ArriveActivity.java")).read()
         self.assertIn('optJSONArray("more")', j); self.assertIn('"pin" + (i + 1) + ".jpg"', j); self.assertIn("void drawPin(", j)
+
+
+class BulletinRemote(unittest.TestCase):
+    """He said Dec 31: the bulletin on the TV follows the remote: RIGHT = the story before, LEFT = the next,
+    UP = 👍, DOWN = 👎, OK = more about it, OK again = back to the line."""
+    src = open(os.path.join(os.path.dirname(__file__), "..", "..", "tv", "app", "src", "main", "java", "com", "claudecall", "tv", "ClipsActivity.java")).read()
+
+    def test_keys_are_his(self):
+        s = self.src
+        for k, a in (("DPAD_RIGHT", "prev"), ("DPAD_LEFT", "next"), ("DPAD_UP", "up"), ("DPAD_DOWN", "down"), ("DPAD_CENTER", "ok")):
+            self.assertRegex(s, rf"KEYCODE_{k}: (?:case [^\n]*)?return \"{a}\"")
+
+    def test_only_his_bulletin(self):
+        self.assertIn('/newstv/([0-9a-f]{32})', self.src)
+        self.assertIn("viewMode && newsKey != null", self.src)
+
+    def test_more_comes_back_to_the_line(self):
+        s = self.src
+        self.assertIn('if (a.equals("ok") && mainPos >= 0)', s)
+        self.assertIn("if (mainPos >= 0) { backToLine(); return; }", s)   # a «more» film's end = the line again, not the end
+        self.assertIn(':start-time=', s)
+        self.assertIn('"/newstv/" + key + "/" + a + "?pos="', s)
