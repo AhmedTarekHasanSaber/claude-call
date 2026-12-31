@@ -66,9 +66,9 @@ final class Updater {
     /** the installer's answer (UpdateReceiver): a failure lets the same build be tried again later */
     static void installerSaid(Context c, int status, String msg) {
         if (status == PackageInstaller.STATUS_SUCCESS || status == PackageInstaller.STATUS_PENDING_USER_ACTION) return;
-        if (status == PackageInstaller.STATUS_FAILURE_ABORTED && Kid.build(c) && !asks(c) && msg != null && msg.contains("Permission denied")) {   // (nothing is wrong with the file: it stays)
+        if (status == PackageInstaller.STATUS_FAILURE_ABORTED && Kid.build(c) && !asks(c) && msg != null && (msg.contains("Permission denied") || msg.contains("VERIFICATION_FAILURE"))) {   // (nothing is wrong with the file: it stays)
             prefs(c).edit().putBoolean("asks", true).putLong("upd_t", 0).remove("ask_t").apply(); lastTry = lastGit = 0; state = "asks: this Android wants its question";
-            Diag.add("update: this phone's Android refuses a silent update (" + Build.MANUFACTURER + "): it asks from now on");
+            Diag.add("update: this phone's Android refuses a silent update (" + Build.MANUFACTURER + (msg.contains("VERIFICATION") ? ", its scan" : "") + "): it asks from now on");
             final Context app = c.getApplicationContext(); new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { lastGit = 0; check(app); }, 5000); return;   // (the thread that handed it over ends first)
         }
         SharedPreferences p = prefs(c); int v = p.getInt("ask_v", 0), n = p.getInt("bad_v", 0) == v ? p.getInt("bad_n", 0) + 1 : 1;

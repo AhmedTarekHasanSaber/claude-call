@@ -227,7 +227,7 @@ final class Diag {
                 d.put("bright", (Settings.System.getInt(a.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, -1) == 1 ? "auto" : "manual")
                         + Settings.System.getInt(a.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, -1));
             } catch (Throwable ignored) { }
-            d.put("upd", Updater.state);
+            d.put("upd", Updater.state); if (Kid.build(a)) d.put("src", (Kid.mayInstall(a) ? "1" : "0") + (Updater.asks(a) ? ".asks" : ""));   // Dec 31: may she put her own build on, and does Android ask
             d.put("apps", Apps.word(a)); d.put("dsk", Apps.disk(a));   // Dec 23: the tablet's other apps, and GB free / in all
             d.put("plc", HisPlaces.state(a));   // build 147: «3.ok.fix.in»: places known . may she look . a fresh fix . in one of them (never which)
             d.put("meet", Meet.word());   // build 85: «on.12m.p24.u22» (minutes, pieces, written down at home), «off.3» (still waiting to go)
