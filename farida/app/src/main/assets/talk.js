@@ -541,7 +541,7 @@
   function photoNow() {
     if (S.doubt && Date.now() - photoWordsAt < 5000) { photoAsked.t = setTimeout(photoNow, 700); return; }
     if (!FaridaReport.photo(photoWords) || Photo.busy || Date.now() - (S.photoAt || 0) < 20000 || window.FaridaAsleep || S.state !== "open" || S.gated || S.doubt) return;
-    S.photoAt = Date.now(); S.photoWords = (S.photoWords || 0) + 1; photoWords = ""; tl("photo-words");
+    S.photoAt = Date.now(); S.photoWords = (S.photoWords || 0) + 1; photoWords = ""; tl("photo-words"); if (S.cur) S.cur.photoed = true;
     log("his words asked for a photo: taking it");
     Photo.take(3).catch(() => {});
   }
@@ -3551,7 +3551,9 @@
     if (fc.name === "take_photo") {
       const no = window.FaridaReport && !(window.Photo && Photo.busy) ? FaridaReport.photoTool(hisOf(S.cur), S.herLast) && FaridaReport.photoTool((S.cur && S.cur.words) || hisOf(S.cur), S.herLast) : "";   // (his words may have grown since she was asked)
       if (no) { tl("no-photo"); return { result: no }; }   // build 149: not one nobody asked for, and never «صورتها» of the television
-      tl("photo-tool"); S.photoAt = Date.now();
+      const words = String((S.cur && S.cur.words) || hisOf(S.cur) || "").trim();
+      if (!(window.Photo && Photo.busy) && ((S.cur && S.cur.photoed) || (!words && Date.now() - (S.photoAt || 0) < 90000))) { tl("photo-again"); return { result: "(الصورة اللي طلبها اتصورت خلاص واتحفظت، ومفيش صورة تانية اتصورت دلوقتي. صورة واحدة لكل «صوريني»: ماتناديش take_photo تاني غير لما يطلب صورة تانية بنفسه.)" }; }   // (Dec 30, 17:13: «صوريني» twice, ten photos: her own turns, no words of his, called it again and again)
+      if (S.cur) S.cur.photoed = true; tl("photo-tool"); S.photoAt = Date.now();
       const r = window.Photo ? await Photo.take(a.seconds) : { ok: false, say: "الكاميرا مش جاهزة" };
       return { result: (r.ok ? "ok: " : "ماتصورتش: ") + r.say + ". قوليله ده في كلمة صغيرة." };
     }

@@ -1785,6 +1785,11 @@ it("build 149: her tool takes no photo of the television, nor one nobody asked f
   if (!words()) return; const W = await home(), l = shots(W); W.G.answer = (x) => /ماتصورتش/.test(x) ? { words: "كاميرتي شايفاك إنت بس", ms: 500, sec: 2 } : { ms: 300, done: false, tools: [{ name: "take_photo", args: {} }], sec: 0 };
   call(W, "فريدة هاتيلي صورة للتلفزيون دلوقتي", 2000, -30, { sure: true }); await W.run(9000); same(l.length, 0, "none"); ok(W.S.tl.some((x) => /no-photo/.test(x)), W.S.tl.join("|"));
 });
+it("one photo for one «صوريني»: her voice calling take_photo again and again on her own turns takes no more (Dec 30, 17:13: two asks, ten photos)", async () => {
+  if (!words()) return; const W = await home(), l = shots(W); let k = 0; W.G.answer = () => ({ ms: 300, done: false, tools: [{ name: "take_photo", args: {} }], sec: 0 }); W.G.toolBack = () => (++k < 5 ? { ms: 300, done: false, tools: [{ name: "take_photo", args: {} }], sec: 0 } : { words: "أحلى صورة!", ms: 500, sec: 1 });
+  call(W, "فريدة صوريني", 1100, -30, { sure: true }); await W.run(30000); same(l.length, 1, "one photo: " + W.S.tl.join("|")); ok(W.S.tl.some((x) => /photo-again/.test(x)), "the others were refused");
+  await W.run(30000); call(W, "فريدة صوريني", 1100, -30, { sure: true }); await W.run(30000); same(l.length, 2, "asked again: one more: " + W.S.tl.join("|"));
+});
 it("build 149: «محدش كلمك» closes the talk without a word", async () => {
   if (!words()) return; const W = await home(); call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(8000); const s = W.say("محدش كلمك يا بنتي", 1400, -30); await W.run(5000); same([W.S.state, W.aloud(s.to).n], ["idle", 0], W.S.tl.join("|"));
 });
