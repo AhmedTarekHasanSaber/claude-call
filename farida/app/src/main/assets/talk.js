@@ -342,7 +342,7 @@
       if (id <= S.actDone) continue;
       S.actDone = id; S.acts++;
       try { localStorage.setItem(ACT_KEY, String(id)); } catch (e) {}
-      let ok = false;
+      let ok = false; S.actNews = a.cmd === "news_on" ? id : 0;
       try { ok = doAct(String(a.cmd || ""), String(a.arg || "")); } catch (e) { log("act " + a.cmd + ": " + e.message); }
       if (!ok && a.cmd === "map" && window.FaridaArrive) { const Sc = window.FaridaScreen, w = FaridaArrive.not(); FaridaArrive.tell(String(a.arg || ""), w || (Sc && Sc.meet ? "meeting" : Sc && Sc.off ? "screen off" : "error")); }   // build 153
       log("his phone: " + a.cmd + (ok ? "" : " (not now)"));
@@ -371,6 +371,11 @@
       try { if (window.Lamp && Lamp.enabled && Lamp.dark) Lamp.wake(); } catch (e) {}
       try { if (Face.sleeping) Face.seen("touch"); } catch (e) {}   // (build 94: asleep by herself too, the button on his phone says so)
       const ok = wakeUp("phone"); try { Face.set("happy", 1500); } catch (e) {} return ok || !S.asleep;
+    }
+    if (cmd === "news_on" || cmd === "news_off") {   // Dec 31 (he said «لما اقول لاي فريده شغليلي النشره عالعربيه»): his bulletin, from another Farida through the house (the car's own list)
+      const N = window.FaridaNews; if (!N) return false; if (cmd === "news_off") { N.stop("said"); return true; }
+      if (S.state !== "idle") close("the bulletin"); try { if (window.FaridaNative && FaridaNative.carFace) FaridaNative.carFace("show"); } catch (e) {}
+      N.go("asked").then((ok) => { log("news from the house: " + (ok ? "on" : "no, " + N.no)); try { nasPost("farida/carmsg", { kind: "news", id: S.actNews || 0, ok: !!ok, why: ok ? "" : String(N.no || "").slice(0, 40) }, 8000).catch(() => {}); } catch (e) {} }, () => {}); return true;
     }
     if (cmd === "play") return hisVoice(arg);
     if (cmd === "map") { const Ar = window.FaridaArrive; if (!Ar || Ar.not()) return false; Ar.show(arg, (t) => doAct("say", t)).then((ok) => { if (!ok) log("the arrival map: " + Ar.why); }).catch((e) => log("the arrival map: " + e.message)); return true; }   // build 139

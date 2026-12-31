@@ -60,7 +60,7 @@
       // his Tailscale login QR, big in the car (he said Dec 26 «كبر لي مساحه الكيو ار كود»): the box's screen is 800x480 and far from his phone
       "#tsqr{right:50%;bottom:50%;transform:translate(50%,50%)!important;z-index:70;background:rgba(10,12,16,.92);padding:2vh 3vh;border-radius:2vh}#tsqr .qr{width:70vh;height:70vh}#tsqr p{font-size:3.2vh;max-width:90vh}" +
       // the words she hears and says, readable on the car's small screen (he said Dec 26 «الفونت … قليل جدا … محتاج يكبر»): 2.6vh was 12 px there
-      "#note{font-size:6vh!important;line-height:1.3;max-width:92vw;bottom:13vh;font-weight:600;color:#d6f5f2}#note.on{opacity:.95}#note.say.on{font-size:6.6vh!important;color:#fff}";
+      "#screen-news .nbtn{display:none!important}#note{font-size:6vh!important;line-height:1.3;max-width:92vw;bottom:13vh;font-weight:600;color:#d6f5f2}#note.on{opacity:.95}#note.say.on{font-size:6.6vh!important;color:#fff}";
     st.textContent = BOTH + (car ? CAR : TAB);
     D.head.appendChild(st);
     var b = D.createElement("div"); b.id = "carctl"; if (!car) { b.className = "tab"; b.setAttribute("data-nodbl", "1"); }
