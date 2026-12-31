@@ -12,6 +12,7 @@ import farida_places
 import farida_route
 
 FILE = os.environ.get("FARIDA_ROAD", "/data/farida_road.json")   # {key, to: {who: place}}
+FAR = 90   # km
 START, STALE, EVERY, CAP = 700, 25 * 60, 540, 400   # metres; s; s; questions a day at most
 FROM, RUSH, TILL = 5.0, 10.5, 18.0   # (Dec 31, he watched the bulletin in the afternoon and the way wasn't there: till six in the evening, less often after the morning)
 URL = "https://api.tomtom.com/routing/1/calculateRoute/%.4f,%.4f:%.4f,%.4f/json?traffic=true&computeTravelTimeFor=all&sectionType=traffic&travelMode=car&routeType=fastest&key=%s"
@@ -59,14 +60,17 @@ def level(x):
 
 def once(now=None, get=None):
     """asks for the two ways → {"t", "l": [{who, min, usual, km, why, lv}]} or None (no key, no way, no answer)"""
-    now = now or time.time(); d = _load(); key = d.get("key"); H = farida_places.point("home"); out = []; day = time.strftime("%F", time.localtime(now)); miss = _st["miss"] = {}
+    now = now or time.time(); d = _load(); key = d.get("key"); H = farida_places.point("home"); out = []; day = time.strftime("%F", time.localtime(now)); miss = _st["miss"] = {}; street = None
     if _st["day"] != day: _st.update(day=day, n=0)
     if not key or not H: _st["why"] = "no key" if not key else "no home"; return None
     for who, k in _to(d).items():
         b = farida_places.point(k) if k else None
         if not b: continue
-        s = _start(H, b)
+        far = farida_map.away(H, b)
+        if far > FAR: _st["why"] = miss[who] = f"the place chosen is about {round(far, -1):.0f} km away"; continue   # (nobody goes there every morning: a wrong point, he is told in his app)
+        s = _start(H, b) or street   # (our map has no way there: from the same point of the street the other way begins at, never from the home)
         if not s: _st["why"] = miss[who] = "no way of our own yet"; continue
+        street = s
         if _st["n"] >= CAP: _st["why"] = "enough for today"; break
         _st["n"] += 1
         try: x = read(_ask(s[0], b, key, get), s[1])
@@ -123,6 +127,8 @@ def op(req):
             d["to"] = t; _save(d); res = res or "✓ اتحفظ"
     if d.get("key") and ("key" in req or req.get("try")):
         r = once(); res = ("✓ شغال: " + say(r)) if r else "المفتاح اتحفظ، بس TomTom لسه ماردّش" if "key" in req and "says 4" not in _st["why"] else "TomTom رفض المفتاح. راجعه وانسخه تاني" if "says 40" in _st["why"] else "TomTom ماردّش دلوقتي"
+        for who, w in (_st.get("miss") or {}).items():
+            if "km away" in w: res += ("\n" if res else "") + f"⚠️ المكان المختار {'لشغلك' if who == 'him' else 'لشغل ' + (farida_places.names().get('her') or 'ماما')} بعيد عن البيت حوالي {w.split()[-3]} كيلو. راجع نقطته في «أماكني»"
     return {"key": bool(d.get("key")), "to": _to(d), "places": [{"id": x["id"], "name": x["name"]} for x in farida_places.listed() if x["have"] and x["id"] != "home"], "today": _st["n"], **({"result": res} if res else {})}
 
 def cmd(what=""):

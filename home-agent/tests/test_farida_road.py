@@ -25,6 +25,14 @@ class Road(unittest.TestCase):
             a = tuple(map(float, u.split("calculateRoute/")[1].split(":")[0].split(","))); self.assertGreater(farida_map.away(a, P["home"]), .6); self.assertNotIn("مريم", u); self.assertNotIn("30.0444,31.2357", u)
         with mock.patch.object(R.farida_route, "way", lambda *a, **k: None): self.assertIsNone(R.once(NOW, lambda u: self.fail("asked with no way of our own")))
 
+    def test_a_wrong_point_is_told_and_a_street_is_lent(self):
+        R._save({"key": KEY, "to": {"her": "pabcd"}}); one = lambda a, b, *x, **k: None if tuple(b) == tuple(P["pabcd"]) else way(a, b, *x, **k)
+        with mock.patch.object(R.farida_route, "way", one):
+            asked = []; r = R.once(NOW, lambda u: asked.append(u) or tom()); self.assertEqual([x["who"] for x in r["l"]], ["him", "her"])   # our map knows no way to hers: from the street his begins at
+            self.assertEqual(*[u.split("calculateRoute/")[1].split(":")[0] for u in asked])
+        with mock.patch.dict(P, {"pabcd": (31.2, 29.9)}), mock.patch.object(R, "_ask", lambda *a: tom()):
+            o = R.op({"try": 1}); self.assertIn("كيلو", o["result"]); self.assertIn("مريم", o["result"]); self.assertIn("km away", R._st["miss"]["her"]); self.assertNotIn("31.2", R.cmd() + o["result"])
+
     def test_the_key_is_told_to_nobody(self):
         with mock.patch.object(R, "_ask", side_effect=OSError("https://x/?key=" + KEY)): o = R.op({"key": KEY, "to": {"her": "pabcd"}})
         self.assertTrue(o["key"]); self.assertNotIn(KEY, json.dumps(o) + R.cmd() + R._st["why"]); self.assertEqual(os.stat(R.FILE).st_mode & 0o777, 0o600); self.assertNotIn("home", [x["id"] for x in o["places"]])
