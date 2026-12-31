@@ -150,8 +150,23 @@ class BulletinRemote(unittest.TestCase):
     def test_more_comes_back_to_the_line(self):
         s = self.src
         self.assertIn('if (a.equals("ok") && mainPos >= 0)', s)
-        self.assertIn('if (mainPos >= 0) { if (!waiting) ask("on", mainPos); return; }', s)   # a «more» chapter's end = the next chapter or the line, never the end
+        self.assertIn("if (mainPos >= 0) { if (!waiting) { waiting = true;", s)   # a «more» chapter's end = the next chapter or the line, never the end
         self.assertIn('if (more && again > 0)', s)   # not ready: the line waits paused and asks again
         self.assertIn('if (mainPos >= 0 && (a.equals("prev") || a.equals("next")))', s)
         self.assertIn(':start-time=', s)
         self.assertIn('"/newstv/" + key + "/" + a + "?pos="', s)
+
+
+class BulletinMoreWaits(unittest.TestCase):
+    """Dec 31 he pressed OK and the details never came: the line went on while the house gathered them and every
+    new press asked for another story. OK now pauses the line at once and waits; OK while waiting never asks again."""
+    src = BulletinRemote.src
+
+    def test_ok_pauses_at_once(self):
+        self.assertRegex(self.src, r'if \(a.equals\("ok"\)\) \{\s*mainPos = [^\n]*waiting = true;\s*if \(p != null\) p.pause\(\);')
+
+    def test_ok_while_waiting_asks_nothing(self):
+        self.assertRegex(self.src, r'if \(a.equals\("ok"\) && waiting\) \{ say\([^\n]*\); return; \}')
+
+    def test_nothing_more_goes_on(self):
+        self.assertIn("} else if (more) {   // nothing (more): the line again", self.src)
