@@ -116,10 +116,13 @@ const path = require('path');
   await p.evaluate(() => { __S.lv = 2; onResume(); }); await p.waitForTimeout(300);
   if (!(await seen('#tot')) || !(await seen('#star')) || !(await seen('#clear'))) errs.push('board 2: all of it again, and a switch turned on comes in while it was off');
   // Dec 31 (his rule for every app): «فريدة الجديدة بتنزل» with the live percent, then the install, then gone
-  await p.evaluate(() => { __S.up = '%36'; }); await p.waitForTimeout(1200);
+  await p.evaluate(() => { __S.up = '%36|' + 12 * 1048576 + '|' + 75 * 1048576; }); await p.waitForTimeout(1200);
   if (!(await seen('#upnew')) || !/فريدة الجديدة بتنزل/.test(await p.textContent('#upnew')) || (await p.textContent('#uppc')) !== '36%') errs.push('new build: «فريدة الجديدة بتنزل 36%»');
-  await p.evaluate(() => { __S.up = '%37'; }); await p.waitForTimeout(1200);
-  if ((await p.textContent('#uppc')) !== '37%') errs.push('new build: the percent is live');
+  if ((await p.textContent('#upmb')) !== '12 من 75 ميجا' || !(await seen('#upbar')) || !/36%/.test(await p.$eval('#upbar i', (e) => e.style.width))) errs.push('new build: the bar and «12 من 75 ميجا»');
+  await p.evaluate(() => { let g = 12; __S.upT = setInterval(() => { g += 1; __S.up = '%' + Math.round(g * 100 / 75) + '|' + g * 1048576 + '|' + 75 * 1048576; }, 500); }); await p.waitForTimeout(4500);   // (2 MB a second: 75 MB at the end in about half a minute)
+  await p.evaluate(() => clearInterval(__S.upT));
+  const pcNow = await p.textContent('#uppc'); if (!/^\d+%$/.test(pcNow) || pcNow === '36%' || (await p.textContent('#upmb')) === '12 من 75 ميجا') errs.push('new build: the percent is live: ' + pcNow);
+  if (!/فاضل أقل من دقيقة/.test(await p.textContent('#upeta'))) errs.push('new build: the time left from the real speed: ' + await p.textContent('#upeta'));
   await p.evaluate(() => { __S.up = 'in'; }); await p.waitForTimeout(1200);
   if (!(await seen('#upnew')) || !/بتتركّب/.test(await p.textContent('#uppc'))) errs.push('new build: then the install');
   await p.evaluate(() => { __S.up = ''; }); await p.waitForTimeout(1200);

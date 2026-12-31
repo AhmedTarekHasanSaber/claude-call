@@ -28,11 +28,11 @@ final class Updater {
     /** the last look's answer, for a tap on the build number (Dec 29): "same" | "new <v>" | "fail" | "busy" */
     static volatile String res = "";
     /** Dec 31 (his rule for every app): while a new build comes down her screen says «فريدة الجديدة بتنزل» with the percent, then the install:
-     *  "dl" while it downloads, "in" from the file's check to Android's answer, "" otherwise */
+     *  "%N|got|total" while it downloads, "in" from the file's check to Android's answer, "" otherwise */
     static volatile String phase = "";
     static String state() {
         String ph = phase;
-        if ("dl".equals(ph)) { long t = Nas.dlTotal, g = Nas.dlGot; return "%" + (t > 0 ? Math.min(100, g * 100 / t) : 0); }
+        if ("dl".equals(ph)) { long t = Nas.dlTotal, g = Nas.dlGot; return "%" + (t > 0 ? Math.min(100, g * 100 / t) : 0) + "|" + g + "|" + t; }   // (percent|bytes here|bytes in all: the bar, the megabytes and the time left)
         return ph;
     }
 
