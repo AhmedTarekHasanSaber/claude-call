@@ -1318,6 +1318,10 @@ it("the tablet's own apps: «افتحي بليكس على التابلت»: she 
   const l = W.G.turns.slice(-1)[0].all || W.G.turns.slice(-1)[0].text; same(W.opened.map((x) => x.slice(0, 2)), [["plex", ""]], "opened once"); same(W.N.posts.length, 0, "nothing sent to the house: " + JSON.stringify(W.N.posts)); ok(/بيفتح هنا على التابلت/.test(l) && /افتحي بليكس على التابلت$/.test(l), "Google is told it opens by itself: " + l);
   const end = W.aloud(s.to).last; ok(W.opened[0] && W.opened[0][2] >= end - 60 && W.opened[0][2] - s.to < 5000, "after her word, not over it: " + (W.opened[0] && W.opened[0][2] - end) + " / " + (W.opened[0] && W.opened[0][2] - s.to)); ok(W.S.tl.some((x) => /app/.test(String(x))), "in its time line");
 }, ["words"]);
+it("the tablet's own apps: a tap, then «بليكس» alone opens Plex (Dec 30, 21:37 it got «مش قادرة أفتح»)", async () => {
+  const W = apps(await home()); W.G.answer = () => ({ words: "حاضر، أهو بيفتح", ms: 700, sec: 1.2 }); W.T.open(null, "(لمسك)", "tap"); await W.run(4000); W.N.hear = () => ({ text: "بليكس", name: false, sure: false }); W.say("بليكس", 900, -26); await W.run(7000);
+  same(W.opened.map((x) => x.slice(0, 2)), [["plex", ""]], "opened once: " + W.S.tl.slice(-12).join("|") + " :: " + JSON.stringify(W.G.turns.map((x) => x.text))); same(W.N.posts.length, 0, "nothing sent to the house");
+}, ["words"]);
 it("the tablet's own apps: a film on YouTube by its name; «على التلفزيون» is the house's; one not there yet opens nothing and she says so", async () => {
   let W = apps(await home()); call(W, "فريدة شغليلي توم وجيري على يوتيوب", 2100, -30, { sure: true }); await W.run(7000); same(W.opened.map((x) => x.slice(0, 2)), [["youtube", "توم وجيري"]], "YouTube on what he asked for");
   W = apps(await home()); let sent = 0; W.G.answer = () => ({ ms: 500, tools: [{ name: "send_command", args: { command: "شغلي بليكس على التلفزيون" } }], sec: 0 }); W.G.toolBack = () => { sent++; return { words: "بيشتغل على التلفزيون", ms: 500, sec: 1 }; }; call(W, "فريدة شغلي بليكس على التلفزيون", 2100, -30, { sure: true }); await W.run(8000); same([W.opened.length, sent > 0], [0, true], "the TV's stays the house's");

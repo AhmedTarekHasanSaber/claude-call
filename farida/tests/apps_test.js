@@ -83,4 +83,7 @@ function tablet(o) {
 { const H = tablet({ away: "plex" }); ok(H.sound === 1, "her page loaded again under a film: resting from the start"); }
 { const H = tablet(); H.A.conf("8.0"); H.A.conf(""); ok(H.look.join() === "8.0", "the list's version goes to the tablet"); H.A.took('{"v":"8.0","apps":[{"id":"plex","name":"بليكس","state":"inst"}],"why":""}'); ok(H.A.how(H.A.S.apps[0]) === "بيتسطّب…" && H.A.took("{") === undefined && H.A.S.apps.length === 1, "what the tablet says of them");
   H.A.took({ v: "8", apps: [{ id: "plex", state: "wait" }], why: "not on the house's Wi-Fi" }); ok(H.A.how(H.A.S.apps[0]) === "مستني واي فاي البيت", "why it waits"); H.A.took({ v: "8", apps: [{ id: "plex", state: "wait" }], why: "she is talking" }); ok(H.A.how(H.A.S.apps[0]) === "هيكمل بعد الكلام"); }
+// Dec 30, 21:37: a tap, then «بليكس» alone: the app's name is all of his ask (alone = his first words after her name or a tap); not alone it stays nothing, and the TV's stays the TV's
+{ const { A: X } = tablet(), id = (t, tv, al) => { const r = X.asked(t, tv, al); return r ? r.id : ""; }; ok(id("بليكس", "", true) === "plex", "«بليكس» alone opens Plex"); ok(id("فريدة يوتيوب", "", true) === "youtube", "«فريدة يوتيوب» alone"); ok(id("بليكس", "", false) === "", "said in the middle of a talk: nothing");
+  ok(id("بليكس حلو", "", true) === "", "more words: the old rules"); ok(id("بليكس", "tv", true) === "", "the TV they spoke of: the house's"); }
 console.log(bad.length ? "FAILED\n" + bad.join("\n") : "no errors (" + n + " checks)"); process.exit(bad.length ? 1 : 0);

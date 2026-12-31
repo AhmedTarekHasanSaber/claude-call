@@ -3189,7 +3189,7 @@
   function appAsk(u, txt) {
     const A = window.FaridaApps; if (!A || S.doubt) return null;
     const t = nameRight(txt), tv = A.tv((S.asks || []).filter((x) => x !== txt).slice(-4).concat((S.sentCmds || []).slice(-1)).join(" "));
-    return (u.first && S.openWhy === "her name") || nameIn(t) || u.written ? A.asked(t, tv) : null;
+    const alone = (u.first && S.openWhy === "her name") || (S.openWhy === "tap" && (S.asks || []).length <= 1); return alone || nameIn(t) || u.written ? A.asked(t, tv, alone) : null;   // (Dec 30, 21:37: a tap, then «بليكس», got «مش قادرة أفتح»: his first words after a tap are his ask, as after her name)
   }
   /** build 86: «وريني الصور», «امسحي الصورة دي», «أيوه» to her «أمسحها؟»: her own album (album.js) → what is asked of it, or null. In a game «فين الصورة» is the game's */
   function albumAsk(txt, u) {
