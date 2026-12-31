@@ -43,14 +43,17 @@ def look(jpgs):
         img = cv2.imdecode(np.frombuffer(base64.b64decode(j), np.uint8), cv2.IMREAD_COLOR)
         if img is None: out.append(None); continue
         with LOCK: cls, sc, box = NET.detect(img, confThreshold=0.15, nmsThreshold=0.4)
-        best, n, top = 0.0, 0, []
-        for c, s in zip(list(cls), list(sc)):
+        best, n, top, bb = 0.0, 0, [], None
+        for c, s, bx in zip(list(cls), list(sc), list(box)):
             c, s = int(c[0] if hasattr(c, "__len__") else c), float(s[0] if hasattr(s, "__len__") else s)
             top.append([c, round(s, 2)])
             if c == 0 and s >= 0.25:   # COCO 0 = person
-                n += 1; best = max(best, s)
+                n += 1
+                if s > best: best, bb = s, [int(v) for v in bx]   # (Dec 31) where the clearest one stands: x, y, w, h
         top.sort(key=lambda x: -x[1])
-        out.append({"p": round(best, 3), "n": n, "o": top[:3], "sz": [int(img.shape[1]), int(img.shape[0])], "y": round(float(img.mean()), 1)})
+        f = {"p": round(best, 3), "n": n, "o": top[:3], "sz": [int(img.shape[1]), int(img.shape[0])], "y": round(float(img.mean()), 1)}
+        if bb: f["b"] = bb
+        out.append(f)
     return out
 
 FACE = {"det": None, "rec": None, "mt": 0}
