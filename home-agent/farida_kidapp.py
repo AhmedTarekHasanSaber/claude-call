@@ -150,6 +150,7 @@ def diag_in(obj, now=None, row=""):
         for e in (obj.get("errors") or obj.get("page_errors") or [])[:10] if isinstance(obj.get("errors") or obj.get("page_errors"), list) else []:
             t = re.sub(r"[\x00-\x1f]", " ", str(e if not isinstance(e, dict) else e.get("m") or e.get("msg") or e))[:160]
             if t: S["lines"].append((int(now), t)); n += 1
+            if "the installer said" in t: o["told"] = "%s · android sdk %s · %s" % (o.get("told") or st, re.sub(r"\D", "", str(d.get("sdk") or ""))[:3] or "?", t)   # Dec 31: Android's own words for why a build didn't go on (three phones stayed on 171)
     return 200, {"ok": True, "kept": n}
 
 

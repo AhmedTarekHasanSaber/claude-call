@@ -58,7 +58,7 @@ final class Updater {
         SharedPreferences p = prefs(c); int v = p.getInt("ask_v", 0), n = p.getInt("bad_v", 0) == v ? p.getInt("bad_n", 0) + 1 : 1;
         p.edit().putLong("upd_t", 0).remove("ask_t").putInt("bad_v", v).putInt("bad_n", n).putLong("bad_t", System.currentTimeMillis()).apply();
         lastTry = 0;
-        state = "installer " + status;
+        state = "installer " + status + (msg == null || msg.isEmpty() ? "" : " " + msg.substring(0, Math.min(60, msg.length())));   // (Dec 31: 3 alone doesn't say whether the question was closed or Play Protect refused)
         // what it refused is never handed over again: the next try downloads afresh (a part from another build stays out)
         File[] l = c.getFilesDir().listFiles();
         if (l != null) for (File f : l) if (f.getName().startsWith("update-") && f.getName().endsWith(".apk")) f.delete();
