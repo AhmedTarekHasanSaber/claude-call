@@ -1804,6 +1804,14 @@ it("build 149: he is on the phone with her: her name is his phone's; said twice,
   const W = await home(); W.N.hear = () => ({ text: "فريدة الساعة كام", name: true, sure: true, oncall: true }); W.say("فريدة الساعة كام", 1400, -30); await W.run(9000); same([W.S.state, W.aloud().n], ["idle", 0], "the phone answers: " + W.S.tl.join("|") + W.S.openWhy);
   W.say("فريدة الساعة كام", 1400, -30); await W.run(9000); ok(W.aloud().n > 0, "called again: she is here");
 });
+it("Dec 31, Farida knows Farida: another of her devices answers his call: this one makes no sound and shows nothing", async () => {
+  for (const why of ["other", "self"]) { const W = await home(); W.N.hear = () => ({ text: "", name: false, why }); W.say("فريدة الساعة كام", 1400, -30); await W.run(9000); same([W.S.state, W.aloud().n, W.S.hunch], ["idle", 0, null], why + ": " + W.S.tl.join("|"));
+    call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(9000); ok(W.aloud().n > 0, "called by himself after it: she answers"); same(W.N.says || [], [], "no name of hers in the answer: nothing told"); }
+});
+it("Dec 31: she says her own name: the house knows for how long, once a sentence, and never in her silence", async () => {
+  const W = await home(); W.G.answer = () => ({ words: "أنا فريدة يا باشا وبحبك قوي", ms: 500, sec: 2 }); call(W, "فريدة انتي مين", 1400, -30, { sure: true }); await W.run(9000); const s = W.N.says || []; ok(s.length === 1 && s[0] >= 3000 && s[0] <= 15000, "told once: " + JSON.stringify(s) + W.S.tl.join("|"));
+  W.say("طيب انتي اسمك ايه تاني", 1500, -30); await W.run(9000); same((W.N.says || []).length, 2, "her next answer tells it again"); W.say("مع السلامة يا فريدة", 1300, -30); await W.run(9000); const e = W.N.says; ok(W.S.state !== "idle" || e[e.length - 1] === 0, "closed: " + JSON.stringify(e));
+});
 it("build 149: a phone call's word that is old closes nothing", async () => {
   const W = await home(); W.N.outKept = [{ id: "", kind: "oncall", t: W.win.Date.now() / 1000 - 300, text: "on" }]; call(W, "فريدة الساعة كام دلوقتي", 1500, -30, { sure: true }); await W.run(9000); ok(W.aloud().n > 0, "she answers: " + W.S.tl.join("|"));
 });

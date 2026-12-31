@@ -50,7 +50,7 @@ for (const [f, head, re, what] of [
   ["MainActivity", "void openCams(|public void openCams(", /Meet\.on\(\)/, "the cameras"], ["MainActivity", "public String camsEvent(", /if \(Meet\.on\(\)\) return "busy";/, "the cameras by themselves"], ["MainActivity", "public String clip(", /Meet\.on\(\)/, "a clip"],
   ["MainActivity", "void audioMode(|public void audioMode(", /on && Meet\.on\(\)/, "a talk"], ["MainActivity", "loud(int step)", /step != 0 && !Meet\.on\(\)/, "her loudness"],
   ["Apps", "static String open(", /Meet\.on\(\)/, "an app"], ["Apps", "static synchronized void look(", /Meet\.on\(\)/, "the look for apps"], ["Apps", "private static void one(", /while \(Meet\.on\(\)/, "an app's install"],
-  ["Updater", "static void offer(Context c, int v, final boolean dark)", /if \(Meet\.on\(\)\)/, "her new build"], ["Updater", "static void fetchAndInstall", /meeting\(\);[\s\S]*meeting\(\);/, "…his own tap on it too, and after what it waited for"],
+  ["Updater", "static void offer(Context c, int v, final boolean dark)", /if \(Meet\.on\(\)\)/, "her new build"], ["Updater", "private static void fetchThen(", /meeting\(\);[\s\S]*meeting\(\);/, "…his own tap on it too, and after what it waited for"],
   ["Wifi", "static void tryIt", /Meet\.on\(\) \? "a meeting is on"/, "the Wi-Fi's test"], ["Speak", "static boolean say(", /Meet\.on\(\)\) return false;/, "her offline voice"]]) {
   const b = head.split("|").map((h) => fn(src[f], h)).find((x) => x) || ""; ok(re.test(b), what + " waits for the end of a meeting (" + f + ": " + head.split("|")[0] + ")");
 }

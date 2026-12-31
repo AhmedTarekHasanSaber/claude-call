@@ -812,6 +812,12 @@
   const callsHer = (t) => nameIn(t) || bentName(t) || /(?:(?:^|[^\u0620-\u064A])فا?ري[دت][اه]|(?:^|[^\u0620-\u064A])يا\s+فا?ري?[دت][اه])(?![\u0620-\u064A])/.test(norm(t)) || NEAR_LATIN.test(t);
   const NEAR_LATIN = /\b(h?erida|fari[dt]a?|ferida|frid[ao]|fred[dy]?a?|farita|verida)\b/i;   // «فريدة» as another language's ears write it
   const words = (t) => String(t || "").replace(/<[^>]*>/g, " ").split(/[^\p{L}\p{M}\p{N}]+/u).filter((x) => /\p{L}/u.test(x));
+  /** Dec 31 («فريدة تعرف فريدة»): she says her own name: the house knows it, so her other devices in the room don't take it for a call. Only that and for how long, never the words */
+  function ownName(live) {
+    if (!live || silentNow() || S.test) return; if (live.nameSeq !== S.herSeq) { live.nameSeq = S.herSeq; live.nameAt = 0; } const from = Math.min(live.nameAt || 0, S.aiTurn.length);
+    if (!nameIn(S.aiTurn.slice(from))) return; live.nameAt = S.aiTurn.length; live.saidMe = Date.now();
+    nasGet("farida/again?say=" + Math.round(Math.min(12000, Math.max(0, live.remainingMs || 0) + 3000)), 4000).catch(() => {});
+  }
   function onWords(role, txt, ask) {
     if (S.test) S.test.words.push([role, txt]);
     if (window.MindCore) {   // build 20: what was said, for her memory (sent when the talk ends, only if she was awake)
@@ -819,7 +825,7 @@
       if (role === "me" && VX() && (ask || S.cur)) FaridaVoices.said(ask || S.cur, S.tr[S.tr.length - 1]);   // build 98
       if (role === "me" && window.Mind) for (const id of Mind.whoIds()) if (!S.trWho.includes(id)) S.trWho.push(id);
     }
-    if (role !== "me") { if (!S.gated) { S.aiTurn += txt; taleMove(S.live); facesSaid(S.live, S.aiTurn); kidShape(S.live); } return; }
+    if (role !== "me") { if (!S.gated) { S.aiTurn += txt; ownName(S.live); taleMove(S.live); facesSaid(S.live, S.aiTurn); kidShape(S.live); } return; }
     S.ownerSaid += txt; if (txt.trim()) S.heard = true;
     const u = ask || S.cur; if (u) { if (!u.words) tl("w"); u.words += txt; if (u.nameOnly && moreThanName(u.words)) u.nameOnly = false; }
     if (S.gated) { S.gateText += " " + txt; if (nameIn(S.gateText)) wake("her name (live)"); return; }
@@ -1506,7 +1512,7 @@
   async function sayKept(kind, still) {
     const live = S.live, K = window.FaridaKept, x = K && live ? K.pick(kind) : null; if (!x) return null; let p = null; try { p = await K.pcm(x); } catch (e) { log("kept: " + e.message); }
     if (!p || S.live !== live || S.state !== "open" || !live.begun || S.gated || S.doubt || S.turn || (still ? !still() : S.waitAt) || live.busy || herVoice()) return null;
-    if (still) heardHer(); K.said(x); tl("kept"); live.ans = Object.assign({}, NOTAIL); live.ansOver = false; live.recs = []; live.outMs = 0; S.aiTurn = x.t; if (window.MindCore) MindCore.addLine(S.tr, "she", x.t, Date.now());
+    if (still) heardHer(); K.said(x); tl("kept"); live.ans = Object.assign({}, NOTAIL); live.ansOver = false; live.recs = []; live.outMs = 0; S.aiTurn = x.t; ownName(live); if (window.MindCore) MindCore.addLine(S.tr, "she", x.t, Date.now());
     for (let i = 0; i < p.length; i += 4800) S.held.push(p.slice(i, i + 4800)); letOut(live); if (kind === "here") hearOn(x.t, live.remainingMs); live.ansOver = true; live.done = { at: Date.now(), tool: false, skip: false, spoke: true };
     setTimeout(() => { if (S.live === live && S.aiTurn === x.t) herTurnDone(live); }, live.remainingMs + 200); return x;
   }
@@ -1535,7 +1541,7 @@
     if (hisWait()) return false;   // (the review of build 100: after the 9 s of sayReady an answer he still waits for was thrown away for the star's sentence; now Google says it after that answer)
     const going = !!(live.busy || live.asked); if (S.paused || going || live.speaking || live.remainingMs > 0) goOn(live, true); live.old = going; live.asked = false; live.skip = false; S.held = []; S.toHear = null; clearTimeout(live.settleT);
     S.cur = ownAsk("hers", { text: x.t }); S.cur.asked = ""; S.cur.kept = S.cur.here = true; S.waitAt = S.waitReal = Date.now(); heardHer(); tl("star"); live.doneSoon = false;
-    live.ans = Object.assign({}, NOTAIL); live.ansOver = false; live.recs = []; live.outMs = 0; S.aiTurn = x.t; if (window.MindCore) MindCore.addLine(S.tr, "she", x.t, Date.now());
+    live.ans = Object.assign({}, NOTAIL); live.ansOver = false; live.recs = []; live.outMs = 0; S.aiTurn = x.t; ownName(live); if (window.MindCore) MindCore.addLine(S.tr, "she", x.t, Date.now());
     for (let i = 0; i < x.pcm.length; i += 4800) S.held.push(x.pcm.slice(i, i + 4800)); letOut(live); live.ansOver = true; live.done = { at: Date.now(), tool: false, skip: false, spoke: true }; S.steady = Date.now() + READY_STEADY; S.lastAct = Date.now(); x.said = true; READY.talk++; readyMs(x);
     const cur = S.cur; if (x.note) know(x.note, "star"); setTimeout(() => { if (S.live === live && S.cur === cur && S.aiTurn === x.t) { live.done = { at: Date.now(), tool: false, skip: false, spoke: true }; herTurnDone(live); } }, live.remainingMs + 200); return true;
   }
@@ -1954,6 +1960,7 @@
     if (wasAwake && !back && why0 !== "shush" && why0 !== "meeting" && why0 !== "sings" && !faceNow() && !seenWithin(120000)) { S.asleep = true; S.sleepWhy = "talk over"; }
     if (why0 === "goodbye" && !S.asleep) { S.asleep = true; S.sleepWhy = "talk over"; S.byeFace = faceNow() ? 3 : 0; }   // agreed: a goodbye closes her eyes; the face that said it doesn't open them again
     try { live.stop(); } catch (e) {}
+    if (Date.now() - (live.saidMe || 0) < 12000) nasGet("farida/again?say=0", 4000).catch(() => {});   // her mouth is shut there: a call is a call again
     if (live.audioIn > 0) S.fails = 0;
     try { NAT && NAT.audioMode && NAT.audioMode(false); } catch (e) {}
     if (window.Ears) Ears.boost = 0;
@@ -2336,6 +2343,8 @@
     w.again = true; w.notBefore = Date.now() + (ms || 0); Q.slot = w;
     return true;
   }
+  /** Dec 31 («فريدة تعرف فريدة»): it was her name, and another of her devices answers it (or said it): nothing to learn from as «not her name» */
+  const elsewhere = (r) => !!r && (r.why === "other" || r.why === "self");
   async function run(w) {
     const c = w.c, t0 = Date.now();
     Q.busy = w; c.sent = true;
@@ -2349,10 +2358,10 @@
     finally { S.checking--; Q.busy = null; Q.lastAnswer = Date.now(); }
     const called = !!r && heard(r, Date.now() - t0, w);
     if (r && !S.test && S.state === "idle" && !window.FaridaAsleep) {   // build 146: «انميوت» / «فريدة اتكلمي» / «فريدة ميوت»: done at once, nobody is asked
-      const sw = voiceSwitch((called && !nameIn(r.text) ? "فريدة " : "") + String(r.text || "")); if (sw === "off" || (sw === "on" && called)) { S.wakeText = ""; if (S.cand === c) S.cand = null; log("by voice: silent " + sw); if (sw === "off") voiceBack(); else { S.hushMute = true; hushFor(); } if (perk) faceCall("perk", false); return kick(); }
+      const sw = elsewhere(r) ? "" : voiceSwitch((called && !nameIn(r.text) ? "فريدة " : "") + String(r.text || "")); if (sw === "off" || (sw === "on" && called)) { S.wakeText = ""; if (S.cand === c) S.cand = null; log("by voice: silent " + sw); if (sw === "off") voiceBack(); else { S.hushMute = true; hushFor(); } if (perk) faceCall("perk", false); return kick(); }
     }
     if (r && !called && newsOn()) { const q = FaridaNews.asked(String(r.text || "")); if (q && (q.stop || q.next || q.more)) FaridaNews.act(q); } else if (r && !called && singing()) { const q = FaridaSongs.asked(String(r.text || "")); if (q && q.stop) FaridaSongs.stop("said"); }   // build 91: «كفاية» over a song needs no name
-    if (r && window.Spot) { try { if (!called && Spot.nearNext) Spot.nearNext(!!w.near); Spot.label(cut.from, w.to, called); } catch (e) {} }   // build 24: her own ears learn from it
+    if (r && window.Spot && !elsewhere(r)) { try { if (!called && Spot.nearNext) Spot.nearNext(!!w.near); Spot.label(cut.from, w.to, called); } catch (e) {} }   // build 24: her own ears learn from it
     if (perk && !called) faceCall("perk", false);
     if (called) wakeByName(c, w);
     else if (goesOn() && S.state === "idle" && !S.hunch && S.lastHeardText && /\p{L}/u.test(S.lastHeardText)) writeTalk(S.lastHeardText, false);   // 22.5: the written talk goes on without her name
@@ -2391,7 +2400,7 @@
         called = false; tl("oncall"); log("her name, while he talks to her on the phone: his phone answers"); } }
     if (called) S.wakeText = text || raw;   // build 22.4: «فريدة الساعة كام» is a real ask from its first words
     if (called && w) { w.doubt = !!(r.local && r.sure === false); w.hit = r.hit || ""; w.clear = w.doubt && !!r.clear; w.maybe = w.doubt && !!r.maybe; }   // Dec 22: heard once, quickly: the second hearing decides before she makes a sound
-    S.lastHeardText = called ? "" : text;   // 22.5: his words in a written talk (the kept words only: never a hum's guess)
+    S.lastHeardText = called || elsewhere(r) ? "" : text;   // 22.5: his words in a written talk (the kept words only: never a hum's guess)
     S.checkErr = ""; G.errRun = 0; G.st = "ok";
     G.ms.push(ms); if (G.ms.length > 21) G.ms.shift();
     if (called) G.ok++; else if (!text.trim() && !raw.trim()) G.nil++; else G.no++;
@@ -2828,6 +2837,8 @@
     const u = useUlaw();
     const body = u ? { ulaw: b64(ulaw(pcm)), fmt: "ulaw" } : { pcm: pcmB64(pcm instanceof Int16Array ? pcm : Int16Array.from(pcm)) };
     Object.assign(body, { v: 2, hot: aiName(), strict: !(faceNow() || seenWithin(STRICT_MS)), keep, who: keep ? M.whoIds() : [], wait: CHECK.hearMs });
+    try { const d = window.Ears && Ears.rawDb ? Ears.rawDb(w.from, w.to) : null; if (d != null && Ears.rawFloor != null) body.near = Math.round(d - Ears.rawFloor); if (window.Ears && w.to > 0) body.ago = Math.max(0, Ears.n - w.to) * 20; } catch (e) {}   // Dec 31: how near he is to THIS device: with two of her in the room the nearest answers (farida_one.py)
+    try { if (NAT && NAT.micNow && EARS.ok % 10 < 2) body.mic = String(NAT.micNow()).slice(0, 120); } catch (e) {}   // and which of the phone's mics Android gives her (his rule: the best mic, on every phone)
     w.ulaw = u;
     const t0 = Date.now();
     const r = await nasPost("farida/hear", body, CHECK.hearMs, { grace: 1500, late: (code) => { if (code > 0) EARS.last = Date.now(); } });

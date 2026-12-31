@@ -201,6 +201,7 @@ function world(o) {
     if (/farida\/conf\.json/.test(u)) return send(N.conf);
     if (/farida\/hear/.test(u)) { const r = N.hear({ at: W.now, n: N.asked.filter((x) => /farida\/hear/.test(x.u)).length }); if (!r) return send({ error: "ears not up" }, 20, 503); return send(Object.assign({ v: 2, raw: r.text || "", why: "ok" }, r, r.sure === false ? { id: "hit" + (++N.hid) } : {}), N.hearMs); }
     if (/farida\/voice/.test(u)) { const b = JSON.parse(q.body); N.voices.push(Object.assign({ at: W.now }, b)); const r = N.voice ? N.voice({ at: W.now, n: N.voices.length, body: b }) : null; return r ? send(r, N.voiceMs) : send({ error: "not now" }, 20, 503); }
+    if (/farida\/again\?say=/.test(u)) { (N.says = N.says || []).push(+/say=(\d+)/.exec(u)[1]); return send({ v: 1 }, 20); }
     if (/farida\/again/.test(u)) { const a = typeof N.again === "function" ? N.again(u) : N.again; if (!a) return send({ error: "no" }, 20, 404); return send({ v: 1, name: a.name }, a.ms); }
     if (/farida\/out/.test(u)) { if (N.outKept) return send(N.outKept.filter((x) => x.t > +(/since=([\d.]+)/.exec(u) || [0, 0])[1])); return send(N.out.splice(0)); }   // (outKept: as the house does it: what is newer than the time she gives, again and again)
     if (/farida\/cmd/.test(u) || /farida\/talk/.test(u) || /farida\/report/.test(u) || /farida\/devices/.test(u)) { N.posts.push({ u, body: q.body ? JSON.parse(q.body) : null }); return send({ ok: /report/.test(u) ? true : 1 }); }
