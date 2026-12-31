@@ -50,6 +50,9 @@
   .ver{color:#5c5d62;font-size:12px;text-align:center;margin-top:24px}
   .in{animation:in .42s cubic-bezier(.22,1,.36,1)}@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   #board.look .edit,#board.look .del{display:none}
+  /* Dec 31 (his rule for every app): a new build coming down, the tablet's own words and look */
+  #upnew{position:fixed;inset:0;z-index:99990;background:#06080c;color:#eef2f6;display:flex;align-items:center;justify-content:center;direction:rtl;font:600 4.4vh/1.4 Manrope,system-ui,sans-serif}
+  #upnew[hidden]{display:none}#upnew .bx{width:84vw;text-align:center}#upnew h1{font-size:6vh;margin:0 0 2vh}#upnew p{margin:0 0 3vh;color:#aeb8c4;font-size:3.6vh}
 </style>
 </head>
 <body>
@@ -110,6 +113,7 @@
       <p class="pp">الموبايل ده هيبعت مكانه للبيت: البيت يعلن لما توصل أو تمشي من أماكن البيت، وطارق يشوف آخر مكان على خريطته في برنامجه. بيتحفظ آخر مكان بس، في البيت، ويومين بالكتير. وطول ما هو شغال فيه إشعار ظاهر، والإذن بيتقفل من إعدادات أندرويد.</p>
       <div class="add"><button class="btn ok" id="onlyyes">موافقة</button><button class="btn ok" id="onlyperm" hidden>اسمح بالإذن</button><button class="chip" id="onlyno">مش دلوقتي</button></div>
   </div></div>
+<div id="upnew" hidden><div class="bx"><h1>فريدة الجديدة بتنزل</h1><p id="uppc" dir="ltr"></p></div></div>
 <div class="toast" id="toast"></div>
 <script src="vendor/qrcode.js"></script>
 <script>
@@ -335,6 +339,15 @@
   };
   if (N && N.paired && N.paired()) { if (isOnly()) onlyShow(); else { boardShow(); run({}); } } else pairShow("");
   setInterval(() => { if (!document.hidden && $("pair").hidden && $("only").hidden && !busy) run({}, true); }, 20000);   // (also while the board is off: his switch turned on comes in)
+  // Dec 31: «فريدة الجديدة بتنزل» with the live percent while a new build comes down, then the install (an app from before it has no upState: nothing shown)
+  const upLook = () => {
+    let s = ""; try { s = N && N.upState ? String(N.upState() || "") : ""; } catch (e) { s = ""; }
+    const box = $("upnew");
+    if (s.charAt(0) === "%") { box.hidden = false; $("uppc").textContent = s.slice(1) + "%"; }
+    else if (s === "in") { box.hidden = false; $("uppc").textContent = "بتتركّب دلوقتي"; }
+    else box.hidden = true;
+  };
+  if (N && N.upState) { setInterval(upLook, 1000); upLook(); }
   try { if (N && N.uiOk) N.uiOk(); } catch (e) { /* fine */ }   // (the page came up whole: a page from the house that never gets here is dropped)
 })();
 </script>

@@ -11,7 +11,7 @@ const path = require('path');
     const out = () => JSON.parse(JSON.stringify(B));
     window.Nas = {
       version: () => 1, paired: () => S.paired, setPaired: (v) => { S.paired = v; },
-      ts: () => JSON.stringify(S.ts === 'NeedsLogin' ? { state: S.ts, url: 'https://login.tailscale.com/a/abc123def' } : { state: S.ts }), tsLogin: () => { S.tsLogins++; }, place: () => S.place, latest: () => { S.lat = (S.lat || 0) + 1; setTimeout(() => onLatest(S.latest || 1), 20); }, uiOk: () => { S.uiok = (S.uiok || 0) + 1; }, upNow: () => { S.ups = (S.ups || 0) + 1; setTimeout(() => onUp(S.upRes || 'same'), 30); }, map: () => (S.map === '' && S.place === 'on') ? 'ask' : S.map, mapSet: (y) => { S.maps.push(y); S.map = y ? 'yes' : 'no'; }, agree: () => { S.agreed++; S.place = 'on'; },
+      ts: () => JSON.stringify(S.ts === 'NeedsLogin' ? { state: S.ts, url: 'https://login.tailscale.com/a/abc123def' } : { state: S.ts }), tsLogin: () => { S.tsLogins++; }, place: () => S.place, latest: () => { S.lat = (S.lat || 0) + 1; setTimeout(() => onLatest(S.latest || 1), 20); }, uiOk: () => { S.uiok = (S.uiok || 0) + 1; }, upState: () => S.up || '', upNow: () => { S.ups = (S.ups || 0) + 1; setTimeout(() => onUp(S.upRes || 'same'), 30); }, map: () => (S.map === '' && S.place === 'on') ? 'ask' : S.map, mapSet: (y) => { S.maps.push(y); S.map = y ? 'yes' : 'no'; }, agree: () => { S.agreed++; S.place = 'on'; },
       req(id, method, path, body) {
         const o = body ? JSON.parse(body) : {}; let code = 200, r;
         if (path === '/board/pair') { if (o.key) code = 400; else if (o.code === '777777' && S.paired) { r = { ok: true, only: 'place' }; S.linkedPairs = (S.linkedPairs || 0) + 1; } else if (o.code === S.code) { S.paired = true; r = { ok: true, farida_board: out() }; } else { code = 403; r = { error: 'الكود غلط' }; } }
@@ -115,6 +115,15 @@ const path = require('path');
   if (await seen('#tot') || await seen('#list')) errs.push('board 0: none of it');
   await p.evaluate(() => { __S.lv = 2; onResume(); }); await p.waitForTimeout(300);
   if (!(await seen('#tot')) || !(await seen('#star')) || !(await seen('#clear'))) errs.push('board 2: all of it again, and a switch turned on comes in while it was off');
+  // Dec 31 (his rule for every app): «فريدة الجديدة بتنزل» with the live percent, then the install, then gone
+  await p.evaluate(() => { __S.up = '%36'; }); await p.waitForTimeout(1200);
+  if (!(await seen('#upnew')) || !/فريدة الجديدة بتنزل/.test(await p.textContent('#upnew')) || (await p.textContent('#uppc')) !== '36%') errs.push('new build: «فريدة الجديدة بتنزل 36%»');
+  await p.evaluate(() => { __S.up = '%37'; }); await p.waitForTimeout(1200);
+  if ((await p.textContent('#uppc')) !== '37%') errs.push('new build: the percent is live');
+  await p.evaluate(() => { __S.up = 'in'; }); await p.waitForTimeout(1200);
+  if (!(await seen('#upnew')) || !/بتتركّب/.test(await p.textContent('#uppc'))) errs.push('new build: then the install');
+  await p.evaluate(() => { __S.up = ''; }); await p.waitForTimeout(1200);
+  if (await seen('#upnew')) errs.push('new build: gone when nothing comes down');
   await p.evaluate(() => { __S.deny = true; onResume(); }); await p.waitForTimeout(400);
   if (!(await vis('#pair')) || !/اتفصل/.test(await p.textContent('#pairst'))) errs.push('unlinked on the NAS: back to pairing, in words');
   if (await p.evaluate(() => __S.paired)) errs.push('unlinked: paired forgotten');

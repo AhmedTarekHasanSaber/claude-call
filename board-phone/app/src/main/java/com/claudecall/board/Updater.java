@@ -22,11 +22,19 @@ import java.security.MessageDigest;
  *  then it waits for her to leave. Android's own screen only where the phone still asks for it. */
 final class Updater {
     static final String RAW = "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/";
-    private static volatile boolean busy;
+    private static volatile boolean busy, installing;
 
     static volatile boolean shown;   // the board is on her screen (MainActivity onStart / onStop)
     /** the last look's answer, for a tap on the build number (Dec 29): "same" | "new <v>" | "fail" | "busy" */
     static volatile String res = "";
+    /** Dec 31 (his rule for every app): while a new build comes down her screen says «فريدة الجديدة بتنزل» with the percent, then the install:
+     *  "dl" while it downloads, "in" from the file's check to Android's answer, "" otherwise */
+    static volatile String phase = "";
+    static String state() {
+        String ph = phase;
+        if ("dl".equals(ph)) { long t = Nas.dlTotal, g = Nas.dlGot; return "%" + (t > 0 ? Math.min(100, g * 100 / t) : 0); }
+        return ph;
+    }
 
     static void check(final Context c) { check(c, null, false, false); }
 
@@ -65,11 +73,13 @@ final class Updater {
                 if (!Nas.onWifi(c)) return;   // (Dec 30: the big file on Wi-Fi only, never on her mobile data; asked again on the Wi-Fi)
                 String sha = j.optString("sha256", "").toLowerCase();
                 java.io.File apk = part(c, v, sha);
+                Nas.dlGot = apk.length(); Nas.dlTotal = 0; phase = "dl";
                 if (fromHouse) {
                     Nas.Res a = Nas.call(c, "GET", "/dist/board.apk", null, true, apk);
                     if (a.code != 200) return;   // (cut: what came is kept, the rest at the next look)
                 }
                 else if (getTo(RAW + "board.apk?v=" + v, apk) != 200) return;
+                phase = "in";
                 if (!sha256(apk).equals(sha)) { apk.delete(); return; }   // (a wrong file is never resumed)
                 PackageInstaller pi = c.getPackageManager().getPackageInstaller();
                 for (PackageInstaller.SessionInfo old : pi.getMySessions()) { try { pi.abandonSession(old.getSessionId()); } catch (Throwable ignored) { } }
@@ -86,10 +96,10 @@ final class Updater {
                     Intent i = new Intent(c, Installed.class).putExtra("v", v);
                     int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                     ss.commit(PendingIntent.getBroadcast(c, id, i, fl).getIntentSender());
-                    res = "new " + v;   // (the file stays till that build is on: a tap Android asks for later needs no new download)
+                    res = "new " + v; installing = true;   // (the file stays till that build is on: a tap Android asks for later needs no new download)
                 }
             } catch (Throwable ignored) {
-            } finally { busy = false; if (done != null) done.run(); }
+            } finally { busy = false; if (!installing) phase = ""; installing = false; if (done != null) done.run(); }
         }).start();
     }
 

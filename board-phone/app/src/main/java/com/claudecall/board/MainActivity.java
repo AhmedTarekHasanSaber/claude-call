@@ -94,6 +94,8 @@ public class MainActivity extends Activity {
         /** the page came up whole (Ui: a page from the house that never says it twice is dropped) */
         @JavascriptInterface public void uiOk() { Ui.ok(MainActivity.this); }
         /** a tap on the build number (he asked Dec 29): look now, and the newer build is installed at once (her own tap) */
+        /** Dec 31: "%N" while a new build comes down, "in" while it installs, "" otherwise (her page shows «فريدة الجديدة بتنزل») */
+        @JavascriptInterface public String upState() { return Updater.state(); }
         @JavascriptInterface public void upNow() {
             final Context c = MainActivity.this;
             Updater.check(c, () -> ui.post(() -> { if (web != null) web.evaluateJavascript("window.onUp&&onUp(" + org.json.JSONObject.quote(Updater.res) + ")", null); }), true, true);

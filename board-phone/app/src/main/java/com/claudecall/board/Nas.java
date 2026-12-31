@@ -25,6 +25,7 @@ final class Nas {
 
     static final long MAX_APK = 150L * 1024 * 1024;   // (Dec 30: the one-for-all build is ~80 MB; was 40 MB in memory)
     static final long SPARE = 50L * 1024 * 1024;      // left free on the phone after the file
+    static volatile long dlGot, dlTotal;               // (Dec 31: the new build coming down, for «فريدة الجديدة بتنزل» and its percent)
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("board", Context.MODE_PRIVATE); }
 
@@ -148,11 +149,12 @@ final class Nas {
         java.io.File dir = to.getAbsoluteFile().getParentFile();
         if (len > 0 && dir != null && dir.getUsableSpace() < len + total + SPARE) throw new Exception("no room");   // (the installer makes its own copy too)
         if (!append) have = 0;
+        dlGot = have; dlTotal = Math.max(0, total);
         try (InputStream in = h.getInputStream(); java.io.FileOutputStream o = new java.io.FileOutputStream(to, append)) {
             byte[] b = new byte[65536]; int n; long got = have;
             while ((n = in.read(b)) > 0) {
                 got += n; if (got > MAX_APK) throw new Exception("too big");
-                o.write(b, 0, n);
+                o.write(b, 0, n); dlGot = got;
             }
             o.getFD().sync();
             if (total > 0 && got < total) return 0;   // (cut short: the rest next time)
