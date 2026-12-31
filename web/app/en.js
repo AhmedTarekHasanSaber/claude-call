@@ -928,6 +928,7 @@ I18N.add({
 "الكاميرا محتاجة نسخة التطبيق الجديدة (#)": "Camera needs the new app version (#)",
 "الكاميرا مقفولة (دوس تشغّلها)": "Camera is off (tap to turn it on)",
 "الكاميرات": "Cameras",
+"الكاميرات (العرض والأحداث)": "Cameras (view and events)",
 "الكاميرات بتتعلم الناس من صورك": "The cameras learn people from your photos",
 "الكاميرات شافته ومعرفتهوش": "The cameras saw him and didn't know him",
 "الكاميرات على التلفزيون": "Cameras on the TV",
