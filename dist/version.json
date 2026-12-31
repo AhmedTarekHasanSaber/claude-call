@@ -1,7 +1,7 @@
 {
- "versionCode": 170,
+ "versionCode": 171,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
  "notes": "مكالمة ما بعد الاجتماع بترن على طول، والموبايل بيعرف بالاجتماع وانت بره البيت",
- "sha256": "fb62504e2e2c7f6e6170dd4cb35b55a2a2c5e9ac2b08fdb8d2d9ea9ef3bd998b",
- "versionName": "170"
+ "sha256": "40b018308ddeca5b2aab03eaa7424e65f123cb21d509de5ef5275c6df594df6d",
+ "versionName": "171"
 }
