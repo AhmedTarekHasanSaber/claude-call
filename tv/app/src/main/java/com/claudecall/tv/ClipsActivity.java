@@ -85,6 +85,8 @@ public class ClipsActivity extends Activity {
     String newsKey, mainUrl, mainName;
     long mainPos = -1;   // >= 0: a «more» film is on, the line waits at this ms
     long startAt;        // where the next play starts (ms)
+    boolean waiting, reseek;   // waiting: the house is still making «more» (the line paused at mainPos); reseek: the line was just played again
+    final Runnable askOn = () -> { if (mainPos >= 0 && waiting) ask("on", mainPos); };
     TextView note;
     long playStartT;  // the playing clip's start (epoch s), for the clock
     int tries;
@@ -392,7 +394,7 @@ public class ClipsActivity extends Activity {
 
     void ended(String name) {
         if (!name.equals(playing)) return;
-        if (mainPos >= 0) { backToLine(); return; }
+        if (mainPos >= 0) { if (!waiting) ask("on", mainPos); return; }   // (a «more» chapter's end: the next one, or the line again)
         if (viewMode) { stopPlayer(); playing = null; state(); finish(); return; }
         line.remove(name); next();
     }
@@ -400,7 +402,7 @@ public class ClipsActivity extends Activity {
     void failed(String name, String url, long t0) {
         if (!name.equals(playing)) return;
         if (++tries <= 1) { final int k = tries; h.postDelayed(() -> { if (name.equals(playing)) { tries = k; play(name, url, t0); } }, 1500); return; }
-        if (mainPos >= 0) { backToLine(); return; }
+        if (mainPos >= 0) { long at = mainPos; backToLine(); ask("back", at); return; }
         if (viewMode) { stopPlayer(); playing = null; state(); finish(); return; }
         line.remove(name); next();
     }
@@ -514,7 +516,8 @@ public class ClipsActivity extends Activity {
     }
 
     void newsKey(String a) {
-        if (a.equals("ok") && mainPos >= 0) { say("نكمّل النشرة"); backToLine(); ask("back", 0); return; }
+        if (a.equals("ok") && mainPos >= 0) { long at = mainPos; say("نكمّل النشرة"); backToLine(); ask("back", at); return; }
+        if (mainPos >= 0 && (a.equals("prev") || a.equals("next"))) { long at = mainPos; backToLine(); ask(a, at); return; }   // (out of «more», then the story before / after)
         if (a.equals("ok")) say("ثواني، بجيبلك تفاصيل أكتر");
         long pos = p == null ? 0 : Math.max(0, p.getTime());
         ask(a, mainPos >= 0 ? mainPos : pos);
@@ -527,7 +530,7 @@ public class ClipsActivity extends Activity {
             JSONObject r = null;
             try {
                 HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
-                c.setConnectTimeout(4000); c.setReadTimeout(a.equals("ok") ? 60000 : 8000);
+                c.setConnectTimeout(4000); c.setReadTimeout(a.equals("ok") || a.equals("on") ? 60000 : 8000);
                 int code = c.getResponseCode();
                 if (code == 404) r = new JSONObject();   // (a house that doesn't know the key yet: quiet)
                 if (code == 200) {
@@ -544,25 +547,45 @@ public class ClipsActivity extends Activity {
 
     void answered(String key, String a, JSONObject j) {
         if (!key.equals(newsKey) || isFinishing()) return;
-        if (j == null) { if (!a.equals("back")) say("البيت مردّش، جرّب تاني"); return; }
+        boolean more = a.equals("ok") || a.equals("on");
+        if (a.equals("on") && mainPos < 0) return;   // (he went back to the line meanwhile)
+        if (a.equals("ok") && mainPos >= 0 && !waiting) return;
+        if (j == null) {
+            if (a.equals("on")) { long at = mainPos; backToLine(); ask("back", at); }
+            else if (!a.equals("back")) say("البيت مردّش، جرّب تاني");
+            return;
+        }
         String t = j.optString("say", "");
+        int again = j.optInt("again", 0);
+        if (more && again > 0) {   // not ready yet: the line stays paused where it was, her words stay up, ask again
+            if (mainPos < 0) { mainPos = p == null ? 0 : Math.max(0, p.getTime()); if (p != null) p.pause(); }
+            waiting = true; if (!t.isEmpty()) say(t, again * 1000L + 4000);
+            h.removeCallbacks(askOn); h.postDelayed(askOn, again * 1000L);
+            return;
+        }
         if (!t.isEmpty()) say(t);
-        if (j.has("play") && a.equals("ok") && mainPos < 0) {   // more about this story: the line waits where it was
-            mainPos = p == null ? 0 : Math.max(0, p.getTime());
+        if (more && j.has("play")) {   // a chapter of «more»: the line waits where it was
+            if (mainPos < 0) mainPos = p == null ? 0 : Math.max(0, p.getTime());
+            waiting = false; h.removeCallbacks(askOn);
             tries = 0; play("more", j.optString("play"), 0);
+        } else if (a.equals("on")) {   // nothing more: the line again
+            long at = mainPos; backToLine(); ask("back", at);
         } else if (j.has("seek") && mainPos < 0 && p != null) {
-            p.setTime(Math.max(0, j.optLong("seek")));
+            long to = Math.max(0, j.optLong("seek"));
+            if (reseek) { reseek = false; startAt = to; play(mainName, mainUrl, 0); } else p.setTime(to);
         }
     }
 
     void backToLine() {
-        long at = mainPos; mainPos = -1;
+        long at = mainPos; mainPos = -1; waiting = false; h.removeCallbacks(askOn);
         if (mainUrl == null) { finish(); return; }
-        tries = 0; startAt = at; play(mainName, mainUrl, 0);
+        tries = 0; startAt = at; reseek = true; play(mainName, mainUrl, 0);
+        h.postDelayed(() -> reseek = false, 3000);
     }
 
     final Runnable noteOff = () -> { if (note != null) note.setVisibility(View.GONE); };
-    void say(String t) {
+    void say(String t) { say(t, 3500); }
+    void say(String t, long ms) {
         if (note == null) {
             note = text("", 26, true);
             note.setBackground(round(0xB3000000, 0, 14));
@@ -571,7 +594,7 @@ public class ClipsActivity extends Activity {
             l.topMargin = 48; root.addView(note, l);
         }
         note.setText(t); note.setVisibility(View.VISIBLE);
-        h.removeCallbacks(noteOff); h.postDelayed(noteOff, 3500);
+        h.removeCallbacks(noteOff); h.postDelayed(noteOff, ms);
     }
 
     @Override public void onBackPressed() {

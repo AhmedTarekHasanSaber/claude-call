@@ -150,6 +150,8 @@ class BulletinRemote(unittest.TestCase):
     def test_more_comes_back_to_the_line(self):
         s = self.src
         self.assertIn('if (a.equals("ok") && mainPos >= 0)', s)
-        self.assertIn("if (mainPos >= 0) { backToLine(); return; }", s)   # a «more» film's end = the line again, not the end
+        self.assertIn('if (mainPos >= 0) { if (!waiting) ask("on", mainPos); return; }', s)   # a «more» chapter's end = the next chapter or the line, never the end
+        self.assertIn('if (more && again > 0)', s)   # not ready: the line waits paused and asks again
+        self.assertIn('if (mainPos >= 0 && (a.equals("prev") || a.equals("next")))', s)
         self.assertIn(':start-time=', s)
         self.assertIn('"/newstv/" + key + "/" + a + "?pos="', s)
