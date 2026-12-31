@@ -406,7 +406,10 @@
     try { var T = W.Talk; if (T && typeof T.state === "string" && T.state !== "idle") return true; } catch (e) { /* below */ }
     try { return !!(P && typeof P.open === "function" && P.open()); } catch (e2) { return false; }
   }
-  function ownerHere() { try { return !!(P && P.lastSeen && now().getTime() - P.lastSeen("owner") < HERE_MS); } catch (e) { return false; } }
+  // Dec 31: on a person's own phone the card is that person's (kid.js), whoever of the house holds it; never his name there
+  function person() { return !!(W.FaridaKid && W.FaridaKid.on); }
+  function callName() { return person() ? str(W.FaridaKid.call && W.FaridaKid.call()) : name; }
+  function ownerHere() { try { return !!(P && P.lastSeen && now().getTime() - Math.max(P.lastSeen("owner") || 0, person() ? P.lastSeen("known") || 0 : 0) < HERE_MS); } catch (e) { return false; } }
   function dark() {   // build 8's lamp: the room is dark (the pull cord, or the room's light went off)
     var d = doc();
     try { if (W.Lamp && W.Lamp.dark) return true; } catch (e) { /* below */ }
@@ -613,7 +616,7 @@
     return r;
   }
   function fill() {
-    var d = doc(), t = now(), f = facts(t, name), box = rowsEl, rows = [];
+    var d = doc(), t = now(), f = facts(t, callName()), box = rowsEl, rows = [];
     titleEl.textContent = f.title;
     el.classList.toggle("eve", f.variant === "evening");
     while (box.firstChild) box.removeChild(box.firstChild);
@@ -759,8 +762,9 @@
 
   try {
     if (!P) throw new Error("no FaridaPlug");
+    if (person()) { var s0 = load(); if (!s0.hers) { s0.hers = 1; s0.card = s0.said = ""; save(s0); } }   // (the first start that knows whose it is: today's hello is hers too)
     P.on("seen", function (d) {
-      if (!d || d.who !== "owner") return;   // known guests and strangers never start it
+      if (!d || (d.who !== "owner" && !(person() && d.who === "known"))) return;   // known guests and strangers never start it
       if (typeof d.name === "string" && d.name) name = d.name;
       consider("seen");
     });

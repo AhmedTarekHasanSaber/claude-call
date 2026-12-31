@@ -3811,6 +3811,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     house, the night's prints too; page 42, `home-agent/farida_news_tv.py`)**: the house draws every story as a short film ahead (her recorded voice, the picture, the words, her eyes), in RAM only, and plays them as one in
     the clips' player from the story she was at; the tablet goes quiet. A TV that is off is woken and put back, what was on it goes on after; the volume is 20 and his own comes back; the cameras come first. «كفاية» ends
     it, «رجّعيها على التابلت» brings it back at the same story. Never by itself, never from a person's phone or the car, never as a test. Tests: `test_farida_news_tv.py`, `news_ui.js` (T).
+  - **A person's phone is that person's copy (Dec 31, he held a girl's linked phone and its card greeted him; page 43, `kid.js` `me()` / `call()`, `morning.js`, the house's `me` in her settings)**: the day's card, her prompt and her
+    thinking use the name / pet name of the one the phone is linked to, whoever holds it, never his; until she is known: no name at all. Test: `kid_ui.js` (`ONLY=hers`), `test_farida_kid.py`.
+  - **A new build on its way is on her screen, the same in every app (Dec 31, he said: «تحفة … طبّقها على كل الـ apps»; 172, `upd.js`, `Updater.far`)**: «فريدة الجديدة بتنزل», the percent, a bar, the megabytes («12 من 75 ميجا»)
+    and what is left at the real speed, then «بتتركّب». Only over her idle face (never a talk, a page, a game, a meeting, her sleep), and a finger puts it away for that build. Test: `upd_ui.js`.
   - **Every option of a person's Farida is a switch of his (Dec 31, his goal, CLAUDE.md rule 5; page 41)**: what ran on a person's phone with no switch has one now: `song` songs, `photo` photos, `apps` the apps (Plex …),
     `pray` prayer times, `sfx` sound effects, `dress` what she wears. Open by default (what the phones had); shut = her tools, her own doors and her chips for it. A new option ships with its key in `farida_places.SW`,
     its name in kid.js `MORE` and its row in his app («أماكني», the mobile thread). Tests: `kid_ui.js` («six …»), `test_farida_kid.py`.

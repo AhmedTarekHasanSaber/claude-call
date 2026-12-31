@@ -18,7 +18,7 @@ async function open(b, car, role, hour, who) {
     if (f.startsWith('nas/')) {
       asked.add(f.slice(3)); if (f === 'nas/farida/home.json') return js(HOME(role));
       if (!OPEN.has(f.slice(3))) { asked.add('!' + f.slice(3)); return js({ error: 'not for her', role: 'kid' }, 403); }
-      if (f === 'nas/farida/conf.json') return js({ key: 'AIzaTESTKEY0123456789abcdefghijkl', voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 1, role: car ? 'car' : undefined, talk: { min: 60 }, ...(p.f ? { f: p.f } : {}) });
+      if (f === 'nas/farida/conf.json') return js({ key: 'AIzaTESTKEY0123456789abcdefghijkl', voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 1, role: car ? 'car' : undefined, talk: { min: 60 }, ...(p.me ? { me: p.me } : {}), ...(p.f ? { f: p.f } : {}) });
       if (f === 'nas/farida/board.json' && p.board) return p.f && p.f.board ? js(p.board) : js({ error: 'not for her', role: 'kid' }, 403);
       if (f === 'nas/farida/out') return js([]); if (f === 'nas/farida/hb') return js({ t: Date.now() / 1000, u: {} });
       if (f === 'nas/farida/mind.json') return js({ people: { p1: { facts: ['بتحب الرسم'] } }, names: { p1: ['سلمى', 'family'] }, kids: {}, bd: {}, house: [], self: [], lessons: [], gone: [], at: 1 }); return js({}, 404);
@@ -89,6 +89,16 @@ async function open(b, car, role, hour, who) {
     await P.evaluate(() => { window.__one = 'in'; }); await P.waitForSelector('#oneBye'); if (OUT) await P.screenshot({ path: path.join(OUT, 'kid-move.png') });
     ok(await P.evaluate(() => navigator.mediaDevices.getUserMedia({ audio: true }).then(() => false, () => true)), 'move: her mic is closed in the old one'); await P.click('#oneBye'); ok((await P.evaluate(() => window.__mv.join())) === 'go,bye', 'move: her tap asks Android to take it off');
     ok(!errs.length && !q.errs.length, 'move: no errors: ' + q.errs.slice(0, 3)); await P.close();
+  }
+  if (!process.env.ONLY || /hers/.test(process.env.ONLY)) { // Dec 31, he held a girl's linked phone and the card said good evening to him: the copy is hers, whoever holds it
+    for (const m of [{ n: 'سلمى', nick: 'سوسو', g: 1 }, null]) {
+      const { p, errs } = await open(b, false, 'paired', 14, 'phone'); p.me = m; await p.reload(); await p.waitForFunction((n) => window.FaridaKid && FaridaKid.call() === n, m ? 'سوسو' : 'سلمى', { timeout: 45000 }).catch(() => ok(false, 'hers: her name comes (' + !!m + ')'));
+      ok(/على موبايل سلمى/.test(await p.evaluate(() => String(FaridaPlug.contextLine()))), 'hers: she knows whose copy she is');
+      await p.evaluate(() => { FaridaMorning.pace = .2; window.__s = setInterval(() => FaridaPlug.emit('seen', { who: 'owner', name: 'طارق', pid: 'p0' }), 400); });
+      await p.waitForFunction(() => FaridaPlug.shown() === 'morning', null, { timeout: 25000 }).catch(() => ok(false, 'hers: the card came'));
+      const t = await p.evaluate(() => { clearInterval(window.__s); const e = document.getElementById('screen-morning'); return e ? e.textContent : ''; }); ok(t.includes(m ? 'يا سوسو' : 'يا سلمى') && !t.includes('طارق'), 'hers: the card says her name, never his: ' + t.slice(0, 60));
+      if (OUT && m) await p.screenshot({ path: path.join(OUT, 'kid-hers.png') }); ok(!errs.length, 'hers: no errors: ' + errs.slice(0, 3)); await p.close();
+    }
   }
   if (!process.env.ONLY || /board/.test(process.env.ONLY)) { // Dec 31, his complaint: the stars board's switch in «أماكني»: 0 = no board at all, 1 = the tablet's board to look at, 2 = the same and the control Heba's app had
     const { p, errs } = await open(b, false, 'paired', 14, 'koky'); const F = { board: 0, clock: 0, mic: 1, spk: 1, face: 1, loc: 1 }; p.f = F; let n = 3;

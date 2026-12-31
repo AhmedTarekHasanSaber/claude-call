@@ -844,6 +844,7 @@ public class MainActivity extends Activity {
          *  she resumes and shows the still instead when ok is false */
         @JavascriptInterface public String clipResult() { return ClipActivity.lastResult; }
         @JavascriptInterface public void update(int v) { Updater.offer(MainActivity.this, v); }
+        @JavascriptInterface public String upd() { return Updater.far(); }   // Dec 31: upd.js
         @JavascriptInterface public String updateNow(int v) { return Updater.now(MainActivity.this, v); }   // Dec 22: his tap on her build number
         /** 22.5: the screen is on (his power press turned it off = she sleeps) */
         /** build 133, his car only: Android silences her microphone behind the map: in front for a moment (onResume asks for the service again and she goes behind). Once in 10 minutes at most */

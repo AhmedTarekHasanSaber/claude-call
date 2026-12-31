@@ -30,6 +30,12 @@
   hold("mic", ["faridaMicOff", "faridaMicAt"]); hold("spk", ["shushSince"]);
   var again = 0, gone = false;
   /** talk.js: each settings of hers from the house */
+  // Dec 31 (he linked a girl's phone with her code, held it, and the card said good evening to HIM: «المفروض … تكلمها هيا … و النسخه تفهم انها نسختها»): whose copy this is. The
+  // house says it in her settings (`me` {n, nick, g}), an older house's memory names her alone. In memory only, never kept here
+  var me = null;
+  X.hers = function (o) { me = o && typeof o === "object" && typeof o.n === "string" && o.n.trim() ? { n: o.n.trim().slice(0, 40), nick: String(o.nick || "").trim().slice(0, 24), g: o.g === 1 || o.g === 0 ? o.g : null } : null; };
+  X.me = function () { if (me) return me; try { return W.Mind && W.Mind.mine ? W.Mind.mine() : null; } catch (e) { return null; } };
+  X.call = function () { var m = X.me(); return m ? m.nick || m.n : ""; };
   X.follow = function (n) {
     if (!n || typeof n !== "object") return false; var s = JSON.stringify(n); if (f && s === JSON.stringify(f)) return false;
     try { localStorage.setItem(FK, s); } catch (e) { /* asked again at the next start */ }
@@ -63,6 +69,10 @@
       if (i.name === "draw" && a.clear || i.name === "draw_with_me" && a.on === false) return null;   // (taking one away is always allowed)
       return k && X.shut(k) ? { result: X.closed(k) } : null;
     });
+    if (P.context) P.context("mine", function () {
+      var m = X.me(); if (!m) return "الموبايل ده بتاع حد من أهل البيت، مش بتاع طارق: ماتناديش اللي بيكلمك «طارق» إلا لو شايفة وشه هو"; var g = m.g === 1 ? 1 : 0, y = function (a, b) { return g ? a : b; };
+      return "إنتي هنا على موبايل " + m.n + (m.nick && m.nick !== m.n ? " (دلع" + y("ها", "ه") + " «" + m.nick + "»)" : "") + ": النسخة دي من فريدة بتاع" + y("تها هي", "ته هو") + "، واللي بيكلمك هو " + m.n + " إلا لو شايفة وش حد تاني أو قالك إنه حد تاني. نادي" + y("ها", "ه") + " باسم" + y("ها أو دلعها، وكلميها", "ه أو دلعه، وكلميه") + " على قد سن" + y("ها", "ه") + "، ومش طارق اللي بيكلمك هنا";
+    }, 0);
     if (P.context) P.context("closed", function () { var l = Object.keys(MORE).filter(function (k) { return !NEW[k] && X.shut(k); }).map(function (k) { return MORE[k]; }); return l.length ? "مقفول على الموبايل ده، ماتعمليهوش ولا تعرضيه ولو طلبوه قولي بلطف إنه مقفول: " + l.join("، ") : ""; }, 1);
   });
   tell();

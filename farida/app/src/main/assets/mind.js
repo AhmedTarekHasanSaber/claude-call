@@ -229,6 +229,8 @@
     soon: function () { return this.days().filter(function (x) { return [0, 1, 3, 7].indexOf(x.b.days) >= 0; }); },
     /** what he calls them for love (mind.json `nicks`, build 82), "" = nobody said */
     nick: function (pid) { var n = S.mind && S.mind.nicks && S.mind.nicks[pid]; return n ? str(n).slice(0, 24) : ""; },
+    /** kid.js: on a person's own phone the house's memory is hers alone: who she is (asked by kid.js alone; null while nobody said) */
+    mine: function () { var N = S.mind && S.mind.names, k = N ? Object.keys(N) : []; return k.length === 1 && str(N[k[0]] && N[k[0]][0]) ? { n: str(N[k[0]][0]), nick: this.nick(k[0]), g: this.girl(k[0]) } : null; },
     /** faces.js: a girl / a woman? 1 | 0 | null: nobody said */
     girl: function (pid) { var k = S.mind && S.mind.kids && S.mind.kids[pid]; return k && (k[1] === 1 || k[1] === 0) ? k[1] : null; },
     /** what the last talks left her to ask this one («عملت إيه في التمرين؟») */

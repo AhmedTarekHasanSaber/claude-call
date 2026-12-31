@@ -191,6 +191,10 @@ final class Updater {
     /** how long between two looks: a girl's phone is on for a few minutes at a time, and asks only the house on her own Wi-Fi */
     static long every(Context c) { return (Kid.build(c) ? 10 : 60) * 60_000L; }
 
+    /** Dec 31 (upd.js: «فريدة الجديدة بتنزل 36%»): how far her new build is: bytes here / of all; total -1 = none on its way */
+    static volatile long dlGot, dlAll = -1; static volatile boolean putting;
+    static String far() { long a = dlAll; return putting ? "in" : a <= 0 ? "" : Math.min(dlGot, a) + "/" + a; }
+
     static File file(Context c, int v) { return new File(c.getFilesDir(), "update-" + v + ".apk"); }
 
     /** older downloads (her own build or older) go: 65 MB each */
@@ -207,8 +211,11 @@ final class Updater {
 
     /** url → a file of hers (resumed where it stopped), its sha256 checked, then the installer. */
     static void fetchAndInstall(Context c, int v, String url, String sha, boolean dark) throws Exception {
+        try { fetchThen(c, v, url, sha, dark); } finally { putting = false; }
+    }
+    private static void fetchThen(Context c, int v, String url, String sha, boolean dark) throws Exception {
         File f = file(c, v);
-        String headerSha = download(url, f);
+        String headerSha = download(url, f);   // (it may wait for a talk or a film to end: nothing on the screen then)
         if (sha.isEmpty()) sha = headerSha;
         String got = sha256(f);
         if (!sha.isEmpty() && !got.equals(sha)) { f.delete(); throw new Exception("sha256 mismatch for " + v); }
@@ -220,7 +227,7 @@ final class Updater {
         while (!hisTap && !unseen(c) && (Kid.build(c) || MainActivity.talkedWithin(90 * 1000)) && System.currentTimeMillis() - t0 < 20 * 60 * 1000) { state = MainActivity.talkedWithin(90 * 1000) ? "waits: she is talking" : "waits: she is in front"; Thread.sleep(3000); }   // (a girl may be in a game: until she leaves, 20 min at most)
         meeting();   // (one that began while it waited for the film or the talk)
         if (!dark && !Kid.build(c) && (MainActivity.screenOff || !MainActivity.interactive(c))) { state = "waits: the screen is off"; lastTry = 0; return; }   // the file stays: at the next look it only has to be installed
-        state = "install " + v;
+        state = "install " + v; putting = true;
         installFile(c, v, f);
         prefs(c).edit().putInt("upd_v", v).putLong("upd_t", System.currentTimeMillis()).apply();
     }
@@ -240,17 +247,17 @@ final class Updater {
                 if (code != 200 && code != 206) throw new Exception("answered " + code);
                 long total = append ? have + h.getContentLengthLong() : h.getContentLengthLong();
                 state = "download " + (have > 0 && append ? "resumed at " + (have >> 20) + " MB" : "from 0");
-                long got = append ? have : 0;
+                long got = append ? have : 0; dlGot = got; dlAll = total;
                 try (InputStream in = h.getInputStream(); OutputStream out = new FileOutputStream(f, append)) {
                     byte[] buf = new byte[1 << 16]; int n;
-                    while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); got += n; }
+                    while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); got += n; dlGot = got; }
                 } catch (java.io.IOException e) {
                     if (round == 2) throw e;
                     state = "download cut at " + (got >> 20) + " MB"; Thread.sleep(5000); continue;   // the next round resumes
                 }
                 if (total > 0 && got != total) { if (round == 2) throw new Exception("short download " + got + "/" + total); continue; }
                 return sha;
-            } finally { h.disconnect(); }
+            } finally { dlAll = -1; h.disconnect(); }
         }
         throw new Exception("download failed");
     }
