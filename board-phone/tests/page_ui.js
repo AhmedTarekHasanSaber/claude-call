@@ -24,6 +24,7 @@ const path = require('path');
             if (o.op === 'farida_board_name') B.name = o.name;
             B.star = B.items.filter((x) => x.k === 'star').length; B.x = B.items.filter((x) => x.k === 'x').length; B.ver++;
             r = { farida_board: out(), result: o.op === 'farida_board' ? '' : '✓ تمام' };
+            if ('lv' in S) { if (S.lv === 0) r = { f_board: 0 }; else r.f_board = S.lv; }
           }
         }
         setTimeout(() => window.__nas(id, code, JSON.stringify(r || {}), 'lan'), 60);
@@ -106,6 +107,14 @@ const path = require('path');
   if (await p.$('#tsgo')) errs.push('ts: no sign-in button on her phone');
   await p.evaluate(() => { __S.ts = 'Running'; }); await p.waitForTimeout(5400);
   if (await vis('#tsqr') || !/شغال/.test(await p.textContent('#tsst'))) errs.push('ts: running, said, no QR');
+  // Dec 31 (he asked): her row's stars-board switch in «أماكني»: 0 = none of it, 1 = to look at only, 2 = all of it
+  const seen = (q) => p.$$eval(q, (es) => es.some((e) => e.getClientRects().length > 0));   // (drawn on the screen, CSS included)
+  await p.evaluate(() => { __S.lv = 1; onResume(); }); await p.waitForTimeout(300);
+  if (!(await seen('#tot')) || !(await seen('#list .row')) || await seen('#star') || await seen('#name') || await seen('#clear') || await seen('.del')) errs.push('board 1: to look at, nothing to change');
+  await p.evaluate(() => { __S.lv = 0; onResume(); }); await p.waitForTimeout(300);
+  if (await seen('#tot') || await seen('#list')) errs.push('board 0: none of it');
+  await p.evaluate(() => { __S.lv = 2; onResume(); }); await p.waitForTimeout(300);
+  if (!(await seen('#tot')) || !(await seen('#star')) || !(await seen('#clear'))) errs.push('board 2: all of it again, and a switch turned on comes in while it was off');
   await p.evaluate(() => { __S.deny = true; onResume(); }); await p.waitForTimeout(400);
   if (!(await vis('#pair')) || !/اتفصل/.test(await p.textContent('#pairst'))) errs.push('unlinked on the NAS: back to pairing, in words');
   if (await p.evaluate(() => __S.paired)) errs.push('unlinked: paired forgotten');

@@ -141,6 +141,27 @@ class OtherPhone(unittest.TestCase):
         src = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
         self.assertIn('if self.headers.get("X-Board-App", "") in ("layan", "koky", "phone"): obj["kid"] = 1', src)
 
+    def test_her_row_switch_decides_the_board(self):
+        # Dec 31 (he asked): Heba's row in «أماكني» → the stars board 0 = none of it, 1 = to look at, 2 = hers to change
+        import agent as A
+        from unittest import mock
+        def go(lv, op):
+            with mock.patch.object(A.farida_board, "key_ok", return_value=True), mock.patch.object(A.farida_places, "more_who", return_value="k3"), \
+                 mock.patch.object(A.farida_places, "switches", return_value={"board": lv}), mock.patch.object(A.farida_board, "phone_seen"), \
+                 mock.patch.object(A.farida_board, "other", return_value={"farida_board": {"star": 1}}) as other, mock.patch.object(A.farida_say, "kick"):
+                return A._board_post("/board/op", "10.0.0.9", "ab" * 20, {"op": op}), other.called
+        (c, j), called = go(2, "farida_board_add"); self.assertEqual((c, j["f_board"]), (200, 2)); self.assertTrue(called)
+        (c, j), called = go(1, "farida_board"); self.assertEqual((c, j["f_board"]), (200, 1)); self.assertIn("farida_board", j)
+        (c, j), called = go(1, "farida_board_add"); self.assertEqual(c, 403); self.assertFalse(called)   # (looking only: nothing changes)
+        (c, j), called = go(0, "farida_board"); self.assertEqual((c, j), (200, {"f_board": 0})); self.assertFalse(called)   # (none of it: not even the board's words)
+        (c, j), called = go(0, "farida_board_clear"); self.assertEqual(c, 403); self.assertFalse(called)
+        with mock.patch.object(A.farida_board, "key_ok", return_value=True), mock.patch.object(A.farida_places, "more_who", return_value=""), mock.patch.object(A.farida_board, "phone_seen"):
+            self.assertEqual(A._board_level("ab" * 20), 2)   # (a board phone tied to nobody keeps it all, as before)
+            with mock.patch.object(A.farida_board, "get", return_value={"star": 1}): self.assertEqual(A._board_get("10.0.0.9", "ab" * 20)[1]["f_board"], 2)
+        with mock.patch.object(A.farida_board, "key_ok", return_value=True), mock.patch.object(A.farida_places, "more_who", return_value="k3"), \
+             mock.patch.object(A.farida_places, "switches", return_value={"board": 0}), mock.patch.object(A.farida_board, "phone_seen"):
+            self.assertEqual(A._board_get("10.0.0.9", "ab" * 20), (200, {"f_board": 0}))
+
     def test_her_screen_from_the_house(self):
         # Dec 30 (he asked): her app's screen comes from the house with no new APK; her let-in key only; RAM only
         import agent as A

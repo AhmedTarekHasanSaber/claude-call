@@ -11485,7 +11485,8 @@ def _board_get(ip, key, build=""):
         b = farida_board.get(); mine = (farida_places._more.get(who) or {}).get("name", "")
         return 200, (dict(b, mine=True) if b.get("name") and mine and farida_board._same(b.get("name"), mine) else {"mine": False})   # (the house's own name match, as `earn`)
     farida_board.phone_seen(key, build)
-    return 200, farida_board.get()
+    lv = _board_level(key)
+    return 200, (dict(farida_board.get(), f_board=lv) if lv else {"f_board": 0})
 
 _board_ui_c = {"html": b"", "at": 0.0}
 _board_ui_lock = threading.Lock()
@@ -11569,10 +11570,20 @@ def _board_post(p, ip, key, obj, build="", app=""):
         except Exception: return 200, {"ok": False, "on": True}
         return 200, {"ok": True, "on": bool(on)}
     op = str(obj.get("op") or "farida_board")
+    lv = _board_level(key)   # Dec 31 (he asked): her row's stars-board switch in «أماكني»: 0 = none of it, 1 = to look at, 2 = hers to change
+    if lv < 2 and op != "farida_board": return 403, {"error": "اللوحة للفرجة بس" if lv else "اللوحة مقفولة", "f_board": lv}
+    if lv == 0: return 200, {"f_board": 0}
     try: out = farida_board.other(dict(obj, op=op))
     except ValueError as e: return 400, {"error": str(e)}
     if op != "farida_board": farida_say.kick(); diag(f"board phone: {op[13:] or 'read'} · {farida_board.counts()}")
-    return 200, out
+    return 200, dict(out, f_board=lv) if isinstance(out, dict) else out
+
+def _board_level(key):
+    """the stars board's switch of the row this board phone is tied to in «أماكني» (0 / 1 / 2); a board phone tied to nobody keeps it all (2)"""
+    who = farida_places.more_who(key)
+    if not who: return 2
+    try: return max(0, min(2, int(farida_places.switches(who).get("board", 2))))
+    except (TypeError, ValueError): return 2
 
 def _farida_gate(path, ip, key):
     """None when the paired tablet asks on the home Wi-Fi or over Tailscale (her own node «farida-tablet», Dec 19: she

@@ -49,6 +49,7 @@
   .pair .btn{width:100%;margin-top:12px;background:var(--star)}
   .ver{color:#5c5d62;font-size:12px;text-align:center;margin-top:24px}
   .in{animation:in .42s cubic-bezier(.22,1,.36,1)}@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  #board.look .edit,#board.look .del{display:none}
 </style>
 </head>
 <body>
@@ -66,16 +67,16 @@
     <h1>لوحة النجوم</h1>
     <small class="st" id="st">بجيبها من البيت…</small>
     <div class="card"><div class="tot" id="tot"></div></div>
-    <div class="card">
+    <div class="card edit">
       <input id="why" maxlength="120" dir="auto" placeholder="السبب: عملت إيه؟">
       <div class="add"><button class="btn s" id="star"></button><button class="btn x" id="x"></button></div>
       <div class="chips" id="recent"></div>
     </div>
-    <div class="undo" id="undo" hidden><span></span><button class="chip">رجّعها</button></div>
+    <div class="undo edit" id="undo" hidden><span></span><button class="chip">رجّعها</button></div>
     <div class="sec">الأسبوع ده</div>
     <div class="card" id="list"></div>
-    <div class="card"><div class="row"><div class="ri"><b>اسمها على اللوحة</b><input id="name" maxlength="20" dir="auto" placeholder="الاسم اللي فريدة تعرفها بيه"></div></div></div>
-    <div class="chips"><button class="chip" id="clear">فضّي اللوحة دلوقتي</button></div>
+    <div class="card edit"><div class="row"><div class="ri"><b>اسمها على اللوحة</b><input id="name" maxlength="20" dir="auto" placeholder="الاسم اللي فريدة تعرفها بيه"></div></div></div>
+    <div class="chips edit"><button class="chip" id="clear">فضّي اللوحة دلوقتي</button></div>
   </section>
   <section id="only" hidden>
     <h1>مكانك بيتبعت للبيت</h1>
@@ -172,10 +173,11 @@
     if (!quiet) busy = true;
     try {
       const r = await nas("POST", "/board/op", Object.assign({ op: "farida_board" }, o));
+      if (r.j && "f_board" in r.j) level(r.j.f_board); else if (r.code === 200 && r.j) level(2);   // (a house from before the switch: all of it, as before)
       if (r.code === 403 && r.j && r.j.error === "not paired") { pairShow("الموبايل ده اتفصل من اللوحة: اربطه تاني بكود جديد"); return false; }
       if (r.code !== 200 || !r.j) { if (!quiet || !v) st("warn", r.code ? ((r.j && r.j.error) || "حصلت مشكلة") : away); return false; }
       if (r.j.result) toast(r.j.result);
-      draw(r.j.farida_board); return true;
+      if (r.j.farida_board) draw(r.j.farida_board); return true;
     } finally { if (!quiet) busy = false; }
   }
   async function add(k) {
@@ -195,7 +197,10 @@
 
   // ---- let in once, with his code
   function pairShow(why) { $("board").hidden = true; $("linkcard").hidden = true; $("only").hidden = true; $("tscard").hidden = true; ["placecard", "mapcard", "onlycard"].forEach((k) => { const e = $(k); if (e) e.hidden = true; }); $("pair").hidden = false; $("pair").classList.add("in"); if (N && N.setPaired) N.setPaired(false); $("pairst").className = "st" + (why ? " warn" : ""); $("pairst").textContent = why || ""; }
-  function boardShow() { $("pair").hidden = true; $("only").hidden = true; $("board").hidden = false; $("board").classList.add("in"); if (window.onPlace) setTimeout(window.onPlace, 0); try { linkDraw(); } catch (e) { /* before it is set */ } }
+  // Dec 31 (he asked): her row's stars-board switch in his «أماكني», sent by the house with the board: 0 = none of it, 1 = to look at, 2 = all of it
+  let lv = 1;   // (to look at till the house's first answer says what it is: nothing to tap that may not be hers)
+  function level(n) { lv = n === 0 || n === 1 ? n : 2; const b = $("board"); b.classList.toggle("look", lv === 1); if (!$("pair").hidden || !$("only").hidden) return; b.hidden = lv === 0; }
+  function boardShow() { $("pair").hidden = true; $("only").hidden = true; $("board").hidden = lv === 0; $("board").classList.add("in"); $("board").classList.toggle("look", lv === 1); if (window.onPlace) setTimeout(window.onPlace, 0); try { linkDraw(); } catch (e) { /* before it is set */ } }
   // a phone for its place only (Dec 29, his «ضيفلي شخصين كمان للاماكن»: two of the house's young ones): no board, no star; one screen, and ONE yes for the place
   // and the map together, made with their father on the phone
   const isOnly = () => !!(N && N.only && N.only());
@@ -313,7 +318,7 @@
   }
   tsDraw(); setInterval(() => { if (!document.hidden && (!$("board").hidden || !$("only").hidden)) tsDraw(); }, 5000);
   placeDraw();
-  window.onResume = () => { if (!$("board").hidden) run({}, true); else if (!$("only").hidden) placeDraw(); };
+  window.onResume = () => { if ($("pair").hidden && $("only").hidden) run({}, true); else if (!$("only").hidden) placeDraw(); };
   window.onBack = () => false;
   // one number for all the apps (his rule 11); Dec 30 his word: ONLY «الإصدار N», nothing beside it (a tap still looks and installs)
   const myV = (() => { try { return +(N && N.version ? N.version() : 0) || 0; } catch (e) { return 0; } })();
@@ -329,7 +334,7 @@
     else toast("مقدرتش أشوف التحديثات، جرّبي تاني");
   };
   if (N && N.paired && N.paired()) { if (isOnly()) onlyShow(); else { boardShow(); run({}); } } else pairShow("");
-  setInterval(() => { if (!document.hidden && !$("board").hidden && !busy) run({}, true); }, 20000);
+  setInterval(() => { if (!document.hidden && $("pair").hidden && $("only").hidden && !busy) run({}, true); }, 20000);   // (also while the board is off: his switch turned on comes in)
   try { if (N && N.uiOk) N.uiOk(); } catch (e) { /* fine */ }   // (the page came up whole: a page from the house that never gets here is dropped)
 })();
 </script>
