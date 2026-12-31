@@ -132,11 +132,11 @@ async function check(m) {
   const faces = FacesCore.decode(out, inp.pw, inp.ph, .75).map((f) => ({
     x: f.x * k, y: f.y * k, w: f.w * k, h: f.h * k, score: f.score, lm: f.lm.map((v) => v * k) }));
   const tDet = performance.now() - t0;
-  const order = faces.slice().sort((a, b) => b.w - a.w);
+  for (const f of faces) f.clear = FacesCore.clear(f, 40);
+  const order = faces.slice().sort((a, b) => b.clear - a.clear || b.w - a.w);   // the clear ones first
   let n = 0;
   for (const f of order) {
-    f.clear = FacesCore.clear(f, 40);
-    if (n >= (m.embed || 0) || !f.clear) continue;
+    if (n >= (m.embed || 0) || !(f.clear || (m.far && FacesCore.far(f)))) continue;   // (far: a small one too, page 53)
     const al = FacesCore.align(full, m.fw, m.fh, f.lm);
     const r = await rec.run({ data: new ort.Tensor("float32", FacesCore.embedInput(al), [1, 3, 112, 112]) });
     f.emb = FacesCore.unit(r.fc1.data); n++;

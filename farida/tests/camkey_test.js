@@ -135,7 +135,7 @@ function world(o) {
   // ---- the lines of the page and of the app that keep it
   { const agent = fs.readFileSync(path.join(__dirname, "..", "..", "home-agent", "agent.py"), "utf8"), a = agent.indexOf("_FARIDA_TK = ("), tk = agent.slice(a, agent.indexOf("\n\n", a)), face = read(A, "face.js"), J1 = read(J, "MainActivity.java"), J2 = read(J, "CamsActivity.java");
     ok(read(A, "app.js").includes('more("ck", ') && /^\s*"ck",/m.test(tk), "the key's counts reach the house, and it keeps them");
-    ok(read(A, "faces.js").includes("(enrolling ? 1 : asked ? 4 : 2) : 0)"), "faces.js: a look asked for compares up to four faces");
+    ok(read(A, "faces.js").includes("(enrolling ? 1 : asked ? 4 : 2) : 0"), "faces.js: a look asked for compares up to four faces");
     ok(read(A, "board.js").includes("if (was && was.cams && NAT && NAT.cams && shownNow()) {"), "board.js: only while the board is still up");
     ok(J1.includes("if (off) { CamsActivity cm = CamsActivity.live; if (cm != null) cm.off();") && J1.includes("if (screenOff || Meet.on()) return;"), "MainActivity: the screen off ends them; nothing opens then or in a meeting");
     ok(J2.includes("if (!isFinishing()) finish();") && /volatile boolean his;/.test(J2) && /volatile boolean on;/.test(J2) && J2.includes('.put("free", stay || on ? 1 : 0)'), "CamsActivity: off the screen they end; what had no idle clock says so");

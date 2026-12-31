@@ -144,11 +144,15 @@
     return "l" + h.toString(36) + (e && e.length ? Math.round(Math.abs(e[0]) * 1e4).toString(36) : "0");
   }
   /** is this face good enough to learn or judge: big enough, sure enough, looking at her (yaw from the nose) */
-  function clear(f, minW) {
-    if (!f || f.score < .8 || f.w < (minW || 40)) return false;
+  function clear(f, minW, minS) {
+    if (!f || f.score < (minS || .8) || f.w < (minW || 40)) return false;
     const ex = (f.lm[0] + f.lm[2]) / 2, d = Math.hypot(f.lm[2] - f.lm[0], f.lm[3] - f.lm[1]);
     return d > 0 && Math.abs(f.lm[4] - ex) / d < .35;
   }
+
+  /** page 53: a face too small to learn from or to judge, still good enough to be asked «is it one of ours?»: 28 dots of 640 and not turned away. Measured on her own models (Dec 31, photos made
+   *  smaller): at 28 the same person scores .64 to .71, another at most .15; at 24 most faces aren't found at all. Such a look only gives a name, and by a harder line (faces.js farLook) */
+  const far = (f) => clear(f, 28, .75);
 
   // ---- facts about a person (remember / forget): short lines, the same fact once, at most 40 (oldest dropped)
   const norm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
@@ -199,7 +203,7 @@
    *  asked for or learnt, voices.js keen(): the second review, Dec 25: a sister who stepped into her place was «her, surely» for five seconds) */
   function due(tracks, now, every) { return !tracks.length || tracks.some(function (t) { return !t.pid || t.offN > 0 || now - t.embAt > every; }); }
   const api = { SAME, TEMPLATE, MAX_EMB, MAX_NOTES, detectInput, decode, nms, iou, similarity, align, embedInput, unit, cosine, round4,
-    match, middle, onePerson, FEW, NEAR_TOP, NEAR_MID, SURE_MID, TWICE_MID, noted, due, addEmb, lookKey, clear, addFact, forgetFact, norm, sameName, realName, lmPoints };
+    match, middle, onePerson, FEW, NEAR_TOP, NEAR_MID, SURE_MID, TWICE_MID, noted, due, addEmb, lookKey, clear, far, addFact, forgetFact, norm, sameName, realName, lmPoints };
   if (typeof module === "object" && module.exports) module.exports = api;
   root.FacesCore = api;
 })(typeof self !== "undefined" ? self : this);
