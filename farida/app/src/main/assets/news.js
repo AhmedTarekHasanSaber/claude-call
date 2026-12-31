@@ -85,10 +85,11 @@
     while (live(me, n) && me.i < me.l.length) {
       const x = me.l[me.i]; if (x.priv && !alone()) { if (!x.late) { x.late = 1; me.l.splice(me.i, 1); me.l.splice(-1, 0, x); } else me.i++; continue; }   // (what happened at home is his alone; not now: once more before the goodbye)
       let b; try { open(me); b = await Promise.all(x.s.map((s) => sound(s).then((a) => me.ctx.decodeAudioData(a.slice(0))))); } catch (e) { if (!live(me, n)) return; C.miss++; diag(e, "a sound"); if (!me.again) { me.again = 1; const o = me.l[me.i]; got = 0; await load(); if (!live(me, n)) return; const y = ready() && day.items.find((z) => z.k === o.k && z.pic === o.pic); if (y && y.s.join() !== o.s.join()) { me.l[me.i] = Object.assign({}, y, { late: o.late }); continue; } } if (++me.miss > 3) return stop("no sound"); me.i++; continue; }
-      if (!live(me, n)) return; draw(me, x, b.reduce((s, q) => s + q.duration, 0)); for (const y of me.l.slice(me.i + 1, me.i + 3)) { for (const s of y.s) sound(s).catch(() => 0); if (y.pic) new Image().src = pic(y); }
+      if (!live(me, n)) return; const least = x.priv && Array.isArray(x.prints) ? Math.ceil(x.prints.length / 6) * PAGE : 0, t0 = performance.now(), all = Math.max(least, b.reduce((s, q) => s + q.duration, 0)); draw(me, x, all); for (const y of me.l.slice(me.i + 1, me.i + 3)) { for (const s of y.s) sound(s).catch(() => 0); if (y.pic) new Image().src = pic(y); }
       const m = mem(); m.at = { day: name(), i: me.i, t: now() }; save();
-      const all = b.reduce((s, q) => s + q.duration, 0); bar(me, all);
+      bar(me, all);
       for (const q of b) { if (!(await play(me, n, q))) return; await sleep(180); if (!live(me, n)) return; }
+      while (performance.now() - t0 < least * 1000) { await sleep(200); if (!live(me, n)) return; }   // (every six of the prints have their time, also after she has told it)
       heard(); me.i++; await sleep(x.k === "hello" || x.k === "eve" || x.k === "house" ? 700 : 420);
     }
     if (live(me, n)) stop("whole");
@@ -252,11 +253,12 @@
   const usdMore = (u) => [["d1", "عن امبارح"], ["d7", "عن الأسبوع اللي فات"], ["d30", "عن الشهر اللي فات"]].filter((q) => typeof u[q[0]] === "number").map((q) => { const n = u[q[0]]; return (Math.abs(n) < .005 ? "زي ما هو " : (n > 0 ? "أغلى " : "أرخص ") + Math.abs(n).toFixed(2) + " جنيه ") + q[1]; }).join("\n");
   // ---- the night's camera events as an instant camera's prints (Dec 31): one clear picture of each, its time in the white strip under it. More than six: six after six while she tells
   const at = (t) => { const d = new Date(t * 1000), h = d.getHours(); return (h % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (h < 12 ? " ص" : " م"); }, LEAN = [-3.2, 2.4, -1.4, 3, -2.2, 1.6];
+  const PAGE = 7;   // seconds each six of them stay (Dec 31, he said «بتتقلب بسرعه. حاول تاخد كام ثانيه زياده»)
   let spread = 0; const wide = (n) => (n === 1 ? 62 : n < 5 ? 34 : 26);   // vh
   function prints(box1, l, sec) {
     clearInterval(spread); const pages = Math.ceil(l.length / 6); let p = 0;
     const put = () => { const q = l.slice(p * 6, p * 6 + 6); box1.innerHTML = '<div class="prints" style="--w:' + wide(q.length) + 'vh">' + q.map((x, i) => '<figure style="--r:' + LEAN[i] + "deg;--d:" + (i * .13).toFixed(2) + 's"><img alt="" src="' + pic({ pic: x.id }) + '"><figcaption>' + at(x.t) + "</figcaption></figure>").join("") + "</div>"; [...box1.querySelectorAll("img")].forEach((m) => { m.onerror = () => { const f = m.closest("figure"); if (f) f.remove(); }; }); };
-    put(); if (pages > 1) spread = setInterval(() => { if (!box1.classList.contains("on") || !cur) return clearInterval(spread); if (cur.waits) return; if (++p >= pages) return clearInterval(spread); put(); }, Math.max(3500, sec * 1000 / pages));
+    put(); if (pages > 1) spread = setInterval(() => { if (!box1.classList.contains("on") || !cur) return clearInterval(spread); if (cur.waits) return; if (++p >= pages) return clearInterval(spread); put(); }, Math.max(PAGE * 1000, sec * 1000 / pages));
   }
   let coming = null;
   function page() { return coming || (coming = fetchPage().finally(() => { coming = null; })); }   // («next» while it is on its way: the same page)

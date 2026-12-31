@@ -132,7 +132,7 @@ const press = (page, n) => page.evaluate((n) => { document.querySelector('#scree
     for (const n of [1, 2, 3, 4, 6, 8]) {
       const { page, errs: E, ctx } = await open(b, { sec: n === 8 ? 8 : 3, items: items(n) }); await page.evaluate(() => { window.__alone = true; }); await comes(page); check(await k(page, 'house', 20000), 'the home part with ' + n); await page.waitForTimeout(1500);
       const g = await R(page); check(g.n === Math.min(6, n) && g.in && g.big && g.t[0] === '1:12 ص', n + ' prints in their place: ' + JSON.stringify(g)); if (SHOT) await page.screenshot({ path: path.join(SHOT, 'news-prints-' + n + '.png') });
-      if (n === 8) { check(await until(page, () => document.querySelectorAll('#screen-news .npic.on .prints figure').length === 2, 5000), 'the other two after them'); await press(page, 'wait'); await page.evaluate(() => { window.__alone = false; }); check(await until(page, () => getComputedStyle(document.querySelector('#screen-news .prints')).visibility === 'hidden', 2000), 'somebody else in front while she waits: they go'); }
+      if (n === 8) { check(await until(page, () => document.querySelectorAll('#screen-news .npic.on .prints figure').length === 2, 11000), 'the other two after them'); await press(page, 'wait'); await page.evaluate(() => { window.__alone = false; }); check(await until(page, () => getComputedStyle(document.querySelector('#screen-news .prints')).visibility === 'hidden', 2000), 'somebody else in front while she waits: they go'); }
       errs.push(...E); await ctx.close();
     }
     const { page, errs: E, ctx, seen } = await open(b, { sec: 3 }), q = (t) => page.evaluate((t) => JSON.stringify(FaridaNews.asked(t)), t); check(await q('إيه الأخبار؟') === 'null', 'in the morning «إيه الأخبار؟» is a hello');
