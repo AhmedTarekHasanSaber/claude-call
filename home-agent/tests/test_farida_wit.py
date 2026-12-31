@@ -6,14 +6,14 @@ import farida_wit as W
 class FaridaWit(unittest.TestCase):
     def test_his_own_lines_are_all_there(self):
         n = W.note(W.view({}, "2026-12-31"))
-        for x in ("كده عيب. ربنا يسامحك", "الشارع اللي وراه", "كلبظ بجنيه", "شيبسي وكاراتيه", "اشرب نيسكافيه", "ازغط بط", "هي الشغلانة خدت هوا ولا إيه"):
+        for x in ("كده عيب. ربنا يسامحك", "الشارع اللي وراه", "كلبظ بجنيه", "شيبسي وكاراتيه", "اشرب نيسكافيه", "ازغط بط", "زي السكر في الشاي", "هي الشغلانة خدت هوا ولا إيه"):
             self.assertIn(x, n)
         for x in ("Never an insult back", "never a lecture", "one time in two", "one time in three", "meeting", "reading game", "serious", "drives"):
             self.assertIn(x, W.RULES)
 
     def test_he_adds_edits_and_removes_from_his_phone(self):
         s = {}
-        self.assertEqual(len([x for x in W.phone_view(s)["wit"] if x["by"] == "his"]), 7)
+        self.assertEqual(len([x for x in W.phone_view(s)["wit"] if x["by"] == "his"]), 8)
         self.assertTrue(W.edit(s, "add", "على قلبي زي العسل", "لما حد يقولها بحبك")[0])
         self.assertFalse(W.edit(s, "add", "على قلبي زي العسل")[0])
         self.assertIn({"t": "على قلبي زي العسل", "w": "لما حد يقولها بحبك", "by": "his"}, W.phone_view(s)["wit"])
