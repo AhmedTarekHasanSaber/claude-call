@@ -213,6 +213,8 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
      - The switches are only «is it on this device» (he said Dec 31, answering for Layan's phone): every OTHER rule stays the same on every copy, because the persons' Farida grows until it can replace the
        tablet's own one: the cameras open with HIS FACE as the key on every copy (his switch alone is not enough); meetings on = the same meetings for all (one house), and the two-finger hold enters / leaves
        meeting mode there, meetings off = the two fingers do nothing on that device; the bulletin on = the same bulletin on that device (on for the devices he ticks).
+     - THE GOAL (he said Dec 31): EVERY option a person's Farida has (any kind, today's and every new one) is an ON / OFF switch under that person in «أماكني», so ONE version goes on any device,
+       is tied to a person's name and gets exactly the rights he gives (e.g. the mother controls the stars board, the girls only look at it, or no board at all). A new option ships with its switch.
      - LINKING: when a new device is linked with the place code he also ASSIGNS it to one of his people in «أماكني»; Farida then knows who it is, ties it to that person's pictures already recognised by face, and applies that person's switches.
      The TV (no face, rule 10) and his own phone app stay their own apps.
   6. All the apps share ONE memory and ONE personality: the house's Farida (no app keeps a memory or a character of its own).
