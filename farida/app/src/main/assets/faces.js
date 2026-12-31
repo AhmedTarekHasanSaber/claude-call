@@ -604,7 +604,7 @@
     S.tracks = S.tracks.filter((x) => x !== t); emit("gone", t.tid);
     if (passerOk(t, now)) { t.gone = true; newFace(t, now, true); }
     if (!t.pid && !t.snapped && t.last - t.first >= 900) { const w = S.nw || (S.nw = [0, 0, 0]); w[t.embs.length < 2 ? 0 : !farOff(t, 2) ? 1 : 2]++; }   // build 127: who stayed and was not kept: no clear look . near somebody she knows . another reason
-    if (window.FaridaPlug && t.last - t.first > 0) FaridaPlug.emit("passed", { pid: t.pid || "", ms: t.last - t.first, n: t.embs.length });   // counted (pals.js): are those who pass known in time?
+    if (window.FaridaPlug && t.last - t.first > 0) FaridaPlug.emit("passed", { pid: t.pid || "", ms: t.last - t.first, n: t.embs.length, w: Math.round(t.maxW || 0) });   // counted (pals.js): are those who pass known in time?
     const p = t.pid && byId(t.pid);
     if (p) { p.seen_at = Math.floor(t.last / 1000); save(p); }
     // build 23 (Dec 20 «تزعل لما يمشي»): he was with her ≥ 20 s and walked away: a sad look if he's still gone 4 s later

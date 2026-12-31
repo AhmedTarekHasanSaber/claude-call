@@ -226,7 +226,9 @@
     for (const i of inTalk(s)) if (kidOf(i)) { const k = S.kids[i] || (S.kids[i] = { seen: 0, at: 0 }); k.un = 0; k.called = true; k.at = t; k.next = Math.max(k.next || 0, t + CFG.chat); }   // a child who called her and had a chat
   }
   /** a face left: how many pass, how many she knew, how many were too short or not clear (heartbeat `pas`: is it she who is slow, or nobody passed?) */
-  function passed(e) { const n = counts(); n.all++; if (e.pid) n.known++; else if (!e.n || e.ms < 700) n.brief++; else n.who++; }
+  function passed(e) { const n = counts(); n.all++; if (e.pid) n.known++; else if (!e.n || e.ms < 700) { n.brief++; const k = e.ms < 700 ? "quick" : e.w && e.w < 40 ? "small" : "turned"; n[k] = (n[k] || 0) + 1; } else n.who++; }
+  /** page 53: the «too short or not clear» ones, by why (heartbeat `pab`): gone in under .7 s . small, so far away . near and turned away or dark. What a fix must move: each has another cure */
+  const brief = () => { const n = counts(); return [n.quick || 0, n.small || 0, n.turned || 0].join("."); };
 
   /** the child she is chatting with → {name, g, many} or null. In a talk she opened by calling a child: that child, a grown-up beside them or not;
    *  in any other: only a child she sees right now, with no grown-up seen for a minute nor in this talk (their father calls her from the sofa) */
@@ -264,7 +266,7 @@
   const near = (ms) => { const t = now(); return Object.keys(S.kids).some((i) => t - S.kids[i].seen < ms && kidOf(i)); };
   /** a child who is hurt or sad, or wants to go: no funny shape now (talk.js kidShape) */
   const calm = (txt) => { const t = norm(txt); return HURT.test(t) || NO.test(t); }, hurt = (txt) => HURT.test(norm(txt));   // (hurt: what hurts only, without the no's: a long sentence with «بعدين» in it is no «leave me», talk.js hurts())
-  W.FaridaPals = { S, THEMES, LINES, TEEN_THEMES, TEEN_LINES, calm, hurt, friend, line, agreed, unfinished, mine, near, hb, passes, held, seen, closed, passed, callNow, textOf, cfg: CFG, reload: load };
+  W.FaridaPals = { S, THEMES, LINES, TEEN_THEMES, TEEN_LINES, calm, hurt, friend, line, agreed, unfinished, mine, near, hb, passes, brief, held, seen, closed, passed, callNow, textOf, cfg: CFG, reload: load };
   if (!P || P.stub) return;
   load();
   P.on("seen", seen); P.on("close", closed); P.on("passed", passed);
