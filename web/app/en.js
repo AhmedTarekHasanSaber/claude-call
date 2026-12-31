@@ -2050,6 +2050,7 @@ I18N.add({
 "كاميرا": "Camera",
 "كاميرا جديدة": "New camera",
 "كاميرات EZVIZ": "EZVIZ cameras",
+"كاميرتها": "Her camera",
 "كان حد ntfy اليومي (# رسالة) خلص": "The daily ntfy limit (# messages) had run out",
 "كتبت #": "wrote #",
 "كتم": "Mute",

@@ -3677,6 +3677,8 @@
     const face = `<svg viewBox="0 0 256 256">${FARIDA_ICON}</svg>`;
     const scr = (q, k, ic, label) => shw === k ? b(q, "show", "face", ic, label, true) : b(q, "show", k, ic, label);
     return [mic ? b("mic", "mic_off", "", I.mic, "المايك", true) : b("mic", "mic_on", "", I.micOff, "المايك"),
+      // Dec 31 (he asked for her camera's own switch, tablet page 45): «كاميرتها» = what her eyes see, not the house's cameras; shown once her page sends `cam`
+      ...(N(now.cam) ? [+now.cam ? b("cam", "cam_off", "", I.camera, "كاميرتها", true) : b("cam", "cam_on", "", I.camera, "كاميرتها")] : []),
       sil ? b("silent", "silent_off", "", P.mute, "اسكتي", true) : b("silent", "silent_on", "", P.mute, "اسكتي"),
       slp ? b("sleep", "wake", "", P.moon, "نامي", true) : b("sleep", "sleep", "", P.moon, "نامي"),
       b("photo", "photo", "", I.camera, "صوّري", shw === "photo"), b("face", "show", "face", face, "وشّها", shw === "face"),

@@ -13,7 +13,7 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   people: { known: 3, unknown: 1 }, ears: { heard: 20, ok: 16, unsure: 4, median_ms: 640 },
   errors: [{ at: 1766300000, t: 'mic busy' }, 'tts timeout'], tts: true, problems: [{ k: 'shut', ic: 'mic', t: 'المايك مقفول', s: 'مش سامعة حد', ok: false, need: true, at: 1766300000 }, { k: 'battery', ic: 'battery', t: 'البطارية واطية', s: 'وصّلها بالشاحن', ok: false, need: true, at: 1766300000 },
     { k: 'net', ic: 'net', t: 'النت فصل شوية', s: 'رجع لوحده', ok: true, at: 1766290000, ok_at: 1766293000 }],
-  now: { silent: 0, asleep: 0, show: 'weather', talk: 0, ago_s: 3, mic: 0, app: 'plex' }, apps: [{ id: 'plex' }, { id: 'youtube' }],
+  now: { silent: 0, asleep: 0, show: 'weather', talk: 0, ago_s: 3, mic: 0, cam: 0, app: 'plex' }, apps: [{ id: 'plex' }, { id: 'youtube' }],
   meet: { on: 0, today: 1, today_mins: 25, wait: 0, last: { title: 'السفر' } }, lsn: 'ready.0.12.1.0.300.11', tune: { idle_s: 15, barge: 'normal', minutes: 90, sky: true, anims: 'normal', spot: true, greet: true }, acts: [] };
 const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'السفر', words: 900, acc: 72, people: ['هبة', { name: 'كريم' }], persons: ['كريم'] }, { id: 'm2', at: 1766200000, mins: 70, state: 'done', title: 'الشغل', words: 300 }];
 (async () => {
@@ -68,7 +68,7 @@ const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'ال
   for (const w of ['البطارية 15٪ ومش بتشحن', 'نسخة 36', 'في البيت', '70 / 90', 'دقيقة كلام النهارده', 'ناديتها ومارديتش', '2\nمشاكل'])
     if (!hero.includes(w)) errs.push('hero missing «' + w + '»: ' + hero.slice(0, 200));
   if ((await p.$eval('#fherost', (e) => e.className)) !== 'bad') errs.push('a 15% battery not charging is not red in the hero');
-  if ((await p.$$('#fquick .fqb')).length !== 11) errs.push('quick grid: ' + (await p.$$('#fquick .fqb')).length);
+  if ((await p.$$('#fquick .fqb')).length !== 12) errs.push('quick grid: ' + (await p.$$('#fquick .fqb')).length);
   if ((await p.$eval('#fquick', (e) => e.dataset.arr)) !== 'fquick') errs.push('the quick grid is not arrangeable');
   if (!(await p.$('#fsaytxt')) || await p.$eval('#fsaytxt', (e) => e.closest('[hidden]') != null)) errs.push('«قولي حاجة» is not open on the surface');
   if ((await p.$$('#fsays .fsy')).length !== 4) errs.push('no ready sentences');
@@ -80,6 +80,8 @@ const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'ال
   if (!(await p.$('#fquick .fqb.on[data-q=face]')) === false) errs.push('her face lit while the weather shows');
   // Dec 23 (build 79): her mic: not lit while shut, a tap opens it (lit at once)
   if (await p.$('#fquick .fqb.on[data-q=mic]')) errs.push('a shut mic is lit');
+  // (Dec 31: her own camera, from page 45's `cam`)
+  if (!(await p.$('#fquick .fqb[data-q=cam][data-cmd=cam_on]')) || await p.$('#fquick .fqb.on[data-q=cam]')) errs.push('her closed camera: no «كاميرتها» to open');
   await p.click('#fquick .fqb[data-q=mic]'); await p.waitForTimeout(80);
   if (!(await p.$('#fquick .fqb.on[data-q=mic]'))) errs.push('the mic does not light at once');
   await p.waitForTimeout(1200);
