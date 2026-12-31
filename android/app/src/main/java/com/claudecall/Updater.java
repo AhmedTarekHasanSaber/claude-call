@@ -56,12 +56,14 @@ public class Updater {
                 if (v.getLong("versionCode") <= currentVersion(c)) { if (manual) toast(ctx, Prefs.t("عندك آخر نسخة ✅", "You have the latest version ✅")); return; }
                 if (ListenService.callActive || !ListenService.queue.isEmpty()) return;   // never during a call
                 if (manual) toast(ctx, Prefs.t("بنزّل النسخة الجديدة…", "Downloading the new version…"));
+                upCode = v.optLong("versionCode");
                 String sha = v.optString("sha256", "");
                 File apk;
                 try { apk = download(c, from + "claude-call.apk?t=" + System.currentTimeMillis(), sha); }
                 catch (Exception e) { if (from.startsWith(WebSync.RAW) || home) throw e; apk = download(c, WebSync.RAW + "dist/claude-call.apk?t=" + System.currentTimeMillis(), sha); }
-                install(c, apk, v.optLong("versionCode"));
+                upSt = "inst"; install(c, apk, v.optLong("versionCode"));
             } catch (Exception e) {
+                upSt = "";
                 if (manual) toast(ctx, Prefs.t("مقدرتش أحدّث: ", "Couldn't update: ") + e.getMessage());
             } finally { busy = false; }
         }).start();
@@ -73,15 +75,26 @@ public class Updater {
         try (InputStream in = h.getInputStream()) { return new JSONObject(new String(in.readAllBytes(), "UTF-8")); } finally { h.disconnect(); }
     }
 
+    // Dec 31 (his rule: every app shows «فريدة الجديدة بتنزل» with the percent, a bar, the megabytes and the time left, then the install):
+    // where the download stands, read by the page through JsBridge.updProg(); "" = nothing going on
+    public static volatile String upSt = "";
+    public static volatile long upDone, upAll, upT0, upCode;
+    public static String progJson() {
+        try { return new JSONObject().put("st", upSt).put("done", upDone).put("all", upAll).put("t0", upT0).put("code", upCode).put("now", System.currentTimeMillis()).toString(); }
+        catch (Exception e) { return "{}"; }
+    }
+
     private static File download(Context c, String url, String sha) throws Exception {
         File f = new File(c.getCacheDir(), "update.apk");
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setUseCaches(false);
         h.setConnectTimeout(20000); h.setReadTimeout(60000);
         try (InputStream in = h.getInputStream(); OutputStream out = new FileOutputStream(f)) {
+            upAll = Math.max(0, h.getContentLengthLong()); upDone = 0; upT0 = System.currentTimeMillis(); upSt = "dl";
             byte[] b = new byte[64 * 1024]; int n;
-            while ((n = in.read(b)) > 0) out.write(b, 0, n);
-        }
+            while ((n = in.read(b)) > 0) { out.write(b, 0, n); upDone += n; }
+        } catch (Exception e) { upSt = ""; throw e; }
+        upSt = "chk";
         if (f.length() < 10_000) throw new Exception(Prefs.t("الملف ناقص", "The file is incomplete"));
         if (sha != null && sha.length() == 64) {
             java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
@@ -132,6 +145,7 @@ public class Updater {
     public static class Result extends BroadcastReceiver {
         @Override public void onReceive(Context c, Intent i) {
             int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            if (st != PackageInstaller.STATUS_SUCCESS) upSt = st == PackageInstaller.STATUS_PENDING_USER_ACTION ? "tap" : "";
             if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                 // first time only (or Android older than 12): Android wants one tap to confirm
                 Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);

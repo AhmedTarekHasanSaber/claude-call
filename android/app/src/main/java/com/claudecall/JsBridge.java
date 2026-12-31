@@ -43,6 +43,7 @@ public class JsBridge {
     private void post(Runnable r) { ui.post(safe(r)); }
 
     // ----- «وريه»: the phone's screen as pictures for the voice in a call (Dec 13) -----
+    @JavascriptInterface public String updProg() { return Updater.progJson(); }   // (Dec 31: the page's «فريدة الجديدة بتنزل» screen)
     @JavascriptInterface public void startScreen() { post(() -> ScreenShare.ask(a)); }
     @JavascriptInterface public void stopScreen() { post(() -> ScreenShare.stop(a.getApplicationContext())); }
 

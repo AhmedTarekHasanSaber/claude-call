@@ -6661,5 +6661,29 @@
       } catch (e) {}
     };
     setInterval(look, 60000); document.addEventListener("visibilitychange", look); setTimeout(look, 30000); }
+  // Dec 31 (his general rule for every app): while a new build downloads, a dark screen says «فريدة الجديدة بتنزل» with the percent under it, a bar,
+  // «12 من 75 ميجا» and the time left from the real speed, then «بتتسطب دلوقتي»; the native updater says where it stands (APK 172+)
+  (() => {
+    let el = null, samp = [];
+    const mb = (b) => b >= 10 * 1048576 ? String(Math.round(b / 1048576)) : (b / 1048576).toFixed(1);
+    const left = (s) => s < 60 ? tr("فاضل أقل من دقيقة") : s < 3600 ? tr("فاضل حوالي") + " " + Math.ceil(s / 60) + " " + tr("دقيقة") : tr("فاضل أكتر من ساعة");
+    const tick = () => {
+      if (document.hidden || !window.Native || typeof window.Native.updProg !== "function") return;
+      let o; try { o = JSON.parse(window.Native.updProg() || "{}"); } catch (e) { return; }
+      const st = o.st || "";
+      if (!st || st === "tap") { if (el) { el.remove(); el = null; } samp = []; return; }
+      if (!el) { el = document.createElement("div"); el.className = "updscr"; el.innerHTML = `<div class="ubx"><h1>${esc(tr("فريدة الجديدة بتنزل"))}</h1><p class="upc" dir="ltr"></p><div class="ubar"><i></i></div><small class="umb"></small><small class="ueta"></small></div>`; document.body.appendChild(el); }
+      const done = +o.done || 0, all = +o.all || 0, pc = all ? Math.min(100, Math.floor(done * 100 / all)) : 0, now = +o.now || Date.now();
+      samp.push([now, done]); samp = samp.filter((x) => now - x[0] <= 8000);
+      const sp = samp.length > 1 ? (done - samp[0][1]) / Math.max(1, (now - samp[0][0]) / 1000) : done / Math.max(1, (now - (+o.t0 || now)) / 1000);
+      const dl = st === "dl";
+      el.querySelector("h1").textContent = tr(dl ? "فريدة الجديدة بتنزل" : "فريدة الجديدة بتتسطب دلوقتي");
+      el.querySelector(".upc").textContent = dl ? (all ? pc + "%" : mb(done) + " MB") : "100%";
+      el.querySelector(".ubar i").style.width = (dl ? pc : 100) + "%";
+      el.querySelector(".umb").textContent = all ? mb(dl ? done : all) + " " + tr("من") + " " + mb(all) + " " + tr("ميجا") : "";
+      el.querySelector(".ueta").textContent = dl && all && sp > 0 ? left((all - done) / sp) : !dl ? tr("التطبيق هيقفل ويفتح لوحده") : "";
+    };
+    setInterval(tick, 1000); document.addEventListener("visibilitychange", tick);
+  })();
   cfgReady.then(route);
 })();
