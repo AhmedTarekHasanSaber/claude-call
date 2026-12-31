@@ -121,6 +121,13 @@ class TV(unittest.TestCase):
         with mock.patch.object(N, "view", lambda *a, **k: seen.append(k) or {"ready": False}): T.start("", False); T.start()
         self.assertEqual(seen, [{"house": False, "cams": False, "his": False}, {}], "nothing that is his alone when somebody else asks")
 
+    def test_a_guest_in_front(self):
+        """he said Dec 31 «مسموحه لاهل البيت فقط مش الضيوف»: the tablet sees a guest → the news alone, without the house's part and the night's prints"""
+        seen = []
+        with mock.patch.object(N, "view", lambda *a, **k: seen.append(k) or {"ready": False}):
+            T.post({"tv": 1, "g": 1}); T.post({"tv": 1}); T.post({"tv": 1, "g": 1}, his=False)
+        self.assertEqual(seen, [{"house": False, "cams": False, "his": False}, {}, {"house": False, "cams": False, "his": False}])
+
     # Dec 31, his notes after he watched it there
     def on_tv(self, at=""):
         T.ahead(); T.post({"tv": 1, "at": at})

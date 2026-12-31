@@ -341,7 +341,10 @@ def order(text, wait=150):
 def post(obj, his=True):
     """the tablet's word: {tv: 1, at} | {tv: 0} | {tv: "?"} → {ok, why}"""
     if obj.get("tv") == "?": return {"ok": True, "on": _st["on"], "up": bool(_st["now"]), "why": _st["why"]}
-    if obj.get("tv"): ok, why = start(re.sub(r"[^\w-]", "", str(obj.get("at") or ""))[:40], his); return {"ok": ok, "why": why}
+    if obj.get("tv"):   # (g: a guest is in front of the tablet: the news alone, without the house's part and the night's prints; he said Dec 31 «مسموحه لاهل البيت فقط مش الضيوف»)
+        guest = bool(obj.get("g")); ok, why = start(re.sub(r"[^\w-]", "", str(obj.get("at") or ""))[:40], his and not guest)
+        if ok and guest: _diag("a guest in front: the news alone")
+        return {"ok": ok, "why": why}
     at = stop(); return {"ok": True, "was": bool(at), "at": at}
 
 def state(): return {"on": _st["on"], "why": _st["why"], "films": sum(1 for f in os.listdir(folder()) if f.endswith(".ts")), "mb": round(sum(os.path.getsize(os.path.join(folder(), f)) for f in os.listdir(folder()) if f.endswith(".ts")) / 1e6)}
