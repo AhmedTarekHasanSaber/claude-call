@@ -1,5 +1,5 @@
 {
-  "version": 404,
+  "version": 405,
   "files": [
     "app/app.js",
     "app/config.json",

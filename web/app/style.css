@@ -1216,3 +1216,4 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fplnm{display:flex;gap:8px;align-items:center;margin:0 8px 6px 12px}.fplnm[hidden]{display:none}.fplnm .fbin{flex:1;margin:0}
 .fplsw .chips{gap:6px}.fplsw .chips .chip,.fplk.hd > .row .chips .chip{padding:6px 11px;font-size:13px;min-height:0;line-height:1.3}
 .fplsw .fswg{margin:6px 2px 0;font-size:12px}
+.fplroad .fprsaid{white-space:pre-line}
