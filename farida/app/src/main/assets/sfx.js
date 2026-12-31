@@ -182,7 +182,7 @@
       src.buffer = b; src.loop = loop; if (loop && s[2]) { src.loopStart = PAD; src.loopEnd = PAD + s[1] / 1000; } src.playbackRate.value = rate; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol(h.v), t + fin); src.connect(g); g.connect(out);
       src.onended = () => { try { g.disconnect(); } catch (e) { /* gone */ } gone(h); }; src.start(t, skip); h.t0 = t; h.off = skip; h.fin = fin;
       if (o.ms) { const e = Math.max(t + .05, on + o.ms / 1000 - .12); g.gain.setTargetAtTime(0, e, .05); src.stop(e + .27); h.endAt = e; }
-      X.n++; X.last = id;
+      X.n++; X.last = id; X.lastAt = X.clock();
     }).catch((e) => { diag(e, "play"); gone(h); });
     return h;
   }
@@ -191,7 +191,7 @@
   const now = new Map(); let ownAt = -1e12;
   function move(o, opts) {
     const C = W.FaridaSfxCues, why = (opts && opts.why) || ""; if (!C || QUIET.test(why)) return; const own = !(opts && opts.tool) && /^(bored|idle)$/.test(why), l = C.of(o.name, o); if (!l || !l.length) return;
-    const nope = no(own ? "own" : "asked") || (own && X.clock() - ownAt < 45000 ? "again" : ""); X.why = nope; if (nope) { X.not[nope] = (X.not[nope] || 0) + 1; return; } if (own) ownAt = X.clock(); X.moves++;
+    const nope = no(own ? "own" : "asked") || (own && X.clock() - ownAt < 45000 ? "again" : ""); X.why = nope; if (nope) { X.not[nope] = (X.not[nope] || 0) + 1; return; } if (own) ownAt = X.clock(); X.moves++; X.lastMove = o.name || ""; X.lastMoveAt = X.clock();
     const k = own ? .5 : 1, at = o.at || X.clock(), run = { h: [], t: [] }, all = l.map((c) => ({ ms: c[0], id: c[1], vol: (c[2] == null ? 1 : c[2]) * k, m: c[3] || {}, file: one(c[1], c[3] && c[3].n) })).filter((c) => c.file).sort((a, b) => a.ms - b.ms); now.set(o, run); warm();
     for (const c of all) {   // each is given to the line a moment before its time, so it begins on the very frame
       const go = () => { const w = no("asked"); if (w && w !== "night") return; const h = play(c.id, { file: c.file, at: at + c.ms, vol: c.vol, rate: c.m.rate, ms: c.m.to != null ? c.m.to - c.ms : c.m.ms, fade: c.m.fade }); if (h) run.h.push(h); }, wait = at + c.ms - lead(c.file, c.m.rate) - X.clock() - 250;
@@ -210,6 +210,9 @@
     hear, over, played, trim: 0, K, forget(ears) { ev = [[[], []], [[], []]]; piece = []; last = []; fell = null; if (!ears) X.trim = 0; },   // (ears: only her microphone began anew)
     /** today: sounds . moves with sound . moves without (and why most) . too late . how much of them comes back into her ears (-dB), and how much softer they are for it (dB) . how late her speaker is (ms) */
     hb() { const w = Object.entries(X.not).sort((a, b) => b[1] - a[1])[0]; return [X.n, X.moves, w ? w[1] + w[0] : 0, X.late, (K(0, 0) > -90 ? Math.round(-K(0, 0)) : "") + (X.trim ? String(Math.round(X.trim)) : "-"), lagIs == null ? "-" : Math.round(lagIs * 1000)].join(".").slice(0, 24); } };
+  /** Dec 30, 21:34 (he asked «ايه الصوت ده؟» and she said «ده صوت موتوسيكل معدي من الشارع», a sound of her own): a sound she made in the last half minute is hers, and she knows it */
+  try { if (P && P.context) P.context("my_sound", () => { const t = X.clock() - (X.lastAt || -1e12); if (!X.last || t > 30000 || t < 0) return ""; const m = X.lastMove && X.clock() - (X.lastMoveAt || -1e12) < 30000 ? " مع حركة «" + X.lastMove + "» على وشك" : "";
+    return "من " + Math.max(1, Math.round(t / 1000)) + " ثانية طلع منك إنتي صوت (" + X.last + ")" + m + ": لو اتسألتي على صوت، يبقى ده بتاعك إنتي، ماتألفيش حاجة من الشارع"; }, 30); } catch (e) { diag(e, "context"); }
   if (D) {
     D.addEventListener("pointerdown", () => { X.touchAt = X.clock(); try { if (!no("asked")) warm(); } catch (e) { diag(e, "warm"); } }, true);
     D.addEventListener("visibilitychange", () => { if (D.hidden) away("hidden"); });

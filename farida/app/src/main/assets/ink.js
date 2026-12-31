@@ -257,7 +257,7 @@
   /** the drawing and what she does with it, for her voice: it only talks (what the tablet draws is in it as a fact), and the facts are followed by words as if he said them. Measured at Google Dec 24 on
    *  130 drawings with their asks: told in brackets alone what to say («قوليله رسم إيه…») her turn came back empty 5 times of 14, or she drew it all once more herself; with a small question of his after
    *  the brackets she answered 25 of 26, each time what he drew and what she adds to it. What he may ask next is a note of its own */
-  const ask = () => "(دي رسمة رسمها بصباعه على شاشتك دلوقتي" + awake() + "." + (added ? " وإنتي بتزوّدي عليها دلوقتي بنفس قلمه: " + added + ". الرسم شغال لوحده خلاص، فماتناديش أي أداة." : "") + " افتكري إنه رسم ده.)\n\n" +
+  const ask = () => "(دي رسمة رسمها بصباعه على شاشتك دلوقتي" + awake() + "." + (added ? " وإنتي بتزوّدي عليها دلوقتي بنفس قلمه: " + added + ". الرسم شغال لوحده خلاص، فماتناديش أي أداة." : "") + " افتكري إنه رسم ده. لو مش متأكدة هي إيه، قولي «شكلها…» بخفة وماتأكديش (Dec 30: قالت «رسمت موبايل» على نضارة).)\n\n" +
     (added ? "يا فريدة، بصي رسمت إيه! هي إيه الرسمة دي، وزوّدتيلي عليها إيه؟" : "يا فريدة، بصي رسمت إيه! هي إيه الرسمة دي، وإيه رأيك فيها؟");
   const NEXT = "(لو طلب دلوقتي تكمّلي رسمته أو تزوّدي حاجة عليها: نادي draw بـ add = أسامي الحاجات بالإنجليزي، وwhere over = عليها أو beside = جنبها.)";
   function remember() {
