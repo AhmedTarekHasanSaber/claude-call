@@ -7720,8 +7720,10 @@ def clip_faces(n, fp, t0, t1, fr):
     nf = sum(len(x or []) for x in ff)
     try:
         jp = fp[:-4] + ".json"; m = json.load(open(jp))
-        if isinstance(m, dict) and (m.get("who") != ids or m.get("strangers") != strangers):
-            m.update(who=ids, strangers=strangers)
+        # Dec 31 (the tablet thread found it): the clip's json had a start only, so after a restart its names
+        # matched no time (end 0); the seen span is kept with the names
+        if isinstance(m, dict) and (m.get("who") != ids or m.get("strangers") != strangers or not m.get("who_t")):
+            m.update(who=ids, strangers=strangers, who_t=[t0, t1])
             with open(jp + ".tmp", "w") as fh: json.dump(m, fh)
             os.replace(jp + ".tmp", jp)
     except (OSError, ValueError): pass
@@ -7760,7 +7762,14 @@ def _who_map():
         for jp in glob.glob(os.path.join(CLIPS, "face_*.json")):
             try:
                 m = json.load(open(jp))
-                if "who" in m: v[os.path.basename(jp)[:-5] + ".mp4"] = (float(m.get("start") or 0), float(m.get("end") or 0), list(m.get("who") or []), int(m.get("strangers") or 0))
+                if "who" not in m: continue
+                a, b = (m.get("who_t") or [0, 0])[:2]
+                a = float(a or m.get("start") or 0); b = float(b or m.get("end") or 0)
+                if not b and a:   # an older json: its clip's own length
+                    fp = jp[:-5] + ".mp4"; ck = (os.path.basename(fp), os.path.getsize(fp))
+                    if ck not in _clipdur: _clipdur[ck] = float(_probe(fp).get("duration") or 0)
+                    b = a + (_clipdur[ck] or 60)
+                v[os.path.basename(jp)[:-5] + ".mp4"] = (a, b, list(m.get("who") or []), int(m.get("strangers") or 0))
             except (OSError, ValueError, TypeError): pass
         v.update(FACES_SEEN["v"]); FACES_SEEN.update(t=time.time(), v=v)
     return FACES_SEEN["v"]
