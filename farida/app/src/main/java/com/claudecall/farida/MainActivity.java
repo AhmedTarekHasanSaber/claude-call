@@ -621,7 +621,7 @@ public class MainActivity extends Activity {
         if (isFinishing() || isChangingConfigurations() || one == null || one.get() != this || screenOff || !interactive(this)) return;
         if (CamsActivity.live == null && !ClipActivity.busy()) { BlackBox.front(false); Away.gone(this); }
     }
-    @Override protected void onResume() { super.onResume(); inFront = true;
+    @Override protected void onResume() { super.onResume(); inFront = true; Updater.front(this);
         final boolean back = Keep.behind > 0 && android.os.SystemClock.elapsedRealtime() - Keep.behind < 10_000; Keep.behind = 0;
         if (back) { touched = went = false; ui.postDelayed(() -> goBehind(0), 700); ui.postDelayed(() -> goBehind(99), 7000); } else BlackBox.front(true);
         if (Car.on(this)) Keep.service(this);   // build 133: from Android 11 on a service that was started in the dark (a start of the box) gives no microphone behind another app; asked for again while she is in front, it does

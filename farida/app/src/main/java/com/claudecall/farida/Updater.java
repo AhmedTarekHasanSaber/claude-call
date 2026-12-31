@@ -42,7 +42,7 @@ final class Updater {
 
     /** a build handed to the installer lately (and not refused since): never downloaded again for 6 h */
     static boolean handedLately(Context c, int v) {
-        return prefs(c).getInt("upd_v", 0) == v && System.currentTimeMillis() - prefs(c).getLong("upd_t", 0) < 6 * 3600_000L;
+        return prefs(c).getInt("upd_v", 0) == v && System.currentTimeMillis() - prefs(c).getLong("upd_t", 0) < (asks(c) ? 10 * 60_000L : 6 * 3600_000L);   // (a question nobody answered says nothing: asked again after ten minutes)
     }
 
     /** build 72: a build the installer refused: again after 20 min, then an hour, then every 6 h (55 MB each time, all night
@@ -52,15 +52,31 @@ final class Updater {
         return !hisTap && p.getInt("bad_v", 0) == v && System.currentTimeMillis() - p.getLong("bad_t", 0) < (n <= 1 ? 20 : n == 2 ? 60 : 360) * 60_000L;
     }
 
+    /** Dec 31: Xiaomi's Android refuses every install that comes without its question («INSTALL_FAILED_ABORTED: Permission denied», the three phones stayed on 171).
+     *  A phone that said so once gets the ordinary way from then on: Android asks, one tap, and only while Farida is in front to be asked */
+    static boolean asks(Context c) { return prefs(c).getBoolean("asks", false); }
+
+    /** she is in front again (MainActivity.onResume): the only moment Android's question can be seen; once in five minutes at most */
+    private static long frontAt;
+    static void front(Context c) {
+        long t = System.currentTimeMillis(); if (!Kid.build(c) || !asks(c) || busy || t - frontAt < 5 * 60_000) return;
+        frontAt = t; lastGit = 0; check(c);
+    }
+
     /** the installer's answer (UpdateReceiver): a failure lets the same build be tried again later */
     static void installerSaid(Context c, int status, String msg) {
         if (status == PackageInstaller.STATUS_SUCCESS || status == PackageInstaller.STATUS_PENDING_USER_ACTION) return;
+        if (status == PackageInstaller.STATUS_FAILURE_ABORTED && Kid.build(c) && !asks(c) && msg != null && msg.contains("Permission denied")) {   // (nothing is wrong with the file: it stays)
+            prefs(c).edit().putBoolean("asks", true).putLong("upd_t", 0).remove("ask_t").apply(); lastTry = lastGit = 0; state = "asks: this Android wants its question";
+            Diag.add("update: this phone's Android refuses a silent update (" + Build.MANUFACTURER + "): it asks from now on");
+            final Context app = c.getApplicationContext(); new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { lastGit = 0; check(app); }, 5000); return;   // (the thread that handed it over ends first)
+        }
         SharedPreferences p = prefs(c); int v = p.getInt("ask_v", 0), n = p.getInt("bad_v", 0) == v ? p.getInt("bad_n", 0) + 1 : 1;
         p.edit().putLong("upd_t", 0).remove("ask_t").putInt("bad_v", v).putInt("bad_n", n).putLong("bad_t", System.currentTimeMillis()).apply();
         lastTry = 0;
         state = "installer " + status + (msg == null || msg.isEmpty() ? "" : " " + msg.substring(0, Math.min(60, msg.length())));   // (Dec 31: 3 alone doesn't say whether the question was closed or Play Protect refused)
         // what it refused is never handed over again: the next try downloads afresh (a part from another build stays out)
-        File[] l = c.getFilesDir().listFiles();
+        File[] l = asks(c) && status == PackageInstaller.STATUS_FAILURE_ABORTED ? null : c.getFilesDir().listFiles();   // (a question she closed: the file is good and stays)
         if (l != null) for (File f : l) if (f.getName().startsWith("update-") && f.getName().endsWith(".apk")) f.delete();
         Diag.add("update: the installer said " + status + " " + (msg == null ? "" : msg));
     }
@@ -81,6 +97,7 @@ final class Updater {
         if (own(c) != null) {   // Dec 29 (his rule 8, every app): the car's own newest build, from the house at home; the page asks with 0 and then hears how it went with -1
             if (v < 0) return "v" + lookV + (busy ? " busy" : "");
             if (busy) { hisTap = true; return "busy"; }
+            if (asks(c)) prefs(c).edit().remove("upd_t").apply();
             lookV = -2; hisTap = true; lastGit = 0; check(c); return "look";
         }
         if (v <= mine(c)) return "mine";
@@ -162,7 +179,7 @@ final class Updater {
                     try (InputStream in = h.getInputStream()) { byte[] b = new byte[4096]; int n; while ((n = in.read(b)) > 0 && o.size() < 65536) o.write(b, 0, n); }
                     h.disconnect(); txt = o.toString("UTF-8");
                 }
-                if (Kid.build(app) && !MainActivity.inFront && !Kid.mayInstall(app)) { lookV = -1; return; }   // (Android would ask, and nobody is looking: ~80 MB for nothing, again and again)
+                if (Kid.build(app) && !MainActivity.inFront && (asks(app) || !Kid.mayInstall(app))) { lookV = -1; return; }   // (Android would ask, and nobody is looking: ~80 MB for nothing, again and again)
                 org.json.JSONObject j = new org.json.JSONObject(txt);
                 int v = j.optInt("versionCode", 0);
                 String sha = j.optString("sha256", "").toLowerCase(); lookV = v;
@@ -223,13 +240,16 @@ final class Updater {
         // Dec 23 night: installing restarts her, and nothing kept it out of a talk: it waits until nobody has talked with her for a
         // minute and a half (20 min at most; his own tap on her build number doesn't wait), and never lights a dark screen
         for (int i = 0; !hisTap && !unseen(c) && Away.on() && MainActivity.interactive(c) && i < 1200; i++) { state = "waits: an app is open"; Thread.sleep(15_000); }   // (the children's film: five hours at most)
+        final boolean ask = Kid.build(c) && asks(c);
+        for (int i = 0; ask && i < 200 && (!MainActivity.inFront || !MainActivity.interactive(c) || (!hisTap && MainActivity.talkedWithin(20 * 1000))); i++) { state = "waits: Android will ask"; Thread.sleep(3000); }   // (ten minutes; its question is seen only while she is in front)
+        if (ask && (!MainActivity.inFront || !MainActivity.interactive(c))) { lastTry = 0; return; }   // the file stays
         long t0 = System.currentTimeMillis();
-        while (!hisTap && !unseen(c) && (Kid.build(c) || MainActivity.talkedWithin(90 * 1000)) && System.currentTimeMillis() - t0 < 20 * 60 * 1000) { state = MainActivity.talkedWithin(90 * 1000) ? "waits: she is talking" : "waits: she is in front"; Thread.sleep(3000); }   // (a girl may be in a game: until she leaves, 20 min at most)
+        while (!ask && !hisTap && !unseen(c) && (Kid.build(c) || MainActivity.talkedWithin(90 * 1000)) && System.currentTimeMillis() - t0 < 20 * 60 * 1000) { state = MainActivity.talkedWithin(90 * 1000) ? "waits: she is talking" : "waits: she is in front"; Thread.sleep(3000); }   // (a girl may be in a game: until she leaves, 20 min at most)
         meeting();   // (one that began while it waited for the film or the talk)
         if (!dark && !Kid.build(c) && (MainActivity.screenOff || !MainActivity.interactive(c))) { state = "waits: the screen is off"; lastTry = 0; return; }   // the file stays: at the next look it only has to be installed
         state = "install " + v; putting = true;
-        installFile(c, v, f);
-        prefs(c).edit().putInt("upd_v", v).putLong("upd_t", System.currentTimeMillis()).apply();
+        prefs(c).edit().putInt("upd_v", v).putLong("upd_t", System.currentTimeMillis()).commit();   // (before it is handed over: a refusal comes back within the second and takes this off again)
+        try { installFile(c, v, f); } catch (Exception e) { prefs(c).edit().putLong("upd_t", 0).apply(); throw e; }
     }
 
     /** Download into f, resuming a part already there (Range: bytes=N-). → the server's X-Sha256 ("" if none). */
@@ -291,7 +311,8 @@ final class Updater {
         PackageInstaller pi = c.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         sp.setAppPackageName(c.getPackageName());
-        if (Build.VERSION.SDK_INT >= 31) sp.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        if (Build.VERSION.SDK_INT >= 31 && !asks(c)) sp.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        if (asks(c)) for (PackageInstaller.SessionInfo o : pi.getMySessions()) if (c.getPackageName().equals(o.getAppPackageName())) try { pi.abandonSession(o.getSessionId()); } catch (Exception ignored) { }   // (questions nobody answered: 75 MB each)
         int id = pi.createSession(sp);
         boolean ok = false;
         try (PackageInstaller.Session s = pi.openSession(id)) {
