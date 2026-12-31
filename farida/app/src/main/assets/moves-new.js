@@ -342,4 +342,51 @@
       if (blow > .05) { for (let i = 0; i < 3; i++) { const a = (ms / 400 + i / 3) % 1; k.curve(f.x + u * (4 + a * 18), f.y + u * 34 * f.s - i * u * 3, f.x + u * (12 + a * 18), f.y + u * (30 - i * 3) * f.s, f.x + u * (20 + a * 18), f.y + u * 34 * f.s - i * u * 3); k.line(k.rgb(C.white, blow * (1 - a)), u * 1); } k.say("فووو", f.x - u * 22, f.y + u * 44 * f.s, u * 6, C.white, blow); }
       me(() => k.at(0, 0, 0, q, () => { if (blow > .1) { k.oval(0, 34, 4, 4 * blow); k.fill(k.rgb("120,40,60")); } else if (bite > 0 && bite < 1) { k.oval(0, 34, 9, 3 + 4 * Math.abs(sin(ms / 60))); k.fill(k.rgb("120,40,60")); } }));
     } });
+
+  // snail: a little snail crawls slowly along the bottom of her screen, its shell a spiral, its eyes on stalks that stretch and fold; a shiny trail behind it; her eyes follow it all the way, and she gives it a «يلا يا بطيء!»
+  const SN = "232,170,96", SN2 = "176,110,60", SNB = "176,214,120";
+  M.add("snail", "حلزونة", { dur: 6400,
+    start(o, k) { k.mood("curious", 1200); o.on(1300, () => k.mood("happy", 900)); o.on(3000, () => k.mood("giggle", 900)); o.on(4600, () => { k.mood("joy", 900); k.bounce(); }); },
+    draw(o, t, ms, k) {
+      const u = k.u, W0 = k.W, H = k.H, q = pop(t, .02, .1), go = k.inOut(k.seg(t, .04, .9)), X = k.lerp(W0 * .15, W0 * .85, go), Y = H * .86, inch = Math.abs(sin(ms / 420)), stalk = 1 - k.bump(k.seg(t, .44, .56)) * .8;
+      k.look((X / W0 - .5) * 1.6, .8, 120); stay(t, .9, { y: -.1 });
+      ctx.save(); ctx.globalAlpha *= .55 * span(t, .05, .1, .9, .97); ctx.beginPath(); ctx.moveTo(W0 * .15 - u * 10, Y + u * 4); ctx.lineTo(X - u * 10, Y + u * 4); k.line(k.rgb("200,230,255"), u * 1.6); for (let x = W0 * .17; x < X - u * 12; x += u * 14) { k.oval(x + (ms / 40 % (u * 14)), Y + u * 4, u * .6); k.fill(k.rgb(C.white, .9)); } ctx.restore();
+      k.at(X, Y, 0, u * .5 * q, () => {
+        ctx.beginPath(); ctx.moveTo(-34, 8); ctx.quadraticCurveTo(-30, -2 - inch * 2, 0, 0); ctx.quadraticCurveTo(26, 2, 36, -6 - inch * 3); ctx.quadraticCurveTo(40, 8, 30, 10); ctx.closePath(); k.fill(k.rgb(SNB));
+        for (const [dx, dl] of [[26, 0], [34, .3]]) { const tip = 24 * stalk; k.curve(dx, -4, dx + 3 + sin(ms / 300 + dl) * 2, -4 - tip * .6, dx + 5, -4 - tip); k.line(k.rgb(SNB), 3); k.oval(dx + 5, -4 - tip, 3.6); k.fill("#fff"); k.oval(dx + 6, -4 - tip, 1.8); k.fill(k.rgb(C.ink)); }
+        k.oval(-6, -14, 22, 20); k.fill(k.ball(-12, -22, 24, SN)); ctx.beginPath(); for (let a = 0; a < TAU * 2.6; a += .2) { const r = 18 - a * 2.6, x = -6 + cos(a + ms / 2000) * r, y = -14 + sin(a + ms / 2000) * r * .9; a ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } k.line(k.rgb(SN2), 2.4);
+      });
+      if (t > .5 && t < .8) k.say("يلا يا بطيء!", W0 * .5, H * .3, u * 7, C.white, span(t, .5, .54, .74, .8));
+    } });
+
+  // crab: a red crab walks sideways in and out, snapping its two claws «طق طق», little bubbles go up from its mouth; it stops in front of her and waves a claw; she laughs and snaps back with her eyes
+  const CR = "238,84,64", CR2 = "190,52,40";
+  M.add("crab", "كابوريا", { dur: 6000,
+    start(o, k) { k.mood("surprised", 700); o.on(800, () => k.mood("curious", 1200)); o.on(2200, () => k.mood("happy", 900)); o.on(2600, () => k.bounce()); o.on(3400, () => k.bounce()); o.on(4400, () => { k.mood("giggle", 1100); }); },
+    draw(o, t, ms, k) {
+      const u = k.u, W0 = k.W, H = k.H, q = pop(t, .02, .1), inX = k.inOut(k.seg(t, .02, .3)), outX = k.inOut(k.seg(t, .8, .98)), X = W0 * (1.1 - .6 * inX - .7 * outX), Y = H * .84 - Math.abs(sin(ms / 110)) * u * 1.2 * (inX < 1 || outX > 0 ? 1 : 0), snap = k.bump((t * 9) % 1) * (t > .34 && t < .78 ? 1 : .2), wave = k.bump(k.seg(t, .56, .72));
+      stay(t, .85, { y: -.1 }); k.look((X / W0 - .5) * 1.6, .8, 120);
+      k.at(X, Y, 0, u * .5 * q, () => {
+        for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) { const ph = sin(ms / 90 + i * 1.3 + (sx > 0 ? 1.5 : 0)) * 4; ctx.beginPath(); ctx.moveTo(sx * (14 + i * 6), 6); ctx.lineTo(sx * (24 + i * 7), 12 + ph * .5); ctx.lineTo(sx * (28 + i * 7), 22 + ph); k.line(k.rgb(CR2), 3.4); }
+        for (const sx of [-1, 1]) { const up = sx > 0 ? wave * 14 : 0, open = .35 * snap; k.curve(sx * 18, -2, sx * 30, -14 - up, sx * 34, -20 - up); k.line(k.rgb(CR2), 4); k.at(sx * 36, -24 - up, sx * (.3 + open), 1, () => { ctx.beginPath(); ctx.ellipse(0, 0, 9, 6, 0, 0, TAU); k.fill(k.rgb(CR)); }); k.at(sx * 36, -24 - up, sx * (-.3 - open), 1, () => { ctx.beginPath(); ctx.ellipse(sx * 2, -4, 7, 4, 0, 0, TAU); k.fill(k.rgb(CR)); }); }
+        k.oval(0, 0, 26, 16); k.fill(k.ball(-6, -6, 28, CR)); for (const sx of [-1, 1]) { k.line && (ctx.beginPath(), ctx.moveTo(sx * 6, -12), ctx.lineTo(sx * 8, -22)); k.line(k.rgb(CR2), 2.4); k.oval(sx * 8, -24, 4); k.fill("#fff"); k.oval(sx * 8.6, -24, 2); k.fill(k.rgb(C.ink)); } k.curve(-6, 4, 0, 8, 6, 4); k.line(k.rgb(CR2), 1.8);
+        for (let i = 0; i < 3; i++) { const a = (ms / 1400 + i / 3) % 1; k.oval(4 + sin(ms / 300 + i) * 3, -10 - a * 40, 2 + a * 2); k.line(k.rgb("200,230,255", .8 * (1 - a)), 1); }
+      });
+      if (snap > .7 && t > .36 && t < .76) k.say("طق!", X + u * 22, Y - u * 22, u * 5, C.white, .9);
+    } });
+
+  // balloon: she blows a red balloon, her cheeks puff, it grows with each breath, a knot and a string; it wriggles free and floats up and away; her eyes go up with it and she waves «باي يا بلونة!»
+  const BL = "240,70,90";
+  M.add("balloon", "بلونة", { dur: 6200,
+    start(o, k) { k.mood("curious", 600); o.on(500, () => k.pose({ w: 1.06, h: .92 }, 500)); o.on(1200, () => k.pose({ w: 1.06, h: .92 }, 500)); o.on(1900, () => k.pose({ w: 1.06, h: .92 }, 500)); o.on(2700, () => k.mood("surprised", 700)); o.on(3300, () => k.look(0, -.9, 1600)); o.on(4900, () => { k.mood("happy", 1000); k.bounce(); }); },
+    draw(o, t, ms, k) {
+      const u = k.u, f = k.f, W0 = k.W, q = pop(t, .02, .08), size = k.ease(k.seg(t, .06, .42)) * .8 + .2 + .04 * sin(ms / 140) * (t < .42 ? 1 : 0), fly = k.inOut(k.seg(t, .46, .92)), BX = f.x + u * (60 + fly * 20) * f.s + sin(ms / 400) * u * 4 * fly, BY = f.y + u * 46 * f.s - fly * k.H * .9;
+      stay(t, .45, { y: -.12 });
+      k.at(BX, BY, sin(ms / 500) * .12 * fly, u * .5 * q, () => {
+        ctx.beginPath(); for (let i = 0; i <= 24; i++) { const a = i / 24 * TAU; ctx.lineTo(cos(a) * 26 * size, -30 * size + sin(a) * 32 * size); } k.fill(k.ball(-8 * size, -42 * size, 34 * size, BL)); k.oval(-9 * size, -44 * size, 4 * size, 8 * size, -.4); k.fill(k.rgb(C.white, .6));
+        ctx.beginPath(); ctx.moveTo(-3, 1); ctx.lineTo(3, 1); ctx.lineTo(0, -3); ctx.closePath(); k.fill(k.rgb(BL)); if (fly > 0) { k.curve(0, 2, 8 * sin(ms / 160), 22, 0, 42); k.line(k.rgb(C.white, .8), 1.4); }
+      });
+      if (t < .44) { const b = k.bump((t * 3 / .44) % 1); me(() => k.at(0, 0, 0, q, () => { k.oval(0, 34, 5 + 2 * b, 5 + 2 * b); k.fill(k.rgb("120,40,60")); })); }
+      if (t > .78) k.say("باي يا بلونة!", W0 * .5, k.H * .26, u * 7, C.white, span(t, .78, .82, .94, .98));
+    } });
 })(typeof window === "undefined" ? globalThis : window);
