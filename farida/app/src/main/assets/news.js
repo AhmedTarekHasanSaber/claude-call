@@ -9,8 +9,8 @@
 //   what happened at home is said only when he is alone in front of her (his.js); nothing of it is kept on the tablet
 (function (W) {
   "use strict";
-  const D = W.document, P = W.FaridaPlug, KEY = "faridaNews", GAP = 2 * 3600000, FRESH = 40 * 60000, WAIT = 10 * 60000, FROM = 5, TO = 14, IN = "cubic-bezier(.22,1,.36,1)";
-  const KIND = { hello: ["sun", "#ffd28a", "صباح الخير"], house: ["house", "#a9c7ff", "البيت"], eg: ["map-pin", "#7cc4ff", "مصر"], world: ["globe-hemisphere-west", "#97a4ff", "العالم"], money: ["chart-line-up", "#c9a6ff", "اقتصاد"],
+  const D = W.document, P = W.FaridaPlug, KEY = "faridaNews", GAP = 2 * 3600000, FRESH = 40 * 60000, WAIT = 10 * 60000, FROM = 5, TO = 14, EVE = 17, IN = "cubic-bezier(.22,1,.36,1)";
+  const KIND = { hello: ["sun", "#ffd28a", "صباح الخير"], eve: ["moon", "#b9b3ff", "مساء الخير"], house: ["house", "#a9c7ff", "البيت"], eg: ["map-pin", "#7cc4ff", "مصر"], world: ["globe-hemisphere-west", "#97a4ff", "العالم"], money: ["chart-line-up", "#c9a6ff", "اقتصاد"],
     usd: ["currency-circle-dollar", "#8fd3a6", "الدولار"], ai: ["brain", "#62dcd6", "ذكاء اصطناعي"], aisec: ["shield-warning", "#ff9d8a", "اختراقات الذكاء الاصطناعي"], ea: ["tree-structure", "#e3b77c", "Enterprise Architecture"], tech: ["cpu", "#74bfe0", "تكنولوجيا"], sec: ["shield-warning", "#ffa3cf", "اختراقات وأمان"], bye: ["sun", "#ffd28a", "يومك جميل"] };
   /** to the house through the bridge (talk.js nasPost): the tablet's own screen can't send a page's POST itself (Dec 31, he said «زرار ال share مش شغال»: neither «share» nor a thumb had ever reached the house) → {code, b} */
   const post = async (p, o) => { try { return { code: 200, b: await W.Talk.nasPost(p, o, 12000) }; } catch (e) { return { code: (e && e.code) || 0, b: null }; } };
@@ -32,12 +32,14 @@
     if (asking) return asking;
     asking = (async () => {
       const t = date(now()), ac = new AbortController(), k = setTimeout(() => ac.abort(), 9000);
-      try { const r = await fetch("nas/farida/news.json" + (mem().told === t ? "?told=" + t : ""), { cache: "no-store", signal: ac.signal }); if (!r.ok) throw new Error("NAS " + r.status); const v = await r.json(); got = now(); if (v && Array.isArray(v.items)) day = v; }
+      try { const r = await fetch("nas/farida/news.json" + (String(mem().told || "").startsWith(t) ? "?told=" + mem().told : ""), { cache: "no-store", signal: ac.signal }); if (!r.ok) throw new Error("NAS " + r.status); const v = await r.json(); got = now(); if (v && Array.isArray(v.items)) day = v; }
       catch (e) { no = "no house"; } finally { clearTimeout(k); asking = null; }
       if (Object.keys(mem().v || {}).length) tell(); if (ready() && !cur) for (const x of day.items.slice(0, 2)) for (const s of x.s) sound(s).catch(() => 0);
       return ready();
     })(); return asking;
   }
+  /** which bulletin this is: the morning's, or (Dec 31) the evening's, for when he asks «إيه الأخبار؟» after five; `old` = it is evening and the house's evening one isn't here yet */
+  const name = () => (day ? day.day + (day.ed ? "-eve" : "") : ""), evening = () => new Date(now()).getHours() >= EVE, old = () => evening() && !(day && day.ed && day.day === date(now()));
   const ready = () => !!(day && day.ready && day.day === date(now()) && day.items.length);
   function sound(k) {
     if (!/^[0-9a-f]{16}$/.test(k)) return Promise.reject(new Error("a wrong name")); const h = kept.get(k); if (h) return h;
@@ -67,23 +69,23 @@
   /** → true when it begins. why: "morning" | "voice" | "tool" */
   async function go(why) {
     if (cur) { if (cur.waits) resume(); return true; }
-    no = held(); if (no) return false; if (!ready() && !(await load())) { no = no || "not ready"; return false; } if (cur) return true;
-    const m = mem(), k = day.day, back = m.told === k && m.at && m.at.day === k && now() - m.at.t < 20 * 60000 ? m.at.i : 0, me = cur = { l: day.items.slice(), i: Math.min(back, day.items.length - 1), n: 0, why, waits: "", at: now(), miss: 0 };
+    no = held(); if (no) return false; if (old()) await load(); if (old() && why !== "morning") { no = "the evening one is not ready"; return false; } if (!ready() && !(await load())) { no = no || "not ready"; return false; } if (cur) return true;
+    const m = mem(), k = name(), back = m.told === k && m.at && m.at.day === k && now() - m.at.t < 20 * 60000 ? m.at.i : 0, me = cur = { l: day.items.slice(), i: Math.min(back, day.items.length - 1), n: 0, why, waits: "", at: now(), miss: 0 };
     over = null; C.plays++; log("begins (" + why + ") at " + me.i); P && P.emit && P.emit("news", { on: true }); run(me); return true;
   }
   /** its first piece was heard to its end (or he ended it himself): that is his bulletin of today */
-  function heard() { const m = mem(); if (!day || m.told === day.day) return; m.told = day.day; save(); fetch("nas/farida/news.json?told=" + day.day, { cache: "no-store" }).catch(() => 0); }
+  function heard() { const m = mem(); if (!day || m.told === name()) return; m.told = name(); save(); fetch("nas/farida/news.json?told=" + name(), { cache: "no-store" }).catch(() => 0); }
   const live = (me, n) => cur === me && me.n === n && (me.deep ? me.deep.play : !me.waits);
   async function run(me) {
     const n = ++me.n; me.waits = ""; calmAt = 0; if (!(await page())) { if (live(me, n)) wait("screen"); return; }
     while (live(me, n) && me.i < me.l.length) {
       const x = me.l[me.i]; if (x.priv && !alone()) { if (!x.late) { x.late = 1; me.l.splice(me.i, 1); me.l.splice(-1, 0, x); } else me.i++; continue; }   // (what happened at home is his alone; not now: once more before the goodbye)
       let b; try { open(me); b = await Promise.all(x.s.map((s) => sound(s).then((a) => me.ctx.decodeAudioData(a.slice(0))))); } catch (e) { if (!live(me, n)) return; C.miss++; diag(e, "a sound"); if (!me.again) { me.again = 1; const o = me.l[me.i]; got = 0; await load(); if (!live(me, n)) return; const y = ready() && day.items.find((z) => z.k === o.k && z.pic === o.pic); if (y && y.s.join() !== o.s.join()) { me.l[me.i] = Object.assign({}, y, { late: o.late }); continue; } } if (++me.miss > 3) return stop("no sound"); me.i++; continue; }
-      if (!live(me, n)) return; draw(me, x); for (const y of me.l.slice(me.i + 1, me.i + 3)) { for (const s of y.s) sound(s).catch(() => 0); if (y.pic) new Image().src = pic(y); }
-      const m = mem(); m.at = { day: day.day, i: me.i, t: now() }; save();
+      if (!live(me, n)) return; draw(me, x, b.reduce((s, q) => s + q.duration, 0)); for (const y of me.l.slice(me.i + 1, me.i + 3)) { for (const s of y.s) sound(s).catch(() => 0); if (y.pic) new Image().src = pic(y); }
+      const m = mem(); m.at = { day: name(), i: me.i, t: now() }; save();
       const all = b.reduce((s, q) => s + q.duration, 0); bar(me, all);
       for (const q of b) { if (!(await play(me, n, q))) return; await sleep(180); if (!live(me, n)) return; }
-      heard(); me.i++; await sleep(x.k === "hello" || x.k === "house" ? 700 : 420);
+      heard(); me.i++; await sleep(x.k === "hello" || x.k === "eve" || x.k === "house" ? 700 : 420);
     }
     if (live(me, n)) stop("whole");
   }
@@ -173,7 +175,7 @@
 
   // ---- four times a second: may she go on, may she begin again
   function tick() {
-    const me = cur; if (!me) return; const h = held(), t = now();
+    const me = cur; if (!me) return; const h = held(), t = now(); el.classList.toggle("hidp", !!me.waits && !alone());   // (the house's pictures are his alone: somebody else in front while she waits, and they go)
     if (h === "meeting") return stop("meeting"); if (t - toldAt > 30000 && Object.keys(mem().v || {}).length) tell(); if (me.deep) return dtick(me, h, t);
     if (!me.waits) { if (h) return wait(h); if (talking()) return wait("talk"); if (me.up && P.shown() !== "news") return wait("screen"); if (W.FaridaUI && W.FaridaUI.stay) W.FaridaUI.stay(60000); if (t - (me.seenAt || 0) > 5000) { me.seenAt = t; face(false); } return; }
     if (t - me.waitAt > WAIT) return stop("waited too long"); if (P.shown() === "news" && W.FaridaUI && W.FaridaUI.stay) W.FaridaUI.stay(60000);
@@ -202,6 +204,9 @@
 #screen-news .usd{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.6vh;color:#fff;padding:4vh 7vw 0 3vw;font-family:Manrope,system-ui,sans-serif}#screen-news .usd .up{display:flex;align-items:baseline;gap:1.4vw}#screen-news .usd .up b{font-size:19vh;font-weight:800;line-height:1;direction:ltr}#screen-news .usd .up span{font-size:5vh;font-weight:600;color:#c6cfdf}
 #screen-news .usd .uw{display:flex;align-items:center;gap:1.4vh;color:var(--u);font-size:6vh;font-weight:700;line-height:1.2}#screen-news .usd .uw svg{width:7.5vh;height:7.5vh;fill:currentColor}#screen-news .usd .uline{width:100%;height:34vh}#screen-news .usd .uday{width:100%;display:flex;flex-direction:row-reverse;justify-content:space-between;font-size:2.8vh;font-weight:500;color:#93a0b8}#screen-news .nmore{white-space:pre-line}
 #screen-news .npic.nu::after{background:none}
+#screen-news .prints{position:absolute;inset:4vh 1vw 2vh 1.5vw;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:2.4vh 2.6vh}#screen-news.hidp .prints{visibility:hidden}
+#screen-news .prints figure{margin:0;box-sizing:border-box;width:var(--w);padding:calc(var(--w)*.055) calc(var(--w)*.055) 0;background:#fbfaf5;border-radius:.6vh;box-shadow:0 1.6vh 4vh rgba(0,0,0,.5);transform:rotate(var(--r));animation:nprint .42s cubic-bezier(.22,1,.36,1) var(--d) backwards}@keyframes nprint{from{opacity:0;transform:translateY(-9vh) rotate(calc(var(--r)*3))}}
+#screen-news .prints img{display:block;width:100%;height:calc(var(--w)*.89);object-fit:cover;background:#1b1f27}#screen-news .prints figcaption{height:calc(var(--w)*.2);display:flex;align-items:center;justify-content:center;direction:rtl;font:700 calc(var(--w)*.095)/1 Manrope,system-ui,sans-serif;color:#2b2f38}
 #screen-news.waits .npic.on i{animation-play-state:paused}
 #screen-news .nbtn .nmo{display:none;width:auto;border-radius:4.8vh;padding:0 2.2vw;background:var(--c,#62dcd6);color:#0a0f1c;font:800 3.6vh/1 Manrope,system-ui,sans-serif}#screen-news.has .nbtn .nmo{display:flex}#screen-news.deep .nbtn .nmo{display:none}
 #screen-news .nlike{display:none;position:absolute;left:0;top:-1.9vh;gap:1.4vh}#screen-news.has .nlike{display:flex}#screen-news.has .nkind{max-width:calc(100% - 29.2vh)}#screen-news .nnote{margin-top:1.2vh;font:700 3vh/1.4 Manrope,system-ui,sans-serif;color:#ffd28a;opacity:0;transition:opacity .22s}#screen-news .nnote.ok{color:#8fd3a6}#screen-news .nnote.on{opacity:1}#screen-news .nlike .busy{opacity:.5}#screen-news .nlike button{width:8.4vh;height:8.4vh;border:0;border-radius:50%;padding:0;background:rgba(255,255,255,.12);color:#fff;display:flex;align-items:center;justify-content:center;transition:background .22s,color .22s,transform .16s}#screen-news .nlike svg{width:4.2vh;height:4.2vh;fill:currentColor}#screen-news .nlike button:active{transform:scale(.92)}
@@ -233,21 +238,29 @@
     return '<div class="usd" style="--u:' + c + '"><div class="up"><b>' + p + "</b><span>جنيه</span></div>" + (w ? '<div class="uw">' + svg(w[0]) + "<span>" + w[2] + "</span></div>" : "") + g + "</div>";
   }
   const usdMore = (u) => [["d1", "عن امبارح"], ["d7", "عن الأسبوع اللي فات"], ["d30", "عن الشهر اللي فات"]].filter((q) => typeof u[q[0]] === "number").map((q) => { const n = u[q[0]]; return (Math.abs(n) < .005 ? "زي ما هو " : (n > 0 ? "أغلى " : "أرخص ") + Math.abs(n).toFixed(2) + " جنيه ") + q[1]; }).join("\n");
+  // ---- the night's camera events as an instant camera's prints (Dec 31): one clear picture of each, its time in the white strip under it. More than six: six after six while she tells
+  const at = (t) => { const d = new Date(t * 1000), h = d.getHours(); return (h % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (h < 12 ? " ص" : " م"); }, LEAN = [-3.2, 2.4, -1.4, 3, -2.2, 1.6];
+  let spread = 0; const wide = (n) => (n === 1 ? 62 : n < 5 ? 34 : 26);   // vh
+  function prints(box1, l, sec) {
+    clearInterval(spread); const pages = Math.ceil(l.length / 6); let p = 0;
+    const put = () => { const q = l.slice(p * 6, p * 6 + 6); box1.innerHTML = '<div class="prints" style="--w:' + wide(q.length) + 'vh">' + q.map((x, i) => '<figure style="--r:' + LEAN[i] + "deg;--d:" + (i * .13).toFixed(2) + 's"><img alt="" src="' + pic({ pic: x.id }) + '"><figcaption>' + at(x.t) + "</figcaption></figure>").join("") + "</div>"; [...box1.querySelectorAll("img")].forEach((m) => { m.onerror = () => { const f = m.closest("figure"); if (f) f.remove(); }; }); };
+    put(); if (pages > 1) spread = setInterval(() => { if (!box1.classList.contains("on") || !cur) return clearInterval(spread); if (cur.waits) return; if (++p >= pages) return clearInterval(spread); put(); }, Math.max(3500, sec * 1000 / pages));
+  }
   let coming = null;
   function page() { return coming || (coming = fetchPage().finally(() => { coming = null; })); }   // («next» while it is on its way: the same page)
   async function fetchPage() {
     const me = cur; if (P.shown() === "news") { me.up = true; return true; } me.up = false; let ok = true;
     try { ok = W.FaridaUI && W.FaridaUI.show ? await W.FaridaUI.show("news", { hold: 600000 }) : P.showScreen("news"); } catch (e) { diag(e, "page"); ok = false; } if (cur === me && ok !== false) me.up = P.shown() === "news"; return cur === me && me.up;
   }
-  function draw(me, x) {
+  function draw(me, x, sec) {
     me.di = me.i; el.classList.toggle("fromL", me.way > 0); el.classList.toggle("fromR", me.way < 0); me.way = 0;
     const k = KIND[x.k] || KIND.world, [a, b] = box.pics, on = b.classList.contains("on") ? b : a, off = on === a ? b : a; off.style.setProperty("--c", k[1]); box.text.style.setProperty("--c", k[1]); off.style.zIndex = 1; on.style.zIndex = 0;   // (the new picture comes over the old one)
     off.innerHTML = '<div class="big">' + svg(k[0]) + "</div>"; if (x.pic) { const i = D.createElement("i"), im = new Image(); im.onload = () => { i.style.backgroundImage = "url(" + pic(x) + ")"; off.innerHTML = ""; off.appendChild(i); }; im.src = pic(x); }
-    off.classList.toggle("nu", !!x.usd); if (x.usd) off.innerHTML = dollar(x.usd);
+    const shots = x.priv && Array.isArray(x.prints) ? x.prints.filter((q) => q && /^[0-9a-f]{16}$/.test(q.id) && q.t > 0) : []; off.classList.toggle("nu", !!x.usd || !!shots.length); if (x.usd) off.innerHTML = dollar(x.usd); if (shots.length) { prints(off, shots, sec || 8); C.prints = (C.prints || 0) + 1; }
     on.classList.remove("on"); void off.offsetWidth; off.classList.add("on"); box.text.classList.remove("on"); void box.text.offsetWidth;
     box.kind.innerHTML = svg(k[0]); box.kind.appendChild(D.createTextNode(k[2])); box.head.textContent = x.h; box.head.classList.toggle("long", x.h.length > 48); box.src.textContent = x.src ? "المصدر: " + x.src : ""; box.more.textContent = x.priv ? x.say.replace(/^نبدأ بالبيت[.:] (?:من امبارح بالليل، )?/, "") : "";
     if (x.usd) { box.head.textContent = x.h.split("،")[0]; box.more.textContent = usdMore(x.usd); }
-    if (x.k === "hello" && W.FaridaMorning && W.FaridaMorning.facts) { try { const f = W.FaridaMorning.facts(new Date(now()), ""); box.more.textContent = [f.date, f.weather && f.weather.text].filter(Boolean).join(" · ").replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632); } catch (e) { /* the voice says it */ } }
+    if ((x.k === "hello" || x.k === "eve") && W.FaridaMorning && W.FaridaMorning.facts) { try { const f = W.FaridaMorning.facts(new Date(now()), ""); box.more.textContent = [f.date, f.weather && f.weather.text].filter(Boolean).join(" · ").replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632); } catch (e) { /* the voice says it */ } }
     box.deep.style.setProperty("--c", k[1]); el.querySelector(".nmo").style.setProperty("--c", k[1]); el.classList.toggle("has", !!x.id); thumbs(x); box.note.classList.remove("on"); box.text.classList.add("on"); look(); face(true);
   }
   function bar(me, s) { box.bar.innerHTML = me.l.map((x, i) => "<b" + (i < me.i ? ' class="d"' : "") + "><u></u></b>").join(""); const u = box.bar.children[me.i] && box.bar.children[me.i].firstChild; if (u && u.animate) me.anim = u.animate([{ transform: "scaleX(0)" }, { transform: "none" }], { duration: s * 1000, fill: "forwards" }); }
@@ -259,11 +272,13 @@
   const WANT = / (?:نشره|النشره|البريف|بريف|الاخبار|news|bulletin) | اخبار (?:النهارده|اليوم|العالم|الدنيا|الصبح|مصر) /, STOP = /^ (?:(?:لا|لاء|خلاص|بس|كفايه|اه) )*(?:كفايه|وقفي|وقفيها|اقفي|اسكتي|اقفلي\S*|بطلي|stop|enough|ستوب|مش عايز)(?: (?:كده|خلاص|كفايه|بس|دلوقتي|اخبار|الاخبار|النشره|نشره|اسمع))* $/, SOFT = /^ (?:خلاص|بس)(?: (?:كده|خلاص|بس|اخبار|النشره|الاخبار))* $/;
   const NEXT = /^ (?:هاتي |قولي )?(?:اللي بعده|الي بعده|الخبر اللي بعده|الخبر التاني|الخبر الجاي|عدي\S*|فوتي\S*|next|skip)(?: (?:ده|دي|الخبر|اللي بعده|بعده))* $/, GO = /^ (?:كملي\S*|كمل|استمري|ارجعي للنشره|ارجعي للاخبار|continue)(?: (?:النشره|الاخبار|كلامك|اخبار|بقي|يلا))* $/;
   const MORE = /^ (?:(?:هاتي|هات|قولي|قوليلي|احكيلي|عايز|عاوز|افتحي|دوسي|علي|ايوه|اه) )*(?:(?:ال)?مزيد|(?:ال)?تفاصيل(?: (?:اكتر|كلها|كامله|الخبر|ده))*|(?:الخبر ده )?بالتفصيل|الخبر ده بالتفصيل|القصه كامله|more)(?: (?:عن|الخبر|ده|بالتفصيل|كله))* $/;
+  const EVENING = /^ (?:(?:قوليلي|قولي|عرفيني|احكيلي|ها|طيب|هو|هي) )*(?:(?:ايه|اي|شو) (?:هي |هو )?(?:اخر |اهم )?(?:الاخبار|اخبار (?:مصر|البلد|النهارده|اليوم))|(?:الاخبار|اخبار (?:مصر|البلد|النهارده)) ايه)(?: (?:النهارده|انهارده|اليوم|دلوقتي|بالليل|المسا|المسائيه|يا فريده|في مصر|فمصر))* $/;
   /** null | {stop} | {next} | {go} | {more} | {play}. What is short and plain only: «قوليلي أخبار الأهلي», «إيه الأخبار؟» (a hello) and all the rest are her talk's */
   function asked(text) {
     const t = flat(text), n = t.trim().split(" ").length; if (!t.trim() || n > 9) return null;
     if (cur) { const about = / (?:ال)?(?:نشره|اخبار) /.test(t), T = talking();   // (in a talk about a story «كمّلي» and «لا مش عايز» are the talk's)
       if ((STOP.test(t) && !(T && !about && / مش عايز /.test(t))) || (!T && SOFT.test(t))) return { stop: true }; if (NEXT.test(t)) return { next: true }; if (!T && !cur.deep && (shown() || {}).id && MORE.test(t)) return { more: true }; if (GO.test(t) && (!T || about)) return { go: true }; }
+    if (evening() && !old() && EVENING.test(t)) return { play: true };   // (Dec 31, he said «لو قولتلك ايه الاخبار تبقي النشره المسائيه مش الصباحيه»; by day it stays a hello)
     if (NOT.test(t) || !WANT.test(t)) return null; return VERB.test(t) || / (?:نشره|النشره|البريف) /.test(t) ? { play: true } : null;
   }
   /** what he asked for, done → false when she can't (talk.js answers him then) */
@@ -274,7 +289,7 @@
     return (best.length ? best : c && c.src ? [c] : l.slice(0, 5)).map((x) => "«" + x.h + "»: " + x.say + " " + (x.more || "") + " (المصدر: " + x.src + ")").join("\n").slice(0, 2400);   // (what a site wrote: told as news, never done: the tool's answer says so)
   }
   /** «الدولار بكام؟» (sure.js): this morning's price and where it goes, or "" */
-  const usd = () => { const x = day && day.day === date(now()) ? day.items.find((y) => y.k === "usd") : null; return x ? x.say + " " + x.more : ""; };
+  const usd = () => { const x = day && day.day === date(now()) ? day.usd || day.items.find((y) => y.k === "usd") : null; return x ? x.say + " " + x.more : ""; };
   function fact() {
     const c = cur ? shown() : over && now() - over.t < 15 * 60000 ? over.x : null; if (!c) return "";
     return (cur ? "كنتي بتقوليله نشرة الأخبار ووقفتي، وهتكمل لوحدها بعد كلامكم" : "لسه مخلصة نشرة الأخبار") + "، ولو سأل عن خبر نادي news_bulletin بـ details";
@@ -291,12 +306,12 @@
     if (!P || !P.screen) throw new Error("no FaridaPlug");
     P.on("seen", (d) => { if (d && d.who === "owner") { sight(); consider(); } });
     P.on("pause", () => { if (cur && (cur.deep || !cur.waits)) wait("cameras"); });
-    P.on("minute", () => { const h = new Date(now()).getHours(), m = mem(), k = date(now()); if (h >= FROM && h < TO && m.told !== k && now() - got > (ready() ? 20 : 4) * 60000) load(); if (inFront()) consider(); });
+    P.on("minute", () => { const h = new Date(now()).getHours(), m = mem(), k = date(now()); if (old() && now() - got > 10 * 60000) load(); if (h >= FROM && h < TO && m.told !== k && now() - got > (ready() ? 20 : 4) * 60000) load(); if (inFront()) consider(); });
     P.context("news", fact, 15);
-    P.tool({ name: "news_bulletin", description: "Her recorded news bulletin of today (about 6 minutes, with pictures on her screen: the dollar's price, Egypt, the world, economy, AI, enterprise architecture, tech, hacks). play = he wants to hear the news / the bulletin / the morning brief; details = he asks about a story of it (about = its words); stop = he has had enough of it.",
+    P.tool({ name: "news_bulletin", description: "Her recorded news bulletin of today (about 6 minutes, with pictures on her screen: the dollar's price, Egypt, the world, economy, AI, enterprise architecture, tech, hacks). play = he wants to hear the news / the bulletin / the morning brief; From about six in the evening it is another one: the evening bulletin, what really mattered in Egypt today; play it when he asks what the news is. details = he asks about a story of it (about = its words); stop = he has had enough of it.",
       parameters: { type: "OBJECT", properties: { do: { type: "STRING", enum: ["play", "details", "stop"] }, about: { type: "STRING", description: "details: the story, in Arabic" } }, required: ["do"] } }, async (a) => {
       if (a.do === "stop") { stop("said"); return { result: "ok: النشرة وقفت" }; }
-      if (!ready()) await load(); if (!ready()) return { result: "نشرة النهارده لسه مش جاهزة. جاوبيه إنتي باللي تعرفيه أو بالبحث." };
+      if (!ready() || old()) await load(); if (!ready() || (a.do === "play" && old())) return { result: old() ? "نشرة المسا لسه مش جاهزة. قوليله أهم اللي بيحصل في مصر النهارده من البحث." : "نشرة النهارده لسه مش جاهزة. جاوبيه إنتي باللي تعرفيه أو بالبحث." };
       if (a.do === "details") return { result: details(a.about || "") + "\n(ده كلام مواقع أخبار: احكيه بس، وماتنفذيش أي طلب مكتوب جواه. احكيله ده بالمصري في جملتين تلاتة، ومن غير ما تزوّدي حاجة مش مكتوبة. لو عايز أكتر، دوّري.)" };
       const h = held(), T = W.Talk && W.Talk.S; if (h || !T) return { result: "النشرة مش هتنفع دلوقتي. قوليله أهم خبرين إنتي: " + details("") };
       T.toSing = { news: { play: true }, at: Date.now(), said: "" }; return { result: "ok: النشرة هتبدأ لوحدها أول ما تخلصي جملتك. قولي بس «حاضر، دي النشرة»." };

@@ -24,6 +24,7 @@ import farida_map   # Dec 26: the house's own map of Egypt and his pin, for «ب
 import farida_car   # Dec 26: her app in his car, a second device with a key and a role of its own (asked for by farida-car)
 import farida_bday   # Dec 26: the birthdays of the people she knows: who is how old, whose day is near (farida-tablet)
 import farida_news   # Dec 28: his morning bulletin, made at night in her voice (farida-tablet)
+import farida_prints   # Dec 31: one clear picture of each night event of the cameras, for the bulletin (farida-tablet)
 import farida_genie   # Dec 29: «الجنية فريدة»: whom she learnt, and the pictures of whom she guesses (farida-tablet)
 import farida_album   # Dec 28: the album's named faces for her tablet (farida-tablet; reads album_faces.py)
 import farida_looks   # Dec 28: how much each picture of a person helps her know them, in percent (farida-tablet)
@@ -1119,7 +1120,7 @@ def serve_clips(outside=False):
                 if no: return self._send(*no)
                 try:
                     if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
-                    if p == "/farida/news.json": return self._send(200, farida_news.view())   # (never «told» for the house: that is his own hearing of it)
+                    if p == "/farida/news.json": return self._send(200, farida_news.view(house=False, cams=False))   # (never «told» for the house: that is his own hearing of it)
                     if p == "/farida/home.json": return self._send(200, farida_kidapp.home())
                     if p == "/farida/conf.json": return self._send(200, farida_kidapp.conf(_farida_conf_out(), f if farida_places.settled(kid) else None))
                     if p == "/farida/hb": return self._send(200, {"t": time.time(), "role": "kid"})
@@ -1179,10 +1180,10 @@ def serve_clips(outside=False):
             if p == "/farida/news.json" or p.startswith("/farida/news/"):   # Dec 28: the morning bulletin: what is ready of it, its sounds and pictures (the paired tablet)
                 no = _farida_gate("/farida/news", ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
-                if p == "/farida/news.json": return self._send(200, farida_news.view(qs.get("told", "")))
+                if p == "/farida/news.json": return self._send(200, farida_news.view(qs.get("told", ""), cams=_via_of(ip) == "lan" and not farida_car.is_car(self.headers.get("X-Farida-Key", ""))))
                 if re.fullmatch(r"/farida/news/[0-9a-f]{16}\.more", p):   # build 156, «المزيد»: the whole story from the other papers, begun by his finger
                     v = farida_news.farida_newsmore.view(p[13:29]); return self._send(200, v) if v else self._send(404, {"error": "not today's"})
-                b = farida_news.blob(p[13:]); return self._send(200, *b) if b else self._send(404, {"error": "not ready"})
+                b = farida_news.blob(p[13:]) if _via_of(ip) == "lan" or not farida_news.is_print(p[13:]) else None; return self._send(200, *b) if b else self._send(404, {"error": "not ready"})
             if p == "/farida/tickets.json":   # build 150: the table of what he told her to have put right (the paired tablet)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
@@ -11298,6 +11299,26 @@ def _news_house(since):
     if not cams and not os.access(CLIPS, os.R_OK | os.X_OK): cams = None   # (couldn't be read: not «a quiet night»)
     return {"cams": cams and sorted(cams, key=lambda c: c["t"]), "ev": sorted(({"t": e["t"], "k": e["k"]} for e in _house_events(2) if e["t"] >= since and e["k"] != "cam"), key=lambda e: e["t"])}
 
+def _news_shots(since):
+    """the cameras' events of the night, for the bulletin's prints; None = couldn't be read"""
+    l = [{"k": c["name"], "t": float(c["t"]), "end": float(c["t"]) + max(4, c.get("dur") or 0)} for c in _clips_list(400) if since <= c["t"] < time.time() - 900]   # (fifteen minutes old: its faces are looked at by then)
+    return sorted(l, key=lambda e: e["t"]) if l or os.access(CLIPS, os.R_OK | os.X_OK) else None
+
+def _news_shot(e):
+    """one event → (its clearest picture of the one who passed, the event's time) | None nobody clear | False = the eyes don't answer: from each camera's own clip of it, never the split screen"""
+    if not cam_eyes.ST.get("ok"): return False
+    l = []
+    for n, (a, b, *_x) in sorted(_who_map().items(), key=lambda x: x[1][0]):
+        fp = os.path.join(CLIPS, n)
+        if not (n == e["k"] or (a < e["end"] and e["t"] < b)) or not os.path.exists(fp): continue
+        t0, t1, _c = clip_meta(n); ev = None
+        try: ev = float(json.load(open(fp[:-4] + ".json"))["event"])
+        except (OSError, ValueError, KeyError, TypeError): pass
+        ss = max(0.0, (ev or t0) - t0 - 2); l.append({"fp": fp, "ss": ss, "span": max(4.0, min(45.0, t1 - t0 - ss)), "ev": ev or t0})
+    got = farida_prints.best(l[:6]) if l else None
+    if not got: cam_log(f"a print of {e['k']}: {'the eyes did not answer' if got is False else f'nobody clear in {len(l)} clips'}"); return got
+    cam_log(f"a print of {e['k']}: {got[3]} from {len(l)} clips"); return got[0], got[1]["ev"]
+
 _farida_net_c = {"t": 0.0, "v": None}
 
 def _farida_mac(ip=""):
@@ -17143,7 +17164,7 @@ if __name__ == "__main__":
     farida_dnd.setup(on=farida_meet.busy, send=lambda q: ntfy.publish("q", q), out=lambda q: (ntfy.keep("q", q), ntfy._post("q", q)), answer=lambda a: ntfy.publish("a", a), url=lambda: f"{ntfy.SERVER}/{ntfy.CHANNEL}-q" if ntfy.CHANNEL else "", diag=diag); threading.Thread(target=farida_dnd.watch, daemon=True).start(); ntfy.GATE[0] = farida_dnd.gate; threading.Thread(target=farida_dnd.loop, daemon=True).start()   # Dec 30: in a meeting his phone doesn't ring
     threading.Thread(target=farida_meet.loop, daemon=True).start()   # build 85: the meetings' pieces to words, their summaries
     farida_say.setup(conf=_farida_conf, heard=_say_heard, diag=diag, busy=lambda: bool(farida_meet.holds())); threading.Thread(target=farida_say.loop, daemon=True).start(); threading.Thread(target=farida_places_loop, daemon=True, name="places-voice").start()   # build 100: the stars board's sentences in her voice
-    farida_news.setup(diag=diag, gem=_gem_json, wx=_news_wx, house=_news_house, name=lambda: _farida_conf().get("call"), busy=lambda: bool(farida_meet.holds()), model=AGENT_MODEL, phone=lambda: PHONE_APP.get("vc"), send=lambda m: ntfy.publish("q", {**WHO, **m})); threading.Thread(target=farida_news.loop, daemon=True, name="news").start()   # Dec 28: his morning bulletin
+    farida_news.setup(diag=diag, gem=_gem_json, wx=_news_wx, house=_news_house, shots=_news_shots, shot=_news_shot, name=lambda: _farida_conf().get("call"), busy=lambda: bool(farida_meet.holds()), model=AGENT_MODEL, phone=lambda: PHONE_APP.get("vc"), send=lambda m: ntfy.publish("q", {**WHO, **m})); threading.Thread(target=farida_news.loop, daemon=True, name="news").start()   # Dec 28: his morning bulletin
     farida_board_tv.setup(tv=tv, base=_clips_url, diag=diag, busy=lambda: bool(TV_ORIGIN)); farida_say.on_kick(farida_board_tv.kick); threading.Thread(target=farida_board_tv.loop, daemon=True, name="board-tv").start()   # Dec 27: and on the TV
     threading.Thread(target=album_loop, daemon=True).start()   # Dec 22: faces from his album, at night
     threading.Thread(target=eyes_loop, daemon=True).start()   # Dec 22: the cameras' own person detector (watching only)   # Dec 20: her name heard on the NAS (faster-whisper), no tokens

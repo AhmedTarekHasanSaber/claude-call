@@ -84,12 +84,12 @@ class News(unittest.TestCase):
         self.assertFalse(a & {x["id"] for x in N._load()["items"]}); self.assertGreater(len(N._load()["seen"]), len(a))
 
     def run_all(self, ask, voice=None):
-        seq = {"n": 0}
-        def g(u, *a): seq["n"] += 1; return feed(seq["n"])
+        now = getattr(self, "now", NOW); seq = {"n": 0 if now == NOW else 7}
+        def g(u, *a): seq["n"] += 1; return feed(seq["n"], now, "" if now == NOW else feed(90 + seq["n"], now).decode().replace("https://x.test/", "https://y.test/"))
         with mock.patch.object(N, "_claude", ask), mock.patch.object(N, "record", voice or (lambda t, c=None: b"Ogg" + t.encode())):
             for _ in range(200):
-                if N._load().get("done"): break
-                N.once(NOW, get=g)
+                if N._load().get("done") and N._load()["at"] >= int(now): break
+                N.once(now, get=g)
 
     def writer(self, system, user):
         import re
@@ -108,6 +108,56 @@ class News(unittest.TestCase):
         N._st["day"] = None; self.assertTrue(N._load()["done"])   # (a restart: all is there)
         with mock.patch.object(N.time, "strftime", lambda f, *a: "2026-12-28"): N.view("2026-12-28")
         self.assertTrue(N._load()["told"]); self.assertIsNone(N._fresh(N._load(), NOW + 9999))
+
+    def day(self, d="2026-12-28"): return mock.patch.object(N.time, "strftime", lambda f, *a: d)
+
+    def test_the_cameras_night_as_prints(self):   # Dec 31: one clear picture of each event, looked for once, for him at home only
+        T = N._since(NOW); ev = [{"k": f"e{i}", "t": T + i * 600, "end": T + i * 600 + 60} for i in range(4)]; asked = []; ans = {"e0": (b"\xff\xd8\xffone", T + 5), "e1": None, "e2": (b"\xff\xd8\xfftwo", T + 1205), "e3": False}
+        def shot(e): asked.append(e["k"]); return ans[e["k"]]
+        N._h.update(shots=lambda s: list(ev), shot=shot, house=lambda s: {"cams": [{"t": T + 9}], "ev": []}); self.run_all(self.writer); self.assertTrue(N._load()["done"]); self.assertLessEqual(len(asked), 1)   # (its sounds first)
+        for i in range(5): N.once(NOW + 10 + i)
+        with self.day(): h = next(x for x in N.view()["items"] if x["k"] == "house"); self.assertNotIn("prints", next(x for x in N.view(cams=False)["items"] if x["k"] == "house")); self.assertNotIn("house", [x["k"] for x in N.view(house=False)["items"]])
+        self.assertEqual([p["t"] for p in h["prints"]], [int(T + 5), int(T + 1205)]); self.assertEqual(N.blob(h["prints"][0]["id"] + ".jpg"), (b"\xff\xd8\xffone", "image/jpeg")); self.assertTrue(N.is_print(h["prints"][0]["id"] + ".jpg")); self.assertFalse(N.is_print("0" * 16 + ".jpg")); self.assertEqual((asked.count("e0"), asked.count("e1")), (1, 1))
+        ans["e3"] = (b"\xff\xd8\xffthree", T + 1805); ev[0] = {"k": "mix", "t": T, "end": T + 60}; ans["mix"] = (b"\xff\xd8\xffmix", T + 5)   # (the eyes are back; a clip became a part of a split screen)
+        N._st["shotw"] = 0
+        for i in range(6): N.once(NOW + 700 + i * 600)
+        with self.day(): p = next(x for x in N.view()["items"] if x["k"] == "house")["prints"]
+        self.assertEqual(len(p), 3); self.assertEqual(sorted(N._load()["shots"]), ["e1", "e2", "e3", "mix"]); self.assertIsNone(N.blob(h["prints"][0]["id"] + ".jpg"))
+        with self.day(): N.view("2026-12-28")
+        n = len(asked); ev.append({"k": "new", "t": T + 9000, "end": T + 9060}); N._st["shotw"] = 0; N.once(NOW + 9000); self.assertEqual(len(asked), n)   # (he has heard it: no more looking)
+        for l in self.said: self.assertNotIn("e2", l)
+        N._st.update(shoot=True, busy="recording"); n = N._load()["at"]; self.assertEqual(N.once(NOW + 86400 - 4.5 * 3600, get=lambda *a: self.fail("asked")), 900); self.assertEqual(N._load()["at"], n); self.assertFalse(N._st.get("shoot"))   # half past midnight: never tomorrow's bulletin yet
+
+    def test_the_evening(self):   # Dec 31, he said «لو قولتلك ايه الاخبار تبقي النشره المسائيه مش الصباحيه»
+        import farida_newsmore; sys_ = []
+        N._h.update(name=lambda: "كابتن", house=lambda s: {"cams": [], "ev": []}); self.run_all(self.writer); m = N._load(); ids = {x["id"] for x in m["items"]}
+        with self.day(): N.view("2026-12-28"); self.assertNotIn("ed", N.view())
+        E = NOW + 13 * 3600   # 18:00
+        def w(s, u): sys_.append((s, u)); return self.writer(s, u)
+        with mock.patch.object(N, "START", 99): self.assertGreater(N.once(NOW + 11 * 3600), 60)
+        self.assertNotIn("ed", N._load())   # (16:00: the morning's stays)
+        self.now = E; self.run_all(w)
+        d = N._load(); self.assertEqual(d["ed"], "eve"); self.assertFalse(d.get("told")); self.assertFalse(ids & {x["id"] for x in d["items"]})   # nothing of the morning again
+        with self.day(): v = N.view()
+        self.assertTrue(v["ready"]); k = [x["k"] for x in v["items"]]; self.assertEqual((k[0], k[-1], v["ed"]), ("eve", "bye", "eve")); self.assertNotIn("house", k); self.assertNotIn("usd", k); self.assertIn("مساء", v["items"][0]["say"])
+        self.assertIn("evening bulletin", sys_[0][0]); self.assertIn("TOLD THIS MORNING", sys_[0][1]); self.assertIn("الحكاية", sys_[0][0]); self.assertNotIn("22 to 24", sys_[0][0]); self.assertIn("HOW TO WRITE", sys_[0][0])
+        with self.day(): N.view("2026-12-28"); self.assertFalse(N._load().get("told")); N.view("2026-12-28-eve"); self.assertTrue(N._load()["told"])
+
+    def test_the_two_shows_and_the_leads(self):
+        import farida_newsmore, urllib.parse
+        def item(t, link="https://paper.example/a", at=NOW - 3600): return f"<item><title>{t}</title><link>{link}</link><pubDate>{time.strftime('%a, %d %b %Y %H:%M:%S +0000', time.gmtime(at))}</pubDate></item>"
+        def get(u, most=0):
+            if u == N.LEADS: return ("<rss>" + item("زيادة أسعار البنزين والسولار بداية من بكرة - المصري اليوم") + item("كلام مالوش أصل في حتة - جرنال") + "</rss>").encode()
+            if "news.google.com" in u: return ("<rss>" + item("أديب عن أسعار البنزين: مين هيدفع الفرق؟ - اليوم السابع") + "</rss>").encode()
+            if "youtube" in u: raise OSError("503")
+            if "bing" in u and "البنزين" in urllib.parse.unquote(u): return ("<rss>" + item("الحكومة تعلن زيادة أسعار البنزين والسولار") + "</rss>").encode()
+            return b"<rss></rss>"
+        l = N.leads(NOW, get); self.assertEqual([(x["t"], x["lead"], x["c"]) for x in l], [("الحكومة تعلن زيادة أسعار البنزين والسولار", True, "eg")]); self.assertTrue(l[0]["link"].startswith("https://paper.example"))
+        s = N.shows(NOW, get); self.assertEqual([x["t"] for x in s], ["أديب عن أسعار البنزين: مين هيدفع الفرق؟"]); self.assertEqual(len(N.shows(NOW, get)), 1); self.assertEqual(N._st["shows"][2], None)
+        seen = []; N._claude, old = (lambda a, b: seen.append(b) or {"items": []}), N._claude
+        try: N._h["gem"] = None; N.write(l, (), True, s)
+        finally: N._claude = old
+        self.assertIn("1. [eg LEAD]", seen[0]); self.assertIn("الحكاية: أديب عن أسعار البنزين", seen[0])
 
     def test_fallbacks(self):
         def no(*a): raise RuntimeError("x")
