@@ -1406,6 +1406,7 @@
     if (VX() && !u.own) try { const y = FaridaVoices.owed(() => !!(u.voice || u.voxNote || gameOn() || afterOrder() || (his && ordered(his)))); if (y) know(y, "vox"); } catch (e) { log("voices: " + e.message); }   // (a lesson she asked for ended without his voice: her voice must know it)   // build 98: somebody she doesn't see, by his voice
     if (WHO_HERE.test(plain(txt)) && !u.voice) know(eyesNote(window.Faces ? Faces.context() : ""), "here");
     if (/ (?:ال)?صوت /.test(" " + plain(txt) + " ") && window.FaridaSfx && FaridaSfx.mine) try { const m = FaridaSfx.mine(); if (m) know(m, "snd"); } catch (e) { log("sfx: " + e.message); }   // (Dec 30, 21:34: her own sound, «موتوسيكل في الشارع»)
+    if (window.FaridaTaste && !u.own && !gameOn()) try { const m = FaridaTaste.ask(txt); if (m) know(m, "taste"); } catch (e) { log("taste: " + e.message); }   // (idea 10, Dec 31: her taste is one taste)
     const nt = takeNotes(), over = !!(live.asked || live.busy || live.old); S.held = []; live.doneSoon = false; goOn(live, true);
     live.asked = true; S.msgs0 = live.msgs || 0; if (!soon) { S.waitAt = Date.now(); if (!S.waitReal) S.waitReal = S.waitAt; } tl(soon ? "soon" : "ask");
     // the very same words broke Google's line 6 times of 6 (Dec 23, «أنا زعلانة»: 1011), anything else around them never did
