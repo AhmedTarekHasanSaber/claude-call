@@ -113,10 +113,10 @@ async function evening(seed) {
       const L = W.win.Talk.S.live, to = L && L.ans && L.ans.to; if (/تنام/.test((to && to.asked) || b.text)) { b.tail = 0; s.buffer.pcm = null; continue; }   // (he spoke of going to bed: a goodbye is in its place, tail.js LEAVES)
       b.heardBad = (b.heardBad || 0) + k; if (b.heardBad > 60 && !b.told) { b.told = 1; all.tailsHeard = (all.tailsHeard || 0) + 1; bad("a goodbye / an offer nobody asked for was heard (" + b.heardBad + " ms, after «" + b.text + "»)"); } s.buffer.pcm = null;
     }
-    hold("paused", S.paused && !S.turn, 1500, "her voice stays paused with nobody talking");
+    hold("paused", S.paused && !S.soft && !S.turn, 1500, "her voice stays paused with nobody talking"); hold("soft", (S.soft && !S.turn) || (!S.paused && S.live && S.live.outGain && S.live.outGain.gain.value !== 1), 3500, "her voice stays soft with nobody talking");
     hold("turn", !!S.turn && !talking, KIDS ? 12000 : 6000, "his turn stays open with nobody talking");
     if (KIDS) {
-      const words = segs.some((s) => s.text && s.to > W.now - 3500 && s.from < W.now), st = S.paused && !words; hold("still", st, 2700, "she stands still for a noise");
+      const words = segs.some((s) => s.text && s.to > W.now - 3500 && s.from < W.now), st = S.paused && !S.soft && !words; hold("still", st, 2700, "she stands still for a noise");
       if (st) still += 100; else { if (still) { all.stills.push(still); } still = 0; }
     }
     hold("open", S.state === "open" && !S.turn && !loud && !talking && !(W.win.FaridaSure && W.win.FaridaSure.asking && W.win.FaridaSure.asking()), 32000, "a talk stays open with nothing in it");
