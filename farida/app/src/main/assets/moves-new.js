@@ -330,7 +330,7 @@
       stay(t, .68, { y: -.14 }); const f = k.f;
       if (grill > 0) { ctx.save(); ctx.globalAlpha *= grill; const gx = W0 * .5, gy = H * .86;
         k.box(gx - u * 40, gy, u * 80, u * 9, u * 2); k.fill(k.rgb("70,70,80")); for (let i = 0; i < 12; i++) { const x = gx - u * 36 + i * u * 6.4, g = .6 + .4 * sin(ms / (180 + i * 13) + i); k.oval(x, gy + u * 1.4, u * 3.4, u * 2); k.fill(k.rgb(k.mix("120,30,20", "255,150,40", g))); }
-        for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.moveTo(gx - u * 38, gy - u * 2 + i * 0); ctx.lineTo(gx + u * 38, gy - u * 2); } k.line(k.rgb("150,150,160"), u * .8);
+        ctx.beginPath(); ctx.moveTo(gx - u * 38, gy - u * 2); ctx.lineTo(gx + u * 38, gy - u * 2); for (let i = 0; i < 9; i++) { ctx.moveTo(gx - u * 36 + i * u * 9, gy - u * 4); ctx.lineTo(gx - u * 36 + i * u * 9, gy); } k.line(k.rgb("150,150,160"), u * .8);
         for (let i = 0; i < 3; i++) { const a = (ms / 1800 + i / 3) % 1, sx = gx + u * (-10 + i * 10) + sin(ms / 500 + i * 2) * u * 4 * a; k.oval(sx, gy - u * (6 + a * 26), u * (2.4 + a * 4)); k.fill(k.rgb("235,235,240", .65 * (1 - a) * (1 - up))); }
         ctx.restore(); }
       const cx = k.lerp(W0 * .5, f.x + u * 26 * (1 - bite * 2) * f.s, up), cy = k.lerp(H * .84, f.y + u * 36 * f.s, up), roll = up ? 0 : ms / 600;

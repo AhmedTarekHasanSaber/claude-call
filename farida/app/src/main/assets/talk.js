@@ -1405,6 +1405,7 @@
     if (his && !u.voice && !u.own && VX()) try { const x = FaridaVoices.note(u); if (x) know(x, "ear"); } catch (e) { log("voices: " + e.message); }
     if (VX() && !u.own) try { const y = FaridaVoices.owed(() => !!(u.voice || u.voxNote || gameOn() || afterOrder() || (his && ordered(his)))); if (y) know(y, "vox"); } catch (e) { log("voices: " + e.message); }   // (a lesson she asked for ended without his voice: her voice must know it)   // build 98: somebody she doesn't see, by his voice
     if (WHO_HERE.test(plain(txt)) && !u.voice) know(eyesNote(window.Faces ? Faces.context() : ""), "here");
+    if (/ (?:ال)?صوت /.test(" " + plain(txt) + " ") && window.FaridaSfx && FaridaSfx.mine) try { const m = FaridaSfx.mine(); if (m) know(m, "snd"); } catch (e) { log("sfx: " + e.message); }   // (Dec 30, 21:34: her own sound, «موتوسيكل في الشارع»)
     const nt = takeNotes(), over = !!(live.asked || live.busy || live.old); S.held = []; live.doneSoon = false; goOn(live, true);
     live.asked = true; S.msgs0 = live.msgs || 0; if (!soon) { S.waitAt = Date.now(); if (!S.waitReal) S.waitReal = S.waitAt; } tl(soon ? "soon" : "ask");
     // the very same words broke Google's line 6 times of 6 (Dec 23, «أنا زعلانة»: 1011), anything else around them never did
@@ -1797,7 +1798,7 @@
     if (!re) { S.answers0 = S.answers; S.talkMoves = 0; }
     if (why0 === "tap" && (faceNow() || seenWithin(60000))) S.nrAt = [];   // his touch: someone is here, her name is trusted again (build 94: seen, or he answers: see close)
     // 24.6: each talk starts with no command sent yet (a request repeated in a later talk isn't «already sent»)
-    S.steady = S.hearTill = S.keptTill = 0; if (!re) { S.hisTold = false; S.ownerSaid = ""; S.sentCmds = []; S.tells = []; S.asks = []; S.hisLv = S.callLv = null; S.tr = []; S.trWho = window.Mind ? Mind.whoIds() : []; S.trPlace = window.Mind ? Mind.place() : "home"; S.tl = []; S.tlAt = Date.now(); S.cur = null; S.heBye = 0; S.loose = 0; S.noisy = false; S.herLast = ""; }
+    S.steady = S.hearTill = S.keptTill = 0; if (!re) { S.hisTold = false; S.ownerSaid = ""; S.sentCmds = []; S.tells = []; S.asks = []; S.tapU = null; S.hisLv = S.callLv = null; S.tr = []; S.trWho = window.Mind ? Mind.whoIds() : []; S.trPlace = window.Mind ? Mind.place() : "home"; S.tl = []; S.tlAt = Date.now(); S.cur = null; S.heBye = 0; S.loose = 0; S.noisy = false; S.herLast = ""; }
     S.nameOnly = why0 === "her name" && (o.nameOnly != null ? !!o.nameOnly : !moreThanName(S.wakeText)); S.nameBare = S.nameOnly && (o.nameBare != null ? !!o.nameBare : bareName(S.wakeText)); S.nameTo = o.nameTo || from || 0; S.wakeText = "";
     S.readyAt = 0; S.herDoneAt = 0; S.turn = null; S.streaming = false; S.waitAt = S.waitReal = 0; S.quietN = 0; S.nudged = false; S.hushed = S.dbtEnd = S.paused = false; S.toHear = null; S.notes = {}; S.roomLv = S.tvLv = null; S.tvN = S.herN = 0; S.img = null; S.nowAt = Date.now(); S.openKick = kick || null;
     S.sendFrom = from == null ? (window.Ears ? Ears.n : 0) : from;
@@ -3189,7 +3190,7 @@
   function appAsk(u, txt) {
     const A = window.FaridaApps; if (!A || S.doubt) return null;
     const t = nameRight(txt), tv = A.tv((S.asks || []).filter((x) => x !== txt).slice(-4).concat((S.sentCmds || []).slice(-1)).join(" "));
-    const alone = (u.first && S.openWhy === "her name") || (S.openWhy === "tap" && (S.asks || []).length <= 1); return alone || nameIn(t) || u.written ? A.asked(t, tv, alone) : null;   // (Dec 30, 21:37: a tap, then «بليكس», got «مش قادرة أفتح»: his first words after a tap are his ask, as after her name)
+    if (S.openWhy === "tap" && !S.tapU) S.tapU = u; const alone = (u.first && S.openWhy === "her name") || (S.openWhy === "tap" && S.tapU === u && Date.now() - S.openedAt < 15000 && !gameOn()); return alone || nameIn(t) || u.written ? A.asked(t, tv, alone) : null;   // (Dec 30, 21:37: a tap, then «بليكس», got «مش قادرة أفتح»: his first words after a tap are his ask, as after her name)   // (Fable: the same ask as it grows «بليك» → «بليكس», not the array's length; never in a game, nor long after the tap)
   }
   /** build 86: «وريني الصور», «امسحي الصورة دي», «أيوه» to her «أمسحها؟»: her own album (album.js) → what is asked of it, or null. In a game «فين الصورة» is the game's */
   function albumAsk(txt, u) {

@@ -68,7 +68,10 @@ function house(store) {
     // Dec 30, 18:54 (his words to her: «الأسئلة دي عبيطة… قولي فوازير صعبة»): nobody known in front, asked for hard ones = the thinking ones (2); a small one with her: never those
     here = []; let g2 = 0; for (let i = 0; i < 6; i++) { const k = R.riddle(null, i % 2 ? "قولي فوازير صعبة يلا" : "الأسئلة دي عبيطة قوي قولي حاجة اصعب"); if (R.rows[k][5] === 2) g2++; } ok(g2 === 6, "asked for hard ones, nobody known: the thinking ones: " + g2);
     here = ["ma"]; let k2 = 0; for (let i = 0; i < 6; i++) { const k = R.riddle(null, "قولي فزورة صعبة"); if (R.rows[k][5] === 2) k2++; } ok(k2 === 0, "a small one in front, even asked for hard: none of the grown ones: " + k2);
-    here = []; let e2 = 0; for (let i = 0; i < 6; i++) { const k = R.riddle(null, "قولي فزورة سهلة"); if (R.rows[k][5] === 2) e2++; } ok(e2 === 0, "asked for an easy one: none of the grown ones: " + e2); }
+    here = []; let e2 = 0; for (let i = 0; i < 6; i++) { const k = R.riddle(null, "قولي فزورة سهلة"); if (R.rows[k][5] === 2) e2++; } ok(e2 === 0, "asked for an easy one: none of the grown ones: " + e2);
+    // Fable, Dec 31: a child of the house of 8 (no KG, not big) asking for hard ones: none of the grown ones (a shroud, a death are in them); «مش صعبة», «فزورة عبيطة»: none either
+    w.Mind.child = (p) => (p === "s8" ? 1 : 0); here = ["s8"]; let c2 = 0; for (let i = 0; i < 6; i++) { const k = R.riddle(null, "قولي فزورة صعبة"); if (R.rows[k][5] === 2) c2++; } ok(c2 === 0, "a child of 8 asked for hard: none of the grown ones: " + c2);
+    here = []; let n2 = 0; for (let i = 0; i < 6; i++) { const k = R.riddle(null, i % 2 ? "قولي فزورة مش صعبة" : "قولي فزورة عبيطة"); if (R.rows[k][5] === 2) n2++; } ok(n2 === 0, "«مش صعبة» / «فزورة عبيطة»: none of the grown ones: " + n2); delete w.Mind.child; }
   console.log(bad.length ? bad.slice(0, 12).map((x) => " - " + x).join("\n") + "\n" + bad.length + " of " + n + " failed" : "no errors (" + n + " checks)");
   process.exitCode = bad.length ? 1 : 0;
 })();

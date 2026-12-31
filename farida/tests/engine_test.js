@@ -1318,6 +1318,11 @@ it("the tablet's own apps: «افتحي بليكس على التابلت»: she 
   const l = W.G.turns.slice(-1)[0].all || W.G.turns.slice(-1)[0].text; same(W.opened.map((x) => x.slice(0, 2)), [["plex", ""]], "opened once"); same(W.N.posts.length, 0, "nothing sent to the house: " + JSON.stringify(W.N.posts)); ok(/بيفتح هنا على التابلت/.test(l) && /افتحي بليكس على التابلت$/.test(l), "Google is told it opens by itself: " + l);
   const end = W.aloud(s.to).last; ok(W.opened[0] && W.opened[0][2] >= end - 60 && W.opened[0][2] - s.to < 5000, "after her word, not over it: " + (W.opened[0] && W.opened[0][2] - end) + " / " + (W.opened[0] && W.opened[0][2] - s.to)); ok(W.S.tl.some((x) => /app/.test(String(x))), "in its time line");
 }, ["words"]);
+it("«ايه الصوت ده؟» right after a sound of hers: she is told at that moment it is hers (Dec 30, 21:34 «موتوسيكل معدي من الشارع»)", async () => {
+  const W = await home(); W.win.FaridaSfx = Object.assign(W.win.FaridaSfx || {}, { mine: () => "من ٥ ثانية طلع منك إنتي صوت: بتاعك" }); call(W, "فريدة ايه الصوت ده", 1500, -30, { sure: true }); await W.run(6000);
+  ok(W.G.turns.some((x) => /طلع منك إنتي صوت/.test(x.all || x.text)), "told: " + JSON.stringify(W.G.turns.map((x) => x.all || x.text)));
+  const V = await home(); V.win.FaridaSfx = Object.assign(V.win.FaridaSfx || {}, { mine: () => "من ٥ ثانية طلع منك إنتي صوت: بتاعك" }); call(V, "فريدة الساعة كام", 1500, -30, { sure: true }); await V.run(6000); ok(!V.G.turns.some((x) => /طلع منك/.test(x.all || x.text)), "another ask: not a word of it");
+}, ["words"]);
 it("the tablet's own apps: a tap, then «بليكس» alone opens Plex (Dec 30, 21:37 it got «مش قادرة أفتح»)", async () => {
   const W = apps(await home()); W.G.answer = () => ({ words: "حاضر، أهو بيفتح", ms: 700, sec: 1.2 }); W.T.open(null, "(لمسك)", "tap"); await W.run(4000); W.N.hear = () => ({ text: "بليكس", name: false, sure: false }); W.say("بليكس", 900, -26); await W.run(7000);
   same(W.opened.map((x) => x.slice(0, 2)), [["plex", ""]], "opened once: " + W.S.tl.slice(-12).join("|") + " :: " + JSON.stringify(W.G.turns.map((x) => x.text))); same(W.N.posts.length, 0, "nothing sent to the house");

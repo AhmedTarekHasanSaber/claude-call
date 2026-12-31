@@ -210,9 +210,10 @@
     hear, over, played, trim: 0, K, forget(ears) { ev = [[[], []], [[], []]]; piece = []; last = []; fell = null; if (!ears) X.trim = 0; },   // (ears: only her microphone began anew)
     /** today: sounds . moves with sound . moves without (and why most) . too late . how much of them comes back into her ears (-dB), and how much softer they are for it (dB) . how late her speaker is (ms) */
     hb() { const w = Object.entries(X.not).sort((a, b) => b[1] - a[1])[0]; return [X.n, X.moves, w ? w[1] + w[0] : 0, X.late, (K(0, 0) > -90 ? Math.round(-K(0, 0)) : "") + (X.trim ? String(Math.round(X.trim)) : "-"), lagIs == null ? "-" : Math.round(lagIs * 1000)].join(".").slice(0, 24); } };
-  /** Dec 30, 21:34 (he asked «ايه الصوت ده؟» and she said «ده صوت موتوسيكل معدي من الشارع», a sound of her own): a sound she made in the last half minute is hers, and she knows it */
-  try { if (P && P.context) P.context("my_sound", () => { const t = X.clock() - (X.lastAt || -1e12); if (!X.last || t > 30000 || t < 0) return ""; const m = X.lastMove && X.clock() - (X.lastMoveAt || -1e12) < 30000 ? " مع حركة «" + X.lastMove + "» على وشك" : "";
-    return "من " + Math.max(1, Math.round(t / 1000)) + " ثانية طلع منك إنتي صوت (" + X.last + ")" + m + ": لو اتسألتي على صوت، يبقى ده بتاعك إنتي، ماتألفيش حاجة من الشارع"; }, 30); } catch (e) { diag(e, "context"); }
+  /** Dec 30, 21:34 (he asked «ايه الصوت ده؟» and she said «ده صوت موتوسيكل معدي من الشارع», a sound of her own): asked about a sound, a sound of hers still heard or made in the
+   *  last half minute is hers, and she is told so at that moment (talk.js), never kept in her context for the whole talk */
+  X.mine = () => { const t = X.clock() - (X.lastAt || -1e12), on = [...live].some((h) => !h.dead && h.v > 0); if (!on && (!X.last || t > 30000 || t < 0)) return "";
+    return (on ? "دلوقتي في صوت طالع منك إنتي" : "من " + Math.max(1, Math.round(t / 1000)) + " ثانية طلع منك إنتي صوت") + (X.lastMove && X.clock() - (X.lastMoveAt || -1e12) < 30000 ? " مع حركة على وشك" : "") + ": لو بيسأل على الصوت ده، يبقى بتاعك إنتي، ماتألفيش حاجة من الشارع"; };
   if (D) {
     D.addEventListener("pointerdown", () => { X.touchAt = X.clock(); try { if (!no("asked")) warm(); } catch (e) { diag(e, "warm"); } }, true);
     D.addEventListener("visibilitychange", () => { if (D.hidden) away("hidden"); });

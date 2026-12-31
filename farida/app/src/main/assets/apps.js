@@ -140,7 +140,7 @@
    */
   function asked(txt, tv, alone) {
     const t = flat(txt).replace(NOTTV, " "); if (!S.apps.length || t.length > 110 || NO.test(t) || TV.test(t)) return null;
-    if (alone && !tv) { const w = t.replace(/ (?:يا )?فريده /g, " ").replace(/ (?:افتحي|افتحيلي|افتحيلنا|شغلي|شغليلي|ال|برنامج|تطبيق) /g, " ").trim(); const h = w && NAMES.find(([id, re]) => of(id) && new RegExp("^" + re.source + "$").test(" " + w + " ")); if (h && h[0] !== "games") return { id: h[0], find: "" }; }   // (Dec 30, 21:37: a tap, then «بليكس» alone: the app's name is all of his ask)
+    if (alone && !tv) { const w = t.replace(/ (?:يا )?فريده /g, " ").replace(/ (?:افتحي|افتحيلي|افتحيلنا|شغلي|شغليلي|ال|برنامج|تطبيق)(?= )/g, "").trim(); const h = w && NAMES.find(([id, re]) => of(id) && new RegExp("^" + re.source + "$").test(" " + w + " ")); if (h && h[0] !== "games") return { id: h[0], find: "" }; }   // (Dec 30, 21:37: a tap, then «بليكس» alone: the app's name is all of his ask)
     const here = HERE.test(t); if (tv && !here) return null;
     const open = OPEN.test(t), want = new RegExp(" (?:و)?" + WANT + " ").test(t); if (ALL.test(t) && (open || / (?:وريني|وريهالي|فين|اعرضي|ورينا) /.test(t))) return { id: "apps" };
     if (!open && !want) return null;
