@@ -64,7 +64,11 @@ function house(store) {
     // ticket #16 (Dec 30 night, «خلي الفوازير بتاعه اصعب و النكت كمان مش اطفالي»): the grown ones (2) first for her, and her own jokes
     const N2 = R.rows.filter((r) => r[5] === 2).length; ok(N2 >= 19 && first.slice(0, N2).every((k) => R.rows[k][5] === 2), "a big one: the hardest ones come first: " + N2);
     here = ["mk"]; let t0 = Date.now(); vm.runInContext("Date", w).now = () => (t0 += 60000); const B = w.FaridaBook, J = new Set(); for (let i = 0; i < 6; i++) J.add(R.joke()); ok(B.jokesTeen.length >= 15 && [...J].every((t) => B.jokesTeen.includes(t)) && !B.jokesTeen.some((t) => B.jokes.includes(t)), "a big one: a big one's jokes, none of a child's: " + J.size);
-    here = ["mk", "ma"]; ok(B.jokes.includes(R.joke()), "a small one with her: a child's joke"); }
+    here = ["mk", "ma"]; ok(B.jokes.includes(R.joke()), "a small one with her: a child's joke");
+    // Dec 30, 18:54 (his words to her: «الأسئلة دي عبيطة… قولي فوازير صعبة»): nobody known in front, asked for hard ones = the thinking ones (2); a small one with her: never those
+    here = []; let g2 = 0; for (let i = 0; i < 6; i++) { const k = R.riddle(null, i % 2 ? "قولي فوازير صعبة يلا" : "الأسئلة دي عبيطة قوي قولي حاجة اصعب"); if (R.rows[k][5] === 2) g2++; } ok(g2 === 6, "asked for hard ones, nobody known: the thinking ones: " + g2);
+    here = ["ma"]; let k2 = 0; for (let i = 0; i < 6; i++) { const k = R.riddle(null, "قولي فزورة صعبة"); if (R.rows[k][5] === 2) k2++; } ok(k2 === 0, "a small one in front, even asked for hard: none of the grown ones: " + k2);
+    here = []; let e2 = 0; for (let i = 0; i < 6; i++) { const k = R.riddle(null, "قولي فزورة سهلة"); if (R.rows[k][5] === 2) e2++; } ok(e2 === 0, "asked for an easy one: none of the grown ones: " + e2); }
   console.log(bad.length ? bad.slice(0, 12).map((x) => " - " + x).join("\n") + "\n" + bad.length + " of " + n + " failed" : "no errors (" + n + " checks)");
   process.exitCode = bad.length ? 1 : 0;
 })();
