@@ -391,6 +391,7 @@ I18N.add({
 "أيوه، ده {}": "Yes, that's {}",
 "إحصائيات النهارده": "Today's stats",
 "إزاي هي معاه": "How she is with him",
+"إصدار # مع باقي التطبيقات": "Version # with the other apps",
 "إضافات الـ": "add-ons",
 "إضافات الـ {}": "{} add-ons",
 "إعدادات فريدة": "Farida's settings",
