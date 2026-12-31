@@ -113,6 +113,8 @@ public class JsBridge {
             j.put("batteryOk", a.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(a.getPackageName()));
             j.put("installer", Updater.installer(a));
             j.put("updWaiting", Updater.pending != null ? Updater.pendingCode : 0);
+            j.put("sdk", android.os.Build.VERSION.SDK_INT);
+            j.put("upLast", a.getSharedPreferences("cc", android.content.Context.MODE_PRIVATE).getString("upLast", ""));
             j.put("placeOk", placeOk());
             j.put("placeAlways", placeOk() && placeAlways());
             j.put("placeShare", Prefs.placeShare(a));

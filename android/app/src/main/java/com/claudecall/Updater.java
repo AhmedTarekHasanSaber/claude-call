@@ -145,6 +145,10 @@ public class Updater {
     public static class Result extends BroadcastReceiver {
         @Override public void onReceive(Context c, Intent i) {
             int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            // Dec 31 (he still sees a pop-up at each update): what Android said of the last install, kept over the restart it brings,
+            // so the house can tell Android's own confirm («tap») from Play Protect's scan card (which comes after an «ok»)
+            try { c.getSharedPreferences("cc", Context.MODE_PRIVATE).edit().putString("upLast", st == PackageInstaller.STATUS_SUCCESS ? "ok"
+                : st == PackageInstaller.STATUS_PENDING_USER_ACTION ? "tap" : ("fail" + st)).putLong("upLastAt", System.currentTimeMillis() / 1000).apply(); } catch (Exception e) {}
             if (st != PackageInstaller.STATUS_SUCCESS) upSt = st == PackageInstaller.STATUS_PENDING_USER_ACTION ? "tap" : "";
             if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                 // first time only (or Android older than 12): Android wants one tap to confirm

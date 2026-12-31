@@ -3506,7 +3506,7 @@
     async appWord() { if (Date.now() - (this._aw || 0) < 10 * 60e3) return; this._aw = Date.now();
       let g = {}; try { g = JSON.parse(native.getState() || "{}"); } catch (e) { return; }
       if (!g.versionCode) return;
-      try { await this.lan({ op: "phone_app", vc: g.versionCode, inst: g.installer || "", wait: !!g.updWaiting, ui: +(g.uiVersion || 0),
+      try { await this.lan({ op: "phone_app", vc: g.versionCode, inst: g.installer || "", wait: !!g.updWaiting, ui: +(g.uiVersion || 0), sdk: +(g.sdk || 0), last: String(g.upLast || ""),
         pl: { always: !!g.placeAlways, share: g.placeShare !== false, ...(g.placeWatch || {}) } });   // (what PlaceWatch did: seconds and a reason, never a place)
       } catch (e) { this._aw = 0; } },
     // Dec 29: his phone's own sender (PlaceWatch) never reached the house («house answered 0 (Wi-Fi)», the cause still unknown): while
