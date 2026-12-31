@@ -3820,6 +3820,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     closed / opened by its button at the top left shows nothing else: no crossed ear, no big button, no line, no small speaker, over a restart too (`Talk.micByBtn`, `faridaMicBy`, `shushBy`),
     and she doesn't ask aloud for the mic to be opened. Closed by his phone, a voice or two taps: seen as before. With the mic closed by its button, a touch on her face shows the crossed ear for
     5 s. Test: `ctl_ui.js`.
+  - **«الإفيهات والقفشات» is a switch per person (Dec 31, his words «زرار الإيفيهات والقفشات», page 52):** key `quip` in `farida_places.SW` (open by default, like `joke`); closed, `FaridaKid.shut("quip")` is true and she is told not to.
+    Whoever makes her comebacks (rhyme-bait, film lines) asks `shut("quip")` before each; the insult answer («كده عيب») is not a quip. Tests: `kid_ui.js` «quip», `test_farida_kid.py`. Her instructions stay under 6000 letters (`build9_ui` I14).
   - **Farida shows her feelings (Dec 31, his rule: «تضيق عنيها وتتهز وهي بتضحك، أو عنيها تحمر وتنور وتطلع دخان لما تزعل، أو عنيها تتقفل نص قفلة وتنزل لتحت لما تزهق وتنفخ، وحاجات كده أكتر»):** page 50,
     `feel.js`: 13 short feelings on her own eyes (laugh, angry with smoke, bored with a puff, surprise, shy, sleepy, love, proud, sad, think, mischief, scared, excited; 2-4 s, then her face again). They come from
     HER words as they are heard («هههه», «زعلت منك», «أوووف»), else from what he said to her («إنتي غبية» = red); «مش زعلانة» is none. Never over a move he asked for, a game, a drawing, silent, asleep; 9 s apart,

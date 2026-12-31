@@ -155,8 +155,8 @@ def _more_write():
 # Dec 30 (his big ask: one Farida on every person's phone; what each one has is switched from «أماكني», with no APK): a row's switches and who it is of the people Farida knows.
 # "f" {switch: 0 | 1, board: 0 nothing · 1 to look · 2 to change}; the location's switch is the row's old "on"; "pid" = the person of the faces (his choice, never the owner).
 SW = ("board", "cams", "cal", "clock", "news", "meet", "mic", "spk", "face", "loc", "draw", "riddle", "joke", "story", "q20", "games",   # (these six: he asked at 23:20)
-      "song", "photo", "apps", "pray", "sfx", "dress")   # (Dec 31, his goal: «every option» of a person's Farida is a switch of its own)
-SW_DEF = {"board": 1, "cams": 0, "cal": 0, "clock": 0, "news": 0, "meet": 0, "mic": 1, "spk": 1, "face": 1, "draw": 1, "riddle": 1, "joke": 1, "story": 1, "q20": 1, "games": 1, "song": 1, "photo": 1, "apps": 1, "pray": 1, "sfx": 1, "dress": 1}   # (what a linked phone had before the switches)
+      "song", "photo", "apps", "pray", "sfx", "dress", "quip")   # (quip = her comebacks and film lines, «الإفيهات والقفشات») (Dec 31, his goal: «every option» of a person's Farida is a switch of its own)
+SW_DEF = {"board": 1, "cams": 0, "cal": 0, "clock": 0, "news": 0, "meet": 0, "mic": 1, "spk": 1, "face": 1, "draw": 1, "riddle": 1, "joke": 1, "story": 1, "q20": 1, "games": 1, "song": 1, "photo": 1, "apps": 1, "pray": 1, "sfx": 1, "dress": 1, "quip": 1}   # (what a linked phone had before the switches)
 # Dec 31 (he said «افصصها عشان اقدر اتحكم انهي برنامج يظهر وانهي برنامج ما يظهرش»): each app of her box is a switch, "app:<id>"; one he never touched goes as the old switch «apps» does
 APP = "app:"
 def _apps(f):
