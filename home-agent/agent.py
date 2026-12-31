@@ -18,6 +18,7 @@ import farida_one   # Dec 31: one of her devices answers, and none answers anoth
 import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
 import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
 import farida_pal   # Dec 29: Farida on a young one's own phone
+import farida_phone_usb   # Dec 31: a person's Xiaomi phone on the NAS's cable, once, only when asked (farida-tablet)
 import kid_ui   # Dec 30: the young ones' apps' screens from the house, not a new APK (farida-koky / farida-layan)
 import farida_kidapp   # Dec 30: Layan's own Farida as role «kid» (the tablet's app built -Playan)
 import farida_places   # Dec 28: his places by name: what is said when he arrives and leaves, his phone's list
@@ -12985,6 +12986,14 @@ def farida_cmd(what):
     if what == "fetch":   # Dec 23: her newest build from GitHub to the NAS now, not at the next half hour
         _farida_sync.update(t=0.0, bad=0); t0 = time.time()
         return f"the NAS holds build {_farida_apk_sync()} ({time.time() - t0:.0f} s)"
+    if what in ("phone", "phone usb"):   # Dec 31: a person's Xiaomi phone on the NAS's cable: only when asked
+        try:
+            with open(os.path.join(DIST_DIR, "farida-phone-version.json")) as fh: v = int(json.load(fh).get("versionCode", 0))
+        except (OSError, ValueError, TypeError): v = 0
+        if what == "phone usb":
+            if _ftab["busy"]: return "the tablet is being looked for on the same cable: again in a few minutes"
+            _ftab["usb_t"] = time.time()   # (two adb at once would take the USB from each other)
+        return farida_phone_usb.cmd(what[6:], v, diag)
     if what == "install":
         _ftab["skip"].clear(); _ftab["usb_t"] = 0.0
         threading.Thread(target=farida_tablet_tick, args=(None, True), daemon=True).start()
