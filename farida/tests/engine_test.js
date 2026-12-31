@@ -445,6 +445,11 @@ it("page 53: words said over her: she is softer at once and stops when the first
     ok(W.G.turns.some((x) => /الساعة كام دلوقتي$/.test(x.text)), "asked (" + old + ")"); ok(W.heardAloud.some((x) => x.t0 > q.to && x.tag > 1 && x.t1 > x.t0) && W.S.live.outGain.gain.value === 1, "answered, as loud as ever (" + old + ")");
   }
 }, ["words"]);
+it("page 53 (Jan 1, the advisor): a short «فريدة استني» whose turn ends before its first word is written still stops her the moment that word comes", async () => {
+  const W = await home(); W.G.hintMs = 1300; W.G.penMs = 1500; W.G.answer = (q) => (/حكاية/.test(q) ? STORY : { words: "حاضر", ms: 600, sec: 1 }); const s = call(W, "فريدة احكيلي حكاية", 1500, -30, { sure: true }); await W.until(() => W.aloud(s.to).n > 0, 12000); await W.run(2500);
+  const q = W.say("فريدة استني", 700, -22, { over: true }); let stop = 0; for (let t = 0; t < 4000 && !stop; t += 20) { await W.run(20); if (!W.aloudNow()) stop = W.now - q.from; }
+  ok(stop > 0 && stop < 2300, "silent in " + stop + " ms (2600 before: she spoke on softly till the final words)");
+}, ["words"]);
 it("page 53: the tablet first: a noise over her story makes her softer there; on a phone or in the car she is as she was", async () => {
   for (const [where, on] of [["the tablet", null], ["a phone", "FaridaKid"], ["the car", "FaridaCar"]]) {
     const W = await home(); W.G.answer = () => STORY; const s = call(W, "فريدة احكيلي حكاية", 1500, -30, { sure: true }); await W.until(() => W.aloud(s.to).n > 0, 9000); await W.run(2500);
@@ -1477,7 +1482,7 @@ it("build 87: what he asked is known and a noise is taken for nothing behind it:
 it("build 87: a noise that was on before she began doesn't stop her at her first word; words that weren't said to her don't leave her standing still", async () => {
   let W = await home(); W.G.answer = () => ({ words: "الجو حلو النهارده يا جميل", ms: 1500, sec: 4 }); let s = call(W, "فريدة الجو عامل ايه", 1500, -30, { sure: true }); W.segs.push({ text: "", from: s.to + 900, to: s.to + 9000, db: -34, who: "kid", flat: 1 }); await W.run(1500 + 3500); const f = W.aloud(s.to).first; ok(f > 0, "she answers: " + W.S.tl.join(" ")); const l = await stills(W, 4000); ok(!l.length || l[0] <= 1750, "stands still " + l);
   W = await home({ face: 0 }); W.G.answer = () => STORY; s = call(W, "فريدة احكيلي حكاية", 1500, -30, { sure: true }); await W.until(() => W.aloud(s.to).n > 0, 9000); await W.run(1500); W.S.noisy = true; W.S.loose = 5;
-  W.say("هات المفتاح من فوق الترابيزة", 1800, -32, { over: true }); const p = await stills(W, 9000); ok(p.every((x) => x < 4500) && !W.S.paused, "she goes on by herself after others' words: " + p + " " + W.S.tl.slice(-12).join(" ")); same(W.G.turns.length, 1, "nothing was asked with them");
+  W.say("هات المفتاح من فوق الترابيزة", 1800, -32, { over: true }); const p = await stills(W, 9000); ok((p.length || W.S.tl.some((x) => / low$/.test(x))) && p.every((x) => x < 4500) && !W.S.paused, "she gave way to others' words (silent or softer) and goes on by herself: " + p + " " + W.S.tl.slice(-12).join(" ")); same(W.G.turns.length, 1, "nothing was asked with them");
 }, ["words"]);
 it("build 87: his words of a moment ago, in the same burst as the noise that goes on, aren't sent and asked a second time", async () => {
   const W = await home(); W.G.answer = () => ({ words: "باريس", ms: 1700, sec: 3 }); call(W, "فريدة ازيك", 1000, -30, { sure: true }); await W.run(8000); const n = W.G.turns.length, q = W.say("قوليلي عاصمة فرنسا", 1500, -30); W.segs.push({ text: "", from: q.to - 40, to: q.to + 12000, db: -30, who: "kid", flat: 1 }); await W.run(1500 + 9000);

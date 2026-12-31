@@ -1,6 +1,6 @@
 // Build 105 (Dec 25; he said «طلع زرار الكاميرا بره مع بقيه الزراير … كأن وشي هو المفتاح … بمجرد ما فريده تشوفني ولمده 10 ثواني اقدر ادوس … مجرد ما وشي يبعد الزرار ده تاني يرجع دمد. وطالما شغلت
 // الكاميرات … تفضل شغاله لغايه لما اطلع», and of asking by voice «لازم وشي برضه»): the cameras' key (camkey.js) in a made-up world: her eyes' tracks, a clock that is moved by hand, a fake screen.
-// The key = his face, named, its newest compare not under .42, pictured in the last 10 s; a touch without it asks for one fresh look; by voice the same; and the sources' own lines that keep it
+// The key = his face, named, its newest compare not under .42, pictured in the last 60 s (Dec 31: it was 10); a touch without it asks for one fresh look; by voice the same; and the sources' own lines that keep it
 // (app.js's gate, the native stay). Made-up people only. Run: node farida/tests/camkey_test.js («no errors (N checks)»)
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const A = path.join(__dirname, "..", "app", "src", "main", "assets"), J = path.join(__dirname, "..", "app", "src", "main", "java", "com", "claudecall", "farida");
@@ -39,12 +39,12 @@ function world(o) {
     same([K.ok(), x.lit(), K.S.lit], [false, false, 0], "nobody there: no key, the icon dim");
     ok(/<svg/.test(x.chip.innerHTML) && typeof x.W.tap === "function" && x.guards.length === 1, "the icon has its picture, a touch is heard, her voice's guard is set");
     x.saw("o", .63); await x.run(300); same([K.ok(), x.lit(), K.S.lit], [true, true, 1], "her eyes saw him: the key, the icon lit within a moment");
-    await x.run(9500); same([K.ok(), x.lit()], [true, true], "9.8 s after that picture: still");
-    await x.run(500); same([K.ok(), x.lit()], [false, false], "10.3 s after it: dim again");
-    x.saw("o", .63); await x.run(4900); x.saw("o", .7); await x.run(9900); same([K.ok(), K.S.lit], [true, 2], "a newer sure look renews it: 9.9 s after the second");
-    await x.run(400); same(K.ok(), false, "and no longer than ten seconds after the last");
-    x.saw("o", .6); await x.run(5000); x.saw("o", .3); await x.run(4800); same(K.ok(), true, "an unsure look after a sure one: the first one's ten seconds still run");
-    await x.run(400); same([K.ok(), x.lit()], [false, false], "but it renews nothing: dim at ten seconds from the sure one");
+    await x.run(59500); same([K.ok(), x.lit()], [true, true], "59.8 s after that picture: still");
+    await x.run(500); same([K.ok(), x.lit()], [false, false], "60.3 s after it: dim again (sixty seconds, he said Dec 31)");
+    x.saw("o", .63); await x.run(4900); x.saw("o", .7); await x.run(59900); same([K.ok(), K.S.lit], [true, 2], "a newer sure look renews it: 59.9 s after the second");
+    await x.run(400); same(K.ok(), false, "and no longer than sixty seconds after the last");
+    x.saw("o", .6); await x.run(5000); x.saw("o", .3); await x.run(54800); same(K.ok(), true, "an unsure look after a sure one: the first one's sixty seconds still run");
+    await x.run(400); same([K.ok(), x.lit()], [false, false], "but it renews nothing: dim at sixty seconds from the sure one");
     for (const [sc, want] of [[.41, false], [.42, true], [.4199, false], [1, true]]) { const y = world(); y.saw("o", sc); await y.run(300); same(y.K.ok(), want, "named him, this look's own score " + sc); }
     for (const [pid, w] of [["k", "his daughter, surely her"], ["w", "another of the family"], [null, "a face without a name"], ["zz", "somebody she has no record of"]]) { const y = world(); y.saw(pid, .93); await y.run(300); same([y.K.ok(), y.lit()], [false, false], w + ": never the key"); }
     { const y = world(); y.tracks = [{ tid: 5, pid: "k", sc: .9, cmpAt: y.now, cmpM: y.mono }, { tid: 6, pid: "o", sc: .58, cmpAt: y.now, cmpM: y.mono }]; await y.run(300); same(y.K.ok(), true, "he stands behind his daughter: the key"); }
@@ -69,7 +69,7 @@ function world(o) {
   // ---- her eyes compare sooner only when the key is about to run out, or a fresh look was asked for
   { const x = world(), K = x.K; await x.run(300); same(K.keen(), false, "at rest: her eyes at their usual pace");
     x.saw("o", .6); await x.run(300); same(K.keen(), false, "just seen: the usual pace"); await x.run(5000); same(K.keen(), false, "5.3 s after: the usual compare is due anyway");
-    await x.run(400); same(K.keen(), true, "5.7 s without a sure look: sooner"); await x.run(4000); same(K.keen(), true, "9.7 s: still"); await x.run(600); same([K.ok(), K.keen()], [false, false], "the key ran out: the usual pace again");
+    await x.run(400); same(K.keen(), true, "5.7 s without a sure look: sooner"); await x.run(54000); same(K.keen(), true, "59.7 s: still"); await x.run(600); same([K.ok(), K.keen()], [false, false], "the key ran out: the usual pace again");
     K.look(); same([K.keen(), x.agains], [true, 1], "a fresh look was asked for: sooner, and her eyes were told"); await x.run(2500); same(K.keen(), false, "two and a half seconds on: no more");
   }
   // ---- a touch
@@ -103,7 +103,7 @@ function world(o) {
   { const x = world({ lum: -1 }); await x.run(300); x.W.tap(); await x.run(12300); same(x.cards, ["مش شايفة وش حد قدامي: قرّب وبُصّ لي ودوس تاني"], "(the light not measured yet is no dark room)"); }
   { const x = world(); x.saw("o", .8); await x.run(300); x.W.FaridaAsleep = true; x.W.tap(); await x.run(400); same([x.shows.length, x.cards.length], [0, 0], "her screen is off, an app is over her or a meeting is on: the icon does nothing at all"); x.W.FaridaAsleep = false; x.W.tap(); await x.run(100); same(x.shows.length, 1, "(and works again after it)"); }
   { const x = world(), K = x.K; await x.run(300); let r = null; K.fresh().then((v) => { r = v; }); await x.run(900); same(r, null, "fresh(): it waits for her look"); x.saw("o", .6); await x.run(200); same([r, x.agains], [true, 1], "and says yes the moment she sees him");
-    r = null; K.fresh().then((v) => { r = v; }); await x.run(20); same([r, x.agains], [true, 1], "the key holds: yes at once, no look asked"); await x.run(10100); r = null; K.fresh().then((v) => { r = v; }); await x.run(2300); same(r, null, "(2.3 s: still waiting)"); await x.run(200); same(r, false, "nobody she takes for him in 2.4 s: no"); }
+    r = null; K.fresh().then((v) => { r = v; }); await x.run(20); same([r, x.agains], [true, 1], "the key holds: yes at once, no look asked"); await x.run(60100); r = null; K.fresh().then((v) => { r = v; }); await x.run(2300); same(r, null, "(2.3 s: still waiting)"); await x.run(200); same(r, false, "nobody she takes for him in 2.4 s: no"); }
   // ---- by voice
   { const x = world(), K = x.K, g = x.guards[0]; await x.run(300);
     for (const fc of [{ name: "send_command", args: { command: "الكاميرات" } }, { name: "show_screen", args: { name: "clock" } }, { name: "show_screen", args: {} }, { name: "tv", args: { do: "cameras_on" } }, null, { name: "show_screen" }]) same(g(fc), null, "not the cameras on her screen: not this guard's (" + JSON.stringify(fc) + ")");
@@ -112,7 +112,7 @@ function world(o) {
     same([K.S.vno, x.agains, x.shows.length, x.cards.length], [3, 0, 0, 0], "nothing opened, no card over her answer, and no second look (talk.js asked for one before)");
     same([K.wants({ name: "show_screen", args: { name: "cameras" } }), K.wants({ name: "show", args: { what: "cams" } }), K.wants({ name: "show_screen", args: { name: "clock" } }), K.wants({ name: "tv", args: { do: "cameras_on" } }), K.wants(null)], [true, true, false, false, false], "wants(): the cameras on her own screen only");
     x.saw("o", .66); await x.run(300); same([g({ name: "show_screen", args: { name: "cameras" } }), K.S.vok], [null, 1], "with his face in front: let through");
-    await x.run(10100); ok(!!g({ name: "show_screen", args: { name: "cameras" } }), "eleven seconds after her last sure look of him: refused again");
+    await x.run(60100); ok(!!g({ name: "show_screen", args: { name: "cameras" } }), "sixty-one seconds after her last sure look of him: refused again");
     Object.assign(K.S, { lit: 5000, opens: 500, noes: 500, vno: 500, vok: 500, asks: 5000 }); same([K.hb().slice(1), K.hb().length <= 24], [".999.99.99.99.99.999", true], "at its longest the house keeps it whole");
     same(K.hb().split(".").length, 7, "her heartbeat's part has its seven numbers: " + K.hb());
   }
@@ -131,7 +131,7 @@ function world(o) {
   for (const d of [-3600000, 3600000]) { const x = world(), K = x.K; await x.run(300); x.W.tap(); await x.run(500); x.now = x.now + d; await x.run(3000); same([K.S.busy, x.shows.length], [false, 0], "the clock moved during a look (" + d + "): it ends, nothing opens"); const n0 = x.cards.length;
     same([K.keen(), n0 > 0], [false, true], "no look is asked for ever"); await x.run(4100); x.W.tap(); await x.run(12300); ok(x.cards.length > n0, "the next refusal is written");
     x.saw("o", .7); await x.run(300); x.W.tap(); await x.run(50); same(x.shows.length, 1, "he opens them"); x.now = x.now + d; x.saw("o", .7); await x.run(1700); x.W.tap(); await x.run(50); same(x.shows.length, 2, "the clock moved after an opening: the icon isn't dead (" + d + ")"); }
-  { const x = world(); x.saw("o", .7); await x.run(300); x.tracks = []; await x.run(10000); ok(!x.lit() && x.cls.has("out"), "it goes out by the shorter move"); await x.run(700); ok(!x.cls.has("out"), "and only for that move"); }
+  { const x = world(); x.saw("o", .7); await x.run(300); x.tracks = []; await x.run(60000); ok(!x.lit() && x.cls.has("out"), "it goes out by the shorter move"); await x.run(700); ok(!x.cls.has("out"), "and only for that move"); }
   // ---- the lines of the page and of the app that keep it
   { const agent = fs.readFileSync(path.join(__dirname, "..", "..", "home-agent", "agent.py"), "utf8"), a = agent.indexOf("_FARIDA_TK = ("), tk = agent.slice(a, agent.indexOf("\n\n", a)), face = read(A, "face.js"), J1 = read(J, "MainActivity.java"), J2 = read(J, "CamsActivity.java");
     ok(read(A, "app.js").includes('more("ck", ') && /^\s*"ck",/m.test(tk), "the key's counts reach the house, and it keeps them");
@@ -152,7 +152,7 @@ function world(o) {
     ok(talk.includes("if (!ok && window.FaridaCamKey && FaridaCamKey.wants && FaridaCamKey.wants(fc)) return FaridaCamKey.guard(fc) || { result:"), "talk.js: a door that shut after her eyes' answer is never «the screen doesn't exist»");
     { const a = talk.indexOf("if (K && K.wants && K.wants(fc)) await K.fresh();"), b = talk.indexOf("const blocked = plug ? plug.check(fc) : null;"); ok(a > 0 && b > a && b - a < 600, "talk.js: her eyes take their fresh look before the guards answer"); }
     ok(faces.includes("(window.FaridaCamKey && FaridaCamKey.keen && FaridaCamKey.keen()) ? 1500 : 5000") && faces.includes("S.againLog.push(now); for (const t of S.tracks) t.embAt = 0; S.lastEmbed = 0; S.lastCheck = 0; S.againAt = now;"), "faces.js: the key's pace and the fresh look");
-    ok(faces.includes("t.cmpAt = S.shotAt || now; t.cmpM = monoNow() - Math.min(10000, Math.max(0, now - t.cmpAt));") && faces.includes("const monoNow = () => { try { return performance.now(); } catch (e) { return NaN; } };"), "faces.js: each compare keeps when its picture was taken on the clock nobody can set, too");
+    ok(faces.includes("t.cmpAt = S.shotAt || now; t.cmpM = monoNow() - Math.min(60000, Math.max(0, now - t.cmpAt));") && faces.includes("const monoNow = () => { try { return performance.now(); } catch (e) { return NaN; } };"), "faces.js: each compare keeps when its picture was taken on the clock nobody can set, too");
     ok(faces.includes("const asked = now - (S.againAt || 0) < (S.againMs || 2500);") && faces.includes("if (!motion && !someone && !asked) return;") && faces.includes("const gap = asked ? 333 : held()") && faces.includes("const need = enrolling || asked || C.due(S.tracks, now, keen());"), "faces.js: a look asked for comes whatever her eyes' pace (she speaks, nobody moved, a talk is open)");
     const board = read(A, "board.js");
     ok(board.includes("if (NAT && NAT.camsUp) return String(NAT.camsUp() || \"\");") && board.includes("if (camsUp()) return true;") && board.includes("{ const up = !o.over && o.name === \"face\" && NAT && NAT.cams ? camsUp() : \"\"; if (up && up !== \"ev\") o.cams = up; }"), "board.js: only cameras that are really up come back after a star");

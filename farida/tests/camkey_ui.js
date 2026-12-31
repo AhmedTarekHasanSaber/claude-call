@@ -87,10 +87,10 @@ const lineNow = (page, re) => page.evaluate((src) => { const R = new RegExp(src)
     check(await until(page, () => window.__nat.includes('camsStay'), 3500), 'A: one touch: the cameras come'); await page.waitForTimeout(1500);
     check((await nat(page)) === 'camsStay' && await page.evaluate(() => !Shush.silent && !Shush.ons && FaridaCamKey.S.opens === 1), 'A: once, by the way that stays, and two quick touches aren\'t her silence: ' + await nat(page));
     check(await page.evaluate(() => !window.__tts.length && Talk.S.state === 'idle'), 'A: and not a word is said');
-    // ten seconds after her last sure look: dim again; a touch then opens nothing
+    // sixty seconds after her last sure look (he said Dec 31 «٦٠ ث»): dim again; a touch then opens nothing
     await page.evaluate(() => { window.__nat = []; window.__up = ''; Faces.inject([]); sees(HIM, .7); window.__t0 = Date.now(); }); await page.waitForTimeout(600); await page.evaluate(() => Faces.inject([]));
-    await page.waitForTimeout(8400); check(await page.evaluate(() => FaridaCamKey.ok() && document.getElementById('faceCams').classList.contains('key')), 'A: nine seconds after her last look of him: still lit');
-    check(await until(page, () => !document.getElementById('faceCams').classList.contains('key'), 2500) && await page.evaluate(() => Date.now() - window.__t0 >= 10000 && Date.now() - window.__t0 < 11200), 'A: at ten seconds it is dim again: ' + await page.evaluate(() => Date.now() - window.__t0));
+    await page.waitForTimeout(58400); check(await page.evaluate(() => FaridaCamKey.ok() && document.getElementById('faceCams').classList.contains('key')), 'A: 59 seconds after her last look of him: still lit');
+    check(await until(page, () => !document.getElementById('faceCams').classList.contains('key'), 2500) && await page.evaluate(() => Date.now() - window.__t0 >= 60000 && Date.now() - window.__t0 < 61200), 'A: at sixty seconds it is dim again: ' + await page.evaluate(() => Date.now() - window.__t0));
     g = await box(page); await tap(page, g.k); check(await until(page, () => FaridaCamKey.S.noes === 3, 3500) && (await nat(page)) === '', 'A: and a touch opens nothing again');
     // the dim icon touched by HIM: her fresh look says him, the cameras come from that one touch
     await page.waitForTimeout(1800); await tap(page, g.k); await page.waitForTimeout(500); await page.evaluate(() => sees(HIM, .58));
@@ -135,7 +135,7 @@ const lineNow = (page, re) => page.evaluate((src) => { const R = new RegExp(src)
     await page.waitForTimeout(4200); await page.evaluate(() => { window.__conn = Office.conn; Office.conn = () => 'ts'; sees(HIM, .7); }); await page.waitForTimeout(500); const g = await box(page);
     await tap(page, g.k); check(await until(page, () => !!document.getElementById('stills') && document.querySelectorAll('#stills img.ok').length === 2, 6000), 'C: away from home his face brings the cameras as stills'); check((await nat(page)) === '' && net.stills >= 2, 'C: (not the live ones)');
     await page.screenshot({ path: path.join(SHOT, 'farida-camkey-stills.png') });
-    await page.evaluate(() => Faces.inject([])); await page.waitForTimeout(11000); check(await page.evaluate(() => !!document.getElementById('stills') && !FaridaCamKey.ok()), 'C: he walked away: they stay');
+    await page.evaluate(() => Faces.inject([])); await page.waitForTimeout(61000); check(await page.evaluate(() => !!document.getElementById('stills') && !FaridaCamKey.ok()), 'C: he walked away (past the key\'s sixty seconds): they stay');
     await page.evaluate(() => document.querySelector('#stills .shut').click()); await page.waitForTimeout(700); check(await page.evaluate(() => !document.getElementById('stills')), 'C: until × closes them');
     const g2 = await box(page); await tap(page, g2.k); await page.waitForTimeout(3200); check(await page.evaluate(() => !document.getElementById('stills')), 'C: and without him a touch brings none'); await page.evaluate(() => { Office.conn = window.__conn; });
     // build 147 (Dec 28, at work: no picture ever came, and no ✕): a line slower than the 2 s between pictures, and a camera that doesn't answer
@@ -188,7 +188,7 @@ const lineNow = (page, re) => page.evaluate((src) => { const R = new RegExp(src)
     check(await until(page, () => FaridaPlug.shown() === 'board' && window.__nat.join() === 'camsStay,close', 5000), 'E: a new star: the board takes the screen from them: ' + await nat(page));
     check(await until(page, () => /^camsStay,close(,close)*,camsStay$/.test(window.__nat.join()), 30000), 'E: and after it they come back as they were (to stay), though he isn\'t in front: ' + await nat(page)); await page.waitForTimeout(1800);
     check(/^camsStay,close(,close)*,camsStay$/.test(await nat(page)) && await page.evaluate(() => window.__up === 'stay'), 'E: and nothing closes them again behind her face\'s return: ' + await nat(page));
-    check(await page.evaluate(() => !FaridaCamKey.ok() && FaridaPlug.shown() !== 'board'), 'E: (the key itself doesn\'t hold: it is what was on that came back)');
+    check(await until(page, () => !FaridaCamKey.ok(), 65000) && await page.evaluate(() => FaridaPlug.shown() !== 'board' && window.__up === 'stay'), 'E: (the key itself runs out, sixty seconds on, and they stay: it is what was on that came back)');
     // the board is over the cameras and his phone brings her face: they don't come back behind it
     await page.evaluate(() => { window.__up = 'stay'; window.__nat = []; }); net.board = Object.assign({}, net.board, { ver: 2.5, star: 2, items: net.board.items.concat([{ id: 'n1b', k: 'star', why: 'ساعدت', at: 9 }]) }); await page.evaluate(() => FaridaBoard.poll());
     check(await until(page, () => FaridaPlug.shown() === 'board', 5000), 'E: another star over them: the board'); await page.waitForTimeout(1500); await page.evaluate(() => { Talk.doAct('show', 'face'); }); await until(page, () => FaridaPlug.shown() !== 'board', 5000); await page.waitForTimeout(14000);

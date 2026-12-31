@@ -5,12 +5,12 @@
 // asked whether asking her for them by voice needs his face too: «لازم وشي برضه».
 //
 // · The cameras' small icon is on her face's screen, the uppermost of the column on the right (it was a button on the clock's page: gone from there).
-// · THE KEY: a face her eyes follow, named him, whose newest compare with the people she knows said him (not under .42, her own line for a name), from a picture taken in the last 10 seconds.
+// · THE KEY: a face her eyes follow, named him, whose newest compare with the people she knows said him (not under .42, her own line for a name), from a picture taken in the last 60 seconds (he said Dec 31 «٦٠ ث»: it was 10).
 //   While it holds the icon is lit and one touch brings the cameras. No such look: the icon is dim; a touch on it makes her LOOK (build 133; he said, Dec 26: «لما بدوس … على الزرار بتاع الكاميرات
 //   ما بتعرفش وشي، مع ان المفروض حتى لو مش عارفه وشي تبص على الكاميرا وتشوف دوت انا ولا لا»): twelve seconds, a line on the screen asks for his eyes, and the moment she is sure of him the cameras
 //   open by themselves; not him → a short written line that says what she saw, not a sound, and nothing opens. (Before: 2.4 s, and none at all when her last picture was dark: one from before a sleep.)
 //   A dark room is no reason not to look: the screen's edges light his face. A black or frozen picture: her camera is opened again first.
-//   «In the last 10 seconds» is asked of two clocks, and both must agree: the tablet's own, and one nobody can set (the page's own count of milliseconds): a sleep in between, or the tablet's
+//   «In the last 60 seconds» is asked of two clocks, and both must agree: the tablet's own, and one nobody can set (the page's own count of milliseconds): a sleep in between, or the tablet's
 //   clock put back to the minute he stood there, opens nothing.
 // · One unsure look (he turned his head) doesn't dim it while he stands there: past five and a half seconds without a sure one her eyes compare his face every second and a half (keen()).
 // · By voice the same (talk.js waits for fresh(), then the plug guard on show_screen «cameras»): without the key she is told it isn't done and why, so she says so and never claims she opened them.
@@ -19,7 +19,7 @@
 // Nothing is kept, nothing leaves the tablet: the key is read from her eyes' own tracks (faces.js), in memory.
 (function (W) {
   "use strict";
-  const D = W.document, KEY_MS = 10000, SURE = .42, KEEN_MS = 5500, ASK_MS = 2400, SEEK_MS = 12000, TICK = 250, NOTE_GAP = 4000, AGAIN_MS = 1500;
+  const D = W.document, KEY_MS = 60000, SURE = .42, KEEN_MS = 5500, ASK_MS = 2400, SEEK_MS = 12000, TICK = 250, NOTE_GAP = 4000, AGAIN_MS = 1500;
   const S = { on: false, at: 0, atM: 0, who: "", lit: 0, opens: 0, noes: 0, vno: 0, vok: 0, asks: 0, busy: false, askAt: 0, askMs: ASK_MS, seekMs: SEEK_MS, saw: 0, noteAt: 0, openAt: 0, note: null };
   let chip = null, outAt = 0;
   /** her eyes, when they work (faces.js "on", or "fed" by a test): without them nobody is ever seen */
@@ -48,7 +48,7 @@
     const f = eyes(), o = f ? owners(f) : [], m = mono();
     if ((f && !o.includes(S.who)) || S.at > now + 2000) S.at = S.atM = 0;   // (he was taken off her memory: no key at all. The tablet's clock was set back: what was remembered is void, and a new look counts at once)
     if (o.length) { const p = sureAt(f.S.tracks, o, now); if (p[0] > S.at) { S.at = p[0]; S.atM = p[1]; S.who = p[2]; } }
-    // both clocks say «within ten seconds»: the tablet's own (it goes on while she sleeps: nothing from before a sleep holds) and the one nobody can set (the tablet's clock put back to the minute
+    // both clocks say «within sixty seconds»: the tablet's own (it goes on while she sleeps: nothing from before a sleep holds) and the one nobody can set (the tablet's clock put back to the minute
     // he stood there opens nothing)
     return S.at > 0 && now - S.at <= KEY_MS && m - S.atM <= KEY_MS + 500;
   }
