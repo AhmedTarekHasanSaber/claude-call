@@ -541,9 +541,9 @@
   function photoNow() {
     if (S.doubt && Date.now() - photoWordsAt < 5000) { photoAsked.t = setTimeout(photoNow, 700); return; }
     if (!FaridaReport.photo(photoWords) || Photo.busy || Date.now() - (S.photoAt || 0) < 20000 || window.FaridaAsleep || S.state !== "open" || S.gated || S.doubt) return;
-    S.photoAt = Date.now(); S.photoWords = (S.photoWords || 0) + 1; photoWords = ""; tl("photo-words"); if (S.cur) S.cur.photoed = true;
+    S.photoAt = Date.now(); S.photoWords = (S.photoWords || 0) + 1; photoWords = ""; tl("photo-words"); const pu = S.cur; if (pu) pu.photoed = "tried";
     log("his words asked for a photo: taking it");
-    Photo.take(3).catch(() => {});
+    Photo.take(3).then((r) => { if (pu && r && r.ok) pu.photoed = "ok"; }).catch(() => {});
   }
 
   // ---- a session. live.js (the phone's too) keeps the connection and plays the sound; what the tablet does its own way is
@@ -3367,7 +3367,8 @@
   function beside(u, txt) {
     u.sayIt = u.news = u.toHouse = u.offer = ""; u.toApp = u.toAlbum = u.tick = null;
     if (bareName(txt)) return "(نادوا عليكي باسمك بس: «أيوه، أنا معاك أهو».)\n\n";
-    if (ALIEN.test(txt) && !/[\u0600-\u06FF]/.test(txt) && !gameOn()) { tl("alien"); return "(اللي اتسمع ده حروف غريبة مش مفهومة، يعني الصوت ماوصلش كويس: ماتخمّنيش معناه ولا تردي عليه، قولي بس «ماسمعتش كويس، تاني؟».)\n\n"; }   // (Dec 30, 15:38: «כל כבוד וכן» was a child's Arabic, and she answered about «سعر البلينك»)
+    if (!(ALIEN.test(txt) && !/[\u0600-\u06FF]/.test(txt))) S.aliens = 0;
+    if (ALIEN.test(txt) && !/[\u0600-\u06FF]/.test(txt) && !gameOn()) { tl("alien"); u.toLoud = 0; u.exact = u.tone = ""; u.toSum = false; if ((S.aliens = (S.aliens || 0) + 1) > 2) return "(حروف غريبة تاني، غالبًا تلفزيون أو أغنية مش ليكي: ماتقوليش ولا كلمة، نادي stay_quiet.)\n\n"; return "(اللي اتسمع ده حروف غريبة مش مفهومة، يعني الصوت ماوصلش كويس: ماتخمّنيش معناه ولا تردي عليه، قولي بس «ماسمعتش كويس، تاني؟».)\n\n"; }   // (Dec 30, 15:38: «כל כבוד וכן» was a child's Arabic, and she answered about «سعر البلينك»)
     if ((u.toSum = !S.doubt && !!window.FaridaMeet && FaridaMeet.asked(txt) === "sum")) return FaridaMeet.line();   // build 85: the summary's page comes on her screen; its words stay in the house, she only says that it is there
     u.toLoud = 0; u.exact = u.tone = ""; const FS = !S.gated && window.FaridaSure, call = FS && FS.callOut ? FS.callOut(nameRight(txt)) : "", mine = !call && FS && FS.voice ? FS.voice(nameRight(txt)) : ""; if (call || mine) { if (call && !u.shout) { u.shout = true; S.shouts = (S.shouts || 0) + 1; } u.exact = call || mine; return exactly(u.exact) + "\n\n"; }   // build 86: «نادي على كريم بصوت عالي», «اعملي أي صوت» (only words: in doubt they wait unheard with the rest)
     if (u.voice) { u.exact = u.voice; return exactly(u.exact) + "\n\n"; } if (u.voxNote) return u.voxNote + "\n\n";   // build 98: «أنا ماما» in somebody else's voice, «أنا مين؟»; she learns a voice
@@ -3553,10 +3554,11 @@
     if (fc.name === "take_photo") {
       const no = window.FaridaReport && !(window.Photo && Photo.busy) ? FaridaReport.photoTool(hisOf(S.cur), S.herLast) && FaridaReport.photoTool((S.cur && S.cur.words) || hisOf(S.cur), S.herLast) : "";   // (his words may have grown since she was asked)
       if (no) { tl("no-photo"); return { result: no }; }   // build 149: not one nobody asked for, and never «صورتها» of the television
-      const words = String((S.cur && S.cur.words) || hisOf(S.cur) || "").trim();
-      if (!(window.Photo && Photo.busy) && ((S.cur && S.cur.photoed) || (!words && Date.now() - (S.photoAt || 0) < 90000))) { tl("photo-again"); return { result: "(الصورة اللي طلبها اتصورت خلاص واتحفظت، ومفيش صورة تانية اتصورت دلوقتي. صورة واحدة لكل «صوريني»: ماتناديش take_photo تاني غير لما يطلب صورة تانية بنفسه.)" }; }   // (Dec 30, 17:13: «صوريني» twice, ten photos: her own turns, no words of his, called it again and again)
-      if (S.cur) S.cur.photoed = true; tl("photo-tool"); S.photoAt = Date.now();
-      const r = window.Photo ? await Photo.take(a.seconds) : { ok: false, say: "الكاميرا مش جاهزة" };
+      const words = String((S.cur && S.cur.words) || hisOf(S.cur) || "").trim(), pu = S.cur, busy = !!(window.Photo && Photo.busy);
+      if (!busy && pu && pu.photoed) { tl("photo-again"); return { result: pu.photoed === "ok" ? "(الصورة اللي طلبها اتصورت خلاص واتحفظت، ومفيش صورة تانية اتصورت دلوقتي. صورة واحدة لكل «صوريني»: ماتناديش take_photo تاني غير لما يطلب صورة تانية بنفسه.)" : "(ماتصورتش ولا صورة دلوقتي. ماتجربيش تاني غير لما يطلب بنفسه، وماتقوليش إنك صورتي.)" }; }   // (Dec 30, 17:13: «صوريني» twice, ten photos: her own turns called it again and again)
+      if (!busy && !words && (!pu || pu.own)) { tl("photo-again"); return { result: "(ماتصورتش أي صورة: محدش طلب صورة. ماتقوليش إنك صورتي.)" }; }   // (her own turn, no words of his: never; a fresh ask of his whose words are still on their way is his)
+      if (pu) pu.photoed = "tried"; tl("photo-tool"); S.photoAt = Date.now();
+      const r = window.Photo ? await Photo.take(a.seconds) : { ok: false, say: "الكاميرا مش جاهزة" }; if (pu && r && r.ok) pu.photoed = "ok";
       return { result: (r.ok ? "ok: " : "ماتصورتش: ") + r.say + ". قوليله ده في كلمة صغيرة." };
     }
     // build 8 (Dec 20): her little animations (fx.js), drawing on her screen like Skydive, his drawings, a game (draw.js)

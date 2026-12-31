@@ -356,7 +356,7 @@
         for (const [dx, dl] of [[26, 0], [34, .3]]) { const tip = 24 * stalk; k.curve(dx, -4, dx + 3 + sin(ms / 300 + dl) * 2, -4 - tip * .6, dx + 5, -4 - tip); k.line(k.rgb(SNB), 3); k.oval(dx + 5, -4 - tip, 3.6); k.fill("#fff"); k.oval(dx + 6, -4 - tip, 1.8); k.fill(k.rgb(C.ink)); }
         k.oval(-6, -14, 22, 20); k.fill(k.ball(-12, -22, 24, SN)); ctx.beginPath(); for (let a = 0; a < TAU * 2.6; a += .2) { const r = 18 - a * 2.6, x = -6 + cos(a + ms / 2000) * r, y = -14 + sin(a + ms / 2000) * r * .9; a ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } k.line(k.rgb(SN2), 2.4);
       });
-      if (t > .5 && t < .8) k.say("يلا يا بطيء!", W0 * .5, H * .3, u * 7, C.white, span(t, .5, .54, .74, .8));
+      if (t > .5 && t < .8) k.say("يلا يا بطيئة!", W0 * .5, H * .3, u * 7, C.white, span(t, .5, .54, .74, .8));
     } });
 
   // crab: a red crab walks sideways in and out, snapping its two claws «طق طق», little bubbles go up from its mouth; it stops in front of her and waves a claw; she laughs and snaps back with her eyes

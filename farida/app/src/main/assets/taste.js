@@ -26,7 +26,9 @@
   const YOURS = / (?:لونك|اكلتك|فاكهتك|حيوانك|مشروبك|لعبتك|مكانك|رقمك|وردتك|وقتك) /;
   function ask(txt) {
     const t = bare(txt); if (!(ASK.test(t) || YOURS.test(t)) || / (?:انا|احنا) (?:بحب|نحب|بنحب) /.test(t)) return "";
+    if (/ (?:بتاعي|عندي|لوني|بتاعتي) /.test(t)) return "";   // («اللون المفضل بتاعي أحمر» is his)
     const l = T.filter((x) => x[1].test(t)); if (!l.length || l.length > 3) return "";
+    if (!YOURS.test(t) && !/ (?:ال)?مفضل/.test(t) && !/ (?:ايه|انهي|اني|اكتر|ولا|كام|مين) /.test(t)) return "";   // («تحبي نلعب لعبة؟» is an invitation, not a question about her taste: Fable, Dec 31)
     return "(ذوقك إنتي، ثابت مايتغيرش، لو بيسألك عليه قوليه زي ما هو بطريقتك: " + l.map((x) => x[0] + ": " + x[2]).join("، ") + ".)";
   }
   W.FaridaTaste = { ask, T };
