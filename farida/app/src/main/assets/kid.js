@@ -15,7 +15,7 @@
   // the rest of a change is a page loaded again, when she isn't talking.
   var FK = "faridaF", f = null, live = [], no = function (k) { return !!f && !f[k]; };
   try { f = on ? JSON.parse(localStorage.getItem(FK) || "null") : null; if (!f || typeof f !== "object") f = null; } catch (e) { f = null; }
-  if (f) { OFF = ["weather"]; if (no("cams")) OFF.push("cameras"); if (no("clock")) OFF.push("clock"); if (no("board")) OFF.push("board.js"); if (f.apps === 0) OFF.push("apps"); if (f.pray === 0) OFF.push("prayer"); }
+  if (f) { OFF = ["weather"]; if (no("cams")) OFF.push("cameras"); if (no("clock")) OFF.push("clock"); if (no("board")) OFF.push("board.js"); if (f.apps === 0 && f.games === 0) OFF.push("apps"); if (f.pray === 0) OFF.push("prayer"); }
   function tell() { try { if (f && NAT.kidF) NAT.kidF(JSON.stringify(f)); } catch (e) { /* an older build */ } }
   var X = W.FaridaKid = { on: on, who: who, f: f, off: function (x) { return OFF.indexOf(x) >= 0; }, no: function (k) { return on && no(k); }, placed: function () { } };
   if (!on) return;
@@ -52,6 +52,8 @@
   // Dec 31 (he asked for the four that said «قريب»): the bulletin, the meetings, the cameras. Shut unless his switch says open (an older house sends none of them)
   var NEW = { news: "نشرة الأخبار", meet: "وضع الاجتماع", cams: "كاميرات البيت" }; Object.keys(NEW).forEach(function (k) { MORE[k] = NEW[k]; }); TOOL.news_bulletin = "news";
   X.shut = function (k) { return NEW[k] ? !(f && f[k]) : !!f && !!MORE[k] && f[k] === 0; };
+  /** Dec 31 («اقدر اتحكم انهي برنامج يظهر»): is this app one he put in her box? (an older house: all of them or none) */
+  X.app = function (id) { return !f || ("app:" + id in f ? !!f["app:" + id] : f.apps !== 0); };
   X.gameOf = function (id) { return GAME[id] || "games"; };
   X.closed = function (k) { return "(«" + MORE[k] + "» مقفولة على الموبايل ده دلوقتي: ماتعمليهاش بنفسك ولا بأي طريقة تانية. قوليله ده بلطف في جملة قصيرة، واقترحي حاجة تانية تعملوها.)"; };
   D.addEventListener("DOMContentLoaded", function () {
@@ -67,6 +69,7 @@
     if (P.guard) P.guard(function (fc, i) {
       var a = i.args, k = i.name === "game" ? (a.id === "end" || a.id === "next" ? "" : X.gameOf(a.id)) : TOOL[i.name];
       if (i.name === "draw" && a.clear || i.name === "draw_with_me" && a.on === false) return null;   // (taking one away is always allowed)
+      if (i.name === "open_app" && !X.shut("apps") && a.app && a.app !== "list" && !X.app(a.app)) return { result: "(البرنامج ده مقفول على الموبايل ده دلوقتي، ومافيش حاجة اتفتحت. قوليله ده بلطف في جملة قصيرة، واقترحي حاجة تانية.)" };
       return k && X.shut(k) ? { result: X.closed(k) } : null;
     });
     if (P.context) P.context("mine", function () {
@@ -97,7 +100,7 @@
     };
   }
   var css = D.createElement("style");
-  css.textContent = "html.kid #faceWx,html.kid #screen-news .nlike{display:none!important}" + (X.off("cameras") ? "html.kid #faceCams,html.kid #camKey,html.kid #camSeek{display:none!important}" : "") + (X.off("board.js") ? "html.kid #faceBoard{display:none!important}" : "") + (X.off("clock") ? "html.kid #faceClock{display:none!important}" : "") + (X.shut("apps") ? "html.kid #faceApps{display:none!important}" : "") + (X.shut("pray") ? "html.kid #prayLine{display:none!important}" : "") + (no("mic") ? "html.kid #micoff,html.kid #ear.shut{display:none!important}" : "") +
+  css.textContent = "html.kid #faceWx,html.kid #screen-news .nlike{display:none!important}" + (X.off("cameras") ? "html.kid #faceCams,html.kid #camKey,html.kid #camSeek{display:none!important}" : "") + (X.off("board.js") ? "html.kid #faceBoard{display:none!important}" : "") + (X.off("clock") ? "html.kid #faceClock{display:none!important}" : "") + (X.off("apps") ? "html.kid #faceApps{display:none!important}" : "") + (X.shut("pray") ? "html.kid #prayLine{display:none!important}" : "") + (no("mic") ? "html.kid #micoff,html.kid #ear.shut{display:none!important}" : "") +
     "#kidLink{position:fixed;top:0;left:0;right:0;bottom:0;z-index:99990;background:#06080c;color:#eef2f6;display:flex;align-items:center;justify-content:center;direction:rtl;font:600 4.4vh/1.4 Manrope,system-ui,sans-serif}" +
     "#kidLink .bx{width:84vw;width:min(84vw,120vh);text-align:center}#kidLink h1{font-size:6vh;margin:0 0 2vh}#kidLink p{margin:0 0 3vh;color:#aeb8c4;font-size:3.6vh}" +
     "#kidLink input{direction:ltr;width:60%;font:700 7vh/1.2 Manrope,system-ui,sans-serif;text-align:center;letter-spacing:1.4vh;background:#11161e;color:#fff;border:1px solid #2a3442;border-radius:2.4vh;padding:1.6vh}" +

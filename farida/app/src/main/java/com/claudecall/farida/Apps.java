@@ -197,6 +197,7 @@ final class Apps {
     /** the NAS's list says v now (her page reads it with her settings); null = just look. A list that changed is read within a minute, else every 20 min */
     static synchronized void look(Context c0, String v) {
         final Context c = c0.getApplicationContext();
+        if (Kid.build(c)) { listOnly(c, v); return; }   // (Dec 31: a person's own phone: what is on it is known, nothing is ever put on it)
         if (busy || Meet.on() || !Car.tablet(c)) return;   // (the tablet's apps are the tablet's: none on the car's box)
         if (!Owner.is(c)) { if (why.isEmpty()) { why = "she isn't the tablet's owner"; Diag.add("apps: " + why + ": each one would ask on the screen"); } return; }
         boolean other = v != null && !v.isEmpty() && !v.equals(Nas.prefs(c).getString("apps_v", ""));
@@ -207,6 +208,19 @@ final class Apps {
             try { round(c); } catch (Throwable t) { Diag.add("apps: " + BlackBox.brief(String.valueOf(t))); }
             finally { busy = false; doing = ""; step = ""; tell(c, true); }
         }, "apps").start();
+    }
+
+    private static void listOnly(Context c, String v) {
+        long now = SystemClock.elapsedRealtime();
+        if (busy || v == null || v.isEmpty() || (v.equals(Nas.prefs(c).getString("apps_v", "")) && lookAt != 0) || (lookAt != 0 && now - lookAt < 60_000)) return;
+        lookAt = now; busy = true;
+        new Thread(() -> {
+            try {
+                Nas.Res r = Nas.fetch(c, "farida/apps.json", 15000, true);
+                if (r.code == 200) { JSONObject l = new JSONObject(r.text()); if (l.optJSONArray("apps") != null) Nas.prefs(c).edit().putString("apps_list", l.toString()).putString("apps_v", l.optString("v")).apply(); }
+            } catch (Throwable t) { Diag.add("apps: the list: " + t.getClass().getSimpleName()); }
+            finally { busy = false; tell(c, true); }
+        }, "apps-list").start();
     }
 
     /** why nothing is taken now ("" = go on): her talk, a film, and her own update come first; and only the house's Wi-Fi */

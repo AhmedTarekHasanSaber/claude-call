@@ -20,15 +20,18 @@
   function took(o) {
     if (typeof o === "string") { try { o = JSON.parse(o); } catch (e) { return; } }
     if (!o || !Array.isArray(o.apps)) return;
-    S.v = String(o.v || ""); S.why = String(o.why || ""); S.apps = o.apps.filter((a) => a && a.id && a.state !== "gone");
+    S.v = String(o.v || ""); S.why = String(o.why || ""); S.apps = o.apps.filter((a) => a && a.id && a.state !== "gone" && (!KID || !KID.app || KID.app(a.id)));
     draw();
   }
   W.onApps = took;
-  const read = () => { try { if (NAT && NAT.apps) took(NAT.apps()); } catch (e) { err(e, "apps read"); } };
+  // Dec 31: a person's phone never had the list (the app reads it only where it may install): the page asks for it there. Nothing is installed on a phone: one that isn't there says so when it is touched
+  const KID = W.FaridaKid && FaridaKid.on ? FaridaKid : null; let list = null, lv = "", miss = {};
+  const read = () => { try { const o = NAT && NAT.apps ? JSON.parse(NAT.apps()) : null; if (KID && list && !(o && o.apps && o.apps.length)) took({ v: list.v, apps: (list.apps || []).map((a) => ({ id: a.id, name: a.name, state: miss[a.id] ? "no" : "on" })) }); else if (o) took(o); } catch (e) { err(e, "apps read"); } };
+  const ask = (v) => { if (v === lv) return; lv = v; fetch("nas/farida/apps.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((o) => { if (o && Array.isArray(o.apps)) { list = o; read(); } else lv = ""; }).catch(() => { lv = ""; }); };
   const of = (id) => S.apps.find((a) => a.id === id) || null;
   /** how an app that isn't there yet is doing, in his words */
   function how(a) {
-    if (!a) return "مش على التابلت"; if (a.state === "on") return "";
+    if (!a) return "مش على التابلت"; if (a.state === "on") return ""; if (KID) return "مش متسطّب هنا";
     if (a.state === "get") return "بينزل " + AR(a.pct || 0) + "٪"; if (a.state === "inst") return "بيتسطّب…"; if (a.state === "ask") return "التابلت مستني موافقتك";
     if (a.state === "err") return "هيجرّب تاني لوحده";
     if (a.state === "wait") return /talking/.test(S.why) ? "هيكمل بعد الكلام" : /Wi-Fi/.test(S.why) ? "مستني واي فاي البيت" : "مستني دوره";
@@ -67,7 +70,8 @@
 #faceApps { left: auto; right: 12px; bottom: calc(10px + 13.2vh); transform: translateY(2vh); display: none; align-items: center; }
 #faceApps.on { display: flex; } body.face #faceApps { transform: none; }
 #faceApps svg { width: 3.6vh; height: 3.6vh; margin: -.6vh 0; fill: currentColor; }
-#faceWx:empty + #faceApps { bottom: calc(10px + 6.6vh); }`;
+#faceWx:empty + #faceApps { bottom: calc(10px + 6.6vh); }
+html.kid #screen-apps .grid.all { box-sizing: border-box; padding-left: 56px; }`;
   // her games (games.js), the ones he named first; X-O only here, by a finger: she never offers it herself
   const GI = [["rps", "scissors"], ["genie", "magic-wand"], ["spot", "magnifying-glass"], ["read", "book-open-text"], ["riddle", "question"], ["hide", "person-simple-run"], ["feel", "mask-happy"], ["fingers", "hand-palm"], ["draw", "paint-brush"],
     ["gone", "ghost"], ["shadow", "cat"], ["odd", "detective"], ["count", "stack"], ["cry", "speaker-high"], ["hunt", "palette"], ["saga", "book-open"], ["try", "flask"], ["ttt", "hash"]], HUE = [["#3cf2e6", "#0f3a38"], ["#7cc4ff", "#12304a"], ["#b79bff", "#2a2150"], ["#ff9ecb", "#46203a"]];
@@ -98,7 +102,7 @@
   let drawn = "";
   /** the same tiles: only their words and rings move (a download says so once a second) */
   function draw() {
-    const chip = $("faceApps"); if (chip) chip.classList.toggle("on", S.apps.length > 0);
+    const chip = $("faceApps"); if (chip) chip.classList.toggle("on", S.apps.length > 0 || !!KID && !KID.off("apps") && games().length > 0);   // (a person's phone: her games are in the box too)
     if (!el) return;
     const g = el.querySelector(".grid"), gm = games(), shape = gm.map((x) => x.id).join() + "|" + S.apps.map((a) => a.id + ":" + (a.state === "get" || a.state === "inst" ? "busy" : a.state)).join(",");
     if (shape !== drawn) {
@@ -115,6 +119,7 @@
     const st = D.createElement("style"); st.textContent = CSS; (D.head || D.documentElement).appendChild(st);
     el = D.createElement("section"); el.setAttribute("aria-label", "Apps");
     el.innerHTML = '<div class="grid"></div>';   // (her eyes: plug.js puts them top centre)
+    if (KID) el.addEventListener("error", (e) => { const m = e.target && e.target.tagName === "IMG" && /app-icon\/(\w+)\.png/.exec(e.target.src); if (m && !miss[m[1]]) { miss[m[1]] = 1; read(); } }, true);   // (no icon = it isn't on this phone)
     el.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest(".apt"); if (!t) return; t.classList.add("press"); setTimeout(() => t.classList.remove("press"), 160); setTimeout(() => (t.dataset.game ? game(t.dataset.game) : t.dataset.id === "album" ? W.FaridaUI && FaridaUI.show("album") : open(t.dataset.id, "tap")), 130); });
     P.screen("apps", { el, from: [.8, .7], hold: 60000, label: "البرامج والتطبيقات اللي على التابلت",
       onShow: () => { read(); draw(); el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); }, onHide: () => el.classList.remove("go") });
@@ -127,9 +132,9 @@
   function open(id, by, find) {
     cancel();
     const a = of(id); if (!a) return "bad";
-    if (a.state !== "on") { say((a.name || "البرنامج") + ": " + how(a)); if (by !== "tap" && W.FaridaUI) FaridaUI.show("apps"); return "not yet"; }
+    if (a.state !== "on" && !KID) { say((a.name || "البرنامج") + ": " + how(a)); if (by !== "tap" && W.FaridaUI) FaridaUI.show("apps"); return "not yet"; }
     let r = "bad"; try { r = NAT && NAT.appOpen ? String(NAT.appOpen(id, String(find || ""))) : "bad"; } catch (e) { err(e, "app open"); }
-    if (r === "ok") { S.opened++; if (by === "voice" || by === "tool") S.voice++; S.last = id; } else { S.failed++; if (r !== "asleep") say((a.name || "البرنامج") + " مافتحش، جرّبوا تاني"); }
+    if (r === "ok") { S.opened++; if (by === "voice" || by === "tool") S.voice++; S.last = id; delete miss[id]; } else if (KID && r === "not yet") { miss[id] = 1; a.state = "no"; draw(); say((a.name || "البرنامج") + " مش متسطّب على الموبايل ده"); } else { S.failed++; if (r !== "asleep") say((a.name || "البرنامج") + " مافتحش، جرّبوا تاني"); }
     try { console.log("apps: " + id + " (" + by + "): " + r); } catch (e) {}
     return r;
   }
@@ -224,7 +229,7 @@
       try { if (W.FaridaUI && FaridaUI.mode !== "face") FaridaUI.go("face"); } catch (e) { err(e, "apps away"); }   // her face is what waits under it
       return;
     }
-    read();
+    miss = {}; read();
     if (after) { const f = after; after = null; clearTimeout(afterT); setTimeout(() => { try { f(); } catch (e) { err(e, "apps after"); } }, 700); }
   }
   /** she comes in front again, then fn → was it asked (it is forgotten after 15 s) */
@@ -239,7 +244,7 @@
   W.FaridaApps = {
     S, asked, here, finds, line, go, open, game, games, soon, cancel, back, how, took, flat, heard, other, tv: (t) => tvIn(flat(t)),
     /** the list's version came with her settings (every 20 s): the tablet looks at it when it changed (Apps.look) */
-    conf(v) { try { if (v && NAT && NAT.appsLook) NAT.appsLook(String(v)); } catch (e) { err(e, "apps conf"); } },
+    conf(v) { try { if (v && NAT && NAT.appsLook) NAT.appsLook(String(v)); if (v && KID) ask(String(v)); } catch (e) { err(e, "apps conf"); } },
     /** for her heartbeat: opened . by voice . how many are ready . of how many */
     hb() { return S.apps.length ? [S.opened, S.voice, S.apps.filter((a) => a.state === "on").length, S.apps.length].join(".") : null; },
   };
