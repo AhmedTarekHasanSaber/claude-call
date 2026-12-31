@@ -3690,6 +3690,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       #14 her work badge: «فريدة» on it, and the WORK's own name and logo from his «أماكني» (`carplace.json?badge=1` + `carpin.jpg?of=work`, the paired tablet only, paths build 139 already signs; never in git),
       drawn in her own lines, worn at work only like the tie (wardrobe.js `BADGE`; tests `wardrobe_test.js`, `test_farida_car` badge).
       #10 «ابعتيها لكلود / دوّريلي وابعتيلي»: she sends his question to the house (send_command «دوّر وابعتلي الرد: …») instead of «مقدرش» (voice-tablet.js).
+      The answer comes back to HER (`handle()` origin farida → /farida/out), the phone only when she isn't listening. A question about somebody's day with no «فريدة»
+      («قد ايه عند الدكتور؟») = stay_quiet (#8 #12). Her prompt stays under 6000 characters (build9_ui I14): trim before adding.
+      Pages 17 and 19: six new drawn moves with sounds (rooster, cow, horse, octopus, parrot, kite); «ديك النهار», «بخيل», «لديك» never start an animal (the advisor's read).
 ## فريدة in the car (he asked Dec 26, thread «Farida Car»)
 - The car is let in over HIS TAILNET too (Dec 26, he was out of the house): `house farida pair car` opens 10 min for the first new Farida asking from
   the home Wi-Fi OR Tailscale (100.64/10); the box joins the tailnet only by his own sign-in on his phone (the QR on her screen), so it is still his act.
