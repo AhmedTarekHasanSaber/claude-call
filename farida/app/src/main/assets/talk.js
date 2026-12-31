@@ -830,7 +830,7 @@
       if (role === "me" && VX() && (ask || S.cur)) FaridaVoices.said(ask || S.cur, S.tr[S.tr.length - 1]);   // build 98
       if (role === "me" && window.Mind) for (const id of Mind.whoIds()) if (!S.trWho.includes(id)) S.trWho.push(id);
     }
-    if (role !== "me") { if (!S.gated) { S.aiTurn += txt; ownName(S.live); taleMove(S.live); facesSaid(S.live, S.aiTurn); kidShape(S.live); } return; }
+    if (role !== "me") { if (!S.gated) { S.aiTurn += txt; ownName(S.live); taleMove(S.live); facesSaid(S.live, S.aiTurn); feelSaid(S.live); kidShape(S.live); } return; }
     S.ownerSaid += txt; if (txt.trim()) S.heard = true;
     const u = ask || S.cur; if (u) { if (!u.words) tl("w"); u.words += txt; if (u.nameOnly && moreThanName(u.words)) u.nameOnly = false; }
     if (S.gated) { S.gateText += " " + txt; if (nameIn(S.gateText)) wake("her name (live)"); return; }
@@ -3254,7 +3254,7 @@
       if (/ (?:خلاص|كفايه|بطلي|وقفي|بس بقي) /.test(t0)) showEnd(true); else if (l ? l.ask && l.style !== "m:show" : words(txt).length > 3) showEnd(); else if (l && !l.ask) return "";
     }
     if (l && l.topic) { if (!u.look && !S.doubt && moveOk(l.style)) { u.look = l.style; if (moveNow(l, "topic")) S.topics = (S.topics || 0) + 1; } return ""; }   // he only spoke of it: her answer is his answer, the picture comes with it
-    S.lookLast = l && l.ask ? { style: l.style, at: Date.now() } : null; if (!l) return "";
+    S.lookLast = l && l.ask ? { style: l.style, at: Date.now() } : null; if (!l) { if (!part) feelHis(u, txt); return ""; }
     if (u.look !== l.style && !S.doubt) { u.look = l.style; S.lookAt = Date.now(); S.looks = (S.looks || 0) + 1; tl("look"); u.move = l.style === "m:show" ? moveShow(SHAPES, l.names, l.sorry, l.line) : l.names || l.style === "m:any" ? moveNow(l, "asked") : ""; if (u.move && l.ask) S.movesN = (S.movesN || 0) + 1; else if (!u.move && l.style.slice(0, 2) !== "m:") oldLook(l.style, l.ask); }
     if (!u.move && !S.doubt && l.style.slice(0, 2) === "m:") { S.lookLast = null; return ""; }   // not now (a drawing, the posters, a game): nobody is told that it plays
     const m = u.move && u.move[0] !== "@" ? u.move : ""; u.sayIt = m && l.ask && window.FaridaMovesSay && FaridaMovesSay.bare(txt) ? m : "";   // that is all he asked: only her line goes (ask())
@@ -3312,6 +3312,16 @@
     const l = M.topic(FaridaLooks.flat(said.slice(-42)), kid); if (!l || S.taleOf === l.style || !moveOk(l.style)) return; S.taleOf = l.style; if (S.cur) S.cur.tale = true;
     setTimeout(() => { if (S.live === live && !live.closed && !S.turn && (live.speaking || live.remainingMs > 0) && moveOk(l.style) && moveNow(l, "tale")) S.tales = (S.tales || 0) + 1; else if (S.taleOf === l.style) S.taleOf = ""; }, Math.max(0, live.remainingMs - 250));
   }
+  /** page 50 (feel.js, he said Dec 31 «مشاعر اكتر»): the feeling in what she says shows as that word is heard; two in one answer at most, never over a picture that plays or one he asked for */
+  function feelOk(u) { const P = window.FaridaPals; return !!(window.FaridaFeel && !gameOn() && !(window.Draw && Draw.busy) && !(window.Kids && Kids.open) && !S.show && !moving() && !S.gated && !S.doubt && !S.test && !silentNow() && !window.FaridaAsleep && !(u && (u.look || u.tale || u.shaped)) && !(P && P.friend && P.friend() && S.cur && P.hurt && P.hurt(hisOf(S.cur)))); }
+  function feelSaid(live) {
+    const F = window.FaridaFeel, u = S.cur; if (!F || !live || live.old) return; if (S.aiTurn.length < (live.feelAt || 0) || live.feelSeq !== S.herSeq) { live.feelAt = 0; live.feelN = 0; live.feelSeq = S.herSeq; }
+    if ((live.feelN || 0) >= 2 || !feelOk(u)) return; const from = Math.max(0, live.feelAt - 24), l = F.hers(S.aiTurn.slice(from)); if (!l || !F.may(l.n)) return;
+    live.feelAt = S.aiTurn.length + 24; live.feelN = (live.feelN || 0) + 1;   // (the same word isn't found again)
+    setTimeout(() => { if (S.live === live && !live.closed && !S.turn && feelOk(u) && F.play(l.n, "feel")) tl("feel-" + l.n); }, Math.max(0, live.remainingMs - 200));
+  }
+  /** … and what he said to her («إنتي غبية»: she goes red; «إنتي قمر»: shy), when his words asked nothing of her face */
+  function feelHis(u, txt) { const F = window.FaridaFeel; if (!F || !u || u.feel || !feelOk(u)) return; const l = F.his(txt); if (l && F.play(l.n, "feel")) { u.feel = l.n; tl("feel-" + l.n); } }
   /** build 82 (he said of her new faces, Dec 23 at 22:20, the girls in front of her: «جميل اوي بس متعرضهمش كلهم مره واحده، ممكن ٣ اشكال كل مره … يكلموكي»): in a talk with
    *  a child three come by themselves, one with an answer of hers, never two; the one shown longest ago, a new one first. Not with an answer that has its own picture, tool or
    *  game, nor when the child is hurt or going. She says her words as always: nobody is told of it */

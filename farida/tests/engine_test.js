@@ -874,6 +874,15 @@ it("«هاتي بوسة»: her lips at once, one move for the words said twice (
   same(W.plays.map((x) => x.slice(0, 2)), [["kiss", "asked"]], "one move"); ok(W.plays[0][2] - s.to < 1500, "soon: " + (W.plays[0][2] - s.to)); ok(l === "قولي بصوتك الجملة دي زي ما هي يا فريدة: «مواااه! دي أحلى بوسة عندي!»", "and what Google is asked: her line alone (with his words beside it, it drew and started games): " + l);
   W.say("كمان واحدة", 900, -28); await W.run(4500); W.say("بوسة تانية", 900, -28); await W.run(4500); same(new Set(W.plays.map((x) => x[0])).size, 3, "three kisses, three different ones: " + W.plays.map((x) => x[0])); same(W.S.movesN, 3, "counted");
 }, ["words"]);
+// ---- page 50 (feel.js, he said Dec 31 «مشاعر اكتر في صوتها ووشها»)
+it("her feelings: «ههههه» in her answer shows as it is heard, his «إنتي غبية» makes her red, a plain answer nothing", async () => {
+  for (const [q, a, want] of [["قوليلي نكتة", "واحد بلدياتنا راح السينما، ههههههه، دي بتضحكني كل مرة", ["f_laugh"]], ["الساعة كام", "الساعة خمسة ونص يا باشا", []], ["إنتي غبية", "كده برضه؟ طيب", ["f_angry"]]]) {
+    const W = moves(await home()), list = W.win.FaridaMoves; list.k = { ctx: {}, C: {}, seg() {}, ease() {}, inOut() {} }; list.add = (n) => { list.names.push(n); list.list[n] = {}; }; require("vm").runInContext(require("fs").readFileSync(require("path").join(__dirname, "..", "app", "src", "main", "assets", "feel.js"), "utf8"), W.win, { filename: "feel.js" }); W.win.FaridaFeel.clock = () => W.now;
+    W.G.answer = (x) => (x.includes(q) || /زي ما هي/.test(x) ? { words: a, ms: 900, sec: 3 } : { words: "أهلا يا باشا", ms: 600, sec: 1 }); call(W, "فريدة ازيك", 1400); await W.run(6000); const t = W.now; W.say(q, 1000, -28); await W.run(9000);
+    same(kinds2(W), want, "«" + q + "» / «" + a + "»: " + W.S.tl.slice(-12).join(" ")); if (want[0] === "f_laugh") ok(W.plays[0][2] >= W.aloud(t).first - 300 && W.plays[0][2] - W.aloud(t).first < 3000, "with her voice: " + (W.plays[0][2] - W.aloud(t).first));
+  }
+}, ["words"]);
+const kinds2 = (W) => W.plays.map((x) => x[0]).filter((n) => n.startsWith("f_"));
 // ---- build 81: his talk with her of Dec 23, 21:08 (his words as Google wrote them down): she said «عملت لك وشوش» twice and nothing on her screen moved
 const kinds = (W, n) => W.plays.slice(n || 0).map((x) => x[0]);
 it("«عامل ايه حركات بوشك كده» (= «اعملي»): three big moves one after another, each to its end; «هي هي، نفس العينين»: three others, and she says he is right", async () => {
