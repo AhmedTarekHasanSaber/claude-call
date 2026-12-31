@@ -3693,6 +3693,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       The answer comes back to HER (`handle()` origin farida → /farida/out), the phone only when she isn't listening. A question about somebody's day with no «فريدة»
       («قد ايه عند الدكتور؟») = stay_quiet (#8 #12). Her prompt stays under 6000 characters (build9_ui I14): trim before adding.
       Pages 17 and 19: six new drawn moves with sounds (rooster, cow, horse, octopus, parrot, kite); «ديك النهار», «بخيل», «لديك» never start an animal (the advisor's read).
+      Pages 20-26 (Dec 31, 02:00-03:30): «فزورة صعبة / دي عبيطة» = the thinking riddles (level 2), never with a child of the house in front (a known child: Mind.child > 0, unless a big one is
+      there), «مش صعبة» / «فزورة عبيطة» never count (`teen_test`). What is told to her only AT THE MOMENT it is asked, never as a context line of the whole talk: her own sound of the last 30 s
+      (`FaridaSfx.mine`, he asked «ايه الصوت ده؟» and she had said «a motorcycle in the street») and her taste (`taste.js`, idea 10: one colour, food, animal… in the code, the same on every
+      Farida; `taste_test`). Her real version number is a short context line. A drawing she isn't sure of = «شكلها…». After a TAP, his first ask (as it grows) being only an app's name
+      («بليكس») opens it, within 15 s, never in a game (`apps_test`, engine_test). Three more moves: watermelon, starfish, corn.
 ## فريدة in the car (he asked Dec 26, thread «Farida Car»)
 - The car is let in over HIS TAILNET too (Dec 26, he was out of the house): `house farida pair car` opens 10 min for the first new Farida asking from
   the home Wi-Fi OR Tailscale (100.64/10); the box joins the tailnet only by his own sign-in on his phone (the QR on her screen), so it is still his act.
