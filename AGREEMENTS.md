@@ -3801,6 +3801,15 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     house's part, the camera prints, 👍 👎 and share. Meetings = two fingers held, as the tablet, and the same
     meetings on every copy (one house); shut = the two fingers do nothing there and not a word of a meeting reaches it.
     Tests: `kid_ui.js` («four …»), `test_the_meetings_are_the_houses_on_every_copy`, `test_her_bulletin_has_nothing_of_his`.
+  - **The way to work in the morning bulletin (Dec 31, he said: «زودلي عالنشره اخبار الطريق من البيت للشغل بتاعي … بياخد وقت قد ايه و لو ده طبيعي او اعلي من المعدل الطبيعي عشان اعرف لو في مشاكل فالطريق
+    قبل مانزل», and the same for his wife's work; page 41, `home-agent/farida_road.py`)**: right after the hello, two ways with their minutes now, a word (طبيعي / أبطأ / زحمة جامدة) and the usual minutes; read
+    with the reason when there is one (an accident, works, a closed road). Live traffic is TomTom's, with HIS free account: his yes by phone the same day («اعملي دمج لتوم توم في الأبلكيشن بتاعي كله»), the one
+    exception to «no point leaves the house»: only a point of the street about 700 m from the home, never the home itself, and the work; no name goes with it. The key: from his app at home only (`farida_road`),
+    on the NAS alone (mode 600), in no answer, log or git; whose work is where is kept there too, never in git. Asked every 9 min of a working morning (5:00-10:30, not Friday / Saturday); older than 25 min is
+    not told; never on a person's phone. Tests: `test_farida_road.py`, `news_ui.js` part R.
+  - **Every option of a person's Farida is a switch of his (Dec 31, his goal, CLAUDE.md rule 5; page 41)**: what ran on a person's phone with no switch has one now: `song` songs, `photo` photos, `apps` the apps (Plex …),
+    `pray` prayer times, `sfx` sound effects, `dress` what she wears. Open by default (what the phones had); shut = her tools, her own doors and her chips for it. A new option ships with its key in `farida_places.SW`,
+    its name in kid.js `MORE` and its row in his app («أماكني», the mobile thread). Tests: `kid_ui.js` («six …»), `test_farida_kid.py`.
   · EGYPT'S NEWS THAT REALLY MATTERS + THE EVENING BULLETIN (Dec 31: «عايز اعرف رؤس الاخبار المؤثره فعلا اللي بتحصل فمصر … عمرو اديب و شريف … تتعلم بيختاروا الاخبار المهمه ازاي»; «عايز نشره تانيه بالليل لو طلبت منك
     فالغالب هتبقي الساعه ٧ بالليل … لو قولتلك ايه الاخبار تبقي النشره المسائيه مش الصباحيه و يبقي فيها الاخبار المصريه دي … اكتر و متبقاش زي نشره الصبح»): every day the house gathers what «الحكاية» (Amr Adib) and «يحدث في
     مصر» (Sherif Amer) talked about (`shows.json`) and what most of Egypt's papers lead with (LEAD); the writer learns the KIND of story from them, not their entertainment. The evening one is made at 17:45, 14-16 stories,

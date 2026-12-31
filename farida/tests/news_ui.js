@@ -1,9 +1,9 @@
 // news.js on her real page (build 146, Dec 28: his morning brief and the news with pictures): Chromium, a made-up house with a made-up bulletin of short tones.
 // A: 8:30, his face comes after the night: her sun, then the bulletin instead of the silent card; the home part only when he is alone; pictures, eyes, buttons; to its end, once a day.
 // B: what makes her wait and go on by herself (a talk, another page, the cameras), what ends it (✕, a meeting), «كفاية» and «اللي بعده»; not ready = the card as before.
-// Run: node farida/tests/news_ui.js  (ONLY=A|B|C|D|E, SHOT=<dir>, VERBOSE=1; ends with «no errors»)
+// Run: node farida/tests/news_ui.js  (ONLY=A|B|C|D|E|R, SHOT=<dir>, VERBOSE=1; ends with «no errors»)
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
-const ASSETS = path.join(__dirname, '..', 'app', 'src', 'main', 'assets'), WEBAPP = path.join(__dirname, '..', '..', 'web', 'app'), SHOT = process.env.SHOT || '', ONLY = process.env.ONLY || 'ABCDE';
+const ASSETS = path.join(__dirname, '..', 'app', 'src', 'main', 'assets'), WEBAPP = path.join(__dirname, '..', '..', 'web', 'app'), SHOT = process.env.SHOT || '', ONLY = process.env.ONLY || 'ABCDER';
 const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', woff2: 'font/woff2', json: 'application/json', wasm: 'application/wasm', png: 'image/png', svg: 'image/svg+xml' };
 const fails = [], check = (ok, what) => { if (!ok) fails.push(what); if (process.env.VERBOSE) console.log((ok ? '  ok  ' : ' BAD  ') + String(what).slice(0, 300)); };
 const until = async (page, fn, ms, arg) => { const t = Date.now(); for (;;) { if (await page.evaluate(fn, arg).catch(() => false)) return true; if (Date.now() - t > (ms || 6000)) return false; await page.waitForTimeout(40); } };
@@ -64,6 +64,16 @@ const press = (page, n) => page.evaluate((n) => { document.querySelector('#scree
     check(await k(page, 'ai'), 'AI'); await shot('ai'); check(await k(page, 'ea'), 'enterprise architecture'); await shot('ea'); check(await k(page, 'sec'), 'hacks'); check(await k(page, 'bye'), 'the end'); check(await until(page, () => !FaridaNews.open && FaridaUI.mode === 'face', 6000), 'her face again');
     check(seen.told > 0, 'the house knows he heard it'); await page.waitForTimeout(3000); check(!(await st(page)) && (await page.evaluate(() => FaridaPlug.shown() !== 'morning')), 'once a day, and no silent card after it');
     check(await page.evaluate((d) => __src.filter((s) => Math.abs(s.dur - d) < .1).length, SHOT ? 3 : 1.6) === 10, 'every sound once'); errs.push(...E); await ctx.close();
+  }
+  async function R() {   // Dec 31: the way to work now; an old one isn't read
+    const t = new Date(2026, 11, 20, 8, 30).getTime() / 1000, road = (at) => it('road', 8, 'الطريق أبطأ من الطبيعي', { road: { t: at, l: [{ who: 'him', n: 'شغلك', min: 48, usual: 35, km: 24, why: 'accident', lv: 'bad' }, { who: 'her', n: 'شغل مريم', min: 31, usual: 30, km: 15, why: '', lv: 'ok' }] } });
+    for (const [at, on] of [[t - 300, true], [t - 3600, false]]) {
+      const { page, errs: E, ctx } = await open(b, { sec: 3, items: [ITEMS[0], road(at), ...ITEMS.slice(2)] }); await comes(page); check(await k(page, 'hello', 15000), 'begins'); await press(page, 'next');
+      check(await k(page, on ? 'road' : 'usd'), on ? 'the way to work after the hello' : 'an old one is passed over');
+      if (on) { await page.waitForTimeout(1200); const g = await page.evaluate(() => { const r = [...document.querySelectorAll('#screen-news .npic.on .road')], q = r.map((x) => x.getBoundingClientRect()), n = document.querySelector('#screen-news .ntext').getBoundingClientRect(); return { t: r.map((x) => x.innerText.replace(/\s+/g, ' ')), ok: q.length === 2 && q[0].bottom < q[1].top && q.every((x) => x.top >= 0 && x.bottom <= 800 && x.left >= 0 && x.right <= n.left), bad: r.some((x) => x.scrollWidth > x.clientWidth + 1) }; });
+        check(/48/.test(g.t[0]) && /زحمة جامدة/.test(g.t[0]) && /35 · حادثة/.test(g.t[0]) && /طبيعي/.test(g.t[1]) && g.ok && !g.bad, 'two ways, with words: ' + JSON.stringify(g)); if (SHOT) await page.screenshot({ path: path.join(SHOT, 'news-road.png') }); }
+      errs.push(...E); await ctx.close();
+    }
   }
   async function B() {
     const { page, errs: E, ctx } = await open(b, { sec: 5 }); await comes(page); check(await k(page, 'hello', 15000), 'begins');
@@ -133,6 +143,6 @@ const press = (page, n) => page.evaluate((n) => { document.querySelector('#scree
     await comes(page); await page.waitForTimeout(1500); check(!(await st(page)), 'never by itself in the evening'); check(await page.evaluate(() => /الدولار/.test(FaridaNews.usd())), 'the dollar is known in the evening too'); check(await page.evaluate(() => FaridaNews.go('voice')), 'asked: begins'); check(await k(page, 'eve', 6000), 'the evening\'s hello'); check(await until(page, () => FaridaPlug.shown() === 'news' && /مساء الخير/.test(document.querySelector('#screen-news .nkind').textContent), 3000), 'it says so'); await page.waitForTimeout(700); if (SHOT) await page.screenshot({ path: path.join(SHOT, 'news-eve.png') });
     check(await k(page, 'eg', 6000), 'Egypt first'); check(await until(page, () => !FaridaNews.open, 14000), 'to its end'); check(JSON.parse(await page.evaluate(() => localStorage.getItem('faridaNews'))).told === '2026-12-20-eve', 'heard: the evening\'s'); errs.push(...E); await ctx.close();
   }
-  await Promise.all([ONLY.includes('D') && D(), ONLY.includes('A') && A(), ONLY.includes('B') && B(), ONLY.includes('C') && C()]); if (ONLY.includes('E')) await E5();
+  await Promise.all([ONLY.includes('D') && D(), ONLY.includes('A') && A(), ONLY.includes('B') && B(), ONLY.includes('C') && C()]); if (ONLY.includes('E')) await E5(); if (ONLY.includes('R')) await R();
   await b.close(); if (errs.length) fails.push(...errs.slice(0, 6)); if (fails.length) { console.log('FAIL\n- ' + fails.join('\n- ')); process.exit(1); } console.log('no errors');
 })().catch((e) => { console.log('FAIL ' + e.stack); console.log(fails.join('\n')); process.exit(1); });

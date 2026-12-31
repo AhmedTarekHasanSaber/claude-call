@@ -48,7 +48,7 @@
   /** kind: "asked" (somebody asked for it, or plays with her), "own" (by herself), "thing" (a drawing that lives). "" = yes, else why not */
   function no(kind) {
     const T = W.Talk && W.Talk.S;
-    if (X.tune === "off") return "off"; if (D && D.hidden) return "hidden"; if (W.Face && W.Face.muted) return "silent"; if (W.FaridaAsleep || (W.Face && W.Face.sleeping)) return "asleep";
+    if (X.tune === "off" || (W.FaridaKid && W.FaridaKid.shut && W.FaridaKid.shut("sfx"))) return "off"; if (D && D.hidden) return "hidden"; if (W.Face && W.Face.muted) return "silent"; if (W.FaridaAsleep || (W.Face && W.Face.sleeping)) return "asleep";
     if (W.FaridaApps && W.FaridaApps.away && W.FaridaApps.away()) return "app"; if ((W.FaridaSongs && W.FaridaSongs.on) || (W.FaridaNews && W.FaridaNews.on)) return "song"; if (T && Date.now() < (T.hushTill || 0)) return "hush";
     if (P) { if (P.silent && P.silent()) return "silent"; if (P.policy && !P.policy("sounds", { kind: "sfx" })) return "calm"; if (P.night && P.night() && !talking()) return "night"; }
     if (kind === "own" && (!near() || atWork())) return "nobody";

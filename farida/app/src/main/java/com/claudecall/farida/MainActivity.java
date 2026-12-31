@@ -518,7 +518,7 @@ public class MainActivity extends Activity {
     static final String[] POSTS = { "farida/cmd", "farida/devices", "farida/people", "farida/hear", "farida/talk", "farida/mind", "farida/pic",
             "farida/news",   // build 157: his thumbs on a story
             "farida/think", "farida/name", "farida/heard", "farida/selftest", "farida/voice",   // build 98: whose voice is it
-            "farida/star", "farida/carmsg", "farida/genie", "farida/report" };   // build 100: a star won in the reading game (the house decides)
+            "farida/star", "farida/board", "farida/carmsg", "farida/genie", "farida/report" };   // build 100: a star won in the reading game (the house decides)
     static boolean mine(String path) { for (String m : MINE) if (path.startsWith(m)) return true; return false; }
     static boolean postable(String path) { for (String m : POSTS) if (m.equals(path)) return true; return false; }
 

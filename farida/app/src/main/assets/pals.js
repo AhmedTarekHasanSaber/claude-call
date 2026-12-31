@@ -86,7 +86,7 @@
     { k: "tdraw", big: 1, en: "you want to draw something together, her idea", ar: "عايزة ترسموا حاجة سوا من فكرت{ها|ه|هم}", go: "اسألي{ها|ه|هم} ترسموا إيه، في جملة قصيرة", game: "draw" },
   ];
   /** a person's phone: what is closed from his (kid.js) is never what she calls with */
-  const KIND = { story: "story", riddle: "riddle", triddle: "riddle", draw: "draw", tdraw: "draw", read: "q20", rps: "games", trps: "games", spot: "games", hide: "games", play: "games" };
+  const KIND = { story: "story", riddle: "riddle", triddle: "riddle", draw: "draw", tdraw: "draw", read: "q20", rps: "games", trps: "games", spot: "games", hide: "games", play: "games", song: "song" };
   const may = (x) => !(KIND[x.k] && W.FaridaKid && W.FaridaKid.shut && W.FaridaKid.shut(KIND[x.k])) && (!x.need || x.need());
   const ALL_THEMES = THEMES.concat(TEEN_THEMES), thOf = (k) => ALL_THEMES.find((x) => x.k === k);
   /** a big one (10+): talked to as a grown-up friend, never like a small child */

@@ -120,7 +120,9 @@
   /** the one of them worn longest ago (never the one that is on) */
   const next = (set) => { const l = [...new Set(set)].filter((x) => x !== S.on || set.length === 1); return l.sort((a, b) => (S.used[a] || 0) - (S.used[b] || 0))[0] || ""; };
   const JOB = /(^|\+)(tie|bowtie|badge)/;
+  const closed = () => !!(W.FaridaKid && W.FaridaKid.shut && W.FaridaKid.shut("dress"));   // (a person's phone: closed from his)
   function tick() {
+    if (closed()) { if (S.on) put("", "", ""); return; }
     if (/(^|\+)badge/.test(S.on) && (!BADGE.name || !BADGE.logo)) { try { badgeNow(); } catch (e) { err(e, "badge"); } }   // (a house that didn't answer: asked again, every 5 or 30 min, while she wears it)
     const t = now(); if (W.FaridaCar && W.FaridaCar.on) return;   // (in the car her eyes are calm)
     const F = W.Face; if (F && F.meeting) return; const s = situation(), k = s ? s.key : "", pl = place();
@@ -184,6 +186,7 @@
   const line = (s) => "(" + s + ")";
   /** his words → the line for Google's voice when they are about what she wears or about where they are, and it is done; "" = not about it · part = his sentence isn't whole yet: only «is it about that?», nothing is done */
   function ask(text, part) {
+    if (closed()) return "";
     const t = flat(text), at0 = now(); if (t.length < 6 || t.length > 90) return "";
     const O = W.Office, q = /[؟?]/.test(String(text)), pl = place();
     if (O && O.setWork && !NOTUS.test(t)) {

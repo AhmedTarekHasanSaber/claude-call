@@ -15,7 +15,7 @@
   // the rest of a change is a page loaded again, when she isn't talking.
   var FK = "faridaF", f = null, live = [], no = function (k) { return !!f && !f[k]; };
   try { f = on ? JSON.parse(localStorage.getItem(FK) || "null") : null; if (!f || typeof f !== "object") f = null; } catch (e) { f = null; }
-  if (f) { OFF = ["weather"]; if (no("cams")) OFF.push("cameras"); if (no("clock")) OFF.push("clock"); if (no("board")) OFF.push("board.js"); }
+  if (f) { OFF = ["weather"]; if (no("cams")) OFF.push("cameras"); if (no("clock")) OFF.push("clock"); if (no("board")) OFF.push("board.js"); if (f.apps === 0) OFF.push("apps"); if (f.pray === 0) OFF.push("prayer"); }
   function tell() { try { if (f && NAT.kidF) NAT.kidF(JSON.stringify(f)); } catch (e) { /* an older build */ } }
   var X = W.FaridaKid = { on: on, who: who, f: f, off: function (x) { return OFF.indexOf(x) >= 0; }, no: function (k) { return on && no(k); }, placed: function () { } };
   if (!on) return;
@@ -40,8 +40,9 @@
   };
   // Dec 30, 23:20 (he asked: drawing on the screen, riddles, jokes, stories, the 20 questions with the star and the other games, each a switch under the person's name). An older house sends
   // none of them: open, as before. Shut = her tools, her own doors for his words (games.js, sure.js, ink.js, talk.js) and what she offers by herself (pals.js), and she is told so
-  var MORE = { draw: "الرسم على الشاشة", riddle: "الفوازير", joke: "النكت", story: "الحواديت", q20: "لعبة الأسئلة اللي بنجمة (الحروف والكلمات والأرقام)", games: "بقية الألعاب" };
-  var GAME = { riddle: "riddle", saga: "story", read: "q20", draw: "draw" }, TOOL = { draw: "draw", ink_answer: "draw", draw_with_me: "draw", tictactoe: "games", rps: "games", hide_seek: "games", count_fingers: "games" };
+  var MORE = { draw: "الرسم على الشاشة", riddle: "الفوازير", joke: "النكت", story: "الحواديت", q20: "لعبة الأسئلة اللي بنجمة (الحروف والكلمات والأرقام)", games: "بقية الألعاب",
+    song: "الأغاني", photo: "التصوير", apps: "البرامج (Plex وغيره)", pray: "مواعيد الصلاة", sfx: "المؤثرات الصوتية", dress: "اللبس والأكسسوارات" };   // (the second line: Dec 31, his goal: every option of a person's Farida has its own switch; a house that sends none = open)
+  var GAME = { riddle: "riddle", saga: "story", read: "q20", draw: "draw" }, TOOL = { draw: "draw", ink_answer: "draw", draw_with_me: "draw", tictactoe: "games", rps: "games", hide_seek: "games", count_fingers: "games", sing: "song", take_photo: "photo", open_app: "apps", prayer_times: "pray" };
   // Dec 31 (he asked for the four that said «قريب»): the bulletin, the meetings, the cameras. Shut unless his switch says open (an older house sends none of them)
   var NEW = { news: "نشرة الأخبار", meet: "وضع الاجتماع", cams: "كاميرات البيت" }; Object.keys(NEW).forEach(function (k) { MORE[k] = NEW[k]; }); TOOL.news_bulletin = "news";
   X.shut = function (k) { return NEW[k] ? !(f && f[k]) : !!f && !!MORE[k] && f[k] === 0; };
@@ -50,6 +51,12 @@
   D.addEventListener("DOMContentLoaded", function () {
     var P = W.FaridaPlug, G = W.FaridaGames && W.FaridaGames.GAMES;
     if (G) Object.keys(G).forEach(function (id) { var can = G[id].can; G[id].can = function () { return !X.shut(X.gameOf(id)) && can.apply(G[id], arguments); }; });
+    // the parts' own doors, for what comes to them by another way than her tools
+    var M = W.FaridaSongs, C = W.Photo, B = W.FaridaApps, Y = W.Prayer, none = function () { return null; };
+    if (M && X.shut("song")) Object.defineProperty(M, "ready", { value: false, configurable: true }), M.start = none, M.play = function () { return Promise.resolve(false); }, M.asked = none;
+    if (C && X.shut("photo")) C.take = function () { return Promise.resolve({ ok: false, say: X.closed("photo") }); };
+    if (B && X.shut("apps")) B.asked = B.here = none, B.go = B.open = function () { return false; };
+    if (Y && X.shut("pray")) Y.answer = function () { return X.closed("pray"); };
     if (!P || P.stub) return;
     if (P.guard) P.guard(function (fc, i) {
       var a = i.args, k = i.name === "game" ? (a.id === "end" || a.id === "next" ? "" : X.gameOf(a.id)) : TOOL[i.name];
@@ -80,7 +87,7 @@
     };
   }
   var css = D.createElement("style");
-  css.textContent = "html.kid #faceWx,html.kid #screen-news .nlike{display:none!important}" + (X.off("cameras") ? "html.kid #faceCams,html.kid #camKey,html.kid #camSeek{display:none!important}" : "") + (X.off("board.js") ? "html.kid #faceBoard{display:none!important}" : "") + (X.off("clock") ? "html.kid #faceClock{display:none!important}" : "") + (no("mic") ? "html.kid #micoff,html.kid #ear.shut{display:none!important}" : "") +
+  css.textContent = "html.kid #faceWx,html.kid #screen-news .nlike{display:none!important}" + (X.off("cameras") ? "html.kid #faceCams,html.kid #camKey,html.kid #camSeek{display:none!important}" : "") + (X.off("board.js") ? "html.kid #faceBoard{display:none!important}" : "") + (X.off("clock") ? "html.kid #faceClock{display:none!important}" : "") + (X.shut("apps") ? "html.kid #faceApps{display:none!important}" : "") + (X.shut("pray") ? "html.kid #prayLine{display:none!important}" : "") + (no("mic") ? "html.kid #micoff,html.kid #ear.shut{display:none!important}" : "") +
     "#kidLink{position:fixed;top:0;left:0;right:0;bottom:0;z-index:99990;background:#06080c;color:#eef2f6;display:flex;align-items:center;justify-content:center;direction:rtl;font:600 4.4vh/1.4 Manrope,system-ui,sans-serif}" +
     "#kidLink .bx{width:84vw;width:min(84vw,120vh);text-align:center}#kidLink h1{font-size:6vh;margin:0 0 2vh}#kidLink p{margin:0 0 3vh;color:#aeb8c4;font-size:3.6vh}" +
     "#kidLink input{direction:ltr;width:60%;font:700 7vh/1.2 Manrope,system-ui,sans-serif;text-align:center;letter-spacing:1.4vh;background:#11161e;color:#fff;border:1px solid #2a3442;border-radius:2.4vh;padding:1.6vh}" +

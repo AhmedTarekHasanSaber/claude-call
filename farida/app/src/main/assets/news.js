@@ -9,8 +9,8 @@
 //   what happened at home is said only when he is alone in front of her (his.js); nothing of it is kept on the tablet
 (function (W) {
   "use strict";
-  const D = W.document, P = W.FaridaPlug, KEY = "faridaNews", GAP = 2 * 3600000, FRESH = 40 * 60000, WAIT = 10 * 60000, FROM = 5, TO = 14, EVE = 17, IN = "cubic-bezier(.22,1,.36,1)";
-  const KIND = { hello: ["sun", "#ffd28a", "صباح الخير"], eve: ["moon", "#b9b3ff", "مساء الخير"], house: ["house", "#a9c7ff", "البيت"], eg: ["map-pin", "#7cc4ff", "مصر"], world: ["globe-hemisphere-west", "#97a4ff", "العالم"], money: ["chart-line-up", "#c9a6ff", "اقتصاد"],
+  const D = W.document, P = W.FaridaPlug, KEY = "faridaNews", GAP = 2 * 3600000, FRESH = 40 * 60000, WAIT = 10 * 60000, FROM = 5, TO = 14, EVE = 17, LATE = 35 * 60000, IN = "cubic-bezier(.22,1,.36,1)";
+  const KIND = { hello: ["sun", "#ffd28a", "صباح الخير"], eve: ["moon", "#b9b3ff", "مساء الخير"], house: ["house", "#a9c7ff", "البيت"], road: ["car-profile", "#7fd0ff", "الطريق للشغل"], eg: ["map-pin", "#7cc4ff", "مصر"], world: ["globe-hemisphere-west", "#97a4ff", "العالم"], money: ["chart-line-up", "#c9a6ff", "اقتصاد"],
     usd: ["currency-circle-dollar", "#8fd3a6", "الدولار"], ai: ["brain", "#62dcd6", "ذكاء اصطناعي"], aisec: ["shield-warning", "#ff9d8a", "اختراقات الذكاء الاصطناعي"], ea: ["tree-structure", "#e3b77c", "Enterprise Architecture"], tech: ["cpu", "#74bfe0", "تكنولوجيا"], sec: ["shield-warning", "#ffa3cf", "اختراقات وأمان"], bye: ["sun", "#ffd28a", "يومك جميل"] };
   /** to the house through the bridge (talk.js nasPost): the tablet's own screen can't send a page's POST itself (Dec 31, he said «زرار ال share مش شغال»: neither «share» nor a thumb had ever reached the house) → {code, b} */
   const post = async (p, o) => { try { return { code: 200, b: await W.Talk.nasPost(p, o, 12000) }; } catch (e) { return { code: (e && e.code) || 0, b: null }; } };
@@ -72,8 +72,9 @@
   /** → true when it begins. why: "morning" | "voice" | "tool" */
   async function go(why) {
     if (cur) { if (cur.waits) resume(); return true; }
-    no = shut() ? "closed" : held(); if (no) return false; if (old()) await load(); if (old() && why !== "morning") { no = "the evening one is not ready"; return false; } if (!ready() && !(await load())) { no = no || "not ready"; return false; } if (cur) return true;
-    const m = mem(), k = name(), back = m.told === k && m.at && m.at.day === k && now() - m.at.t < 20 * 60000 ? m.at.i : 0, me = cur = { l: day.items.slice(), i: Math.min(back, day.items.length - 1), n: 0, why, waits: "", at: now(), miss: 0 };
+    no = shut() ? "closed" : held(); if (no) return false; if (!evening() && day && !day.ed && now() - got > 8 * 60000 && new Date(now()).getHours() < 11) await Promise.race([load(), sleep(2500)]);   // (the way to work is asked again at home every few minutes: what is read is the last)
+    if (old()) await load(); if (old() && why !== "morning") { no = "the evening one is not ready"; return false; } if (!ready() && !(await load())) { no = no || "not ready"; return false; } if (cur) return true;
+    const m = mem(), k = name(), back = m.told === k && m.at && m.at.day === k && now() - m.at.t < 20 * 60000 ? m.at.i : 0, me = cur = { l: day.items.filter((x) => !(x.road && now() - x.road.t * 1000 > LATE)), i: Math.min(back, day.items.length - 1), n: 0, why, waits: "", at: now(), miss: 0 };
     over = null; C.plays++; log("begins (" + why + ") at " + me.i); P && P.emit && P.emit("news", { on: true }); run(me); return true;
   }
   /** its first piece was heard to its end (or he ended it himself): that is his bulletin of today */
@@ -207,6 +208,8 @@
 #screen-news .usd{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.6vh;color:#fff;padding:4vh 7vw 0 3vw;font-family:Manrope,system-ui,sans-serif}#screen-news .usd .up{display:flex;align-items:baseline;gap:1.4vw}#screen-news .usd .up b{font-size:19vh;font-weight:800;line-height:1;direction:ltr}#screen-news .usd .up span{font-size:5vh;font-weight:600;color:#c6cfdf}
 #screen-news .usd .uw{display:flex;align-items:center;gap:1.4vh;color:var(--u);font-size:6vh;font-weight:700;line-height:1.2}#screen-news .usd .uw svg{width:7.5vh;height:7.5vh;fill:currentColor}#screen-news .usd .uline{width:100%;height:34vh}#screen-news .usd .uday{width:100%;display:flex;flex-direction:row-reverse;justify-content:space-between;font-size:2.8vh;font-weight:500;color:#93a0b8}#screen-news .nmore{white-space:pre-line}
 #screen-news .npic.nu::after{background:none}
+#screen-news .roads{position:absolute;inset:0 6vw 0 3vw;display:flex;flex-direction:column;justify-content:center;gap:4vh;direction:rtl;font-family:Manrope,system-ui,sans-serif;color:#fff}#screen-news .road{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.6vh 2vw;padding:3.4vh 2.6vw;border-radius:3.6vh;background:rgba(255,255,255,.07)}
+#screen-news .rn{font-size:4.4vh;font-weight:700;color:#c6cfdf}#screen-news .rm{grid-row:1/4;grid-column:2;display:flex;flex-direction:column;align-items:center}#screen-news .rm b{font-size:15vh;font-weight:800;line-height:1}#screen-news .rm span{font-size:3.6vh;font-weight:600;color:#c6cfdf}#screen-news .rw{display:flex;align-items:center;gap:1.2vh;color:var(--u);font-size:4.8vh;font-weight:800;line-height:1.25}#screen-news .rw svg{flex:none;width:5.6vh;height:5.6vh;fill:currentColor}#screen-news .ru{font-size:3.2vh;font-weight:500;color:#93a0b8}
 #screen-news .prints{position:absolute;inset:4vh 1vw 2vh 1.5vw;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:2.4vh 2.6vh}#screen-news.hidp .prints{visibility:hidden}
 #screen-news .prints figure{margin:0;box-sizing:border-box;width:var(--w);padding:calc(var(--w)*.055) calc(var(--w)*.055) 0;background:#fbfaf5;border-radius:.6vh;box-shadow:0 1.6vh 4vh rgba(0,0,0,.5);transform:rotate(var(--r));animation:nprint .42s cubic-bezier(.22,1,.36,1) var(--d) backwards}@keyframes nprint{from{opacity:0;transform:translateY(-9vh) rotate(calc(var(--r)*3))}}
 #screen-news .prints img{display:block;width:100%;height:calc(var(--w)*.89);object-fit:cover;background:#1b1f27}#screen-news .prints figcaption{height:calc(var(--w)*.2);display:flex;align-items:center;justify-content:center;direction:rtl;font:700 calc(var(--w)*.095)/1 Manrope,system-ui,sans-serif;color:#2b2f38}
@@ -240,6 +243,12 @@
     }
     return '<div class="usd" style="--u:' + c + '"><div class="up"><b>' + p + "</b><span>جنيه</span></div>" + (w ? '<div class="uw">' + svg(w[0]) + "<span>" + w[2] + "</span></div>" : "") + g + "</div>";
   }
+  /** the way to work right now (Dec 31: «بياخد وقت قد ايه و لو ده طبيعي او اعلي من المعدل الطبيعي»): the minutes, a word for how it is, the usual under it; green fine, amber slower, red much slower */
+  const HOW = { ok: ["check-circle", "#66d99a", "طبيعي"], fast: ["check-circle", "#66d99a", "أسرع من الطبيعي"], slow: ["warning-circle", "#ffb648", "أبطأ من الطبيعي"], bad: ["warning-circle", "#ff7b6b", "زحمة جامدة"] }, BY = { accident: "حادثة على الطريق", closed: "جزء من الطريق مقفول", works: "شغل في الطريق", jam: "" };
+  const esc = (t) => String(t || "").replace(/[<>&"]/g, " ");
+  function road(r) {
+    return '<div class="roads">' + (Array.isArray(r.l) ? r.l : []).slice(0, 3).map((x) => { const h = HOW[x.lv], late = x.lv === "slow" || x.lv === "bad"; return '<div class="road" style="--u:' + (h ? h[1] : "#a9c7ff") + '"><div class="rn">' + esc(x.n) + '</div><div class="rm"><b>' + Math.round(+x.min || 0) + "</b><span>دقيقة</span></div>" + (h ? '<div class="rw">' + svg(h[0]) + "<span>" + h[2] + "</span></div>" : "") + (x.usual ? '<div class="ru">الطبيعي ' + Math.round(+x.usual) + (late && BY[x.why] ? " · " + BY[x.why] : "") + "</div>" : "") + "</div>"; }).join("") + "</div>";
+  }
   const usdMore = (u) => [["d1", "عن امبارح"], ["d7", "عن الأسبوع اللي فات"], ["d30", "عن الشهر اللي فات"]].filter((q) => typeof u[q[0]] === "number").map((q) => { const n = u[q[0]]; return (Math.abs(n) < .005 ? "زي ما هو " : (n > 0 ? "أغلى " : "أرخص ") + Math.abs(n).toFixed(2) + " جنيه ") + q[1]; }).join("\n");
   // ---- the night's camera events as an instant camera's prints (Dec 31): one clear picture of each, its time in the white strip under it. More than six: six after six while she tells
   const at = (t) => { const d = new Date(t * 1000), h = d.getHours(); return (h % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (h < 12 ? " ص" : " م"); }, LEAN = [-3.2, 2.4, -1.4, 3, -2.2, 1.6];
@@ -259,7 +268,7 @@
     me.di = me.i; el.classList.toggle("fromL", me.way > 0); el.classList.toggle("fromR", me.way < 0); me.way = 0;
     const k = KIND[x.k] || KIND.world, [a, b] = box.pics, on = b.classList.contains("on") ? b : a, off = on === a ? b : a; off.style.setProperty("--c", k[1]); box.text.style.setProperty("--c", k[1]); off.style.zIndex = 1; on.style.zIndex = 0;   // (the new picture comes over the old one)
     off.innerHTML = '<div class="big">' + svg(k[0]) + "</div>"; if (x.pic) { const i = D.createElement("i"), im = new Image(); im.onload = () => { i.style.backgroundImage = "url(" + pic(x) + ")"; off.innerHTML = ""; off.appendChild(i); }; im.src = pic(x); }
-    const shots = x.priv && Array.isArray(x.prints) ? x.prints.filter((q) => q && /^[0-9a-f]{16}$/.test(q.id) && q.t > 0) : []; off.classList.toggle("nu", !!x.usd || !!shots.length); if (x.usd) off.innerHTML = dollar(x.usd); if (shots.length) { prints(off, shots, sec || 8); C.prints = (C.prints || 0) + 1; }
+    const shots = x.priv && Array.isArray(x.prints) ? x.prints.filter((q) => q && /^[0-9a-f]{16}$/.test(q.id) && q.t > 0) : []; off.classList.toggle("nu", !!x.usd || !!x.road || !!shots.length); if (x.road) off.innerHTML = road(x.road); if (x.usd) off.innerHTML = dollar(x.usd); if (shots.length) { prints(off, shots, sec || 8); C.prints = (C.prints || 0) + 1; }
     on.classList.remove("on"); void off.offsetWidth; off.classList.add("on"); box.text.classList.remove("on"); void box.text.offsetWidth;
     box.kind.innerHTML = svg(k[0]); box.kind.appendChild(D.createTextNode(k[2])); box.head.textContent = x.h; box.head.classList.toggle("long", x.h.length > 48); box.src.textContent = x.src ? "المصدر: " + x.src : ""; box.more.textContent = x.priv ? x.say.replace(/^نبدأ بالبيت[.:] (?:من امبارح بالليل، )?/, "") : "";
     if (x.usd) { box.head.textContent = x.h.split("،")[0]; box.more.textContent = usdMore(x.usd); }
