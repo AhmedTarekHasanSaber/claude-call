@@ -10810,9 +10810,12 @@ def wan_swap_op(req):
 
 def phone_app_op(req):
     """his phone app's own word on its updates: {vc, inst ("self" = it updates itself silently), wait (a version waiting for a tap), ui}"""
-    o = {"vc": int(req.get("vc") or 0), "inst": re.sub(r"[^\w.:-]", "", str(req.get("inst") or ""))[:60], "wait": bool(req.get("wait")), "ui": int(req.get("ui") or 0)}
+    o = {"vc": int(req.get("vc") or 0), "inst": re.sub(r"[^\w.:-]", "", str(req.get("inst") or ""))[:60], "wait": bool(req.get("wait")), "ui": int(req.get("ui") or 0),
+         "sdk": int(req.get("sdk") or 0) if str(req.get("sdk") or "0").isdigit() else 0, "last": re.sub(r"[^\w-]", "", str(req.get("last") or ""))[:12]}
+    # (Dec 31: his Android and what Android said of the last self-install: «ok» then a pop-up = Play Protect's scan card, «tap» = Android's own confirm)
     if o != {k: PHONE_APP.get(k) for k in o}:
-        diag(f"phone app: v{o['vc']} (UI {o['ui']}), installed by {o['inst'] or 'unknown'}{' = updates itself' if o['inst'] == 'self' else ' = Android asks him at each update'}{', a version waits for his tap' if o['wait'] else ''}")
+        more = (", android sdk %d" % o["sdk"] if o["sdk"] else "") + (", the last install: " + o["last"] if o["last"] else "")
+        diag(f"phone app: v{o['vc']} (UI {o['ui']}), installed by {o['inst'] or 'unknown'}{' = updates itself' if o['inst'] == 'self' else ' = Android asks him at each update'}{', a version waits for his tap' if o['wait'] else ''}{more}")
     pl = req.get("pl") if isinstance(req.get("pl"), dict) else None   # Dec 29: what its PlaceWatch did (seconds and a reason, never a place)
     if pl is not None:
         n = lambda k: int(pl.get(k)) if isinstance(pl.get(k), (int, float)) else -1
