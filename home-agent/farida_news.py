@@ -613,9 +613,14 @@ def blob(name):
 LAST = {"eg": ["Cairo", "Nile", "Cairo Tower", "Alexandria"], "world": ["Earth", "Headquarters of the United Nations", "The Blue Marble", "Globe"], "money": ["Banknote", "Stock exchange", "Coin", "Container ship"], "ai": ["Data center", "Humanoid robot", "Graphics processing unit", "Supercomputer"],
         "aisec": ["Server room", "Computer keyboard", "Data center", "Padlock"], "sec": ["Padlock", "Automated teller machine", "Computer keyboard", "Bank vault"], "ea": ["Skyscraper", "Data center", "Architectural drawing", "Office"], "tech": ["Smartphone", "Laptop", "Integrated circuit", "Motherboard"]}
 _JPG = ["nice", "-n", "12", "ffmpeg", "-v", "error", "-protocol_whitelist", "pipe", "-i", "pipe:0", "-frames:v", "1", "-vf", "scale='min(1120,iw)':-2,format=rgba,split[a][b];[a]drawbox=c=white:t=fill:replace=1[w];[w][b]overlay,format=yuvj420p", "-q:v", "5", "-f", "mjpeg", "pipe:1"]
+_PLAIN = _JPG[:_JPG.index("-vf") + 1] + ["scale='min(1120,iw)':-2"] + _JPG[_JPG.index("-vf") + 2:]
 def _jpg(b):
-    r = subprocess.run(_JPG, input=b, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=40)
-    return r.stdout if r.returncode == 0 and 3000 < len(r.stdout) < 900_000 else b""
+    """on white where it is see-through; an ffmpeg that can't do that (Dec 31: not one picture in the evening's bulletin) makes it as before"""
+    for cmd in (_JPG, _PLAIN):
+        r = subprocess.run(cmd, input=b, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=40)
+        if r.returncode == 0 and 3000 < len(r.stdout) < 900_000: return r.stdout
+        _st["picw"] = f"{'white' if cmd is _JPG else 'plain'}: {len(b)} in, {len(r.stdout)} out, " + re.sub(r"[^\w .:,-]", "", r.stderr.decode("utf-8", "replace"))[-160:]
+    return b""
 
 
 def _wiki(title, get):
@@ -634,7 +639,7 @@ def picture(x, get=None):
     for t in [x.get("see") or "", l[n % len(l)], l[(n + 1) % len(l)]]:
         if b: break
         try: b = _wiki(t, get) if t else b""
-        except Exception: continue
+        except Exception as e: _st["picw"] = "wiki: " + type(e).__name__ + (f" {e.code}" if isinstance(e, urllib.error.HTTPError) else ""); continue
     return b
 
 
@@ -796,11 +801,14 @@ def once(now=None, connect=None, get=None):
         try: _road_step(now, connect)
         except Exception as e: _diag("the way to work: " + type(e).__name__)
     todo = [p for r in rows(d) for p in parts(r["say"]) if not _has(key(p) + ".ogg") and _st["tries"].get(key(p), 0) < 2]
-    pic = next((x for x in d["items"] if _st["pics"].get(x["id"], 0) < 4 and not _has(x["id"] + ".jpg")), None) if now >= _st.get("picat", 0) else None
+    left = [x for x in d["items"] if _st["pics"].get(x["id"], 0) < 4 and not _has(x["id"] + ".jpg")]; n = lambda x: _st["pics"].get(x["id"], 0)
+    pic = min(left, key=n) if left else None   # (each once, before any of them again: one that fails never holds up the others)
+    if pic and n(pic) and now < _st.get("picat", 0): pic = None
     if pic:
         b = picture(pic, get); _st["pics"][pic["id"]] = _st["pics"].get(pic["id"], 0) + 1
         if b: _save(pic["id"] + ".jpg", b)
-        else: _st["picat"] = now + 45   # (a site that says «too many» or a cut: again in a while, four times)
+        else:
+            _st["picat"] = now + 45   # (a site that says «too many» or a cut: again in a while, four times)
         return .5
     if todo and _st["n"] < TAKES_DAY:
         t = todo[0]; k = key(t)
@@ -817,7 +825,7 @@ def once(now=None, connect=None, get=None):
     if not d.get("done"):
         with _lock: d["done"] = int(now); _keep(d)
         v = view(); _diag(f"ready: {len(v['items'])} of {len(rows(d))} parts, {sum(1 for x in v['items'] if x['pic'])} pictures, {_length(v):.1f} min, {_st['n']} recordings")
-    return .5 if _shoot(d, now) else 60 if any(_st["pics"].get(x["id"], 0) < 4 and not _has(x["id"] + ".jpg") for x in d["items"]) else 600   # the prints come last: the bulletin itself never waits for them
+    return .5 if _shoot(d, now) else 30 if any(_st["pics"].get(x["id"], 0) < 4 and not _has(x["id"] + ".jpg") for x in d["items"]) else 600   # the prints come last: the bulletin itself never waits for them
 
 
 def _length(v): return sum(farida_say._letters(x["say"]) for x in v["items"]) * SECS / 60
@@ -856,6 +864,6 @@ def cmd(what=""):
     v, d = view(), _load()
     if what == "heads": return "\n".join(f"[{x['k']}] {x['h']} · {x['src']}{' · picture' if x['pic'] else ''}\n   {x['say']}" for x in v["items"] if x["k"] in CATS or x["k"] in ("bye", "usd")) or "nothing yet"
     return json.dumps({"day": d.get("day"), "by": d.get("by"), "ready": v["ready"], "parts": f"{len(v['items'])}/{len(rows(d))}", "pictures": sum(1 for x in v["items"] if x["pic"]), "minutes": round(_length(v), 1), "recordings": _st["n"], "sites": _st["feeds"],
-                       "busy": _st["busy"], "last": _st["why"], "told": bool(d.get("told")), "house": bool(d.get("house")), "edition": "evening" if d.get("ed") else "morning", "events": len(d.get("shots") or {}), "prints": len(prints(d)), "dollar": (d.get("usd") or {}).get("p"), "kinds": {k: sum(1 for x in d.get("items") or [] if x["k"] == k) for k in CATS}}, ensure_ascii=False)
+                       "busy": _st["busy"], "last": _st["why"], "last picture": _st.get("picw", ""), "tries": sorted(_st["pics"].values()), "told": bool(d.get("told")), "house": bool(d.get("house")), "edition": "evening" if d.get("ed") else "morning", "events": len(d.get("shots") or {}), "prints": len(prints(d)), "dollar": (d.get("usd") or {}).get("p"), "kinds": {k: sum(1 for x in d.get("items") or [] if x["k"] == k) for k in CATS}}, ensure_ascii=False)
 
 import farida_newsmore   # «المزيد» (it reads this module's own things: last)
