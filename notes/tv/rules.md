@@ -1,0 +1,12 @@
+# قواعد التلفزيون (كلامه هو، منقول بالحرف من CLAUDE.md)
+
+قاعدة جديدة للجزء ده تتكتب هنا على طول. القواعد العامة في CLAUDE.md بتمشي هنا كمان.
+
+- TVs: clips / live on the Haier TV go back as it was after; the LG TV is driven by the NAS (`/tv2`, DLNA from SSDP);
+  never `live_tv` as a test.
+
+     - «فريدة TV»: its functions are known; making those same functions better is good, nothing new.
+       Its functions (he said Dec 29): it opens on the cameras; on stand-by the screensaver of the house's photos and whatever is
+       sent to it (the arrival, the stars board …); always a background service so his orders reach the TV and control it.
+       It has NO face and NO eyes and does not talk to people («ما تحطلهاش عيون والكلام ده، هي مش دي الوظيفة بتاعتها»):
+       rule 9 does not apply to it.
