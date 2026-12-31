@@ -3698,6 +3698,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       (`FaridaSfx.mine`, he asked «ايه الصوت ده؟» and she had said «a motorcycle in the street») and her taste (`taste.js`, idea 10: one colour, food, animal… in the code, the same on every
       Farida; `taste_test`). Her real version number is a short context line. A drawing she isn't sure of = «شكلها…». After a TAP, his first ask (as it grows) being only an app's name
       («بليكس») opens it, within 15 s, never in a game (`apps_test`, engine_test). Three more moves: watermelon, starfish, corn.
+      Pages 27-31: ONE PHOTO FOR ONE «صوريني» (Dec 30, 17:13: a child asked twice and ten were taken: her own turns called take_photo again with no new words): a second
+      call in the same ask, or one with no words of his within 90 s of a photo, is refused (engine_test). His words heard back in a script nobody in the house speaks (Hebrew,
+      Cyrillic…, no Arabic in them) = «ماسمعتش كويس، تاني؟», never a guess. A big one asking «معلومة» hears `factsTeen` (true ones only). Her colour is the purple of her own
+      secret: what taste.js says never contradicts riddles-w.js `secrets`. More thinking riddles; three more moves (snail, crab, balloon: «انفخي بلونة» only, «بالونة» is the day's eyes).
 ## فريدة in the car (he asked Dec 26, thread «Farida Car»)
 - The car is let in over HIS TAILNET too (Dec 26, he was out of the house): `house farida pair car` opens 10 min for the first new Farida asking from
   the home Wi-Fi OR Tailscale (100.64/10); the box joins the tailnet only by his own sign-in on his phone (the QR on her screen), so it is still his act.
