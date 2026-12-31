@@ -280,4 +280,66 @@
           for (let i = 1; i <= 5; i++) { const bx = 9 * sin(ms / 200 + i * .9) * (1 + gust), by = 30 + i * 11; for (const s of [-1, 1]) { k.poly([[bx, by], [bx + s * 6, by - 3.4], [bx + s * 6, by + 3.4]]); k.fill(k.rgb(KT[i % 4])); } } });
       }
     } });
+
+  // watermelon (his idea bank: «بطيخة بتاكلها حتة حتة»): a big red slice comes up to her mouth; bite, bite, bite, each one leaves its mark; seeds fly out «تف تف», a drop of juice; only the rind is left and she pats her tummy
+  const WR = "246,72,92", WG = "70,170,90", WG2 = "160,220,140";
+  M.add("watermelon", "بطيخة", { dur: 6000,
+    start(o, k) { k.mood("curious", 900); o.on(1000, () => k.mood("happy", 700)); o.on(1700, () => k.bounce()); o.on(2500, () => k.bounce()); o.on(3300, () => k.bounce()); o.on(4000, () => k.mood("wink", 700)); o.on(4800, () => { k.mood("joy", 1000); k.bounce(); }); },
+    draw(o, t, ms, k) {
+      const u = k.u, q = pop(t, .02, .12), bites = [.26, .4, .54].filter((b) => t > b).length, chew = [.26, .4, .54].reduce((a, b) => Math.max(a, k.bump(k.seg(t, b - .02, b + .08))), 0), near = k.inOut(k.seg(t, .12, .24)) * (1 - k.inOut(k.seg(t, .68, .78))), spit = k.seg(t, .6, .74);
+      stay(t, .8, { y: -.08 }); const f = k.f, X = f.x, Y = f.y + u * k.lerp(52, 40, near) * f.s;
+      me(() => k.at(0, 0, 0, q, () => { if (chew > .1) { k.oval(0, 34, 10 + 4 * chew, 4 + 6 * chew * Math.abs(sin(ms / 70))); k.fill(k.rgb("120,40,60")); } }));
+      if (t < .8) k.at(X, Y, -.08 + .05 * sin(ms / 300), u * .6 * q * (1 - k.inOut(k.seg(t, .72, .8))), () => {
+        ctx.beginPath(); ctx.moveTo(-40, -6); ctx.quadraticCurveTo(0, 46, 40, -6); ctx.closePath(); k.fill(k.rgb(WG)); ctx.beginPath(); ctx.moveTo(-35, -6); ctx.quadraticCurveTo(0, 38, 35, -6); ctx.closePath(); k.fill(k.rgb(WG2));
+        ctx.beginPath(); ctx.moveTo(-32, -6); ctx.quadraticCurveTo(0, 32, 32, -6); ctx.closePath(); k.fill(k.down(-6, 30, k.light(WR, .1), WR));
+        for (const [x, y] of [[-16, 4], [-6, 10], [6, 9], [16, 3], [-2, 18], [10, 16], [-12, 15]]) { k.oval(x, y, 1.6, 2.6, .3); k.fill(k.rgb(C.ink)); }
+        for (let i = 0; i < bites; i++) cut(() => { ctx.beginPath(); for (const d of [-1, 0, 1]) { ctx.moveTo(-20 + i * 18 + d * 6 + 6, -6); ctx.arc(-20 + i * 18 + d * 6, -6, 6, 0, TAU); } });
+      });
+      if (spit > 0 && spit < 1) for (let i = 0; i < 3; i++) { const a = k.ease(k.seg(spit, i * .2, i * .2 + .5)); if (a <= 0 || a >= 1) continue; const sx = X + u * (8 + i * 4) + a * u * (40 + i * 10), sy = f.y + u * 34 * f.s - sin(a * PI) * u * 22; k.oval(sx, sy, u * 1.4, u * 2.2, a * 6); k.fill(k.rgb(C.ink)); }
+      if (spit > .05 && spit < .9) k.say("تف! تف!", X + u * 52, f.y + u * 10, u * 6, C.white, span(spit, 0, .1, .7, .9));
+      if (t > .78) { const p = span(t, .78, .82, .92, .96); k.say("شبعت!", X, f.y - u * 44 * f.s, u * 7, C.gold, p); }
+    } });
+
+  // starfish (his idea bank: «نجمة بحر ورمل»): sand and the sea; a little wave comes and goes; a starfish on the sand opens its eyes, waves one arm, the next wave carries it in a spin and brings it back; a shell sparkles
+  const SF = "255,150,80", SF2 = "232,104,52", SAND = "246,214,150";
+  M.add("starfish", "نجمة بحر", { dur: 6200,
+    start(o, k) { k.mood("curious", 1400); k.look(.2, .8, 600); o.on(1500, () => k.mood("happy", 900)); o.on(2800, () => k.mood("surprised", 600)); o.on(3700, () => { k.mood("dizzy", 900); }); o.on(4700, () => { k.mood("giggle", 1000); k.bounce(); }); },
+    draw(o, t, ms, k) {
+      const u = k.u, W0 = k.W, H = k.H, q = pop(t, .02, .1), land = span(t, 0, .08, .92, .985), wave = k.bump(k.seg(t, .08, .3)) * .6 + k.bump(k.seg(t, .44, .7)), spin = k.inOut(k.seg(t, .46, .66)) * TAU, hi = k.bump(k.seg(t, .24, .42)), open = k.seg(t, .16, .2);
+      stay(t, .6, { y: -.16 });
+      if (land > 0) { ctx.save(); ctx.globalAlpha *= land; ctx.beginPath(); ctx.moveTo(0, H * .78); ctx.quadraticCurveTo(W0 * .5, H * .74, W0, H * .79); ctx.lineTo(W0, H); ctx.lineTo(0, H); ctx.closePath(); k.fill(k.down(H * .74, H, SAND, "226,184,118"));
+        for (let i = 0; i < 14; i++) { k.oval(W0 * ((i * .137) % 1), H * (.84 + (i * .071) % .14), u * .5); k.fill(k.rgb("200,160,100", .7)); }
+        const wy = H * (.7 + .1 * wave); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W0, 0); ctx.lineTo(W0, wy); for (let x = W0; x >= 0; x -= W0 / 20) ctx.lineTo(x, wy + sin(x / W0 * 12 + ms / 300) * u * 1.6); ctx.closePath(); ctx.save(); ctx.globalAlpha *= .9; ctx.clip(); ctx.fillStyle = k.down(H * .5, wy + u * 4, "60,150,220", "120,210,240"); ctx.fillRect(0, H * .55, W0, H * .45); ctx.restore();
+        for (let x = 0; x <= W0; x += W0 / 10) { k.oval(x + sin(ms / 200 + x) * u, wy + u * 1.2, u * 2.4, u * .9); k.fill(k.rgb(C.white, .8)); }
+        const sp = span(t, .7, .74, .86, .9); k.oval(W0 * .2, H * .9, u * 4, u * 3); k.fill(k.ball(W0 * .2, H * .9, u * 4, "255,214,226")); if (sp > 0) k.spark(W0 * .2 + u * 2, H * .87, u * 3 * sp, k.rgb(C.white, sp));
+        ctx.restore(); }
+      const X = W0 * .62 - wave * u * 6 * sin(spin / 2), Y = H * .88 - wave * u * 10;
+      k.at(X, Y, spin + .06 * sin(ms / 500), u * .45 * q, () => {
+        ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -PI / 2 + i * PI / 5, r = i % 2 ? 13 : (i === 2 ? 30 + 6 * hi : 30), lift = i === 2 ? -10 * hi * Math.abs(sin(ms / 110)) : 0; const x = cos(a) * r, y = sin(a) * r + lift; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); ctx.lineJoin = "round"; k.line(k.rgb(SF2), 8); k.fill(k.ball(-6, -8, 34, SF));
+        for (let i = 0; i < 5; i++) { const a = -PI / 2 + i * TAU / 5; for (const d of [10, 17, 23]) { k.oval(cos(a) * d, sin(a) * d, 1.6); k.fill(k.rgb("255,226,190")); } }
+        for (const s of [-1, 1]) { k.oval(s * 5, -2, 3.2, 3.6 * open + .4); k.fill(k.rgb(C.ink)); if (open > .5) { k.oval(s * 5 + .8, -3, 1); k.fill("#fff"); } } k.curve(-4, 5, 0, 8, 4, 5); k.line(k.rgb(SF2), 1.8);
+      });
+    } });
+
+  // corn (his idea bank: «كوز درة»): coals glow under a grill, a corn cob turns on it, its kernels go golden then brown, smoke curls; she blows on it «فووو» and takes a bite in a row like a typewriter
+  const CO = "255,214,90", CO2 = "196,130,40", HUSK = "150,196,96";
+  M.add("corn", "كوز درة", { dur: 6200,
+    start(o, k) { k.mood("curious", 1500); k.look(0, .8, 600); o.on(2300, () => k.mood("happy", 800)); o.on(3200, () => k.pose({ w: 1.05, h: .9 }, 600)); o.on(4100, () => { k.mood("joy", 900); }); o.on(4300, () => k.bounce()); o.on(5000, () => k.mood("wink", 700)); },
+    draw(o, t, ms, k) {
+      const u = k.u, W0 = k.W, H = k.H, q = pop(t, .02, .1), grill = span(t, 0, .08, .9, .97), roast = k.seg(t, .1, .48), up = k.inOut(k.seg(t, .5, .58)) * (1 - k.inOut(k.seg(t, .9, .97))), blow = k.bump(k.seg(t, .5, .62)), bite = k.seg(t, .64, .86);
+      stay(t, .68, { y: -.14 }); const f = k.f;
+      if (grill > 0) { ctx.save(); ctx.globalAlpha *= grill; const gx = W0 * .5, gy = H * .86;
+        k.box(gx - u * 40, gy, u * 80, u * 9, u * 2); k.fill(k.rgb("70,70,80")); for (let i = 0; i < 12; i++) { const x = gx - u * 36 + i * u * 6.4, g = .6 + .4 * sin(ms / (180 + i * 13) + i); k.oval(x, gy + u * 1.4, u * 3.4, u * 2); k.fill(k.rgb(k.mix("120,30,20", "255,150,40", g))); }
+        for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.moveTo(gx - u * 38, gy - u * 2 + i * 0); ctx.lineTo(gx + u * 38, gy - u * 2); } k.line(k.rgb("150,150,160"), u * .8);
+        for (let i = 0; i < 3; i++) { const a = (ms / 1800 + i / 3) % 1, sx = gx + u * (-10 + i * 10) + sin(ms / 500 + i * 2) * u * 4 * a; k.oval(sx, gy - u * (6 + a * 26), u * (2.4 + a * 4)); k.fill(k.rgb("235,235,240", .65 * (1 - a) * (1 - up))); }
+        ctx.restore(); }
+      const cx = k.lerp(W0 * .5, f.x + u * 26 * (1 - bite * 2) * f.s, up), cy = k.lerp(H * .84, f.y + u * 36 * f.s, up), roll = up ? 0 : ms / 600;
+      k.at(cx, cy, up ? .05 : 0, u * .5 * q, () => {
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 34, 0); ctx.quadraticCurveTo(s * 50, -10, s * 58, -4); ctx.quadraticCurveTo(s * 48, 4, s * 34, 4); k.fill(k.rgb(HUSK)); }
+        k.box(-36, -10, 72, 20, 10); k.fill(k.rgb(k.mix(CO, CO2, roast * .7)));
+        for (let r = 0; r < 3; r++) for (let i = 0; i < 11; i++) { const x = -31 + i * 6.2, gone = up && bite > 0 && (x + 31) / 62 > 1 - bite && r === 1; if (gone) continue; const y = -6 + r * 6 + (r === 1 ? 0 : sin(roll + i) * .6), brn = roast > .5 && ((i * 7 + r * 3) % 5 === 0) ? .45 * (roast - .5) * 2 : 0; k.oval(x, y, 2.8, 2.4); k.fill(k.rgb(k.mix(k.light(CO, .25), "120,70,20", brn))); }
+      });
+      if (blow > .05) { for (let i = 0; i < 3; i++) { const a = (ms / 400 + i / 3) % 1; k.curve(f.x + u * (4 + a * 18), f.y + u * 34 * f.s - i * u * 3, f.x + u * (12 + a * 18), f.y + u * (30 - i * 3) * f.s, f.x + u * (20 + a * 18), f.y + u * 34 * f.s - i * u * 3); k.line(k.rgb(C.white, blow * (1 - a)), u * 1); } k.say("فووو", f.x - u * 22, f.y + u * 44 * f.s, u * 6, C.white, blow); }
+      me(() => k.at(0, 0, 0, q, () => { if (blow > .1) { k.oval(0, 34, 4, 4 * blow); k.fill(k.rgb("120,40,60")); } else if (bite > 0 && bite < 1) { k.oval(0, 34, 9, 3 + 4 * Math.abs(sin(ms / 60))); k.fill(k.rgb("120,40,60")); } }));
+    } });
 })(typeof window === "undefined" ? globalThis : window);

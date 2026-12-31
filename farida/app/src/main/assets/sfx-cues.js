@@ -69,6 +69,9 @@
   octopus: 300-5600 bubbles .35; 500 splash .5 1.1; 1400 squeak .35 1.5; 1800 squeak .35 1.6; 2200 squeak .35 1.7; 2700 squeak .35 1.8; 3500 swish .7; 3600 yay .5; 5300 bloop .5 .8
   parrot: 200 wings .7; 900 flutter .5; 1350 swish .35 1.3; 2150 swish .35 1.4; 3150 parrot 1; 3600 parrot .8 1.1; 4050 wings .6; 4100 giggle .55 1.3
   kite: 300-2200 wind .35; 900 swish .35; 2550 gust .7; 2700-4000 whoosh .5; 3400 yay .4; 4700 swish .3
+  watermelon: 200 swish .35; 1540 crunch .9 1.1; 2380 crunch .9 1.2; 3220 crunch .9; 3700 pop .5 1.4; 3950 pop .5 1.6; 4200 pop .5 1.8; 4900 burp .3 1.4
+  starfish: 300-5800 waves .45; 1100 twinkle .35; 1800 squeak .35 1.6; 2900 splash .6; 3000-4000 whoosh .4 .8; 4500 giggle .5; 4700 twinkle .4
+  corn: 300-3000 fire .4; 400-2800 sizzle .35; 3100 blow .6; 4000 crunch .8 1.2; 4300 crunch .8 1.3; 4600 crunch .8 1.4; 4900 crunch .8 1.5
   dragon: 350 roar .5 1.5; 1250 sniff .6 .8; 1850 poof .6; 2350 aww .4; 3000 sniff .7 .7; 3700-5900 bubbles .7; 3750 blow .5; 4500 pop .3 1.4; 5100 pop .3 1.6; 5250 giggle .5; 5700 pop .3 1.5
   sheep: 120 poof .35; 450 sheep .95; 1107 jingle .25 1.2; 1300-2650 chew .5; 2700 slurp .5 1.7; 3150 swish .35; 3640 pop .6; 3990 sheep .85 1.15; 3990 ding .25 1.6
   // food, bath, weather (moves-food.js)
