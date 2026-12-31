@@ -30,13 +30,13 @@ while [ $n -lt 60 ]; do
   [ -z "$said" ] && $B devices | grep -q unauthorized && { said=1; echo "usb: asks"; }
   sleep 3
 done
-[ -n "$S" ] || { echo "usb: none"; exit 3; }
+[ -n "$S" ] || { echo "usb: none; it saw: $($B devices | awk 'NR>1&&NF>1{print $2}' | sort | uniq -c | tr '\n' ' '); $(for f in /sys/bus/usb/devices/*/idVendor; do cat "$f" 2>/dev/null; done | grep -v 1d6b | sort -u | tr '\n' ' ' | sed 's/^/makers on the cable: /')"; exit 3; }   # (2717 = Xiaomi is there, but its USB debugging is off or it only charges)
 A="$B -s $S"; sh_() { $A shell "$@" 2>&1 | tr -d '\r'; }
 v() { sh_ "dumpsys package $P | grep -m1 versionCode=" | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -1; }
 echo "usb: sdk=$(sh_ getprop ro.build.version.sdk)"
 V=$(v); [ -n "$V" ] || { echo "usb: no farida on it"; exit 5; }
 echo "usb: on=$V"
-if [ -f /f.apk ] && [ "__WANT__" -gt "$V" ]; then echo "usb: install=$(timeout 280 $A install -r /f.apk 2>&1 | tail -1 | cut -c1-120)"; echo "usb: after=$(v)"; fi
+if [ -f /f.apk ] && [ "__WANT__" -gt "$V" ]; then echo "usb: install=$(timeout 280 $A install -r /f.apk 2>&1 | sed '/^Performing/d' | grep -m1 -oE 'Success|INSTALL_[A-Z_]+.*|.*rror.*' | cut -c1-120)"; echo "usb: after=$(v)"; fi
 w() { o=$(sh_ "$@"); r=$(printf '%s\n' "$o" | grep -m1 -E 'Exception:|Error:|denied|Failure' || printf '%s\n' "$o" | tail -1); echo "${r:-ok}" | cut -c1-110; }
 echo "usb: helper=$(w cmd appops set $P ACCESS_RESTRICTED_SETTINGS allow)"
 echo "usb: source=$(w cmd appops set $P REQUEST_INSTALL_PACKAGES allow)"
