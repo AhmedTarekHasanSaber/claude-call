@@ -65,6 +65,9 @@ function house(store) {
     const N2 = R.rows.filter((r) => r[5] === 2).length; ok(N2 >= 19 && first.slice(0, N2).every((k) => R.rows[k][5] === 2), "a big one: the hardest ones come first: " + N2);
     here = ["mk"]; let t0 = Date.now(); vm.runInContext("Date", w).now = () => (t0 += 60000); const B = w.FaridaBook, J = new Set(); for (let i = 0; i < 6; i++) J.add(R.joke()); ok(B.jokesTeen.length >= 15 && [...J].every((t) => B.jokesTeen.includes(t)) && !B.jokesTeen.some((t) => B.jokes.includes(t)), "a big one: a big one's jokes, none of a child's: " + J.size);
     here = ["mk", "ma"]; ok(B.jokes.includes(R.joke()), "a small one with her: a child's joke");
+    // Dec 31 night: a big one's facts (science, space, history), never the small ones'; with a small one: the small ones'
+    here = ["mk"]; const FF = new Set(); for (let i = 0; i < 6; i++) FF.add(R.fact()); ok(B.factsTeen.length >= 12 && [...FF].every((t) => B.factsTeen.includes(t)) && !B.factsTeen.some((t) => B.facts.includes(t)), "a big one: a big one's facts: " + FF.size);
+    here = ["mk", "ma"]; ok(B.facts.includes(R.fact()), "a small one with her: a child's fact");
     // Dec 30, 18:54 (his words to her: «الأسئلة دي عبيطة… قولي فوازير صعبة»): nobody known in front, asked for hard ones = the thinking ones (2); a small one with her: never those
     here = []; let g2 = 0; for (let i = 0; i < 6; i++) { const k = R.riddle(null, i % 2 ? "قولي فوازير صعبة يلا" : "الأسئلة دي عبيطة قوي قولي حاجة اصعب"); if (R.rows[k][5] === 2) g2++; } ok(g2 === 6, "asked for hard ones, nobody known: the thinking ones: " + g2);
     here = ["ma"]; let k2 = 0; for (let i = 0; i < 6; i++) { const k = R.riddle(null, "قولي فزورة صعبة"); if (R.rows[k][5] === 2) k2++; } ok(k2 === 0, "a small one in front, even asked for hard: none of the grown ones: " + k2);

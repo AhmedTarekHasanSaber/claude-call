@@ -75,7 +75,7 @@
   function solved(r) { if (!r) return; const k = keyOf(r), e = M.r[k]; if (e && e[1] && minute() - e[1] < 1) return; set(M.r, k, [e ? e[0] : minute(), minute()]); S.solved++; save(); }
 
   // ---- jokes, secrets, facts, and what a story is about
-  const joke = () => { const a = grown() && B.jokesBig, t = !a && !small() && big() && B.jokesTeen; return one("j", a || t || B.jokes, a ? "jokeBig" : t ? "jokeTeen" : "joke"); }, secret = () => one("s", B.secrets, "secret"), fact = () => one("f", B.facts, "fact");   // (ticket #16: a big one of the house hears a big one's jokes)
+  const joke = () => { const a = grown() && B.jokesBig, t = !a && !small() && big() && B.jokesTeen; return one("j", a || t || B.jokes, a ? "jokeBig" : t ? "jokeTeen" : "joke"); }, secret = () => one("s", B.secrets, "secret"), fact = () => { const t = !grown() && !small() && big() && B.factsTeen; return one("f", t || B.facts, t ? "factTeen" : "fact"); };   // (ticket #16: a big one of the house hears a big one's jokes)
   /** left to her every story was the rabbit's, and once she only asked about it (Dec 24, 22:48): another hero, place and trouble each time, and told at once */
   function story(about) {
     const x = String(about || "").replace(/[؟?!.،,]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40), who = one("w", B.story.who, "who"), p = one("p", B.story.where, "where"), t = one("t", B.story.what, "what");
