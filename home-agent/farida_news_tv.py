@@ -144,8 +144,8 @@ def make(x, i, n, quick=False):
     except Exception as e: _st["why"] = "drawing: " + type(e).__name__; return ""
     finally: shutil.rmtree(tmp, ignore_errors=True)
 
-def _items():
-    v = N.view(); return v["items"] if v.get("ready") else []
+def _items(his=True):   # (his = False: a person's phone asked: without what is his alone, the house's part, the cameras' prints, the hello by his name)
+    v = N.view() if his else N.view(house=False, cams=False, his=False); return v["items"] if v.get("ready") else []
 
 def ahead():
     """every story of the bulletin there is now, drawn; what belongs to another one goes → how many are ready"""
@@ -167,9 +167,10 @@ def film(p):
     """GET /newstv/<key>.mp4 → the file, for the TV alone"""
     m = re.fullmatch(r"/newstv/([0-9a-f]{32})\.mp4", p); return os.path.join(folder(), "now.mp4") if m and m[1] == _st["key"] and time.time() < _st["till"] else None
 
-def start(at=""):
+def start(at="", his=True):
     """he said it: from the story `at` (its id or kind) on, else from the beginning → (ok, why)"""
-    l = _items()
+    if _h["hold"] and _h["hold"](): return False, "meeting"
+    l = _items(his)
     if not l: return False, "not ready"
     if _st["on"]: return (False, "stopping") if _st["stop"] else (True, "on")
     if _h["origin"](): return False, "cameras"   # (a clip or the live cameras are on it now)
@@ -239,10 +240,43 @@ def _play(l, i):
         try: os.remove(os.path.join(folder(), "now.mp4"))
         except OSError: pass
 
-def post(obj):
+# Dec 31 (he said «لما اطلب من اي فريده تشغلي نشره الاخبار عالتلفزيون يبقي تشغل نفس النشره اللي بتشغلهالي عالتابلت»): the phone's and the car's Farida send
+# his words to the house as an order; the house knows this one by itself, the same whoever sent it. Only what is plainly this and now: a channel, a
+# question, a later hour or another TV by name stays the house's Claude's.
+_NEWS = re.compile(r" (?:و|ب|ل)?(?:ال)?(?:نشره|نشرات|بريف|bulletin|news) | (?:ال)?اخبار ")
+_TVW = re.compile(r" (?:\w{0,2}ال|عال?|لل)?(?:تلفزيون|تليفزيون|تلفزيونات|tv|television) ")
+_PUT = re.compile(r" (?:و|ت|ي|ن)?(?:شغل|تشغيل|افتح|فتح|حط|طلع|اعرض|عرض|هات|خلي|انقل|نقل|ودي|كمل|وري|ابدا|عايز|عاوز|play|show|put|open|start)\S{0,5} ")
+_OFF = re.compile(r" (?:و|ت|ي)?(?:اقفل|قفل|وقف|ايقاف|بطل|كفايه|شيل|stop|close)\S{0,4} ")
+_NOT = re.compile(r" (?:قناه|القناه|قنوات|بليكس|plex|يوتيوب|youtube|vlc|عن|مش|ما\S+ش|بلاش|هل|ليه|ايه|امتي|مين|شغاله|الجزيره|العربيه|الحدث|سكاي|cnn|bbc|cbc|dmc|لايف|مباشر|live|الجو|الطقس|الكوره|الاهلي|الزمالك|الساعه|بكره|لما|بعد|قبل|كل|التاني|التانيه|الصغير|اوضه|الاوضه|غرفه|lg|كام[يا]*ر\S*|الكام[يا]*ر\S*) ")
+def said(text):
+    """an order's own words → "on" | "off" | None"""
+    t = re.split(r"\n\(", str(text or ""))[0]
+    t = re.sub(r"[\u064B-\u0652\u0640]", "", t).translate(str.maketrans("أإآةى", "اااهي")).lower(); t = " " + " ".join(re.sub(r"[^\w\s]", " ", t).split()) + " "
+    if len(t.split()) > 14 or not _NEWS.search(t) or _NOT.search(t): return None
+    if _OFF.search(t): return "off" if _st["on"] else None
+    return "on" if _TVW.search(t) and _PUT.search(t) else None
+
+SAY = {"cameras": "الكاميرات على التلفزيون دلوقتي، فالنشرة ماطلعتش. اطلبها تاني لما تقفل.", "meeting": "إحنا في اجتماع، فالنشرة ماطلعتش على التلفزيون.", "stopping": "النشرة لسه بتتقفل على التلفزيون. اطلبها تاني كمان دقيقة.",
+       "not ready": "النشرة لسه مش جاهزة، فمافيش حاجة طلعت على التلفزيون."}
+def order(text, wait=150):
+    """his order to put it there or take it off, done and looked at → None (not this) | (did it work, the words for him)"""
+    q = said(text)
+    if not q: return None
+    if q == "off": stop(); _diag("off, by an order"); return True, "قفلت النشرة على التلفزيون."
+    if time.localtime().tm_hour >= N.EVE and N.view().get("ed") != "eve": ok, why = False, "not ready"   # (from six it is the evening's, as on the tablet)
+    else: ok, why = start()
+    _diag("on, by an order" + ("" if ok else ": no, " + why))
+    if not ok: return False, SAY.get(why, "النشرة ماطلعتش على التلفزيون.")
+    end = time.time() + wait
+    while time.time() < end and _st["on"] and not _st["now"]: time.sleep(1)
+    if _st["now"]: return True, "النشرة شغالة على التلفزيون."
+    if not _st["why"]: return True, "النشرة وقفت."   # (stopped, or over, before it was looked at)
+    w = _st["why"]; return False, "الكاميرات فتحت على التلفزيون، فالنشرة ماطلعتش." if "camera" in w else "التلفزيون مارضيش يفتح، فالنشرة ماطلعتش." if "wake" in w else "النشرة ماطلعتش على التلفزيون."
+
+def post(obj, his=True):
     """the tablet's word: {tv: 1, at} | {tv: 0} | {tv: "?"} → {ok, why}"""
     if obj.get("tv") == "?": return {"ok": True, "on": _st["on"], "up": bool(_st["now"]), "why": _st["why"]}
-    if obj.get("tv"): ok, why = start(re.sub(r"[^\w-]", "", str(obj.get("at") or ""))[:40]); return {"ok": ok, "why": why}
+    if obj.get("tv"): ok, why = start(re.sub(r"[^\w-]", "", str(obj.get("at") or ""))[:40], his); return {"ok": ok, "why": why}
     at = stop(); return {"ok": True, "was": bool(at), "at": at}
 
 def state(): return {"on": _st["on"], "why": _st["why"], "films": sum(1 for f in os.listdir(folder()) if f.endswith(".ts")), "mb": round(sum(os.path.getsize(os.path.join(folder(), f)) for f in os.listdir(folder()) if f.endswith(".ts")) / 1e6)}

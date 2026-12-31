@@ -47,7 +47,7 @@ def gate(path, now=None, f=None, lan=True, post=False):
     """None = this phone may ask for it, else (403, body). f = its switches (farida_places.switches); none given = what a phone had before them"""
     import farida_places
     f = farida_places.SW_DEF if f is None else f; S["t"] = now or time.time(); n = need(path)
-    if post: ok = path in POST and (not n or bool(f.get(n))) or path == "/farida/board" and f.get("board") == 2
+    if post: ok = path in POST and (not n or bool(f.get(n))) or path == "/farida/board" and f.get("board") == 2 or path == "/farida/news" and lan and bool(f.get("news"))   # (Dec 31: only to put it on the TV or take it off: agent.py)
     elif n: ok = bool(f.get(n)) and (lan or not path.startswith(LAN))
     else: ok = path in GET or path in POST
     if ok: S["asked"] += 1; return None
@@ -60,11 +60,18 @@ def home(app=0):
     return {"t": time.time(), "weather": None, "wx_at": 0, "app": int(app or 0), "net": None, "cams": [], "role": "kid"}
 
 
-def conf(c, f=None, meet=None):
+def me(more, names, view, p):
+    """whose phone this is, for her own page alone (Dec 31, he: «النسخه تفهم انها نسخه …ها»): the person he chose on the row, else the row's name"""
+    kid = (view.get("kids") or {}).get(p) or [None, None]; g = kid[1] if len(kid) > 1 and kid[1] in (0, 1) else more.get("g") if more.get("g") in (0, 1) else None
+    return {"n": str((names.get(p) or {}).get("name") or more.get("name") or "")[:40], "nick": str((view.get("nicks") or {}).get(p) or "")[:24] if p else "", "g": g}
+
+
+def conf(c, f=None, meet=None, mine=None):
     """her settings: the voice's key and voice, never the tablet's buttons, faces, meetings or his places; f = her switches, which her page follows as they change"""
     out = {k: c[k] for k in CONF if k in c}; out["role"] = "kid"
     if f and f.get("meet"): out.update(meet or {})   # (his switch: the house's meetings, the same on every copy)
     if f is not None: out["f"] = {k: v for k, v in f.items() if k not in SOON}
+    if mine and mine.get("n"): out["me"] = mine
     if isinstance(c.get("name"), dict): out["name"] = {"rec": None, "mv": c["name"].get("mv", 0)}
     return out
 
@@ -84,6 +91,7 @@ def mind(view, names, pid):
     return {"people": ({pid: {"facts": me.get("facts") or [], "bond": me.get("bond") or [], "ask": me.get("ask") or []}} if pid else {}),
             "names": ({pid: [str((names.get(pid) or {}).get("name") or "")[:40], (names.get(pid) or {}).get("role") or ""]} if pid and pid in names else {}),
             "kids": ({pid: (view.get("kids") or {})[pid]} if pid and pid in (view.get("kids") or {}) else {}),
+            "nicks": ({pid: (view.get("nicks") or {})[pid]} if pid and (view.get("nicks") or {}).get(pid) else {}),
             "bd": {}, "house": [], "self": _nobody_else(view.get("self"), names, pid), "lessons": _nobody_else(view.get("lessons"), names, pid), "gone": [], "at": view.get("at", 0), "role": "kid"}
 
 

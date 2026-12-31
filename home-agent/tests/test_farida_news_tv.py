@@ -85,4 +85,38 @@ class TV(unittest.TestCase):
         finally: N.setup(ontv=None)
         self.assertEqual(N.vote({"tv": 1}), (200, {"ok": False, "why": "no tv"}))
 
+    # Dec 31 (he said «لما اطلب من اي فريده تشغلي نشره الاخبار عالتلفزيون»): the order as the phone's and the car's Farida send it
+    def test_what_is_this_order(self):
+        for t in ("شغل نشرة الأخبار على التلفزيون", "تشغيل نشرة الأخبار على تلفزيون الصالة", "شغّلي النشرة عالتلفزيون", "افتح التلفزيون وشغل نشرة أخبار فريدة", "عايز نشرة الأخبار على التليفزيون", "اعرض النشرة المسائية على شاشة التلفزيون",
+                  "شغل الأخبار على التلفزيون\n(كلامه زي ما اتكتب أوتوماتيك: «يا فريدة مش سامعة»)", "Play the news bulletin on the TV"): self.assertEqual(T.said(t), "on", t)
+        for t in ("شغل قناة الجزيرة على التلفزيون", "شغل قناة الأخبار على التلفزيون", "شغل فيلم على التلفزيون", "إيه الأخبار", "شغل النشرة", "هي النشرة شغالة على التلفزيون؟", "ماتشغلش النشرة على التلفزيون", "شغل النشرة على التلفزيون الساعة 9",
+                  "وريني الكاميرات على التلفزيون", "اقفل النشرة", "شغل النشرة على تلفزيون الأوضة", "قولي أخبار البيت", "", None): self.assertIsNone(T.said(t), t)
+        T._st["on"] = True; self.assertEqual(T.said("اقفل النشرة اللي على التلفزيون"), "off"); self.assertIsNone(T.said("اقفل التلفزيون")); T._st["on"] = False
+
+    def test_done_and_looked_at(self):
+        with mock.patch.object(N, "EVE", 25):
+            self.assertIsNone(T.order("شغل فيلم على التلفزيون")); self.assertEqual(self.calls, []); T.ahead()
+            ok, w = T.order("شغل نشرة الأخبار على التلفزيون"); self.assertTrue(ok, w); self.assertTrue(T._st["now"]); self.assertEqual([k for k, _ in T._st["now"][1]][:2], ["hello", "house"], "the tablet's own, from its beginning")
+            self.assertTrue(T.order("وقف النشرة اللي على التلفزيون")[0]); self.over()
+            self.org.update(by="live view"); ok, w = T.order("شغل النشرة على التلفزيون"); self.assertFalse(ok); self.assertIn("الكاميرات", w); self.org.clear()
+            T.setup(hold=lambda: True); ok, w = T.order("شغل النشرة على التلفزيون"); self.assertFalse(ok); self.assertIn("اجتماع", w); T.setup(hold=lambda: False)
+            T.setup(wake=lambda: "the TV wouldn't wake"); ok, w = T.order("شغل النشرة على التلفزيون"); self.assertFalse(ok); self.assertIn("مارضيش", w); self.over()
+        self.calls.clear()
+        with mock.patch.object(N, "EVE", 0): ok, w = T.order("شغل النشرة على التلفزيون"); self.assertFalse(ok); self.assertIn("مش جاهزة", w); self.assertEqual(self.calls, [], "the evening's isn't written yet: the morning's isn't put for it")
+
+    def test_the_house_takes_it_before_its_claude(self):
+        import agent as A
+        with mock.patch.object(A, "run_claude", return_value=("x", "s")) as cl, mock.patch.object(A, "report") as rep, mock.patch.object(A, "_farida_out_add") as out, mock.patch.object(A, "_farida_listens", return_value=True), mock.patch.object(A.farida_car, "answer") as car, mock.patch.object(A.farida_car, "listens", return_value=True):
+            with mock.patch.object(T, "order", return_value=(True, "شغالة")): A.handle("شغل النشرة على التلفزيون"); rep.assert_not_called(); A.handle("x", origin="farida", cid="1"); out.assert_called_once_with("answer", "شغالة", "1"); A.handle("x", origin="car", cid="2"); car.assert_called_once_with("شغالة", "2")
+            with mock.patch.object(T, "order", return_value=(False, "لأ")): A.handle("x"); rep.assert_called_once_with("لأ", None)
+            cl.assert_not_called(); A.handle("شغل فيلم على التلفزيون"); self.assertEqual(cl.call_count, 1)
+
+    def test_a_persons_phone(self):
+        got = []; N.setup(ontv=lambda o, his=True: got.append(his) or {"ok": True})
+        try: N.vote({"tv": 1, "_kid": True}); N.vote({"tv": 1})
+        finally: N.setup(ontv=None)
+        self.assertEqual(got, [False, True]); seen = []
+        with mock.patch.object(N, "view", lambda *a, **k: seen.append(k) or {"ready": False}): T.start("", False); T.start()
+        self.assertEqual(seen, [{"house": False, "cams": False, "his": False}, {}], "nothing that is his alone when somebody else asks")
+
 if __name__ == "__main__": unittest.main()

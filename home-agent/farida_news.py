@@ -325,7 +325,7 @@ def _votes():
 
 def vote(obj):
     """POST /farida/news {id, v: 1 | -1 | 0 = taken back}: his thumb on one of today's stories; {id, share: true}: its link to his phone"""
-    if isinstance(obj, dict) and "tv" in obj: return 200, _h["ontv"](obj) if _h.get("ontv") else {"ok": False, "why": "no tv"}
+    if isinstance(obj, dict) and "tv" in obj: return 200, _h["ontv"](obj, obj.get("_kid") is not True) if _h.get("ontv") else {"ok": False, "why": "no tv"}
     if isinstance(obj, dict) and obj.get("share") is True: return share(str(obj.get("id")))
     i, v = (obj.get("id"), obj.get("v")) if isinstance(obj, dict) else (None, None)
     if type(v) is not int or v not in (1, 0, -1) or not isinstance(i, str): return 400, {"error": "id and v"}

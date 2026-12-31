@@ -112,12 +112,14 @@ _DO = re.compile(r" \S{0,3}(?:شغل|وطي|علي|طفي|قفل|افتح|وقف
 _HEAVY = re.compile(r"قطع|فصل|مسح|حذف|بلوك|حظر|منع|عطل|انقل|نقل|حرك|بعت|رساله|اتصل|اشتري|ادفع|فلوس|راوتر|انترنت|واي ?فاي|باسورد|باسوورد|كلمه (?:ال)?سر|سيرفر|مكتب|ديسك|باب|بوابه|سخان|غاز|بوتاجاز|تكييف|ستارت|فورمات|تحديث|غير|شيل"
                     r"| (?:و|ال|عن |ل)*نت | (?:ال)?ناس |nas|router|wi ?fi|internet|password|restart|reboot|delete|remove|block|format|send|desk|door|update")
 
+import farida_news_tv
 def risky(path, obj):
     """what cuts, deletes, sends or moves something: only after «أكيد؟»"""
     if path == "/farida/devices":
         a = [str(x) for x in obj.get("args") or []] if isinstance(obj.get("args"), list) else []
         return obj.get("op") == "act" and (obj.get("what") in ("pause", "sched") or (obj.get("what") == "desk" and (a[:1] or [""])[0] not in ("status", "stop")))
     t = _flat(str(obj.get("text") or "") + " " + str(obj.get("said") or ""))
+    if farida_news_tv.said(str(obj.get("text") or "")): return False   # Dec 31: his bulletin on the TV: nothing is cut or sent
     return bool(_HEAVY.search(t)) or not (_ASK.search(t) or (_FUN.search(t) and _DO.search(t)))
 
 CAM_ASK = True   # «مين دخل على الكاميرات» answered in words: his own yes on the phone, Dec 26, 22:35 («اه اعملي الحاجتين»)

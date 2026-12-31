@@ -1125,7 +1125,9 @@ def serve_clips(outside=False):
                     if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
                     if p == "/farida/news.json": return self._send(200, farida_news.view(house=False, cams=False, his=False))   # (never «told» for the house: that is his own hearing of it)
                     if p == "/farida/home.json": return self._send(200, farida_kidapp.home())
-                    if p == "/farida/conf.json": return self._send(200, farida_kidapp.conf(_farida_conf_out(), f if farida_places.settled(kid) else None, farida_meet.conf() if f.get("meet") else None))
+                    if p == "/farida/conf.json":
+                        row, nm, vw = dict(farida_places._more.get(kid) or {}), _mind_people_names(), _farida_mind_view()
+                        return self._send(200, farida_kidapp.conf(_farida_conf_out(), f if farida_places.settled(kid) else None, farida_meet.conf() if f.get("meet") else None, farida_kidapp.me(row, nm, vw, farida_kidapp.pid(kid, row, nm, vw["kids"], farida_board._same))))
                     if p == "/farida/hb": return self._send(200, {"t": time.time(), "role": "kid"})
                     bs = re.fullmatch(r"/farida/board/([0-9a-f]{16})\.ogg", p)
                     if bs: snd = farida_say.sound(bs.group(1)); return self._send(200, snd, "audio/ogg") if snd else self._send(404, {"error": "not ready"})
@@ -1388,6 +1390,9 @@ def serve_clips(outside=False):
                     if farida_kidapp.noisy(row=row): return self._send(200, {"v": 2, "text": "", "name": False, "stale": True})
                     obj = farida_kidapp.hear(obj); car = False; kidh = True
                 if p == "/farida/think" and isinstance(obj, dict): obj["_kid"] = True
+                if p == "/farida/news":   # Dec 31 (he said «من اي فريده»): a person's phone puts it on the TV and takes it off; the thumbs and the links are his alone
+                    if not isinstance(obj, dict) or "tv" not in obj: return self._send(403, {"error": "not for her", "role": "kid"})
+                    obj = {"tv": obj.get("tv"), "at": obj.get("at"), "_kid": True}
             if car and p == "/farida/diag":
                 code, body, new = farida_car.diag_in(obj, _FDIAG_DEV, _fdiag_mask)
                 for m in new: diag("farida car: " + m)
@@ -1399,7 +1404,7 @@ def serve_clips(outside=False):
             elif isinstance(obj, dict): obj.pop("_car", None)
             if car and p == "/farida/hear" and isinstance(obj, dict): obj.pop("keep", None); obj.pop("who", None); obj["_car"] = True   # (what is heard around her there isn't kept: only her talks)
             if car and p == "/farida/talk" and isinstance(obj, dict): obj = {**{k: obj.get(k) for k in ("lines", "mins", "log")}, "_car": True}   # Dec 29 (he said «فريده العربيه ليها full access . read and write»)
-            if p == "/farida/news" and isinstance(obj, dict) and "tv" in obj and (car or kidh or farida_kidapp.is_kid(self.headers.get("X-Farida-Key", "")) or _via_of(ip) != "lan"): return self._send(403, {"error": "the tablet at home only"})   # Dec 31
+            if p == "/farida/news" and isinstance(obj, dict) and "tv" in obj and (car or _via_of(ip) != "lan"): return self._send(403, {"error": "at home only"})   # Dec 31
             if car and p == "/farida/mind": return self._send(*_farida_car_mind(obj))
             if p == "/farida/hear" and isinstance(obj, dict) and not kidh: obj["_lan"] = _via_of(ip) == "lan" and not car; obj["_car"] = car   # (Dec 25: her name's call is looked at as a voice at home only)
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
@@ -8004,7 +8009,11 @@ def watch_faces():
 def handle(prompt: str, resume: str = None, origin: str = None, cid: str = ""):
     b = None if resume or origin else _farida_bday(prompt)   # Dec 26: «سجلي عيد ميلاد … يوم …» / «عيد ميلاد … إمتى؟» from his phone: kept and answered at home
     if b: report(b, None); return
-    result, sid = run_claude(prompt, resume)
+    tvn = None if resume else farida_news_tv.order(prompt)   # Dec 31: «شغلي نشرة الأخبار على التلفزيون» from any Farida: the tablet's own bulletin there
+    if tvn and origin not in ("car", "farida"):   # (from his phone: he sees it on the TV; the phone rings only when it didn't come up)
+        if not tvn[0]: report(tvn[1], None)
+        return
+    result, sid = (tvn[1], None) if tvn else run_claude(prompt, resume)
     if origin == "car":   # build 129: ordered from his car: the answer goes to her there; not listening any more = his phone, as always
         farida_car.answer(_spoken(result), cid)
         if farida_car.listens(): return

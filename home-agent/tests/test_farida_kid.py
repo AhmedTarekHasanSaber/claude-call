@@ -53,6 +53,9 @@ class KidRole(KidApp):
         c = K.conf({"key": "k" * 20, "voice": "Kore", "meet": {"x": 1}, "places": {"home": "1,2"}, "enroll": 5})
         self.assertEqual(set(c), {"key", "voice", "role"}); self.assertEqual(c["role"], "kid")
         view = {"people": {"p1": {"facts": ["بتحب الرسم"]}, "p0": {"facts": ["سرّه"]}}, "kids": {"p1": {"a": 1}}, "house": ["الراوتر"], "bd": {"p0": "1-1"}, "self": ["أنا فريدة"]}
+        n = {"p1": {"name": "سلمى", "role": "kid"}, "p0": {"name": "طارق", "role": "owner"}}; w = {"kids": {"p1": [1, 1]}, "nicks": {"p1": "سوسو", "p0": "تيتو"}}   # (Dec 31: whose copy it is, for her page: her own name and pet name, nobody else's)
+        self.assertEqual(K.me({"name": "س"}, n, w, "p1"), {"n": "سلمى", "nick": "سوسو", "g": 1}); self.assertEqual(K.me({"name": "هنا", "g": 1}, n, w, ""), {"n": "هنا", "nick": "", "g": 1})
+        self.assertEqual(K.conf({}, None, None, K.me({}, n, w, "p1"))["me"]["n"], "سلمى"); self.assertNotIn("me", K.conf({}, None, None, K.me({}, {}, {}, ""))); self.assertEqual(K.mind(dict(w, people={}), n, "p1")["nicks"], {"p1": "سوسو"})
         m = K.mind(view, {"p1": {"name": "سلمى", "role": "kid"}, "p0": {"name": "طارق", "role": "owner"}}, "p1")
         self.assertEqual(list(m["people"]), ["p1"]); self.assertEqual(m["house"], []); self.assertEqual(m["bd"], {}); self.assertEqual(list(m["names"]), ["p1"])
         self.assertEqual(K.mind(view, {}, "")["people"], {})
@@ -96,7 +99,7 @@ class Switches(KidApp):
         for p in ("/farida/cams.json", "/farida/still/x.jpg", "/farida/stills.json", "/farida/speaker"): self.assertEqual(self.g(p, lan=False)[0], 403)   # (a camera's link can carry a password)
         self.assertEqual(A._farida_gate("/farida/cams.json", "10.0.0.9", KEY), None)
         for p in ("/farida/tickets.json", "/farida/out", "/farida/events", "/farida/cmd", "/farida/devices"): self.assertEqual(self.g(p)[0], 403, p)
-        self.assertEqual(self.g("/farida/news", post=True)[0], 403)   # (his 👍 👎 are his alone)
+        self.assertIsNone(self.g("/farida/news", post=True)); self.assertEqual(self.g("/farida/news", post=True, lan=False)[0], 403)   # (Dec 31: only to put the bulletin on the TV, at home; the thumbs: over the door, below)
     def test_the_board_is_changed_only_by_the_phone_he_gave_it_to(self):
         self.assertEqual(self.g("/farida/board", post=True)[0], 403); A.farida_places_op({"sw": {"id": self.k, "k": "board", "v": 2}}); self.assertIsNone(self.g("/farida/board", post=True)); self.assertIsNone(self.g("/farida/board.json"))
     def test_the_boards_three_values_over_the_door_itself(self):
@@ -122,6 +125,10 @@ class Switches(KidApp):
         c, v = ask("star", {"op": "farida_board_del", "iid": i}); self.assertEqual((c, v["farida_board"]["star"]), (200, 1)); self.assertEqual(ask("star", {"op": "farida_board_add", "k": "star", "why": ""})[0], 400)
         ask("star", {"game": "read", "pid": '"farida_board'}); self.assertEqual(B.get()["star"], 1)   # (the words inside a value are no order)
         self.assertNotEqual(ask("star", add, key="cd" * 20)[0], 200); self.assertEqual(B.get()["star"], 1)   # (somebody else's key: nothing)
+        import farida_news; got = []; farida_news.setup(ontv=lambda o, his=True: got.append((o.get("tv"), his)) or {"ok": True, "why": ""}); self.addCleanup(farida_news.setup, ontv=None)
+        news = lambda v: A.farida_places_op({"sw": {"id": self.k, "k": "news", "v": v}})   # Dec 31 (he said «من اي فريده»): the bulletin on the TV from a person's phone
+        news(0); self.assertEqual(ask("news", {"tv": 1})[0], 403); news(1); self.assertEqual(ask("news", {"tv": 1, "_kid": False}), (200, {"ok": True, "why": ""})); self.assertEqual(ask("news", {"tv": 0})[0], 200)
+        self.assertEqual(got, [(1, False), (0, False)], "without what is his alone"); self.assertEqual((ask("news", {"id": "a" * 16, "v": 1})[0], ask("news", {"id": "a" * 16, "share": True})[0]), (403, 403), "the thumbs and the links are his")
         turn(0); self.assertEqual((ask("board.json")[0], ask("star", add)[0]), (403, 403)); self.assertFalse(any("رتبت" in x or "ساعدت" in x for x in self.said))
     def test_the_meetings_are_the_houses_on_every_copy(self):
         """Dec 31, he said: his switch «الاجتماعات» on a person's phone = the same meetings for all; shut = not a word of them"""
