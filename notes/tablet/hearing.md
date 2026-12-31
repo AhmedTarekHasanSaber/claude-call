@@ -50,6 +50,7 @@
   miss when it answers, so she is back on the Wi-Fi within a minute instead of 10 min on Tailscale. NAS: `_FARIDA_TK`
   keeps `hf`. Tests: `wake_ui.js` (raw «فريدة» + name false wakes nothing), `wake2_test.js`, `eyes_ui.js`, `quit_ui.js`,
   `seen_ui.js`, `test_heartbeat_build23_keys`.
+- (اتغيّر: الضغط الطويل على رقم النسخة ما بيقفلش التطبيق، بيدوّر على تحديث بس، شوف BUILD 149 في `tablet/app.md`.)
 
 ### Build 22.1
 - **Build 22.1 (versionCode 23, Dec 20 23:15, at home: «لسه مش بتسمع اسمها … لما بتشوف حد غريب مش بتميزه … حركه الايد
@@ -60,6 +61,7 @@
 - Out of minutes is never deaf: today's 90 min / 120 talks over, her ears on the NAS keep checking (Google's check
   does not); her name = `Face.heard` + the line «خلّصنا دقايق الكلام…», no talk (a tap is refused too: the minutes
   stay the limit), counted `oq` in her heartbeat (`talk.js` `useChecks` / `wakeByName`; test `wake_ui.js`).
+- (اتغيّر: حد الدقايق اترفع، شوف 24.22 في `tablet/talk.md`.)
 - The waste: Dec 20 she used 92 min in 72 talks (64 by her name, many from babble before build 22): talk in the room
   kept each one open up to 10 min. A talk where she said nothing for 40 s (`ROOM_MS`) while people talk ends.
 
@@ -98,6 +100,7 @@
   tablet is never found by him first; (f) closed, she calls no child and asks nothing, and once each time it is closed (after 10 minutes) she asks for it to be
   opened; (g) a mic closed by a build before 79 was opened once. Heartbeat: `mut` = closed now (1/0) . taps . minutes closed, `ear` = times her ear came out . times it was
   crossed out. Tests: `mic_ui.js` (the real page), `ear_test.js`, rows in `engine_test.js` / `seen_test.js`, two in `test_farida2`.
+- (اتغيّر: لو المايك اتقفل من زراره: نور الزرار بس، شوف «The button's light is the only sign» في `tablet/face.md`.)
 
 ### 24.57
 24.57 (versionCode 78, Dec 23, his «لما فريده تسمع اسمها تعمل علامه ودن كانها بتحاول تسمع الكلام اللي هيتقالها»): HER EAR (`ear.js`). The moment her name is
@@ -120,6 +123,7 @@ version يروح يدور عال update / لما بضغط double click عالش�
   once, at most once a minute), then up to 3 more asks 15 s apart; a newer build → FaridaNative.updateNow(v)
   (Updater.now: no 20-min wait, no «handed lately»); her words in the toast: «بدوّر على نسخة جديدة…» / «لقيت النسخة N،
   بتنزل…» / «أنا على أحدث نسخة (vN)» / «مش قادرة أوصل للـ NAS». The hold (3 s) is still the kill switch. quit_ui 7.
+· (اتغيّر: الضغط الطويل على رقم النسخة ما بيقفلش التطبيق، بيدوّر على تحديث بس، شوف BUILD 149 في `tablet/app.md`.)
 · silent (double tap) shows a round amber chip with Phosphor's speaker-slash (fill) under her minutes (#sil, shush.js
   badge), also after a restart; silent never closes her mic. His mic chip closes only her ears; her sound stays.
   quit_ui 6.

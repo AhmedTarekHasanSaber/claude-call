@@ -110,6 +110,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   the camera app (`stream_serv`, ~57 MB / 30 s). TarekAIBrain + brainhub + ollama were gone from the NAS by 23:45 Dec 13
   (~93 GB freed; not by me). Dec 14 he said turn off the swap on the system NVMe: `swap_guard` (see AGREEMENTS).
 - Device names (Dec 17): first sync done by hand: 9 names taken from his sheet onto the NAS + router (Boubyan wired, S24, SAMSUNG TAB, NAS Server, Layan_Tablet, MAMA-Phone2, Aser-NewLaptop, Toshiba-Wifi, Bobo-old-Phone (was «Koki Phone»)), 4 NAS-only devices added as sheet rows 55-58, `sheet_seen` saved. Then a scheduled task «Device names: sheet ↔ NAS sync» (trig_01N7tTw1G4tAiRNyCoMpWmUt, 03:23 / 09:23 / 13:23 / 21:23 Cairo, fresh session each) does the same rule: a sheet cell changed since the last sync = `house rename` by sheet, else the NAS name goes to the sheet, then `sheet_seen`. It needs the Claude Call + Claude Docs connectors added on its page (a cloud session can't grant them).
+- (اتغيّر: المزامنة بقت مرة في اليوم، شوف «Saving tokens» في `notes/house/house.md`.)
 - LG 47LA7400 (NetCast 2013, Dec 18, AGREEMENTS «The old LG TV, made useful without new hardware»): it can't become
   webOS/Android and **can't be re-flashed** (locked, signed firmware; no OS exists for its chip — a factory reset just
   restores the same NetCast). He wasn't happy with a plain portal on the frozen 2012 browser, and (Dec 18) chose: **the

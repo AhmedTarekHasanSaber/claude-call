@@ -16,6 +16,7 @@
   `quiet_tick` (every minute, `/data/quiet.json`) starts them at 19:00 (out of the portal's manual-off + docker start;
   whasync syncs when it starts, Tdarr finds new files), stops them at 22:00 (docker stop + into manual-off, which the
   NAS watchdog leaves alone); one he starts from the portal outside the hours runs 3 h, then stops. Test: `QuietHours`.
+- (اتغيّر: ‏whasync شغال على طول، والباقي 7-10، شوف بند Dec 14 تحت.)
 - Dec 14 he widened it («كل ال docker اللي بتعمل tasks تشتغل مع بعض فنفس ال ٣ سعات … سيب بس whasync شغاله علي طول لكن ال
   task اللي جواها تشتغل مره واحده فاليوم و ugreen link»): `QUIET` = Tdarr, Themerr, Posterizarr, Kopia, Kometa, ImageMaid,
   Plex Auto Languages, together 19-22; a changed list acts at once (`quiet.json` `set`). whasync is out of it and up all

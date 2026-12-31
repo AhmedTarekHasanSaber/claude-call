@@ -28,6 +28,7 @@
   her name; the last 10 sessions of the day are kept for her name. Once called, the talk goes on without the name.
   What she used to say on sight (a greeting by name, «انت مين؟», «خلاص عرفتك يا …», the house's late answers) shows on
   her screen and eyes and is SAID in her next talk (`Talk.social`, 10 min). Test: `wake_ui.js`.
+- (اتغيّر: زاد على الاستثناءين: موجز الصبح (BUILD 146، `tablet/news.md`)، إعلان اللوحة (`board/board.md` 24.80)، الرسايل و«فكريني» (24.89 و24.91).)
 - **Goodbye = her eyes close, her name = they open** (he said Dec 19: «لما تخلص كلام و تقول مع السلامه المفروض تغمض
   عنيها او تنام ولما تصحي تفتح»). A talk ends when HE says goodbye and she answered it (24.39: never on her own «مع السلامة»,
   end_call is no tool of hers any more), or ~9 s after her last word with nothing from him (he said «لما اسكت تقفل الكلام عشان توفر وقت دقايق الكلام»); the session closes and she sleeps
@@ -37,10 +38,12 @@
   مالمسها مرتين تاني … ممكن اكون فاجتماع او مكالمه»). The same silence as «شششش» (orange, no sound, the session closed at
   once, her name ignored, kept over a restart). A single tap never ends it, and waits 330 ms so a double tap never opens
   a talk (`Shush.doubleSoon`). Two and no more since 24.49 (a child drumming on her isn't it). Tests: `shush_ui.js`, `wake_ui.js`.
+- (اتغيّر: السكوت = من غير صوت بس، ولسه بتسمع اسمها وترد مكتوب، شوف 24.3؛ و«انميوت» بالصوت، BUILD 146.)
 - **Her talk minutes, counted** (he asked Dec 19: «اعملها عداد بعدد دقايق الكلام عشان اعرف ممكن اكلمها كام دقيقه كل
   يوم»): the minutes Live sessions were open today (from local midnight), small by her build number «النهارده: ١٢ من ٩٠
   دقيقة» (`#mins`, hidden with her full face), in her heartbeat and `house farida state`. 90 min / 40 sessions a day is
   our own cap: Google publishes no free-tier Live minutes per key. Tests: `wake_ui.js`, `Farida2`.
+- (اتغيّر: الحد ده اترفع، شوف 24.22 تحت.)
 - **Her voice doesn't cut** (he said Dec 19 «الكلام اللي بيقطع»): her own voice in the mic made Gemini's barge-in cut
   her. While she speaks a burst goes to Gemini only if 18 dB over the room and held ≥ 0.7 s; her chunks start after a
   0.35 s cushion and play back to back on the AudioContext clock; the face checks slow down while she speaks; each cut
@@ -49,6 +52,7 @@
   تسكتي تماما عشان ممكن اكون في اجتماع ... ولا تتكلمي نهائيا مهما كنتي بتقولي، وتعملي حركة زي شششش، زي سحاب بقك»; later the
   same day: «لما تسكتي ... لون عينك يتغير ... برتقالي ... عشان اعرف انك فهمتي»). Kept by `shush.js` (`window.Shush`),
   seen by `faces.js` (`shushTick`), judged by `hands-core.js`, drawn by `face.js` (`Face.silent`, the `shush` look, `zipper`).
+- (اتغيّر: نفس السكوت بقى من غير صوت بس، شوف 24.3؛ وبيترجع بالصوت كمان، BUILD 146.)
   - Seen ON the tablet, no frame leaves it or is kept: MediaPipe's two hand models as OpenCV Zoo packs them (`vendor/hand-palm.onnx`
     3.9 MB + `vendor/hand-landmark.onnx` 4.1 MB, Apache-2.0, in `vendor/LICENSES`), run by the same onnxruntime-web worker as
     her faces (`faces-worker.js` op `shush`, loaded the first time it's needed, not at start-up). BlazePalm finds a hand in the

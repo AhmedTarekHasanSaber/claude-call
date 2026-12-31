@@ -6,9 +6,11 @@
   measured fix of his open complaints + one new visible thing a night, from the ideas in `farida/GROWTH.md`, logged there with the build number.
   And EVERY DAY NEW SHAPES AND MOVES on her screen for the children (Dec 23, «مهم جدا يوميا تتعلم اشكال و حركات جديده عالشاشه عشان ميزهقوش»): at least 3 new
   drawn moves in every night's build (GROWTH.md «كل ليلة: أشكال جديدة»); the new ones come first the next day, THREE at a time, never all at once.
+- (اتغيّر: المواعيد بقت 23:00-06:00 لكل التطبيقات، وكل تطبيق جوه دوره، شوف قاعدة 10 في CLAUDE.md.)
 - The reading game is played his way (he said Dec 25, AGREEMENTS 24.81): she asks and waits for the answer; ten varied right answers one after another = a star, one mistake = the ten from the start; what
   was answered right goes to the end of the line, what was missed comes back till it is learnt; NO hints of any kind («اهم حاجه متديهاش hints»); a minute at most a question, with a round clock that
   empties; all of it on her own face, with her eyes, moves and sounds. A change to it keeps `farida/tests/read_test.js` green, and each rule there pinned by a check that fails without it.
+- (اتغيّر: بقت 20 سؤال مش 10، شوف 24.99 في `tablet/games.md`.)
 - The cameras on her screen open with HIS FACE only (he said Dec 25, AGREEMENTS 24.83: «كأن وشي هو المفتاح»; by voice too: «لازم وشي برضه»): their small icon on her face's screen is dim until her eyes see
   him and lit for ten seconds after her last sure look of him; what he opened stays until somebody closes it (no idle clock; away from home the stills: an hour). His own phone's button and a camera event's own view are not the key's. Any new way
   to the cameras on the tablet goes through `fetchIn`'s door (`camkey.js`); `farida/tests/camkey_test.js` and `camkey_ui.js` keep it.
@@ -53,6 +55,8 @@
   game, put there by the house for a child her eyes know, 5 a day at most. A FINGER ON THE GLASS IS A KNOCK AT THE MIC, nobody's voice: it never stops her words. VOICES: SHE NEVER SAYS SHE KNOWS OR HAS LEARNT A VOICE THE HOUSE DOESN'T REALLY HAVE (Dec 24 «حتي لما بتقولي حفظت الصوت بترجع تنساه»: it had never been learnt), a lesson
   begins by any wording, and one failed hearing never closes the voices. THE VOICES' LAB (Dec 25, `farida_lab.py`, `house farida voices lab`): the house keeps the NUMBERS of what she heard (RAM, a day and a half; on the disk only while the program is stopped), people as #1, #2: the limits are set from his own house. RIDDLES, JOKES, STORIES: ALWAYS SOMETHING ELSE (Dec 24 «ابقي قولي حجات مختلفه دايما»): one book, one memory that outlives her updates, a solved riddle rests 45 days, new ones every night (24.77).
   A tie only at his real work, never at home or just outside; she dresses by place, weather and who is in front, always something new, and her eyes stay hers (Dec 26, AGREEMENTS 25.7).
+- (اتغيّر: علامة المايك المقفول (24.58): لو اتقفل من زراره، نور الزرار بس، شوف `tablet/face.md` «The button's light is the only sign».)
+- (اتغيّر: اللوحة: هبة بتغيّرها زيه (`family/heba.md`)، ولكل شخص مفتاح 0/1/2 (`family/one-app.md`).)
 
 (تحت قاعدة 5 في CLAUDE.md:)
 

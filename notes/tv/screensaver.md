@@ -103,6 +103,7 @@ is wrong, tune the number) and the look of the weather icon (send a photo to ref
   saver»): the key is 0 (`KEYCODE_0` / `NUMPAD_0`), ONE press hides the photo, and the screensaver stays (both down and
   up consumed, `PhotoShow.blockKey`); OK is back to leaving at once, like every other key. Checked live on TV 15 first:
   «photos: he hid a photo on the TV (2 hidden)» 19:27-19:28.
+· (اتغيّر: الإخفاء بقى بزرار 0، شوف آخر البند اللي فوق ده.)
 · «كل يوم تبوظ … مش عايز حلول مؤقته» (Dec 23 21:23, the «مش قادر أوصل للـ NAS» line again). What the facts say: the
   TV pings the NAS, VLC on the same TV plays the NAS's clips, only Claude TV's own connections fail, and a fresh app
   process (an install, `am start`) always brought it back. The earlier fixes waited for things that never came: the
@@ -146,6 +147,7 @@ is wrong, tune the number) and the look of the weather icon (send a photo to ref
   TV-home tile are Farida's own face (her two cyan eyes on the dark screen, `ic_farida` copied from the tablet's,
   `banner_farida` the 16:9 tile); the package stays com.claudecall.tv so the NAS, the screensaver and the updates don't
   change. Claude TV 19.
+- (اتغيّر: الاسم على الشاشة بقى «فريدة» (Dec 29)، شوف آخر قواعد التطبيقات في CLAUDE.md.)
 - Dec 26 23:18 the line again, on a blank screen: the NAS restarted twice in 6 min (other threads' pushes) and each
   start had ~1 min with no album (503 / 404), and its first scan left the HEIC out so the album's version flipped.
   ✓ How: the kept list (`/data/photos_list.json`) is served from the agent's first second; the HEIC reader counts as

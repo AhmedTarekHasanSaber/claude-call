@@ -3,6 +3,7 @@
 ## من ««فريدة» on the tablet» في الدفتر القديم
 - Cameras: «Cameras» opens `CamsActivity` (libVLC like Claude TV: every camera over RTSP from the NAS relay, the same
   grid; a tap = that one full screen with its sound, a swipe = the next one, × closes; closes itself after 10 min).
+- (اتغيّر: الكاميرات اللي هو فتحها ما بتقفلش لوحدها، شوف 24.83 تحت.)
 
 (من طلباته مساء Dec 20 وهو في البيت، build 22-24:)
 

@@ -111,6 +111,7 @@
   تابلت كمان و لسه في مشاكل / فريده مش بترد . مره اه و ١٠ لا و مش مظبوطه / … حاسسها ادراكها بيتاخر»):
 - «لما ادوس دوسه طويله عال version number يقفل ال app ك hidden kill switch»: holding her build number closes her app;
   she is no longer the home until he opens her icon, the tablet restarts or an update installs (build 22).
+- (اتغيّر: الضغط الطويل على رقم النسخة ما بيقفلش التطبيق، بيدوّر على تحديث بس، شوف BUILD 149 في `tablet/app.md`.)
 - «وانا فالبيت المفروض الاتصال يكون افضل من كده زي farida mobile app»: at home every request takes the Wi-Fi first.
 
 ### Build 16
@@ -194,6 +195,7 @@ BUILD 150, EVERYTHING HE TELLS HER GETS A NUMBER; THE DOLLAR; MORE AI + ENTERPRI
     «رقم قياسي», amber), instead of build 149's whole gigas; the minutes' is full at «أقصى كلام في اليوم» of his app, written under it, and a change there shows at once («تسمّع هنا على طول instantly»: conf `hot`, read every 1.5 s
     while he is on her page). It is a number to see: she isn't stopped at it (24.22, no cap).
   Tests: rings_test.js, office_test.js, test_farida_net_top.py, tickets_ui.js, news_ui.js, report_test.js, test_farida_tickets.py, test_farida_news.py.
+· (اتغيّر: سطر «من ٩٠ دقيقة» اتشال، شوف «The button's light is the only sign» في `tablet/face.md`.)
 
 ### BUILD 149
 BUILD 149, WHAT HE SAYS IS WRONG REALLY ARRIVES; HIS TALKS READ EVERY HOUR; «إيه الجديد» (Dec 28). He said: «ساعات كتير بتعمل حاجات غلط ببلغها ان هي دي غلط وابعتيها عشان تتصلح، ما بتبعتهاش. فانا عايز حد

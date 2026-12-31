@@ -15,6 +15,7 @@
   love = hearts, dizzy = spirals, …). `?face=<name>` holds one, `?demo` cycles them. Sounds only in her full face. Asleep in any way, any touch wakes her (24.72).
 - Light: 23:00–06:00 the page dims and the brightness is .15; asleep .08 by day, .02 at night; otherwise the
   tablet's own setting (`FaridaNative.brightness(-1)` = `BRIGHTNESS_OVERRIDE_NONE`). Never the screen fully off.
+- (اتغيّر: النور على الآخر دايماً حتى وهي نايمة، شوف «The screen is ALWAYS at full brightness» تحت.)
 - **Farida is a living someone, her home is her face, her screens come when asked** (he said Dec 19, answering how to
   build Farida 2): «الزراير و الضغط علي حجات فالبرنامج بتاع فريده مش افضل اسلوب فبفكر اخليها زي نظام ال gadget فالساعه يعني
   كانها شاشات كتير كل شاشه لوظيفه و انا ممكن ابقي ارتبهم بعدين شاشه مثلا للكاميرات و شاشه للساعه و التاريخ و هكذا بس ال

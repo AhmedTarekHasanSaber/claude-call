@@ -143,10 +143,12 @@
   the house never switches it by itself. Tests: `VpnSwitch` in `test_wanswap.py`.
   IT WORKED ON THE REAL ROUTER (Dec 30 08:51, his hold): order «wan lan» → «lan wan», reboot, internet back on the 140 line at
   08:54:54 (under 4 min), the VPN up, his names / plans / days moved with their units (diag «wan order … moved»).
+- (اتغيّر: الـ VPN هو بس اللي يقفله ويفتحه، شوف «HIS VPN SWITCH» تحت.)
 
 ## «الشبكة» tab; «الأجهزة» keeps only the house's devices (he said Dec 16)
 - «شيل بقه من اجهزه البيت الكاميرات، واعملي tab برضو بحجات الشبكه كلها و شيلها برضو من الاجهزه، زي الراوتر، الشبكة،
   الاستهلاك»: the tabs are الرئيسية · السجل · الكاميرات · الشبكة · المتصلين · الإعدادات (narrower buttons so six fit).
+- (اتغيّر: «الأجهزة» بقت تاب لوحدها (Dec 18)، شوف «The app's tabs» في `mobile/rules.md`.)
 - «الشبكة» (`netTab` / `bindNet`): the internet lines' bars (`homeLines`), خط النت (`devicesSheet("netq")`), على الشبكة
   (`netView`), استهلاك النت (`devicesSheet("usage")`), الراوتر (`hostMenu("router")`), الحاجات الممنوعة (`blocksSheet`,
   moved here from the settings); arrangeable (key `netrows`).

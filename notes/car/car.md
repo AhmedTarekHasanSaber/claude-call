@@ -4,6 +4,7 @@
 - **«فريدة كار» is built with every tablet build** (Dec 26; asked on the phone, he said «ادمج كله زي ما هو»): `-Pcar` = the same Farida as `com.claudecall.faridacar`, `farida/ship-car.sh` makes it (it checks the number and that the
   signature is the box's), `Updater.java` takes it from `dist/farida-car*` only. In it `CarDebug.java` turns USB and wireless debugging on again at every start and whenever something turns them off; two switches in `CarSettings.java` stop
   that («افتحي إعداداتك»). He was told that this leaves a door open on the box. It never runs on the tablet (`Car.on`).
+- (اتغيّر: الاسم على الشاشة «فريدة»؛ «فريدة كار» اسم البناء بس، شوف «THE CAR'S APP IS CALLED» في `car/car.md`.)
 
 ## فريدة in the car (he asked Dec 26, thread «Farida Car»)
 - The car is let in over HIS TAILNET too (Dec 26, he was out of the house): `house farida pair car` opens 10 min for the first new Farida asking from
@@ -13,6 +14,7 @@
   (he said Dec 26: «application واحد اسمه فريدة كار»): `-Pcar` builds Farida as com.claudecall.faridacar over the app that was there, updating from
   dist/farida-car*; debugging at start is a switch in its settings (CarSettings), never a second app. Her memory and the house's
   orders are open to the car since build 129 (below).
+- (اتغيّر: الاسم على الشاشة «فريدة»؛ «فريدة كار» اسم البناء بس، شوف «THE CAR'S APP IS CALLED» في `car/car.md`.)
 - **THE MEMORY AND THE ORDERS, FROM THE CAR** (he was told on the phone, Dec 26, that no camera there can tell it is him, and that whoever sits in the car can ask her what she remembers or order the
   house; he answered «الذاكرة والأوامر»; build 129, 25.8). The lock is on the NAS (`farida_car.allow`), never only in her page:
   - Memory: READ AND WRITE since build 156 (asked whether the car may write too, he said Dec 29: «اه فريده العربيه ليها full access . read and write»; before it only read). She reads all the tablet reads
@@ -112,6 +114,7 @@
   her name's second hearing, an answer from the house; everything else is 403. **Orders to the house (cmd / devices) are still refused in this build**: «the car is the key»
   above opens them in the next one, once he has said it to this thread too (anybody who rides in the car could give them). Nothing of hers touches the tablet's place, numbers, problems or reports; nothing said in
   the car goes to the voices (to the memory: since build 156). An unknown Farida gets the weather and no more, and is never taken for the tablet.
+- (اتغيّر: الأوامر والذاكرة (قراية وكتابة) من العربية مسموحة، شوف «THE MEMORY AND THE ORDERS, FROM THE CAR» فوق.)
 - The app: home.json's `role: "car"` (now asked with her key) is kept by `Car.java`; from then the page gets only the parts in `Car.KEEP` (a new part is out of the
   car until its name is put there): eyes, ears, voice, 800x480, no buttons, the whole screen = one tap to call her, the box's own brightness (never forced to
   full: he drives at night), no camera asked for, no wallpaper, awake at night too. Her words: `carRules()` in `voice-tablet.js` (talk only, one short
@@ -122,6 +125,7 @@
 - **Build 125 (25.4), her hands in the car** (his words of Dec 26: «لما اقولها انا مروح تفتح ال google maps»، سبوتيفاي، «كلّمي بابا ماما»; written by farida-car, reviewed and merged by farida-tablet): tools
   car_go / car_music / car_app / car_call beside my_face and house_status, in the car only. `CarHands` tells `Car.top`, so her name over the box's own home brings her face, over the map her voice alone.
   Calls, contacts and location are granted on the car's box only: after an adb install the house takes them back off the tablet (`FARIDA_CAR_PERMS`). Orders to the house stay closed till he says so.
+- (اتغيّر: الأوامر والذاكرة (قراية وكتابة) من العربية مسموحة، شوف «THE MEMORY AND THE ORDERS, FROM THE CAR» فوق.)
 
 ### Build 122
 - **Build 122 (25.1), before she becomes the box's device owner** (asked by farida-car, Dec 26): home.json now says `role: "tablet"` too, to the tablet's own key. `Car.tablet()` =

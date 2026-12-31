@@ -14,6 +14,7 @@ He said (to the main chat): «… وستريك جديدة تانية منفصل�
 - NO STARS AND NO GAMES ON HER PHONE (Dec 29, he said «مش هيبقى عليه العاب او نجوم … الحاجات دي للولي بس مش لكوكي»): build 2 took the stars away; her page
   reaches `/board/pair` alone. Her place after ONE yes for the place and his map together, in words, made with her father; on / off is his. A 403 on her
   place (unlinked at the house) forgets the link and stops it. (`_board_get` still answers a young one's key with her own board only, for Layan's app.)
+- (اتغيّر: بقى زي التابلت بالألعاب ومن غير اللوحة، شوف «Koky's phone is the tablet's Farida too» في `family/one-app.md`.)
 - WHAT IT IS FOR (Dec 29, he said «بيتكلم معاها وبيهزر معاها … هيبقى خاص بيها هي … كلكم مربوطين … الداتا دي كلها بتصب في مكان واحد … تتكلم معاها بشخصية
   حد كبير، ونفس الشخصية اللي على التابلت البروفايل بتاعها»): Farida herself on her phone, hers alone, talking and joking with her as a grown-up, the same
   Farida and the same profile of her as on the tablet, what she learns of her going to the one brain in the house; and her place. Asked of the tablet thread
@@ -29,5 +30,6 @@ He said (to the main chat): «… وستريك جديدة تانية منفصل�
 - APKs AS RARE AS POSSIBLE (his core rule, Dec 30): a change to her app goes to the house side (farida_pal.py / farida_board.py) when it can; her page and the pal part are inside the APK, so a change to them waits for a release, and a release is only for native work that truly can't wait.
 - THE NUMBER ALONE (his word, Dec 30): her screen shows only «الإصدار N», no ✓, «آخر نسخة», «فيه أحدث» or «·»; the tap still looks and installs (in the next release).
 - RELEASES (his rule 11, Dec 30): a «release N» from any thread = her app built again at N (even with no change), dist pushed, «N shipped» answered; never a number of her own. Build: `ANDROID_HOME=/root/sdk CC_KEYSTORE=<scratch>/cc.jks ./android/gradlew -p koky-phone assembleRelease -PversionCode=N`, then dist/koky.apk + dist/koky-version.json.
+- (اتغيّر: موبايلات البنات مفيش ليها APK جديد غير بطلبه، شوف CLAUDE.md «NO POPUP ON THE CHILDREN'S PHONES».)
 - The name «كوكي» stays in git as it is (folder, package, dist): he said Dec 29 «سيب كوكي زي ما هو», asked because the repo is public; her real name never goes there.
 - Tests: `koky-phone/tests/page_ui.js`, `home-agent/tests/test_farida_kid.py`.

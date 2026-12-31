@@ -100,6 +100,7 @@
   (pause/play, fresh player, other player, baseline copy, then a problem for the NAS's Claude).
 - 30 s before and after each event; **the TV at volume 20 for clips** (he asked Dec 13; 16..26 when a clip's loudness is
   measured; back to his volume after: `CLIP_VOL`, `vol_back`); a film on the TV is paused and resumed.
+- (اتغيّر: صوت الكليبات بقى حوالي 25 (من 18 لـ 32) والبث 26، وهو كمان بيظبطه، شوف كلام Dec 15 وDec 17 في الملف ده.)
 - «الكليبات»: picked clips show their play order (1 = playing now), a finished one loses its mark, a playing one is
   never queued twice; a long press takes a waiting one out of the line or stops the playing one (next plays).
   Tests: `clips_ui.js`, `ClipsOnTv`, `ClipsNoTwice`.
@@ -108,6 +109,7 @@
   and playing again; off before = off again; he opened something himself = left to him (only his volume back). One
   «before» for a chain (picked clips back to back, live then a clip): `TV_ORIGIN`, `_tv_take`, `_tv_restore`,
   `_tv_release`, `LIVE_VOL`. Test: `TvBackAsItWas`.
+- (اتغيّر: صوت الكليبات بقى حوالي 25 (من 18 لـ 32) والبث 26، وهو كمان بيظبطه، شوف كلام Dec 15 وDec 17 في الملف ده.)
 - **The cameras live on the TV: straight from the cameras, split screen, least delay** (he asked Dec 13 «باقل letency
   و فشاشات مقسومه… لو الموضوع مستدعي تبني apk عالتلفزيون اعمل كده»): «Claude TV» (`tv/`, package com.claudecall.tv,
   `dist/claude-tv.apk` + `dist/tv-version.json`) opens every camera's RTSP itself with libVLC (300 ms cache) in a grid (2 = side by
@@ -159,6 +161,7 @@
   memory holds every camera) has the NAS's Claude switch Surveillance to motion/events only and the face script write
   `event` / `event_end` in each clip's json; `memory_clip` remakes each new event clip from memory, 30 s before the event
   to 30 s after, full size and TV-ready («clip CamN from memory»). Test: `test_event_clip_from_memory`.
+- (اتغيّر: التسجيل طول اليوم على Volume 1، شوف «Recordings: All-day» فوق.)
 - **An event seen live never plays again** ✓ (Dec 23 «اخر حدث اتكرر مرتين لوحده»: the 22:48 event showed live, the live
   view closed at 22:51:39, Cam2's clip of 22:49:34 came at 22:52 and woke the TV for its split screen). HOW: the last
   live view's span is kept (`EVSEEN`: a minute before its mark → when it closed); a clip whose event began inside it is
@@ -258,3 +261,4 @@
   cameras put on the TV by themselves: «sound» = the event's live view (`_live_vol`) and the round's clips (`TVQ.auto`)
   at volume 0; «all» = no event live view, the clips are made for «الكليبات» but not played. What he opens from the app
   plays as usual. Tests: `CamDoNotDisturb`, `cams_tab_ui.js`.
+- (اتغيّر: السكوت بقى بزرار mute قبل الصورة، مش صوت 0، شوف بند Dec 29 فوق.)

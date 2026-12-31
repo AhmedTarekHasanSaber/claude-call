@@ -9,6 +9,7 @@
   The NAS side that calls it on a new arrival is the car thread's (`tv_note` / `farida_car.arrive()`). Claude TV 24:
   a tiles value ending in map.json is the house's own vector map (the tablet's arrive.js draw / words ported), with
   «© OpenStreetMap» on it.
+- (اتغيّر: التلفزيون المقفول بيصحى للخريطة، شوف «A TV THAT IS OFF IS WOKEN FOR THE MAP» في الملف ده.)
 
 ## من ««فريدة» on the tablet» في الدفتر القديم
 
@@ -22,6 +23,8 @@ BUILD 147, HIS PLACES (Dec 28). He said of the tablet he carries «لما اكو
   CAMERAS AWAY FROM HOME (he said «مفيش صور بتاعه الكاميرات بتظهر، وكمان مفيش زرار الاكس»): one picture at a time for each camera, fetched once (it was twice, every 4 s, whether the last had come or not); what is
   missing says why; a touch makes one big; the close button is big, on top. Why it was black: the house never made a picture (ffmpeg refuses a file
   named .tmp, and the last second of a piece has no keyframe) while the tests handed a made-up one over: `farida_still` + `FaridaStillReal`, a test with a real ffmpeg. `house farida stills` = does the house have the pictures. Test: `camkey_ui.js` C.
+- (اتغيّر: المغادرة بقت دقيقتين كمان، شوف «TWO MINUTES, not four» تحت.)
+- (اتغيّر: التلفزيون المقفول بيصحى للخريطة، شوف «A TV THAT IS OFF IS WOKEN FOR THE MAP» في الملف ده.)
 
 ## من «فريدة in the car» في الدفتر القديم
 - His places, shared by all her apps (he said Dec 26: «تستخدمها مع كل ال apps و تبقي معلومات مشتركه فالعقل الرئيسي»: one copy, read with `farida_car.places()`) (build 136; he sent three links Dec 26: «هنا البيت»، «هنا الشغل»، «المكان اللي بشتري منه طلبات البيت»): kept on the NAS only (`/data/farida_places.json`, 600, `house farida place home|work|shop <lat>,<lon>|off`;
@@ -111,6 +114,7 @@ BUILD 147, HIS PLACES (Dec 28). He said of the tablet he carries «لما اكو
   (a tap picks it from the gallery, a long press takes it away), kept ON THIS PHONE ONLY (`cc_pplpic`, 192 px), never sent to the
   house, git or the internet; APK 53 opens the gallery for the page (`onShowFileChooser`). Every place can be renamed, home /
   work / shop too (only his own added ones can be deleted). Test `places_ui.js`.
+- (اتغيّر: الصور بقت بتروح البيت وتظهر على الشاشات (Dec 29)، شوف «HIS PICTURES OF THE PEOPLE AND THE PLACES».)
 - Dec 29 «جرّب» in «أماكني» (his fake GPS from home could not show the news: the house trusts its own Wi-Fi): under each person,
   «داخل عليه / وصل / مشي» sends `farida_place_test {place, kind, who}` (the tablet thread's op): the same news on the TV and the
   tablet without moving; the house's answer shown as it is; one try each 75 s (the house's limit). Test `places_ui.js`.

@@ -54,6 +54,7 @@
   استهلاك النت»): «بث الكاميرات» and the home shortcut send `live_on`; on = a menu to close it. The TV menu has a
   volume bar (he asked Dec 13): drag or −/+ sets the TV (op `tv_vol` {set}), the number is what the TV says it is now
   (read on open and every 8 s while open; `_tv_vol_read`). Test: `tvtile_ui.js`.
+- (اتغيّر: مفيش كاميرات في منيو التلفزيون، شوف `tv/haier.md` (Dec 15).)
 - **The hello is ready, whole and sound, before the phone rings** (he said Dec 13 «الصوت رجع بايظ تاني… قبل المكالمه
   ماتبتدي تتاكد ان الصوت سليم و تكون عامل buffer لل greeting»): `GeminiLive` holds the whole hello (its turnComplete, or
   4 s of it), checks it is real sound (≥ 0.6 s, rms > 0.004; a silent one is asked again once), only then `onPrimed` →

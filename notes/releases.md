@@ -14,6 +14,7 @@
   he says «مستعجل» or after telling him. A new APK adds broad native abilities at once, so the next asks need no APK.
   Dec 30 (he said «نزّلها دلوقتي، ومتسألنيش تاني» when asked about an APK for a feature HE asked for): a native change for something he asked
   for ships without asking him again (still gathered with what is waiting); only our own ideas are asked first (rule 7).
+- (اتغيّر: «كل كام يوم» قديمة، دلوقتي نسخة كل ساعة لو فيه جديد نيتف، شوف «HOURLY releases» تحت.)
 
 (قاعدة 8 من قواعد كل التطبيقات في CLAUDE.md. «rule N» في الملف ده = القواعد دي.)
 
@@ -26,6 +27,8 @@
      - EVERY HOUR the main chat shows him a table of the number INSTALLED on each device (he said Dec 31 «بجدول كل ساعة كل موبايل وصله نسخة رقم كام»): his phone, the tablet, the car, the TV, Heba's, Layan's, Koky's, each with the build the HOUSE last saw on it and when, next to the number on main; read from the house's own lines, never guessed («لسه ما ظهرش» when the house hasn't seen it).
      - The MAIN chat keeps the release table itself (he said Dec 30): after every release it reads dist/*version.json on main and shows him the table (app → number) with its own reads, not relayed from another thread; a release is done only when every row shows the same number. No thread takes a number above the release being shipped: if one did, the release moves to that number for all.
      - A release = EVERY app (phone, tablet, car, TV, Heba, Layan, Koky) built again with the SAME number N = `python3 tools/next_version.py`, as both versionCode and versionName, the apps with no change too. No app ships a number alone any more.
+     - (اتغيّر: موبايلات البنات مفيش ليها APK جديد غير بطلبه، شوف CLAUDE.md «NO POPUP ON THE CHILDREN'S PHONES».)
      - The thread whose change starts a release posts N to every app thread (send_message «release N»); each one builds its app at N with whatever it has ready, pushes its dist files, and answers «N shipped». The release is done when all of dist/*version.json read N (`python3 tools/next_version.py` = N+1).
      - Because each APK brings Play Protect's card (rule 3, «APKs as rare as possible»), native changes are GATHERED and a release is made only when one is really needed (one a day at the very most, at the end of the night ≈06:00 Cairo, or one he calls urgent); NO release just to ship UI work. Web UI changes need no release.
+     - (اتغيّر: «مرة في اليوم» و«06:00» قديمة، شوف «HOURLY releases» فوق.)
      - OVERRIDE (he said Dec 30 «لمّا أقول لك حدّث كل الapplications أو نزّل آخر إصدار على كل الapplications، يبقى تنزّلها immediate دلوقتي بالحاجات اللي موجودة عندهم … لكن في الطبيعي اتبع القاعدة الأساسية»): when he says «حدّث كل التطبيقات» / «نزّل آخر إصدار على كل التطبيقات» (or the like), the thread he said it to starts a release AT ONCE (N = next_version.py), posts «release N» to every app thread, and each builds NOW with whatever it has on main, and answers «N shipped». It is not gathered, not held for 06:00 and not counted against the one-a-day limit; he will update by hand on each device if needed. Otherwise the gathering rule above stands.

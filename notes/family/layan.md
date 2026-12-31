@@ -51,3 +51,4 @@ He said (through the main chat): «اعمل لي ستريك جديدة منفص�
   (weather, internet) are not hers in /farida/think. Tests: `farida/tests/kid_ui.js`, `test_farida_kid.py` (KidRole).
 - His rule 11 (Dec 30): its number is the ONE number of all the apps (`tools/next_version.py`, versionCode = versionName); it shows
   only «الإصدار N», nothing beside it (his word Dec 30); a tap checks and installs (rule 8); every release rebuilds it at N.
+- (اتغيّر: موبايلات البنات مفيش ليها APK جديد غير بطلبه، شوف CLAUDE.md «NO POPUP ON THE CHILDREN'S PHONES».)

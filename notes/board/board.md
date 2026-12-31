@@ -18,6 +18,7 @@
   a new one waits ONLY for the screen he turned off with its button and a meeting; otherwise her eyes open (silent too), a film is stopped her home
   button's way and its app opened again after (paused), a song stops, a game / a drawing / the cameras are covered and come back; at night (23-6)
   drawn and written, no sound. Heartbeat `brd` + shown . waiting . what it came over (app / cams / asleep / face …). Test `board_ui.js`.
+· (اتغيّر: بالليل بقى بصوت، شوف «AT NIGHT ON THE TABLET TOO» تحت.)
 
 ### 24.76
 24.76 (versionCode 99, Dec 24): THE NAUGHTY BOARD HAS ITS ICON. He said (21:05): «اعمل ايكون لل naughty board علي ياسمين بره» (= على اليمين بره); five minutes before he had asked her where it was. Until then it was two swipes away, behind the weather.
@@ -38,10 +39,12 @@ He said (by voice): «عايزك تعملي لي board على التابلت ب�
 … تشجيع … كل ما تاخد اكس … زي كلمة يي كده»; «تقولي لها مثلا عملتي الموقف هنا حلو او موقف هنا وحش عشان تفكريها بس»; «ريست اسبوعي كل يوم سبت الساعة 12
 بالليل»; «تأثير بيوضح التوتال اماونت: لو رايحة في اتجاه النجوم فرحة … ناحية الاكس زعل»; «كل ما التابلت يعمل detect لوشها يطلّع لها البورد ديّة، ويقول لها
 الحصيلة … ويدّيها نصيحة … ويرجع تاني للشاشة بتاعة الوشوش».
+- (اتغيّر: التصفير بقى السبت 8 بالليل، مش 12، شوف «empties by itself SATURDAY» تحت.)
 - The board lives on the NAS (`home-agent/farida_board.py`, `/data/farida_board.json`, mode 600, written only on a change or a new week).
   The tablet only READS it (`GET /farida/board.json`, `_farida_gate`: home Wi-Fi + Tailscale); nothing on the tablet changes it: no
   button, no voice tool; the `farida_board*` devices ops refuse `_farida` (her own house tools) and anything not home Wi-Fi / Tailscale
   (the name and the reasons never go through ntfy). Test: `home-agent/tests/test_farida_board.py`.
+- (اتغيّر: هبة بتغيّرها زيه (`family/heba.md`)، ولكل شخص مفتاح 0/1/2 (`family/one-app.md`).)
 - The tablet (`farida/app/src/main/assets/board.js`, plug screen «board»): its icon on the right of her face's screen (build 99, 24.76) or a swipe left on the weather = the board, a swipe right = the
   weather back (app.js keeps clock ↔ weather). Stars (gold) and X (coral), the week's counts; the week's feeling: more stars = a smiling sun,
   warm light, falling star sparkles; more X = a grey cloud with rain, cold light; even = a sun half behind a cloud.
