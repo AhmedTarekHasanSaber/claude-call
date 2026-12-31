@@ -11,6 +11,7 @@ The owner talks Egyptian Arabic. Reply in Egyptian colloquial, not فصحى.
 2. فهرس `AGREEMENTS.md`، ومنه ملف الموضوع اللي هتلمسه بس. رقم زي 24.81 أو جملة: `grep -rn "24\.81" notes/`.
 3. بتلمس كود مشترك؟ أي حاجة في `web/` (حتى من محادثة تانية): `notes/mobile/rules.md` («رجوع»، الترتيب، التابات، الإنجليزي). أي حاجة في `home-agent/`: `notes/house/rules.md`. أسامي الأجهزة: `notes/network/rules.md`.
 4. أسامي الناس ووشوشهم وأصواتهم وأماكنهم ما تدخلش git ولا الـ logs، من أي جزء (التفاصيل في `notes/tablet/rules.md`).
+   - الاسم بيتاخد من اللي مكتوب في موبايله الرئيسي، وما يتكتبش جوه كود ولا ملاحظات ولا اختبارات (قراره Dec 31: «الاسم بيتاخد من اللي فالموبايل الرئيسي مش hard coded»). في الملاحظات نقول «كوكي».
 5. قبل أي APK أو نسخة أو ترقيم: `notes/releases.md` كله. قبل أي حاجة ليها وش فريدة أو صوتها أو شخصيتها: `notes/tablet/rules.md`.
 
 | المحادثة | الجزء |
@@ -64,6 +65,7 @@ He said Dec 28 (a Play Protect «App scan recommended» card from an APK a threa
 applications فريدة كل شوية يبعت إن هو عايز يinstall new version … كل الapplication يبقى الinstallation بتاعها من جواها على طول».
 - (طريقة كل تطبيق في التحديث، و«قلّل الـ APK»، وجدول النسخ: `notes/releases.md`.)
 - NEVER send an APK file in the chat (no SendUserFile of an .apk, no ClaudeCall-N.apk), and never a download link.
+- الاستثناء الوحيد (Dec 31، قال «اعمل الصح»): أول APK لتطبيق جديد خالص على جهاز ما عليهوش فريدة، مرة واحدة وفي محادثته هو بس (قاعدة 3). بعدها ولا ملف ولا لينك.
 
 Prefer web UI changes (`web/` + `./release-ui.sh`): they reach the phone by themselves.
 Only build an APK when the change needs native code.
@@ -140,7 +142,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
      - «فريدة موبايل» is THE main app with every power: it may grow freely, new features included.
      - «فريدة تابلت» and «فريدة عربية» may grow almost like the phone, but within the same functions they have.
      - («فريدة TV»: `notes/tv/rules.md`.)
-     - Heba's, Layan's and Malika's (Koky's) apps have no full control: only polish what they already do; never add controls or features to them without him.
+     - Heba's, Layan's and Koky's apps have no full control: only polish what they already do; never add controls or features to them without him.
      Rule 7 still holds in the daytime and in the three people's apps: nothing unasked outside this nightly growth.
   11. ONE VERSION NUMBER for ALL the apps, no exception (he said Dec 30 «وحد ال version number فكل ال apps بلا استثناء عشان اعرف دايما اذا كنا علي اخر update version ولا لا»), and ONE RELEASE FOR ALL (he said Dec 30 «اي تشينج يحصل على اي ابلكيشن ويحصل تشينج في الفيرجن، بقيه الابلكيشنز كلها تاخد نفس رقم الفيرجن دوت حتى لو ما عندهاش تغيير»):
      - (كل ساعة نسخة، الجدول، «release N»، «حدّث كل التطبيقات»: `notes/releases.md`.)

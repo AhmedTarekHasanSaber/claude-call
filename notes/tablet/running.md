@@ -5,6 +5,7 @@
   PackageInstaller (silent once she is device owner, else Android asks once). To ship: build with a higher
   `-PversionCode`, copy to `dist/farida.apk`, bump `dist/farida-version.json`, push; also send `Farida-N.apk` in the
   chat for the first install.
+- (Dec 31: «send `Farida-N.apk` in the chat» اللي فوق قديمة. مفيش APK في الشات غير أول مرة لتطبيق جديد خالص، CLAUDE.md «Shipping a new APK».)
 - Full access = device owner: `adb shell dpm set-device-owner com.claudecall.farida/.Admin` (needs no accounts on the
   tablet, no Huawei ID, and USB debugging on); then `Owner.apply` grants the camera / mic, turns the lock screen off,
   makes her the home app for good and keeps the screen on while charging. Until then: pick her as the Home app and

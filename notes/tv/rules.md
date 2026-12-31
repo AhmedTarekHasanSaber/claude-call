@@ -12,3 +12,7 @@
        sent to it (the arrival, the stars board …); always a background service so his orders reach the TV and control it.
        It has NO face and NO eyes and does not talk to people («ما تحطلهاش عيون والكلام ده، هي مش دي الوظيفة بتاعتها»):
        rule 9 does not apply to it.
+
+- **عينين فريدة على التلفزيون في النشرة بس** (قراره Dec 31: «مسموح فالنشره فقط»). أي حاجة تانية على التلفزيون من غير وش ولا عينين.
+
+- **ألبوم الصور أهم من راحة الهاردات** (قراره Dec 31: «البوم الصور اهم م الراحه»): الألبوم على `/volume2/Memories`، وشاشة الصور والوشوش يقروا منه عادي. باقي الشغل لسه يسيب الهاردات ترتاح.

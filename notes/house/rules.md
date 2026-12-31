@@ -9,3 +9,7 @@
 
 - The NAS: Python 3.11, ships only *.py, updates itself from GitHub (compile + import check, rollback, rescue copy);
   keep writes off the NVMe (RAM, batched, rare); the HDDs stay idle when nobody watches.
+
+- **ألبوم الصور أهم من راحة الهاردات** (قراره Dec 31: «البوم الصور اهم م الراحه»): الألبوم على `/volume2/Memories`، وشاشة الصور والوشوش يقروا منه عادي. باقي الشغل لسه يسيب الهاردات ترتاح.
+
+- **تنبيه إن الـ NAS وقع = مكالمة، زي ما هو** (قال Dec 31 «شوف المناسب واعمله»): `cc-watch.sh` على الراوتر بيبعته في طابور المكالمات (`-q`)، مش رسالة. ده الاستثناء الوحيد اللي بيعدّي على ntfy والـ NAS واقع، لأنه مش هيقدر يتصل بنفسه. مرة لما يقع ومرة لما يرجع.

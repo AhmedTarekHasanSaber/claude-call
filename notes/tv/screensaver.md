@@ -141,6 +141,7 @@ is wrong, tune the number) and the look of the weather icon (send a photo to ref
   by name first, its volume root can't be listed by our user, the old Photos after); an empty scan never wipes the
   album (`/data/photos_list.json`). ✓ 01:18: 17615 photos from 160 folders, none left out, HEIC included.
   Tests `test_the_album_follows_him_to_memories`, `test_an_empty_scan_never_wipes_the_album`.
+- (Dec 31: «it is on volume1 NVMe» في أول القسم قديمة، الألبوم على الهاردات والقراية منه مسموحة.)
 - The TV app is «Farida TV» (he said Dec 26 «سميه Farida TV و اديله نفس الايكون بتاع فريده»): its label, icon and
   TV-home tile are Farida's own face (her two cyan eyes on the dark screen, `ic_farida` copied from the tablet's,
   `banner_farida` the 16:9 tile); the package stays com.claudecall.tv so the NAS, the screensaver and the updates don't

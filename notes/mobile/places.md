@@ -70,6 +70,7 @@ BUILD 147, HIS PLACES (Dec 28). He said of the tablet he carries «لما اكو
   بتاعهم واخر مرة جاب اللوكيشن من كام ساعة»): his app's «أماكني» asks `farida_places` `{where:{w,h}}` → `farida_where` {map, home, people} (`farida_places.where`, `farida_map.many`):
   dots on the house's own map, never a point. The house keeps ONE last place each, in RAM (600), two days at most; never a log, never ntfy, never the tablet. HERS only after a
   second yes on HER phone (`map: true` in her fix; her first yes was for the announcements), gone when she takes it back or his switch goes off. Test: `test_farida_where.py`.
+· (Dec 31: «RAM … two days at most» اللي فوق قديمة: آخر مكان ما يختفيش أبداً، `rules.md`.)
 · TWO MINUTES, not four (Dec 29: «وقت الوصول أو المغادرة بعد 4 دقايق كتير قوي، كفاية دقيقتين»): `farida_places.HOLD` / `HOLD_OUT` 120 s for both of them, by a timer (a minute more only when the phone had been silent for over a minute and a half: its next word may cancel it).
 · On the home Wi-Fi he is at home whatever the phone's GPS says (Dec 29: he tried a made-up place from home and nothing was said). To try one: «جرّب» in «أماكني» (op `farida_place_test` {place, kind, who}): the real card and voice, on her tablet and on a TV that is on; nothing of where he is changes.
 · HIS WIFE'S PHONE THE SAME (he said «نفس الابديت دوت … على الابلكيشن اللي على موبايل» hers «… لو دخلت مكان من الاماكن المتسجله او خرجت منه يعمل نفس الاناونسمنت بس لهبه»): the same places, «ماما داخلة على …» /

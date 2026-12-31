@@ -82,3 +82,7 @@
 - What he tells her is wrong must ARRIVE (he said Dec 28 «ببلغها … ما بتبعتهاش», «عايز حد يراقب الحوار بتاعي معاها كل ساعة»): the house keeps his reports and reads her talks every hour;
   whoever works on her starts with `house farida review` and `house farida tickets`: everything he tells her has a NUMBER there (Dec 28), and whoever repairs it
   sets its state (`tickets set <n> doing` / `done v<build> <how>`), so his table is always true (AGREEMENTS build 150). No photo, word or answer of hers that nobody asked for (AGREEMENTS build 149).
+
+- **جزء البيت وصور كاميرات الليل في نشرة التلفزيون لأهل البيت بس، مش الضيوف** (قراره Dec 31: «مسموحه لاهل البيت فقط مش الضيوف»). لو فيه ضيف: الأخبار بس. لسه ما اتبناش: النشرة على التلفزيون دلوقتي بتعرضهم من غير ما تبص مين موجود.
+
+- **وشه بيفتح الكاميرات 60 ثانية بعد آخر مرة شافته، في البيت وبره** (قراره Dec 31: «٦٠ ث»)، بدل 10 ثواني في 24.83. لسه: `KEY_MS` في `farida/app/src/main/assets/camkey.js` على 10000، ومعاه أي فحص تاني للعشر ثواني واختباراته (`camkey_test.js`، `camkey_ui.js`).

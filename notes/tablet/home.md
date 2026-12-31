@@ -34,6 +34,7 @@
     TWO CLOCKS must both say «within ten seconds»: the tablet's own (it goes on while she sleeps, so nothing from before a sleep holds) and one nobody can set (`performance.now()`, kept with each
     compare as `t.cmpM`, faces.js): the tablet's clock put back to the minute he stood there opens nothing, and after a clock set back a new look counts at once
     (her eyes' own pace may wait then; a touch brings the look).
+· (Dec 31: بقت 60 ثانية بقراره، `rules.md`.)
   · DIM: nobody opens them. A touch on the dim icon only makes her eyes look afresh at once (`Faces.again()`, 2.4 s at most, whatever their pace; six such looks a minute at most, so a child who keeps
     touching it never keeps her eyes at full pace, least of all while she speaks; several touches during one look = one look, one answer): him → the cameras come from that one touch; not
     him → a short WRITTEN line («الكاميرات لصاحب البيت بس» / «لو إنت هو: بُصّ لي ثانية ودوس تاني»; one in four seconds at most), not a sound, nothing opens. The line is honest about why when she can't see
