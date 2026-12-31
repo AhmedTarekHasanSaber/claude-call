@@ -60,7 +60,7 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
         if (lc.sw) { const k = moreSt.find((y) => y.id === lc.sw.id); if (k && k.f) k.f[lc.sw.k] = lc.sw.v; }
         if (lc.tie) { const k = moreSt.find((y) => y.id === lc.tie.id); if (k) k.pid = lc.tie.pid; }
         if (lc.set && lc.set.id && 'k1_arrive_on' in lc.set) { const x = pl.find((y) => y.id === lc.set.id); x.more = { k1: { arrive: { on: lc.set.k1_arrive_on, text: '', auto: '' }, leave: { on: false, text: '', auto: '' } } }; }
-        m = { id: last.id, kind: 'devices', farida_places: pl, farida_more: moreSt, farida_pl_pics: Object.assign({}, plPics), farida_names: Object.assign({}, namesSt), farida_soon: ['meet'], farida_board_phones: 1, ...(lc.pic ? { result: '✓ اتحفظت' } : {}), ...(moreCode ? { farida_more_code: moreCode } : {}), ...(lc.more ? { result: '✓ اتحفظ' } : {}), ...(window_her ? { farida_her: herSt } : {}), ...(lc.where && !noWhere ? { farida_where: WHERE(lc.where) } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
+        m = { id: last.id, kind: 'devices', farida_places: pl, farida_more: moreSt, farida_pl_pics: Object.assign({}, plPics), farida_names: Object.assign({}, namesSt), farida_soon: ['meet'], farida_board_phones: 1, farida_apps: [{ id: 'plex', name: 'Plex' }, { id: 'yt', name: 'YouTube' }], ...(lc.pic ? { result: '✓ اتحفظت' } : {}), ...(moreCode ? { farida_more_code: moreCode } : {}), ...(lc.more ? { result: '✓ اتحفظ' } : {}), ...(window_her ? { farida_her: herSt } : {}), ...(lc.where && !noWhere ? { farida_where: WHERE(lc.where) } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
       if (lc.op === 'farida_place_test') { places.push(lc); m = { id: last.id, kind: 'devices', result: '✓ ظهر على التلفزيون: «بابا وصل الشغل»' }; }
       if (lc.op === 'farida_people') m = { id: last.id, kind: 'devices', farida_people: people };
       if (lc.op === 'farida_learn') { if (lc.name) people.push({ id: 'p9', name: lc.name, role: lc.role, pics: 0, notes: 0, who: lc.who, how: lc.how });
@@ -187,8 +187,12 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
   await goPpl();
   if (!/12 دقيقة/.test(await p.$eval('.fplk[data-k=her]', (e) => e.textContent).catch(() => ''))) errs.push('her phone row: ' + await p.$eval('.fplk[data-k=her]', (e) => e.textContent).catch(() => 'none'));
   // the same settings for everyone: photo and name on each row
-  for (const k of ['me', 'her']) if (!(await p.$(`.fplk[data-k=${k}] [data-face=${k}]`)) || !(await p.$(`.fplk[data-k=${k}] [data-k=name]`))) errs.push('no photo / name on ' + k);
-  p.once('dialog', (d) => d.accept('أم ليان')); await p.click('.fplk[data-k=her] [data-k=name]'); await p.waitForTimeout(1500);
+  // (Dec 31: no «غيّر الاسم» chip: a tap on the name opens a box in place and «احفظ» saves it)
+  for (const k of ['me', 'her']) if (!(await p.$(`.fplk[data-k=${k}] [data-face=${k}]`)) || !(await p.$(`.fplk[data-k=${k}] .fplnm`)) || await p.$(`.fplk[data-k=${k}] [data-k=name]`)) errs.push('no photo / name on ' + k);
+  await p.click('.fplk[data-k=her] .fplhd .pmtx > b'); await p.waitForTimeout(300);
+  if (!(await p.isVisible('.fplk[data-k=her] .fplnm input'))) errs.push('a tap on the name opens no box');
+  await p.fill('.fplk[data-k=her] .fplnm input', 'أم ليان'); await p.click('.fplk[data-k=her] [data-k=nmsave]'); await p.waitForTimeout(1500);
+  if (await p.isVisible('.fplk[data-k=her] .fplnm')) errs.push('the name box stays after save');
   if (!lp().names || lp().names.her !== 'أم ليان') errs.push('her rename: ' + JSON.stringify(lp()));
   if (!/أم ليان/.test(await p.$eval('.fplk[data-k=her]', (e) => e.textContent))) errs.push('her new name not shown');
   await p.click('.fplk[data-k=her] .sw[data-k=on]'); await p.waitForTimeout(1500);
@@ -237,6 +241,13 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
   { const q = places.filter((x) => x.more).pop(); if (!q || q.more.set.name !== 'سلمى' || q.more.set.g !== 1) errs.push('add more: ' + JSON.stringify(q)); }
   if (!(await p.$('#fplmore .fplk[data-k=k1]'))) errs.push('no k1 row');
   await openAll(); await p.waitForTimeout(300);
+  // (Dec 31: girl / boy is the icon by the photo; a tap switches it)
+  if (!(await p.$('#fplmore .fplk[data-k=k1] .fplhd .fplg.girl')) || await p.$('#fplmore .fplk[data-k=k1] .chips [data-k=g]')) errs.push('no girl icon by the photo');
+  await p.click('#fplmore .fplk[data-k=k1] .fplg'); await p.waitForTimeout(1500);
+  { const q = places.filter((x) => x.more).pop(); if (!q || !q.more.set || q.more.set.g !== 0) errs.push('the icon switches girl / boy: ' + JSON.stringify(q)); }
+  if (!(await p.$('#fplmore .fplk[data-k=k1].open'))) errs.push('the icon tap closed the person');
+  await p.click('#fplmore .fplk[data-k=k1] .fplg'); await p.waitForTimeout(1500);   // (back to a girl for the tests below)
+  { const q = places.filter((x) => x.more).pop(); if (!q || !q.more.set || q.more.set.g !== 1) errs.push('back to a girl: ' + JSON.stringify(q)); }
   await p.click('#fplmore .fplk[data-k=k1] [data-k=code]'); await p.waitForTimeout(1800);
   { const t = await p.$eval('#fplmore .fplk[data-k=k1] .fplcode', (e) => (e.hidden ? 'HIDDEN ' : '') + e.textContent).catch(() => 'none'); if (!/482 913/.test(t) || /HIDDEN/.test(t)) errs.push('code: ' + t); }
   // the stars board's way on the first page: a chip per person, the code there too
@@ -286,6 +297,8 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
     { const t2 = await p.$eval(r + '.fplsw', (e) => e.textContent);
       if (!/على الشاشة/.test(t2) || !/اللعب والحكايات/.test(t2) || !/التحكم في لوحة النجوم · مقفولة/.test(t2) || !/الاجتماعات · قريب/.test(t2) || !/الفوازير · قريب/.test(t2) || /الموقع/.test(t2)) errs.push('the switches open: ' + t2); }
     if (!(await p.$(r + '[data-fs=meet][disabled]'))) errs.push('«قريب» not disabled');
+    // (Dec 31: each of the tablet's apps its own switch, once the house sends them; the one «البرامج» chip goes)
+    if (!(await p.$(r + '[data-fs="app:plex"]')) || !(await p.$(r + '[data-fs="app:yt"]')) || await p.$(r + '[data-fs=apps]')) errs.push('the apps one by one');
     await p.click(r + '[data-fs=board]'); await p.waitForTimeout(1200);
     if (!lp().sw || lp().sw.k !== 'board' || lp().sw.v !== 1) errs.push('board switch: ' + JSON.stringify(lp()));
     if (!/لوحة النجوم · يتفرج/.test(await p.$eval(r + '.fplsw', (e) => e.textContent))) errs.push('board shows 1 and stays open');

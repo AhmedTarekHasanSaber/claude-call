@@ -103,6 +103,7 @@
   };
   // small icons inside text and cards (instead of emoji, which look different on every phone)
   const P = {
+    girl: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,144a40,40,0,1,1,40-40A40,40,0,0,1,128,144ZM216,40V216a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V40A16,16,0,0,1,56,24H200A16,16,0,0,1,216,40ZM136,176V159.42a56,56,0,1,0-16,0V176H96a8,8,0,0,0,0,16h24v16a8,8,0,0,0,16,0V192h24a8,8,0,0,0,0-16Z"/></svg>', boy: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M152,140a36,36,0,1,1-36-36A36,36,0,0,1,152,140ZM216,40V216a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V40A16,16,0,0,1,56,24H200A16,16,0,0,1,216,40ZM192,72a8,8,0,0,0-8-8H152a8,8,0,0,0,0,16h12.69l-18,18A52.08,52.08,0,1,0,158,109.35l18-18V104a8,8,0,0,0,16,0Z"/></svg>',
     pin: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,16a88.1,88.1,0,0,0-88,88c0,75.3,80,132.17,83.41,134.55a8,8,0,0,0,9.18,0C136,236.17,216,179.3,216,104A88.1,88.1,0,0,0,128,16Zm0,56a32,32,0,1,1-32,32A32,32,0,0,1,128,72Z"/></svg>',
     plus: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.13,104.13,0,0,0,128,24Zm40,112H136v32a8,8,0,0,1-16,0V136H88a8,8,0,0,1,0-16h32V88a8,8,0,0,1,16,0v32h32a8,8,0,0,1,0,16Z"/></svg>',
     sun: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm8,24a64,64,0,1,0,64,64A64.07,64.07,0,0,0,128,64ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></svg>',
@@ -4422,12 +4423,17 @@
         ["الشغل", [["meet", "الاجتماعات"]]]];
       const FSW = FGRP.flatMap((g) => g[1]), fOpen = new Set(), pOpen = new Set();
       const BOARD3 = ["مقفولة", "يتفرج", "يتحكم"];
+      // Dec 31 (he said «البرامج … محتاج افصصها عشان اقدر اتحكم انهي برنامج يظهر»): once the house sends the tablet's apps, each one is its own switch
+      const appsOf = () => (Array.isArray(raw.farida_apps) ? raw.farida_apps : []).filter((a) => a && a.id && a.name);
+      const grpOf = () => { const ap = appsOf(); return !ap.length ? FGRP : FGRP.map(([gn, ws]) => [gn, ws.filter(([w]) => w !== "apps")])
+        .concat([["البرامج", ap.map((a) => ["app:" + a.id, a.name, 1])]]); };
       const swHtml = (k) => { if (!k.f || typeof k.f !== "object") return ""; const soon = Array.isArray(raw.farida_soon) ? raw.farida_soon : [];
+        const G = grpOf(), SW = G.flatMap((x) => x[1]), val = (w) => /^app:/.test(w) ? +(w in k.f ? k.f[w] : k.f.apps) || 0 : +k.f[w] || 0;
         const who = k.pid && fppl ? (fppl.find((y) => y.id === k.pid) || {}).name : "";
-        const has = (w) => w in k.f && !soon.includes(w), nOn = FSW.filter(([w]) => has(w) && +k.f[w]).length, nAll = FSW.filter(([w]) => has(w)).length, op = fOpen.has(k.id);
+        const has = (w) => (/^app:/.test(w) ? w in k.f || "apps" in k.f : w in k.f) && !soon.includes(w), nOn = SW.filter(([w]) => has(w) && val(w)).length, nAll = SW.filter(([w]) => has(w)).length, op = fOpen.has(k.id);
         return `<div class="fplsw"><button class="chip fswhead${op ? " on" : ""}" data-k="fsw">${esc(tr("اللي في تطبيقه"))} · ${nOn}/${nAll} ${op ? "▴" : "▾"}</button>
-          ${op ? FGRP.map(([g, ws]) => `<small class="fqh fswg">${esc(tr(g))}</small><div class="chips">${ws.map(([w, t]) => { const v = +k.f[w] || 0, sn = !has(w);   // (one the house doesn't have yet: «قريب»)
-            return `<button class="chip${v && !sn ? " on" : ""}${sn ? " soon" : ""}" data-fs="${w}"${sn ? " disabled" : ""}>${esc(tr(t))}${w === "board" && !sn ? " · " + esc(tr(BOARD3[v] || BOARD3[0])) : ""}${sn ? " · " + esc(tr("قريب")) : ""}</button>`; }).join("")}</div>`).join("") : ""}
+          ${op ? G.map(([g, ws]) => `<small class="fqh fswg">${esc(tr(g))}</small><div class="chips">${ws.map(([w, t, own]) => { const v = val(w), sn = !has(w);   // (one the house doesn't have yet: «قريب»)
+            return `<button class="chip${v && !sn ? " on" : ""}${sn ? " soon" : ""}" data-fs="${esc(w)}"${sn ? " disabled" : ""}${own ? " data-noi18n" : ""}>${esc(own ? t : tr(t))}${w === "board" && !sn ? " · " + esc(tr(BOARD3[v] || BOARD3[0])) : ""}${sn ? " · " + esc(tr("قريب")) : ""}</button>`; }).join("")}</div>`).join("") : ""}
           <div class="chips"><button class="chip${k.linked && !k.pid ? " pmgo" : ""}" data-k="tie">${esc(k.pid ? tr("ده مين؟") + ": " + (who || tr("متعرّف")) : tr("ده مين؟"))}</button>${+raw.farida_board_phones === 1 && !k.linked ? `<button class="chip" data-k="adopt">${esc(tr("موبايل لوحة النجوم يبقى بتاعه"))}</button>` : ""}</div></div>`; };
       const tiePick = async (k) => {
         try { if (!fppl) fppl = await FaridaTab.people(); } catch (er) { toast(why(er)); return; }
@@ -4449,27 +4455,34 @@
         // Dec 31 (he said «انقل الشخصيات دي داخل زرار الشخصيات … لما تفتح كل شخصيه تشوف اللي جواها»): each person is headed by the map's own row
         // (where, the last place and from what); a tap on it opens what is inside (switches, code, name …), and the main page keeps the map only
         const hd = (k) => { const w = k.id === "me" ? "him" : k.id, p = ((lastWr && lastWr.people) || []).find((y) => y && y.who === w) || { who: w, why: k.id === "me" || k.on || k.id === "her" ? "never" : "off" };
-          if (!p.name) p.name = k.name; return `<div class="fplmap fplhd">${PlaceMap.row(p, lastPk || pics())}</div>`; };
-        e.innerHTML = rows.map((k) => { const f = +k.g === 1, isK = /^k[1-4]$/.test(k.id), op = pOpen.has(k.id); return `<div class="fplk hd${op ? " open" : ""}" data-k="${k.id}" style="--who:${COLS[k.id]}">${hd(k)}<div class="row">${face(k.id)}
+          if (!p.name) p.name = k.name; let h = PlaceMap.row(p, lastPk || pics());
+          // Dec 31 (he said «ولد وبنت … ايكون فوق ادوس عليه يتغير … جنب الصوره»): girl / boy is a small icon by the photo, a tap switches it
+          if (/^k[1-4]$/.test(k.id)) h = h.replace('</button><div class="pmtx">', `</button><button class="fplg${+k.g === 1 ? " girl" : ""}" data-k="g" aria-label="${esc(tr(+k.g === 1 ? "بنت" : "ولد"))}">${+k.g === 1 ? P.girl : P.boy}</button><div class="pmtx">`);
+          return `<div class="fplmap fplhd">${h}</div>`; };
+        e.innerHTML = rows.map((k) => { const f = +k.g === 1, isK = /^k[1-4]$/.test(k.id), op = pOpen.has(k.id); return `<div class="fplk hd${op ? " open" : ""}" data-k="${k.id}" style="--who:${COLS[k.id]}">${hd(k)}${canName(k) ? `<div class="fplnm" hidden><div class="fbin"><input maxlength="20" dir="auto" data-noi18n></div><button class="chip pmgo" data-k="nmsave">${esc(tr("احفظ"))}</button></div>` : ""}<div class="row">${face(k.id)}
             <div class="ri"><b data-noi18n dir="auto">${esc(k.name || "")}</b>${stOf(k)}
-            <div class="chips"><button class="chip" data-k="pic">${esc(tr("غيّر الصورة"))}</button>${canName(k) ? `<button class="chip" data-k="name">${esc(tr("غيّر الاسم"))}</button>` : ""}
-              ${isK ? `<button class="chip" data-k="g">${esc(tr(f ? "بنت" : "ولد"))}</button><button class="chip" data-k="code">${esc(tr(k.linked ? "كود جديد" : "كود الربط"))}</button><button class="chip" data-k="del">${esc(tr("امسحه"))}</button>` : k.id === "her" ? `<button class="chip" data-k="del">${esc(tr("امسحها"))}</button>` : ""}</div><div class="fplcode" hidden></div>${isK ? swHtml(k) : ""}</div>
+            <div class="chips"><button class="chip" data-k="pic">${esc(tr("غيّر الصورة"))}</button>
+              ${isK ? `${k.linked ? "" : `<button class="chip" data-k="code">${esc(tr("كود الربط"))}</button>`}<button class="chip" data-k="del">${esc(tr("امسحه"))}</button>` : k.id === "her" ? `<button class="chip" data-k="del">${esc(tr("امسحها"))}</button>` : ""}</div><div class="fplcode" hidden></div>${isK ? swHtml(k) : ""}</div>
             ${k.id === "me" ? "" : `<button class="sw ${k.on ? "on" : ""}" data-k="on" aria-label="${esc(k.name || "")}"></button>`}</div></div>`; }).join("")
           + (more && more.length < 4 ? `<div class="fplkadd"><div class="fbin"><input id="fplkname" maxlength="20" dir="auto" placeholder="${esc(tr("اسمه أو اسمها"))}"></div>
             <div class="chips">${[[1, "بنت"], [0, "ولد"]].map(([g, t]) => `<button class="chip${addG === g ? " on" : ""}" data-addg="${g}">${esc(tr(t))}</button>`).join("")}
             <button class="chip pmgo" id="fplkadd">${P.plus || ""} ${esc(tr("ضيف حد من البيت"))}</button></div></div>` : "");
-        wireFaces(e); share();
-        e.querySelectorAll(".fplk.hd > .fplhd .pmrow").forEach((h) => { h.onclick = (ev) => { if (ev.target.closest("[data-face]")) return; const r = h.closest(".fplk"), id = r.dataset.k;
+        wireFaces(e); share(); if (codeLast && Date.now() < codeLast.t && (more || []).some((y) => y.id === codeLast.id && !y.linked)) codeShow(codeLast.id, codeLast.code);
+        e.querySelectorAll(".fplk.hd > .fplhd .pmrow").forEach((h) => { h.onclick = (ev) => { const tg = ev.target.closest("[data-face],[data-k]"); if (tg && h.contains(tg)) return; const r = h.closest(".fplk"), id = r.dataset.k;
+          // Dec 31 (he said «لو ضغطت على اسم الشخصيه على طول يفتح لي تكست بوكس … وادوس حفظ»): a tap on the name writes it in place
+          const nb = r.querySelector(".fplnm"); if (nb && ev.target.closest(".pmtx > b")) { const k = rows.find((y) => y.id === id) || {}; nb.hidden = !nb.hidden;
+            if (!nb.hidden) { const t = nb.querySelector("input"); t.value = k.name || ""; t.focus(); t.select(); } return; }
           if (pOpen.has(id)) pOpen.delete(id); else pOpen.add(id); r.classList.toggle("open", pOpen.has(id)); }; });
         e.querySelectorAll("[data-addg]").forEach((b) => { b.onclick = () => { addG = +b.dataset.addg; e.querySelectorAll("[data-addg]").forEach((y) => y.classList.toggle("on", y === b)); }; });
         const ad = e.querySelector("#fplkadd"); if (ad) ad.onclick = () => { const n = (e.querySelector("#fplkname").value || "").trim().slice(0, 20);
           if (!n) { toast(tr("اكتب الاسم الأول")); return; } send({ more: { set: { name: n, g: addG, on: true } } }); };
         e.querySelectorAll(".fplk").forEach((r) => { const k = rows.find((y) => y.id === r.dataset.k); if (!k) return;
-          r.querySelectorAll("[data-fs]").forEach((b) => { b.onclick = () => { const w = b.dataset.fs, v = +(k.f || {})[w] || 0; send({ sw: { id: k.id, k: w, v: w === "board" ? (v + 1) % 3 : v ? 0 : 1 } }); }; });
+          const nt = r.querySelector(".fplnm input"); if (nt) nt.onkeydown = (ev) => { if (ev.key === "Enter") r.querySelector("[data-k=nmsave]").click(); else if (ev.key === "Escape") nt.parentElement.parentElement.hidden = true; };
+          r.querySelectorAll("[data-fs]").forEach((b) => { b.onclick = () => { const w = b.dataset.fs, f0 = k.f || {}, v = +(/^app:/.test(w) && !(w in f0) ? f0.apps : f0[w]) || 0; send({ sw: { id: k.id, k: w, v: w === "board" ? (v + 1) % 3 : v ? 0 : 1 } }); }; });
           r.querySelectorAll("[data-k]").forEach((b) => { if (b === r) return; b.onclick = async () => { const a = b.dataset.k;
             if (a === "pic") pickFace(k.id);
             else if (a === "on") { const on = !b.classList.contains("on"); b.classList.toggle("on", on); if (!(await send(k.id === "her" ? { her: { on } } : { more: { set: { id: k.id, on } } }))) b.classList.toggle("on", !on); }
-            else if (a === "name") { const n = (prompt(tr("الاسم الجديد"), k.name || "") || "").trim().slice(0, 20); if (!n || n === k.name) return;
+            else if (a === "nmsave") { const nb = r.querySelector(".fplnm"), n = (nb.querySelector("input").value || "").trim().slice(0, 20); nb.hidden = true; if (!n || n === k.name) return;
               send(/^k/.test(k.id) ? { more: { set: { id: k.id, name: n } } } : { names: { [k.who]: n } }); }
             else if (a === "g") send({ more: { set: { id: k.id, g: +k.g === 1 ? 0 : 1 } } });   // (the house's guess from the name until he chooses)
             else if (a === "fsw") { if (fOpen.has(k.id)) fOpen.delete(k.id); else fOpen.add(k.id); peopleDraw(); }
@@ -4491,7 +4504,9 @@
       const navDraw = () => { const a = m.querySelector("#fplnppl"), b = m.querySelector("#fplnpl");
         if (a) a.textContent = String(1 + (her && !her.gone ? 1 : 0) + (more || []).length) + " " + tr("· الصور والأسماء والربط");
         if (b) b.textContent = String(list.length) + " " + tr("· اللوجو واللينك والكلام"); };
-      const codeShow = (id, code) => setTimeout(() => { [QA(`.fplk[data-k="${id}"] .fplcode`), QA("#fplpaircode")].flat().forEach((c) => { c.hidden = false;
+      // (a map refresh redraws the persons: the code shown stays its 10 minutes)
+      let codeLast = null;
+      const codeShow = (id, code) => (codeLast = { id, code, t: Date.now() + 600000 }) && setTimeout(() => { [QA(`.fplk[data-k="${id}"] .fplcode`), QA("#fplpaircode")].flat().forEach((c) => { c.hidden = false;
         const k = (more || []).find((y) => y.id === id); if (c.id === "fplpaircode" && k) c.dataset.who = k.name || "";
         c.innerHTML = `<b dir="ltr">${esc(code.replace(/^(\d{3})(\d{3})$/, "$1 $2"))}</b><small class="wrap">${esc(tr("اكتبه في تطبيق موبايله وهو على واي فاي البيت، في خلال 10 دقايق"))}</small>`; }); }, 0);
       const draw = () => {
