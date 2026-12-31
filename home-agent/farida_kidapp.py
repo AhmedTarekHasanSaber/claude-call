@@ -146,6 +146,7 @@ def diag_in(obj, now=None, row=""):
         d = obj.get("dev") if isinstance(obj.get("dev"), dict) else obj   # (Diag.java sends them under "dev")
         o["v"] = S["v"] = int(d.get("v") or 0) if str(d.get("v") or "").isdigit() else o.get("v", 0)
         st = "build %d, page %s, update: %s" % (o["v"], str(d.get("ui") or "-")[:12], re.sub(r"[\x00-\x1f]", " ", str(d.get("upd") or "-"))[:80])
+        if re.fullmatch(r"[01](\.asks)?", str(d.get("src") or "")): st += ", installs: " + {"0": "not allowed yet", "0.asks": "not allowed yet, Android asks", "1": "by herself", "1.asks": "Android asks"}[d["src"]]   # (build 176)
         if st != o.get("st"): o["st"] = st; o["told"] = st   # (the house writes it to its diag once per change: agent.py)
         for e in (obj.get("errors") or obj.get("page_errors") or [])[:10] if isinstance(obj.get("errors") or obj.get("page_errors"), list) else []:
             t = re.sub(r"[\x00-\x1f]", " ", str(e if not isinstance(e, dict) else e.get("m") or e.get("msg") or e))[:160]

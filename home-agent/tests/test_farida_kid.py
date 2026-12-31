@@ -67,6 +67,8 @@ class KidRole(KidApp):
         K.S.pop("st", None); K.S.pop("told", None)
         K.diag_in({"v": 167, "ui": 10, "upd": "waits: the screen is off"}); self.assertEqual(K.S.pop("told"), "build 167, page 10, update: waits: the screen is off")
         K.diag_in({"dev": {"v": 167, "ui": 10, "upd": "waits: the screen is off"}}); self.assertNotIn("told", K.S)   # (once per change)
+        K.diag_in({"dev": {"v": 176, "ui": 50, "src": "1.asks"}}); self.assertEqual(K.S.pop("told"), "build 176, page 50, update: -, installs: Android asks")
+        K.diag_in({"dev": {"v": 176, "ui": 50, "src": "x<b>"}}); self.assertEqual(K.S.pop("told"), "build 176, page 50, update: -")
         K.diag_in({"dev": {"v": 167, "ui": 10, "sdk": 35, "upd": "waits: the screen is off"}, "errors": ["update: the installer said 3 INSTALL_FAILED_ABORTED: User rejected permissions"]})
         self.assertIn("android sdk 35 · update: the installer said 3 INSTALL_FAILED_ABORTED", K.S.pop("told"))
 
