@@ -4198,9 +4198,11 @@
           ${(wr.places || []).filter((x) => x && x.id !== "home" && Array.isArray(x.at) && pics["pl:" + x.id]).map((x) => `<i class="pmplace" data-pid="${esc(x.id)}"><img alt="" src="${esc(pics["pl:" + x.id])}"></i>`).join("")}
           ${wr.home ? `<i class="pmhome${pics["pl:home"] ? " has" : ""}">${pics["pl:home"] ? `<img alt="" src="${esc(pics["pl:home"])}">` : P.home}</i>` : ""}${people(wr).filter((p) => !WHY[p.why] && (p.at || (p.home && wr.home))).map((p) => pin(p, pics)).join("")}
           <button class="pmrf" aria-label="${esc(tr("حدّث"))}">${I.repeat}</button><small class="pmosm" dir="ltr">© OpenStreetMap</small></div>
-        <div class="pmwho">${people(wr).map((p) => `<div class="pmrow" style="--who:${COL[p.who]}"><button class="pmface" data-face="${PIC[p.who]}" aria-label="${esc(tr("غيّر الصورة"))}">${pin(p, pics)}<span>${P.cam}</span></button><div class="pmtx">${(() => { const u = p.home ? pics["pl:home"] : p.place ? pics["@" + p.place] : ""; return u ? `<img class="pmplogo" alt="" src="${esc(u)}">` : ""; })()}<b${p.name ? " data-noi18n" : ""}>${esc(nm(p))} · ${esc(where(p))}</b>
+        <div class="pmwho">${people(wr).map((p) => row(p, pics)).join("")}</div>`;
+      // (Dec 31: the same person row also heads each person on «الأشخاص», where a tap opens what is inside)
+      const row = (p, pics) => `<div class="pmrow" style="--who:${COL[p.who]}"><button class="pmface" data-face="${PIC[p.who]}" aria-label="${esc(tr("غيّر الصورة"))}">${pin(p, pics)}<span>${P.cam}</span></button><div class="pmtx">${(() => { const u = p.home ? pics["pl:home"] : p.place ? pics["@" + p.place] : ""; return u ? `<img class="pmplogo" alt="" src="${esc(u)}">` : ""; })()}<b${p.name ? " data-noi18n" : ""}>${esc(nm(p))} · ${esc(where(p))}</b>
           ${p.t && !WHY[p.why] ? `<small class="${stale(p.t) ? "warn" : ""}">${esc(tr("آخر مكان"))} ${esc(ago(p.t))}${p.src && SRC[p.src] ? " · " + esc(tr(SRC[p.src])) : ""}${p.why === "far" ? " · " + esc(tr("برّه الخريطة")) : ""}</small>` : ""}</div>
-          <button class="chip pmpic" data-face="${PIC[p.who]}">${esc(tr("غيّر الصورة"))}</button></div>`).join("")}</div>`;
+          <button class="chip pmpic" data-face="${PIC[p.who]}">${esc(tr("غيّر الصورة"))}</button></div>`;
       function draw(cv, m) {
         const box = cv.parentElement, w = box.clientWidth, h = box.clientHeight, r = Math.min(2, window.devicePixelRatio || 1); cv.width = w * r; cv.height = h * r;
         const g = cv.getContext("2d"); g.fillStyle = C.land; g.fillRect(0, 0, cv.width, cv.height);
@@ -4264,7 +4266,7 @@
         requestAnimationFrame(() => paint(c, w2));
         return m;
       }
-      return { html, paint, big, ago, preview };
+      return { html, paint, big, ago, preview, row };
     })();
     // Dec 28: «أماكني», his places for Farida (the tablet, the car, the phone): the list, add by a Google Maps link or «أنا هنا دلوقتي»,
     // rename, on / off, delete (asks first). The home three are fixed: their place changes and their words go off, never deleted.
@@ -4418,7 +4420,7 @@
         ["تسمع وتتكلم وتشوف", [["mic", "المايك"], ["spk", "السماعات"], ["face", "الكاميرا (تعرف اللي قدامها)"], ["photo", "التصوير"]]],
         ["اللعب والحكايات", [["draw", "الرسم عالشاشة"], ["riddle", "الفوازير"], ["joke", "النكت"], ["story", "الحواديت"], ["q20", "لعبة الـ ٢٠ سؤال والنجمة"], ["games", "بقية الألعاب"], ["song", "الأغاني"], ["sfx", "المؤثرات الصوتية"]]],
         ["الشغل", [["meet", "الاجتماعات"]]]];
-      const FSW = FGRP.flatMap((g) => g[1]), fOpen = new Set();
+      const FSW = FGRP.flatMap((g) => g[1]), fOpen = new Set(), pOpen = new Set();
       const BOARD3 = ["مقفولة", "يتفرج", "يتحكم"];
       const swHtml = (k) => { if (!k.f || typeof k.f !== "object") return ""; const soon = Array.isArray(raw.farida_soon) ? raw.farida_soon : [];
         const who = k.pid && fppl ? (fppl.find((y) => y.id === k.pid) || {}).name : "";
@@ -4444,7 +4446,11 @@
         const stOf = (k) => k.id === "me" ? `<span id="fplmest"></span>` : `<small class="wrap ${k.linked ? "" : "warn"}">${esc(!k.linked ? tr(+k.g === 1 ? "موبايلها لسه ماتربطش" : "موبايله لسه ماتربطش")
           : k.ago == null ? tr("لسه ماكلّمش البيت") : tr("آخر مرة كلّم البيت") + " " + FI.ago(+k.ago * 60))}</small>`;
         const canName = (k) => /^k/.test(k.id) || !!names;
-        e.innerHTML = rows.map((k) => { const f = +k.g === 1, isK = /^k[1-4]$/.test(k.id); return `<div class="fplk" data-k="${k.id}" style="--who:${COLS[k.id]}"><div class="row">${face(k.id)}
+        // Dec 31 (he said «انقل الشخصيات دي داخل زرار الشخصيات … لما تفتح كل شخصيه تشوف اللي جواها»): each person is headed by the map's own row
+        // (where, the last place and from what); a tap on it opens what is inside (switches, code, name …), and the main page keeps the map only
+        const hd = (k) => { const w = k.id === "me" ? "him" : k.id, p = ((lastWr && lastWr.people) || []).find((y) => y && y.who === w) || { who: w, why: k.id === "me" || k.on || k.id === "her" ? "never" : "off" };
+          if (!p.name) p.name = k.name; return `<div class="fplmap fplhd">${PlaceMap.row(p, lastPk || pics())}</div>`; };
+        e.innerHTML = rows.map((k) => { const f = +k.g === 1, isK = /^k[1-4]$/.test(k.id), op = pOpen.has(k.id); return `<div class="fplk hd${op ? " open" : ""}" data-k="${k.id}" style="--who:${COLS[k.id]}">${hd(k)}<div class="row">${face(k.id)}
             <div class="ri"><b data-noi18n dir="auto">${esc(k.name || "")}</b>${stOf(k)}
             <div class="chips"><button class="chip" data-k="pic">${esc(tr("غيّر الصورة"))}</button>${canName(k) ? `<button class="chip" data-k="name">${esc(tr("غيّر الاسم"))}</button>` : ""}
               ${isK ? `<button class="chip" data-k="g">${esc(tr(f ? "بنت" : "ولد"))}</button><button class="chip" data-k="code">${esc(tr(k.linked ? "كود جديد" : "كود الربط"))}</button><button class="chip" data-k="del">${esc(tr("امسحه"))}</button>` : k.id === "her" ? `<button class="chip" data-k="del">${esc(tr("امسحها"))}</button>` : ""}</div><div class="fplcode" hidden></div>${isK ? swHtml(k) : ""}</div>
@@ -4453,6 +4459,8 @@
             <div class="chips">${[[1, "بنت"], [0, "ولد"]].map(([g, t]) => `<button class="chip${addG === g ? " on" : ""}" data-addg="${g}">${esc(tr(t))}</button>`).join("")}
             <button class="chip pmgo" id="fplkadd">${P.plus || ""} ${esc(tr("ضيف حد من البيت"))}</button></div></div>` : "");
         wireFaces(e); share();
+        e.querySelectorAll(".fplk.hd > .fplhd .pmrow").forEach((h) => { h.onclick = (ev) => { if (ev.target.closest("[data-face]")) return; const r = h.closest(".fplk"), id = r.dataset.k;
+          if (pOpen.has(id)) pOpen.delete(id); else pOpen.add(id); r.classList.toggle("open", pOpen.has(id)); }; });
         e.querySelectorAll("[data-addg]").forEach((b) => { b.onclick = () => { addG = +b.dataset.addg; e.querySelectorAll("[data-addg]").forEach((y) => y.classList.toggle("on", y === b)); }; });
         const ad = e.querySelector("#fplkadd"); if (ad) ad.onclick = () => { const n = (e.querySelector("#fplkname").value || "").trim().slice(0, 20);
           if (!n) { toast(tr("اكتب الاسم الأول")); return; } send({ more: { set: { name: n, g: addG, on: true } } }); };
@@ -4519,13 +4527,13 @@
       };
       // Dec 29 (he said «مش لاقي مكان أغيّر منه صورة كل شخص على الخريطة» and «مش شايف الخريطة»): the card always shows, the photo
       // changes from it (a tap on the face or «غيّر الصورة»; a long press takes it off), and an older house says it in words
-      let lastWr = null, wrAsked = false;
+      let lastWr = null, wrAsked = false, lastPk = null;
       const whereShow = (wr) => { const c = m.querySelector("#fplmap"); if (!c) return; c.hidden = false; if (wr) lastWr = wr; else if (wrAsked) wr = lastWr;
         const none = !wr ? (wrAsked ? "الخريطة هتظهر هنا أول ما البيت ياخد التحديث بتاعها" : "بجيب الخريطة…") : "";
         if (wr && names) (wr.people || []).forEach((p) => { if (!p.name && names[p.who]) p.name = names[p.who]; });
         if (!wr) wr = { people: [{ who: "him" }, ...(her && her.on ? [{ who: "her" }] : []), ...(more || []).filter((k) => k.on).map((k) => ({ who: k.id, name: k.name }))] };
         const pk = Object.assign({}, pics()); for (const x of list) if (pk["pl:" + x.id]) pk["@" + x.name] = pk["pl:" + x.id];   // (the house says a place by its name)
-        c.innerHTML = PlaceMap.html(wr, pk, none); PlaceMap.paint(c, wr, pk); wireFaces(c);
+        c.innerHTML = PlaceMap.html(wr, pk, none); PlaceMap.paint(c, wr, pk); wireFaces(c); lastPk = pk; if (pp && pp.isConnected) peopleDraw();
         c.querySelector(".pmap").onclick = () => { if (lastWr) PlaceMap.big(whereGet, pk); };
         const rf = c.querySelector(".pmrf"); if (rf) rf.onclick = async (ev) => { ev.stopPropagation(); rf.disabled = true; whereShow(await whereGet()); }; };
       // (Dec 29: the house keeps places in RAM only, so after its restart the first answer can say «never» till the page's fix lands: ask once more)

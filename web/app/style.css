@@ -1201,3 +1201,9 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fswg{display:block;margin:8px 2px 2px;opacity:.75}.fswhead{font-weight:600}
 .fmq{width:100%;box-sizing:border-box;margin:6px 0;padding:10px 12px;border-radius:12px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;font:inherit}
 .fprpick{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 2px}.fprpick select{flex:1;max-width:60%;padding:8px;border-radius:10px;background:transparent;color:inherit;border:1px solid var(--line,#ccc);font:inherit}.fprsaid{margin-top:6px}
+#fplmap .pmwho{display:none}
+.fplmore .fplk.hd{background:none;border:0;margin:6px 4px}.fplmore .fplhd{background:none;box-shadow:none;margin:0}.fplmore .fplhd .pmwho,.fplmore .fplhd{padding:0}
+.fplmore .fplhd .pmrow{cursor:pointer;margin:0}.fplmore .fplk.hd > .row{display:none;margin:0 8px 0 12px;border-inline-start:3px solid var(--who);border-radius:0 0 12px 12px;background:color-mix(in srgb,var(--who) 6%,transparent)}
+.fplmore .fplk.hd.open > .row{display:flex}.fplmore .fplk.hd > .row > :first-child,.fplmore .fplk.hd > .row .ri > b{display:none}
+.fplmore .fplk.hd > .row [data-k=pic]{display:none}
+.fplroad{padding:12px 14px}.fplroad > small{display:block;margin:2px 2px 8px}

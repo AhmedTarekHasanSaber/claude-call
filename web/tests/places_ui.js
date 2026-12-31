@@ -126,7 +126,16 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
   // Dec 30 («نظّم لي لوحة أماكني»): people and places each on their own page, opened from two buttons under the map
   const top = async () => { for (let i = 0; i < 3 && (await p.$('.fplppl, .fplpls')); i++) { await p.click('.sheetback button'); await p.waitForTimeout(600); } };
   const goPl = async () => { if (await p.$('.fplpls')) return; await top(); await p.click('#fplgopl'); await p.waitForTimeout(800); };
-  const goPpl = async () => { if (await p.$('.fplppl')) return; await top(); await p.click('#fplgoppl'); await p.waitForTimeout(800); };
+  // Dec 31: each person is a row that opens what is inside; the tests open all of them (once a row is open it stays open across redraws)
+  const openAll = () => p.evaluate(() => document.querySelectorAll('.fplk.hd:not(.open) > .fplhd .pmrow').forEach((h) => h.querySelector('.pmtx').click()));
+  let checkedHd = false;
+  const goPpl = async () => { if (!(await p.$('.fplppl'))) { await top();
+      if (!checkedHd) { if (await p.evaluate(() => [...document.querySelectorAll('#fplmap .pmwho')].some((e) => e.offsetParent))) errs.push('the people rows still under the map'); }
+      await p.click('#fplgoppl'); await p.waitForTimeout(800);
+      if (!checkedHd) { checkedHd = true;
+        if (!(await p.$('.fplk.hd[data-k=me] .fplhd .pmrow'))) errs.push('no map row heading a person');
+        if (await p.evaluate(() => !!document.querySelector('.fplk.hd[data-k=me] > .row').offsetParent)) errs.push('a person opens closed'); } }
+    await openAll(); await p.waitForTimeout(300); };
   if (!/الأشخاص/.test(await p.$eval('#fplgoppl', (e) => e.textContent).catch(() => '')) || !/الأماكن/.test(await p.$eval('#fplgopl', (e) => e.textContent).catch(() => ''))) errs.push('no people / places buttons');
   if (await p.$('.fplaces:not(.fplpls) .fplrow')) errs.push('the places are still on the first page');
   await goPl();
@@ -178,7 +187,7 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
   await goPpl();
   if (!/12 دقيقة/.test(await p.$eval('.fplk[data-k=her]', (e) => e.textContent).catch(() => ''))) errs.push('her phone row: ' + await p.$eval('.fplk[data-k=her]', (e) => e.textContent).catch(() => 'none'));
   // the same settings for everyone: photo and name on each row
-  for (const k of ['me', 'her']) if (!(await p.$(`.fplk[data-k=${k}] [data-k=pic]`)) || !(await p.$(`.fplk[data-k=${k}] [data-k=name]`))) errs.push('no photo / name on ' + k);
+  for (const k of ['me', 'her']) if (!(await p.$(`.fplk[data-k=${k}] [data-face=${k}]`)) || !(await p.$(`.fplk[data-k=${k}] [data-k=name]`))) errs.push('no photo / name on ' + k);
   p.once('dialog', (d) => d.accept('أم ليان')); await p.click('.fplk[data-k=her] [data-k=name]'); await p.waitForTimeout(1500);
   if (!lp().names || lp().names.her !== 'أم ليان') errs.push('her rename: ' + JSON.stringify(lp()));
   if (!/أم ليان/.test(await p.$eval('.fplk[data-k=her]', (e) => e.textContent))) errs.push('her new name not shown');
@@ -199,10 +208,12 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
   if (!(await p.$('.fplk[data-k=her] .fplface img'))) errs.push('her photo not shown');
   await goPl(); if ((await p.$$('.fplherlegs .fplface img')).length < 1) errs.push('her photo not on the places');
   // Dec 29 («مش لاقي مكان أغيّر منه صورة كل شخص على الخريطة» / «كل مكان … لوجو … بالضغط على الايكون»): from the map's row and the place's icon
+  // (Dec 31: the map's rows moved to «الأشخاص», each heading its person)
+  await top(); await goPpl();
+  if (!(await p.$('.fplk[data-k=me] .fplhd .pmrow [data-face=me]'))) errs.push('no photo button on the person rows');
+  { const [f2] = await Promise.all([p.waitForEvent('filechooser'), p.click('.fplk[data-k=me] .fplhd .pmpic[data-face=me]')]); await f2.setFiles({ name: 'me.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(800);
+    if (!(await p.$('.fplk[data-k=me] .fplhd .pmface[data-face=me] img'))) errs.push('his photo not on the person row'); }
   await top();
-  if (!(await p.$('#fplmap .pmrow [data-face=me] '))) errs.push('no photo button on the map rows');
-  { const [f2] = await Promise.all([p.waitForEvent('filechooser'), p.click('#fplmap .pmpic[data-face=me]')]); await f2.setFiles({ name: 'me.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(800);
-    if (!(await p.$('#fplmap .pmrow .pmface[data-face=me] img'))) errs.push('his photo not on the map row'); }
   await goPl();
   { const [f3] = await Promise.all([p.waitForEvent('filechooser'), p.click('.fplrow[data-id=work] .fpllogo')]); await f3.setFiles({ name: 'work.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(800);
     if (!(await p.$('.fplrow[data-id=work] .fpllogo.has img'))) errs.push('the place logo not shown');
@@ -225,6 +236,7 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
   await p.fill('#fplkname', 'سلمى'); await p.click('#fplmore [data-addg="1"]'); await p.click('#fplkadd'); await p.waitForTimeout(1800);
   { const q = places.filter((x) => x.more).pop(); if (!q || q.more.set.name !== 'سلمى' || q.more.set.g !== 1) errs.push('add more: ' + JSON.stringify(q)); }
   if (!(await p.$('#fplmore .fplk[data-k=k1]'))) errs.push('no k1 row');
+  await openAll(); await p.waitForTimeout(300);
   await p.click('#fplmore .fplk[data-k=k1] [data-k=code]'); await p.waitForTimeout(1800);
   { const t = await p.$eval('#fplmore .fplk[data-k=k1] .fplcode', (e) => (e.hidden ? 'HIDDEN ' : '') + e.textContent).catch(() => 'none'); if (!/482 913/.test(t) || /HIDDEN/.test(t)) errs.push('code: ' + t); }
   // the stars board's way on the first page: a chip per person, the code there too
