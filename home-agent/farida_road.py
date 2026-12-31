@@ -13,7 +13,7 @@ import farida_route
 
 FILE = os.environ.get("FARIDA_ROAD", "/data/farida_road.json")   # {key, to: {who: place}}
 START, STALE, EVERY, CAP = 700, 25 * 60, 540, 400   # metres; s; s; questions a day at most
-FROM, TILL = 5.0, 10.5
+FROM, RUSH, TILL = 5.0, 10.5, 18.0   # (Dec 31, he watched the bulletin in the afternoon and the way wasn't there: till six in the evening, less often after the morning)
 URL = "https://api.tomtom.com/routing/1/calculateRoute/%.4f,%.4f:%.4f,%.4f/json?traffic=true&computeTravelTimeFor=all&sectionType=traffic&travelMode=car&routeType=fastest&key=%s"
 _lock = threading.Lock()
 _st = {"day": "", "n": 0, "why": "", "last": {}}
@@ -59,25 +59,26 @@ def level(x):
 
 def once(now=None, get=None):
     """asks for the two ways → {"t", "l": [{who, min, usual, km, why, lv}]} or None (no key, no way, no answer)"""
-    now = now or time.time(); d = _load(); key = d.get("key"); H = farida_places.point("home"); out = []; day = time.strftime("%F", time.localtime(now))
+    now = now or time.time(); d = _load(); key = d.get("key"); H = farida_places.point("home"); out = []; day = time.strftime("%F", time.localtime(now)); miss = _st["miss"] = {}
     if _st["day"] != day: _st.update(day=day, n=0)
     if not key or not H: _st["why"] = "no key" if not key else "no home"; return None
     for who, k in _to(d).items():
         b = farida_places.point(k) if k else None
         if not b: continue
         s = _start(H, b)
-        if not s: _st["why"] = "no way of our own yet"; continue
+        if not s: _st["why"] = miss[who] = "no way of our own yet"; continue
         if _st["n"] >= CAP: _st["why"] = "enough for today"; break
         _st["n"] += 1
         try: x = read(_ask(s[0], b, key, get), s[1])
-        except urllib.error.HTTPError as e: _st["why"] = f"TomTom says {e.code}"; continue
-        except Exception as e: _st["why"] = type(e).__name__; continue   # (never its text: the address carries the key)
+        except urllib.error.HTTPError as e: _st["why"] = miss[who] = f"TomTom says {e.code}"; continue
+        except Exception as e: _st["why"] = miss[who] = type(e).__name__; continue   # (never its text: the address carries the key)
         out.append({"who": who, **x, "lv": level(x)})
     if out: _st.update(why="", last={"t": int(now), "l": out})
     return _st["last"] if out else None
 
+def every(now): lt = time.localtime(now); return EVERY if lt.tm_hour + lt.tm_min / 60 < RUSH else 1200   # (STALE is 25 min)
 def due(now):
-    """a working morning (not Friday or Saturday)"""
+    """a working day (not Friday or Saturday), till the evening's bulletin takes the morning's place"""
     lt = time.localtime(now); return FROM <= lt.tm_hour + lt.tm_min / 60 < TILL and lt.tm_wday not in (4, 5) and bool(_load().get("key"))
 
 def _time(n):
@@ -131,4 +132,4 @@ def cmd(what=""):
         try: op({"to": {w[0]: "" if w[1] == "-" else w[1]}})
         except ValueError: return "no such place"
     if w == ["try"]: once()
-    d = _load(); return json.dumps({"key": bool(d.get("key")), "to": {k: bool(farida_places.point(v)) if v else False for k, v in _to(d).items()}, "asked today": _st["n"], "why": _st["why"], "last": [{k: x[k] for k in ("who", "min", "usual", "why", "lv")} for x in (_st["last"].get("l") or [])]})
+    d = _load(); return json.dumps({"key": bool(d.get("key")), "to": {k: bool(farida_places.point(v)) if v else False for k, v in _to(d).items()}, "asked today": _st["n"], "why": _st["why"], "missing": _st.get("miss") or {}, "last": [{k: x[k] for k in ("who", "min", "usual", "why", "lv")} for x in (_st["last"].get("l") or [])]})

@@ -26,7 +26,7 @@ class TV(unittest.TestCase):
         def take(why): self.org.clear(); self.org.update(by=why, t=time.time(), before="com.plexapp.android/x"); self.calls.append(("take",))
         T.setup(tv=tv, base=lambda: "http://nas:1", diag=self.log.append, hold=lambda: False, take=take, restore=lambda w: (self.calls.append(("restore",)), self.org.clear()), release=lambda w: self.calls.append(("release",)),
                 player=lambda: "vlc", wake=lambda: "", origin=lambda: self.org, room=lambda: self.d, vol=lambda v: self.calls.append(("vol", v)), keep=lambda: None)
-        T._st.update(on=False, stop=False, key="", till=0.0, now=None, why="", bad={})
+        T._st.update(on=False, stop=False, key="", till=0.0, now=None, why="", bad={}, line=[], cut=None, more=None, films={}, his=True)
         self.nap = T.time.sleep; p = mock.patch.object(T.time, "sleep", lambda s: self.nap(min(s, .05))); p.start(); self.addCleanup(p.stop)
 
     def over(self, t=60):
@@ -60,7 +60,7 @@ class TV(unittest.TestCase):
         self.focus = "com.google.launcher/x"; self.over(); self.assertIn(("restore",), self.calls); t0 = time.time()
         while os.path.exists(os.path.join(T.folder(), "now.mp4")) and time.time() - t0 < 5: time.sleep(.02)   # (thrown away a moment after the TV is put back)
         self.assertIsNone(T.film(p)); self.assertFalse(os.path.exists(os.path.join(T.folder(), "now.mp4")))
-        self.assertIn(("vol", 20), self.calls)
+        self.assertIn(("vol", 10), self.calls)
 
     def test_his_word_ends_it(self):
         T.ahead(); T.post({"tv": 1})
@@ -120,5 +120,56 @@ class TV(unittest.TestCase):
         self.assertEqual(got, [False, True]); seen = []
         with mock.patch.object(N, "view", lambda *a, **k: seen.append(k) or {"ready": False}): T.start("", False); T.start()
         self.assertEqual(seen, [{"house": False, "cams": False, "his": False}, {}], "nothing that is his alone when somebody else asks")
+
+    # Dec 31, his notes after he watched it there
+    def on_tv(self, at=""):
+        T.ahead(); T.post({"tv": 1, "at": at})
+        while not T._st["now"]: self.nap(.01)
+        return "/newstv/" + T._st["key"] + "/"
+
+    def test_the_prints_stay_longer(self):
+        l = [dict(x) for x in L]; l[1]["prints"] = [{"id": P, "t": 1798700000 + i} for i in range(8)]
+        f = T.make(l[1], 1, 3); self.assertAlmostEqual(T._dur(f), 14, delta=.5); self.assertEqual([round(b - a) for a, b, _ in T._pages(l[1]["prints"], 14)], [7, 8])
+
+    def test_the_remote(self):
+        p = self.on_tv(); q = lambda ms, m=0: {"pos": [str(ms)], "more": [str(m)]}; b = T._at(0)[1]; st = [round(x * 1000) for x in b]
+        self.assertIsNone(T.remote("/newstv/" + "0" * 32 + "/next", q(0))); self.assertIsNone(T.remote(p + "off", q(0)))
+        self.assertEqual(T.remote(p + "next", q(100)), {"seek": st[1]}); self.assertEqual(T.remote(p + "prev", q(st[2] + 50)), {"seek": st[1]}); self.assertEqual(T.remote(p + "prev", q(0)), {"seek": 0}); self.assertLess(T.remote(p + "next", q(st[2] + 50))["seek"], st[3])
+        T.remote(p + "prev", q(st[2] + 9)); self.assertEqual(T._story(), "house", "where he is follows his keys")
+        got = []
+        with mock.patch.object(N, "vote", lambda o: got.append(o) or (200, {"ok": True})):
+            self.assertIn("أكتر", T.remote(p + "up", q(st[2] + 9))["say"]); self.assertIn("مش هجيبلك", T.remote(p + "down", q(st[2] + 9))["say"]); self.assertNotIn("تمام", T.remote(p + "up", q(0))["say"])
+            T._st["his"] = False; self.assertEqual(T.remote(p + "up", q(st[2] + 9)), {}); T._st["his"] = True
+        self.assertEqual(got, [{"id": "e" * 16, "v": 1}, {"id": "e" * 16, "v": -1}]); self.assertIn("مفيش", T.remote(p + "ok", q(0))["say"])
+        v = [{"st": "write", "parts": []}, {"st": "voice", "parts": [{"h": "الخلاصة", "t": "كلام", "src": ["موقع"], "s": [A], "ok": True}, {"h": "وبعدين؟", "t": "كلام", "src": [], "s": [C], "ok": False}]}]
+        with mock.patch.object(T.M, "view", lambda i: v[0] if len(v) > 1 and v.pop(0)["st"] == "write" else v[0]):
+            r = T.remote(p + "ok", q(st[2] + 9)); f = T.film(r["play"][len("http://nas:1"):]); self.assertAlmostEqual(T._dur(f), 1.45, delta=.3); self.assertEqual(T._story(), "e" * 16)
+            with mock.patch.object(T.time, "sleep", lambda s: self.nap(.01)), mock.patch.object(T, "_chapter", lambda j, w, g=T._chapter: g(j, .1)): self.assertEqual(T.remote(p + "on", q(st[2] + 9, 1))["again"], 3)
+            v[0]["parts"][1]["ok"] = True; v[0]["st"] = "done"; self.assertIn("play", T.remote(p + "on", q(st[2] + 9, 1))); self.assertEqual(T.remote(p + "on", q(st[2] + 9, 1)), {}, "over: back to the bulletin")
+            T.remote(p + "ok", q(st[2] + 9)); self.assertEqual(T.remote(p + "back", q(st[2] + 9)), {}); self.assertIsNone(T._st["more"]); self.assertEqual(T.remote(p + "on", q(0)), {})
+        with mock.patch.object(T.M, "view", lambda i: {"st": "fail", "parts": []}): self.assertIn("مالقيتش", T.remote(p + "ok", q(st[2] + 9))["say"])
+        self.focus = "com.google.launcher/x"; self.over(); self.assertIsNone(T.remote(p + "next", q(0))); self.nap(.2); self.assertFalse([x for x in os.listdir(T.folder()) if x.endswith(".mp4")])
+
+    def test_on_again_after_a_cameras_event(self):
+        p = self.on_tv(); T.remote(p + "next", {"pos": ["0"]}); self.org["by"] = "live view"; self.assertIn("camera", self.over()); self.assertNotIn(("restore",), self.calls)
+        self.assertTrue(T.resume()); t0 = time.time()
+        while not T._st["now"] and time.time() - t0 < 20: self.nap(.01)
+        self.assertEqual(T._st["now"][1][0][0], "house"); self.focus = "com.google.launcher/x"; self.over(); self.assertIn(("restore",), self.calls); self.assertFalse(T.resume(), "once")
+        T._st["cut"] = ("house", time.time(), True); self.assertEqual(T.said("اقفل النشرة"), "off"); T.stop(); self.assertFalse(T.resume(), "he stopped it while the cameras were on")
+
+    def test_drawn_well_as_often_as_asked(self):
+        for _ in range(4): f = T.make(L[0], 0, 3); self.assertTrue(f); os.remove(f)
+
+    def test_the_tv_back_as_before_the_news(self):
+        import agent as A
+        calls = []; on = {"focus": "com.google.android.apps.tv.launcherx/x", "playing": ""}
+        def tv(*a, **k): calls.append(a); return "on" if a[0] == "status" else on.get(a[0], "")
+        o = {"was_on": False, "before": "", "playing": "", "at0": None, "vol0": "7", "t": time.time(), "by": "live view", "news": True}
+        with mock.patch.object(A, "tv", tv), mock.patch.object(A, "cam_log"), mock.patch.object(A, "diag"), mock.patch.object(A, "_tvo_save"), mock.patch.object(A, "TV_ORIGIN_FILE", self.d + "/o.json"), mock.patch.object(A.time, "sleep"), mock.patch.object(T, "resume", return_value=True) as again:
+            A.TV_ORIGIN.clear(); A.TV_ORIGIN.update(o); A._tv_restore("live view"); again.assert_called_once(); self.assertTrue(A.TV_ORIGIN); self.assertNotIn(("off",), calls)
+            A._tv_restore("bulletin"); self.assertIn(("vol", "7"), calls); self.assertIn(("off",), calls); self.assertFalse(A.TV_ORIGIN); calls.clear()
+            A._tv_news_off(0); self.assertIn(("off",), calls); calls.clear(); on["focus"] = "com.netflix/x"; A._tv_news_off(0); self.assertNotIn(("off",), calls); on["focus"] = ""; A._tv_news_off(0); self.assertNotIn(("off",), calls, "a TV that can't be read is left alone")
+            on["focus"] = "com.google.android.apps.tv.launcherx/x"; A._news_woke[0] = time.time(); A._tv_take("live view"); self.assertFalse(A.TV_ORIGIN["was_on"], "a second event in that minute"); A.TV_ORIGIN.clear(); A._tv_take("live view"); self.assertTrue(A.TV_ORIGIN["was_on"]); A.TV_ORIGIN.clear()
+            A.TV_ORIGIN.update(o, vol_back="7"); A.TV_ORIGIN.pop("news"); A._tv_take("bulletin"); self.assertTrue(A.TV_ORIGIN["news"]); self.assertNotIn("vol_back", A.TV_ORIGIN); A.TV_ORIGIN.clear()
 
 if __name__ == "__main__": unittest.main()

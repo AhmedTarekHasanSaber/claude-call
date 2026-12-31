@@ -3,6 +3,7 @@
 he adds himself (p + 4 letters). What each one says when he arrives and when he leaves, a Google Maps link → its point, and the phone's list. A point is in no answer, no log, no error here."""
 import base64, hashlib, hmac, json, math, os, re, secrets, threading, time, urllib.parse, urllib.request, uuid
 
+import farida_apps
 import farida_car
 import farida_map
 import farida_route
@@ -156,12 +157,16 @@ def _more_write():
 SW = ("board", "cams", "cal", "clock", "news", "meet", "mic", "spk", "face", "loc", "draw", "riddle", "joke", "story", "q20", "games",   # (these six: he asked at 23:20)
       "song", "photo", "apps", "pray", "sfx", "dress")   # (Dec 31, his goal: «every option» of a person's Farida is a switch of its own)
 SW_DEF = {"board": 1, "cams": 0, "cal": 0, "clock": 0, "news": 0, "meet": 0, "mic": 1, "spk": 1, "face": 1, "draw": 1, "riddle": 1, "joke": 1, "story": 1, "q20": 1, "games": 1, "song": 1, "photo": 1, "apps": 1, "pray": 1, "sfx": 1, "dress": 1}   # (what a linked phone had before the switches)
+# Dec 31 (he said «افصصها عشان اقدر اتحكم انهي برنامج يظهر وانهي برنامج ما يظهرش»): each app of her box is a switch, "app:<id>"; one he never touched goes as the old switch «apps» does
+APP = "app:"
+def _apps(f):
+    d = f["apps"] if isinstance(f.get("apps"), int) else SW_DEF["apps"]; return {APP + i: int(f[APP + i]) if isinstance(f.get(APP + i), int) else d for i in farida_apps.IDS}
 def switches(k):
     """{switch: 0 | 1 (board to 2)} of a row; {} = nobody's"""
     v = _more.get(k)
     if not v: return {}
     f = v.get("f") if isinstance(v.get("f"), dict) else {}
-    return {**{x: int(f[x]) if isinstance(f.get(x), int) else d for x, d in SW_DEF.items()}, "loc": int(on(k))}
+    return {**{x: int(f[x]) if isinstance(f.get(x), int) else d for x, d in SW_DEF.items()}, **_apps(f), "apps": int(any(_apps(f).values())), "loc": int(on(k))}
 def settled(k): return isinstance((_more.get(k) or {}).get("f"), dict)
 def as_today(k, app):
     """a phone of today said which app it is: what it has now is written on its row once (Koky's: no stars board)"""
@@ -171,10 +176,13 @@ def switch(o):
     """his page: {id, k, v} → what to tell him"""
     k, x, v = str(o.get("id") or ""), str(o.get("k") or ""), o.get("v")
     if k not in _more: raise ValueError("الشخص ده مش موجود")
-    if x not in SW or isinstance(v, float) or not isinstance(v, (bool, int)) or not 0 <= int(v) <= (2 if x == "board" else 1): raise ValueError("زرار مش معروف")
+    if x not in SW and not (x.startswith(APP) and x[len(APP):] in farida_apps.IDS) or isinstance(v, float) or not isinstance(v, (bool, int)) or not 0 <= int(v) <= (2 if x == "board" else 1): raise ValueError("زرار مش معروف")
     with farida_car._lock:
         if x == "loc": _more[k]["on"] = bool(v)
-        else: _more[k]["f"] = dict(_more[k].get("f") or {}, **{x: int(v)})
+        else:
+            f = dict(_more[k].get("f") or {}, **{x: int(v)})
+            if x == "apps": f = {y: z for y, z in f.items() if not y.startswith(APP)}   # (the old one = all of them)
+            _more[k]["f"] = f
         _more_write()
     if x == "loc" and not v: _forget(k)
     return "✓ اتفتح" if v else "✓ اتقفل"

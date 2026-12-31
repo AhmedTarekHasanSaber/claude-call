@@ -53,6 +53,10 @@ def _off():
             return None
     return S["off"]
 
+def names():
+    """for «أماكني»: the apps a person's Farida can show, each a switch of its own there"""
+    return [{"id": a["id"], "name": a["name"]} for a in APPS if a["id"] not in (_off() or [])]
+
 def version():
     """changes when the list does: her page reads it with her settings (every 20 s) and the tablet looks again. "" = not known now"""
     if _off() is None: return ""

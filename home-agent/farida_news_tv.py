@@ -8,18 +8,20 @@ import hashlib, json, os, re, shutil, subprocess, threading, time, uuid
 
 import farida_font
 import farida_news as N
+import farida_newsmore as M
 
 W, H, FPS, PIC = 1920, 1080, 25, 1180   # the picture's part, on the left; the words on the right
 ROOM, SPARE = 45 << 20, 150 << 20   # its most of the RAM (the cameras' seconds take 600 of the 700 MB there at most), and what stays free for them: under that its films go
 WAKE = 150                  # seconds: a TV that wakes slowly
-VOL = 20                    # the TV's volume while it reads (his number for the stars board: «اتأكد انه علي ٢٠ عشان يبقي مسموع»), his own back after
+PAGE = 7.0                  # seconds each six of the night's prints stay (Dec 31, he said «الصور … بتتقلب بسرعه. حاول تاخد كام ثانيه زياده»)
+VOL = 10                    # the TV's volume while it reads (his number, Dec 31: «و الصوت يبقي علي ١٠»), his own back after
 LOOK = {"hello": ("صباح الخير", "ffd28a"), "eve": ("مساء الخير", "b9b3ff"), "house": ("البيت", "a9c7ff"), "road": ("الطريق للشغل", "7fd0ff"), "eg": ("مصر", "7cc4ff"), "world": ("العالم", "97a4ff"), "money": ("اقتصاد", "c9a6ff"),
         "usd": ("الدولار", "8fd3a6"), "ai": ("ذكاء اصطناعي", "62dcd6"), "aisec": ("اختراقات الذكاء الاصطناعي", "ff9d8a"), "ea": ("Enterprise Architecture", "e3b77c"), "tech": ("تكنولوجيا", "74bfe0"), "sec": ("اختراقات وأمان", "ffa3cf"), "bye": ("فريدة", "ffd28a")}
 HOW = {"ok": ("طبيعي", "66d99a"), "fast": ("أسرع من الطبيعي", "66d99a"), "slow": ("أبطأ من الطبيعي", "ffb648"), "bad": ("زحمة جامدة", "ff7b6b")}
 WAY = {"up": ("طالع", "ffb648"), "down": ("نازل", "66d99a"), "flat": ("ثابت", "a9c7ff"), "mixed": ("مش واضح", "a9c7ff")}
 _h = {"hold": None, "tv": None, "base": None, "diag": None, "take": None, "restore": None, "release": None, "player": None, "wake": None, "origin": None, "room": None, "vol": None, "keep": None}
-_st = {"key": "", "till": 0.0, "on": False, "stop": False, "why": "", "now": None, "bad": {}}
-_draw = threading.Lock(); _go = threading.Lock()
+_st = {"key": "", "till": 0.0, "on": False, "stop": False, "why": "", "now": None, "bad": {}, "line": [], "his": True, "end": 0.0, "cut": None, "more": None, "films": {}}
+_draw = threading.Lock(); _go = threading.Lock(); _more = threading.Lock()
 
 def setup(**k): _h.update(k)
 def _diag(t): _h["diag"] and _h["diag"]("farida news tv: " + t)
@@ -37,7 +39,7 @@ def _time(s): return f"{int(s // 3600)}:{int(s // 60 % 60):02d}:{s % 60:05.2f}"
 
 def ass(x, i, n, sec, pages=()):
     """the words, her eyes and the drawn things of a story, for libass"""
-    name, col = LOOK.get(x["k"], LOOK["world"]); L = []; end = _time(sec + 1); IN, OUT = 420, 0
+    name, col = LOOK.get(x["k"], LOOK["world"]); name = x.get("kind") or name; L = []; end = _time(sec + 1); IN, OUT = 420, 0
     def say(style, tags, text, a=0.0, b=None, lay=2): L.append(f"Dialogue: {lay},{_time(a)},{_time(b) if b is not None else end},{style},,0,0,0,,{{{tags}}}{text}")
     def draw(rgb, path, tags="", a=0.0, b=None, lay=1, alpha="00"): say("D", f"\\an7\\pos(0,0)\\1c{_c(rgb)[:2] + _c(rgb)[4:]}\\1a&H{alpha}&{tags}\\p1", path + "{\\p0}", a, b, lay)
     # how far the bulletin is: the first story on the right, as on the tablet
@@ -95,7 +97,7 @@ def _dur(f):
 
 def sig(x):
     """a story, by all that is seen and heard in it"""
-    return hashlib.sha256(json.dumps(["6", x["k"], x["h"], x.get("src"), x["s"], x.get("pic"), x.get("usd"), (x.get("road") or {}).get("l"), x.get("prints")], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
+    return hashlib.sha256(json.dumps(["7", x.get("kind"), x["k"], x["h"], x.get("src"), x["s"], x.get("pic"), x.get("usd"), (x.get("road") or {}).get("l"), x.get("prints")], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
 def name(x, i, n): return f"{sig(x)}-{i}-{n}.ts"   # (and its place in the bar at the top)
 
 def _size(d): return sum(os.path.getsize(os.path.join(d, f)) for f in os.listdir(d) if f.endswith(".ts"))
@@ -105,7 +107,7 @@ def make(x, i, n, quick=False):
     """→ the file, or "" when it couldn't be drawn; quick = the same story drawn for another place in the bar will do (he is waiting)"""
     d = folder(); out = os.path.join(d, name(x, i, n))
     if os.path.exists(out): return out
-    k = sig(x); old = [f for f in os.listdir(d) if f.startswith(k + "-") and f.endswith(".ts")]
+    k = me = sig(x); old = [f for f in os.listdir(d) if f.startswith(k + "-") and f.endswith(".ts")]
     if quick and old: return os.path.join(d, old[0])
     if _st["bad"].get(k, 0) > 1: return ""   # (twice is enough: not every two minutes for ever)
     if _size(d) > ROOM or _free(d) < SPARE: _st["why"] = "no room"; return ""
@@ -113,6 +115,7 @@ def make(x, i, n, quick=False):
     try:
         snd = [N._path(k + ".ogg") for k in x["s"]]; gap, tail = .18, .7 if x["k"] in ("hello", "eve", "house") else .45; sec = sum(_dur(f) for f in snd) + gap * (len(snd) - 1) + tail
         if x["k"] == "bye": sec += .6
+        if x.get("prints"): sec = max(sec, PAGE * -(-len(x["prints"]) // 6))
         pages = _pages(x.get("prints") or [], sec); fonts = farida_font.put(os.path.join(d, "fonts"))
         with open(os.path.join(tmp, "t.ass"), "w", encoding="utf-8") as f: f.write(ass(x, i, n, sec, pages))
         args, v, k = ["-f", "lavfi", "-t", f"{sec:.2f}", "-i", f"color=c=0x0a0f1c:s={W}x{H}:r={FPS}"], [], 1; last = "0:v"
@@ -138,7 +141,7 @@ def make(x, i, n, quick=False):
         v += [f"[{a0 + j}:a]aresample=48000,aformat=channel_layouts=stereo,apad=pad_dur={gap if j < len(snd) - 1 else 0}[a{j}]" for j in range(len(snd))]; v.append("".join(f"[a{j}]" for j in range(len(snd))) + f"concat=n={len(snd)}:v=0:a=1,apad=whole_dur={sec:.2f}[a]")
         r = _run(["-threads", "2", *args, "-filter_complex", ";".join(v), "-map", "[v]", "-map", "[a]", "-t", f"{sec:.2f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-g", str(FPS * 2), "-r", str(FPS), "-threads", "2", "-c:a", "aac", "-b:a", "128k", "-f", "mpegts", tmp + "/o.ts"], 300)
         if r.returncode: _st["why"] = "drawing: " + re.sub(r"/\S+", "", r.stderr.decode("utf-8", "replace"))[-90:].replace("\n", " "); return ""
-        os.replace(tmp + "/o.ts", out); _st["bad"].pop(k, None)
+        os.replace(tmp + "/o.ts", out); _st["bad"].pop(me, None)
         for f in old: os.remove(os.path.join(d, f))
         return out
     except Exception as e: _st["why"] = "drawing: " + type(e).__name__; return ""
@@ -165,26 +168,87 @@ def ahead():
 # ---- on the TV
 def film(p):
     """GET /newstv/<key>.mp4 → the file, for the TV alone"""
-    m = re.fullmatch(r"/newstv/([0-9a-f]{32})\.mp4", p); return os.path.join(folder(), "now.mp4") if m and m[1] == _st["key"] and time.time() < _st["till"] else None
+    m = re.fullmatch(r"/newstv/([0-9a-f]{32})\.mp4", p); f = m and time.time() < _st["till"] and ("now.mp4" if m[1] == _st["key"] else _st["films"].get(m[1])); return os.path.join(folder(), f) if f else None
 
-def start(at="", his=True):
+# ---- the TV's remote while it plays (Dec 31, he said: right = the story before, left = the next, up = «بحب اخبار من النوع ده», down = «مش بحب الاخبار دي متجيبليش منها تاني», OK = «المزيد عن الخبر ده» and again = back to the bulletin where it was)
+GATHER = {"gather": "بجمع الخبر من كل وكالات الأخبار، ثواني…", "write": "بكتب التفاصيل، ثواني…", "voice": "التفاصيل جهزت، بسجلها بصوتي…"}
+def _at(ms):
+    """which story of the line is on at that moment → (its place, when each begins)"""
+    s, b = 0.0, []
+    for _, d in _st["line"]: b.append(s); s += d
+    return max([j for j, t in enumerate(b) if t <= ms / 1000 + .05] or [0]), b + [s]
+
+def remote(p, q):
+    """GET /newstv/<key>/<prev|next|up|down|ok|on|back>?pos=<ms>&more=<0|1> → what the TV does, or None (not now: it keeps quiet)"""
+    m = re.fullmatch(r"/newstv/([0-9a-f]{32})/(prev|next|up|down|ok|on|back)", p)
+    if not m or m[1] != _st["key"] or not _st["on"] or _st["stop"] or not _st["line"]: return None
+    a, l = m[2], _st["line"]
+    try: pos = max(0, int(float((q.get("pos") or ["0"])[0])))
+    except (ValueError, OverflowError): pos = 0
+    i, b = _at(pos); x = l[i][0]; t = time.time(); _st["end"] = t + b[-1] + 900; _st["till"] = _st["end"] + 900
+    if a in ("prev", "next", "back"):
+        _st["more"] = None
+        if a != "back": i = max(0, i - 1) if a == "prev" else i + 1; pos = round(b[i] * 1000) if i < len(l) else max(0, round(b[-1] * 1000) - 300)
+        _st["now"] = (t - pos / 1000, _st["now"][1]) if _st["now"] else None; return {} if a == "back" else {"seek": pos}
+    if a in ("up", "down"):
+        if x["k"] not in N.CATS or not _st["his"]: return {"say": "ده للأخبار بس"} if x["k"] not in N.CATS else {}
+        c, r = N.vote({"id": x.get("id"), "v": 1 if a == "up" else -1})
+        return {"say": ("تمام، هجيبلك أكتر من النوع ده" if a == "up" else "تمام، مش هجيبلك من النوع ده تاني")} if c == 200 else {"say": "ماقدرتش أسجلها، جرّب تاني"}
+    if a == "ok":
+        if x["k"] not in N.CATS: return {"say": "مفيش تفاصيل أكتر هنا"}
+        _st["more"] = {"x": x, "j": 0}; _diag("more of a story")
+        return _chapter(_st["more"], 48)
+    return _chapter(_st["more"], 25) if _st["more"] else {}
+
+def _chapter(j, wait):
+    """the next part of the story's details as a film of its own, as soon as it is said and drawn"""
+    with _more: return _chapter1(j, wait)   # (two presses together: one at a time, and the older one sees it isn't its turn)
+def _chapter1(j, wait):
+    end = time.time() + wait
+    while True:
+        if _st["more"] is not j or _st["stop"]: return {}   # (he went back meanwhile)
+        v = M.view(j["x"]["id"]) or {"st": "fail", "parts": []}; pp = v["parts"]
+        while j["j"] < len(pp) and not pp[j["j"]]["ok"] and v["st"] == "done": j["j"] += 1   # (a part her voice couldn't say)
+        if j["j"] < len(pp) and pp[j["j"]]["ok"]:
+            y, n = pp[j["j"]], j["j"]; f = make({"k": j["x"]["k"], "kind": y["h"], "h": j["x"]["h"], "s": y["s"], "pic": j["x"].get("pic") or "", "src": "، ".join((y.get("src") or [])[:3])}, n, len(pp)); j["j"] += 1
+            if not f: continue
+            o = "more%d.mp4" % (n % 2); d = folder(); r = _run(["-i", f, "-c", "copy", "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart", os.path.join(d, "w" + o)], 60); os.remove(f)
+            if r.returncode or _st["more"] is not j: continue
+            os.replace(os.path.join(d, "w" + o), os.path.join(d, o)); k = uuid.uuid4().hex; _st["films"] = {a: b for a, b in _st["films"].items() if b != o}; _st["films"][k] = o; s = _dur(os.path.join(d, o))
+            _st["end"] = max(_st["end"], time.time() + s + 900); return {"play": f"{_h['base']()}/newstv/{k}.mp4"}
+        if v["st"] in ("fail", "none") or v["st"] == "done" and j["j"] >= len(pp): _st["more"] = None; return {"say": "مالقيتش تفاصيل أكتر عن الخبر ده"} if not j["j"] else {}
+        if time.time() > end: return {"again": 3, "say": GATHER.get(v["st"], GATHER["gather"])}
+        time.sleep(1.5)
+
+def start(at="", his=True, again=False):
     """he said it: from the story `at` (its id or kind) on, else from the beginning → (ok, why)"""
     if _h["hold"] and _h["hold"](): return False, "meeting"
     l = _items(his)
     if not l: return False, "not ready"
     if _st["on"]: return (False, "stopping") if _st["stop"] else (True, "on")
-    if _h["origin"](): return False, "cameras"   # (a clip or the live cameras are on it now)
+    if not again and _h["origin"](): return False, "cameras"   # (a clip or the live cameras are on it now)
     i = next((j for j, x in enumerate(l) if at and at in (x.get("id"), x["k"])), 0)
     if not _go.acquire(blocking=False): return True, "on"
-    _st.update(on=True, stop=False, why="", now=None)
+    _st.update(on=True, stop=False, why="", now=None, line=[], his=his, cut=None, more=None, films={})
     threading.Thread(target=_play, args=(l, i), daemon=True, name="news-tv").start(); return True, ""
+
+def resume():
+    """a camera's event that took the TV from it is over (Dec 31, he said «مش بيرجع لحالته السابقه»): it goes on from the story it was at; the TV goes back as it was after it → did it"""
+    c, _st["cut"] = _st["cut"], None
+    if not c or time.time() - c[1] > 900 or _st["on"]: return False
+    ok, why = start(c[0] if c[0] != "-" else "", c[2], True); _diag("the event is over: " + ("on again" if ok else "not again, " + why)); return ok
 
 def stop():
     """→ the story it was at ("" when it wasn't on)"""
+    _st["cut"] = None   # (his word while a camera's event is over it: it doesn't come back after)
     if not _st["on"]: return ""
-    at = _st["now"]; _st["stop"] = True
+    _st["stop"] = True; return _story()
+
+def _story():
+    at = _st["now"]
+    if _st["more"]: return _st["more"]["x"].get("id") or "-"
     if not at: return "-"
-    t = time.time() - at[0]
+    t = time.time() - at[0] + .1   # (a jump lands on a story's first moment, never on the last of the one before)
     for k, s in at[1]:
         if t < s: return k
         t -= s
@@ -196,7 +260,7 @@ def _play(l, i):
     tv, out, took, pk = _h["tv"], "", False, ""
     woke = [None]; th = threading.Thread(target=lambda: woke.__setitem__(0, _h["wake"]() or ""), daemon=True)
     try:
-        took = True; _h["take"]("bulletin"); th.start(); fs = []   # (how it was is noted first; it wakes while the film is put together)
+        first = l[i].get("id") or l[i]["k"]; took = True; _h["take"]("bulletin"); th.start(); fs = []   # (how it was is noted first; it wakes while the film is put together)
         for j in range(i, len(l)):
             if _st["stop"]: out = "stopped"; return
             with _draw: f = make(l[j], j, len(l), True)
@@ -210,23 +274,23 @@ def _play(l, i):
         th.join(WAKE)
         if woke[0] is None or woke[0]: out = woke[0] or "the TV wouldn't wake"; return
         if _st["stop"]: out = "stopped"; return
-        if not _mine(): took = False; out = "a camera's event took the TV"; return   # (while it was drawn or woken)
-        sec = _dur(os.path.join(d, "now.mp4")); _st.update(key=uuid.uuid4().hex, till=time.time() + sec + 1800); pk = _h["player"]()
+        if not _mine(): took = False; _st["cut"] = (first, time.time(), _st["his"]); out = "a camera's event took the TV"; return   # (while it was drawn or woken)
+        sec = _dur(os.path.join(d, "now.mp4")); _st.update(key=uuid.uuid4().hex, till=time.time() + sec + 1800, end=time.time() + sec + 900, line=[(x, _dur(f)) for f, x in fs]); pk = _h["player"]()
         tv("clipwith", pk, f"{_h['base']()}/newstv/{_st['key']}.mp4"); t0, up, quiet = time.time(), 0, 0
-        while time.time() - t0 < sec + 900:   # (he may pause it with the remote)
+        while time.time() < _st["end"]:   # (he may pause it with the remote, or ask for more of a story)
             time.sleep(3)
             if _st["stop"]: tv("close", pk); out = "stopped"; return
-            if not _mine(): took = False; out = "a camera's event took the TV"; return
+            if not _mine(): took = False; _st["cut"] = (_story() if up else first, time.time(), _st["his"]); out = "a camera's event took the TV"; return
             _h["keep"](); f = tv("focus"); now = f.split("/")[0]
             if now == pk and ("claudecall" not in pk or "ClipsActivity" in f):   # (Farida TV itself may be what was under it)
-                if not up: up = time.time(); _st["now"] = (up, [(x.get("id") or x["k"], _dur(f)) for f, x in fs]); _h["vol"](VOL)   # (his own is noted first)
+                if not up: up = time.time(); _st["now"] = (up, [(x.get("id") or x["k"], s) for x, s in _st["line"]]); _h["vol"](VOL)   # (his own is noted first)
                 quiet = 0; continue
             if not now: continue   # (the TV didn't answer this once)
             quiet += 1
             if not up and time.time() - t0 < 30: continue
             if quiet < 2: continue
             if not up: out = "no player came up"; return
-            whole = time.time() - up >= sec - 12; out = "to its end" if whole else "he closed it"
+            whole = time.time() - (_st["now"] or (up,))[0] >= sec - 12; out = "to its end" if whole else "he closed it"
             if "launcher" not in now.lower() and now not in (pk, ((_h["origin"]() or {}).get("before") or "").split("/")[0]): took = False; _h["release"]("the bulletin"); out += ", he opened something else"
             return
         out = "too long"; tv("close", pk)
@@ -236,9 +300,10 @@ def _play(l, i):
         if took and _mine():
             try: _h["restore"]("bulletin")
             except Exception as e: out += ", the TV back: " + type(e).__name__
-        _st.update(on=False, stop=False, key="", till=0.0, now=None, why="" if re.match("to its end|stopped|he closed", out) else out); _go.release(); _diag(out)
-        try: os.remove(os.path.join(folder(), "now.mp4"))
-        except OSError: pass
+        for n in ("now.mp4", "more0.mp4", "more1.mp4", "wmore0.mp4", "wmore1.mp4"):   # (before another may begin and make its own)
+            try: os.remove(os.path.join(folder(), n))
+            except OSError: pass
+        _st.update(on=False, stop=False, key="", till=0.0, now=None, line=[], more=None, films={}, why="" if re.match("to its end|stopped|he closed", out) else out); _go.release(); _diag(out)
 
 # Dec 31 (he said «لما اطلب من اي فريده تشغلي نشره الاخبار عالتلفزيون يبقي تشغل نفس النشره اللي بتشغلهالي عالتابلت»): the phone's and the car's Farida send
 # his words to the house as an order; the house knows this one by itself, the same whoever sent it. Only what is plainly this and now: a channel, a
@@ -253,7 +318,7 @@ def said(text):
     t = re.split(r"\n\(", str(text or ""))[0]
     t = re.sub(r"[\u064B-\u0652\u0640]", "", t).translate(str.maketrans("أإآةى", "اااهي")).lower(); t = " " + " ".join(re.sub(r"[^\w\s]", " ", t).split()) + " "
     if len(t.split()) > 14 or not _NEWS.search(t) or _NOT.search(t): return None
-    if _OFF.search(t): return "off" if _st["on"] else None
+    if _OFF.search(t): return "off" if _st["on"] or _st["cut"] and time.time() - _st["cut"][1] < 900 else None
     return "on" if _TVW.search(t) and _PUT.search(t) else None
 
 SAY = {"cameras": "الكاميرات على التلفزيون دلوقتي، فالنشرة ماطلعتش. اطلبها تاني لما تقفل.", "meeting": "إحنا في اجتماع، فالنشرة ماطلعتش على التلفزيون.", "stopping": "النشرة لسه بتتقفل على التلفزيون. اطلبها تاني كمان دقيقة.",

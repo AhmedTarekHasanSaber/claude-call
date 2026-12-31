@@ -170,7 +170,7 @@ class Switches(KidApp):
     def test_the_one_farida_is_linked_with_nothing_he_did_not_open(self):
         A.farida_places_op({"more": {"set": {"name": "هنا", "g": 1}}}); k = P.WHO[-1]; code = P.more_op({"code": k})[1]; key = "ef" * 32
         self.assertEqual(A._board_post("/board/pair", "10.0.0.9", "", {"code": code, "key": key, "kid": 1}, "", "phone")[0], 200)
-        self.assertEqual(P.more_who(key), k); self.assertTrue(P.settled(k)); self.assertEqual({x for x, v in P.switches(k).items() if v}, {"mic", "spk", "face", "loc", "draw", "riddle", "joke", "story", "q20", "games", "song", "photo", "apps", "pray", "sfx", "dress"}); self.assertFalse(B.key_ok(key))
+        self.assertEqual(P.more_who(key), k); self.assertTrue(P.settled(k)); self.assertEqual({x for x, v in P.switches(k).items() if v and not x.startswith("app:")}, {"mic", "spk", "face", "loc", "draw", "riddle", "joke", "story", "q20", "games", "song", "photo", "apps", "pray", "sfx", "dress"}); self.assertFalse(B.key_ok(key))
         code = P.more_op({"code": self.k})[1]; P.switch({"id": self.k, "k": "mic", "v": 0})   # (a phone of before moved to it: his switches stay, the old key is out)
         A._board_post("/board/pair", "10.0.0.9", "", {"code": code, "key": "ab" * 32, "kid": 1}, "", "phone"); self.assertEqual(P.switches(self.k)["mic"], 0); self.assertEqual(P.more_who(KEY), ""); self.assertEqual(P.more_who("ab" * 32), self.k)
         self.assertIn("farida-phone.apk", A.DIST_APPS.values())
@@ -191,6 +191,16 @@ class Switches(KidApp):
         K.R.clear(); K.diag_in({"v": 167}, row="k1"); K.diag_in({"v": 168}, row="k2"); self.assertEqual((K.of("k1")["v"], K.of("k2")["v"]), (167, 168))
         for i in range(41): K.noisy(100.0 + i, "k1")
         self.assertFalse(K.noisy(141.0, "k2")); K.R.clear()
+    def test_each_app_is_a_switch(self):
+        """Dec 31 («اقدر اتحكم انهي برنامج يظهر وانهي برنامج ما يظهرش»)"""
+        import farida_apps; sw = lambda x, v: A.farida_places_op({"sw": {"id": self.k, "k": x, "v": v}}); f = lambda: P.switches(self.k); ids = farida_apps.IDS
+        self.assertTrue(all(f()["app:" + i] == 1 for i in ids)); sw("app:prime", 0); self.assertEqual((f()["app:prime"], f()["app:plex"], f()["apps"]), (0, 1, 1))
+        sw("apps", 0); self.assertFalse(any(f()["app:" + i] for i in ids)); sw("app:plex", 1); self.assertEqual((f()["app:plex"], f()["app:vlc"], f()["apps"]), (1, 0, 1)); sw("app:plex", 0); self.assertEqual(f()["apps"], 0)
+        sw("apps", 1); self.assertTrue(all(f()["app:" + i] == 1 for i in ids))
+        for bad in ("app:", "app:xx", "app:plex2"):
+            with self.assertRaises(ValueError): P.switch({"id": self.k, "k": bad, "v": 1})
+        with self.assertRaises(ValueError): P.switch({"id": self.k, "k": "app:plex", "v": 2})
+        self.assertEqual([a["id"] for a in A.farida_places_op({}).get("farida_apps", []) or farida_apps.names()], ids)
     def test_her_page_hears_her_switches(self):
         import farida_kidapp as K
         f = K.conf({"key": "x" * 20}, P.switches(self.k))["f"]; self.assertEqual(f["mic"], 1); self.assertEqual([f[x] for x in ("meet", "cams", "news", "cal")], [0] * 4); self.assertEqual(K.SOON, ())   # (Dec 31: none of them is «قريب» any more)

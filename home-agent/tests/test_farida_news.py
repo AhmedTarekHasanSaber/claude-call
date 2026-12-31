@@ -221,4 +221,20 @@ class HisTaste(unittest.TestCase):
         self.assertFalse(N.vote({"id": "c" * 16, "share": True})[1]["ok"]); self.assertEqual(N.vote({"id": "z", "share": True})[0], 404); self.assertNotIn("paper.example", " ".join(self.log))
 
 
+class Pictures(unittest.TestCase):
+    # Dec 31, he said «في صور مش بتظهر للاخبار»: a story is never without one
+    def test_never_without(self):
+        import subprocess
+        png = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1400x900:d=1", "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-"], capture_output=True).stdout; asked = []
+        def get(u, most=0, timeout=0):
+            asked.append(u)
+            if "w/api.php" in u: return json.dumps({"query": {"pages": {"1": {} if "Nowhere" in u else {"thumbnail": {"source": "https://upload.test/a.jpg"}}}}}).encode()
+            if "upload.test" in u: return png
+            raise OSError
+        x = {"id": "0" * 16, "k": "world", "link": "https://x.test/1", "img": "", "pic": True, "see": "White House"}
+        self.assertEqual(N.picture(x, get)[:2], b"\xff\xd8"); self.assertTrue(any("White+House" in u for u in asked)); asked.clear()
+        self.assertTrue(N.picture(dict(x, pic=False, see="Nowhere"), get)); self.assertFalse([u for u in asked if "x.test" in u], "its own isn't fit to look at"); self.assertTrue(any("titles=Earth" in u for u in asked))
+        self.assertEqual(N.picture(x, lambda *a, **k: 1 / 0), b"")
+        self.assertEqual(set(N.LAST), set(N.CATS))
+
 if __name__ == "__main__": unittest.main()

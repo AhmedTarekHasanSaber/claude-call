@@ -14,6 +14,7 @@ import album_faces   # Dec 22: faces Farida learns from his album (cameras threa
 import cam_strangers   # Dec 26: the faces nobody knows, named from his phone with a tap (cameras thread)
 import farida_name   # Dec 22: her own model for «فريدة», trained on his takes (farida-tablet)
 import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
+import farida_one   # Dec 31: one of her devices answers, and none answers another (farida-tablet)
 import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
 import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
 import farida_pal   # Dec 29: Farida on a young one's own phone
@@ -1070,6 +1071,8 @@ def serve_clips(outside=False):
                 if p.startswith("/farida/"):   # «فريدة» on the tablet: her clock's weather, her cameras, her updates
                     return self._farida(p)
                 if p.startswith("/newstv/"):   # Dec 31: his bulletin as a film, for the TV alone (its key)
+                    if p.count("/") == 3:   # the remote's keys while it plays (Farida TV)
+                        r = farida_news_tv.remote(p, urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)); return self._send(404, {"error": "no"}) if r is None else self._send(200, r)
                     f = farida_news_tv.film(p); return self._send_file_range(f, "video/mp4") if f and os.path.exists(f) else self._send(404, {"error": "no"})
                 if p.startswith("/arrive/"): st, b, ct = _tv_arrive_get(p); return self._send(st, b, ct)   # Dec 27: his arrival's map for the TV
                 if p.startswith("/boardtv/"): st, b, ct = farida_board_tv.serve(p); return self._send(st, b, ct)   # Dec 27: a new star on the TV (its key, 5 min)
@@ -1156,6 +1159,8 @@ def serve_clips(outside=False):
             if p == "/farida/again":   # Dec 22: was her name heard a second time? (she waits for it before she makes a sound)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
+                if "say" in qs:   # Dec 31: she says her own name there in the next moments (farida_one)
+                    farida_one.says(kid or ("car" if farida_car.is_car(self.headers.get("X-Farida-Key", "")) else "tablet"), _via_of(ip) == "lan", int(qs["say"]) if re.fullmatch(r"\d{1,6}", qs["say"]) else 0); return self._send(200, {"v": 1})
                 return self._send(200, _farida_again(qs.get("id")))
             if p == "/farida/selftest":   # Dec 22: made-up sentences her ears hear instead of the mic (self_test.py)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
@@ -1390,6 +1395,7 @@ def serve_clips(outside=False):
                 if p == "/farida/hear":
                     if farida_kidapp.noisy(row=row): return self._send(200, {"v": 2, "text": "", "name": False, "stale": True})
                     obj = farida_kidapp.hear(obj); car = False; kidh = True
+                    if isinstance(obj, dict): obj["_dev"] = row; obj["_home"] = _via_of(ip) == "lan"
                 if p == "/farida/think" and isinstance(obj, dict): obj["_kid"] = True
                 if p == "/farida/news":   # Dec 31 (he said «من اي فريده»): a person's phone puts it on the TV and takes it off; the thumbs and the links are his alone
                     if not isinstance(obj, dict) or "tv" not in obj: return self._send(403, {"error": "not for her", "role": "kid"})
@@ -1407,7 +1413,7 @@ def serve_clips(outside=False):
             if car and p == "/farida/talk" and isinstance(obj, dict): obj = {**{k: obj.get(k) for k in ("lines", "mins", "log")}, "_car": True}   # Dec 29 (he said «فريده العربيه ليها full access . read and write»)
             if p == "/farida/news" and isinstance(obj, dict) and "tv" in obj and (car or _via_of(ip) != "lan"): return self._send(403, {"error": "at home only"})   # Dec 31
             if car and p == "/farida/mind": return self._send(*_farida_car_mind(obj))
-            if p == "/farida/hear" and isinstance(obj, dict) and not kidh: obj["_lan"] = _via_of(ip) == "lan" and not car; obj["_car"] = car   # (Dec 25: her name's call is looked at as a voice at home only)
+            if p == "/farida/hear" and isinstance(obj, dict) and not kidh: obj["_lan"] = _via_of(ip) == "lan" and not car; obj["_car"] = car; obj["_dev"] = "car" if car else "tablet"; obj["_home"] = _via_of(ip) == "lan"   # (Dec 25: her name's call is looked at as a voice at home only)
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
                                "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in,
                                "/farida/think": farida_think_in, "/farida/genie": farida_genie_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post, "/farida/heard": farida_heard_in, "/farida/selftest": self_test.took, "/farida/voice": farida_voice_in, "/farida/star": farida_star_in, "/farida/report": farida_report_in, "/farida/news": farida_news.vote}[p](obj)
@@ -3482,8 +3488,10 @@ def tv_origin_resume():
 def _tv_take(why):
     """Notes how the TV is (once per chain) and pauses what plays. Returns (origin, first time)."""
     if TV_ORIGIN and time.time() - TV_ORIGIN.get("t", 0) < 1800:
-        TV_ORIGIN["t"] = time.time(); TV_ORIGIN["by"] = why; TV_ORIGIN.pop("ev", None); return TV_ORIGIN, False
-    was_on = tv("status").startswith("on")
+        TV_ORIGIN["t"] = time.time(); TV_ORIGIN["by"] = why; TV_ORIGIN.pop("ev", None)
+        if why == "bulletin": TV_ORIGIN["news"] = True; TV_ORIGIN.pop("vol_back", None)
+        return TV_ORIGIN, False
+    was_on = tv("status").startswith("on") and not _tv_news_woke()
     with farida_board_tv.GATE:   # Dec 27: the stars board's announcement never starts in the middle of this
         before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
         before, playing = farida_board_tv.under(before, playing)   # (it on the TV: the TV as it was under it, the film the clip's to resume)
@@ -3494,7 +3502,7 @@ def _tv_take(why):
     at0 = _film_pos(playing) if playing else None   # where the film stopped: checked again after it resumes
     m = re.search(r"(\d+)", bh.get("vol0") or tv("vol")) if was_on else None
     TV_ORIGIN.clear()
-    TV_ORIGIN.update(was_on=was_on, before=before, playing=playing, at0=at0, vol0=m.group(1) if m else "", t=time.time(), by=why)
+    TV_ORIGIN.update(was_on=was_on, before=before, playing=playing, at0=at0, vol0=m.group(1) if m else "", t=time.time(), by=why, **({"news": True} if why == "bulletin" else {}))
     cam_log(f"TV before the {why}: " + (f"on, {before.split('/')[0] or '?'}" + (" playing" if playing else "") if was_on else "off")
             + (f", volume {TV_ORIGIN['vol0']}" if TV_ORIGIN["vol0"] else ""))
     _tvo_save()
@@ -3547,9 +3555,26 @@ def _tv_release(why=""):
     o = dict(TV_ORIGIN); _tvo_drop(); _unmute_back(o)
     if o.get("vol0"): tv("vol", o["vol0"])
     if o: cam_log(f"TV left to him ({why}): volume {o.get('vol0') or '?'}")
+    if o.get("news") and not o.get("was_on"): _news_woke[0] = time.time(); threading.Thread(target=_tv_news_off, daemon=True, name="news-tv-off").start()
+
+_news_woke = [0.0]   # when he closed what came over a TV his bulletin had woken: it is still to go off
+def _tv_news_woke():
+    """a second event before that minute is over: the TV counts as off, so it goes off after it (unless he opened something)"""
+    f = tv("focus") if time.time() - _news_woke[0] < 90 else "x"; _news_woke[0] = 0.0
+    return bool(f) and ("launcher" in f.lower() or f.startswith("com.claudecall"))
+def _tv_news_off(wait=60):
+    """Dec 31, he said «بعد الاخبار مابتقفل التلفزيون مش بيرجع لحالته السابقه»: a TV his bulletin woke, that a camera's event took and he closed: nobody opened anything in a minute = off, as it was before the news"""
+    time.sleep(wait); f = tv("focus") or tv("focus")
+    if TV_ORIGIN or not tv("status").startswith("on"): return
+    _news_woke[0] = 0.0
+    if not f or "launcher" not in f.lower() and not f.startswith("com.claudecall") or _watching(): diag("farida news tv: left on, he opened something"); return
+    diag("farida news tv: the TV off again, as before the news: " + tv("off")[-60:])
 
 def _tv_restore(what):
     """The TV back as it was: his volume, then off if it was off, else what was open (and playing) again."""
+    if what != "bulletin" and TV_ORIGIN.get("news"):   # a camera's event came over his bulletin: it goes on, and the TV goes back after it
+        if TV_ORIGIN.get("muted"): _unmute_back(TV_ORIGIN); TV_ORIGIN.pop("muted", None)
+        if farida_news_tv.resume(): return
     o = dict(TV_ORIGIN); _tvo_drop()
     if not o: return
     _unmute_back(o)
@@ -10813,7 +10838,7 @@ def farida_places_op(req):
         l = {x.get("h") for x in farida_board._keys()}; res = farida_places.adopt(req["adopt"], l.pop() if len(l) == 1 else "")
     elif isinstance(req.get("more"), dict): res, code = farida_places.more_op(req["more"]); diag(f"farida places: {len(farida_places.more())} more of the house"); _places_kick.set()
     if res and not {"her", "more", "pic", "names", "sw", "tie", "adopt"} & set(req): _places_kick.set(); diag(f"farida places: {'one saved' if 'set' in req else 'one taken away'}, {len(farida_places.known())} kept")
-    return {"farida_places": farida_places.listed(), "farida_her": farida_places.her(), "farida_names": farida_places.names(), "farida_more": farida_places.more(), "farida_soon": list(farida_kidapp.SOON), "farida_board_phones": len(farida_board._keys()), "farida_pl_pics": farida_places.pics(), **({"farida_more_code": code} if code else {}), **({"result": res} if res else {})}
+    return {"farida_places": farida_places.listed(), "farida_her": farida_places.her(), "farida_names": farida_places.names(), "farida_more": farida_places.more(), "farida_soon": list(farida_kidapp.SOON), "farida_apps": farida_apps.names(), "farida_board_phones": len(farida_board._keys()), "farida_pl_pics": farida_places.pics(), **({"farida_more_code": code} if code else {}), **({"result": res} if res else {})}
 
 def _arr_pic(what, a=None):
     """the arrival card's pictures (Dec 29: what he puts in «أماكني» shows on the screens): who = whose it is (his own from there, else the one kept before), place = the place's logo, home = the home's; b"" = none"""
@@ -13804,6 +13829,12 @@ def _say_heard(pcm16):
     return str(o.get("raw") or o.get("text") or "") if code == 200 else None
 
 def farida_hear_in(obj):
+    """Dec 31 («فريدة تعرف فريدة»): the hearing below, known to the others of her while it goes on (farida_one)"""
+    c = farida_one.claim(obj.get("_dev"), obj.get("_home") is True, obj.get("ago")) if isinstance(obj, dict) else None
+    try: return _farida_hear(obj, c)
+    finally: farida_one.done(c)
+
+def _farida_hear(obj, one=None):
     """POST /farida/hear (build 20; v2 build 23): her burst → what her ears on the NAS made of it. Never kept (except
     `keep` at home: the words wait in memory for her digest), never logged.
     In:  {pcm: base64 int16 LE} or {ulaw: base64 G.711 mu-law, fmt: "ulaw"}, 16 kHz mono, ≤ 30 s; hot: her name as her
@@ -13865,9 +13896,13 @@ def farida_hear_in(obj):
             _ears["strict_no"] = _ears.get("strict_no", 0) + 1
         elif unsure_name and not stale:
             name, text = True, (t2 or r2); _ears["unsure_yes"] = _ears.get("unsure_yes", 0) + 1
+    if name and not (obj.get("_dev") == "tablet" and farida_oncall()):   # (he is on the phone with her: the tablet keeps out of it by itself, and takes nobody's turn)
+        no = farida_one.settle(one, obj.get("strict") is False, obj.get("near"), _ears_num(o.get("len"), 0, 3600, 1) or 0, _ears_name_first(text), twice is not False)
+        if no: name, text, raw, why = False, (text if no == "other" else ""), "", no   # (another of her devices answers it, or it was her own voice from there)
     ans = {"v": 2, "text": text, "raw": raw, "name": name, "why": why, "nsp": nsp0, "alp": alp,
            "cr": _ears_num(o.get("cr"), 0, 1000, 2), "db": _ears_num(o.get("db"), -120, 0), "len": _ears_num(o.get("len"), 0, 3600, 1),
            "ms": _ears_num(o.get("ms"), 0, 3600000) or 0, "q": _ears_num(o.get("q"), 0, 3600000)}
+    farida_one.heard(obj.get("_dev"), why, name, alp, obj.get("near"), obj.get("mic"))
     if stale: ans["stale"] = True
     if not car and farida_oncall(): ans["oncall"] = True
     if name and nm is not None and nm > NAME_MAYBE: ans["maybe"] = True   # her ear may show before anything else is known
@@ -13932,7 +13967,7 @@ def _ears_view():
     return {"up": _ears["ok"], "model": _ears["model"], "heard": _ears["n"], "fails": _ears["fail"], "starts": _ears["starts"], "born": _ears.get("born", 0), "mem": dict(_ears.get("mem") or {}),
             "ms_median": med(_ears["ms"]), "q_median": med(_ears["q"]), "db_median": med(_ears["db"]), "why": dict(_ears["why"]),
             "names": _ears["names"], "soft": dict(_ears["soft"]), "strict_no": _ears.get("strict_no", 0), "unsure_yes": _ears.get("unsure_yes", 0), "nm": [_ears.get(k, 0) for k in ("nm_yes", "nm_alone", "nm_no")], "v1_text": _ears["v1"], "retries": _ears["retry"], "v": _ears["v"], "ctx": _ears["ctx"],
-            "ver": _ears["ver"], "ver_ok": bool(_ears["ver"]) and _ears["ver"] == EARS_VER, "err": _ears["err"]}
+            "one": farida_one.state(), "ver": _ears["ver"], "ver_ok": bool(_ears["ver"]) and _ears["ver"] == EARS_VER, "err": _ears["err"]}
 
 # ---- her mind (build 20, Dec 20; he said «ليه فريده مش بتفتكر حاجه عني ولا بتسمعني عشان تغذي البروفايل بتاعي بمعلومات اكتر
 # عني ولا بتستغل كلامي معاها انها تطور شخصيتها بالاشخاص و بكل فرد بتكلمه ؟ طور الجزء ده كويس»). Her memory had only the
