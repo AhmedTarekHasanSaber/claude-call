@@ -63,7 +63,7 @@ def index():
             if m:
                 was = re.match(r"من «(.+)» في الدفتر القديم$", m.group(1))
                 heads.setdefault(was.group(1) if was else re.split(r" \((?:he|Dec|things|she)", m.group(1))[0], []).append(short)
-            m = re.match(r"### (.+)", line)
+            m = re.match(r"### (.+)", line) or re.match(r"\s*(?:- )?(?:\*\*)?((?:BUILD|Build) [\d.]*\d)", line)
             if m and short not in nums.setdefault(m.group(1), []): nums[m.group(1)].append(short)
         js |= set(re.findall(r"`(\w+_ui\.js)`", t))
         cls |= set(re.findall(r"`([A-Z][a-z]\w*)`", " ".join(re.findall(r"Tests?:(.*?)(?:\.\s|\n\n|$)", t, re.S))))

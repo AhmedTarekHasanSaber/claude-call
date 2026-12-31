@@ -85,6 +85,9 @@
   "home" = she loosens it, it swings and falls, she looks relieved. Visual only, no sound; kept across a restart
   (`tieOn`); hidden while a screen covers her face. Home needs a FRESH LAN answer from the NAS (office.js), so the tie
   comes off a minute or so after the NAS answers on the house's Wi-Fi. Test `build9_ui.js` E.
+
+(من طلباته مساء Dec 20 وهو في البيت، build 22-24:)
+
 - «عايزها لما تكون سمعتني تعابير عينها تبقي مختلفه عشان اعرف انها تمام»: a distinct «I heard you» look the moment her
   name is confirmed (`Face.heard`), a softer «I hear a voice» while a check runs (`Face.perk`) (build 22).
 - «لو ال connection واقع مثلا يبقي شكلها تعبانه او sick»: offline = a clearly SICK look, not just grey (build 22).
@@ -101,6 +104,7 @@ Dec 28 (he said «زرارين المسح و النقل بياخدوا وقت ط
 فالميه و رتبهم من النسب الاقل للاعلي»): each picture shows the house's `pct` (amber < 40, green ≥ 70) or «شبه <like>» when it looks
 more like another, in the house's order (lowest first, never re-sorted on the phone); the big view's line says it in words; no pct
 (an older house) = nothing shown. Tests: `farida_pics_ui.js`, `pics_pct_ui.js`.
+
 
 ### Build 13
 - **Build 13 (Dec 20): alive** (his ideas above, now built): `alive.js` (`FaridaAlive`, `window.Wave`): a wave of his
@@ -134,7 +138,11 @@ more like another, in the house's order (lowest first, never re-sorted on the ph
   or silent; once per smile, 20 s at least between two. Heartbeat `fc.sm` = how many today since start. Tests:
   `smile_test.js` (core), `build9_ui.js` H. Not measured yet on the MatePad's camera: the 0.085 threshold may need tuning
   from `sm` and what he says.
+
+(من Build 22.1، ليلة Dec 20:)
+
 - Drawing: the chain works (`build8_ui.js`); she drew nothing because no talk could open (the minutes).
+
 
 ### 24.4
 - 24.4 (versionCode 34, Dec 21: «خلي farida تبقي متاثره بحراره الجو و يبقي الخلفيه عندها فيها effects خفيفه اوي بتدل عالجو

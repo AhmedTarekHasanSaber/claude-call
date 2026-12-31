@@ -54,13 +54,21 @@
   begins by any wording, and one failed hearing never closes the voices. THE VOICES' LAB (Dec 25, `farida_lab.py`, `house farida voices lab`): the house keeps the NUMBERS of what she heard (RAM, a day and a half; on the disk only while the program is stopped), people as #1, #2: the limits are set from his own house. RIDDLES, JOKES, STORIES: ALWAYS SOMETHING ELSE (Dec 24 «ابقي قولي حجات مختلفه دايما»): one book, one memory that outlives her updates, a solved riddle rests 45 days, new ones every night (24.77).
   A tie only at his real work, never at home or just outside; she dresses by place, weather and who is in front, always something new, and her eyes stay hers (Dec 26, AGREEMENTS 25.7).
 
+(تحت قاعدة 5 في CLAUDE.md:)
+
      - The bulletin's night camera events (he said Dec 31): when Farida's news says there was motion on the cameras while he slept, she SHOWS one picture per event, chosen so the event itself is clear (for a person passing: the clearest frame of that person, sharp, face/body visible; never just any frame), each laid out like an instant-camera (Polaroid) print with the event's time written in the white strip under the picture.
 
+(تحت قاعدة 5 في CLAUDE.md:)
+
      - The bulletin ON THE TV (he said Dec 31): by default the news plays on the tablet only, at his own volume (so the house isn't disturbed); when he says «شغّليها على التلفزيون» (before or during it) the bulletin opens on the TV, picture and sound, for the whole house to hear, and the tablet goes quiet. Never on the TV by itself.
+
+(تحت قاعدة 6 في CLAUDE.md: ذاكرة واحدة وشخصية واحدة لكل التطبيقات.)
 
      FARIDA KNOWS FARIDA (he said Dec 31): when a Farida app SEES another Farida on another device (her face on a screen in front of its camera) or HEARS her voice from another device, it knows it is herself, the same one house Farida, and never treats her as a stranger, a person to learn, or speech to answer (no echo talks between two devices); she may notice it warmly («دي أنا على التابلت») but one device answers, the others stay quiet. The house knows which device is speaking, so the others can tell her voice from a person's.
      FARIDA SHOWS HER FEELINGS (he said Dec 31): more emotion in her VOICE and her FACE, like emoji come alive, in every app with her face: laughing = her eyes narrow and she shakes; angry = her eyes go red and glow and smoke comes out; bored = her eyes half close and drop down and she puffs; «وحاجات كده أكتر» (surprise, shy, sleepy, love, proud, sad, thinking...). The feeling comes from what is said and what happens, matches her voice at that moment, and passes; one personality, the same on every device.
      FARIDA IS NATURAL AND FUNNY, AND GROWS DAILY (he said Dec 31; its own thread «تطوير شخصية فريدة»): if someone insults her she is upset, shows the angry feeling and says «كده عيب. ربنا يسامحك»; she answers rhyme-bait the Egyptian way («آه» → «الشارع اللي وراه»; «إيه» → one of «كلبظ بجنيه» / «شيبسي وكاراتيه» / «اشرب نيسكافيه»; «what» → «ازغط بط»); when someone doesn't understand her she sometimes (randomly, not every time) says «هي الشغلانة خدت هوا ولا إيه»; she learns إفيهات from Egyptian films and uses them in place. This must grow EVERY DAY so her personality develops with whoever talks to her and she feels real.
+
+(تحت قاعدة 9 في CLAUDE.md: نفس زراير التابلت في كل تطبيق فيه وشها، المايك فوق شمال والحلقتين تحت شمال.)
 
      (he said Dec 31) under the minutes ring NO «من ٩٠ دقيقة» line; a tap on a top-left button (mic, speaker, camera) shows NO other notice anywhere (bottom right…): the button's own light is the only sign.
      THE BEST MIC, on EVERY phone (he said Dec 31, Layan's phone: its speaker-side mic is weak, the ear one is fine, and Farida often can't hear her): every Farida app tries ALL the

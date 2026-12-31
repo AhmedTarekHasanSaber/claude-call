@@ -1,5 +1,7 @@
 # النسخ والـ APK والتحديث (قواعده هو، منقولة بالحرف من CLAUDE.md)
 
+(تحت «Shipping a new APK» في CLAUDE.md: ممنوع ملف APK في الشات.)
+
 - Every Farida app installs its own new version from inside itself, with no file from Claude: the phone app
   (`dist/claude-call.apk` + `dist/version.json`, its own updater; `CLAUDE_CALL_CHANNEL=<channel> ./tools-push-update.sh`
   pings it), the tablet (`dist/farida*`, the house installs it with no tap), the car box (`dist/farida-car*`), Heba's
@@ -13,8 +15,12 @@
   Dec 30 (he said «نزّلها دلوقتي، ومتسألنيش تاني» when asked about an APK for a feature HE asked for): a native change for something he asked
   for ships without asking him again (still gathered with what is waiting); only our own ideas are asked first (rule 7).
 
+(قاعدة 8 من قواعد كل التطبيقات في CLAUDE.md. «rule N» في الملف ده = القواعد دي.)
+
   8. A tap on the version number checks for an update AT ONCE in EVERY app (he said Dec 29 «سيبها زي تطبيق هبة …», then «ال برامج كلها لو ضغطت علي رقم النسخه يدور علي اخر اصدار»): «دي آخر نسخة ✓», or the newer one is downloaded and installed then and there (Heba's `Updater.res` / `upNow`).
      While a new build is coming down, EVERY app shows it on its screen (he said Dec 31, seeing the tablet's «فريدة الجديدة بتنزل 36%»: «تحفة … طبّقها على كل الـ apps»): the line «فريدة الجديدة بتنزل» with the live percent, a loading bar, the megabytes («12 من 75 ميجا») and an ETA worked out from the real download speed, then the install; the same words and look in every app (phone, tablet, car, TV, Heba's, Layan's, Malika's, the one Farida app).
+
+(تحت قاعدة 11 في CLAUDE.md: رقم نسخة واحد لكل التطبيقات، ونسخة واحدة للكل.)
 
      - HOURLY releases (he said Dec 31, supersedes the gather / one-a-day rule): on the top of EVERY hour a release goes out to all the apps with whatever is READY on main, even if other work is still going; what isn't ready goes in the next hour's release. If NO app has a native change that hour there is no release (UI and house changes reach the devices by themselves, with no APK); if any app has one, ALL apps move to the same new number together (one number for all stays).
      - EVERY HOUR the main chat shows him a table of the number INSTALLED on each device (he said Dec 31 «بجدول كل ساعة كل موبايل وصله نسخة رقم كام»): his phone, the tablet, the car, the TV, Heba's, Layan's, Malika's, each with the build the HOUSE last saw on it and when, next to the number on main; read from the house's own lines, never guessed («لسه ما ظهرش» when the house hasn't seen it).

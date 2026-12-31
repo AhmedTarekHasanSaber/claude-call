@@ -3,6 +3,9 @@
 ## من ««فريدة» on the tablet» في الدفتر القديم
 - Cameras: «Cameras» opens `CamsActivity` (libVLC like Claude TV: every camera over RTSP from the NAS relay, the same
   grid; a tap = that one full screen with its sound, a swipe = the next one, × closes; closes itself after 10 min).
+
+(من طلباته مساء Dec 20 وهو في البيت، build 22-24:)
+
 - «لما ادوس عالكاميرات من بره البيت يجيبلي مكان الفيديوهات صوره بدل فيديو و تكون لحظيه عشان نوفر ال bandwidth»: away,
   the cameras come as live stills (refreshed pictures) instead of video; changes «the cameras' live view stays home
   Wi-Fi only» for stills only (build 23).
@@ -15,6 +18,7 @@
   the house's readings (heartbeat, usage, lines, devices on the network, power, cameras, desk, TVs) on the tablet,
   refreshed in the background (on the home Wi-Fi often, away more sparingly), so a question is answered at once from
   what she holds (with how old it is when it is not fresh), then refreshed (build 23).
+
 
 ### 24.83
 24.83 (versionCode 105, Dec 25): THE CAMERAS' ICON IS OUT ON HER FACE'S SCREEN AND HIS FACE IS ITS KEY. He said (Dec 25, 20:00, dictated): «طلع زرار الكاميرا بره مع بقيه الزراير اللي موجوده على الشاشه بره تحت على

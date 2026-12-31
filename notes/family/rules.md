@@ -2,6 +2,8 @@
 
 قاعدة جديدة للجزء ده تتكتب هنا على طول. القواعد العامة في CLAUDE.md بتمشي هنا كمان.
 
+(تحت قاعدة 5 في CLAUDE.md: كل شخص ليه تطبيقه، ‏APK واحد، ومفاتيح من «أماكني». «rule N» هنا = قواعد كل التطبيقات في CLAUDE.md.)
+
      - switchable: the stars board control, the cameras, the calendar («النتيجة»: the date page, NOT match scores), the clock, the news bulletin, the meetings, the mic (hearing), the speakers (talking), the camera (recognising who is in front by faces), the location (finding the app owner's place).
      - «FARIDA CORE» (he named it Dec 31: «اعتبره فريده core», general features, no switch) = ALWAYS in every Farida app (never switchable): Farida's same face, moves, voice and way of talking, and face recognition when the camera is allowed; the SAME brain (one house memory for saving and reviewing pictures and talk); the minutes + internet counter; the version number + automatic updates; a button that closes the app.
      - The ONE app (tablet thread, Dec 30): Android can't swap a package or keep one targetSdk for all (the tablet needs 28, new phones a high one), so «one APK» = ONE source, ONE page, ONE version number, no code named after a person; each device gets the unified Farida as a SILENT update over the app it already has, and WHO it is comes from the linking, never from the file.

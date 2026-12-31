@@ -23,6 +23,9 @@
   in `apps`, the open one lit, a tap on it brings her face back). Test: `farida_ins_ui.js`.
 
 ## من ««فريدة» on the tablet» في الدفتر القديم
+
+(من طلباته مساء Dec 20 وهو في البيت، build 22-24:)
+
 - «عايز تحكمات اكتر اقدر اعملها من farida mobile … insights اكتر علي farida tablet» (Dec 21): her tab has «فريدة دلوقتي»;
   a tap loads `farida_insights` (home Wi-Fi only) into five cards he arranges (`Arrange` key `farida`): her state + quick
   commands (silent, sleep / wake, say, photo, show clock / weather / cameras / face → `farida_act {cmd, arg}`, then
@@ -59,6 +62,7 @@
   (face / clock / weather / cameras; «صوّري» while `photo`, «حركة جديدة» while `move`); a tap lights at once
   (`FaridaTab.optNow`, 4 s) and her next state corrects it; `now.off` = her screen off by its power button: the grid is
   disabled with «شاشتها مقفولة من زرارها».
+
 
 ### 24.7
 24.7 (versionCode 38, Dec 21, «عايز تحكمات اكتر اقدر اعملها من farida mobile … امكانيات و تحكم و insights اكتر علي

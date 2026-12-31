@@ -5,6 +5,8 @@
 - TVs: clips / live on the Haier TV go back as it was after; the LG TV is driven by the NAS (`/tv2`, DLNA from SSDP);
   never `live_tv` as a test.
 
+(تحت قاعدة 10 في CLAUDE.md، التطوير بالليل 23:00-06:00 لكل التطبيقات: دور التلفزيون فيه. «rule 9» = زراير الوش.)
+
      - «فريدة TV»: its functions are known; making those same functions better is good, nothing new.
        Its functions (he said Dec 29): it opens on the cameras; on stand-by the screensaver of the house's photos and whatever is
        sent to it (the arrival, the stars board …); always a background service so his orders reach the TV and control it.

@@ -33,6 +33,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   that one didn't finish either, no face models for 6 h (voice, eyes, everything else go on; `mdl` says «off (crashed
   while loading)»). A finished or failed load clears the mark. Also seen then: the tablet became device owner
   (setup v9) and AutoTap was on, so updates now install with no tap at all.
+
+(من طلباته مساء Dec 20 وهو في البيت، build 22-24:)
+
 - «عايز كل شخص تتعرف عليه تحط صورته جنبه فال farida mobile app بحيث اقولها اسمه و تتعامل معاه ازاي» and (same night)
   «لما تتعرف علي وش حد جديد تقفل و تفتح عنيها و تضرب فلاش كانها بتصوره و تاخد صورته فعلا و تخليها ايكون علي برنامج farida
   mobile و تكتب جنبه الاسم لو عرفته او غير معروف لحد ماتعرف هوا مين او تتعرف عليه او انا اغيره م ال app و تبدا تبني له
@@ -62,6 +65,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   the picture leaves here; the last one is kept (move the rest, then delete the person). Test: `farida_pics_ui.js`.
 - «لما تشوف اي حد تعرفه تسلم عليه باسمه ولو اكتر من حد تسلم عليهم مع بعض»: she greets people she knows ALOUD by name,
   several together; his explicit exception to «she speaks only when called by her name» (build 23).
+
 
 ### Build 14
 - **Build 14 (Dec 20): her face models run natively.** On the MatePad both onnxruntime-web builds (SIMD 1.22 and plain
@@ -113,9 +117,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   - `house farida` name "mind" (counts only) / "digest" (now). Heartbeat `tk.mind` = facts/house/self[-qN][-e].
   - Tests: `test_farida2.py` (talk → digest → memory, failure keeps the talk, due, deletes, restart, models),
     `mind_test.js`, `wake_ui.js` 12, `farida_tab_ui.js`.
+
+(من Build 22.1، ليلة Dec 20:)
+
 - A stranger near the line was named twice running at .363 and learned into the owner at .40: naming twice running
   needs ≥ .40 (`TWICE_MIN`), the owner learns only at ≥ .45 (`faces.js`; test `faces_test.js`). By design: by day the
   police act, 23-06 a look only, with him in front she asks him who; the new-face blink + flash is build 23.
+
 
 ### 22.6
 - 22.6 (versionCode 28, Dec 21, his ask again with a screenshot of the generic glyphs): each person's REAL face in his

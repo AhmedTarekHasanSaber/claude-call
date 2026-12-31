@@ -1,6 +1,9 @@
 # التابلت: بتسمع اسمها إزاي
 
 ## من ««فريدة» on the tablet» في الدفتر القديم
+
+(من طلباته مساء Dec 20 وهو في البيت، build 22-24:)
+
 - She must answer her name EVERY time and fast (build 22: the wake pipeline is never deaf, single flight, the first
   window after ~2 s, a fuzzy name match, the office rule fixed; the NAS ears return raw words + their own name test).
 - «عايزها تعتمد اكتر علي ال processing الداخلي عشان تبقي اسرع فالعمليات المتعلقه بالتفاعل زي التعرف عالوشوش و الكلام»
@@ -8,6 +11,7 @@
   انقطاع الاتصال برضو هيبقي مفيد جدا»: the tablet is HERS; any local AI model may be installed on it (faces already run
   natively). Next: an on-device spotter for her name (no NAS / internet in the loop, learns his voice from the calls the
   NAS ears confirm), then local speech for short commands when the connection is down (build 24).
+
 
 ### Build 20
 - **Build 20 (Dec 20): she hears her name on the NAS** («فريده بنادي عليها مش بتسمع اسمها»): Google's free name check
@@ -50,11 +54,15 @@
 ### Build 22.1
 - **Build 22.1 (versionCode 23, Dec 20 23:15, at home: «لسه مش بتسمع اسمها … لما بتشوف حد غريب مش بتميزه … حركه الايد
   اللي بتعمل باي باي القديمه الوحشه رجعت … اتاخرت تاني فالفهم و التفاعل»)**:
+
+(من Build 22.1، ليلة Dec 20:)
+
 - Out of minutes is never deaf: today's 90 min / 120 talks over, her ears on the NAS keep checking (Google's check
   does not); her name = `Face.heard` + the line «خلّصنا دقايق الكلام…», no talk (a tap is refused too: the minutes
   stay the limit), counted `oq` in her heartbeat (`talk.js` `useChecks` / `wakeByName`; test `wake_ui.js`).
 - The waste: Dec 20 she used 92 min in 72 talks (64 by her name, many from babble before build 22): talk in the room
   kept each one open up to 10 min. A talk where she said nothing for 40 s (`ROOM_MS`) while people talk ends.
+
 
 ### 22.2
 - 22.2 (versionCode 24, Dec 21 00:30, read on 23: the NAS ears said «unsure» in 97 of 173 checks, `nm` 25 against 4

@@ -9,10 +9,13 @@ The owner talks Egyptian Arabic. Reply in Egyptian colloquial, not فصحى.
 ## كل محادثة تقرا إيه وهي بتبدأ (Dec 31: الدفتر اتقسم)
 1. الملف ده كله (القواعد العامة)، وبعده صفحتين جزءك: `notes/<الجزء>/STATUS.md` (شغال إيه، مفتوح إيه، إيه اللي ما يتكسرش، الخطوة الجاية) و`notes/<الجزء>/rules.md` (قواعده هو للجزء ده).
 2. فهرس `AGREEMENTS.md`، ومنه ملف الموضوع اللي هتلمسه بس. رقم زي 24.81 أو جملة: `grep -rn "24\.81" notes/`.
-3. قبل أي APK أو نسخة أو ترقيم: `notes/releases.md` كله. قبل أي حاجة ليها وش فريدة أو صوتها أو شخصيتها: `notes/tablet/rules.md`.
+3. بتلمس كود مشترك؟ أي حاجة في `web/` (حتى من محادثة تانية): `notes/mobile/rules.md` («رجوع»، الترتيب، التابات، الإنجليزي). أي حاجة في `home-agent/`: `notes/house/rules.md`. أسامي الأجهزة: `notes/network/rules.md`.
+4. أسامي الناس ووشوشهم وأصواتهم وأماكنهم ما تدخلش git ولا الـ logs، من أي جزء (التفاصيل في `notes/tablet/rules.md`).
+5. قبل أي APK أو نسخة أو ترقيم: `notes/releases.md` كله. قبل أي حاجة ليها وش فريدة أو صوتها أو شخصيتها: `notes/tablet/rules.md`.
 
 | المحادثة | الجزء |
 |---|---|
+| المحادثة الرئيسية | `notes/releases.md` (النسخة والجدول كل ساعة)، وصفحات `STATUS.md` |
 | فريدة تابلت، شخصيتها، ألعابها، النشرة | `notes/tablet/` |
 | فريدة موبايل، المكالمات، «أماكني» | `notes/mobile/` |
 | التلفزيونات، شاشة الصور، Farida TV | `notes/tv/` |
@@ -21,9 +24,9 @@ The owner talks Egyptian Arabic. Reply in Egyptian colloquial, not فصحى.
 | الشبكة، خطوط النت، الاستهلاك | `notes/network/` |
 | لوحة النجوم | `notes/board/` (قواعدها هو في `notes/tablet/rules.md`، «THE STARS BOARD») |
 | موبايلات هبة وليان وكوكي، فريدة الواحدة | `notes/family/` (وقواعد التابلت) |
-| البيت: الـ NAS، الدواكر، المكتب | `notes/house/` |
+| البيت: الـ NAS (nas-core)، الدواكر، المكتب | `notes/house/` |
 
-- اتفاق جديد يتكتب ساعتها في ملف موضوعه تحت `notes/` (بأرقامه واختباره)، وقاعدة جديدة لجزء في `rules.md` بتاعه، والقاعدة العامة بس هنا. بعدها `python3 notes/notes.py index`. وانت ماشي حدّث `STATUS.md` بتاع جزءك.
+- اتفاق جديد يتكتب ساعتها في ملف موضوعه تحت `notes/` (بأرقامه واختباره)، وقاعدة جديدة لجزء في `rules.md` بتاعه، والقاعدة العامة بس هنا (ده معنى «goes here» و«its section of AGREEMENTS.md / STATUS.md» تحت). بعدها `python3 notes/notes.py index`. وانت ماشي حدّث `STATUS.md` بتاع جزءك.
 - لو قاعدتين عكس بعض: ما تختارش، بص في `notes/CONFLICTS.md` واسأله.
 
 ## Owner rules (he said them; never forget, never make him repeat them)
@@ -127,8 +130,8 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   5. Each person's app (Heba, Layan, Koky …) has its own special things, chosen by him. HOW (he said Dec 30): ONE Farida APK for every person's device (the same file everywhere, the tablet's Farida); what each one has is a set of FEATURE SWITCHES he turns on/off per person from «أماكني» on his phone, applied from the house with no APK:
      - (المفاتيح، «FARIDA CORE»، الربط والهدف: `notes/family/rules.md`؛ النشرة: `notes/tablet/rules.md`.)
   6. All the apps share ONE memory and ONE personality: the house's Farida (no app keeps a memory or a character of its own).
-     - (فريدة تعرف فريدة، مشاعرها، هزارها وتطورها: `notes/tablet/rules.md`.)
      NO POPUP ON THE CHILDREN'S PHONES (he said Dec 31 ~20:40, after Play Protect's «App scan recommended» stopped Layan's 176: «مش عايز أي popup يطلع عشان ساعات الأطفال مش بتعرف تعمل إيه ومش بتنزل التحديث»): Google's scan question can come with any new APK and we never press or bypass it, so NO new APK is built for the girls' phones (layan, koky) unless he asks; page updates still reach them with no question. Their number may stay behind the release: this is the one allowed exception to «one number for all», and the table shows them as «واقفة بقصد», not as missing. He can reverse it.
+     - (فريدة تعرف فريدة، مشاعرها، هزارها وتطورها: `notes/tablet/rules.md`.)
   7. NOTHING he didn't ask for is added to an app (his example: a button to stop sharing the GPS); an idea of ours is asked first, never shipped on its own.
   - (8. الضغطة على رقم النسخة وشاشة التنزيل: `notes/releases.md`.)
   9. Every app that shows Farida's FACE has the same buttons as the tablet in the same places (he said Dec 29 «يبقي فيها نفس الزراير اللي موجوده ففريده تابلت فوق شمال و تحت شمال»): top left the mic button (`Ears.muted`), bottom left the two rings (her minutes and the internet), working the same way.

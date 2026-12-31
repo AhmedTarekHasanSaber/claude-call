@@ -84,14 +84,15 @@ Rules for whoever changes this project (a person or Claude):
 
 - `board/board.md`: 24.73، 24.76، 24.80
 - `car/car.md`: Build 121، Build 122، Build 125
+- `family/koky.md`: Build 1
 - `mobile/farida-tab.md`: 24.7، 24.55
 - `mobile/places.md`: BUILD 147
 - `tablet/answers.md`: 24.6، 24.9، 24.40، 24.41، 24.42، 24.43، 24.44، 24.45، 24.64، Build 24
 - `tablet/app.md`: 24.63، 24.66، 24.67، 164، BUILD 148، BUILD 149، BUILD 150، Build 8، Build 9، Build 16، Build 18
 - `tablet/face.md`: 24.4، 24.5، 24.19، 24.24، 24.25، 24.26، 24.31، 24.32، 24.54، 24.60، 24.61، 24.68، 24.71، 24.72، 24.96، BUILD 163، Build 10، Build 13، Build 15، Build 17
 - `tablet/games.md`: 24.27، 24.53، 24.62، 24.74، 24.81، 24.85، 24.87، 24.88، 24.90، 24.92، 24.94، 24.95، 24.97، 24.98، 24.99
-- `tablet/hearing.md`: 22.2، 24.18، 24.28، 24.29، 24.57، 24.58، Build 20، Build 22، Build 22.1، Build 24
-- `tablet/home.md`: 24.11، 24.48، 24.52، 24.56، 24.83، BUILD 141، BUILD 143، BUILD 145، BUILD 146
+- `tablet/hearing.md`: 22.2، 24.18، 24.28، 24.29، 24.57، 24.58، Build 20، Build 21، Build 22، Build 22.1، Build 24
+- `tablet/home.md`: 24.11، 24.48، 24.52، 24.56، 24.83، BUILD 141، BUILD 143، BUILD 144، BUILD 145، BUILD 146، BUILD 159، BUILD 160، BUILD 163
 - `tablet/news.md`: BUILD 146
 - `tablet/people.md`: 22.6، 22.7، 22.8، 22.9، 24.1، 24.2، 24.5b، 24.10، 24.13، 24.14، 24.15، 24.17، 24.20، 24.30، 24.33، 24.34، 24.35، 24.36، 24.70، Build 14، Build 19، Build 20
 - `tablet/running.md`: 22.5، 24.46، 24.47، 24.59، 165، Build 12

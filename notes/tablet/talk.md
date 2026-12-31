@@ -83,8 +83,12 @@
   - Tests: `hands_test.js` (the anchors, the letterbox, the decoding, the upright crop and the way back, the pose on synthetic
     hands incl. a tilted head, the holding rule, the models' shapes + timing), `shush_ui.js` (A: the silence in the page; B: the
     chain on real photos). Both run from `page_ui.js`. Update to the hand models = change `vendor/*.onnx` and run both.
+
+(من طلباته مساء Dec 20 وهو في البيت، build 22-24:)
+
 - «عايزها تتعلم من نفس كلام farida mobile عشان تطور بسرعه»: her mind also learns from his calls with the phone app
   (the NAS's call logs) (build 23).
+
 
 ### 22.3
 - 22.3 (versionCode 25, Dec 21 night): the minutes count ONLY real talk (his voice or hers, `talk.js` `countOpen`; the
