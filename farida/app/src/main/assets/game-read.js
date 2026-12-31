@@ -428,7 +428,7 @@
   function restart() { const q = q0(), c = card(q); deal(q, c.id); q.hit = q.bad = ""; q.pic = q.dots = 0; q.st = "redo"; q.at = now(); step([say("restart")]); paint(); }
   function next() { const q = q0(); if (q.star ? q.got >= TEN : q.i >= q.l.length - 1) return q.star ? won() : done(); ask(q.i + 1); }
   /** not heard well: «ماسمعتش كويس، تاني كده؟», the same card, nothing more of it shown or said: twice; the third time it is put back */
-  function unsure() { const q = q0(), k = kindOf(card(q).id); S.unsure++; q.un++; q.spoke = now(); if (q.un > 2) return unheard("voice"); step([k === "l" || k === "e" ? say("hear", 1) : say("hear")]); }   // (a letter: always the words with no «إيه» in them, whichever letter it is)
+  function unsure() { const q = q0(), k = kindOf(card(q).id); S.unsure++; q.un++; q.spoke = now(); if (q.un > (q.deaf ? 1 : 2)) return unheard("voice");   /* (Dec 30, 22:06: three «ماسمعتش» on every card while her ears didn't catch the child: once a card went unheard, one is enough) */ step([k === "l" || k === "e" ? say("hear", 1) : say("hear")]); }   // (a letter: always the words with no «إيه» in them, whichever letter it is)
   /** nobody could hear what she said (three tries, or the minute ran out on her words), her pen went down, the room is too loud: no mistake and nothing lost. The card goes back, third in line,
    *  and another one of its kind is asked in its place: by the finger when it is the second time running or her ears are no use now. Three minutes run out like this: the game ends kindly */
   function unheard(why) {
