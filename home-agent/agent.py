@@ -11313,14 +11313,27 @@ def _news_shots(since):
     l = [{"k": c["name"], "t": float(c["t"]), "end": float(c["t"]) + max(4, c.get("dur") or 0)} for c in _clips_list(400) if since <= c["t"] < time.time() - 900]   # (fifteen minutes old: its faces are looked at by then)
     return sorted(l, key=lambda e: e["t"]) if l or os.access(CLIPS, os.R_OK | os.X_OK) else None
 
+def _news_clips(e):
+    """each camera's own clip of an event, in time order: those its split screen was made of, and any other within its time (a clip's json says when it began; not always when it ended)"""
+    near, own = {}, []
+    try: own = [str(n) for n in json.load(open(os.path.join(CLIPS, e["k"][:-4] + ".json"))).get("clips") or []]
+    except (OSError, ValueError, AttributeError): pass
+    for jp in glob.glob(os.path.join(CLIPS, "face_*.json")):
+        n = os.path.basename(jp)[:-5] + ".mp4"
+        if not os.path.exists(jp[:-5] + ".mp4"): continue
+        try: a = float(json.load(open(jp)).get("start") or 0)
+        except (OSError, ValueError, TypeError, AttributeError): continue
+        if n in own or n == e["k"] or (e["t"] - 120 < a < e["end"] and clip_meta(n)[1] > e["t"]): near[n] = a
+    for n in own + [e["k"]]:
+        if n.startswith("face_"): near.setdefault(n, e["t"])
+    return sorted((n for n in near if os.path.exists(os.path.join(CLIPS, n))), key=lambda n: near[n])
+
 def _news_shot(e):
     """one event → (its clearest picture of the one who passed, the event's time) | None nobody clear | False = the eyes don't answer: from each camera's own clip of it, never the split screen"""
     if not cam_eyes.ST.get("ok"): return False
     l = []
-    for n, (a, b, *_x) in sorted(_who_map().items(), key=lambda x: x[1][0]):
-        fp = os.path.join(CLIPS, n)
-        if not (n == e["k"] or (a < e["end"] and e["t"] < b)) or not os.path.exists(fp): continue
-        t0, t1, _c = clip_meta(n); ev = None
+    for n in _news_clips(e):
+        fp = os.path.join(CLIPS, n); t0, t1, _c = clip_meta(n); ev = None
         try: ev = float(json.load(open(fp[:-4] + ".json"))["event"])
         except (OSError, ValueError, KeyError, TypeError): pass
         ss = max(0.0, (ev or t0) - t0 - 2); l.append({"fp": fp, "ss": ss, "span": max(4.0, min(45.0, t1 - t0 - ss)), "ev": ev or t0})

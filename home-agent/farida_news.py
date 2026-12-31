@@ -781,7 +781,11 @@ def cmd(what=""):
             with open(_path("shows.json"), encoding="utf-8") as f: l = json.load(f)
         except (OSError, ValueError): l = []
         return f"{len(l)} kept, last time {_st.get('shows')}\n" + "\n".join(f"{time.strftime('%d/%m %H:%M', time.localtime(x['at']))} {x['s']}: {x['t']}" for x in l[:40])
-    if what == "shots": _st.update(shoot=True, shotw=0); _st["wake"].set(); return "the night's camera events are looked at now (house farida news)"
+    if what == "shots":
+        with _lock:
+            d = _load(); d["shots"] = {k: v for k, v in (d.get("shots") or {}).items() if v}   # (those without a picture are looked at again)
+            if d.get("day"): _keep(d)
+        _st.update(shoot=True, shotw=0); _st["wake"].set(); return "the night's camera events are looked at now (house farida news)"
     if what == "make": _st.update(force=True, busy="", wait=0.0); _st["wake"].set(); return "she writes it now; ready in about 10 minutes (house farida news)"
     v, d = view(), _load()
     if what == "heads": return "\n".join(f"[{x['k']}] {x['h']} · {x['src']}{' · picture' if x['pic'] else ''}\n   {x['say']}" for x in v["items"] if x["k"] in CATS or x["k"] in ("bye", "usd")) or "nothing yet"

@@ -42,5 +42,17 @@ class Prints(unittest.TestCase):
             l = P.whole(fp, 2, 3); self.assertEqual(len(l), 9); b = P.cut(l[4], [500, 200, 120, 300], [1280, 720]); self.assertEqual(b[:3], b"\xff\xd8\xff")
             q = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", "-f", "mjpeg", "-i", "pipe:0"], input=b, capture_output=True).stdout.decode().strip(); self.assertEqual(q, "720,720")
 
+    def test_an_events_own_clips(self):   # Dec 31: a clip's json has no end: every event had «0 clips»
+        import json; from unittest import mock; import agent
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(agent, "CLIPS", d), mock.patch.object(agent, "clip_meta", lambda n: {"face_a.mp4": (1000, 1030, "A"), "face_b.mp4": (1040, 1070, "B"), "face_c.mp4": (900, 930, "C"), "face_d.mp4": (1500, 1530, "D")}[n]):
+            for n, s in (("a", 1000), ("b", 1040), ("c", 900), ("d", 1500), ("gone", 1010)):
+                json.dump({"start": s, "camera": n}, open(os.path.join(d, f"face_{n}.json"), "w"))
+                if n != "gone": open(os.path.join(d, f"face_{n}.mp4"), "w").close()
+            agent_e = {"k": "mix-1.mp4", "t": 1000.0, "end": 1070.0}
+            json.dump({"start": 1000, "end": 1070, "clips": ["face_a.mp4", "face_gone.mp4"]}, open(os.path.join(d, "mix-1.json"), "w"))
+            self.assertEqual(agent._news_clips(agent_e), ["face_a.mp4", "face_b.mp4"])
+            os.remove(os.path.join(d, "mix-1.json")); self.assertEqual(agent._news_clips(dict(agent_e, k="mix-1.mp4")), ["face_a.mp4", "face_b.mp4"])
+            self.assertEqual(agent._news_clips({"k": "face_d.mp4", "t": 1500.0, "end": 1530.0}), ["face_d.mp4"])
+
 
 if __name__ == "__main__": unittest.main()
