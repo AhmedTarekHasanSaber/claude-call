@@ -12,7 +12,8 @@
   const D = W.document, P = W.FaridaPlug, KEY = "faridaNews", GAP = 2 * 3600000, FRESH = 40 * 60000, WAIT = 10 * 60000, FROM = 5, TO = 14, IN = "cubic-bezier(.22,1,.36,1)";
   const KIND = { hello: ["sun", "#ffd28a", "صباح الخير"], house: ["house", "#a9c7ff", "البيت"], eg: ["map-pin", "#7cc4ff", "مصر"], world: ["globe-hemisphere-west", "#97a4ff", "العالم"], money: ["chart-line-up", "#c9a6ff", "اقتصاد"],
     usd: ["currency-circle-dollar", "#8fd3a6", "الدولار"], ai: ["brain", "#62dcd6", "ذكاء اصطناعي"], aisec: ["shield-warning", "#ff9d8a", "اختراقات الذكاء الاصطناعي"], ea: ["tree-structure", "#e3b77c", "Enterprise Architecture"], tech: ["cpu", "#74bfe0", "تكنولوجيا"], sec: ["shield-warning", "#ffa3cf", "اختراقات وأمان"], bye: ["sun", "#ffd28a", "يومك جميل"] };
-  const post = (p, o) => fetch("nas/" + p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(o) });
+  /** to the house through the bridge (talk.js nasPost): the tablet's own screen can't send a page's POST itself (Dec 31, he said «زرار ال share مش شغال»: neither «share» nor a thumb had ever reached the house) → {code, b} */
+  const post = async (p, o) => { try { return { code: 200, b: await W.Talk.nasPost(p, o, 12000) }; } catch (e) { return { code: (e && e.code) || 0, b: null }; } };
   const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)), diag = (e, w) => { try { W.FaridaDiag.add("news", w + ": " + ((e && e.message) || e)); } catch (x) { /* fine */ } }, log = (t) => { try { console.log("[news] " + t); } catch (e) { /* fine */ } };
   let M = null, day = null, got = 0, asking = null, cur = null, over = null, el = null, box = {}, mine = false, no = "", calmAt = 0; const C = { plays: 0, whole: 0, waits: 0, miss: 0 }, kept = new Map();
   const mem = () => { if (!M) { try { M = JSON.parse(W.localStorage.getItem(KEY) || "{}") || {}; } catch (e) { M = {}; } } return M; };
@@ -119,12 +120,12 @@
   let noteT = 0; const note = (t, ok) => { box.note.textContent = t; box.note.classList.toggle("ok", !!ok); box.note.classList.add("on"); clearTimeout(noteT); noteT = setTimeout(() => box.note.classList.remove("on"), ok ? 2600 : 5000); };
   async function share() {
     const x = shown(); if (!x || !x.id || box.share.classList.contains("busy")) return false; box.share.classList.add("busy"); C.shares = (C.shares || 0) + 1; let r = null;
-    try { const a = await post("farida/news", { id: x.id, share: true }); r = await a.json(); } catch (e) { r = null; }
+    try { const a = await post("farida/news", { id: x.id, share: true }); r = a.b; if (!r) diag("the house: " + a.code, "share"); } catch (e) { r = null; }
     box.share.classList.remove("busy"); const ok = !!(r && r.ok); note(ok ? "اللينك راح لموبايلك" : (r && r.why) || "ماعرفتش أوصل للبيت. جرّب تاني.", ok); return ok;
   }
   async function tell() {
     if (telling) return; telling = true; toldAt = now();
-    try { for (const id of Object.keys(mem().v || {})) { const v = mem().v[id], r = await post("farida/news", { id, v }); if (!r.ok && r.status !== 404 && r.status !== 400) break; if (r.ok) C.heardVotes = (C.heardVotes || 0) + 1; if (mem().v[id] === v) { delete mem().v[id]; save(); } } }
+    try { for (const id of Object.keys(mem().v || {})) { const v = mem().v[id], r = await post("farida/news", { id, v }); if (r.code !== 200 && r.code !== 404 && r.code !== 400) break; if (r.code === 200) C.heardVotes = (C.heardVotes || 0) + 1; if (mem().v[id] === v) { delete mem().v[id]; save(); } } }
     catch (e) { /* later */ } finally { telling = false; }
   }
 
