@@ -1735,13 +1735,15 @@
   /** her voice waits (he talks) … and goes on, or what was left of it is dropped (he said something) */
   //  Her voice «cuts in the middle of a word and comes back» (open since Dec 23). His evening of Dec 31, read off her own marks: 12 of the 25 times her voice stopped, nobody had said a word;
   //  it stood still 1.5 s (2.3 at most) and went on from the same letter. So a sound in the room only makes her speak SOFTER (S.soft); she stops when a word of it is written, as before, and a
-  //  cough, a door, a laugh across the room never stops her. Marks: «low» = softer, «still» = a word came and she stopped. S.tune.soften === false = she stops at any sound, as till page 52
+  //  cough, a door, a laugh across the room never stops her. Marks: «low» = softer, «still» = a word came and she stopped. S.tune.soften === false = she stops at any sound, as till page 52 (the car and the phones: that way for now, softens())
   const SOFT = .2, SOFT_ECHO = 2600;
+  /** the tablet first (he said yes to it there, Jan 1): the car and the phones stay as they were till an evening of real talk on the tablet is compared; S.tune.soften = true / false says it for any */
+  const softens = () => (S.tune.soften != null ? S.tune.soften !== false : !((window.FaridaCar && FaridaCar.on) || (window.FaridaKid && FaridaKid.on)));
   const loudness = (live, v) => { const g = live.outGain && live.outGain.gain; if (!g) return false; try { const t = live.outCtx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, .03); } catch (e) { g.value = v; } return true; };
   function pauseHer(live, word) {
     if (S.soft && word) { S.soft = false; tl("still"); try { live.outCtx.suspend().catch(() => {}); } catch (e) {} return; }   // somebody does speak: now she waits, and goes on or not as ever
     if (S.paused || (S.steady || 0) > Date.now() || !live.outCtx || !(live.speaking || live.remainingMs > 0)) return; S.paused = true; S.stoodAt = Date.now();
-    if (!word && S.tune.soften !== false && loudness(live, SOFT)) { S.soft = true; tl("low"); return; }
+    if (!word && softens() && loudness(live, SOFT)) { S.soft = true; tl("low"); return; }
     try { live.outCtx.suspend().catch(() => {}); } catch (e) {}
   }
   /** one or two words that she is saying herself just now: maybe her own voice in the room, maybe a child who says it after her. She isn't stopped for it; it is asked as his when his turn is over */
