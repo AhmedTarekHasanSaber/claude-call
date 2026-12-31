@@ -113,6 +113,7 @@ const tapFace = (page) => page.mouse.click(640, 400);
     await page.waitForTimeout(300);
     check(await page.evaluate(() => !Faces.S.police && Face.expression !== 'police'), 'a stranger: no police act while silent');
     // the orange survives every look she can make: hearts, police, anger, a blink, the small eyes over the clock, the cameras screen
+    await page.evaluate(() => { const D = window.FaridaWardrobe; if (D) { D.S.bareTill = Date.now() + 1e9; D.put('', '', ''); } });   // (her clothes by the hour, a night cap at 4 am, are no eyes: this test failed by the hour, Dec 31)
     for (const ex of ['love', 'police', 'angry', 'sad', 'joy', 'asleep', 'dizzy']) {
       await page.evaluate((e) => Face.set(e), ex); await page.waitForTimeout(550);
       const c = await eyeColour(page);
