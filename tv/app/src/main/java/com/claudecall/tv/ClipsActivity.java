@@ -394,7 +394,7 @@ public class ClipsActivity extends Activity {
 
     void ended(String name) {
         if (!name.equals(playing)) return;
-        if (mainPos >= 0) { if (!waiting) ask("on", mainPos); return; }   // (a «more» chapter's end: the next one, or the line again)
+        if (mainPos >= 0) { if (!waiting) { waiting = true; say("ثواني، الجزء اللي بعده…", 30000); ask("on", mainPos); } return; }   // (a «more» chapter's end: the next one, or the line again)
         if (viewMode) { stopPlayer(); playing = null; state(); finish(); return; }
         line.remove(name); next();
     }
@@ -516,9 +516,17 @@ public class ClipsActivity extends Activity {
     }
 
     void newsKey(String a) {
+        // (Dec 31 he pressed OK and the details never came: the line went on while the house gathered them, so he pressed
+        // again and each press asked for another story. Now OK pauses the line at once and waits with words on the screen;
+        // OK while it waits only says it is coming; OK in a chapter = back to the line.)
+        if (a.equals("ok") && waiting) { say("لسه بجهّز التفاصيل… السهم يمين أو شمال يرجّعك للنشرة", 60000); return; }
         if (a.equals("ok") && mainPos >= 0) { long at = mainPos; say("نكمّل النشرة"); backToLine(); ask("back", at); return; }
+        if (a.equals("ok")) {
+            mainPos = p == null ? 0 : Math.max(0, p.getTime()); waiting = true;
+            if (p != null) p.pause();
+            say("ثواني، بجيبلك تفاصيل أكتر…", 60000); ask("ok", mainPos); return;
+        }
         if (mainPos >= 0 && (a.equals("prev") || a.equals("next"))) { long at = mainPos; backToLine(); ask(a, at); return; }   // (out of «more», then the story before / after)
-        if (a.equals("ok")) say("ثواني، بجيبلك تفاصيل أكتر");
         long pos = p == null ? 0 : Math.max(0, p.getTime());
         ask(a, mainPos >= 0 ? mainPos : pos);
     }
@@ -551,7 +559,7 @@ public class ClipsActivity extends Activity {
         if (a.equals("on") && mainPos < 0) return;   // (he went back to the line meanwhile)
         if (a.equals("ok") && mainPos >= 0 && !waiting) return;
         if (j == null) {
-            if (a.equals("on")) { long at = mainPos; backToLine(); ask("back", at); }
+            if (more) { long at = mainPos; backToLine(); ask("back", at); say("البيت مردّش، كمّلنا النشرة"); }
             else if (!a.equals("back")) say("البيت مردّش، جرّب تاني");
             return;
         }
@@ -563,12 +571,12 @@ public class ClipsActivity extends Activity {
             h.removeCallbacks(askOn); h.postDelayed(askOn, again * 1000L);
             return;
         }
-        if (!t.isEmpty()) say(t);
+        if (!t.isEmpty()) say(t); else if (more) noteOff.run();
         if (more && j.has("play")) {   // a chapter of «more»: the line waits where it was
             if (mainPos < 0) mainPos = p == null ? 0 : Math.max(0, p.getTime());
             waiting = false; h.removeCallbacks(askOn);
             tries = 0; play("more", j.optString("play"), 0);
-        } else if (a.equals("on")) {   // nothing more: the line again
+        } else if (more) {   // nothing (more): the line again
             long at = mainPos; backToLine(); ask("back", at);
         } else if (j.has("seek") && mainPos < 0 && p != null) {
             long to = Math.max(0, j.optLong("seek"));
@@ -577,8 +585,10 @@ public class ClipsActivity extends Activity {
     }
 
     void backToLine() {
-        long at = mainPos; mainPos = -1; waiting = false; h.removeCallbacks(askOn);
+        long at = mainPos; boolean paused = waiting && p != null && "more".equals(playing) == false;
+        mainPos = -1; waiting = false; h.removeCallbacks(askOn);
         if (mainUrl == null) { finish(); return; }
+        if (paused) { p.play(); noteOff.run(); return; }   // (still the line itself, only paused: it goes on)
         tries = 0; startAt = at; reseek = true; play(mainName, mainUrl, 0);
         h.postDelayed(() -> reseek = false, 3000);
     }
