@@ -79,6 +79,13 @@ public class ClipsActivity extends Activity {
     final List<String> line = new ArrayList<>();   // picked, in play order; line[0] plays when `playing` is set
     String playing;   // the clip on the screen now (name), null = nothing
     String viewUrl;   // VIEW mode: the one clip
+    // his bulletin on the TV (he said Dec 31): the remote drives it. RIGHT = the story before, LEFT = the next one,
+    // UP = 👍 more of this kind, DOWN = 👎 none of this kind again, OK = more about this story, OK again = back to the line.
+    // The house answers each key {seek: ms | play: url | say: text}; a «more» film ends back where the line stopped.
+    String newsKey, mainUrl, mainName;
+    long mainPos = -1;   // >= 0: a «more» film is on, the line waits at this ms
+    long startAt;        // where the next play starts (ms)
+    TextView note;
     long playStartT;  // the playing clip's start (epoch s), for the clock
     int tries;
     final Map<String, LinearLayout> rows = new HashMap<>();
@@ -167,6 +174,9 @@ public class ClipsActivity extends Activity {
             String base = d.getScheme() + "://" + d.getAuthority();
             if (!base.equals(nas)) { nas = base; getSharedPreferences("tv", MODE_PRIVATE).edit().putString("nas", base).apply(); }
             viewMode = true; viewUrl = d.toString();
+            java.util.regex.Matcher nm = java.util.regex.Pattern.compile("/newstv/([0-9a-f]{32})\\.mp4").matcher(viewUrl);
+            newsKey = nm.find() ? nm.group(1) : null; mainPos = -1; startAt = 0;
+            if (newsKey != null) { mainUrl = viewUrl; mainName = d.getLastPathSegment(); }
             line.clear(); h.removeCallbacks(refresh);
             panel.setVisibility(View.GONE); panelShown = false; msg.setVisibility(View.GONE);
             String n = d.getLastPathSegment();
@@ -362,6 +372,7 @@ public class ClipsActivity extends Activity {
         p.setVideoScale(MediaPlayer.ScaleType.SURFACE_BEST_FIT);
         Media m = new Media(vlc, Uri.parse(url));
         m.setHWDecoderEnabled(true, tries < 1);
+        if (startAt > 0) { m.addOption(":start-time=" + (startAt / 1000.0)); startAt = 0; }
         p.setMedia(m); m.release();
         final MediaPlayer me = p;
         p.setEventListener(ev -> {
@@ -381,6 +392,7 @@ public class ClipsActivity extends Activity {
 
     void ended(String name) {
         if (!name.equals(playing)) return;
+        if (mainPos >= 0) { backToLine(); return; }
         if (viewMode) { stopPlayer(); playing = null; state(); finish(); return; }
         line.remove(name); next();
     }
@@ -388,6 +400,7 @@ public class ClipsActivity extends Activity {
     void failed(String name, String url, long t0) {
         if (!name.equals(playing)) return;
         if (++tries <= 1) { final int k = tries; h.postDelayed(() -> { if (name.equals(playing)) { tries = k; play(name, url, t0); } }, 1500); return; }
+        if (mainPos >= 0) { backToLine(); return; }
         if (viewMode) { stopPlayer(); playing = null; state(); finish(); return; }
         line.remove(name); next();
     }
@@ -471,6 +484,10 @@ public class ClipsActivity extends Activity {
                 if (e.getAction() == KeyEvent.ACTION_DOWN) stopNow();
                 return true;
         }
+        if (viewMode && newsKey != null) {
+            String a = newsAction(code);
+            if (a != null) { if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) newsKey(a); return true; }
+        }
         if (viewMode) return super.dispatchKeyEvent(e);
         boolean nav = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_LEFT
                 || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
@@ -481,6 +498,80 @@ public class ClipsActivity extends Activity {
         }
         if (nav) poke();
         return super.dispatchKeyEvent(e);
+    }
+
+    // ---------------- his bulletin: the remote ----------------
+
+    static String newsAction(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return "prev";   // (his words: the right arrow = the story before)
+            case KeyEvent.KEYCODE_DPAD_LEFT: return "next";
+            case KeyEvent.KEYCODE_DPAD_UP: return "up";
+            case KeyEvent.KEYCODE_DPAD_DOWN: return "down";
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER: return "ok";
+        }
+        return null;
+    }
+
+    void newsKey(String a) {
+        if (a.equals("ok") && mainPos >= 0) { say("نكمّل النشرة"); backToLine(); ask("back", 0); return; }
+        if (a.equals("ok")) say("ثواني، بجيبلك تفاصيل أكتر");
+        long pos = p == null ? 0 : Math.max(0, p.getTime());
+        ask(a, mainPos >= 0 ? mainPos : pos);
+    }
+
+    /** GET <nas>/newstv/<key>/<action>?pos=<ms>&more=<0|1> → {seek, play, say} */
+    void ask(String a, long pos) {
+        final String key = newsKey, u = nas + "/newstv/" + key + "/" + a + "?pos=" + pos + "&more=" + (mainPos >= 0 ? 1 : 0);
+        new Thread(() -> {
+            JSONObject r = null;
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+                c.setConnectTimeout(4000); c.setReadTimeout(a.equals("ok") ? 60000 : 8000);
+                int code = c.getResponseCode();
+                if (code == 404) r = new JSONObject();   // (a house that doesn't know the key yet: quiet)
+                if (code == 200) {
+                    InputStream in = c.getInputStream(); ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[4096]; int n;
+                    while ((n = in.read(b)) > 0) o.write(b, 0, n);
+                    r = new JSONObject(o.toString("UTF-8"));
+                }
+                c.disconnect();
+            } catch (Exception ex) { Log.w(TAG, "bulletin key " + a + ": " + ex); }
+            final JSONObject j = r;
+            h.post(() -> answered(key, a, j));
+        }, "news-key").start();
+    }
+
+    void answered(String key, String a, JSONObject j) {
+        if (!key.equals(newsKey) || isFinishing()) return;
+        if (j == null) { if (!a.equals("back")) say("البيت مردّش، جرّب تاني"); return; }
+        String t = j.optString("say", "");
+        if (!t.isEmpty()) say(t);
+        if (j.has("play") && a.equals("ok") && mainPos < 0) {   // more about this story: the line waits where it was
+            mainPos = p == null ? 0 : Math.max(0, p.getTime());
+            tries = 0; play("more", j.optString("play"), 0);
+        } else if (j.has("seek") && mainPos < 0 && p != null) {
+            p.setTime(Math.max(0, j.optLong("seek")));
+        }
+    }
+
+    void backToLine() {
+        long at = mainPos; mainPos = -1;
+        if (mainUrl == null) { finish(); return; }
+        tries = 0; startAt = at; play(mainName, mainUrl, 0);
+    }
+
+    final Runnable noteOff = () -> { if (note != null) note.setVisibility(View.GONE); };
+    void say(String t) {
+        if (note == null) {
+            note = text("", 26, true);
+            note.setBackground(round(0xB3000000, 0, 14));
+            note.setPadding(36, 18, 36, 18);
+            FrameLayout.LayoutParams l = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            l.topMargin = 48; root.addView(note, l);
+        }
+        note.setText(t); note.setVisibility(View.VISIBLE);
+        h.removeCallbacks(noteOff); h.postDelayed(noteOff, 3500);
     }
 
     @Override public void onBackPressed() {
