@@ -5815,7 +5815,7 @@
         if (!live) return;
         live.setMuted(muted);
         lastVoice = Date.now();   // muting is not silence: don't hang up on him for it
-        if (muted) clearTimeout(endH);
+        if (muted && !(answered && !isDial)) clearTimeout(endH);   // he answered already: a mute doesn't keep the call open (Dec 31: it hung on till Google's line broke)
         // no note to Claude: he mutes to read the captions or for noise around him, and every note made it answer
         // («أنا مستني تشيل الميوت»), over and over as he toggled it. Silence goes out while muted, so it isn't kept waiting.
       };

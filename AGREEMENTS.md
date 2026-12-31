@@ -659,6 +659,8 @@ Rules for whoever changes this project (a person or Claude):
   was open and silent ≥ 5 s, or he talked ≥ 20 s and nothing was understood (`micBad`). Test: `phone_issues_ui.js`.
 - Dec 30 (calls review): a Gemini drop AFTER he answered (only the goodbye cut) is no problem, in «المشاكل» or the call's log;
   before his answer it still is. After noon the call's prompt says no «صباح…» (`vibe`). Test: `goodbye_drop_ui.js`.
+- Dec 31 (calls review): once he has ANSWERED a question / report call, muting no longer cancels its hang-up (9 s at most): he tapped
+  «تمام», muted, and the call hung on till Google's line broke. Before his answer a mute still keeps it open. Test: `mute_after_answer_ui.js`.
 
 ## The split screen's sound follows the motion (he said Dec 15)
 - «الصوت مش واضح خالص… المفروض الصوت يشتغل من الكاميرا اللي فيها motion و كل ما الـ motion يروح لكاميرا تانيه ينقل صوت
