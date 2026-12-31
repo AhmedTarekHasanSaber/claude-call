@@ -817,7 +817,9 @@ class Doors(unittest.TestCase):
         i = self.phone("farida_insights")["farida_insights"]["meet"]; self.assertEqual((i["on"], i["today"], i["today_mins"], i["wait"], i["why"], i["last"]), (1, 2, 35, 4, "hold", None))
         agent._farida_hbt["tk"]["meet"] = "0.2.35.0.hold"; self.written(); i = self.phone("farida_insights")["farida_insights"]["meet"]; self.assertEqual((i["on"], i["since"], i["last"]["title"], "text" in i["last"]), (0, None, GOOD["title"], False))
         self.post("start", ID2); i = agent.farida_insights()["meet"]; self.assertEqual((i["on"], i["mins"], i["last"]["id"]), (1, 0, ID))
-        for c in ("meet_on", "meet_off"): self.assertIn(c, agent.FARIDA_ACTS); self.assertEqual(agent.farida_act(c)["cmd"], c)
+        for shut in ("1", ""):   # Dec 31: her camera closed by hand, on his phone's grid
+            with mock.patch.dict(agent._fnow): agent._farida_now_in("0000-face", cam=shut); self.assertEqual(agent._farida_now()["cam"], 0 if shut else 1)
+        for c in ("meet_on", "meet_off", "cam_on", "cam_off"): self.assertIn(c, agent.FARIDA_ACTS); self.assertEqual(agent.farida_act(c)["cmd"], c)
 
     def test_her_report_gets_in(self):
         """what the app itself says every two minutes: every key of Diag.java's is let in (one that isn't is lost without a word: `meet` was, till this test)"""

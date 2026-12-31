@@ -63,6 +63,7 @@
   };
   async function takeNow(sec) {
     if (P.busy) return { ok: false, say: "لسه بصوّر" };
+    if (window.Senses && Senses.camShut && Senses.camShut()) return { ok: false, say: "الكاميرا بتاعتي مقفولة ومش شايفة: افتحوها من الزرار اللي فوق على الشمال وأنا أصوّر" };
     P.busy = true;
     const cd = countdown(), num = cd.querySelector("b"), fl = overlay("flash");
     try {

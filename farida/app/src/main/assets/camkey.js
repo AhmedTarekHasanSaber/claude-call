@@ -31,8 +31,9 @@
   /** her picture of the room is dark now. One from before a sleep says nothing of now (build 133) */
   const old = () => { try { const n = W.Senses, a = n && n.rgbAt; return typeof a === "number" && Math.abs(Date.now() - a) > 1500; } catch (e) { return false; } };
   const dark = () => { try { const l = W.Senses && W.Senses.lum; return typeof l === "number" && l >= 0 && l < 10 && !old(); } catch (e) { return false; } };
-  /** why she can't see him at all now: "eyes" (they don't work), "nobody" (she has no face of his), "hidden" (something lies over her page: her eyes rest), "dark" (the room), "" (she can) */
-  const blind = () => { const f = eyes(); if (!f) return "eyes"; if (!owners(f).length) return "nobody"; if (D && D.hidden) return "hidden"; return dark() ? "dark" : ""; };
+  /** why she can't see him at all now: "shut" (her camera closed by hand, Dec 31), "eyes" (they don't work), "nobody" (she has no face of his), "hidden" (something lies over her page: her eyes rest), "dark" (the room), "" (she can) */
+  const camShut = () => { try { const n = W.Senses; return !!(n && n.camShut && n.camShut()); } catch (e) { return false; } };
+  const blind = () => { if (camShut()) return "shut"; const f = eyes(); if (!f) return "eyes"; if (!owners(f).length) return "nobody"; if (D && D.hidden) return "hidden"; return dark() ? "dark" : ""; };
   /** a clock nobody can set: milliseconds since her page began. (It stands still while the tablet sleeps, so the tablet's own clock is asked as well: both must agree) */
   const mono = () => { try { return +W.performance.now(); } catch (e) { return NaN; } };
   /** the newest picture that surely said him: [when it was taken by the tablet's clock, the same by the clock nobody can set, which record] ([0, 0, ""]: none). A face she follows, named him, its newest compare not
@@ -83,7 +84,7 @@
   }
   /** the touch's look (build 133): till she is sure of him, twelve seconds at most. Her eyes still loading, or her picture black: waited for, her camera opened again (once in 20 s) */
   async function seek() {
-    if (ok()) return true; const b = blind(); if (b === "nobody" || b === "hidden") return false;
+    if (ok()) return true; const b = blind(); if (b === "nobody" || b === "hidden" || b === "shut") return false;
     S.asks++; S.saw = 0; look(S.seekMs); paint(); const t0 = S.askAt; let cam = 0;
     while (Date.now() - t0 < S.seekMs && Date.now() >= t0 && !ok()) {
       if (W.FaridaAsleep || (D && D.hidden)) break; const t = Date.now(), n = W.Senses;
@@ -96,7 +97,7 @@
   /** the written line when it isn't him (a card, not a sound; one in four seconds at most: children touch again and again) */
   function no(by) {
     S.noes++; const now = Date.now(); if (now - S.noteAt < NOTE_GAP && now >= S.noteAt) return; S.noteAt = now;
-    const b = blind(), line = b === "eyes" ? "عينيا مش شغالة دلوقتي: افتحها من موبايلك" : b === "nobody" ? "لسه معرفش وشّه: سجّله من الموبايل" : b === "dark" ? "الدنيا ضلمة ومش شايفة: نوّر النور أو افتحها من موبايلك"
+    const b = blind(), line = b === "shut" ? "الكاميرا بتاعتي مقفولة ومش شايفة: افتحها من الزرار اللي فوق على الشمال" : b === "eyes" ? "عينيا مش شغالة دلوقتي: افتحها من موبايلك" : b === "nobody" ? "لسه معرفش وشّه: سجّله من الموبايل" : b === "dark" ? "الدنيا ضلمة ومش شايفة: نوّر النور أو افتحها من موبايلك"
       : b === "hidden" ? "في حاجة مغطية شاشتي ومش شايفة: اقفلها أو افتحها من موبايلك"
       : by === "touch" ? (S.saw > 3 ? "بصّيت ومش متأكدة إنه إنت: قرّب شوية وبُصّ لي من قدام ودوس تاني" : "مش شايفة وش حد قدامي: قرّب وبُصّ لي ودوس تاني") : "لو إنت هو: بُصّ لي ثانية واطلبها تاني";
     try { if (W.Office && W.Office.camsNo) { const el = W.Office.camsNo(line); S.note = el && typeof el === "object" ? el : null; return; } } catch (e) {}
@@ -124,6 +125,7 @@
     S.vno++; const b = blind(); if (!b) S.askAt = Date.now();   // (he is told to look at her: her eyes compare sooner for a moment; talk.js's fresh() already asked for the look itself)
     if (u === "ev") return { result: "(الكاميرات اللي على الشاشة دلوقتي طلعت لوحدها عشان فيه حركة، وهتمشي لوحدها. ماتقوليش إنك فتحتيها ولا إنك هتسيبيها. قولي في جملة واحدة قصيرة إنها قدامه دلوقتي، ولو عايزها تفضل يفتحها من موبايله.)" };
     const head = "(الكاميرات على شاشتك بتتفتح بوش صاحب البيت بس، ", tail = " ماتفتحيهاش وماتقوليش إنك فتحتيها. ";
+    if (b === "shut") return { result: head + "وعينيكي مقفولة: حد قفل الكاميرا بتاعتك بالزرار." + tail + "قولي في جملة واحدة قصيرة إن الكاميرا بتاعتك مقفولة، وتتفتح من الزرار اللي فوق على الشمال.)" };
     if (b === "eyes") return { result: head + "وعينيكي مش شغالة دلوقتي فمش شايفة حد." + tail + "قولي في جملة واحدة قصيرة إن عينيكي مش شغالة دلوقتي، وإنه يقدر يفتحها من موبايله.)" };
     if (b === "nobody") return { result: head + "وإنتي لسه ماتعرفيش وشّه." + tail + "قولي في جملة واحدة قصيرة إنه يسجّل وشّه عندك من موبايله الأول.)" };
     if (b === "hidden") return { result: head + "وفي حاجة مغطية شاشتك ومش شايفة حد." + tail + "قولي في جملة واحدة قصيرة إنه يقفل اللي على الشاشة ويطلبها تاني، أو يفتحها من موبايله.)" };

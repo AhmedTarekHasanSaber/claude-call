@@ -879,6 +879,7 @@
   }
   /** who is in front now, for her talk: «اللي قدامك دلوقتي: <name> (<role>)» + what she knows about them */
   function context() {
+    if (window.Senses && Senses.camShut && Senses.camShut()) return "(الكاميرا بتاعتك مقفولة دلوقتي، فمش شايفة حد ولا حاجة: ماتقوليش إنك شايفة، ولو سألوكي قولي إنها مقفولة وبتتفتح من الزرار اللي فوق على الشمال.)";   // Dec 31
     const seenP = [], lines = [];
     for (const t of S.tracks) { const p = t.pid && byId(t.pid); if (p && !seenP.includes(p)) seenP.push(p); }
     const unknown = S.tracks.filter((t) => !t.pid).length;
@@ -964,7 +965,7 @@
     if (S.state === "loading" && S.tracks.length && Date.now() - S.lastCheck > 12000) process([], Date.now());   // build 92: no line for a while: nobody is taken for being there
     if (S.state !== "on" || S.busy || document.hidden || window.FaridaAsleep || Date.now() < S.holdTill) return;   // 22.5: asleep: no face checks
     const sn = window.Senses, v = sn && sn.video, now = Date.now();
-    if (!v || v.readyState < 2 || !v.videoWidth) return;
+    if (!v || v.readyState < 2 || !v.videoWidth) { if (S.tracks.length && sn && sn.camShut && sn.camShut()) for (const t of S.tracks.slice()) gone(t, now); return; }
     const enrolling = !!S.enroll;
     const asked = now - (S.againAt || 0) < (S.againMs || 2500);   // build 105 (camkey.js): a touch on the cameras' icon, or «وريني الكاميرات»: her eyes look now, whatever their pace
     if (!enrolling && !asked && window.Talk && Talk.S.live && Talk.S.live.speaking && now - S.lastCheck < 2500) return;   // she speaks: fewer looks
@@ -1256,6 +1257,8 @@
   window.Faces = { greetText, nameOf: (id) => { const p = byId(id); return p ? display(p) : ""; }, greetTry: (p) => greet(p, {}, Date.now()),
     S, C, on(evt, fn) { (subs[evt] || []).push(fn); }, tool, context, onConf, process, push, sync, lookPics, applyDrops, picFlush, nasCopy, picFill, applyGot, keepPics, picHas, nasGet,
     /** build 20 (mind.js): the people she knows in front now (ids; no names) */
+    /** her camera was closed by hand: nobody is taken for being there (senses.js) */
+    nobody() { for (const t of S.tracks.slice()) gone(t, Date.now()); },
     presentIds() { const out = []; for (const t of S.tracks) if (t.pid && byId(t.pid) && !out.includes(t.pid)) out.push(t.pid); return out; },
     /** riddles.js (Dec 30): is this one him? */
     isOwner(pid) { const p = byId(pid); return !!(p && p.role === "owner"); },

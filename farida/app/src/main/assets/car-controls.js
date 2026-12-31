@@ -4,6 +4,7 @@
 // asks «دوس تاني للقفل» for 3 s): a bump on the road never closes her. The same by voice: car_quiet, car_mic, car_off (car-tools.js).
 // Build 138: the same three on the tablet too (he said Dec 26: «ونفس الزراير اللي انت معاملها لي على فريدة كار فوق على الشمال اعملها لي برضو على التابلت»):
 // on her face's screen only, away in a game, a song, a meeting and on every other screen, like the small icons there. The children tap twice: there a
+// Dec 31: a fourth one there, her camera (Senses.shut: closed for real, she sees nobody), with a crossed sign while it is closed. Not in the car (no camera there).
 // second tap sooner than .7 s after the first is the same touch and closes nothing. ES5.
 (function () {
   "use strict";
@@ -20,6 +21,11 @@
   C.micOff = function () { return !!(W.Talk && Talk.micShut && Talk.micShut()); };
   C.setSilent = function (on, by) { if (!W.Shush) return false; if (on) Shush.on(by || "car button"); else Shush.off(by || "car button"); C.draw(); return true; };
   C.setMic = function (off, by) { if (!(W.Talk && Talk.micMute)) return false; Talk.micMute(!!off, false, by || "car button"); C.draw(); return true; };
+  C.camOff = function () { return !!(W.Senses && Senses.camShut && Senses.camShut()); };
+  C.setCam = function (off, by) {
+    if (!(W.Senses && Senses.shut)) return false; var ok = Senses.shut(!!off, by || "his button");
+    if (!ok && Senses.camHis && Senses.camHis()) C.tip("الكاميرا مقفولة من «أماكني»"); C.draw(); return ok;
+  };
   C.off = function () {
     if (C.tab && W.FaridaUI && FaridaUI.quitNow) { FaridaUI.quitNow("his button"); return true; }   // the tablet: her eyes close first, and open again if it couldn't
     var N = W.FaridaNative; if (!(N && typeof N.quit === "function")) return false;
@@ -30,12 +36,13 @@
   C.tip = function (t) { var b = C.box; if (!b) return; b.querySelector(".tip").textContent = t; tipT = Date.now(); };
   C.draw = function () {
     var b = C.box; if (!b) return;
-    var s = C.silent(), m = C.micOff(), armed = Date.now() - C.armedAt < 3000;
+    var s = C.silent(), m = C.micOff(), v = b.querySelector(".cam"), c = !!v && C.camOff(), armed = Date.now() - C.armedAt < 3000;
     b.querySelector(".snd").innerHTML = svg(s ? "speaker-slash" : "sound"); b.querySelector(".snd").classList.toggle("off", s);
     b.querySelector(".snd").setAttribute("aria-label", s ? "رجّعي الصوت" : "اسكتي");
     b.querySelector(".mic").innerHTML = svg(m ? "microphone-slash" : "mic"); b.querySelector(".mic").classList.toggle("off", m);
     b.querySelector(".mic").setAttribute("aria-label", m ? "افتحي المايك" : "اقفلي المايك");
-    b.querySelector(".pwr").classList.toggle("armed", armed); b.classList.toggle("lit", s || m || armed);
+    if (v && v._c !== c) { v._c = c; v.innerHTML = svg(c ? "webcam-slash" : "webcam"); v.classList.toggle("off", c); v.setAttribute("aria-label", c ? "افتحي الكاميرا" : "اقفلي الكاميرا"); }
+    b.querySelector(".pwr").classList.toggle("armed", armed); b.classList.toggle("lit", s || m || c || armed);
     if (armed) b.querySelector(".tip").textContent = "دوس تاني للقفل"; else if (Date.now() - tipT > 4000) b.querySelector(".tip").textContent = "";
   };
 
@@ -57,11 +64,12 @@
     st.textContent = BOTH + (car ? CAR : TAB);
     D.head.appendChild(st);
     var b = D.createElement("div"); b.id = "carctl"; if (!car) { b.className = "tab"; b.setAttribute("data-nodbl", "1"); }
-    b.innerHTML = '<button class="pwr" aria-label="' + "اقفلي فريدة" + '">' + svg("power") + '</button><button class="mic"></button><button class="snd"></button><span class="tip"></span>';
+    b.innerHTML = '<button class="pwr" aria-label="' + "اقفلي فريدة" + '">' + svg("power") + '</button><button class="mic"></button><button class="snd"></button>' + (car ? "" : '<button class="cam"></button>') + '<span class="tip"></span>';
     b.addEventListener("pointerdown", function (e) { e.stopPropagation(); }, true);   // her buttons are no touch on her face
     var by = car ? "his car button" : "his button";
     b.querySelector(".snd").onclick = function (e) { e.stopPropagation(); C.setSilent(!C.silent(), by); };
     b.querySelector(".mic").onclick = function (e) { e.stopPropagation(); C.setMic(!C.micOff(), by); };
+    if (!car) b.querySelector(".cam").onclick = function (e) { e.stopPropagation(); C.setCam(!C.camOff(), by); };
     b.querySelector(".pwr").onclick = function (e) {
       e.stopPropagation();
       var ago = Date.now() - C.armedAt; if (C.tab && ago < 700) return;

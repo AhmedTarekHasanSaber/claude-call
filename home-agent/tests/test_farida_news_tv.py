@@ -57,7 +57,9 @@ class TV(unittest.TestCase):
         while not T._st["now"] and T._st["on"]: self.nap(.01)
         self.assertEqual([k for k, _ in T._st["now"][1]], ["house", "e" * 16]); p = self.url[len("http://nas:1"):]; self.assertTrue(T.film(p)); self.assertIsNone(T.film("/newstv/" + "0" * 32 + ".mp4"))
         self.assertAlmostEqual(T._dur(T.film(p)), sum(s for _, s in T._st["now"][1]), delta=.4)
-        self.focus = "com.google.launcher/x"; self.over(); self.assertIn(("restore",), self.calls); self.assertIsNone(T.film(p)); self.assertFalse(os.path.exists(os.path.join(T.folder(), "now.mp4")))
+        self.focus = "com.google.launcher/x"; self.over(); self.assertIn(("restore",), self.calls); t0 = time.time()
+        while os.path.exists(os.path.join(T.folder(), "now.mp4")) and time.time() - t0 < 5: time.sleep(.02)   # (thrown away a moment after the TV is put back)
+        self.assertIsNone(T.film(p)); self.assertFalse(os.path.exists(os.path.join(T.folder(), "now.mp4")))
         self.assertIn(("vol", 20), self.calls)
 
     def test_his_word_ends_it(self):

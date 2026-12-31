@@ -43,7 +43,7 @@ async function open(b, o) {
   return { ctx, page, errs, net };
 }
 (async () => {
-  const b = await chromium.launch(), { page, errs } = await open(b, { wait: 4500 });
+  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] }), { page, errs } = await open(b, { wait: 4500 });
   await page.evaluate(() => { window.__quit = 0; window.FaridaNative.quit = () => { window.__quit++; }; });
   const st = () => page.evaluate(() => { const c = document.getElementById('carctl'), k = getComputedStyle(c); return { op: +k.opacity, pe: k.pointerEvents, silent: !!(window.Shush && Shush.silent), mic: Talk.micShut(), quit: window.__quit, tip: c.querySelector('.tip').textContent, talk: Talk.state, mode: FaridaUI.mode, shut: !!Face.shut }; });
   const at = (q) => page.evaluate((x) => { const r = document.querySelector('#carctl ' + x).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, q);
@@ -58,6 +58,18 @@ async function open(b, o) {
   await hit('.snd'); await page.waitForTimeout(500); z = await st(); check(!z.silent, 'one more = her sound back: ' + JSON.stringify(z));
   await hit('.mic'); await page.waitForTimeout(500); z = await st(); check(z.mic && z.op > .9, 'the mic closed, and it shows: ' + JSON.stringify(z));
   await hit('.mic'); await page.waitForTimeout(500); z = await st(); check(!z.mic, 'the mic open: ' + JSON.stringify(z));
+  // Dec 31: the fourth, her camera: closed for real, kept over a restart, nothing but the button (or his phone) opens it
+  const cam = () => page.evaluate(() => { const b = document.querySelector('#carctl .cam'), v = Senses.video.srcObject; return { cam: Senses.cam, live: !!(v && v.getTracks().some((t) => t.readyState === 'live')), off: b.classList.contains('off'), lab: b.getAttribute('aria-label'), here: Faces.S.tracks.length, kept: localStorage.getItem('faridaCamOff'), lit: +getComputedStyle(document.getElementById('carctl')).opacity }; });
+  const c0 = await at('.cam'), s0 = await at('.snd'); check(s0[2] <= c0[0] && c0[2] - c0[0] >= 44, 'the camera after the sound: ' + [s0, c0]);
+  let k = await cam(); check(k.cam === 'on' && k.live && !k.off && /اقفلي/.test(k.lab), 'camera: open: ' + JSON.stringify(k));
+  await page.evaluate(() => sees(KID, .8)); await hit('.cam'); await page.waitForTimeout(700); k = await cam(); check(k.cam === 'shut' && !k.live && k.off && k.lit > .9 && k.kept === '1' && !k.here && /افتحي/.test(k.lab), 'camera: closed: ' + JSON.stringify(k));
+  if (SHOT) await page.screenshot({ path: path.join(SHOT, 'ctl-cam-shut.png') });
+  const no = await page.evaluate(async () => { Senses.again(); Senses.rest(true); Senses.rest(false); await new Promise((r) => setTimeout(r, 900)); const ph = await Photo.take(1); return { cam: Senses.cam, src: !!Senses.video.srcObject, ph: ph.say, ok: ph.ok, blind: FaridaCamKey.blind(), ctx: Faces.context() }; });
+  check(no.cam === 'shut' && !no.src && !no.ok && /مقفولة/.test(no.ph) && no.blind === 'shut' && /مقفولة/.test(no.ctx), 'camera: nothing opens it, and she says so: ' + JSON.stringify(no));
+  await page.evaluate(() => { Senses.shut(false); Senses.shut(true); Senses.shut(false); }); await page.waitForTimeout(1500); k = await cam(); check(k.cam === 'on' && k.live && !k.kept, 'camera: three quick ones, open at the end: ' + JSON.stringify(k));
+  await page.evaluate(() => { Senses.shut(true); Senses.shut(false); Senses.shut(true); }); await page.waitForTimeout(1500); k = await cam(); check(k.cam === 'shut' && !k.live, 'camera: … and closed at the end: ' + JSON.stringify(k));
+  await page.reload(); await page.waitForTimeout(4500); k = await cam(); check(k.cam === 'shut' && !k.live && k.off, 'camera: closed after a restart too: ' + JSON.stringify(k)); await page.evaluate(() => { window.__quit = 0; window.FaridaNative.quit = () => { window.__quit++; }; });
+  await hit('.cam'); await page.waitForTimeout(1500); k = await cam(); check(k.cam === 'on' && k.live && !k.off, 'camera: open again: ' + JSON.stringify(k));
   await hit('.pwr'); await page.waitForTimeout(150); await hit('.pwr'); await page.waitForTimeout(500); z = await st(); check(!z.quit && /تاني/.test(z.tip) && !z.silent, 'a double tap closes nothing and is no silence: ' + JSON.stringify(z));
   await page.waitForTimeout(3200); z = await st(); check(!z.tip && !z.quit, 'left alone it forgets: ' + JSON.stringify(z));
   await page.evaluate(() => document.body.classList.add('gaming')); await page.waitForTimeout(500); z = await st(); check(z.op < .05 && z.pe === 'none', 'away in a game: ' + JSON.stringify(z)); await page.evaluate(() => document.body.classList.remove('gaming'));

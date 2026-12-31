@@ -353,13 +353,14 @@
     // build 85: a meeting from his phone. Never behind a dark screen: who sits there must see that it is on; over another app she comes in front first
     if (cmd === "meet_on") { if (!M || !M.can() || (Sc && Sc.off) || S.test) return false; return M.on || (Sc && Sc.away ? !!Ap && Ap.back(() => M.start("phone")) : M.start("phone")); }
     if (cmd === "meet_off") return !!M && (!M.on || M.stop("phone"));
-    if (Sc && Sc.meet && !/^(?:silent_on|mic_on|mic_off)$/.test(cmd)) return false;   // … and nothing else of his phone's that lights, shows or sounds is done in one
+    if (Sc && Sc.meet && !/^(?:silent_on|mic_on|mic_off|cam_on|cam_off)$/.test(cmd)) return false;   // … and nothing else of his phone's that lights, shows or sounds is done in one
     // build 84: another app is in front: what needs her face brings her back first (her silence and her sleep don't)
     if (Sc && Sc.away && Ap && /^(?:app|show|wake|say|game|photo|map)$/.test(cmd)) { if (Sc.off) return false; return cmd === "app" && arg === Sc.away ? true : Ap.back(() => { if (!(cmd === "show" && arg === "face")) doAct(cmd, arg); }); }
     if (cmd === "app") { if (!Ap || window.FaridaAsleep) return false; if (S.asleep) { try { if (window.Lamp && Lamp.enabled && Lamp.dark) Lamp.wake(); } catch (e) {} wakeUp("phone"); } return Ap.open(arg, "phone") === "ok"; }
     if (cmd === "selftest") return !!(window.SelfTest && SelfTest.run());
     if (cmd === "silent_on") return !!(Sh && (Sh.silent || (Sh.on("phone"), true)));
     if (cmd === "mic_on" || cmd === "mic_off") return !!window.Ears && (micShut() === (cmd === "mic_off") || micMute(cmd === "mic_off", false, "his phone"));   // build 79
+    if (cmd === "cam_on" || cmd === "cam_off") return !!(window.Senses && Senses.shut && Senses.shut(cmd === "cam_off", "his phone"));   // Dec 31: her camera, as the button on her screen
     if (cmd === "silent_off") return !!(Sh && (!Sh.silent || (Sh.off("phone"), true)));
     if (cmd === "sleep") {
       if (S.state !== "idle") close("his phone");

@@ -67,32 +67,46 @@
   sense.backRefused = 0; sense.facing = "-";
   sense._front = frontStream; sense._facing = facing;   // for the tests
   const under = window.FaridaScreen && (FaridaScreen.away || FaridaScreen.meet);   // (her page loaded again under another app, or in a meeting: not even opened)
+  // Dec 31 (he said «عايزك تضيف لي فوق مع الزراير … واحد كمان للاكسسنج بتاع الكاميرا، بحيث لو قفلته فريده ما تقدرش تشوف الكاميرا»): her camera closed by hand (car-controls.js, his phone's cam_off):
+  // really closed, not only unused; kept over a restart; nothing opens it again but the button or his phone
+  const CAM_KEY = "faridaCamOff"; let shut = false; try { shut = localStorage.getItem(CAM_KEY) === "1"; } catch (e) {}
+  const his = () => !!(window.FaridaKid && FaridaKid.no && FaridaKid.no("face"));   // (his switch for this phone)
+  sense.camShut = () => shut || his(); sense.camHis = his;
+  sense.shut = (off, by) => {
+    off = !!off; if (sense.cam === "car" || (!off && his())) return false; if (off === shut) return true; shut = off;
+    try { if (off) localStorage.setItem(CAM_KEY, "1"); else localStorage.removeItem(CAM_KEY); } catch (e) {}
+    clearTimeout(againT); const s = video.srcObject; video.srcObject = null; if (s) stop(s); prev = null; sense.motion = sense.near = 0; sense.lum = -1; sense.rgb = null; sense.rgbAt = 0;
+    if (off) { sense.cam = "shut"; try { if (window.Faces && Faces.nobody) Faces.nobody(); } catch (e) {} } else { sense.backAt = Date.now(); calmSince = performance.now(); if (!resting && !opening) { sense.cam = "off"; startCamera(); } }
+    sense.shutBy = by || "a tap";
+    return true;
+  };
   let looking = 0, resting = !!under, opening = false, againT = 0; if (under) sense.cam = "rest";
   async function startCamera() {
     if (window.FaridaKid && FaridaKid.no && FaridaKid.no("face")) { sense.cam = "closed"; return; }   // Dec 30: his switch for this phone
+    if (shut) { sense.cam = "shut"; return; }
     clearTimeout(againT); if (resting || opening || sense.cam === "on") return;
     opening = true;
     try {
       const s = await frontStream();
-      if (resting) { stop(s); return; }
+      if (resting || shut) { stop(s); return; }
       sense.facing = facing(s);
-      video.srcObject = s; await video.play(); sense.cam = "on";
+      video.srcObject = s; await video.play(); if (resting || shut) { stop(s); video.srcObject = null; return; } sense.cam = "on";
       const tr = s.getVideoTracks()[0]; if (tr) tr.addEventListener("ended", () => { if (video.srcObject === s && sense.cam === "on") { sense.cam = "no (ended)"; startCamera(); } });   // build 133: Android took it away: opened again
       if (!looking) looking = setInterval(look, 120);
-    } catch (e) { if (!resting) { sense.cam = "no (" + (e.name || e) + ")"; againT = setTimeout(startCamera, Date.now() - sense.backAt < 20000 ? 2000 : 30000); } }
-    finally { opening = false; if (resting) sense.cam = "rest"; else if (sense.cam === "rest") startCamera(); }
+    } catch (e) { if (!resting && !shut) { sense.cam = "no (" + (e.name || e) + ")"; againT = setTimeout(startCamera, Date.now() - sense.backAt < 20000 ? 2000 : 30000); } }
+    finally { opening = false; if (shut) sense.cam = "shut"; else if (resting) sense.cam = "rest"; else if (sense.cam === "rest" || sense.cam === "shut" || sense.cam === "off") startCamera(); }
   }
   /** build 84: another app is in front of her: the camera is closed for real (Plex and the others get the tablet to themselves), and open again when she is back */
   sense.backAt = 0; if (window.FaridaScreen && FaridaScreen.app) FaridaScreen.app((id) => sense.rest(!!id));
   sense.rest = (on) => {
     if (sense.cam === "car") return; on = !!on; if (on === resting) return; resting = on;
-    if (on) { clearTimeout(againT); const s = video.srcObject; video.srcObject = null; if (s) stop(s); prev = null; sense.motion = sense.near = 0; if (!opening) sense.cam = "rest"; }
+    if (on) { clearTimeout(againT); const s = video.srcObject; video.srcObject = null; if (s) stop(s); prev = null; sense.motion = sense.near = 0; if (!opening) sense.cam = shut ? "shut" : "rest"; }
     else { sense.backAt = Date.now(); calmSince = performance.now(); if (!opening) { sense.cam = "off"; startCamera(); } }
   };
 
   /** build 133 (Dec 26, 21:35: the screen came on after half an hour and her picture was black, so his face was nobody's): the camera is closed and opened again, once in 20 s at most */
   sense.again = () => {
-    const t = Date.now(); if (sense.cam === "car" || resting || opening || t - (sense.againAt || 0) < 20000 || window.FaridaAsleep) return false; sense.againAt = t; sense.reopens = (sense.reopens || 0) + 1;
+    const t = Date.now(); if (sense.cam === "car" || resting || shut || opening || t - (sense.againAt || 0) < 20000 || window.FaridaAsleep) return false; sense.againAt = t; sense.reopens = (sense.reopens || 0) + 1;
     clearTimeout(againT); const s = video.srcObject; video.srcObject = null; if (s) stop(s); prev = null; sense.cam = "off"; startCamera(); return true;
   };
   // the same by itself: a picture quite black for 20 s in a room with light (the tablet's own sensor says so), once in ten minutes

@@ -1231,7 +1231,7 @@ def serve_clips(outside=False):
                     if p == "/farida/hb": return self._send(200, _farida_hb())
                     if p == "/farida/people": return self._send(200, _farida_people_pk())
                     if p == "/farida/mind.json": return self._send(200, _farida_mind_view())
-                    if p == "/farida/events": _farida_now_in(qs.get("now", ""), qs.get("act", ""), qs.get("mic", ""), qs.get("app", "")); return self._send(200, _farida_events(qs.get("since"), ip, qs.get("mix", "")))   # build 22 (never /farida/out's «she listens»)
+                    if p == "/farida/events": _farida_now_in(qs.get("now", ""), qs.get("act", ""), qs.get("mic", ""), qs.get("app", ""), qs.get("cam", "")); return self._send(200, _farida_events(qs.get("since"), ip, qs.get("mix", "")))   # build 22 (never /farida/out's «she listens»)
                     try: since = float(qs.get("since") or 0)
                     except ValueError: since = 0.0
                     return self._send(200, _farida_out(since))
@@ -10234,7 +10234,7 @@ FARIDA_TUNE = {"idle_s": (8, 60, 15), "minutes": (30, 240, 90), "barge": ("soft"
                "sky": True, "spot": True, "greet": True, "listen": True,   # 24.28: Whisper on her tablet writes down what's said around her
                "nudge": True, "touch": True, "dance": True, "mirror": True, "sounds": ("off", "soft", "normal", "loud"),   # sounds (Dec 24): her sound effects with her moves and the drawings that live
                "namem": False}   # Dec 22: wake on her own name model (his switch, off until its shadow numbers are good)   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
-FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game", "selftest", "mic_on", "mic_off", "app", "meet_on", "meet_off", "play", "map")   # play = his voice from the car, by its id (build 133); cycle 28: game = hide | count | rps on her screen
+FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game", "selftest", "mic_on", "mic_off", "cam_on", "cam_off", "app", "meet_on", "meet_off", "play", "map")   # play = his voice from the car, by its id (build 133); cycle 28: game = hide | count | rps on her screen
 _fact = {"q": collections.deque(maxlen=20), "id": int(time.time()), "done": 0, "lock": threading.Lock()}   # (numbers go on from the clock: she keeps the last one she did, and from 0 the first orders after a NAS restart were skipped)
 
 def _tune_clean(t, base=None):
@@ -10897,18 +10897,18 @@ def _farida_act_done(v):
 _fnow = {"t": 0.0, "v": None}
 NOW_OLD = 90
 
-def _farida_now_in(raw, act="", mic="", app=""):
+def _farida_now_in(raw, act="", mic="", app="", cam=""):
     """app: which app of the tablet is in front (show = "app"): its id (farida_apps), or "other" for one opened without her"""
     m = re.fullmatch(r"([01]{4})-([a-z]{2,12})", str(raw or ""))
-    if m: _fnow.update(t=time.time(), v=(m.group(1), m.group(2)), mic=int(mic == "1"), app=app if m.group(2) == "app" and re.fullmatch(r"[a-z]{2,12}", str(app or "")) else "")
+    if m: _fnow.update(t=time.time(), v=(m.group(1), m.group(2)), mic=int(mic == "1"), cam=int(cam == "1"), app=app if m.group(2) == "app" and re.fullmatch(r"[a-z]{2,12}", str(app or "")) else "")
     if act: _farida_act_done(act)
 
 def _farida_now():
-    """→ {"silent", "asleep", "talk", "off" (0 | 1), "mic" (1 = open, 0 = closed by hand: she hears nobody), "show" (face | clock | weather | cameras | …), "ago_s"}, None when she never said"""
+    """→ {"silent", "asleep", "talk", "off" (0 | 1), "mic" (1 = open, 0 = closed by hand: she hears nobody), "cam" (the same for her camera, Dec 31), "show" (face | clock | weather | cameras | …), "ago_s"}, None when she never said"""
     now, hb = time.time(), _farida_hbt; shut = str(hb["tk"].get("mut") or "").startswith("1.")
     if _fnow["t"] and (now - _fnow["t"] <= NOW_OLD or _fnow["t"] >= hb["t"]):
         b, show = _fnow["v"]
-        return {"silent": int(b[0]), "asleep": int(b[1]), "talk": int(b[2]), "off": int(b[3]), "mic": int(not (_fnow.get("mic") or (shut and hb["t"] > _fnow["t"] - 20))), "show": show, **({"app": _fnow["app"]} if _fnow.get("app") else {}), "ago_s": int(now - _fnow["t"])}
+        return {"silent": int(b[0]), "asleep": int(b[1]), "talk": int(b[2]), "off": int(b[3]), "mic": int(not (_fnow.get("mic") or (shut and hb["t"] > _fnow["t"] - 20))), "cam": int(not _fnow.get("cam")), "show": show, **({"app": _fnow["app"]} if _fnow.get("app") else {}), "ago_s": int(now - _fnow["t"])}
     if not hb["t"]: return None
     tk = hb["tk"]; w = tk.get("wake")
     return {"silent": int(tk.get("sil") == "1"), "asleep": int(w == "asleep"), "talk": int(w in ("speaking", "thinking", "attentive")), "off": int(tk.get("off") == "1"), "mic": int(not shut), "show": "", "ago_s": int(now - hb["t"])}

@@ -428,9 +428,11 @@
     if (!auto || dead) return;
     pollT = setTimeout(pollTick, Math.max(0, t));
   }
+  function shutHere() { var K = W.FaridaKid; return !!(K && K.on && K.shut && K.shut("cams")); }
   function pollTick() {
     pollT = null;
     if (!auto || dead) return;
+    if (shutHere()) { needFull = true; if (live) { live.end = nowMs(); live = null; } items = {}; dropTool(); schedule(CFG.liveMs); return; }   // Dec 31, he: the cameras' switch of a person's phone is one package: shut = nothing of what they saw comes up either
     pollOnce(null).then(function () { if (!pollT) schedule(nextMs()); });
   }
   function pollSoon(t) { if (auto && !dead && !polling) schedule(t); }
@@ -456,7 +458,7 @@
       if (W.Photo && W.Photo.busy) show = "photo"; else if (W.FaridaGames && W.FaridaGames.busy) show = "game"; else if (M && on && on.some(function (o) { return !!M[o.name]; })) show = "move";
     }
     return "&now=" + (W.Shush && W.Shush.silent ? 1 : 0) + (S.asleep || (W.Face && W.Face.sleeping === true) ? 1 : 0) + (S.awake && S.state !== "idle" ? 1 : 0) + (off ? 1 : 0) + "-" + (show.length > 1 ? show : "face")
-      + (W.Ears && W.Ears.muted ? "&mic=1" : "") + (S.actDone ? "&act=" + S.actDone : "") + (Sc.away ? "&app=" + str(Sc.away).replace(/[^a-z]/g, "").slice(0, 12) : "");   // (mic: build 79, closed by hand; app: which one is in front)
+      + (W.Ears && W.Ears.muted ? "&mic=1" : "") + (W.Senses && W.Senses.camShut && W.Senses.camShut() ? "&cam=1" : "") + (S.actDone ? "&act=" + S.actDone : "") + (Sc.away ? "&app=" + str(Sc.away).replace(/[^a-z]/g, "").slice(0, 12) : "");   // (mic: build 79, closed by hand; app: which one is in front)
   }
   W.onAwayTick = function () { if (auto && !dead && !polling && Date.now() - lastPoll.at > 4000) schedule(0); };
   var nowT = null;
