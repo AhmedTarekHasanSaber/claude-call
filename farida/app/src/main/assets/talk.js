@@ -3363,9 +3363,11 @@
     if (!did.length) { u.toDraw = null; tell("(اللي طلبه مالهوش مكان على الشاشة دلوقتي ومارسمتيهوش: قوليله كده في جملة قصيرة.)", "draw"); }
   }
   /** the one line that goes before his words: only her name was said; a look he asked for; what she has to say or do for it; a feeling her face shows by itself */
+  const ALIEN = /[\u0590-\u05FF\u0400-\u04FF\u0370-\u03FF\u0900-\u097F\u0E00-\u0E7F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/;   // Hebrew, Cyrillic, Greek, Devanagari, Thai, Japanese, Chinese, Korean: nobody in the house speaks them
   function beside(u, txt) {
     u.sayIt = u.news = u.toHouse = u.offer = ""; u.toApp = u.toAlbum = u.tick = null;
     if (bareName(txt)) return "(نادوا عليكي باسمك بس: «أيوه، أنا معاك أهو».)\n\n";
+    if (ALIEN.test(txt) && !/[\u0600-\u06FF]/.test(txt) && !gameOn()) { tl("alien"); return "(اللي اتسمع ده حروف غريبة مش مفهومة، يعني الصوت ماوصلش كويس: ماتخمّنيش معناه ولا تردي عليه، قولي بس «ماسمعتش كويس، تاني؟».)\n\n"; }   // (Dec 30, 15:38: «כל כבוד וכן» was a child's Arabic, and she answered about «سعر البلينك»)
     if ((u.toSum = !S.doubt && !!window.FaridaMeet && FaridaMeet.asked(txt) === "sum")) return FaridaMeet.line();   // build 85: the summary's page comes on her screen; its words stay in the house, she only says that it is there
     u.toLoud = 0; u.exact = u.tone = ""; const FS = !S.gated && window.FaridaSure, call = FS && FS.callOut ? FS.callOut(nameRight(txt)) : "", mine = !call && FS && FS.voice ? FS.voice(nameRight(txt)) : ""; if (call || mine) { if (call && !u.shout) { u.shout = true; S.shouts = (S.shouts || 0) + 1; } u.exact = call || mine; return exactly(u.exact) + "\n\n"; }   // build 86: «نادي على كريم بصوت عالي», «اعملي أي صوت» (only words: in doubt they wait unheard with the rest)
     if (u.voice) { u.exact = u.voice; return exactly(u.exact) + "\n\n"; } if (u.voxNote) return u.voxNote + "\n\n";   // build 98: «أنا ماما» in somebody else's voice, «أنا مين؟»; she learns a voice

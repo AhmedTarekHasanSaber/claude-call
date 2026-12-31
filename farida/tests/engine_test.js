@@ -1785,6 +1785,10 @@ it("build 149: her tool takes no photo of the television, nor one nobody asked f
   if (!words()) return; const W = await home(), l = shots(W); W.G.answer = (x) => /ماتصورتش/.test(x) ? { words: "كاميرتي شايفاك إنت بس", ms: 500, sec: 2 } : { ms: 300, done: false, tools: [{ name: "take_photo", args: {} }], sec: 0 };
   call(W, "فريدة هاتيلي صورة للتلفزيون دلوقتي", 2000, -30, { sure: true }); await W.run(9000); same(l.length, 0, "none"); ok(W.S.tl.some((x) => /no-photo/.test(x)), W.S.tl.join("|"));
 });
+it("his words came back in letters nobody in the house speaks: she asks him again, guesses nothing (Dec 30, 15:38 «כל כבוד וכן» → «سعر البلينك»)", async () => {
+  const W = await home(); W.N.hear = () => ({ text: "فريدة", name: true, sure: true }); W.say("فريدة", 700, -30); await W.run(4000); W.N.hear = () => ({ text: "כל כבוד וכן", name: false, sure: false }); W.say("כל כבוד וכן", 1200, -28); await W.run(6000);
+  const l = W.G.turns.slice(-1)[0]; ok(/ماسمعتش كويس، تاني/.test(l.all || l.text), "told to ask again: " + (l.all || l.text)); ok(W.S.tl.some((x) => /alien/.test(x)), "in her time line");
+}, ["words"]);
 it("one photo for one «صوريني»: her voice calling take_photo again and again on her own turns takes no more (Dec 30, 17:13: two asks, ten photos)", async () => {
   if (!words()) return; const W = await home(), l = shots(W); let k = 0; W.G.answer = () => ({ ms: 300, done: false, tools: [{ name: "take_photo", args: {} }], sec: 0 }); W.G.toolBack = () => (++k < 5 ? { ms: 300, done: false, tools: [{ name: "take_photo", args: {} }], sec: 0 } : { words: "أحلى صورة!", ms: 500, sec: 1 });
   call(W, "فريدة صوريني", 1100, -30, { sure: true }); await W.run(30000); same(l.length, 1, "one photo: " + W.S.tl.join("|")); ok(W.S.tl.some((x) => /photo-again/.test(x)), "the others were refused");
