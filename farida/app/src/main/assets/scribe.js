@@ -44,8 +44,10 @@
   function notHers(j, t) {
     if (!j.echo || !t) return t; const e = j.echo, l = t.split(" "), w = l.map(bare), near = (a, b) => a === b || (a.length > 3 && b.length > 3 && Math.abs(a.length - b.length) < 2 && (begins(a, b) || begins(b, a)));
     if (Date.now() < j.echoTill) {
-      j.hers = []; for (let i = 0; i < l.length;) { let m = 0; for (let k = 0; k < e.length; k++) { let x = 0; while (i + x < l.length && k + x < e.length && near(w[i + x], e[k + x])) x++; m = Math.max(m, x); } if (m > 1) j.hers.push([i, w.slice(i, i + m)]); i += Math.max(1, m); }
+      j.hers = []; for (let i = 0; i < l.length;) { let m = 0; for (let k = 0; k < e.length; k++) { let x = 0; while (i + x < l.length && k + x < e.length && near(w[i + x], e[k + x])) x++; m = Math.max(m, x); } if (m >= (j.echoMin || 2)) j.hers.push([i, w.slice(i, i + m)]); i += Math.max(1, m); }
+      if (!j.echoMin) {   // (she speaks on softly, talk.js softEcho: a child's one word that is also hers («وردة») is the child's)
       const left = w.filter((x, i) => x && !j.hers.some((r) => i >= r[0] && i < r[0] + r[1].length)); if (left.length === 1 && (j.hers.length ? SCRAP.test(left[0]) : e.some((x) => near(left[0], x)))) j.hers = [[0, w]];
+      }
     }
     const out = l.slice(); for (const r of j.hers || []) for (let i = 0; i <= Math.min(r[0] + 2, l.length - r[1].length); i++) if (r[1].every((x, k) => out[i + k] != null && near(w[i + k], x))) { out.fill(null, i, i + r[1].length); break; }
     return out.filter((x) => x != null).join(" ");

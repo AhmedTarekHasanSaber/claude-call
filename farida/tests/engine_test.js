@@ -123,10 +123,10 @@ it("a noise in the room when he touches her (Dec 23: his first talk of the morni
   const W = await home(); W.say("", 12000, -33, { flat: 1 }); await W.run(1500); const t = W.now; W.T.open(null, "(لمسك)", "tap"); await W.run(6000); const a = W.aloud(t); ok(a.n > 0 && a.first - t < 2600, "her hello in " + (a.first - t)); ok(!a.cut, "whole"); same(W.S.hums, 1, "known for a noise once");
   const s = W.say("شغليلي قرآن", 1200, -24); await W.run(5000); ok(W.G.turns.some((x) => /شغليلي قرآن/.test(x.text)), "what he says over the noise is heard"); ok(W.aloud(s.to).n > 0 && W.aloud(s.to).first - s.to < 3200, "and answered in " + (W.aloud(s.to).first - s.to));
 }, ["words"]);
-it("a noise that goes on while she talks: she stops for a moment only, and not again for the same noise", async () => {
+it("a noise that goes on while she talks: she speaks softer for a moment only, never stops, and not again for the same noise", async () => {
   const W = await home({ echo: -42 }); W.G.answer = () => ({ words: "حكاية طويلة", ms: 700, sec: 12 }); call(W, "فريدة احكيلي حكاية", 1500, -30); await W.run(6500); ok(W.aloudNow(), "she is telling it");
   const s = W.say("", 7000, -22, { flat: 1 }); let quiet = 0, runs = 0, was = true; for (let t = 0; t < 7500; t += 50) { await W.run(50); const on = W.aloudNow(); if (!on) quiet += 50; if (was && !on) runs++; was = on; }
-  ok(quiet < 2300, "silent for " + quiet + " ms of the 7 s"); same(runs, 1, "she stopped once"); same([W.G.turns.length, W.S.cuts], [1, 0], "nothing was asked, nothing of hers cut"); await W.run(12000);
+  same([quiet, runs], [0, 0], "never silent"); same(W.S.tl.filter((x) => / low$/.test(x)).length, 1, "softer once"); same([W.G.turns.length, W.S.cuts], [1, 0], "nothing was asked, nothing of hers cut"); await W.run(12000);
   const all = W.heardAloud.reduce((x, y) => x + (y.t1 - y.t0 - (y.held || 0)), 0); ok(Math.abs(all - 12000) < 300, "all of it was heard: " + Math.round(all)); void s;
 }, ["words"]);
 it("he speaks over a noise she had taken for nothing: his words stop her, and are answered", async () => {
@@ -432,10 +432,31 @@ it("only the phone's voice and no ears at Google: its own ears, and a text is sa
   const t = W.G.turns.slice(-1)[0]; ok(t && /2\.5/.test(t.ws.model) && t.frames.length > 40, "his sound goes to it: " + (t && t.ws.model)); ok(W.aloud().n > 0, "answered"); W.G.kick = () => ({ words: "البيت بيقول", ms: 500, sec: .8 });
   const k = W.aloud().n; W.S.live.sayWhenFree("(البيت رد)", "house"); await W.run(5000); same(W.kindsOf(t.ws).slice(-3), ["start", "text", "end"], "the text between the marks"); ok(W.aloud().n > k, "and she says it");
 }, ["words"]);
-it("a cough or a door while she talks: her voice waits a moment and goes on from the same word", async () => {
+it("a cough or a door while she talks: her voice is softer for a moment and never stops (his complaint of Dec 23: «صوتها بيقطع في نص الكلمة ويرجع»)", async () => {
   const W = await home({ echo: -42 }); W.G.answer = () => ({ words: "حكاية طويلة", ms: 700, sec: 10 }); call(W, "فريدة احكيلي حكاية", 1500, -30); await W.run(6500); ok(W.aloudNow(), "she is telling it");
-  const s = W.say("", 700, -22, { flat: 1 }); await W.run(1100); ok(!W.aloudNow(), "she stops at once"); await W.run(2600); ok(W.aloudNow(), "and goes on"); same([W.G.turns.length, W.S.cuts], [1, 0], "nothing was asked, nothing of hers cut"); await W.run(9000);
+  const s = W.say("", 700, -22, { flat: 1 }); await W.run(1100); ok(W.aloudNow() && W.S.soft && W.S.live.outGain.gain.value < .5, "softer, not silent"); await W.run(2600); ok(W.aloudNow() && !W.S.paused && W.S.live.outGain.gain.value === 1, "and as loud as before"); same([W.G.turns.length, W.S.cuts], [1, 0], "nothing was asked, nothing of hers cut"); await W.run(9000);
   const l = W.aloud().last, all = W.heardAloud.reduce((a, x) => a + (x.t1 - x.t0 - (x.held || 0)), 0); ok(Math.abs(all - 10000) < 250, "all of her 10 s were heard: " + Math.round(all)); void s; void l;
+}, ["words"]);
+it("page 53: words said over her: she is softer at once and stops when the first of them is written; her tune can bring the old way back", async () => {
+  for (const old of [false, true]) {
+    const W = await home(old ? { conf: { tune: { soften: false } } } : {}); W.G.answer = (q) => (/حكاية/.test(q) ? STORY : { words: "تسعة", ms: 700, sec: 1 }); const s = call(W, "فريدة احكيلي حكاية", 1500, -30, { sure: true }); await W.until(() => W.aloud(s.to).n > 0, 9000); await W.run(2500);
+    const q = W.say("استني الساعة كام دلوقتي", 1700, -22, { over: true }); let low = 0, stop = 0; for (let t = 0; t < 1700 && !stop; t += 20) { await W.run(20); if (!low && W.S.paused) low = W.now - q.from; if (!W.aloudNow()) stop = W.now - q.from; }
+    ok(low > 0 && low < 800, "she gives way in " + low + " (" + old + ")"); ok(old ? stop === low : stop > low && stop < 1700, "and is silent in " + stop + " (" + old + ")"); await W.run(6500);
+    ok(W.G.turns.some((x) => /الساعة كام دلوقتي$/.test(x.text)), "asked (" + old + ")"); ok(W.heardAloud.some((x) => x.t0 > q.to && x.tag > 1 && x.t1 > x.t0) && W.S.live.outGain.gain.value === 1, "answered, as loud as ever (" + old + ")");
+  }
+}, ["words"]);
+it("page 53: the tablet first: a noise over her story makes her softer there; on a phone or in the car she is as she was", async () => {
+  for (const [where, on] of [["the tablet", null], ["a phone", "FaridaKid"], ["the car", "FaridaCar"]]) {
+    const W = await home(); W.G.answer = () => STORY; const s = call(W, "فريدة احكيلي حكاية", 1500, -30, { sure: true }); await W.until(() => W.aloud(s.to).n > 0, 9000); await W.run(2500);
+    if (on) W.win[on] = { on: true }; W.say("", 500, -22, { flat: 1 }); await W.run(700); if (on) delete W.win[on];
+    same([!!W.S.paused, !!W.S.soft], [true, !on], where);
+  }
+}, ["words"]);
+it("page 53: while she speaks on softly her own words that come back through the room are nobody's, and a child's one word that is hers too is the child's", async () => {
+  let W = await home(); W.G.answer = () => STORY; let s = call(W, "فريدة احكيلي حكاية", 1500, -30, { sure: true }); await W.until(() => W.aloud(s.to).n > 0, 9000); await W.run(2500);
+  W.say("كان فيه أرنوب صغير عايش", 1500, -24, { over: true }); const l = await stills(W, 7000); same(l, [], "she isn't stopped by herself: " + W.S.tl.slice(-14).join(" ")); same(W.G.turns.length, 1, "nor asked with her own words"); ok(W.aloudNow() && !W.S.paused, "the story goes on");
+  W = await home(); W.G.answer = (q) => (/حكاية/.test(q) ? STORY : { words: "برافو", ms: 700, sec: 1 }); s = call(W, "فريدة احكيلي حكاية", 1500, -30, { sure: true }); await W.until(() => W.aloud(s.to).n > 0, 9000); await W.run(2500);
+  W.say("أرنوب", 700, -22, { over: true }); await W.run(6000); ok(W.G.turns.some((x) => /أرنوب$/.test(x.text)), "«أرنوب» is heard: " + JSON.stringify(W.G.turns.map((x) => x.text)));
 }, ["words"]);
 it("she is asked in his first breath: her answer is there when his turn is over", async () => {
   const W = await home(); W.G.answer = () => ({ words: "تلاتة", ms: 1200, sec: 1 }); const s = call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(1500); await W.run(5000);
@@ -1426,7 +1447,7 @@ it("build 86: silent, «نادي على كريم» / «اعملي صوت»: a li
 //      an ask with a noise behind it waited 3-8 s). All in bursts, as children are: a noise of its own each time, short breaths between
 const KID = (W, from, to, db, o) => { o = o || {}; let at = from, k = o.k || 0; const l = []; while (at < to) { const d = [420, 900, 300, 1250, 650, 380, 1100][k % 7], s = { text: "", from: at, to: Math.min(to, at + d), db: db + [0, 2, -2, 1, -3, 3, -1][k % 7], who: "kid" }; W.segs.push(s); l.push(s); at += d + [250, 480, 180, 620, 300, 420, 150][k % 7]; k++; } return l; };
 /** how long she stood still each time (ms), from the moment her voice stopped */
-const stills = async (W, ms) => { const l = []; let t = 0; const end = W.now + ms; while (W.now < end) { await W.run(20); if (W.S.paused) { if (!t) t = W.now; } else if (t) { l.push(W.now - t); t = 0; } } if (t) l.push(W.now - t); return l; };
+const stills = async (W, ms) => { const l = []; let t = 0; const end = W.now + ms; while (W.now < end) { await W.run(20); if (W.S.paused && !W.S.soft) { if (!t) t = W.now; } else if (t) { l.push(W.now - t); t = 0; } } if (t) l.push(W.now - t); return l; };
 const STORY = { words: "كان يا ما كان، كان فيه أرنوب صغير عايش في الغابة", ms: 900, sec: 22 };
 it("build 87: children make a noise over her story, in bursts: she stands still for as long as a word takes to be written and no longer, goes on from the same word, and the same noise doesn't stop her again and again", async () => {
   for (const [db, cap] of [[-28, 1750], [-36, 2400]]) for (const slow of [0, 1, 2]) {
@@ -1456,7 +1477,7 @@ it("build 87: what he asked is known and a noise is taken for nothing behind it:
 it("build 87: a noise that was on before she began doesn't stop her at her first word; words that weren't said to her don't leave her standing still", async () => {
   let W = await home(); W.G.answer = () => ({ words: "الجو حلو النهارده يا جميل", ms: 1500, sec: 4 }); let s = call(W, "فريدة الجو عامل ايه", 1500, -30, { sure: true }); W.segs.push({ text: "", from: s.to + 900, to: s.to + 9000, db: -34, who: "kid", flat: 1 }); await W.run(1500 + 3500); const f = W.aloud(s.to).first; ok(f > 0, "she answers: " + W.S.tl.join(" ")); const l = await stills(W, 4000); ok(!l.length || l[0] <= 1750, "stands still " + l);
   W = await home({ face: 0 }); W.G.answer = () => STORY; s = call(W, "فريدة احكيلي حكاية", 1500, -30, { sure: true }); await W.until(() => W.aloud(s.to).n > 0, 9000); await W.run(1500); W.S.noisy = true; W.S.loose = 5;
-  W.say("هات المفتاح من فوق الترابيزة", 1800, -32, { over: true }); const p = await stills(W, 9000); ok(p.length && Math.max(...p) < 4500 && !W.S.paused, "she goes on by herself after others' words: " + p + " " + W.S.tl.slice(-12).join(" ")); same(W.G.turns.length, 1, "nothing was asked with them");
+  W.say("هات المفتاح من فوق الترابيزة", 1800, -32, { over: true }); const p = await stills(W, 9000); ok(p.every((x) => x < 4500) && !W.S.paused, "she goes on by herself after others' words: " + p + " " + W.S.tl.slice(-12).join(" ")); same(W.G.turns.length, 1, "nothing was asked with them");
 }, ["words"]);
 it("build 87: his words of a moment ago, in the same burst as the noise that goes on, aren't sent and asked a second time", async () => {
   const W = await home(); W.G.answer = () => ({ words: "باريس", ms: 1700, sec: 3 }); call(W, "فريدة ازيك", 1000, -30, { sure: true }); await W.run(8000); const n = W.G.turns.length, q = W.say("قوليلي عاصمة فرنسا", 1500, -30); W.segs.push({ text: "", from: q.to - 40, to: q.to + 12000, db: -30, who: "kid", flat: 1 }); await W.run(1500 + 9000);
