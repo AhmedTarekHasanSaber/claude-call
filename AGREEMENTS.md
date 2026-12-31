@@ -3792,6 +3792,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     under it; the picture is the clearest look at the one who passed (`farida_prints.py`: how sure, how near, a face to the camera, not cut by the edge, the sharpest), cut around him, from that camera's own clip,
     never the split screen; nobody clear = no print. Up to 12 (six at a time); looked for once each, at home, till he has heard it; served on the home Wi-Fi only, never to the car or another's phone, his alone
     (somebody else in front while she waits: they go). `house farida news shots` = look now. Tests: `test_farida_prints.py`, `test_farida_news.py`, `news_ui.js` E.
+  - **The stars board on a person's phone, his switch 0 / 1 / 2 (he complained Dec 31, page 39)**: «مقفولة» = no board anywhere, off the screen at once; «يتفرج» = the tablet's own board (stars, X's, their reasons),
+    whoever's name is on it, to look at; «يتحكم» = the same and Heba's control (`kid-board.js`: give a star / an X with a reason, take one away and put it back, change a reason). The writes go as
+    `farida/star` with the board's `farida_board_…` op (the installed apps carry that path, so no APK); the house checks the switch at every one. Tests: `kid_ui.js` («board …»), `test_the_boards_three_values_over_the_door_itself`.
   · EGYPT'S NEWS THAT REALLY MATTERS + THE EVENING BULLETIN (Dec 31: «عايز اعرف رؤس الاخبار المؤثره فعلا اللي بتحصل فمصر … عمرو اديب و شريف … تتعلم بيختاروا الاخبار المهمه ازاي»; «عايز نشره تانيه بالليل لو طلبت منك
     فالغالب هتبقي الساعه ٧ بالليل … لو قولتلك ايه الاخبار تبقي النشره المسائيه مش الصباحيه و يبقي فيها الاخبار المصريه دي … اكتر و متبقاش زي نشره الصبح»): every day the house gathers what «الحكاية» (Amr Adib) and «يحدث في
     مصر» (Sherif Amer) talked about (`shows.json`) and what most of Egypt's papers lead with (LEAD); the writer learns the KIND of story from them, not their entertainment. The evening one is made at 17:45, 14-16 stories,

@@ -98,6 +98,30 @@ class Switches(KidApp):
         self.assertEqual(self.g("/farida/news", post=True)[0], 403)   # (his 👍 👎 are his alone)
     def test_the_board_is_changed_only_by_the_phone_he_gave_it_to(self):
         self.assertEqual(self.g("/farida/board", post=True)[0], 403); A.farida_places_op({"sw": {"id": self.k, "k": "board", "v": 2}}); self.assertIsNone(self.g("/farida/board", post=True)); self.assertIsNone(self.g("/farida/board.json"))
+    def test_the_boards_three_values_over_the_door_itself(self):
+        """Dec 31, his complaint of the switch in «أماكني»: 0 = no board, 1 = the tablet's board to look at, 2 = the same and its control, over «farida/star» (the path the installed apps carry)"""
+        import json, socket, threading, time, urllib.error, urllib.request, farida_say
+        s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
+        for o, n, v in ((A, "FACE_PORT", port), (A, "CLIPS", self.d.name)): p = mock.patch.object(o, n, v); p.start(); self.addCleanup(p.stop)
+        p = mock.patch.object(farida_say, "kick"); p.start(); self.addCleanup(p.stop); threading.Thread(target=A.serve_clips, daemon=True).start()
+        def ask(path, o=None, key=KEY):
+            r = urllib.request.Request("http://127.0.0.1:%d/farida/%s" % (port, path), data=None if o is None else json.dumps(o).encode(), headers={"X-Farida-Key": key, "Content-Type": "application/json"})
+            for i in range(50):
+                try:
+                    with urllib.request.urlopen(r, timeout=10) as a: return a.status, json.loads(a.read())
+                except urllib.error.HTTPError as e:
+                    with e: return e.code, json.loads(e.read() or b"{}")
+                except urllib.error.URLError: time.sleep(.05)
+        turn = lambda v: A.farida_places_op({"sw": {"id": self.k, "k": "board", "v": v}}); add = {"op": "farida_board_add", "k": "star", "why": "ساعدت أختها"}
+        B.set_name("ليلى")   # the board is one for the house: who he opened it for sees it as the tablet does, whoever's name is on it
+        turn(0); self.assertEqual((ask("board.json")[0], ask("star", add)[0]), (403, 403))
+        turn(1); c, v = ask("board.json"); self.assertEqual((c, len(v["items"]), v["items"][1]["why"]), (200, 2, "زعقت")); self.assertEqual(ask("star", add)[0], 403); self.assertEqual(B.get()["star"], 1)
+        turn(2); c, v = ask("star", add); self.assertEqual((c, v["farida_board"]["star"]), (200, 2)); i = v["farida_board"]["items"][-1]["id"]
+        c, v = ask("star", {"op": "farida_board_edit", "iid": i, "why": "رتبت"}); self.assertEqual((c, v["farida_board"]["items"][-1]["why"]), (200, "رتبت")); self.assertEqual(ask("board.json")[1]["items"][-1]["why"], "رتبت")
+        c, v = ask("star", {"op": "farida_board_del", "iid": i}); self.assertEqual((c, v["farida_board"]["star"]), (200, 1)); self.assertEqual(ask("star", {"op": "farida_board_add", "k": "star", "why": ""})[0], 400)
+        ask("star", {"game": "read", "pid": '"farida_board'}); self.assertEqual(B.get()["star"], 1)   # (the words inside a value are no order)
+        self.assertNotEqual(ask("star", add, key="cd" * 20)[0], 200); self.assertEqual(B.get()["star"], 1)   # (somebody else's key: nothing)
+        turn(0); self.assertEqual((ask("board.json")[0], ask("star", add)[0]), (403, 403)); self.assertFalse(any("رتبت" in x or "ساعدت" in x for x in self.said))
     def test_the_location_switch_is_the_old_one(self):
         A.farida_places_op({"sw": {"id": self.k, "k": "loc", "v": 0}}); self.assertFalse(P.on(self.k)); self.assertEqual(P.switches(self.k)["loc"], 0)
     def test_bad_switches(self):

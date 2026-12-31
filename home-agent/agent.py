@@ -1129,7 +1129,7 @@ def serve_clips(outside=False):
                     if p in ("/farida/mind.json", "/farida/board.json"):
                         more, names = dict(farida_places._more.get(kid) or {}), _mind_people_names()
                         if p == "/farida/board.json":   # (the tablet's own view: its counts, its items, each one's sound; `sig` = unchanged)
-                            v = farida_say.view(dict(farida_board.get(), mine=True) if f.get("board") == 2 else farida_kidapp.board(farida_board.get(), more.get("name", ""), farida_board._same)); sig = hashlib.sha1(json.dumps(v, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+                            v = farida_say.view(dict(farida_board.get(), mine=True) if farida_places.settled(kid) and f.get("board") else farida_kidapp.board(farida_board.get(), more.get("name", ""), farida_board._same)); sig = hashlib.sha1(json.dumps(v, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
                             return self._send(200, {"same": True, "sig": sig} if qs.get("sig") == sig else dict(v, sig=sig))
                         view = _farida_mind_view(); return self._send(200, farida_kidapp.mind(view, names, farida_kidapp.pid(kid, more, names, view["kids"], farida_board._same)))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
@@ -1356,6 +1356,7 @@ def serve_clips(outside=False):
             if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 64 * 1024 if p == "/farida/pic" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p in ("/farida/hear", "/farida/name", "/farida/voice")
                              else 160 * 1024 if p == "/farida/talk" else 64 * 1024 if p in ("/farida/heard", "/farida/selftest") else 16 * 1024): return self._send(413, {"error": "too big"})
             raw = self.rfile.read(n) if n else b""
+            if p == "/farida/star" and b'"farida_board' in raw and farida_kidapp.is_kid(self.headers.get("X-Farida-Key", "")): p = "/farida/board"   # Dec 31: the board's control on a person's phone (kid-board.js); the installed apps carry no «farida/board» of their own
             no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
             if no: return self._send(*no)
             try: obj = json.loads(raw or b"{}")
@@ -11606,7 +11607,7 @@ def _farida_gate(path, ip, key):
     A person event's clip (build 22, "/farida/event.mp4": one path for every id) stays home Wi-Fi only too."""
     ts = _via_of(ip) != "lan"
     kid = farida_kidapp.who(key)
-    if kid: return farida_kidapp.gate(path, f=farida_places.switches(kid), lan=not ts)   # Dec 30: Layan's own Farida, as «kid» (never the tablet's state)
+    if kid: return farida_kidapp.gate(path, f=farida_places.switches(kid), lan=not ts, post=path == "/farida/board")   # Dec 30: Layan's own Farida, as «kid» (never the tablet's state)
     if farida_car.is_car(key):
         farida_car.seen(_via_of(ip)); no = farida_car.gate(path); k = ("car", path)
         if no and time.time() - _fgate_said.get(k, 0) > 600: _fgate_said[k] = time.time(); diag(f"farida car: refused {path[:24]}")

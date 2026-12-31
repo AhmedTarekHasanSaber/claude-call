@@ -33,7 +33,7 @@
   X.follow = function (n) {
     if (!n || typeof n !== "object") return false; var s = JSON.stringify(n); if (f && s === JSON.stringify(f)) return false;
     try { localStorage.setItem(FK, s); } catch (e) { /* asked again at the next start */ }
-    f = X.f = n; tell();
+    f = X.f = n; tell(); if (n.board === 0 && OFF.indexOf("board") < 0) OFF.push("board"); try { if (W.FaridaBoardCtl) W.FaridaBoardCtl.follow(); } catch (e) { /* the new page has it right */ }   // (Dec 31: the board goes, and its control comes or goes, at once)
     live = live.filter(function (t) { if (t.readyState === "ended") return false; if (no(t.kind === "audio" ? "mic" : "face")) { try { t.stop(); } catch (e) { } return false; } return true; });
     if (!again) again = setInterval(function () { if (!(W.Talk && W.Talk.S && W.Talk.S.state !== "idle")) { clearInterval(again); again = 0; X.reload(); } }, 1500);
     return true;
