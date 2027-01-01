@@ -1974,7 +1974,7 @@
     if (why0 === "no reply" && S.openWhy !== "song") { S.nr++; if (S.openWhy === "her name" && (S.sureBy === "trust" || (DRIVER && S.sureBy === "clear"))) { S.nrAt.push(Date.now()); S.nrAt = S.nrAt.filter((t) => Date.now() - t < 3600000); } }
     // build 20: a talk she was awake for goes to her memory (his words and hers, who was in front, home or work)
     if (wasAwake && !back && !S.test && why0 !== "not her name" && window.Mind) {
-      try { Mind.talked({ lines: why0 === "shush" ? [] : S.tr, who: S.trWho.concat(heardHere().filter((x) => !S.trWho.includes(x))), place: S.trPlace, mins: (Date.now() - S.openedAt) / 60000, log: S.tl }); } catch (e) { log("mind: " + e.message); }
+      try { Mind.talked({ lines: why0 === "shush" ? [] : S.tr, who: S.trWho.concat(heardHere().filter((x) => !S.trWho.includes(x))), place: S.trPlace, mins: (Date.now() - S.openedAt) / 60000, log: S.tl, t0: S.tlAt }); } catch (e) { log("mind: " + e.message); }
     }
     if (wasAwake && !S.test && why0 !== "shush" && why0 !== "not her name" && S.sureBy !== "trust" && window.FaridaTaught) { try { FaridaTaught.keep(S.tr, S.trPlace); } catch (e) { log("taught: " + e.message); } }
     if (wasAwake && !back && !S.test && window.FaridaRiddles) { try { FaridaRiddles.heard(S.tr); } catch (e) { log("riddles: " + e.message); } }   // build 100: a riddle Google told by itself is told
@@ -2048,10 +2048,13 @@
     }, Math.min(left, 15000) + 60);
   }
   const goOnFrom = (t) => "وبعدين يا فريدة؟ كمّلي، كنتي بتقولي: «" + t + "…»";   // (as he would ask it: 5 of 5 went on from there at Google's; told as a note in brackets, 3 of 5 said nothing)
+  /** why a line to Google never opened, in a code of its own for the talk's timeline: «late» = no answer in time, «1006» = cut before it opened, «quota», «key» */
+  const failWhy = (r) => !r ? "late" : /quota|exhaust|rate|429|limit/i.test(r) ? "quota" : /key|permission|denied/i.test(r) ? "key" : (/code (\d+)/.exec(r) || [0, "said"])[1];
   function failed(code, reason, quota, wasOpen) {
     reason = String(reason || "");
     const live = S.live, model = live ? (wasOpen ? live.model : live.trying) : "", now = Date.now();
-    log("failed " + code + " " + reason.slice(0, 80) + (quota ? " quota" : "") + (model ? " " + model : "")); tl("fail-" + code);
+    log("failed " + code + " " + reason.slice(0, 80) + (quota ? " quota" : "") + (model ? " " + model : "")); tl("fail-" + code); if (!wasOpen) tl("why-" + failWhy(reason));
+    if (!wasOpen && DRIVER) { try { NAT && NAT.googleWhy && NAT.googleWhy(); } catch (e) {} }   // (the box looks where its way to Google stops, on a thread of its own: CarStats.google)
     const daily = /per.?day|daily|PerDay|RPD|requests per day/i.test(reason);
     if (quota || daily) { gqKeep(code, daily); aside(model, daily ? nextReset() : now + ASIDE_MS); }   // 24.22: Google's own limit, kept
     const noNet = code === 0 && !wasOpen && /network|fetch|offline/i.test(reason);
@@ -2625,7 +2628,7 @@
   function wrNote(code) { const r = WR.rec; if (r && r.tl.length < 240) r.tl.push(Math.max(0, Date.now() - r.t0) + " " + code); }
   function wrOver() {
     const r = WR.rec; if (!r || WR.busy || WR.showing || writing()) return;
-    WR.rec = null; try { if (window.Mind) Mind.talked({ lines: r.quiet ? [] : r.tr, who: r.who, place: Mind.place(), mins: (WR.at - r.t0) / 60000, log: r.tl }); } catch (e) { log("mind: " + e.message); }
+    WR.rec = null; try { if (window.Mind) Mind.talked({ lines: r.quiet ? [] : r.tr, who: r.who, place: Mind.place(), mins: (WR.at - r.t0) / 60000, log: r.tl, t0: r.t0 }); } catch (e) { log("mind: " + e.message); }
   }
   function writeNote() {
     if (window.Shush && Shush.silent) return "\n\n(مهم: إنتي في وضع السكوت عشان هو في اجتماع أو مشغول: ممنوع أي صوت، فبتكلّميه كتابة بس: ردك بيتكتب سطور تحت عينيك على الشاشة. " +
