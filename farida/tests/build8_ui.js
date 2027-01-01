@@ -318,7 +318,8 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   check(await page.evaluate((names) => names.every((n) => Fx.names.includes(n)) && Fx.names.length >= 21, names), 'G: fx.js knows every name the tool offers');
   await page.waitForTimeout(400);
   check(await page.evaluate(() => Fx.playing.length > 0 && document.getElementById('fx').classList.contains('on')), 'G: they draw');
-  await page.waitForTimeout(5200);
+  // (Jan 1, 2027: her newer moves last up to 7 s; the 5.2 s here was the old ones')
+  await page.waitForFunction(() => Fx.playing.length === 0 && !document.getElementById('fx').classList.contains('on'), null, { timeout: 9000 }).catch(() => {});
   check(await page.evaluate(() => Fx.playing.length === 0 && !document.getElementById('fx').classList.contains('on')), 'G: nothing plays → nothing runs');
   nas.said = 'يا فريدة';
   await page.evaluate(() => { window.__live.auto = false; });   // she says no word of her own in this turn
