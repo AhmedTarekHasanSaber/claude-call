@@ -31,7 +31,7 @@ public class Hand extends ContentProvider {
     public static boolean quiet(Context c) {
         if (ONE.equals(c.getPackageName())) return false;
         SharedPreferences p = mark(c);
-        if (Math.abs(System.currentTimeMillis() - p.getLong("at", 0)) < GIVES) return true;
+        long at = p.getLong("at", 0); if (at > 0 && Math.abs(System.currentTimeMillis() - at) < GIVES) return true;   // (0 = never: a box whose clock begins at 1970 is not giving anything)
         return gave(c);
     }
     public static boolean gave(Context c) { return !ONE.equals(c.getPackageName()) && mark(c).getBoolean("gave", false) && one(c); }

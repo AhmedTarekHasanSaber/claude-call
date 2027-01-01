@@ -112,7 +112,8 @@ class OneOnTheTv(Base):
         apk = b"PK32"; info = {"versionCode": 180, "sha256": hashlib.sha256(apk).hexdigest()}; asked = []; chips = ["arm64-v8a,armeabi-v7a"]; f = self.d + "/tv.apk"; self.addCleanup(A._tv32.update, v=0)
         def get(u, timeout=0): asked.append(u); return io.BytesIO(json.dumps(info).encode() if ".json" in u else apk)
         with mock.patch.object(A, "tv", side_effect=lambda *a, **k: chips[0]), mock.patch.object(A.urllib.request, "urlopen", side_effect=get), mock.patch.object(A, "TV32_APK", f):
-            for c in ("arm64-v8a,armeabi-v7a", "", "no device"): chips[0] = c; self.assertEqual(A._tv_one_apk()[0], A.FARIDA_APK)
+            chips[0] = "arm64-v8a,armeabi-v7a"; self.assertEqual(A._tv_one_apk()[0], A.FARIDA_APK); chips[0] = ""
+            with self.assertRaises(ValueError): A._tv_one_apk()   # (off, or adb didn't answer: never a guess, asked again at the next look)
             self.assertEqual(asked, []); chips[0] = "armeabi-v7a,armeabi"; self.assertEqual(A._tv_one_apk(), (f, 180))
             with open(f, "rb") as h: self.assertEqual(h.read(), apk)
             n = len(asked); self.assertEqual(A._tv_one_apk(), (f, 180)); self.assertEqual(len(asked), n + 1)   # (the number alone is asked again, the file isn't)

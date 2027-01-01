@@ -42,7 +42,7 @@ final class Kind {
     /** her first start on a new device: «الجهاز ده إيه؟» */
     static boolean ask(Context c) { return of(c).isEmpty(); }
     /** nothing of hers may run now: a TV, an app of before that gave all it had to the one Farida, or the moment of choosing itself */
-    static boolean quiet(Context c) { return tv(c) || Hand.quiet(c) || Math.abs(System.currentTimeMillis() - prefs(c).getLong("busy", 0)) < 3 * 60_000; }
+    static boolean quiet(Context c) { long b = prefs(c).getLong("busy", 0); return tv(c) || Hand.quiet(c) || b > 0 && Math.abs(System.currentTimeMillis() - b) < 3 * 60_000; }
 
     /** what the device looks like: the button the picker stands on */
     static String looks(Context c) {

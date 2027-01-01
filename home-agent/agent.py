@@ -3635,6 +3635,7 @@ def _tv_app_ready():
 def _tv_one_apk():
     """(the one Farida's file for this TV's chips, its number): the house's own, or for a 32-bit TV the same build's second file from GitHub (dist/farida-32.apk; checked by its sha256)"""
     chips = str(tv("abi") or "")
+    if not chips.strip(): raise ValueError("the TV didn't say its chips (off?)")
     if "arm64-v8a" in chips or "armeabi" not in chips: return FARIDA_APK, _farida_apk_v()
     u = f"https://raw.githubusercontent.com/{REPO}/main/dist/farida-32"; info = json.loads(urllib.request.urlopen(f"{u}-version.json?t={int(time.time())}", timeout=20).read()); v = int(info["versionCode"])
     if not _tv32["v"] == v or not os.path.exists(TV32_APK):
@@ -3654,7 +3655,7 @@ def _tv_one_ready():
     if TV_APP_TRY["want"] == want and time.time() - TV_APP_TRY["t"] < 6 * 3600: return have > 0
     TV_APP_TRY.update(t=time.time(), want=want)
     try: apk, want = _tv_one_apk()
-    except Exception as e: cam_log(f"Farida TV: its file didn't come: {str(e)[:120]}"); return have > 0
+    except Exception as e: TV_APP_TRY.update(t=0); cam_log(f"Farida TV: its file didn't come: {str(e)[:120]}"); return have > 0   # (asked again at the next look)
     if have >= want: return have > 0
     out = tv("install", apk, t=420); v = tv("appver", TV_APP); ok = v.isdigit() and int(v) >= want
     cam_log(f"Farida TV: {want} installed" if ok else f"Farida TV: install failed ({have or 'none'} there): {out[-160:]}")
