@@ -4,7 +4,7 @@ Only when asked (`house farida phone usb`), never by itself; only a Xiaomi / Red
 read, no port is left open on it, and its permissions stay as its person chose them. What is said here: marks and numbers only."""
 import re, subprocess, threading, time
 
-PKG = "com.claudecall.faridaphone"
+PKG = "com.claudecall.farida"   # (Jan 1: the one APK keeps the tablet's name)
 TAP = PKG + "/com.claudecall.farida.AutoTap"
 HOST = "/volume1/docker/claude-home/data"
 _st = {"busy": False, "at": 0, "out": ""}

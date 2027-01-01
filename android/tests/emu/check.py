@@ -1,6 +1,6 @@
 """His phone app and Heba's on an emulator, the build before and the build after: how Android takes the app's own update (asks, or not), the ring over
 the lock screen, the listener after a kill / an update / a restart, the place's service, «رجوع», the house's Wi-Fi door, the screens as pictures.
-Run: check.py <folder of apks> <out folder> <phone|board|girls>   (an emulator is on; house.py stands for the house). Ends with the lines of RESULT."""
+Run: check.py <folder of apks> <out folder> <phone|board|girls|tablet|one>   (an emulator is on; house.py stands for the house). Ends with the lines of RESULT."""
 import json, os, re, shutil, subprocess, sys, time, hashlib
 APKS, OUT, WHAT = sys.argv[1], sys.argv[2], sys.argv[3]
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")); H = os.path.join(OUT, "house"); os.makedirs(os.path.join(H, "dist"), exist_ok=True)
@@ -144,11 +144,64 @@ def board():
 
 def girls():
     for w in ("phone", "layan", "koky"):
-        P = "com.claudecall." + ("faridaphone" if w == "phone" else w)
+        P = "com.claudecall." + ("farida" if w == "phone" else w)
         for n in (1000, 1002):
             install(P, f"farida-{w}-{n}.apk"); unlock(); adb("logcat", "-c"); sh(f"monkey -p {P} -c android.intent.category.LAUNCHER 1"); time.sleep(20); shot(f"farida-{w}-{n}")
             say(f"{w} {n}", f"{top()} alive={'yes' if pid(P) else 'NO'} keep: {svc(P, '.KeepService')} crashes={crashes(P)}"); sh("input keyevent 4"); time.sleep(2); say(f"{w} {n} back", top()); sh(f"am force-stop {P}")
-try: {"phone": phone, "board": board, "girls": girls}[WHAT]()
+# ---- Jan 1, 2027: the one Farida (`-Pphone`) as the home's tablet, on its Android 10, as its owner; and as a person's phone on the newest
+F = "com.claudecall.farida"
+def post(**kw): json.dump({k.replace("_", "/"): v for k, v in kw.items()}, open(os.path.join(H, "post.json"), "w"))
+def homes(): return sorted(set(re.findall(r"(com\.[\w.]+/[\w.]+)", sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME"))))
+def home_is(): return next((l.strip() for l in sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").splitlines() if "/" in l), "?")
+def owner(): m = re.search(r"Device Owner:[\s\S]{0,200}?ComponentInfo\{([^}]+)\}", sh("dumpsys device_policy")); return m[1] if m else "none"
+def given(): return sorted(set(re.findall(r"android\.permission\.(\w+): granted=true", sh(f"dumpsys package {F}"))))
+def shut_(): m = re.search(r"disabledComponents:\n((?:\s+com\.\S+\n)+)", sh(f"dumpsys package {F}")); return m[1].split() if m else []
+def need(k, ok, got=""): say(("ok   " if ok else "FAIL ") + k, got); BAD.extend([] if ok else [k])
+BAD = []
+
+def tablet():
+    def face(s=40): return until(lambda: F in top(), s, 2)
+    def offer(apk, v):
+        shutil.copy(os.path.join(APKS, apk), os.path.join(H, "dist", "farida.apk")); json.dump({"app": v, "role": "tablet"}, open(os.path.join(H, "home.json"), "w"))
+    def look(tag, door):
+        unlock(); face(); g = given(); need(f"{tag}: she owns the tablet", owner() == F + "/.Admin" or owner() == f"{F}/{F}.Admin", owner())
+        need(f"{tag}: she is its home", door in home_is(), home_is()); sh("am start -a android.settings.SETTINGS"); time.sleep(4); a = top(); sh("input keyevent 3"); time.sleep(4); need(f"{tag}: the home button opens her", F in top(), f"{a} -> {top()}")
+        need(f"{tag}: AutoTap is on", F in sh("settings get secure enabled_accessibility_services"), sh("settings get secure enabled_accessibility_services").strip()); say(f"{tag}: her service", svc(F, ".KeepService"))
+        say(f"{tag}: granted", " ".join(g)); p = pid(F); sh(f"kill -9 {p}"); time.sleep(3); need(f"{tag}: back by herself after her process is ended", face(60), top()); return g
+    def wifi(tag):
+        time.sleep(5); sh("svc wifi disable"); time.sleep(3); off = sh("dumpsys wifi | head -1").strip(); b = until(lambda: "enabled" in sh("dumpsys wifi | head -1") and "Wi-Fi is enabled" in sh("dumpsys wifi | head -1"), 45, 2)
+        say(f"{tag}: the Wi-Fi switched off ({off})", "SHE OPENED IT" if b else "she couldn't open it"); sh("svc wifi enable"); time.sleep(12)
+    def update(tag, apk, v):
+        was = ver(F); offer(apk, v); sh(f"am force-stop {F}"); unlock(); sh(f"am start -n {F}/.MainActivity"); ok = until(lambda: ver(F) == v or asks(), 240, 3)
+        need(f"{tag}: {was} -> {v} by herself, no question", ver(F) == v and not asks(), f"on {ver(F)} {asks()}"); need(f"{tag}: her face came back alone", face(60), top()); time.sleep(20); shot("tablet-" + tag)
+    offer("tablet-1000.apk", 1000); say("installed 1000", adb("install", "-r", os.path.join(APKS, "tablet-1000.apk"), t=300).strip()[-60:])
+    say("owner", sh(f"dpm set-device-owner {F}/.Admin").strip()[:120])
+    for c in (f"pm grant {F} android.permission.CAMERA", f"pm grant {F} android.permission.RECORD_AUDIO", f"pm grant {F} android.permission.WRITE_SECURE_SETTINGS", f"cmd package set-home-activity {F}/.MainActivity", f"dumpsys deviceidle whitelist +{F}",
+              f"cmd appops set {F} RUN_ANY_IN_BACKGROUND allow", f"cmd appops set {F} REQUEST_INSTALL_PACKAGES allow", f"cmd appops set {F} SYSTEM_ALERT_WINDOW allow", f"settings put secure enabled_accessibility_services {F}/{F}.AutoTap", "settings put secure accessibility_enabled 1"): sh(c)   # (what the house gives the tablet: agent.py _farida_take_over)
+    prefs(F, "farida", {"nas": "http://10.0.2.2:8973", "home24": "10.0.2.", "role": "tablet", "key": "a" * 64}); sh(f"settings put secure enabled_accessibility_services {F}/{F}.AutoTap"); sh(f"am start -S -n {F}/.MainActivity"); time.sleep(40); shot("tablet-before")
+    sh(f"settings put secure enabled_accessibility_services {F}/{F}.AutoTap"); g0 = look("before (made for 9)", ".MainActivity"); wifi("before"); k0 = pref(F, "farida", "key")
+    update("the one APK", "one-1002.apk", 1002); g1 = look("the one APK", ".Home"); wifi("the one APK")
+    need("nothing granted was lost", not set(g0) - set(g1) - {"CHANGE_WIFI_STATE", "CALL_PHONE", "READ_CONTACTS", "ANSWER_PHONE_CALLS", "WRITE_SETTINGS", "WRITE_EXTERNAL_STORAGE"}, sorted(set(g0) - set(g1))); need("her key with the house is the same", k0 and pref(F, "farida", "key") == k0)
+    need("nothing of her is shut", not [x for x in shut_() if "Admin" in x], shut_()); need("one door on the screen of apps", len(re.findall(re.escape(F), sh(f"cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER {F}"))) <= 2, sh(f"cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER {F}").strip()[-90:])
+    adb("reboot"); time.sleep(10); adb("wait-for-device", t=200); until(lambda: sh("getprop sys.boot_completed").strip() == "1", 240, 3); adb("root"); time.sleep(5); adb("wait-for-device"); need("after a restart she is there", face(90), top()); need("after a restart: still the owner", F in owner(), owner())
+    update("back to the tablet's own build", "tablet-1003.apk", 1003); look("back", ".MainActivity")
+    update("forward again", "one-1004.apk", 1004); look("forward again", ".Home"); need("no crash at all", crashes(F) == 0, crashes(F))
+
+def one():
+    def kid(k): return pref(F, "board", k)
+    def open_(s=8): unlock(); sh(f"am start -n {F}/.MainActivity"); time.sleep(s)
+    def code():
+        open_(); tap("android.widget.EditText"); sh("input text 123456"); time.sleep(1); sh("input keyevent 4"); time.sleep(1); return tap("اربطيني")
+    h0 = homes(); sh("wm user-rotation lock 0"); a = adb("install", "-r", "-g", "--abi", "arm64-v8a", os.path.join(APKS, "one-1002.apk"), t=400); adb("push", os.path.join(APKS, "one-1002.apk"), "/data/local/tmp/a.apk", t=200); say("installed", a.strip()[-80:] + " / " + sh(f"pm install -r -g -i {F} /data/local/tmp/a.apk", t=400).strip()[-60:]); sh(f"appops set {F} REQUEST_INSTALL_PACKAGES allow")
+    need("a phone is never asked «which home?»", homes() == h0, homes()); open_(25); t = texts(); shot("one-link"); need("a new phone asks for its code", any("الكود" in x or "اربطيني" in x for x in t), t[:5]); sh("input keyevent 3"); time.sleep(3); need("the home button is the phone's own", F not in top(), top())
+    post(_board_pair=[200, {"ok": True, "only": "place"}], _board_fix=[200, {"ok": True, "on": False}]); code(); ok = until(lambda: kid("paired") == "true", 40, 2); shot("one-linked"); need("linked with a code", ok, texts()[:5])
+    need("linked: the owner's door is shut, no home door", any("Admin" in x for x in shut_()) and homes() == h0, shut_()); open_(); need("linked: still a phone", pref(F, "farida", "role") == "", pref(F, "farida", "role"))
+    shutil.copy(os.path.join(APKS, "one-1004.apk"), os.path.join(H, "dist", "farida-phone.apk")); b = open(os.path.join(APKS, "one-1004.apk"), "rb").read(); json.dump({"versionCode": 1004, "sha256": hashlib.sha256(b).hexdigest()}, open(os.path.join(H, "dist", "farida-phone-version.json"), "w"))
+    time.sleep(31); sh(f"am force-stop {F}"); open_(5); sh("input keyevent 3"); ok = until(lambda: ver(F) == 1004 or asks(), 240, 3); need("a phone's update by itself", ver(F) == 1004 and not asks(), f"on {ver(F)} {asks()}"); need("still linked after it, still no home door", kid("paired") == "true" and homes() == h0)
+    post(_board_pair=[200, {"ok": True, "only": "place", "kind": "tablet"}]); sh(f"pm clear {F}"); open_(20); code(); ok = until(lambda: pref(F, "farida", "role") == "tablet", 40, 2); need("his code «تابلت البيت» makes it the tablet", ok, kid("paired") or "not a phone's link")
+    need("the tablet's home door is open now", any(x.endswith(".Home") for x in homes()), homes()); time.sleep(20); shot("one-as-tablet"); open_(); need("she runs as the tablet", F in top(), top()); need("no crash at all", crashes(F) == 0, crashes(F))
+try: {"phone": phone, "board": board, "girls": girls, "tablet": tablet, "one": one}[WHAT]()
 finally:
     open(os.path.join(OUT, "logcat.txt"), "w").write(adb("logcat", "-d", t=60)[-3_000_000:]); house.kill()
     pics(); print("\nRESULT " + WHAT); [print(f"  {k}: {v}") for k, v in R]
+if BAD: print("FAILED: " + "; ".join(BAD)); sys.exit(1)

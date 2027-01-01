@@ -4,7 +4,7 @@ name: One Farida check
 on:
   push:
     branches: [claude/farida-one-apk-aea71b]
-    paths: ['web/**', 'farida/**', '.github/workflows/one-apk-check.yml']
+    paths: ['web/**', 'farida/**', 'android/tests/emu/**', '.github/workflows/one-apk-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,6 +12,66 @@ concurrency:
   group: one-apk-check-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - id: c
+        uses: actions/cache@v5
+        with: { path: out, key: "one-${{ hashFiles('farida/app/**', 'web/app/*.js', 'web/app/config.json', '.github/workflows/one-apk-check.yml') }}" }
+      - name: SDK and a throwaway key
+        if: steps.c.outputs.cache-hit != 'true'
+        run: |
+          SM=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin | tail -1); yes | $SM/sdkmanager --licenses >/dev/null || true; $SM/sdkmanager "platforms;android-34" "platforms;android-36" >/dev/null
+          P=$(openssl rand -hex 12); echo "::add-mask::$P"; echo "CC_KEYSTORE_PASS=$P" >> $GITHUB_ENV; echo "CC_KEYSTORE=$RUNNER_TEMP/t.jks" >> $GITHUB_ENV
+          keytool -genkeypair -keystore $RUNNER_TEMP/t.jks -alias claudecall -storepass $P -keypass $P -keyalg RSA -keysize 2048 -validity 30 -dname CN=check
+      - name: The tablet's build of today (main) and the one APK, for the phones' chips and for the Android 10 emulator's
+        if: steps.c.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail; mkdir -p out/arm out/x86; git fetch -q --depth 1 origin main && git worktree add -q ../before FETCH_HEAD; sed -i "s/abiFilters 'arm64-v8a'/abiFilters 'x86_64'/" ../before/farida/app/build.gradle; grep -q "abiFilters 'x86_64'" ../before/farida/app/build.gradle
+          b() { (cd $1 && chmod +x android/gradlew && ./android/gradlew -p farida assembleRelease -PversionCode=$2 $4 $5 --console=plain 2>&1 | grep -vE "^(Download|$)" | tail -25); cp $1/farida/app/build/outputs/apk/release/app-release.apk out/$3-$2.apk; }
+          b ../before 1000 x86/tablet; b ../before 1003 x86/tablet; for v in 1002 1004; do b . $v x86/one -Pphone -Pabi=x86_64; b . $v arm/one -Pphone; done; b . 1002 x86/now -Pabi=x86_64; b . 1002 arm/layan -Playan; ls -la out/*
+      - name: What Android reads in the one APK
+        run: |
+          T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); A=out/arm/one-1002.apk; $T/aapt2 dump badging $A | grep -E "^(package|sdkVersion|targetSdk|native|launchable)" | cut -c1-200; $T/aapt2 dump permissions $A | sort; M=$($T/aapt2 dump xmltree --file AndroidManifest.xml $A)
+          bad=0; for w in CALL_PHONE READ_CONTACTS ANSWER_PHONE_CALLS WRITE_SETTINGS CarHands CarSettings; do ! grep -q "$w" <<< "$M" || { echo "FAIL still has $w"; bad=1; }; done
+          for w in com.claudecall.farida.Home com.claudecall.farida.Admin com.claudecall.farida.AutoTap CHANGE_WIFI_STATE; do grep -q "$w" <<< "$M" || { echo "FAIL no $w"; bad=1; }; done; ls -la $A; exit $bad
+      - uses: actions/upload-artifact@v4
+        with: { name: apks, path: out, retention-days: 2 }
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: tablet, api: '29', apks: x86 }
+          - { what: one, api: '37.2', apks: arm }
+          - { what: one, api: '37.0', apks: arm }
+          - { what: one, api: '34', apks: arm }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: apks, path: apks }
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          SM=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin | tail -1); yes | $SM/sdkmanager --licenses >/dev/null || true
+          I="system-images;android-${{ matrix.api }};google_apis;x86_64"; export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
+          $SM/sdkmanager "$I" emulator platform-tools >/dev/null; echo no | $SM/avdmanager create avd -n t -k "$I" -d ${{ matrix.what == 'tablet' && 'pixel_c' || 'pixel_7' }} --force
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 -partition-size 6000 > emu.log 2>&1 &
+          timeout 400 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emu.log; exit 1; }
+      - name: Check
+        timeout-minutes: 32
+        run: mkdir -p out && python3 -u android/tests/emu/check.py apks/${{ matrix.apks }} out ${{ matrix.what }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "emu-${{ matrix.what }}-${{ matrix.api }}", path: out, retention-days: 2 }
   pages:
     runs-on: ubuntu-latest
     timeout-minutes: 30

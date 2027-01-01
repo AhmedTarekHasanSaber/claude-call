@@ -33,10 +33,17 @@ final class Owner {
             ComponentName me = new ComponentName(c, Admin.class);
             IntentFilter home = new IntentFilter(Intent.ACTION_MAIN);
             home.addCategory(Intent.CATEGORY_HOME); home.addCategory(Intent.CATEGORY_DEFAULT);
-            dpm.addPersistentPreferredActivity(me, home, new ComponentName(c, MainActivity.class));
+            takeHome(c, dpm, me, home);
             if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT < 29)   // her photos' folder before the MediaStore
                 dpm.setPermissionGrantState(me, c.getPackageName(), Manifest.permission.WRITE_EXTERNAL_STORAGE, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED);
         } catch (Throwable t) { Log.w(TAG, "home: " + t); }
+    }
+
+    /** the one APK's home is another door of hers than the tablet's build had (Kid.home): the older one is let go first, once */
+    private static void takeHome(Context c, DevicePolicyManager dpm, ComponentName me, IntentFilter home) {
+        Kid.doors(c); ComponentName h = Kid.home(c);
+        if (!h.getClassName().equals(Nas.prefs(c).getString("homeDoor", MainActivity.class.getName()))) { dpm.clearPackagePersistentPreferredActivities(me, c.getPackageName()); Nas.prefs(c).edit().putString("homeDoor", h.getClassName()).apply(); }
+        dpm.addPersistentPreferredActivity(me, home, h);
     }
 
     /** build 122: the house said this is the car: whatever home she took before is given back */
@@ -64,7 +71,7 @@ final class Owner {
             }
             IntentFilter home = new IntentFilter(Intent.ACTION_MAIN);
             home.addCategory(Intent.CATEGORY_HOME); home.addCategory(Intent.CATEGORY_DEFAULT);
-            if (tablet) dpm.addPersistentPreferredActivity(me, home, new ComponentName(a, MainActivity.class));
+            if (tablet) takeHome(a, dpm, me, home);
             if (tablet) dpm.setGlobalSetting(me, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, "7");   // AC, USB and wireless
             // build 72: no «keeps stopping» / «isn't responding» question over her face that waits for a tap nobody gives: Android closes
             // what broke, and she comes back (Keep.java)

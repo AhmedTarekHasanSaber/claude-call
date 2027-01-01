@@ -134,6 +134,7 @@
         var r = "no"; try { r = String(NAT.kidPair(code)); } catch (e) { }
         go.disabled = false;
         if (r === "") { place(true); return; }
+        if (r === "tablet") { card("<h1>ده تابلت البيت دلوقتي</h1><p>ثانية وهرجع</p>"); return; }   // (Jan 1: his code for it; the app begins again)
         why.textContent = r;
       }, 30);
     });

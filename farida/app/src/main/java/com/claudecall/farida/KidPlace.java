@@ -75,10 +75,13 @@ public class KidPlace extends Service {
         try {
             String b = base(c); if (b.isEmpty()) return;
             KidNas.Res r = KidNas.http(c, b + "/board/fix", "POST", "{\"ask\":1,\"map\":" + onMap(c) + "}", b.startsWith("http://100.") || b.startsWith("http://127.") ? 10000 : 2500);
-            if (r.code == 403) { unlinked(c); return; }
+            if (r.code == 403) { if (gone(c, r.text)) unlinked(c); return; }
             if (r.code == 200 && new JSONObject(r.text).optBoolean("on", false)) house(c, true, seen);
         } catch (Throwable ignored) { }
     }
+
+    /** Jan 1: is that 403 the house's own word that this device isn't one of its any more? The one APK unlinks itself on that word alone: a house gone back to older code, which never heard of a second device, unlinks nobody */
+    static boolean gone(Context c, String text) { if (!Kid.one(c)) return true; try { return new JSONObject(text).optInt("gone", 0) == 1; } catch (Exception e) { return false; } }
 
     /** the house no longer knows this phone: not linked, her yes forgotten, the service stopped; the page shows the linking screen again */
     static void unlinked(Context c) {
@@ -252,7 +255,7 @@ public class KidPlace extends Service {
             .put("age", Math.max(0, (SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos()) / 1_000_000_000L))
             .put("map", onMap(c)).toString();   // (Dec 29: her map yes; without it the house keeps no point of hers)
         KidNas.Res r = KidNas.http(c, base + "/board/fix", "POST", body, base.startsWith("http://100.") || base.startsWith("http://127.") ? 10000 : 2500);
-        if (r.code == 403) { unlinked(c); return true; }   // (her row gone from his «أماكني», or another phone linked: nothing more is sent)
+        if (r.code == 403) { if (!gone(c, r.text)) { note(c, "http403"); return false; } unlinked(c); return true; }   // (her row gone from his «أماكني», or another phone linked: nothing more is sent)
         if (r.code != 200) { note(c, "http" + r.code); return false; }
         note(c, base.startsWith("http://127.") || base.startsWith("http://100.") ? "sent-ts" : "sent");
         try { if (!new JSONObject(r.text).optBoolean("on", true)) house(c, false, false); } catch (Throwable ignored) { }   // he turned it off: nothing read from now

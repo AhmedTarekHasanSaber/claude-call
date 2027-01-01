@@ -21,7 +21,7 @@ public class BootReceiver extends BroadcastReceiver {
         else if (Intent.ACTION_BOOT_COMPLETED.equals(act) || Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(act)
                 || "android.intent.action.QUICKBOOT_POWERON".equals(act)) Quit.clear(c, "a restart");
         else if (Quit.closed(c)) return;   // (it is exported: any other broadcast doesn't open her while he closed her)
-        Owner.home(c);   // her HOME for good again (a factory-fresh update path can't drop it)
+        Kid.doors(c); Owner.home(c);   // her HOME for good again (a factory-fresh update path can't drop it)
         // build 72 (Dec 23, «شوف بتقفل لوحدها ليه»): opened by name she was an app over the tablet's launcher, so when she fell
         // the launcher was what stayed; as its HOME she is what Android comes back to. Keep looks again (and tries by name).
         if (MainActivity.here == 0 && !Car.on(c) && (Car.tablet(c) || act.contains("REPLACED")) && Keep.mayShow(c)) Keep.open(c, false);

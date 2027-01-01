@@ -20,6 +20,7 @@ public class App extends Application {
         try { Diag.open(this); } catch (Throwable ignored) { }
         try { CarDebug.start(this); } catch (Throwable ignored) { }   // farida-car: in the car only (debugging kept on, her name «فريدة كار»)
         try { if (!Kid.build(this)) HisPlaces.start(this); } catch (Throwable ignored) { }   // (never on Layan's phone: her places are KidPlace's, never «his»)   // build 147: his places, on the tablet and in the car
+        try { Kid.doors(this); } catch (Throwable ignored) { }   // (the one APK: her home is there on the tablet, and not on a phone)
         try { BlackBox.open(this); } catch (Throwable ignored) { }
         try { Meet.open(this); } catch (Throwable t) { Diag.add("meet: open: " + t); }   // build 85: a meeting that is on goes on (before her page, her updates and her apps)
         try {

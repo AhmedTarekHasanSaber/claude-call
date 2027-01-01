@@ -11656,7 +11656,7 @@ def _board_post(p, ip, key, obj, build="", app=""):
         dev = farida_places.more_pair(obj.get("code"), obj.get("key"), new=obj.get("dev") == 1)
         if dev:
             farida_places.as_today(farida_places.more_who(obj.get("key")), app); diag(f"farida places: a device of the house let in: {farida_devices.who(dev) or 'him'} {dev}, {len(farida_devices.hashes())} linked")
-            return 200, {"ok": True, "only": "place", **({"kind": "tablet"} if dev == farida_devices.TAB else {})}
+            return 200, {"ok": True, "only": "place", **({"kind": "tablet"} if dev == farida_devices.TAB else {} if farida_devices.says_place(dev) else {"place": 0})}   # (place 0: another one of that person's says where they are)
         if obj.get("kid"): _board_no(ip, "pairing"); return 403, {"error": "ده مش كود «أماكني»: طارق يطلع الكود من صفّها في «أماكني»"}   # (a young one's app: never let in to change the board)
         try: farida_board.pair(obj.get("code"), obj.get("key"))
         except ValueError as e: _board_no(ip, "pairing"); return 403, {"error": str(e)}
@@ -15581,7 +15581,7 @@ def _farida_take_over(serial, d):
     sh = lambda *a: (_fadb("-s", serial, "shell", *a, t=30)[1] or "ok")
     st = {"camera": sh("pm", "grant", FARIDA_PKG, "android.permission.CAMERA")[-80:],
           "mic": sh("pm", "grant", FARIDA_PKG, "android.permission.RECORD_AUDIO")[-80:],
-          "home": sh("cmd", "package", "set-home-activity", f"{FARIDA_PKG}/.MainActivity")[-80:],
+          "home": next((o for o in (sh("cmd", "package", "set-home-activity", f"{FARIDA_PKG}/.{x}")[-80:] for x in ("Home", "MainActivity")) if "Success" in o), "no"),   # (Jan 1: the one APK's home is a door of its own)
           "doze": sh("dumpsys", "deviceidle", "whitelist", "+" + FARIDA_PKG)[-80:],
           "background": sh("cmd", "appops", "set", FARIDA_PKG, "RUN_ANY_IN_BACKGROUND", "allow")[-80:],
           "bucket": sh("am", "set-standby-bucket", FARIDA_PKG, "active")[-80:],
