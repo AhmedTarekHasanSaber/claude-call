@@ -442,6 +442,8 @@
   // question says «<silent><asleep><talking><screen off>-<what her screen shows>» and the last order of his phone she did; a
   // change asks at once. An order that waits on the NAS (its answer's "act") is read at once: it waited up to 20 s, and the
   // phone saw «done» with her next heartbeat, up to 5 min later.
+  // (Jan 1, he said «مسموحه لاهل البيت فقط مش الضيوف»: &g=1 = somebody who isn't of the house is in front of her; the house's part of a bulletin on the TV goes)
+  function guest() { var N = W.FaridaNews; try { return !!(N && N.guestNow && N.guestNow()); } catch (e) { return false; } }
   var saidNow = "", underCams = false, actAt = 0;
   function nowText() {
     var T = W.Talk, S = T && T.S, UI = W.FaridaUI, d = doc(), show;
@@ -458,7 +460,7 @@
       if (W.Photo && W.Photo.busy) show = "photo"; else if (W.FaridaGames && W.FaridaGames.busy) show = "game"; else if (M && on && on.some(function (o) { return !!M[o.name]; })) show = "move";
     }
     return "&now=" + (W.Shush && W.Shush.silent ? 1 : 0) + (S.asleep || (W.Face && W.Face.sleeping === true) ? 1 : 0) + (S.awake && S.state !== "idle" ? 1 : 0) + (off ? 1 : 0) + "-" + (show.length > 1 ? show : "face")
-      + (W.Ears && W.Ears.muted ? "&mic=1" : "") + (W.Senses && W.Senses.camShut && W.Senses.camShut() ? "&cam=1" : "") + (S.actDone ? "&act=" + S.actDone : "") + (Sc.away ? "&app=" + str(Sc.away).replace(/[^a-z]/g, "").slice(0, 12) : "");   // (mic: build 79, closed by hand; app: which one is in front)
+      + (W.Ears && W.Ears.muted ? "&mic=1" : "") + (W.Senses && W.Senses.camShut && W.Senses.camShut() ? "&cam=1" : "") + (S.actDone ? "&act=" + S.actDone : "") + (guest() ? "&g=1" : "") + (Sc.away ? "&app=" + str(Sc.away).replace(/[^a-z]/g, "").slice(0, 12) : "");   // (mic: build 79, closed by hand; app: which one is in front)
   }
   W.onAwayTick = function () { if (auto && !dead && !polling && Date.now() - lastPoll.at > 4000) schedule(0); };
   var nowT = null;

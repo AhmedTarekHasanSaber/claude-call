@@ -34,9 +34,9 @@ const tap = async (page, r) => page.touchscreen.tap((r[0] + r[2]) / 2, (r[1] + r
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   { // A: where it is, what a touch does
     const { ctx, page, errs } = await open(b); let g = await box(page);
-    check(g.b && g.a && g.w && g.c && g.b[3] < g.a[1] && g.a[3] < g.w[1] && g.w[3] < g.c[1], 'A: above the others, none on another: ' + JSON.stringify(g));
+    check(g.b && g.a && g.w && g.c && g.a[3] < g.b[1] && g.b[3] < g.c[1] && g.c[3] < g.w[1], 'A: from the bottom up: the weather, the clock, the board, the apps (he said Jan 1): ' + JSON.stringify(g));
     check(g.b && Math.abs(g.b[2] - g.c[2]) < 1 && g.b[2] <= 1280 && g.b[3] - g.b[1] >= 44 && g.b[2] - g.b[0] >= 80 && g.op === 1, 'A: at the right edge like them, big enough for a small finger: ' + JSON.stringify(g.b));
-    const gaps = [g.a[1] - g.b[3], g.w[1] - g.a[3], g.c[1] - g.w[3]]; check(Math.max(...gaps) - Math.min(...gaps) < 2.5, 'A: evenly spaced: ' + gaps);
+    const gaps = [g.b[1] - g.a[3], g.c[1] - g.b[3], g.w[1] - g.c[3]]; check(Math.max(...gaps) - Math.min(...gaps) < 2.5, 'A: evenly spaced: ' + gaps);
     const mid = (g.b[1] + g.b[3]) / 2, l = g.s[0][1] - g.b[0], r = g.b[2] - g.s[1][2]; check(g.s.length === 2 && g.s.every((x) => Math.abs(x[0] - mid) < 1.2) && Math.abs(l - r) < 1.5 && g.s[0][3] === 'rgb(255, 201, 64)' && g.s[1][3] === 'rgb(255, 138, 122)', 'A: a gold star and an X like the board\'s, in its middle: ' + JSON.stringify(g.s) + ' ' + [l, r]);
     await page.screenshot({ path: path.join(SHOT, 'farida-board-icon.png') });
     const talks = await page.evaluate(() => { window.__o = 0; const f = Talk.open; Talk.open = function () { window.__o++; return f.apply(this, arguments); }; return Talk.S.state; });
@@ -63,8 +63,8 @@ const tap = async (page, r) => page.touchscreen.tap((r[0] + r[2]) / 2, (r[1] + r
     net.board = true; await page.waitForTimeout(1600); await tap(page, g.b); check(await until(page, () => FaridaUI.mode === 'board', 6000), 'B: the house is back: the board'); await page.waitForTimeout(1600); check(await page.evaluate(() => FaridaUI.mode === 'board' && document.querySelectorAll('#screen-board .bt').length === 3), 'B: whole, and it stays');
     check(!errs.length, 'B: page errors: ' + errs.join(' ; ')); await ctx.close();
   }
-  { // C: only the apps, or only the weather, under it
-    for (const [o, w] of [[{ wx: false }, 'a'], [{ apps: false }, 'w']]) { const { ctx, page } = await open(b, o), g = await box(page), u = g[w]; check(g.b && u && !g[w === 'a' ? 'w' : 'a'] && u[1] - g.b[3] > 2 && u[1] - g.b[3] < 9, 'C: just above the ' + (w === 'a' ? 'apps' : 'weather') + ': ' + JSON.stringify(g)); await ctx.close(); }
+  { // C: without the weather, or without the apps: still right above the clock
+    for (const [o, w] of [[{ wx: false }, 'a'], [{ apps: false }, 'w']]) { const { ctx, page } = await open(b, o), g = await box(page), u = g[w]; check(g.b && u && !g[w === 'a' ? 'w' : 'a'] && g.c[1] - g.b[3] > 2 && g.c[1] - g.b[3] < 12 && (w === 'w' ? u[1] - g.c[3] > 2 : g.b[1] - u[3] > 2 && g.c[3] > 690), 'C: just above the clock, ' + (w === 'a' ? 'no weather' : 'no apps') + ': ' + JSON.stringify(g)); await ctx.close(); }
   }
   await b.close(); console.log(fails ? fails + ' of ' + n + ' failed' : 'no errors (' + n + ' checks)'); process.exit(fails ? 1 : 0);
 })();

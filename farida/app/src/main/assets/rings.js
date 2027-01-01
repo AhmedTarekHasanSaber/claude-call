@@ -13,8 +13,7 @@
     const n = el.querySelector(".rn"); n.textContent = num; n.classList.toggle("long", String(num).length > 3); el.querySelector(".ru").textContent = unit;
     el.classList.add("ring"); el.classList.toggle("warn", level === "warn"); el.classList.toggle("bad", level === "bad");
   }
-  /** the small line under a ring: what a full one is («من 90», «أعلى يوم 1.2 جيجا») */
-  function cap(el, text) { if (!el || !el._ring || el._cap === text) return; el._cap = text; let c = el.querySelector(".rc"); if (!c) { c = W.document.createElement("u"); c.className = "rc"; el.appendChild(c); } c.textContent = text; }
+  /* nothing is written under a ring (Dec 31 «من 90», Jan 1 he said «الكلمه اللي تحت العداد تحت شمال شيلها، بتاعه اعلي يوم») */
   /** build 150 (he said Dec 28 «نخليهم أعلى استهلاك وصله قبل كده»: and then «نعمل لها reset كل يوم 15 في الشهر»): full = the biggest day of this internet month before today; today above it = full, and it is the new one. No day known yet: out of the next whole giga */
   const ofTop = (b, top) => { b = Math.max(0, +b || 0); return top > 0 ? Math.min(1, b / top) : ofGiga(b); };
   /** until build 149 the internet's ring was out of the next whole giga (he said Dec 28 «مثلا الداونلود 900 ميجا يبقى من جيجا، لو عدى الجيجا … كأنه 2 جيجا»): 900 MB = most of one, 1.2 GB = over half of two; out of her usual day it was always full */
@@ -27,7 +26,7 @@
     if (o.per !== per) o = { per: per, day: day, b: 0, top: 0 }; if (o.day !== day) { o.top = Math.max(o.top || 0, o.b || 0); o.day = day; o.b = 0; }
     if (bytes >= 0) o.b = bytes; try { localStorage.setItem(key, JSON.stringify(o)); } catch (e) { /* the ring still shows */ }
     const w = (x) => { x /= 1048576; return x >= 1000 ? [String(Math.round(x / 102.4) / 10), "جيجا"] : [String(x >= 10 ? Math.round(x) : Math.round(x * 10) / 10), "ميجا"]; }, n = w(o.b || 0);
-    set(el, ofTop(o.b, o.top), n[0], n[1], o.top > 0 && o.b > o.top ? "warn" : ""); cap(el, !o.top ? "" : o.b > o.top ? "رقم قياسي" : "أعلى يوم " + w(o.top).join(" ")); return o;
+    set(el, ofTop(o.b, o.top), n[0], n[1], o.top > 0 && o.b > o.top ? "warn" : ""); return o;
   }
-  W.FaridaRings = { set, cap, ofGiga, ofTop, net };
+  W.FaridaRings = { set, ofGiga, ofTop, net };
 })(window);

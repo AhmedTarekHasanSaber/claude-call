@@ -67,10 +67,9 @@
 .apt .ic.sh { background: #14343c; color: #fff; font: 800 3vh/1 Manrope, system-ui, sans-serif; }
 @media (max-height: 520px) { .grid.all .apt { font-size: 3.1vh; } .grid.all .apt small { font-size: 2.6vh; } .grid.all .apt .ic { width: 8.8vh; height: 8.8vh; } }
 #screen-apps .none { grid-column: 1 / -1; align-self: center; text-align: center; font: 600 3.4vh/1.6 Manrope, system-ui, sans-serif; color: #9aa4ab; }
-#faceApps { left: auto; right: 12px; bottom: calc(10px + 13.2vh); transform: translateY(2vh); display: none; align-items: center; }
+#faceApps { left: auto; right: 12px; bottom: calc(10px + 6.6vh + var(--w) + var(--b)); transform: translateY(2vh); display: none; align-items: center; }
 #faceApps.on { display: flex; } body.face #faceApps { transform: none; }
 #faceApps svg { width: 3.6vh; height: 3.6vh; margin: -.6vh 0; fill: currentColor; }
-#faceWx:empty + #faceApps { bottom: calc(10px + 6.6vh); }
 html.kid #screen-apps .grid.all { box-sizing: border-box; padding-left: 56px; }`;
   // her games (games.js), the ones he named first; X-O only here, by a finger: she never offers it herself
   const GI = [["rps", "scissors"], ["genie", "magic-wand"], ["spot", "magnifying-glass"], ["read", "book-open-text"], ["riddle", "question"], ["hide", "person-simple-run"], ["feel", "mask-happy"], ["fingers", "hand-palm"], ["draw", "paint-brush"],
