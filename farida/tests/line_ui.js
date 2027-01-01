@@ -177,9 +177,9 @@ const parts = {
   async pics(b) {
     const { page, errs } = await open(b, 'ok'); await on(page);
     const asked = async (g, yes) => { await page.evaluate((g) => localStorage.setItem('facesPics', JSON.stringify(g)), g); await page.reload(); await on(page); await page.waitForTimeout(9500); if (yes) await page.waitForFunction(() => Faces.S.pics === 'yes' && Faces.S.checks > 0, null, { timeout: 20000 }).catch(() => {});   // (a busy machine tries them later than that)
-      return page.evaluate(() => Faces.S.ort + ' ' + Faces.S.pics + ' ' + (Faces.S.checks > 0)); };
+      if (yes) why.push(await page.evaluate(() => JSON.stringify([Faces.S.pics, Faces.S.grab && Faces.S.grab.diff, Faces.S.picBad || 0, Faces.S.lineErr]))); return page.evaluate(() => Faces.S.ort + ' ' + Faces.S.pics + ' ' + (Faces.S.checks > 0)); }, why = [];
     const l = [await asked({ v: '76', n: 2 }), await asked({ v: '76', n: 1 }, true), await asked({ v: '75', n: 2 }, true)];
-    check(l.join() === 'line no true,line yes true,line yes true', 'twice never back: the bytes; once, or on another build: tried again: ' + l.join());
+    check(l.join() === 'line no true,line yes true,line yes true', 'twice never back: the bytes; once, or on another build: tried again: ' + l.join() + ' ' + why.join());
     fails.push(...errs); await page.close();
   },
 };
