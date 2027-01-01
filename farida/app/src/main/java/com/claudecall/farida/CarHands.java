@@ -81,7 +81,7 @@ public class CarHands extends AccessibilityService {
     private static String c0(Context c) { return c.getPackageName(); }   // (her own settings too)
     /** back, home or a scroll, as his finger would */
     static String gesture(String what) {
-        CarHands h = me; if (!bound || h == null) return "her hands on the box are off";
+        CarHands h = me; if (!bound || h == null) return "her hands on the box are off";   // (the one Farida has none: home() below is all of it there)
         switch (what == null ? "" : what) {
             case "back": return h.performGlobalAction(GLOBAL_ACTION_BACK) ? null : "no";
             case "home": return h.performGlobalAction(GLOBAL_ACTION_HOME) ? null : "no";
@@ -99,6 +99,12 @@ public class CarHands extends AccessibilityService {
     @Override public boolean onUnbind(Intent i) { bound = false; top = Car.top = ""; return super.onUnbind(i); }
     @Override public void onDestroy() { bound = false; me = null; top = Car.top = ""; super.onDestroy(); }
 
+    /** the box's own home screen, as its button: needs no hand on the screen */
+    static String home(Context c) {
+        if (dark(c)) return later(c);
+        try { c.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return null; } catch (Exception e) { return "didn't open"; }
+    }
+
     private static Intent launch(Context c, String pkg) {
         Intent i = c.getPackageManager().getLaunchIntentForPackage(pkg);
         if (i != null) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
@@ -109,7 +115,7 @@ public class CarHands extends AccessibilityService {
 
     /** build 135: her hands are off (the box drops them at every start): on again at once. Meanwhile Android opens an app for her only with her face in front, and says nothing when it doesn't: never «it's open» then */
     static final String LATER = "her hands on the box were off and are coming back now: he should say it again in a few seconds";
-    static final String NONE = "her hands aren't on this box yet (the laptop puts them on once): behind another app Android doesn't let her open anything. With her face in front she can";
+    static final String NONE = "Android doesn't let her open an app from behind another one yet: one switch in her settings on the box («اسمح لها تفتح الخرايط والأغاني») gives it. With her face in front she can";
     private static String later(Context c) { return AutoTap.there(c) ? LATER : NONE; }
     private static boolean dark(Context c) { if (bound) return false; CarDebug.hands(c); return !MainActivity.inFront && !android.provider.Settings.canDrawOverlays(c); }
 
@@ -131,7 +137,7 @@ public class CarHands extends AccessibilityService {
         if (dark(c)) return later(c);
         Intent i = launch(c, pkg);
         if (i == null) return "not on the box";
-        String t = top; if (!t.isEmpty() && !t.equals(pkg) && !t.equals(c.getPackageName())) before = t;
+        String t = Front.now(c); if (!t.isEmpty() && !t.equals(pkg) && !t.equals(c.getPackageName())) before = t;
         try { c.startActivity(i); return null; } catch (Exception e) { return "didn't open"; }
     }
 
@@ -139,7 +145,8 @@ public class CarHands extends AccessibilityService {
     static void back(final Context c, long ms, final String from) {
         final String to = before;
         if (to.isEmpty()) return;
-        H.postDelayed(() -> { if (bound ? !from.equals(top) : !android.provider.Settings.canDrawOverlays(c) || ((AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).getMode() != AudioManager.MODE_NORMAL) return;   // (the plain file doesn't know what is in front: never over a call, all the same)
+        H.postDelayed(() -> { boolean knows = bound || Front.may(c);   // (not known what is in front: never over a call, all the same)
+            if (knows ? !from.equals(Front.now(c)) : !android.provider.Settings.canDrawOverlays(c) || ((AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).getMode() != AudioManager.MODE_NORMAL) return;
             Intent i = launch(c, to); if (i != null) try { c.startActivity(i); } catch (Exception ignored) { } }, ms);
     }
 
@@ -160,7 +167,7 @@ public class CarHands extends AccessibilityService {
         if (dark(c)) return later(c);
         if (!installed(c, SPOTIFY)) return "Spotify isn't on the box";
         String q = what == null ? "" : what.trim();
-        String t = top; if (!t.isEmpty() && !t.equals(SPOTIFY) && !t.equals(c.getPackageName())) before = t;
+        String t = Front.now(c); if (!t.isEmpty() && !t.equals(SPOTIFY) && !t.equals(c.getPackageName())) before = t;
         try {
             boolean mine = q.isEmpty() || q.matches("(?i).*(my songs|liked|أغاني[يّ]|بتاعتي|المفضل|اللي بحبها).*");
             Intent i = new Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH);

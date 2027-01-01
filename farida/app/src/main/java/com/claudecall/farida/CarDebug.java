@@ -95,6 +95,7 @@ final class CarDebug {
         if (watching) return;
         shortcut(c);
         CarArrive.start(c);
+        Front.start(c);
         if (hotspot(c)) { H.postDelayed(() -> { String w = CarHotspot.start(c); if (w != null) Diag.add("car hotspot: " + w); }, 15_000); }   // after the box's radio is up
         watching = true;
         ContentObserver o = new ContentObserver(H) { @Override public void onChange(boolean self) { ensure(c); } };

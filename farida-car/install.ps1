@@ -3,8 +3,8 @@
 #   powershell -ExecutionPolicy Bypass -File install.ps1 10.34.233.134:42385
 # (the address = Wireless debugging's «IP address & Port»; the Dynabook is paired with the box already).
 # It downloads the newest «فريدة كار» from the repo's dist/, puts it OVER the app already on the box (same name, same key: an update),
-# removes the tablet's Farida if an earlier run put it there, gives her what she needs, turns on AutoTap (her updates install with
-# no tap) and her car hands, starts her and prints what it found. Each step says OK or FAIL; nothing secret is typed or printed.
+# removes the tablet's Farida if an earlier run put it there, gives her what she needs (her updates with no tap, opening the map
+# and his songs), starts her and prints what it found. Each step says OK or FAIL; nothing secret is typed or printed.
 # Jan 1, 2027 (he said: «نفس التطبيق الواحد يبقى لكل الأجهزة بما فيهم التلفزيون والعربية»): it puts the ONE Farida on the box now, and she
 # takes what «فريدة كار» holds there (her key with the house, his choices, the calendar's file) before that one is put to sleep, not removed.
 # «-Old» = the car's own app as before, and the way back.
@@ -13,7 +13,7 @@ param([string]$Addr = "", [switch]$Old)
 $raw = "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist"
 $was = "com.claudecall.faridacar"          # «فريدة كار»
 $car = if ($Old) { $was } else { "com.claudecall.farida" }   # the app that runs on the box
-$apk = if ($Old) { "farida-car" } else { "farida-hands" }   # the one Farida with her hands in it: a phone's browser brings the plain one (Google refuses an app with such a service there), only the cable brings this
+$apk = if ($Old) { "farida-car" } else { "farida" }
 $cls = "com.claudecall.farida"             # her classes' own names inside it
 $tablet = "com.claudecall.farida"          # with -Old: put to sleep
 $dir = Join-Path $env:TEMP "farida-car"
@@ -78,7 +78,7 @@ if (-not $Old) {
     A shell am start -n "$car/$cls.Pick" --es kind car | Out-Null; $ok = $false
     for ($i = 0; $i -lt 60; $i++) {
         Start-Sleep 2
-        if ("$(A shell cmd package query-services --components -a android.accessibilityservice.AccessibilityService)" -match "$car/\S*CarHands") { $ok = $true; break }
+        if ("$(A shell dumpsys package $car)" -match "enabledComponents:(?:(?!disabledComponents:).)*CarSettings") { $ok = $true; break }   # (her settings on the box open for a car alone)
         if ($i -eq 10) { Write-Host "     Choose the car on the box's screen." -ForegroundColor Yellow }
     }
     Say $ok "she is the car's now"
@@ -86,15 +86,23 @@ if (-not $Old) {
     if (Has $was) { A shell pm disable-user --user 0 $was | Out-Null; Say $true "Farida Car sleeps (nothing of it is deleted; -Old brings it back)" }
 }
 
-# 4. her updates with no tap: AutoTap answers Android's «Install» for her own updates only (the tablet's way, proven since Dec 19),
-#    and CarHands knows which app is in front. No device owner on the car's box: it could take the box's HOME.
-$svc = "$car/$cls.AutoTap:$car/$cls.CarHands"
-$had = "$(A shell settings get secure enabled_accessibility_services)".Trim()
-if ($had -and $had -ne "null") { foreach ($x in $had.Split(":")) { if ($x -and -not $x.StartsWith("$tablet/") -and -not $x.StartsWith("$was/") -and $svc -notmatch [regex]::Escape($x)) { $svc = "$svc`:$x" } } }
-A shell "settings put secure enabled_accessibility_services '$svc'"
-A shell settings put secure accessibility_enabled 1
-$now = "$(A shell settings get secure enabled_accessibility_services)"
-Say ($now -match "AutoTap" -and $now -match "CarHands") "updates with no tap (AutoTap) and her hands (CarHands) are on"
+# 4. her updates with no tap, opening the map and his songs from behind, and knowing which app is in front.
+#    The one Farida does it with three leaves of Android's own (Jan 1, 2027: one file for every device, and Google refuses a file with an accessibility service);
+#    «-Old» has its two services (AutoTap, CarHands) as before. No device owner on the car's box: it could take the box's HOME.
+if (-not $Old) {
+    foreach ($p in @("SYSTEM_ALERT_WINDOW", "REQUEST_INSTALL_PACKAGES", "GET_USAGE_STATS")) {
+        A shell appops set $car $p allow | Out-Null
+        Say ("$(A shell appops get $car $p)" -match "allow") "leave given: $p"
+    }
+} else {
+    $svc = "$car/$cls.AutoTap:$car/$cls.CarHands"
+    $had = "$(A shell settings get secure enabled_accessibility_services)".Trim()
+    if ($had -and $had -ne "null") { foreach ($x in $had.Split(":")) { if ($x -and -not $x.StartsWith("$tablet/") -and -not $x.StartsWith("$was/") -and $svc -notmatch [regex]::Escape($x)) { $svc = "$svc`:$x" } } }
+    A shell "settings put secure enabled_accessibility_services '$svc'"
+    A shell settings put secure accessibility_enabled 1
+    $now = "$(A shell settings get secure enabled_accessibility_services)"
+    Say ($now -match "AutoTap" -and $now -match "CarHands") "updates with no tap (AutoTap) and her hands (CarHands) are on"
+}
 
 # 5. start her
 A shell am start -n "$car/$cls.MainActivity" | Out-Null

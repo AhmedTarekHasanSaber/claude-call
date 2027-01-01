@@ -528,7 +528,7 @@
       for (let i = 0; st === "look" && i < 30; i++) { await new Promise((ok) => setTimeout(ok, 1000)); try { const x = String(NAT.updateNow(-1)); if (!/^v-2/.test(x)) st = x; } catch (e) { st = ""; } }
       const v = +(/^v(-?\d+)/.exec(st) || [])[1];
       if (st !== "busy" && !(v > VER) && await newerPage()) { toast("لقيت تحديث، هرجع على طول"); updAt = 0; return; }
-      toast(st === "busy" || v > VER ? (v > VER ? "لقيت النسخة " + v + "، بتنزل وهرجع على طول" : "النسخة الجديدة بتنزل دلوقتي") : v > 0 ? "أنا على أحدث نسخة (v" + VER + ")" : v === -3 ? "التحديث بينزل على الواي فاي بس" : "مش قادرة أوصل دلوقتي، جرّب كمان شوية");
+      toast(st === "busy" || v > VER ? (v > VER ? "لقيت النسخة " + v + "، بتنزل وهرجع على طول" : "النسخة الجديدة بتنزل دلوقتي") : v > 0 ? "دي آخر نسخة ✓" : v === -3 ? "التحديث بينزل على الواي فاي بس" : "البيت مش بيرد دلوقتي، هجرّب تاني");
       updAt = 0; return;
     }
     for (let i = 0; i < 4; i++) {
@@ -537,17 +537,17 @@
         const r = await fetch("nas/farida/home.json?v=" + VER + (i ? "" : "&upd=1"), { cache: "no-store" });
         if (r.ok) h = await r.json();
       } catch (e) { /* below */ }
-      if (!h && !i) { toast("مش قادرة أوصل للـ NAS دلوقتي، جرّب كمان شوية"); updAt = 0; return; }
+      if (!h && !i) { toast("البيت مش بيرد دلوقتي، هجرّب تاني"); updAt = 0; return; }
       if (h && h.app > VER) {
         let st = "go";
         try { st = NAT && NAT.updateNow ? String(NAT.updateNow(h.app)) : (NAT && NAT.update ? (NAT.update(h.app), "go") : "none"); } catch (e) { st = "err"; }
-        toast(st === "busy" ? "النسخة " + h.app + " بتنزل دلوقتي" : st === "mine" ? "أنا على أحدث نسخة (v" + VER + ")" :
+        toast(st === "busy" ? "النسخة " + h.app + " بتنزل دلوقتي" : st === "mine" ? "دي آخر نسخة ✓" :
           "لقيت النسخة " + h.app + "، بتنزل وهرجع على طول");
         updAt = 0; return;
       }
       if (i < 3) await new Promise((ok) => setTimeout(ok, 15000));   // the NAS is asking GitHub meanwhile
     }
-    toast(await newerPage() ? "لقيت تحديث، هرجع على طول" : "أنا على أحدث نسخة (v" + VER + ")");
+    toast(await newerPage() ? "لقيت تحديث، هرجع على طول" : "دي آخر نسخة ✓");
     updAt = 0;
   }
   UI.checkUpdate = checkUpdate;

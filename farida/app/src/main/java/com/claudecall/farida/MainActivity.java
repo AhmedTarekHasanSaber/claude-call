@@ -622,16 +622,6 @@ public class MainActivity extends Activity {
         pending.clear();
     }
 
-    /** Jan 1, 2027: on a box that has the plain file (from its own browser, no laptop yet) Android opens nothing for her from behind another app, nor her face with the car, without this leave: asked once a start, till it is given or he says later */
-    private boolean overAsked;
-    private void overAsk() {
-        if (overAsked || Build.VERSION.SDK_INT < 23 || !Kid.every(this) || !Car.on(this) || AutoTap.there(this) || !hasAll() || android.provider.Settings.canDrawOverlays(this) || Nas.prefs(this).getBoolean("overNo", false)) return;
-        if (isDestroyed()) return; overAsked = true;
-        try { new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert).setTitle("إذن واحد للعربية").setMessage("عشان فريدة تفتح لوحدها مع العربية، وتشغّل الخرايط والأغاني: اسمح لها تظهر فوق البرامج التانية")
-            .setPositiveButton("افتح الإعداد", (d, w) -> { try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getPackageName()))); } catch (Throwable e) { Diag.add("car: no page for the overlay leave"); } })
-            .setNegativeButton("بعدين", (d, w) -> Nas.prefs(this).edit().putBoolean("overNo", true).apply()).show(); } catch (Throwable e) { Diag.add("car: the leave wasn't asked: " + e.getClass().getSimpleName()); }
-    }
-
     void askAll() {
         askedAt = System.currentTimeMillis();
         if (Build.VERSION.SDK_INT >= 23) asking = true;
@@ -659,7 +649,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); covered = !f && up; if (f && web != null && Car.on(this) && !web.hasFocus()) web.requestFocus();   // (Jan 1, 2027: the box's WebView, 101, keeps a page's request for the microphone till the page itself has the focus: no touch since the start = never)
-        if (f) immersive(); else if (up) AutoTap.covered(); }
+        if (f) immersive(); else if (up) { AutoTap.covered(); Front.covered(this); } }
     /** her face is up and a window that isn't hers has the focus over it (build 149: AutoTap looks whether it's Huawei's warning) */
     static volatile boolean covered;
     /** build 72: the screen is on and something that isn't hers covers her: he is in another app (Keep never jumps over it) */
@@ -676,7 +666,7 @@ public class MainActivity extends Activity {
         if (back) { touched = went = false; ui.postDelayed(() -> goBehind(0), 700); ui.postDelayed(() -> goBehind(99), 7000); } else BlackBox.front(true);
         if (Car.on(this)) Keep.service(this);   // build 133: from Android 11 on a service that was started in the dark (a start of the box) gives no microphone behind another app; asked for again while she is in front, it does
         // (his car: she came back by herself, the map comes back over her)
-        fullBright(); Away.back(this); if (pageLater) { pageLater = false; recreate(); return; } if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); if (Car.on(this)) ui.postDelayed(() -> { if (inFront && !isFinishing()) overAsk(); }, 3000); }
+        if (!AutoTap.there(this) && Car.tablet(this)) ui.postDelayed(() -> { if (inFront && !hasWindowFocus()) { covered = true; Front.covered(this); } }, 4000); fullBright(); Away.back(this); if (pageLater) { pageLater = false; recreate(); return; } if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); if (Car.on(this)) ui.postDelayed(() -> { if (inFront && hasAll()) CarLeave.ask(this); }, 3000); }
     /** build 134, his car: she goes behind the map once her microphone is open (a request made in the dark is never answered), 6 s at most; never when he touched her meanwhile: he wants her */
     private volatile boolean touched, went;
     @Override public void onUserInteraction() { super.onUserInteraction(); touched = true; touchAt = android.os.SystemClock.elapsedRealtime(); }

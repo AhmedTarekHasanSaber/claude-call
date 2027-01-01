@@ -14,7 +14,7 @@ SWITCHES = "on the phone, Developer options: «USB debugging (Security settings)
 
 RUN = r"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
 IMG=$(docker inspect -f '{{.Config.Image}}' claude-home 2>/dev/null); [ -n "$IMG" ] || { echo "usb: no image"; exit 2; }
-D=%s; APK=; F=$D/dist/farida-hands.apk; [ -f $F ] || F=$D/farida.apk; [ -f $F ] && APK="-v $F:/f.apk:ro"   # (the file with her helper in it: over the cable alone, Jan 1, 2027)
+D=%s; APK=; [ -f $D/farida.apk ] && APK="-v $D/farida.apk:/f.apk:ro"
 docker run -i --rm --privileged --net=none -v /dev/bus/usb:/dev/bus/usb -v $D/android:/root/.android $APK --entrypoint= "$IMG" sh -c 'cat >/tmp/s && sh /tmp/s </dev/null' 2>&1""" % HOST
 
 SCRIPT = r"""P=__PKG__; T='__TAP__'
@@ -45,7 +45,8 @@ echo "usb: background=$(w cmd appops set $P RUN_ANY_IN_BACKGROUND allow)"
 echo "usb: autostart=$(w cmd appops set $P 10008 allow)"
 echo "usb: secure=$(w pm grant $P android.permission.WRITE_SECURE_SETTINGS)"
 C=$(sh_ settings get secure enabled_accessibility_services); G='null'
-if [ "$(printf '%s\n' "$C" | wc -l)" != 1 ] || ! printf '%s\n' "$C" | grep -qxE 'null|([A-Za-z0-9_.$]+/[A-Za-z0-9_.$]+:?)*'; then echo "usb: tap=no: the list wasn't read"
+I=$(sh_ "dumpsys package $P"); if printf '%s' "$I" | grep -q versionCode= && ! printf '%s' "$I" | grep -q AutoTap; then echo "usb: tap=none in this build (from 182): Android asks, one tap for each update, when she is opened"
+elif [ "$(printf '%s\n' "$C" | wc -l)" != 1 ] || ! printf '%s\n' "$C" | grep -qxE 'null|([A-Za-z0-9_.$]+/[A-Za-z0-9_.$]+:?)*'; then echo "usb: tap=no: the list wasn't read"
 else
   case ":$C:" in *":$T:"*) ;; *) [ "$C" = null ] && C=; C="${C%:}"; sh_ "settings put secure enabled_accessibility_services '${C:+$C:}$T'" | cut -c1-90;; esac
   sh_ settings put secure accessibility_enabled 1 | cut -c1-90

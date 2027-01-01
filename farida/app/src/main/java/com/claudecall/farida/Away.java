@@ -89,7 +89,7 @@ final class Away {
     /** nothing plays and no little window = she is back at once; else 2.5 s at the very most */
     private static final Runnable end = new Runnable() { @Override public void run() {
         final Context c = app; if (c == null || !on()) { left = 0; return; }
-        if (left >= 3 || !(plays(c) || AutoTap.small())) {
+        if (left >= 3 || !(plays(c) || AutoTap.small() || Front.small(c))) {
             Diag.add("in front again" + (left == 0 ? "" : left == 1 ? ": its sound stopped" : left == 2 ? ": it was paused" : ": its window was closed"));
             left = 0; id = ""; H.removeCallbacks(tick); volume(c, false); dot(false);
             H.postDelayed(() -> focus(false), 500);

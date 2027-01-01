@@ -305,7 +305,7 @@ public class AutoTap extends AccessibilityService {
 
     @Override public void onInterrupt() { }
 
-    /** this file holds her hands (dist/farida-hands.apk: the tablet's and the car's; the plain one, which a phone's browser brings, has neither, build.gradle `hands`) */
+    /** this build declares her two services (the builds of before: -Pcar, -Pback). The one Farida has neither (Google's Play Protect refuses such a file from a browser): Front, CarLeave, the tablet's owner and the house's adb do their work */
     private static int has = -1;
     static boolean there(Context c) {
         if (has < 0) try { c.getPackageManager().getServiceInfo(new android.content.ComponentName(c, AutoTap.class), PackageManager.MATCH_DISABLED_COMPONENTS); has = 1; } catch (PackageManager.NameNotFoundException e) { has = 0; } catch (Throwable t) { return true; }

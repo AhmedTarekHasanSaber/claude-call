@@ -5,7 +5,7 @@
 // seconds) and FaridaNative.tsState() at start. The QR is drawn here (vendor/qrcode.js, Kazuhiko Arase, MIT).
 (function () {
   "use strict";
-  const LINE = "امسح الكود ده من موبايلك عشان أفضل معاك برا البيت";
+  const LINE = "امسح الكود ده بموبايلك، وسجّل دخول بحساب Tailscale بتاعك";
   let box = null, url = "", needAt = 0;
 
   function svg(u) {

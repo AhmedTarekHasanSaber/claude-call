@@ -1210,10 +1210,10 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fplmore .fplk.hd.open > .row{display:flex}.fplmore .fplk.hd > .row > :first-child,.fplmore .fplk.hd > .row .ri > b{display:none}
 .fplmore .fplk.hd > .row [data-k=pic]{display:none}
 .fplroad{padding:12px 14px}.fplroad > small{display:block;margin:2px 2px 8px}
-.updscr{position:fixed;inset:0;z-index:99999;background:#0b0d0e;display:flex;align-items:center;justify-content:center;text-align:center;color:#fff}
-.updscr .ubx{width:min(86vw,420px)}.updscr h1{font-size:24px;margin:0 0 10px;font-weight:800}.updscr .upc{font-size:44px;font-weight:800;margin:0 0 14px}
-.updscr .ubar{height:10px;border-radius:6px;background:#23282b;overflow:hidden}.updscr .ubar i{display:block;height:100%;width:0;background:#fff;border-radius:6px;transition:width .42s cubic-bezier(.22,1,.36,1)}
-.updscr small{display:block;margin-top:10px;color:#b9c1c6;font-size:15px}
+.updscr{position:fixed;inset:0;z-index:99999;background:#06080c;display:flex;align-items:center;justify-content:center;text-align:center;color:#eef2f6}
+.updscr .ubx{width:84vw;max-width:110vmin}.updscr h1{font-size:6.4vmin;line-height:1.4;margin:0;font-weight:600}.updscr .upc{font-size:13vmin;line-height:1.1;font-weight:800;margin:1vmin 0 3vmin}
+.updscr .ubar{height:2.2vmin;border-radius:2vmin;background:rgba(255,255,255,.14);overflow:hidden}.updscr .ubar i{display:block;height:100%;width:100%;background:#3cf2e8;border-radius:2vmin;transform-origin:100% 50%;transform:scaleX(0);transition:transform 1s linear}
+.updscr .urow{display:flex;justify-content:space-between;gap:4vmin;margin:2.4vmin 0 0;color:#aeb8c4;font-size:4.2vmin;line-height:1.4;font-weight:500}.updscr.in .ubar,.updscr.in .upc{display:none}.updscr.in .urow{justify-content:center}html[dir=ltr] .updscr .ubar i{transform-origin:0 50%}
 .fplmore .pmrow .fplg{flex:none;width:28px;height:28px;border-radius:9px;border:0;padding:5px;margin-inline-start:-6px;align-self:flex-end;display:grid;place-items:center;color:#fff;background:#3e91ff}
 .fplmore .pmrow .fplg.girl{background:#e0559b}.fplmore .pmrow .fplg svg{width:18px;height:18px}
 .fplnm{display:flex;gap:8px;align-items:center;margin:0 8px 6px 12px}.fplnm[hidden]{display:none}.fplnm .fbin{flex:1;margin:0}

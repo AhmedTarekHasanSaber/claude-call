@@ -6684,26 +6684,25 @@
     };
     setInterval(look, 60000); document.addEventListener("visibilitychange", look); setTimeout(look, 30000); }
   // Dec 31 (his general rule for every app): while a new build downloads, a dark screen says «فريدة الجديدة بتنزل» with the percent under it, a bar,
-  // «12 من 75 ميجا» and the time left from the real speed, then «بتتسطب دلوقتي»; the native updater says where it stands (APK 172+)
+  // «12 من 75 ميجا» and the time left from the real speed, then «بتتركّب … ثواني وراجعة»; the native updater says where it stands (APK 172+)
   (() => {
     let el = null, samp = [];
-    const mb = (b) => b >= 10 * 1048576 ? String(Math.round(b / 1048576)) : (b / 1048576).toFixed(1);
-    const left = (s) => s < 60 ? tr("فاضل أقل من دقيقة") : s < 3600 ? tr("فاضل حوالي") + " " + Math.ceil(s / 60) + " " + tr("دقيقة") : tr("فاضل أكتر من ساعة");
+    // (Jan 1, 2027, 23:22 «كلهم بيتبعوا نفس القواعد فكل حاجه … يعني مثلا ال updates نفس الشكل و القواعد»: the very words, look and sums of farida's upd.js)
+    const left = (n) => { n = Math.ceil(n); if (n < 5) return tr("خلاص أهي"); if (n < 55) return tr("فاضل حوالي") + " " + Math.ceil(n / 5) * 5 + " " + tr("ثانية"); n = Math.ceil(n / 60);
+      return tr("فاضل حوالي") + " " + (n === 2 ? tr("دقيقتين") : n === 1 ? (I18.en() ? "1 " : "") + tr("دقيقة") : n + " " + tr(n <= 10 ? "دقايق" : "دقيقة")); };
     const tick = () => {
       if (document.hidden || !window.Native || typeof window.Native.updProg !== "function") return;
       let o; try { o = JSON.parse(window.Native.updProg() || "{}"); } catch (e) { return; }
       const st = o.st || "";
       if (!st || st === "tap") { if (el) { el.remove(); el = null; } samp = []; return; }
-      if (!el) { el = document.createElement("div"); el.className = "updscr"; el.innerHTML = `<div class="ubx"><h1>${esc(tr("فريدة الجديدة بتنزل"))}</h1><p class="upc" dir="ltr"></p><div class="ubar"><i></i></div><small class="umb"></small><small class="ueta"></small></div>`; document.body.appendChild(el); }
-      const done = +o.done || 0, all = +o.all || 0, pc = all ? Math.min(100, Math.floor(done * 100 / all)) : 0, now = +o.now || Date.now();
-      samp.push([now, done]); samp = samp.filter((x) => now - x[0] <= 8000);
-      const sp = samp.length > 1 ? (done - samp[0][1]) / Math.max(1, (now - samp[0][0]) / 1000) : done / Math.max(1, (now - (+o.t0 || now)) / 1000);
-      const dl = st === "dl";
-      el.querySelector("h1").textContent = tr(dl ? "فريدة الجديدة بتنزل" : "فريدة الجديدة بتتسطب دلوقتي");
-      el.querySelector(".upc").textContent = dl ? (all ? pc + "%" : mb(done) + " MB") : "100%";
-      el.querySelector(".ubar i").style.width = (dl ? pc : 100) + "%";
-      el.querySelector(".umb").textContent = all ? mb(dl ? done : all) + " " + tr("من") + " " + mb(all) + " " + tr("ميجا") : "";
-      el.querySelector(".ueta").textContent = dl && all && sp > 0 ? left((all - done) / sp) : !dl ? tr("التطبيق هيقفل ويفتح لوحده") : "";
+      if (!el) { el = document.createElement("div"); el.className = "updscr"; el.innerHTML = `<div class="ubx"><h1>${esc(tr("فريدة الجديدة بتنزل"))}</h1><p class="upc" dir="ltr"></p><div class="ubar"><i></i></div><p class="urow"><span class="umb"></span><span class="ueta"></span></p></div>`; document.body.appendChild(el); }
+      const done = +o.done || 0, all = +o.all || 0, now = +o.now || Date.now(), dl = st === "dl";
+      if (samp.length && done < samp[samp.length - 1][1]) samp = []; samp.push([now, done]); while (samp.length > 2 && now - samp[0][0] > 10000) samp.shift();
+      const s = (now - samp[0][0]) / 1000, got = done - samp[0][1];
+      el.classList.toggle("in", !dl); el.querySelector("h1").textContent = tr(dl ? "فريدة الجديدة بتنزل" : "فريدة الجديدة بتتركّب");
+      el.querySelector(".upc").textContent = all ? Math.min(99, Math.floor(done * 100 / all)) + "%" : ""; el.querySelector(".ubar i").style.transform = "scaleX(" + (all ? Math.min(1, done / all) : 0).toFixed(4) + ")";
+      el.querySelector(".umb").textContent = !dl ? tr("ثواني وراجعة") : all ? Math.floor(done / 1e6) + " " + (I18.en() ? "of" : "من") + " " + Math.round(all / 1e6) + " " + tr("ميجا") : "";
+      el.querySelector(".ueta").textContent = !dl || !all ? "" : s < 2 || got <= 0 ? (s > 8 ? tr("النت واقف، مستنية") : "") : left((all - done) / (got / s));
     };
     setInterval(tick, 1000); document.addEventListener("visibilitychange", tick);
   })();

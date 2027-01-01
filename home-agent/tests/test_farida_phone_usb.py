@@ -9,7 +9,7 @@ case "$*" in
  devices) echo "List of devices attached"; cat $D/devs;;
  *ro.product.manufacturer) cat $D/maker;;
  *sdk) echo 34;;
- *"dumpsys package"*) [ -s $D/v ] && echo "    versionCode=$(cat $D/v) minSdk=24";;
+ *"dumpsys package"*) [ -s $D/v ] && { echo "    versionCode=$(cat $D/v) minSdk=24"; [ -f $D/plain ] || echo "        com.claudecall.farida/.AutoTap filter"; };;
  "install -r"*) echo 175 > $D/v; echo Success;;
  *"settings get secure enabled"*) cat $D/acc;;
  *"settings put secure enabled"*) printf '%s\n' "$*" | sed "s/.*services '//; s/'$//" > $D/acc;;
@@ -19,9 +19,9 @@ esac
 """
 
 class T(unittest.TestCase):
-    def go(self, devs="SER1\tdevice\n", maker="Xiaomi", v="171", acc="null", want=175, leave=True):
+    def go(self, devs="SER1\tdevice\n", maker="Xiaomi", v="171", acc="null", want=175, leave=True, plain=False):
         d = tempfile.mkdtemp(); w = lambda n, t: open(os.path.join(d, n), "w").write(t)
-        w("adb", ADB); os.chmod(d + "/adb", 0o755); w("devs", devs); w("maker", maker); w("v", v); w("acc", acc); w("log", ""); w("apk", "x"); leave or w("noleave", "")
+        w("adb", ADB); os.chmod(d + "/adb", 0o755); w("devs", devs); w("maker", maker); w("v", v); w("acc", acc); w("log", ""); w("apk", "x"); leave or w("noleave", ""); plain and w("plain", "")
         w("sleep", "#!/bin/sh\n"); os.chmod(d + "/sleep", 0o755)
         s = U.script(want).replace("/f.apk", d + "/apk")
         p = subprocess.run(["sh", "-c", s], capture_output=True, text=True, env={"PATH": d + ":" + os.environ["PATH"]}, timeout=60)
@@ -41,6 +41,9 @@ class T(unittest.TestCase):
     def test_an_empty_list_and_a_broken_answer(self):
         self.assertEqual(self.go()[2], U.TAP); out, _, acc = self.go(acc="Failure calling service settings: Broken pipe")
         self.assertIn("tap=no", out); self.assertNotIn(U.TAP, acc)
+
+    def test_the_one_farida_has_no_helper(self):   # Jan 1, 2027: from 182 (Google refuses a file with one): nothing is written into the phone's list, and it is said
+        out, _, acc = self.go(plain=True); self.assertIn("one tap for each update", out); self.assertEqual(acc, "null"); self.assertIn("done", out)
 
     def test_a_list_with_noise_is_never_written(self):
         for acc in ("a.b/c.D\nnull", "null\n\nx y"): self.assertIn("the list wasn't read", self.go(acc=acc)[0])
