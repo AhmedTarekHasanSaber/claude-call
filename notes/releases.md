@@ -32,3 +32,12 @@
      - Because each APK brings Play Protect's card (rule 3, «APKs as rare as possible»), native changes are GATHERED and a release is made only when one is really needed (one a day at the very most, at the end of the night ≈06:00 Cairo, or one he calls urgent); NO release just to ship UI work. Web UI changes need no release.
      - (اتغيّر: «مرة في اليوم» و«06:00» قديمة، شوف «HOURLY releases» فوق.)
      - OVERRIDE (he said Dec 30 «لمّا أقول لك حدّث كل الapplications أو نزّل آخر إصدار على كل الapplications، يبقى تنزّلها immediate دلوقتي بالحاجات اللي موجودة عندهم … لكن في الطبيعي اتبع القاعدة الأساسية»): when he says «حدّث كل التطبيقات» / «نزّل آخر إصدار على كل التطبيقات» (or the like), the thread he said it to starts a release AT ONCE (N = next_version.py), posts «release N» to every app thread, and each builds NOW with whatever it has on main, and answers «N shipped». It is not gathered, not held for 06:00 and not counted against the one-a-day limit; he will update by hand on each device if needed. Otherwise the gathering rule above stands.
+
+## فريدة الموبايلات مبنية لأندرويد 16 (Jan 1, 2027: «ابدا ابني كود نسخه حديثه … عشان مشكله ال updates مع google protect»)
+- موبايله وهبة وفريدة الموبايلات (`-Pphone` / `-Playan` / `-Pkoky`): `targetSdk 36`. التابلت والعربية زي ما هم على 28. الجلسة اللي بتبني محتاجة `platforms;android-36` مع 34. الاختبار: `android/tests/test_target.py`.
+- ليه: من أندرويد 17 التطبيق بيحدّث نفسه من غير سؤال بس لو النسخة الجديدة مبنية لأندرويد 15 (35) أو أحدث، والرقم ده بيعلى كل سنة (developer.android.com، `setRequireUserAction`).
+- ليه مش 37: هناك الكلام مع البيت على الواي فاي بيطلب إذن جديد (`ACCESS_LOCAL_NETWORK`)، ورنة من خدمة قامت مع تشغيل الموبايل بتبقى صامتة.
+- كارت Play Protect («App scan recommended») حاجة تانية: بيطلع لأي ملف جوجل ما شافتهوش قبل كده، والبناء الحديث ما بيضمنش إنه يختفي. ما بندوسوش وما بنلفّش حواليه.
+- أندرويد بيسمح لنفس التطبيق يحدّث نفسه ساكت مرة كل 30 ثانية: نسختين ورا بعض، التانية بتسأل.
+- **جاي في 2027:** جوجل هتوقف تسطيب *وتحديث* أي تطبيق مش متسجل باسم صاحبه، بالتدريج في كل البلاد من يناير (developer.android.com، developer verification FAQ). الحل حساب «limited distribution» مجاني لحد 50 جهاز، أو «advanced flow» على كل موبايل. الحساب هو اللي يفتحه.
+- التجربة قبل أي تغيير في النيتف: `.github/workflows/phone-check.yml` (بيتشغل بإيدك من GitHub Actions، بمفتاح وهمي، ما بينشرش حاجة): بيبني قبل وبعد ويجرّب على أندرويد 17: التحديث، الرنة على القفل، الرجوع بعد القفل والريستارت، المكان، «رجوع»، الكيبورد.

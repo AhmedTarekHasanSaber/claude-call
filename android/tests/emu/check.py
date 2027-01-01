@@ -61,7 +61,11 @@ def tap(what, last=False):   # a tap on the thing with this text, or of this cla
     if not n: return ""
     x = n[-1 if last else 0]; sh(f"input tap {(x[0] + x[2]) // 2} {(x[1] + x[3]) // 2}"); time.sleep(3); return f"{x}"
 def kb(tag):   # the keyboard up over a field: is the field still seen?
-    f = tap("android.widget.EditText", True); up = "mInputShown=true" in sh("dumpsys input_method"); time.sleep(1); shot(tag); sh("uiautomator dump /sdcard/u.xml", t=40)
+    f = tap("android.widget.EditText", True)
+    if not f: print("   on the screen:", texts()[:25])
+    for k in range(25, 90, 4):   # (the page's fields aren't always told to uiautomator: looked for by touch)
+        if f or "mInputShown=true" in sh("dumpsys input_method"): break
+        m = re.search(r"(\d+)x(\d+)", sh("wm size")); sh(f"input tap {int(m[1]) // 2} {int(m[2]) * k // 100}"); time.sleep(1.2); up = "mInputShown=true" in sh("dumpsys input_method"); time.sleep(1); shot(tag); sh("uiautomator dump /sdcard/u.xml", t=40)
     e = re.findall(r'class="android.widget.EditText"[^>]*focused="true"[^>]*bounds="([^"]+)"', sh("cat /sdcard/u.xml")); im = re.search(r"InsetsSource[^\n]*type=ime[^\n]*frame=(\[[^ ]+\])", sh("dumpsys window InputMethod; dumpsys window insets; dumpsys window"))
     say(tag, f"field {f or 'none found'} keyboard={'up' if up else 'no'} field now {e[:1]} keyboard's place {im[1] if im else '?'}"); sh("input keyevent 4"); time.sleep(1)
 def unlock(): sh("input keyevent 224; wm dismiss-keyguard; input keyevent 82"); time.sleep(1)
@@ -126,7 +130,8 @@ def board():
     def open_(): sh(f"am start -n {P}/.Farida"); time.sleep(7)
     def whole(tag):
         unlock(); open_(); shot(f"board-{tag}"); say(f"place {tag}", svc(P, ".Place")); sh("input keyevent 4"); time.sleep(2); say(f"back {tag}", top()); open_(); a = pid(P); sh("input keyevent 3"); time.sleep(6)
-        sh(f"kill -9 {a}"); b = until(lambda: pid(P) not in ("", a) and pid(P), 40); time.sleep(5); prefs(P, "board", {"paired": False, "nas": LAN}); open_(); shot(f"board-code-{tag}"); kb(f"board-keyboard-{tag}"); say(f"killed {tag}", f"came back={'yes' if b else 'NO'} {svc(P, '.Place')}"); say(f"crashes {tag}", crashes(P))
+        sh(f"kill -9 {a}"); b = until(lambda: pid(P) not in ("", a) and pid(P), 40); time.sleep(5); say(f"killed {tag}", f"came back={'yes' if b else 'NO'} {svc(P, '.Place')}")
+        prefs(P, "board", {"paired": False, "nas": LAN}); open_(); shot(f"board-code-{tag}"); kb(f"board-keyboard-{tag}"); say(f"crashes {tag}", crashes(P))
     def update(tag, apk, want):
         set_(); serve("board.apk", apk, "board-version.json"); unlock(); open_(); sh("input keyevent 3")
         until(lambda: ver(P) == want or pref(P, "board", "needTap") == "true", 90, 2); time.sleep(5); g = ver(P)
@@ -136,7 +141,7 @@ def board():
     update("34-to-36", "board-1002.apk", 1002)
     if ver(P) != 1002: install(P, "board-1002.apk")
     set_(); whole("after"); say("hourly look", "planned" if "4511" in sh(f"dumpsys jobscheduler {P}") else "NO")
-    unlock(); open_(); sh("input keyevent 3"); time.sleep(8); serve("board.apk", "board-1003.apk", "board-version.json")   # (left with nothing new; then a new one comes while it is closed)
+    set_(); unlock(); open_(); sh("input keyevent 3"); time.sleep(8); serve("board.apk", "board-1003.apk", "board-version.json")   # (left with nothing new; then a new one comes while it is closed)
     sh(f"am stop-app {P}; am kill {P}"); time.sleep(3); f = f"/data/data/{P}/shared_prefs/board.xml"; sh(f"sed -i '/name=\"upAt\"/d' {f}")   # (an hour has passed)
     sh(f"cmd jobscheduler run -f {P} 4511"); until(lambda: ver(P) == 1003, 90, 2); say("update 36-to-36 with the app closed", f"on {ver(P)} needTap={pref(P, 'board', 'needTap') or '-'}"); time.sleep(6); say("place right after it", svc(P, ".Place"))
     adb("reboot"); time.sleep(10); adb("wait-for-device", t=200); until(lambda: sh("getprop sys.boot_completed").strip() == "1", 240, 3); adb("root"); time.sleep(5); adb("wait-for-device"); time.sleep(25)
