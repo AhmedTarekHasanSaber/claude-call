@@ -11,7 +11,7 @@ const WHERE = (q) => ({ map: { w: q.w, h: q.h, areas: [['green', [100, 100, 300,
     { who: 'her', at: null, home: true, t: Date.now() / 1000 - 300, src: 'phone', place: 'البيت', eta: '', why: herWhy },
     { who: 'k1', name: 'نورة', at: null, home: true, t: Date.now() / 1000 - 660, src: 'phone', place: 'البيت', eta: '', why: '' },
     { who: 'k2', name: 'ليان', at: null, home: true, t: Date.now() / 1000 - 120, src: 'phone', place: 'البيت', eta: '', why: '' }] });
-let herWhy = '', noWhere = false;
+let MINE = null, herWhy = '', noWhere = false;
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
@@ -58,9 +58,13 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
         if (lc.more && lc.more.del) moreSt = moreSt.filter((y) => y.id !== lc.more.del);
         if (lc.more && lc.more.code) moreCode = '482913';
         if (lc.sw) { const k = moreSt.find((y) => y.id === lc.sw.id); if (k && k.f) k.f[lc.sw.k] = lc.sw.v; }
+        // Jan 1: a house that knows each person's devices (MINE set): one more, its name, its switches, the one that says the place, its unlinking
+        if (lc.dev) { const D = [MINE || [], ...moreSt.map((k) => k.devs || [])], at = (id) => D.find((l) => l.some((d) => d.id === id)) || [], q = lc.dev; if (q.code) moreCode = '640219';
+          if (q.set) { const l = at(q.set.id), d = l.find((y) => y.id === q.set.id); if ('n' in q.set) d.n = q.set.n; if (q.set.main) l.forEach((y) => { y.main = y === d; }); } if (q.del) { const l = at(q.del); l.splice(l.findIndex((d) => d.id === q.del), 1); } }
+        if (lc.sw && MINE) [MINE, ...moreSt.map((k) => k.devs || [])].flat().forEach((d) => { if (d.id === lc.sw.id) d.f[lc.sw.k] = lc.sw.v; });
         if (lc.tie) { const k = moreSt.find((y) => y.id === lc.tie.id); if (k) k.pid = lc.tie.pid; }
         if (lc.set && lc.set.id && 'k1_arrive_on' in lc.set) { const x = pl.find((y) => y.id === lc.set.id); x.more = { k1: { arrive: { on: lc.set.k1_arrive_on, text: '', auto: '' }, leave: { on: false, text: '', auto: '' } } }; }
-        m = { id: last.id, kind: 'devices', farida_places: pl, farida_more: moreSt, farida_pl_pics: Object.assign({}, plPics), farida_names: Object.assign({}, namesSt), farida_soon: ['meet'], farida_board_phones: 1, farida_apps: [{ id: 'plex', name: 'Plex' }, { id: 'yt', name: 'YouTube' }], ...(lc.pic ? { result: '✓ اتحفظت' } : {}), ...(moreCode ? { farida_more_code: moreCode } : {}), ...(lc.more ? { result: '✓ اتحفظ' } : {}), ...(window_her ? { farida_her: herSt } : {}), ...(lc.where && !noWhere ? { farida_where: WHERE(lc.where) } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
+        m = { id: last.id, kind: 'devices', farida_places: pl, farida_more: moreSt, farida_pl_pics: Object.assign({}, plPics), farida_names: Object.assign({}, namesSt), farida_soon: ['meet'], ...(MINE ? { farida_mine: MINE } : {}), farida_board_phones: 1, farida_apps: [{ id: 'plex', name: 'Plex' }, { id: 'yt', name: 'YouTube' }], ...(lc.pic ? { result: '✓ اتحفظت' } : {}), ...(moreCode ? { farida_more_code: moreCode } : {}), ...(lc.more ? { result: '✓ اتحفظ' } : {}), ...(window_her ? { farida_her: herSt } : {}), ...(lc.where && !noWhere ? { farida_where: WHERE(lc.where) } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
       if (lc.op === 'farida_place_test') { places.push(lc); m = { id: last.id, kind: 'devices', result: '✓ ظهر على التلفزيون: «بابا وصل الشغل»' }; }
       if (lc.op === 'farida_people') m = { id: last.id, kind: 'devices', farida_people: people };
       if (lc.op === 'farida_learn') { if (lc.name) people.push({ id: 'p9', name: lc.name, role: lc.role, pics: 0, notes: 0, who: lc.who, how: lc.how });
@@ -309,6 +313,28 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
     await p.click('.fpltie [data-pid=p1]').catch(() => errs.push('no person to pick')); await p.waitForTimeout(1500);
     if (!lp().tie || lp().tie.id !== 'k1' || lp().tie.pid !== 'p1') errs.push('tie: ' + JSON.stringify(lp()));
     if (!/ده مين؟: ليان تجربة/.test(await p.$eval(r + '[data-k=tie]', (e) => e.textContent))) errs.push('tie name shown: ' + await p.$eval(r + '[data-k=tie]', (e) => e.textContent)); }
+  // Jan 1: each person's devices and his own, each with its switches, its code and its unlinking; a house of before shows none of it (all of the above)
+  { const on = { board: 1, cams: 1, cal: 1, clock: 1, news: 1, meet: 1, mic: 1, spk: 1, face: 1, draw: 1, riddle: 1, joke: 1, story: 1, q20: 1, games: 1, song: 1, photo: 1, apps: 1, pray: 1, sfx: 1, dress: 1, quip: 1, 'app:plex': 1, 'app:yt': 0 };
+    const tabF = Object.assign({}, on); delete tabF.cal; MINE = [{ id: 'tab', kind: 'tablet', n: '', main: false, ago: 3, v: 176, f: tabF }, { id: 'd00aa1', kind: 'phone', n: 'موبايل الشغل', main: false, ago: 40, v: 181, f: Object.assign({}, on, { board: 2 }) }];
+    const k1 = moreSt.find((k) => k.id === 'k1'); k1.linked = true; k1.devs = [{ id: 'd00bb1', kind: 'phone', n: '', main: true, ago: 9, v: 176, f: Object.assign({}, on) }, { id: 'd00bb2', kind: 'phone', n: 'تابلتها', main: false, ago: null, v: 0, f: Object.assign({}, on, { cams: 0 }) }];
+    await goPpl(); const r = '.fplk[data-k=k1] ', t = await p.$eval(r + '.fpldevs', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => 'none');
+    if (!/الموبايل آخر مرة كلّم البيت .* · الإصدار 176 · هو اللي بيقول المكان/.test(t) || !/تابلتها لسه ماكلّمش البيت/.test(t) || !/ضيف جهاز/.test(t) || /تابلت البيت/.test(t)) errs.push('her devices: ' + t);
+    if (await p.$(r + '[data-k=code]') || !(await p.$(r + '[data-k=tie]')) || (await p.$$(r + '[data-k=tie]')).length !== 1) errs.push('the old code button, or «ده مين؟» more than once');
+    const d2 = r + '[data-dev=d00bb2] '; await p.click(d2 + '[data-k=fsw]'); await p.waitForTimeout(400); await p.click(d2 + '[data-fs=cams]'); await p.waitForTimeout(1200);
+    if (JSON.stringify(lp().sw) !== '{"id":"d00bb2","k":"cams","v":1}') errs.push('a device\'s own switch: ' + JSON.stringify(lp())); if (await p.$(r + '[data-dev=d00bb1] [data-fs]')) errs.push('the other device opened with it');
+    await p.click(d2 + '[data-dk=main]'); await p.waitForTimeout(1200); if (!lp().dev || lp().dev.set.main !== 1 || lp().dev.set.id !== 'd00bb2') errs.push('main: ' + JSON.stringify(lp()));
+    p.once('dialog', (d) => d.accept('مدرسة')); await p.click(d2 + '[data-dk=name]'); await p.waitForTimeout(1200); if (!lp().dev || lp().dev.set.n !== 'مدرسة' || !/مدرسة/.test(await p.$eval(d2, (e) => e.textContent))) errs.push('name: ' + JSON.stringify(lp()));
+    await p.click(r + '[data-dk=add]'); await p.waitForTimeout(1500); if (JSON.stringify(lp().dev) !== '{"code":{"who":"k1"}}') errs.push('add: ' + JSON.stringify(lp()));
+    const cd = () => p.evaluate(() => [...document.querySelectorAll('.fplcode')].filter((c) => !c.hidden).map((c) => (c.dataset.cd || c.id) + ':' + c.querySelector('b').textContent)); let c = await cd(); if (!c.includes('+k1:640 219')) errs.push('the new one\'s code: ' + c);
+    await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-devs.png') });
+    k1.devs.push({ id: 'd00bb3', kind: 'phone', n: '', main: false, ago: 0, v: 181, f: Object.assign({}, on) }); await p.click(r + '[data-dev=d00bb1] [data-k=fsw]'); await p.click(r + '[data-dev=d00bb1] [data-fs=mic]'); await p.waitForTimeout(1500); c = await cd(); if (c.length) errs.push('the code stays after it was used: ' + c);
+    p.once('dialog', (d) => d.dismiss()); await p.click(d2 + '[data-dk=del]'); await p.waitForTimeout(500); if (lp().dev && lp().dev.del) errs.push('unlinked without his yes'); p.once('dialog', (d) => d.accept()); await p.click(d2 + '[data-dk=del]'); await p.waitForTimeout(1200); if (!lp().dev || lp().dev.del !== 'd00bb2' || await p.$(d2)) errs.push('unlink: ' + JSON.stringify(lp()));
+    const me = '.fplk[data-k=me] '; await p.evaluate(() => { const e = document.querySelector('.fplk[data-k=me]'); if (!e.classList.contains('open')) e.querySelector('.pmrow').click(); }); await p.waitForTimeout(300);
+    const t3 = await p.$eval(me + '.fpldevs', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => 'none'); if (!/تابلت البيت/.test(t3) || !/موبايل الشغل/.test(t3) || /هو اللي بيقول المكان/.test(t3)) errs.push('his devices: ' + t3); if (await p.$(me + '[data-dev=tab] [data-dk=del]') || await p.$(me + '[data-k=tie]')) errs.push('the tablet unlinked from here, or «ده مين؟» on his own row');
+    await p.click(me + '[data-dev=tab] [data-k=fsw]'); await p.waitForTimeout(400); if (await p.$(me + '[data-dev=tab] [data-fs=cal]')) errs.push('a switch the tablet has not'); await p.click(me + '[data-dev=tab] [data-fs=board]'); await p.waitForTimeout(1200); if (JSON.stringify(lp().sw) !== '{"id":"tab","k":"board","v":0}') errs.push('the tablet\'s board: ' + JSON.stringify(lp()));
+    await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-devs-me.png') });
+    p.once('dialog', (d) => d.accept()); await p.click(me + '[data-dk=addtab]'); await p.waitForTimeout(1500); if (JSON.stringify(lp().dev) !== '{"code":{"who":"him","kind":"tablet"}}') errs.push('the tablet\'s code: ' + JSON.stringify(lp()));
+    MINE = null; delete k1.devs; }
   // Dec 30 («امسح هبه اللي فوق»): her slot has its own delete; gone = off the persons page
   await goPpl();
   p.once('dialog', (d) => d.accept()); await p.click('.fplk[data-k=her] [data-k=del]').catch(() => errs.push('no delete on her row')); await p.waitForTimeout(1800);

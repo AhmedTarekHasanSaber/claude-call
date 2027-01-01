@@ -1197,6 +1197,8 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fplgo{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;border:0;border-radius:22px;background:rgba(var(--fg),.07);color:inherit;font-family:inherit;text-align:start}
 .fplgo b{font-size:17px}.fplgo small{opacity:.7;font-size:12.5px;line-height:1.4}
 .fplpair .fplcode{margin:4px 14px 14px;padding:10px 12px;border-radius:12px;background:#0f2a1c}.fplpair .fplcode b{font-size:30px;letter-spacing:4px;display:block;color:#5fd38d}.fplpair .fplcode small{display:block}
+.fpldevs{display:grid;gap:10px;margin-top:10px}.fpldev{padding:10px 12px;border-radius:12px;background:rgba(127,140,160,.09)}
+.fpldh{display:flex;gap:10px;align-items:center}.fpldh .ri{flex:1;min-width:0}.fplmore .fplk.hd > .row .fpldh .ri > b{display:block}.fpldi{flex:none;width:22px;height:22px;opacity:.8}.fpldi svg{width:22px;height:22px;display:block}
 .fplsw{margin-top:8px}.fplsw .chip.soon{opacity:.45}
 .fswg{display:block;margin:8px 2px 2px;opacity:.75}.fswhead{font-weight:600}
 .fmq{width:100%;box-sizing:border-box;margin:6px 0;padding:10px 12px;border-radius:12px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;font:inherit}
