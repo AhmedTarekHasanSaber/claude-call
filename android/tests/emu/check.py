@@ -65,11 +65,14 @@ def kb(tag):   # the keyboard up over a field: is the field still seen?
     e = re.findall(r'class="android.widget.EditText"[^>]*focused="true"[^>]*bounds="([^"]+)"', sh("cat /sdcard/u.xml")); im = re.search(r"InsetsSource[^\n]*type=ime[^\n]*frame=(\[[^ ]+\])", sh("dumpsys window InputMethod; dumpsys window insets; dumpsys window"))
     say(tag, f"field {f or 'none found'} keyboard={'up' if up else 'no'} field now {e[:1]} keyboard's place {im[1] if im else '?'}"); sh("input keyevent 4"); time.sleep(1)
 def unlock(): sh("input keyevent 224; wm dismiss-keyguard; input keyevent 82"); time.sleep(1)
+def posts():
+    try: return open(os.path.join(H, "posts.log")).read()
+    except OSError: return ""
 def crashes(p): return len(re.findall(rf"FATAL EXCEPTION[\s\S]{{0,200}}?Process: {re.escape(p)}", adb("logcat", "-d", "-b", "crash")))
 
 adb("wait-for-device"); adb("root"); time.sleep(3); adb("wait-for-device")
 say("android", f"api {sh('getprop ro.build.version.sdk').strip()} ({sh('getprop ro.build.version.sdk_full').strip()}) {sh('getprop ro.build.fingerprint').strip()}")
-sh("settings put global package_verifier_user_consent -1; locksettings set-disabled false; svc wifi enable; settings put system screen_off_timeout 600000; settings put global window_animation_scale 0"); unlock()
+sh("settings put global package_verifier_user_consent -1; locksettings set-disabled false; svc wifi enable; settings put system screen_off_timeout 600000; settings put global window_animation_scale 0; settings put secure immersive_mode_confirmations confirmed"); unlock()
 say("Android's floor for a silent own update", [l.strip()[:160] for l in sh("dumpsys platform_compat").splitlines() if "SILENT" in l][:4])
 say("wi-fi", re.findall(r"inet (\S+) .*?(wlan0|eth0)", sh("ip -4 addr")))
 house = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "house.py"), H, REPO])
@@ -193,13 +196,13 @@ def one():
     def code():
         open_(); tap("android.widget.EditText"); sh("input text 123456"); time.sleep(1); sh("input keyevent 4"); time.sleep(1); return tap("اربطيني")
     h0 = homes(); sh("wm user-rotation lock 0"); a = adb("install", "-r", "-g", "--abi", "arm64-v8a", os.path.join(APKS, "one-1002.apk"), t=400); adb("push", os.path.join(APKS, "one-1002.apk"), "/data/local/tmp/a.apk", t=200); say("installed", a.strip()[-80:] + " / " + sh(f"pm install -r -g -i {F} /data/local/tmp/a.apk", t=400).strip()[-60:]); sh(f"appops set {F} REQUEST_INSTALL_PACKAGES allow")
-    need("a phone is never asked «which home?»", homes() == h0, homes()); open_(25); t = texts(); shot("one-link"); need("a new phone asks for its code", any("الكود" in x or "اربطيني" in x for x in t), t[:5]); sh("input keyevent 3"); time.sleep(3); need("the home button is the phone's own", F not in top(), top())
+    need("a phone is never asked «which home?»", homes() == h0, homes()); open_(25); tap("Got it"); t = texts(); shot("one-link"); need("a new phone asks for its code", any("الكود" in x or "اربطيني" in x for x in t), t[:5]); sh("input keyevent 3"); time.sleep(3); need("the home button is the phone's own", F not in top(), top())
     post(_board_pair=[200, {"ok": True, "only": "place"}], _board_fix=[200, {"ok": True, "on": False}]); code(); ok = until(lambda: kid("paired") == "true", 40, 2); shot("one-linked"); need("linked with a code", ok, texts()[:5])
     need("linked: the owner's door is shut, no home door", any("Admin" in x for x in shut_()) and homes() == h0, shut_()); open_(); need("linked: still a phone", pref(F, "farida", "role") == "", pref(F, "farida", "role"))
     shutil.copy(os.path.join(APKS, "one-1004.apk"), os.path.join(H, "dist", "farida-phone.apk")); b = open(os.path.join(APKS, "one-1004.apk"), "rb").read(); json.dump({"versionCode": 1004, "sha256": hashlib.sha256(b).hexdigest()}, open(os.path.join(H, "dist", "farida-phone-version.json"), "w"))
     time.sleep(31); sh(f"am force-stop {F}"); open_(5); sh("input keyevent 3"); ok = until(lambda: ver(F) == 1004 or asks(), 240, 3); need("a phone's update by itself", ver(F) == 1004 and not asks(), f"on {ver(F)} {asks()}"); need("still linked after it, still no home door", kid("paired") == "true" and homes() == h0)
-    need("a phone never says it can be the tablet", '"dev":0' in open(os.path.join(H, "posts.log")).read().replace(" ", ""))
-    post(_board_pair=[200, {"ok": True, "only": "place", "kind": "tablet"}]); sh(f"wm density 180; pm clear {F}"); open_(20); code(); need("a tablet's screen says it can", '"dev":1' in open(os.path.join(H, "posts.log")).read().replace(" ", "")); ok = until(lambda: pref(F, "farida", "role") == "tablet", 40, 2); need("his code «تابلت البيت» makes it the tablet", ok, kid("paired") or "not a phone's link")
+    need("a phone never says it can be the tablet", '"dev":0' in posts().replace(" ", ""))
+    post(_board_pair=[200, {"ok": True, "only": "place", "kind": "tablet"}]); sh(f"wm density 180; pm clear {F}"); open_(20); code(); need("a tablet's screen says it can", '"dev":1' in posts().replace(" ", "")); ok = until(lambda: pref(F, "farida", "role") == "tablet", 40, 2); need("his code «تابلت البيت» makes it the tablet", ok, kid("paired") or "not a phone's link")
     need("the tablet's home door is open now", any(x.endswith(".Home") for x in homes()), homes()); time.sleep(20); shot("one-as-tablet"); open_(); need("she runs as the tablet", F in top(), top()); need("no crash at all", crashes(F) == 0, crashes(F))
 try: {"phone": phone, "board": board, "girls": girls, "tablet": tablet, "one": one}[WHAT]()
 finally:
