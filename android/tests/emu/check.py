@@ -11,6 +11,12 @@ def adb(*a, t=90):
     except subprocess.TimeoutExpired: return "TIMEOUT"
 def sh(c, t=90): return adb("shell", c, t=t)
 def shot(n): open(os.path.join(OUT, n + ".png"), "wb").write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
+def pics():
+    for n in sorted(x for x in os.listdir(OUT) if x.endswith(".png")):
+        try:
+            subprocess.run(["convert", os.path.join(OUT, n), "-resize", "300x", "-quality", "55", os.path.join(OUT, n[:-4] + ".jpg")], check=True, timeout=30)
+            import base64; print("PIC " + n[:-4] + " " + base64.b64encode(open(os.path.join(OUT, n[:-4] + ".jpg"), "rb").read()).decode())
+        except Exception as e: print("PIC " + n + " " + str(e)[:80])
 def until(f, s, step=1.0):
     e = time.time() + s
     while time.time() < e:
@@ -49,12 +55,22 @@ def hits():
 def asks():   # Android's own «update this app?» on the screen
     t = top(); return t if "nstaller" in t else ""
 def texts(): sh("uiautomator dump /sdcard/u.xml", t=40); return [x for x in re.findall(r'text="([^"]+)"', sh("cat /sdcard/u.xml"))][:60]
+def tap(what, last=False):   # a tap on the thing with this text, or of this class
+    sh("uiautomator dump /sdcard/u.xml", t=40); n = re.findall(rf'<node [^>]*(?:text|content-desc|class)="{what}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh("cat /sdcard/u.xml"))
+    n = [tuple(map(int, x)) for x in n if x[0] != x[2]]
+    if not n: return ""
+    x = n[-1 if last else 0]; sh(f"input tap {(x[0] + x[2]) // 2} {(x[1] + x[3]) // 2}"); time.sleep(3); return f"{x}"
+def kb(tag):   # the keyboard up over a field: is the field still seen?
+    f = tap("android.widget.EditText", True); up = "mInputShown=true" in sh("dumpsys input_method"); time.sleep(1); shot(tag); sh("uiautomator dump /sdcard/u.xml", t=40)
+    e = re.findall(r'class="android.widget.EditText"[^>]*focused="true"[^>]*bounds="([^"]+)"', sh("cat /sdcard/u.xml")); im = re.search(r"InsetsSource[^\n]*type=ime[^\n]*frame=(\[[^ ]+\])", sh("dumpsys window InputMethod; dumpsys window insets; dumpsys window"))
+    say(tag, f"field {f or 'none found'} keyboard={'up' if up else 'no'} field now {e[:1]} keyboard's place {im[1] if im else '?'}"); sh("input keyevent 4"); time.sleep(1)
 def unlock(): sh("input keyevent 224; wm dismiss-keyguard; input keyevent 82"); time.sleep(1)
 def crashes(p): return len(re.findall(rf"FATAL EXCEPTION[\s\S]{{0,200}}?Process: {re.escape(p)}", adb("logcat", "-d", "-b", "crash")))
 
 adb("wait-for-device"); adb("root"); time.sleep(3); adb("wait-for-device")
 say("android", f"api {sh('getprop ro.build.version.sdk').strip()} ({sh('getprop ro.build.version.sdk_full').strip()}) {sh('getprop ro.build.fingerprint').strip()}")
 sh("settings put global package_verifier_user_consent -1; locksettings set-disabled false; svc wifi enable; settings put system screen_off_timeout 600000; settings put global window_animation_scale 0"); unlock()
+say("Android's floor for a silent own update", [l.strip()[:160] for l in sh("dumpsys platform_compat").splitlines() if "SILENT" in l][:4])
 say("wi-fi", re.findall(r"inet (\S+) .*?(wlan0|eth0)", sh("ip -4 addr")))
 house = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "house.py"), H, REPO])
 
@@ -71,7 +87,7 @@ def phone():
         q({"id": i, "title": "Check", "question": "a test call", "options": ["yes", "no"]})
         t = until(lambda: "CallActivity" in top() and top(), 20); time.sleep(11)   # (the page's hello, 8 s at most, then the ring)
         pw = re.search(r"mWakefulness=(\w+)", sh("dumpsys power")); au = sh("dumpsys audio"); uid = sh(f"stat -c %u /data/data/{P}").strip()
-        pl = [l.strip() for l in au.splitlines() if f"u/pid:{uid}/" in l and "state:started" in l]
+        pl = [l.strip() for l in au.splitlines() if "state:started" in l and ("USAGE_NOTIFICATION_RINGTONE" in l or f"u/pid:{uid}/" in l)]   # (without the overlay the notification itself rings, by the system)
         kg = re.search(r"mKeyguardShowing=(\w+)|KeyguardShowing=(\w+)|isKeyguardShowing=(\w+)", sh("dumpsys window policy; dumpsys activity activities"))
         say(f"ring {tag}", f"call screen={'yes' if t else 'NO'} screen={pw[1] if pw else '?'} lock={next((x for x in (kg.groups() if kg else ()) if x), '?')} ringing={len(pl)} {(re.search(r'usage=(\w+)', pl[0]) or [0, '?'])[1] if pl else ''} muted={bool(pl and re.search(r'muted(State|):(?!none|\[?\]?)', pl[0]))} hardening={len(re.findall('AudioHardening', au + adb('logcat', '-d')))}")
         if pl: print("   ", pl[0][:300])
@@ -85,15 +101,17 @@ def phone():
         a = texts(); sh(f"am start -a android.intent.action.MAIN -n {P}/.MainActivity --es route settings >/dev/null"); time.sleep(3)
         sh("input keyevent 4"); time.sleep(2); say(f"back {tag}", f"after «رجوع»: {top() or 'home'}"); return a
     def update(tag, apk, want):
-        unlock(); open_(); home(); serve("claude-call.apk", apk, "version.json"); q({"id": "u" + apk, "update": True})
-        v = until(lambda: ver(P) == want or asks() or pref(P, "cc", "upLast") in ("tap",) or pref(P, "cc", "upLast").startswith("fail"), 90, 2); time.sleep(5)
+        unlock(); open_(); home(); serve("claude-call.apk", apk, "version.json")
+        time.sleep(35)   # (Android lets one app update itself silently once in 30 s; the real ones come an hour apart)
+        q({"id": "v" + apk, "update": True}); v = until(lambda: ver(P) == want or asks() or pref(P, "cc", "upLast") in ("tap",) or pref(P, "cc", "upLast").startswith("fail"), 90, 2); time.sleep(5)
         got = ver(P); say(f"update {tag}", f"{'installed with no question' if got == want and pref(P, 'cc', 'upLast') != 'tap' else 'ANDROID ASKS' if pref(P, 'cc', 'upLast') == 'tap' else 'no'} (on {got}, Android said {pref(P, 'cc', 'upLast') or '-'}, sha {len([x for x in hits() if 'claude-call.apk' in x])} downloads)")
         if pref(P, "cc", "upLast") == "tap": open_(); shot("phone-asks-" + tag); say(f"  its screen {tag}", f"{top()} {texts()[:6]}"); home()
         q(); return got
     def whole(tag, n):
         unlock(); open_(); shot(f"phone-home-{tag}"); say(f"service {tag}", svc(P, ".ListenService")); say(f"house {tag}", sorted({x.split()[3] for x in hits() if "/cc/" in x})[:8]); ring(tag, n); perms(saw=False); ring(tag + "-no-overlay", n + 1); perms()
-        kill(tag); perms(batt=False); kill(tag + "-battery-saved"); perms(); kill(tag + "-again"); back(tag); say(f"crashes {tag}", crashes(P))
+        kill(tag); perms(batt=False); kill(tag + "-battery-saved"); perms(saw=False, batt=False); kill(tag + "-battery-saved-no-overlay"); perms(); open_(); tap("الإعدادات"); shot(f"phone-settings-{tag}"); kb(f"phone-keyboard-{tag}"); back(tag); say(f"crashes {tag}", crashes(P))
     install(P, "phone-1000.apk"); set_(); perms()
+    open_(); time.sleep(20); ring("warm-up", 90); set_()   # (the first page on a new emulator takes a minute)
     whole("before", 1); update("34-to-34", "phone-1001.apk", 1001)
     set_(); update("34-to-36", "phone-1002.apk", 1002)
     if ver(P) != 1002: install(P, "phone-1002.apk")
@@ -108,7 +126,7 @@ def board():
     def open_(): sh(f"am start -n {P}/.Farida"); time.sleep(7)
     def whole(tag):
         unlock(); open_(); shot(f"board-{tag}"); say(f"place {tag}", svc(P, ".Place")); sh("input keyevent 4"); time.sleep(2); say(f"back {tag}", top()); open_(); a = pid(P); sh("input keyevent 3"); time.sleep(6)
-        sh(f"kill -9 {a}"); b = until(lambda: pid(P) not in ("", a) and pid(P), 40); time.sleep(5); say(f"killed {tag}", f"came back={'yes' if b else 'NO'} {svc(P, '.Place')}"); say(f"crashes {tag}", crashes(P))
+        sh(f"kill -9 {a}"); b = until(lambda: pid(P) not in ("", a) and pid(P), 40); time.sleep(5); prefs(P, "board", {"paired": False, "nas": LAN}); open_(); shot(f"board-code-{tag}"); kb(f"board-keyboard-{tag}"); say(f"killed {tag}", f"came back={'yes' if b else 'NO'} {svc(P, '.Place')}"); say(f"crashes {tag}", crashes(P))
     def update(tag, apk, want):
         set_(); serve("board.apk", apk, "board-version.json"); unlock(); open_(); sh("input keyevent 3")
         until(lambda: ver(P) == want or pref(P, "board", "needTap") == "true", 90, 2); time.sleep(5); g = ver(P)
@@ -118,7 +136,9 @@ def board():
     update("34-to-36", "board-1002.apk", 1002)
     if ver(P) != 1002: install(P, "board-1002.apk")
     set_(); whole("after"); say("hourly look", "planned" if "4511" in sh(f"dumpsys jobscheduler {P}") else "NO")
-    set_(); serve("board.apk", "board-1003.apk", "board-version.json"); sh(f"cmd jobscheduler run -f {P} 4511"); until(lambda: ver(P) == 1003, 90, 2); say("update 36-to-36 with the app closed", f"on {ver(P)}")
+    unlock(); open_(); sh("input keyevent 3"); time.sleep(8); serve("board.apk", "board-1003.apk", "board-version.json")   # (left with nothing new; then a new one comes while it is closed)
+    sh(f"am stop-app {P}; am kill {P}"); time.sleep(3); f = f"/data/data/{P}/shared_prefs/board.xml"; sh(f"sed -i '/name=\"upAt\"/d' {f}")   # (an hour has passed)
+    sh(f"cmd jobscheduler run -f {P} 4511"); until(lambda: ver(P) == 1003, 90, 2); say("update 36-to-36 with the app closed", f"on {ver(P)} needTap={pref(P, 'board', 'needTap') or '-'}"); time.sleep(6); say("place right after it", svc(P, ".Place"))
     adb("reboot"); time.sleep(10); adb("wait-for-device", t=200); until(lambda: sh("getprop sys.boot_completed").strip() == "1", 240, 3); adb("root"); time.sleep(5); adb("wait-for-device"); time.sleep(25)
     say("place after a restart of the phone", svc(P, ".Place")); say("crashes in all", crashes(P))
 
@@ -131,4 +151,4 @@ def girls():
 try: {"phone": phone, "board": board, "girls": girls}[WHAT]()
 finally:
     open(os.path.join(OUT, "logcat.txt"), "w").write(adb("logcat", "-d", t=60)[-3_000_000:]); house.kill()
-    print("\nRESULT " + WHAT); [print(f"  {k}: {v}") for k, v in R]
+    pics(); print("\nRESULT " + WHAT); [print(f"  {k}: {v}") for k, v in R]
