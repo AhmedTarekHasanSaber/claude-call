@@ -56,9 +56,9 @@ const lineNow = (page, re) => page.evaluate((src) => { const R = new RegExp(src)
   const ONLY = process.env.ONLY || '', want = (k) => !ONLY || ONLY.includes(k);   // ONLY=AE: those parts alone
   if (want('A')) { // A: where it is; dim; a touch without him; his face; one touch; ten seconds
     const { ctx, page, errs } = await open(b); let g = await box(page);
-    check(g.k && g.b && g.a && g.w && g.c && g.k[3] < g.b[1] && g.b[3] < g.a[1] && g.a[3] < g.w[1] && g.w[3] < g.c[1], 'A: the uppermost of the column, none on another: ' + JSON.stringify(g));
+    check(g.k && g.b && g.a && g.w && g.c && g.k[3] < g.a[1] && g.a[3] < g.b[1] && g.b[3] < g.c[1] && g.c[3] < g.w[1], 'A: the uppermost of the column, none on another: ' + JSON.stringify(g));
     check(g.k && Math.abs(g.k[2] - g.c[2]) < 1 && g.k[2] <= 1280 && g.k[3] - g.k[1] >= 43 && g.k[2] - g.k[0] >= 70 && g.a && Math.abs((g.k[3] - g.k[1]) - (g.a[3] - g.a[1])) < 1, 'A: at the right edge like them, as big as the apps\' icon: ' + JSON.stringify(g.k));
-    { const gaps = [g.b[1] - g.k[3], g.a[1] - g.b[3], g.w[1] - g.a[3], g.c[1] - g.w[3]]; check(Math.max(...gaps) - Math.min(...gaps) < 2.5, 'A: evenly spaced: ' + gaps); }
+    { const gaps = [g.a[1] - g.k[3], g.b[1] - g.a[3], g.c[1] - g.b[3], g.w[1] - g.c[3]]; check(Math.max(...gaps) - Math.min(...gaps) < 2.5, 'A: evenly spaced: ' + gaps); }
     { const mid = (g.k[1] + g.k[3]) / 2, l = g.svg[0] - g.k[0], r = g.k[2] - g.svg[2]; check(g.svg && Math.abs((g.svg[1] + g.svg[3]) / 2 - mid) < 1.2 && Math.abs(l - r) < 1.5, 'A: its picture in its middle: ' + JSON.stringify([g.k, g.svg])); }
     check(!g.key && g.op > .3 && g.op < .5, 'A: nobody there: dim: ' + g.op);
     check(await page.evaluate(() => !document.getElementById('camsBtn') && !document.querySelector('#clock .pill')), 'A: the clock page has no cameras button any more');
@@ -149,7 +149,7 @@ const lineNow = (page, re) => page.evaluate((src) => { const R = new RegExp(src)
   }
   if (want('D')) { // D: its place whatever is under it; she has no face of his; her eyes don't work
     for (const [o, w] of [[{ board: false }, 'no board answer (its icon stays)'], [{ wx: false }, 'no weather'], [{ apps: false }, 'no apps'], [{ board: false, wx: false, apps: false }, 'the clock alone'], [{ wx: false, apps: false }, 'the board alone']]) {
-      const { ctx, page } = await open(b, Object.assign({ wait: 4600 }, o)), g = await box(page), under = [g.b, g.a, g.w, g.c].filter(Boolean)[0];
+      const { ctx, page } = await open(b, Object.assign({ wait: 4600 }, o)), g = await box(page), under = [g.a, g.b, g.c, g.w].filter(Boolean)[0];
       check(g.k && under && under[1] - g.k[3] > 2 && under[1] - g.k[3] < 12 && Math.abs(g.k[2] - g.c[2]) < 1, 'D: ' + w + ': right above the next one: ' + JSON.stringify(g));
       if (w === 'the clock alone') await page.screenshot({ path: path.join(SHOT, 'farida-camkey-alone.png') });
       await ctx.close(); }

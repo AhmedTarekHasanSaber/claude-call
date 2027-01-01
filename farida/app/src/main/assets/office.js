@@ -414,7 +414,7 @@
     if (dataEl.getAttribute("data-k") !== kind) { dataEl.setAttribute("data-k", kind); if (!ringed()) dataEl.innerHTML = icon(ICON[kind]) + "<span></span>"; }
     if (on && ringed()) {   // build 146: a ring: today's out of its biggest day since the 15th
       var b = Math.max(0, usedToday(now())), w = usedText(now()).split(" "), west = function (s) { return s.replace(/[٠-٩]/g, function (c) { return c.charCodeAt(0) - 1632; }).replace("٫", "."); }, top = net.top || 0;
-      W.FaridaRings.set(dataEl, W.FaridaRings.ofTop(b, top), west(w[0]), w[1] || "", tooMuch(now()) || (top > 0 && b > top) ? "warn" : ""); W.FaridaRings.cap(dataEl, !top ? "" : b > top ? "رقم قياسي" : "أعلى يوم " + west(mbText(top)));
+      W.FaridaRings.set(dataEl, W.FaridaRings.ofTop(b, top), west(w[0]), w[1] || "", tooMuch(now()) || (top > 0 && b > top) ? "warn" : "");
     } else if (on) { dataEl.lastChild.textContent = dataText(); if (!(dataEl.parentNode && dataEl.parentNode.id === "strip")) placeData(); }
     if (on) dataEl.classList.add("on"); else dataEl.classList.remove("on");
     if (tooMuch(now())) dataEl.classList.add("much"); else dataEl.classList.remove("much");

@@ -145,7 +145,7 @@ function world(o) {
     ok(app.includes('if (!his && NAT.camsStay) NAT.camsStay(); else if (keep && NAT.camsOn) NAT.camsOn(); else NAT.cams();'), "app.js: what his face opened stays; his phone's as before");
     ok(app.includes("stills(keep, !his)") && app.includes("keep || stay ? 3600000 : 180000"), "app.js: away from home the stills his face opened stay an hour, not three minutes");
     ok(!/camsBtn|camIc/.test(app.replace(/\/\/[^\n]*/g, "")) && !/camsBtn|camIc/.test(html), "the clock page's button is gone, with its code");
-    ok(/id="faceBoard"[^>]*><\/button><button id="faceCams" class="chip" data-nodbl="1"/.test(html), "the icon comes right after the stars board's in the page (its place is counted from those before it)");
+    ok(/id="faceWx"[^>]*><\/button>\s*<button id="faceClock"[^>]*><\/button>\s*<button id="faceBoard"[^>]*><\/button><button id="faceApps"[^>]*><\/button><button id="faceCams" class="chip" data-nodbl="1"/.test(html), "the icons in his order of Jan 1, from the bottom up: the weather, the clock, the board, the apps, the cameras (each place is counted from those before it in the page)");
     ok(html.indexOf('src="camkey.js"') > html.indexOf('src="office.js"') && html.indexOf('src="office.js"') > html.indexOf('src="faces.js"') && html.includes('FaridaDiag.need("FaridaCamKey", "camkey.js")'), "camkey.js is loaded after her eyes and the office part, and its absence is reported");
     ok(talk.includes('UI.show(arg, arg === "face" ? { his: true } : { keep: true, his: true })'), "talk.js: his own phone's button is him");
     ok(app.includes("show: (o) => ((o && o.his) || (window.FaridaCamKey && FaridaCamKey.ok()) ? (stills(), true) : false)"), "app.js: the stills' own way in has the door too");
@@ -162,7 +162,7 @@ function world(o) {
     ok(css.includes("body.face.gaming #faceCams, body.face.gaming #faceCams.key, body.face.gaming #faceCams.ask { opacity: 0; }"), "style.css: a game hides it like the other small icons");
     ok(/body\.singing \.chip,[^{]*\{ opacity: 0 !important; pointer-events: none !important; \}/.test(read(A, "songs.js")), "songs.js: a song hides every small icon, whatever its own rule says");
     ok(faces.includes("if (S.againLog.length >= 6) { S.againNo = (S.againNo || 0) + 1; return false; }"), "faces.js: six fresh looks a minute at most");
-    ok(/#faceWx:empty ~ #faceCams \{ --w: 0vh; \}/.test(css) && /#faceApps:not\(\.on\) ~ #faceCams \{ --a: 0vh; \}/.test(css) && /#faceBoard:not\(\.on\) ~ #faceCams \{ --b: 0vh; \}/.test(css), "style.css: a place lower for each small icon that isn't there");
+    ok(/#faceWx:empty ~ \.chip[^{]*\{ --w: 0vh; \}/.test(css) && /#faceApps:not\(\.on\) ~ \.chip[^{]*\{ --a: 0vh; \}/.test(css) && /#faceBoard:not\(\.on\) ~ \.chip[^{]*\{ --b: 0vh; \}/.test(css), "style.css: a place lower for each small icon that isn't there");
     ok(!/#faceCams[^{]*\{[^}]*(?:#[0-9a-f]*(?:2e7d32|4caf50|e53935|ff5252|ffb300))/i.test(css), "(its light is neither green, red nor amber: those mean the house's state)");
     ok(main.includes("@JavascriptInterface public void camsStay() { openCams(false, true); }") && main.includes("c.on |= on; c.stay |= stay; c.mine(); return;") && main.includes('.putExtra("on", on).putExtra("stay", stay)'), "MainActivity: the key's own way in, kept on a view already up");
     ok(main.includes("return c == null || c.isFinishing() ? \"\" : c.stay ? \"stay\" : c.on ? \"on\" : c.his || c.events.isEmpty() ? \"his\" : \"ev\";"), "MainActivity: the page can ask what is really up");

@@ -131,26 +131,26 @@ body.meet > *:not(#faceBox):not(#meet):not(#meetRing):not(#strip), body.meet #fa
   font: 600 3vh/1 Manrope, sans-serif; color: #8c8c8c; padding: 1.4vh 2.8vh; border-radius: 99px; background: rgba(20, 20, 20, .7);
   border: 1px solid #222; pointer-events: none; transition: opacity .5s var(--ease), transform .6s var(--ease); font-variant-numeric: tabular-nums; }
 body.face .chip { opacity: 1; transform: translateX(-50%); pointer-events: auto; }
-/* build 16 (he said «خلي الساعه تحت يمين خالص»): her clock chip sits in the bottom right corner */
-#faceClock { left: auto; right: 12px; bottom: 10px; transform: translateY(2vh); }
+/* the small icons at the bottom right, in the page's order, from the bottom up (he said Jan 1 «من تحت لفوق: حاله الجو، الساعه، لوحه النجوم، البرامج، الكاميرات»):
+   each one is above those under it that are there: --w the weather, --b the board, --a the apps */
+#faceClock, #faceBoard, #faceApps, #faceCams { --w: 6.6vh; --b: 6.6vh; --a: 6vh; }
+#faceWx:empty ~ .chip:not(#faceWx), html.kid #faceWx ~ .chip:not(#faceWx) { --w: 0vh; } #faceBoard:not(.on) ~ .chip:not(#faceWx) { --b: 0vh; } #faceApps:not(.on) ~ .chip:not(#faceWx) { --a: 0vh; }
+#faceClock { left: auto; right: 12px; bottom: calc(10px + var(--w)); transform: translateY(2vh); }
 body.face #faceClock { transform: none; }
-/* build 23: the weather now (icon + temperature) just above her clock chip: the same size and look */
-#faceWx { left: auto; right: 12px; bottom: calc(10px + 6.6vh); transform: translateY(2vh); display: flex; align-items: center; gap: .8vh; }
+/* build 23: the weather now (icon + temperature): the same size and look as her clock chip */
+#faceWx { left: auto; right: 12px; bottom: 10px; transform: translateY(2vh); display: flex; align-items: center; gap: .8vh; }
 body.face #faceWx { transform: none; }
 #faceWx:empty { display: none; }
 #faceWx svg { width: 3.6vh; height: 3.6vh; margin: -.6vh 0; }
-/* build 99 (he said «اعمل ايكون لل naughty board على يمين بره»): the stars board, the uppermost of the column: a star and an X in the board's own colours. It comes down a place for each one under it that isn't there */
-#faceBoard { left: auto; right: 12px; bottom: calc(10px + 19.2vh); transform: translateY(2vh); display: none; align-items: center; gap: .9vh; }
+/* build 99 (he said «اعمل ايكون لل naughty board على يمين بره»): the stars board: a star and an X in the board's own colours */
+#faceBoard { left: auto; right: 12px; bottom: calc(10px + 6.6vh + var(--w)); transform: translateY(2vh); display: none; align-items: center; gap: .9vh; }
 #faceBoard.on { display: flex; } body.face #faceBoard { transform: none; }
-#faceWx:empty ~ #faceBoard { bottom: calc(10px + 12.6vh); } #faceApps:not(.on) + #faceBoard { bottom: calc(10px + 13.2vh); }
-#faceWx:empty + #faceApps:not(.on) + #faceBoard { bottom: calc(10px + 6.6vh); }
 #faceBoard svg { width: 4.2vh; height: 4.2vh; margin: -.6vh 0; fill: #ffc940; } #faceBoard svg + svg { width: 3.6vh; height: 3.6vh; margin: -.3vh 0; fill: #ff8a7a; }
 #faceBoard.press { background: rgba(48, 44, 30, .9); border-color: #6b5a2a; transition-duration: .12s; }
 /* build 105 (he said «طلع زرار الكاميرا بره مع بقيه الزراير … تحت على اليمين … كأن وشي هو المفتاح»): the cameras, the uppermost of the column: a place higher for each one under it that is there.
    Dim until her eyes see him, lit while the key holds (camkey.js); neither green nor red: it is no state of the house */
-#faceCams { left: auto; right: 12px; --w: 6.6vh; --a: 6vh; --b: 6.6vh; bottom: calc(10px + 6.6vh + var(--w) + var(--a) + var(--b)); transform: translateY(2vh); display: flex; align-items: center;
+#faceCams { left: auto; right: 12px; bottom: calc(10px + 6.6vh + var(--w) + var(--a) + var(--b)); transform: translateY(2vh); display: flex; align-items: center;
   transition: opacity .32s cubic-bezier(.5, 0, .75, 0), color .32s cubic-bezier(.5, 0, .75, 0), border-color .32s cubic-bezier(.5, 0, .75, 0), background-color .32s cubic-bezier(.5, 0, .75, 0), transform .6s var(--ease); }
-#faceWx:empty ~ #faceCams { --w: 0vh; } #faceApps:not(.on) ~ #faceCams { --a: 0vh; } #faceBoard:not(.on) ~ #faceCams { --b: 0vh; }
 body.face #faceCams { transform: none; opacity: .42; transition: opacity .42s var(--ease), color .42s var(--ease), border-color .42s var(--ease), background-color .42s var(--ease), transform .6s var(--ease); }
 body.face #faceCams.out { transition: opacity .32s cubic-bezier(.5, 0, .75, 0), color .32s cubic-bezier(.5, 0, .75, 0), border-color .32s cubic-bezier(.5, 0, .75, 0), background-color .32s cubic-bezier(.5, 0, .75, 0), transform .6s var(--ease); }
 #faceCams:empty { display: none; }
@@ -225,7 +225,6 @@ body.face #strip { opacity: .42; }
 .ring circle { fill: none; stroke-width: 4; } .ring .rt { stroke: rgba(255, 255, 255, .16); } .ring .rv { stroke: var(--rc); stroke-linecap: round; transition: stroke-dashoffset .42s cubic-bezier(.22,1,.36,1), stroke .42s; }
 .ring .rn { position: absolute; left: 0; right: 0; top: 12px; text-align: center; font: 700 17px/18px Manrope, system-ui, sans-serif; } .ring .rn.long { font-size: 14px; }
 .ring .ru { position: absolute; left: 0; right: 0; top: 29px; text-align: center; font: 600 9.5px/11px Manrope, system-ui, sans-serif; font-style: normal; opacity: .85; }
-.ring .rc { position: absolute; left: 50%; top: 55px; transform: translateX(-50%); text-align: center; font: 600 10px/12px Manrope, system-ui, sans-serif; text-decoration: none; white-space: nowrap; opacity: .85; direction: rtl; }
 #strip > div.ring { margin-bottom: 14px; } #strip > div.ring ~ div.ring { margin-left: 16px; margin-right: 4px; }
 body.face #strip { opacity: .7; }
 

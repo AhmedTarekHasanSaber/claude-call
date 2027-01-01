@@ -47,8 +47,8 @@ class Road(unittest.TestCase):
         self.assertNotRegex(t, r"\d"); self.assertIn("زحمة", R.head(r)); self.assertNotRegex(json.dumps(R.card(r)), r"30\.0|31\.2")
         self.assertEqual([R._time(n) for n in (2, 15, 31, 44, 60, 76, 100, 122)], ["خمس دقايق", "ربع ساعة", "نص ساعة", "خمسة وأربعين دقيقة", "ساعة", "ساعة وربع", "ساعة وأربعين دقيقة", "ساعتين"])
 
-    def test_only_on_a_working_morning(self):
-        self.assertFalse(R.due(NOW)); R._save({"key": KEY}); self.assertTrue(R.due(NOW)); self.assertFalse(R.due(NOW + 5 * 86400)); self.assertTrue(R.due(NOW + 6 * 3600)); self.assertFalse(R.due(NOW + 11.5 * 3600)); self.assertEqual((R.every(NOW), R.every(NOW + 6 * 3600)), (540, 1200)); self.assertLess(R.every(NOW + 6 * 3600), R.STALE)
+    def test_every_day_till_the_evening(self):
+        self.assertFalse(R.due(NOW)); R._save({"key": KEY}); self.assertTrue(R.due(NOW)); self.assertTrue(all(R.due(NOW + i * 86400) for i in range(7))); self.assertTrue(R.due(NOW + 6 * 3600)); self.assertFalse(R.due(NOW + 11.5 * 3600)); self.assertEqual((R.every(NOW), R.every(NOW + 6 * 3600)), (540, 1200)); self.assertLess(R.every(NOW + 6 * 3600), R.STALE)
 
     def test_in_the_bulletin(self):
         R._save({"key": KEY}); d = {"day": "2026-12-27", "items": [], "hello": "صباح الخير يا كابتن، يوم جميل.", "house": "نبدأ بالبيت: الليلة كانت هادية.", "done": 1}; said = []

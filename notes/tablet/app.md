@@ -192,7 +192,7 @@ BUILD 150, EVERYTHING HE TELLS HER GETS A NUMBER; THE DOLLAR; MORE AI + ENTERPRI
   · The bulletin: the dollar comes first after the house (the market's middle price, not a bank's; two sources must agree, else nothing is said), its way over 30 days: up amber, down green, flat blue. 5 AI stories and 3 of Enterprise
     Architecture, short; a story told once isn't told again for 3 weeks. farida_news.py `usd`, `MOST`, `HOURS`.
   · The two rings, bottom left (he said the same day): the internet's is full at her BIGGEST day of this internet month («نخليهم أعلى استهلاك وصله قبل كده», then «reset كل يوم 15 في الشهر … related بالشهر نفسه»: from the 15th; on the 15th itself, whole gigas; the SIM's days on the tablet; above it =
-    «رقم قياسي», amber), instead of build 149's whole gigas; the minutes' is full at «أقصى كلام في اليوم» of his app, written under it, and a change there shows at once («تسمّع هنا على طول instantly»: conf `hot`, read every 1.5 s
+    amber; nothing is written under it: he said Jan 1 «الكلمه اللي تحت العداد تحت شمال شيلها، بتاعه اعلي يوم», `tickets_ui.js`), instead of build 149's whole gigas; the minutes' is full at «أقصى كلام في اليوم» of his app, and a change there shows at once («تسمّع هنا على طول instantly»: conf `hot`, read every 1.5 s
     while he is on her page). It is a number to see: she isn't stopped at it (24.22, no cap).
   Tests: rings_test.js, office_test.js, test_farida_net_top.py, tickets_ui.js, news_ui.js, report_test.js, test_farida_tickets.py, test_farida_news.py.
 · (اتغيّر: سطر «من ٩٠ دقيقة» اتشال، شوف «The button's light is the only sign» في `tablet/face.md`.)
@@ -243,7 +243,7 @@ BUILD 148, ONE ✕ AND HER EYES ON EVERYTHING; SHE HEARS HER NAME (Dec 28). He s
   tools, same reads of every device and number). (4) The internet-usage counter vanished, like other things: find every
   regression against older builds and bring them back, each pinned by a test. (5) Touch = expressions: a stroke on the
   top = petting her head, a stroke on the bottom = tickling, a tap on top = a knock on her head, and many more.
-  (6) Above the bottom-right clock, same size and transparency: a weather icon + the temperature. (7) What he draws with
+  (6) Above the bottom-right clock, same size and transparency: a weather icon + the temperature. (Since Jan 1 the order from the bottom up is his: «حاله الجو، الساعه، لوحه النجوم، البرامج، الكاميرات»; one that isn't there leaves no gap; `camkey_test.js`, `boardicon_ui.js`, `camkey_ui.js`.) (7) What he draws with
   his finger she understands and plays with or answers. (8) The top-right dot = farida mobile's Conn dot (green Home,
   blue Online, red Offline).
 - **Don't ask him what is already written here** (he said Dec 20 «انت بتضيع context مهم دايما»): at work she is on
