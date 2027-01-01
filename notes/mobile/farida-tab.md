@@ -103,6 +103,7 @@ insights), build9_ui I9.
   grey, «رجع تاني» light red, always with the word; his words shown, never logged. Test `web/tests/tickets_ui.js`.
 - Dec 29 FARIDA'S TAB TIDIED (he said «الكنترول بانل … بقى مليان حاجات كتيره قوي … محتاجه ترتيب … الحاجات اللي فيها ستاتستيك او
   تقارير … تدخل في زرار واحد … شكله الطف»): on the tab only her state, the quick grid, «قولي حاجة بصوتها», then SEVEN TILES two a row
+  (Jan 1, 2027: «إعداداتها» left the tiles for the settings tab, and the meetings have their own tile; the order of the settings is in `notes/devices/mega.md`)
   (`#ftiles`, arrangeable): لوحة النجوم · العبي معاهم · الناس اللي تعرفهم · أماكني · البلاغات · التقارير (النهارده + الاجتماعات +
   بتتعلم + شخصيتها وذاكرتها) · إعداداتها (أوضاعها والإعدادات + تجهيزها). A tile opens its page; the parts behind it are the old
   ones moved into the page while it is open (their buttons keep working, a refresh shows inside it, they go back when it closes).

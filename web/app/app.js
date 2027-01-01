@@ -5378,7 +5378,7 @@
     return `
       <div class="oneui-head" style="height:22vh;min-height:150px"><h1>الإعدادات</h1></div>
       <div class="sec">الأجهزة وأصحابها</div>
-      <div class="card"><button class="row" id="sdevs"><div class="ic pro" style="--c1:#b48cff;--c2:color-mix(in srgb,#b48cff 62%,#000)">${I.devices}</div>
+      <div class="card"><button class="row" id="sdevs"><div class="ic pro" style="--c1:#b48cff;--c2:color-mix(in srgb,#b48cff 62%,#000)">${P.phone}</div>
           <div class="ri"><b>كل الأجهزة اللي عليها فريدة</b><small class="wrap">التابلت والعربية والتلفزيون وموبايلات البيت: اربط جهاز، وافتح واقفل اللي فيه</small></div></button></div>
       <div class="sec">فريدة</div>
       <div class="card" id="sfarida">${faridaSet()}</div>

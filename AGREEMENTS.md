@@ -58,6 +58,7 @@ Rules for whoever changes this project (a person or Claude):
 - فريدة in the car ← `car/car.md`، `family/one-app.md`، `mobile/app.md`، `mobile/farida-tab.md`، `mobile/places.md`، `tablet/app.md`، `tablet/face.md`، `tablet/games.md`، `tablet/hearing.md`، `tablet/news.md`، `tablet/running.md`، `tablet/talk.md`
 - ازاي شغال ← `devices/mega.md`
 - كل مميزات التطبيقات، وكل واحدة راحت فين ← `devices/mega.md`
+- الإعدادات في مكان واحد (فريدة موبايل، 1 يناير 2027) ← `devices/mega.md`
 - اختيارات خدتها وهو برّه (الأأمن، وتتغير بكلمة) ← `devices/mega.md`
 - لسه ← `devices/mega.md`
 - البيت: كل جهاز لوحده ← `devices/one-apk-built.md`
