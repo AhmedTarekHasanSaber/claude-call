@@ -1,7 +1,7 @@
 {
- "versionCode": 176,
+ "versionCode": 177,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "إصدار 176: الموبايل بيقول للبيت أندرويد قال إيه في آخر تسطيب",
- "sha256": "37fe8ce369e777a49162c4b607f73a8c63f4a67b10ebe8571540e6993a9a7d2e",
- "versionName": "176"
+ "notes": "إصدار 177 مع باقي التطبيقات",
+ "sha256": "86dd7e7bb2cf9cede491f3db24542ece166595e4e4501cd6d9b89155e56de327",
+ "versionName": "177"
 }
