@@ -398,6 +398,7 @@ I18N.add({
 "إصدار 175 مع باقي التطبيقات": "Version 175 with the other apps",
 "إصدار 176: الموبايل بيقول للبيت أندرويد قال إيه في آخر تسطيب": "Version 176: the phone tells the house what Android said of the last install",
 "إصدار 177 مع باقي التطبيقات": "Version 177 with the other apps",
+"إصدار 178 مع باقي التطبيقات": "Version 178 with the other apps",
 "إضافات الـ": "add-ons",
 "إضافات الـ {}": "{} add-ons",
 "إعدادات فريدة": "Farida's settings",
