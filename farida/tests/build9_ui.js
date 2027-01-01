@@ -255,7 +255,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
     const vids = document.querySelectorAll('video').length;
     const until = async (ok, ms) => { for (const t = Date.now(); !ok() && Date.now() - t < ms;) await new Promise((r) => setTimeout(r, 50)); };   // (the act before it may still be on her eyes on a slow machine)
     EyeMirror.show(true, true); const f0 = EyeMirror.frames;
-    await until(() => EyeMirror.frames - f0 >= 4 && EyeMirror.level > .8, 8000);
+    await until(() => EyeMirror.frames - f0 >= 4 && EyeMirror.level > .9, 8000);
     const out = { on: EyeMirror.on, gold: EyeMirror.gold, frames: EyeMirror.frames - f0, eyes: (Face.eyes() || []).length, box: !!document.getElementById('campeek'), vids: document.querySelectorAll('video').length - vids };
     out.level = +EyeMirror.level.toFixed(2);
     EyeMirror.show(false); clearInterval(iv); Senses.video = old;
