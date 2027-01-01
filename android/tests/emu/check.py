@@ -276,6 +276,19 @@ def mic():   # the microphone in his car (Jan 1, 2027: «ears: the mic doesn't a
     def see(tag, n=1, step=6):
         for i in range(n): say(tag, [js(F, Q), top()[-40:]]); time.sleep(step if n > 1 else 0)
     on = lambda: js(F, "window.Ears && Ears.state === 'on' && Ears.n > 50") is True
+    RAW = "(async () => { const t = performance.now(), no = (ms) => new Promise((r) => setTimeout(() => r('no answer'), ms)); const e = await Promise.race([navigator.mediaDevices.enumerateDevices().then((l) => 'devices ' + l.length), no(5000)]); const a = await Promise.race([navigator.mediaDevices.getUserMedia({audio: true}).then((s) => { s.getTracks().forEach((x) => x.stop()); return 'ok'; }, String), no(12000)]); return e + ' | ' + a + ' ' + Math.round(performance.now() - t); })()"
+    def threads(tag):   # where every sound thread of hers stands
+        for p in [pid(F)] + [x.split()[0] for x in sh("ps -A -o PID,NAME").splitlines() if "sandboxed_process" in x][:1]:
+            o = sh(f"debuggerd -b {p}", t=60); print(f"THREADS {tag} {p}"); [print("\n".join(l[:170] for l in b.splitlines()[:26])) for b in re.split(r"\n\n", o) if re.search(r'"(AudioThread|Audio|AudioDevice|AudioOutput\w*|CrBrowserMain|VideoCapture\w*|Chrome_InProcGp|.*claudecall.*|CrRendererMain)', b.split("\n")[0] + (b.split("\n")[1] if "\n" in b else ""))]
+    if os.environ.get("MIC_LOOK", "1"):
+        sh(MAIN); time.sleep(35); see("as she is"); threads("as she is"); say("raw, beside hers", js(F, RAW))
+        print("CHROMIUM\n" + "\n".join(l[6:260] for l in adb("logcat", "-d", t=60).splitlines() if re.search(r"chromium|cr_|AAudio|OpenSL|AudioManagerAndroid|AudioTrack|AudioRecord", l))[:6000])
+        for n, u in (("an empty page of her own place", "/nothing-here.html"), ("her page with no ears", "/index.html?noears")):
+            js(F, f"location.href = '{u}'"); time.sleep(10); say(n, js(F, "location.href + ' ' + document.title")); say(n + ": raw", js(F, RAW)); say(n + ": raw again", js(F, RAW))
+        sh(f"am force-stop {F}"); sh(f"am start -n {F}/.MainActivity"); time.sleep(3); js(F, "location.href = '/nothing-here.html'"); time.sleep(3); say("a new process, an empty page", js(F, RAW)); threads("empty page")
+        for c in ("car-1000.apk", "car-1001.apk"):
+            adb("install", "-r", "-g", os.path.join(APKS, c), t=400); prefs(CAR, "farida", {"nas": "http://10.0.2.2:8973", "home24": "10.0.2.", "key": "c" * 64}); sh(f"am force-stop {F}; am start -n {CAR}/com.claudecall.farida.MainActivity"); time.sleep(25); say(c, js(CAR, "JSON.stringify([Ears.state, FaridaNative.micNow(), Ears.hang.n, Ears.n])")); say(c + " raw", js(CAR, RAW))
+        adb("uninstall", CAR); sh(f"am force-stop {F}")
     sh(MAIN); need("the car hears in front", until(on, 60, 3), js(F, Q)); sh("am start -a android.settings.SETTINGS"); time.sleep(5); n0 = js(F, "Ears.n"); time.sleep(5); need("and behind another app", on() and js(F, "Ears.n") > n0, js(F, Q))
     hal = [x.split()[0] for x in sh("ps -A -o PID,NAME").splitlines() if re.search(r"audio\S*service|hardware\.audio", x) and "audioserver" not in x]; say("the emulator's own sound", sh("ps -A -o PID,NAME | grep -i audio").split("\n"))
     sh(f"am force-stop {F}"); time.sleep(2); sh("kill -STOP " + " ".join(hal)); sh(MAIN); time.sleep(40); see("the box's sound is held", 4, 15); st = js(F, "Ears.state"); last = js(F, "Ears.hang.last"); need("while the box's sound is held she waits with one request and says whose fault it is", st != "on" and re.match(r"stuck|err", str(last)), [st, last])
