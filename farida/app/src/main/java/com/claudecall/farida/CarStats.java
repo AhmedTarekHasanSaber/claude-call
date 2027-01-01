@@ -44,7 +44,7 @@ final class CarStats {
             int n = 0;
             while (true) {
                 try { Thread.sleep(n == 0 ? 15_000 : EVERY); } catch (InterruptedException e) { return; }
-                try { add(line(app)); } catch (Throwable e) { Log.w("Farida", "car stats: " + e); }
+                try { ends(app); add(line(app)); } catch (Throwable e) { Log.w("Farida", "car stats: " + e); }
                 if (n++ % 2 == 0) try { send(app); } catch (Throwable e) { Log.w("Farida", "car stats send: " + e); }
             }
         }, "car-stats");
@@ -80,6 +80,7 @@ final class CarStats {
         String la = first("/proc/loadavg"); if (!la.isEmpty()) b.append(" load ").append(la.split(" ")[0]);
         try { if (Build.VERSION.SDK_INT >= 29) b.append(" | heat ").append(((PowerManager) c.getSystemService(Context.POWER_SERVICE)).getCurrentThermalStatus()); } catch (Throwable ignored) { }
         b.append(" | ts ").append(Ts.word().isEmpty() ? "-" : Ts.word());
+        try { String[] s = first(new File(Ts.dir(c), "born").getPath()).split(" "); b.append(" age ").append((now - Long.parseLong(s[0])) / 1000).append("s n ").append(s[1]); } catch (Throwable ignored) { }   // (how long her Tailscale has lived, which start of this build)
         b.append(" | house ").append(Nas.viaAt > 0 ? (now - Nas.viaAt) / 1000 + "s " + Nas.via : "never");
         try {
             int u = Process.myUid(); long rx = TrafficStats.getUidRxBytes(u), tx = TrafficStats.getUidTxBytes(u);
@@ -88,6 +89,21 @@ final class CarStats {
         } catch (Throwable ignored) { }
         b.append(" | front ").append(BlackBox.front ? 1 : 0).append(" screen ").append(MainActivity.interactive(c) ? 1 : 0);
         return b.toString();
+    }
+
+    /** what Android says of each end of hers (from Android 11 on): which process, why, how much memory it held. Each told once */
+    private static void ends(Context c) {
+        if (Build.VERSION.SDK_INT < 30) return;
+        try {
+            android.content.SharedPreferences p = CarDebug.prefs(c); long seen = p.getLong("ends_at", 0), top = seen;
+            List<android.app.ApplicationExitInfo> l = ((ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE)).getHistoricalProcessExitReasons(c.getPackageName(), 0, 12);
+            for (int i = l.size() - 1; i >= 0; i--) {
+                android.app.ApplicationExitInfo x = l.get(i); if (x.getTimestamp() <= seen) continue;
+                top = Math.max(top, x.getTimestamp()); String n = x.getProcessName(); int k = n.indexOf(':');
+                add(HM.format(new Date(x.getTimestamp())) + " ended " + (k < 0 ? "me" : n.substring(k + 1)) + " why " + x.getReason() + " status " + x.getStatus() + " weight " + x.getImportance() + " rss " + (x.getRss() >> 10) + " " + Nas.why(new Exception(String.valueOf(x.getDescription()))).replace("Exception: ", ""));
+            }
+            if (top > seen) p.edit().putLong("ends_at", top).apply();
+        } catch (Throwable e) { Log.w("Farida", "car stats: ends: " + e); }
     }
 
     /** utime + stime of a process of hers (ticks), 0 when it can't be read */

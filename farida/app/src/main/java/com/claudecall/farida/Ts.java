@@ -23,7 +23,23 @@ final class Ts {
         app = c.getApplicationContext();
         if (android.os.Build.VERSION.SDK_INT < 26) { last = "{\"state\":\"Broken\",\"err\":\"Android older than 8\"}"; return; }   // tsn.aar's minimum
         try { app.startService(new Intent(app, TsService.class)); } catch (Throwable ignored) { }
+        if (Car.build(app)) hold();
     }
+
+    /** Jan 1, 2027, his car («فريده عربيه مبقتش تسمعني تماما»): the house saw her node there come up anew every 90 s and never reach it. ":ts" was a plain started
+     *  service, the first thing Android ends when the box's memory runs out, while her own process has the notification (KeepService). Bound from hers it is worth as much as hers */
+    private static boolean held;
+    private static synchronized void hold() {
+        if (held) return;
+        try {
+            held = app.bindService(new Intent(app, TsService.class), new android.content.ServiceConnection() {
+                @Override public void onServiceConnected(android.content.ComponentName n, android.os.IBinder b) { again(); }   // (made again by Android after an end: its node is started too)
+                @Override public void onServiceDisconnected(android.content.ComponentName n) { fwdAt = 0; }
+                @Override public void onBindingDied(android.content.ComponentName n) { try { app.unbindService(this); } catch (Throwable ignored) { } held = false; }
+            }, Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT);
+        } catch (Throwable e) { Diag.add("tailscale: bind: " + e.getClass().getSimpleName()); }
+    }
+    private static void again() { try { app.startService(new Intent(app, TsService.class)); } catch (Throwable ignored) { } }
 
     static String get(String path, int ms) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL("http://127.0.0.1:" + TsService.CTL + path).openConnection();
