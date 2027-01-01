@@ -43,15 +43,17 @@ class Where(unittest.TestCase):
     def test_far_away_and_never(self):
         self.assertEqual((self.who("him")["why"], self.who("him")["at"]), ("never", None))
         P.seen(fix(14.5, 23.2)); h = self.who("him"); self.assertEqual((h["at"], h["why"]), (None, "far")); self.assertTrue(h["eta"]); self.assertTrue(P.where()["home"])
-    def test_one_point_kept_a_month(self):
+    def test_one_point_kept_for_ever(self):   # Dec 31 «ميختفيش ابدا»: the last place stays till a new one, whatever its age
         P.seen(fix(12.2, 23.2)); P.seen(fix(12.15, 23.2)); d = json.load(open(P.SEEN)); self.assertEqual(d["him"]["la"], 12.15); self.assertEqual(stat.S_IMODE(os.stat(P.SEEN).st_mode), 0o600)
-        P._seen.clear(); P._seen_file(True); self.assertTrue(self.who("him")["at"]); self.assertEqual(self.who("him", now=time.time() + 31 * 86400)["why"], "never"); self.assertEqual(json.load(open(P.SEEN)), {})
-        P.seen({"la": "x", "lo": 1}); P.seen(fix(12.2, 23.2, acc=5000)); self.assertEqual(P._seen, {})
+        P._seen.clear(); P._seen_file(True); self.assertTrue(self.who("him")["at"]); self.assertTrue(self.who("him", now=time.time() + 400 * 86400)["at"]); self.assertEqual(json.load(open(P.SEEN))["him"]["la"], 12.15)
+        P.seen({"la": "x", "lo": 1}); P.seen(fix(12.2, 23.2, acc=5000)); self.assertEqual(P._seen["him"]["la"], 12.15)   # (a bad fix changes nothing)
     def test_never_out_of_the_house_and_one_answer_kept(self):
         a = {"id": "1", "kind": "devices", "farida_where": {}}; self.assertIsNone(ntfy.public(a)); ntfy.keep("st", a); ntfy.drop_key("st", "farida_where", 80); self.assertTrue([1 for x in ntfy.kept("st", 0) if "farida_where" in x["m"]])
         ntfy.drop_key("st", "farida_where"); self.assertFalse([1 for x in ntfy.kept("st", 0) if "farida_where" in x["m"]])
         self.assertNotIn("12.", str(agent.diag.call_args_list))
-    def test_gone_after_a_month_by_itself(self): P.seen(fix(12.2, 23.2)); P.seen_old(time.time() + 29 * 86400); self.assertIn("him", P._seen); P.seen_old(time.time() + 31 * 86400); self.assertEqual((P._seen, json.load(open(P.SEEN)), json.load(open(P.SEEN_DISK))), ({}, {}, {}))
+    def test_never_gone_by_itself(self):   # (only its switch off or the person deleted take it away)
+        P.seen(fix(12.2, 23.2)); P.seen_old(time.time() + 400 * 86400); self.assertIn("him", P._seen)
+        P.seen_drop("him"); self.assertEqual((P._seen, json.load(open(P.SEEN)), json.load(open(P.SEEN_DISK))), ({}, {}, {}))
     def test_stale_stays_at_its_last_place_after_a_restart(self):   # Dec 30 «لو بطّل يبعت … يبان في آخر مكان … من كام ساعة»
         P.seen(fix(12.2, 23.2), now=time.time() - 6 * 3600); self.assertEqual(stat.S_IMODE(os.stat(P.SEEN_DISK).st_mode), 0o600)
         os.remove(P.SEEN); P._seen.clear(); P._seen_file(True)   # (the container restarted: RAM is empty, the disk copy is there)

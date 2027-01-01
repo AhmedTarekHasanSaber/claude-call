@@ -4225,7 +4225,7 @@
         const put = (e, pt, dx, dy) => { const [x, y] = on(pt); e.style.left = x + (dx || 0) + "px"; e.style.top = y + (dy || 0) + "px"; };
         const hm = box.querySelector(".pmhome"); if (hm) put(hm, wr.home);
         box.querySelectorAll(".pmplace").forEach((e) => { const x = (wr.places || []).find((y) => y.id === e.dataset.pid); if (x) put(e, x.at); });   // (each place's logo where it is)
-        // Dec 30 (he said «مليكة … مش ظاهرة على الخريطة جنبي أنا وليان»): everyone at home gets a place of their own around the house
+        // Dec 30 (he said the youngest girl wasn't on the map beside him): everyone at home gets a place of their own around the house
         // (it was right / left only, so a third one sat under the second); a ring of 30 px, one step each
         const homeAt = [...box.querySelectorAll(".pmpin")].filter((e) => { const p = people(wr).find((x) => x.who === e.dataset.who); return p && !(p.at && !p.home); });
         box.querySelectorAll(".pmpin").forEach((e) => { const p = people(wr).find((x) => x.who === e.dataset.who);

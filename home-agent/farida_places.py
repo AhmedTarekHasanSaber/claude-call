@@ -71,7 +71,7 @@ def _spelt(n):
     return " ".join(x[:-1] + "ة" if x in _TAA or x[:2] == "ال" and x[2:] in _TAA else x for x in str(n).split(" "))
 HE_H = {"طه", "عبده", "حمزه", "طلحه", "اسامه", "أسامه", "معاويه", "عطيه", "نزيه", "وجيه", "نبيه", "فقيه", "وجديه", "نبيه", "سيبويه", "شاه"}   # (boys' names written with a final «ه»)
 def she(w):
-    """a name he typed with no «بنت» chosen yet: a girl's when it ends as most girls' names do here («…ة»، «…ى»، «…اء»، and «…ه» as «مليكه» is written)"""
+    """a name he typed with no «بنت» chosen yet: a girl's when it ends as most girls' names do here («…ة»، «…ى»، «…اء»، and «…ه» as «نوره» is written)"""
     w = str(w or "").strip(); x = w.split(" ")[-1] if w else ""
     if w.endswith("الله") or w.endswith("ربه"): return False   # («عبدالله» / «عبد ربه»)
     return w[-1:] in ("ة", "ى") or w.endswith("اء") and len(w) > 3 or w[-1:] == "ه" and len(x) > 2 and x not in HE_H
@@ -85,7 +85,7 @@ def who_name(who):
 def who_fem(who): return who == "her" or who in _more and fem(who)   # (Dec 30: one shared answer for «وصل / وصلت»)
 def say_many(k, go, whos):
     """Dec 30 (he said «لو أكتر من حد اتحركوا لنفس المكان … announcement واحد»): one line for several at one place, the plural verb
-    («ليان ومليكة وصلوا البيت»); one alone = their own line"""
+    («ليان ونورة وصلوا البيت»); one alone = their own line"""
     whos = [w for w in dict.fromkeys(whos) if w in WHO]
     if len(whos) == 1: return say(k, go, None, whos[0])
     ns = [who_name(w) for w in whos]; who = "، ".join(ns[:-1]) + " و" + ns[-1]; n = _spelt(name(k))
@@ -413,12 +413,12 @@ def _kept(read=False):
     except (OSError, ValueError, AttributeError): pass
 
 # ---- where each of them was last (Dec 29, he asked for a page in «أماكني»: «الخريطة والشخصيتين بابا و[ماما] موجودين فين على الخريطة بالنسبة للبيت، وتجيب الكرنت لوكيشن بتاعهم واخر مرة جاب اللوكيشن من كام ساعة»).
-# ONE point each, the last; in RAM only (/dev/shm, 600), gone after two days or when her switch goes off; never a log, never a list, never ntfy. Hers only after she said yes to THIS on her own phone
+# ONE point each, the last; in RAM (/dev/shm, 600), gone only when its switch goes off or the person is deleted (never by age); never a log, never a list, never ntfy. Hers only after she said yes to THIS on her own phone
 # («map» in her fix: her first yes was for the announcements alone).
-SEEN, SEEN_KEEP, _seen = "/dev/shm/farida-phone-seen.json", 30 * 86400, {}
+SEEN, SEEN_KEEP, _seen = "/dev/shm/farida-phone-seen.json", None, {}   # (Dec 31, he said «ميختفيش ابدا»: no age limit, None = kept till a new one comes)
 # Dec 30 (he asked: a phone that stops sending stays at its LAST place, «آخر مكان من N ساعة», on every screen, until a new one comes): the
 # last point outlives the agent's restart too. RAM first; the disk copy (mode 600, beside his places) is written at most every 30 minutes, at
-# once when one is taken away (her switch off, a person deleted), and when the agent stops. Kept a month, then gone.
+# once when one is taken away (her switch off, a person deleted), and when the agent stops. Never gone by age (Dec 31).
 SEEN_DISK, SEEN_DISK_EVERY, _seen_disk = os.path.join(os.path.dirname(farida_car.PLACES), "farida_seen.json"), 1800, {"at": 0.0, "dirty": False}
 def _seen_load(f):
     with open(f) as fh: d = json.load(fh)
@@ -448,7 +448,8 @@ def seen_drop(who):
     with _phl:
         if _seen.pop(who, None): _seen_file(disk=True)   # (taken away: off the disk at once too)
 def seen_old(now=None):
-    """two days old = gone, also when nobody opens the page (every hour, and when the file is read)"""
+    """an age limit, if one is ever set again (SEEN_KEEP None = none: the last place stays till a new one, Dec 31 «ميختفيش ابدا»)"""
+    if not SEEN_KEEP: return
     with _phl:
         old = [w for w, x in _seen.items() if (now or time.time()) - x["t"] > SEEN_KEEP]
         for w in old: _seen.pop(w)

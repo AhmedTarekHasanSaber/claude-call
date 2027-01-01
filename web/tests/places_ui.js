@@ -9,7 +9,7 @@ const WHERE = (q) => ({ map: { w: q.w, h: q.h, areas: [['green', [100, 100, 300,
   home: [q.w * .3, q.h * .6], places: [{ id: 'work', at: [q.w * .6, q.h * .5] }], people: [
     { who: 'him', at: [q.w * .75, q.h * .25], way: [q.w * .75, q.h * .25, q.w * .75, q.h * .6, q.w * .3, q.h * .6], home: false, t: Date.now() / 1000 - 2 * 3600, src: 'phone', place: '', eta: 'حوالي 12 كيلو من البيت، يعني تقريبًا 20 دقيقة بالعربية' },
     { who: 'her', at: null, home: true, t: Date.now() / 1000 - 300, src: 'phone', place: 'البيت', eta: '', why: herWhy },
-    { who: 'k1', name: 'مليكة', at: null, home: true, t: Date.now() / 1000 - 660, src: 'phone', place: 'البيت', eta: '', why: '' },
+    { who: 'k1', name: 'نورة', at: null, home: true, t: Date.now() / 1000 - 660, src: 'phone', place: 'البيت', eta: '', why: '' },
     { who: 'k2', name: 'ليان', at: null, home: true, t: Date.now() / 1000 - 120, src: 'phone', place: 'البيت', eta: '', why: '' }] });
 let herWhy = '', noWhere = false;
 (async () => {
@@ -100,7 +100,7 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
       return { home: r('.pmhome'), him: r('.pmpin[data-who=him]'), her: r('.pmpin[data-who=her]') }; });
     if (!(pos.him[0] > pos.home[0] + .2 && pos.him[1] < pos.home[1] - .15)) errs.push('him not up-right of the home: ' + JSON.stringify(pos));
     if (Math.hypot(pos.her[0] - pos.home[0], (pos.her[1] - pos.home[1]) * .6) > .15) errs.push('her not by the home: ' + JSON.stringify(pos));
-    // Dec 30 («مليكة … مش ظاهرة على الخريطة جنبي أنا وليان»): three at home, each in a place of its own beside the house
+    // Dec 30 («نورة … مش ظاهرة على الخريطة جنبي أنا وليان»): three at home, each in a place of its own beside the house
     { const px = await p.evaluate(() => ['her', 'k1', 'k2'].map((w) => { const e = document.querySelector('#fplmap .pmap .pmpin[data-who=' + w + ']'); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left, r.top]; }));
       if (px.some((x) => !x)) errs.push('someone at home is not on the map: ' + JSON.stringify(px));
       else for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) if (Math.hypot(px[i][0] - px[j][0], px[i][1] - px[j][1]) < 20) errs.push('two at home on top of each other: ' + JSON.stringify(px)); }
