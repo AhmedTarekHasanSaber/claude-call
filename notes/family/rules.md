@@ -8,6 +8,7 @@
      - «FARIDA CORE» (he named it Dec 31: «اعتبره فريده core», general features, no switch) = ALWAYS in every Farida app (never switchable): Farida's same face, moves, voice and way of talking, and face recognition when the camera is allowed; the SAME brain (one house memory for saving and reviewing pictures and talk); the minutes + internet counter; the version number + automatic updates; a button that closes the app.
      - The ONE app (tablet thread, Dec 30): Android can't swap a package or keep one targetSdk for all (the tablet needs 28, new phones a high one), so «one APK» = ONE source, ONE page, ONE version number, no code named after a person; each device gets the unified Farida as a SILENT update over the app it already has, and WHO it is comes from the linking, never from the file.
        He accepts (Dec 30) uninstalling the apps on Layan's and Koky's phones and installing the ONE Farida package fresh, then granting the permissions again: there it can be the very same package; he does the reinstall himself when it is ready.
+       (اتغيّر 1 يناير: التابلت كمان على نفس الـ APK، والفرق من الربط بس. سبب الـ 28 لسه حقيقي، وتكلفته في `../devices/one-apk.md`.)
 
      - The switches are only «is it on this device» (he said Dec 31, answering for Layan's phone): every OTHER rule stays the same on every copy, because the persons' Farida grows until it can replace the
        tablet's own one: the cameras open with HIS FACE as the key on every copy (his switch alone is not enough); meetings on = the same meetings for all (one house), and the two-finger hold enters / leaves
@@ -16,6 +17,7 @@
        is tied to a person's name and gets exactly the rights he gives (e.g. the mother controls the stars board, the girls only look at it, or no board at all). A new option ships with its switch.
 
      - LINKING: when a new device is linked with the place code he also ASSIGNS it to one of his people in «أماكني»; Farida then knows who it is, ties it to that person's pictures already recognised by face, and applies that person's switches.
+       (اتغيّر 1 يناير: المفاتيح لكل جهاز، وبتبدأ نسخة من مفاتيح صاحبه: `../devices/rules.md`.)
      The TV (no face, rule 10) and his own phone app stay their own apps.
 
 - Heba's «فريدة» app (`board-phone`, Dec 28): updates itself in the background with no tap (hourly + when she leaves it, never on her screen); every new build keeps that (AGREEMENTS «HER APP UPDATES ITSELF»).

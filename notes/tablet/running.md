@@ -146,6 +146,7 @@
   switch is his again); closed by his kill switch she never touches it; a hotspot opened on the tablet is left alone. (b) ANDROID 10 LETS AN APP DO THIS ONLY WHEN
   IT IS MADE FOR ANDROID 9 OR OLDER, its owner app too (tried on an Android 10 machine: «setWifiEnabled not allowed», though the documentation says owners may):
   `targetSdk 28` in `farida/app/build.gradle`, never raised while the tablet is Android 10. (c) A network that comes back takes the waits the dead line had
+  (اتغيّر 1 يناير: هو اختار APK واحد للتابلت والموبايلات، فالرقم هيعلى لما التابلت يتنقل بكلمته، وساعتها دي أول حاجة تتجرّب: `../devices/one-apk.md`. لحد النقل 28 زي ما هو.)
   left with it (`netBack` / `netWaits` in talk.js: her voice's, her ears', the ready session's), and where she is (home, away) is read again at once; what
   Google itself refused (a day's share, a key) stays. (d) Told as solved in «المشاكل» with how long it took; a Wi-Fi that won't open is a line that needs him, on
   her screen too. `house farida wifi try` = she closes it herself once and must bring it back (never in a talk or 20 s after one: asked of the talk itself, never by the sound's
