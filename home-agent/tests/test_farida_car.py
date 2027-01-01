@@ -13,12 +13,29 @@ class FaridaCar(unittest.TestCase):
 
     def setUp(self):
         f2.Farida2.setUp(self); self.was = car.FILE; car.FILE = os.path.join(self.d, "farida_car.json")
+        p = mock.patch.object(car, "LAST", os.path.join(self.d, "farida_car_last.json")); p.start(); self.addCleanup(p.stop); car.S["last_w"] = 0
         p = mock.patch.object(agent, "PLACE_GROUP_S", 0); p.start(); self.addCleanup(p.stop)   # (Dec 30: the grouping of several waits; one by one here)
         car.S.update(till=0.0, t=0.0, via="", v=0, ts="", dev={}, asked=0, no=0, polled=0.0); [car.S[k].clear() for k in ("lines", "rep", "hour")]
         for n, v in (("_wx_refresh", None), ("_farida_apk_sync", 0), ("_portal_cams", [{"name": "Cam2", "label": "x"}])):
             p = mock.patch.object(agent, n, return_value=v); p.start(); self.addCleanup(p.stop)
 
     def tearDown(self): car.TOLD.clear(); car.ARRIVE.clear(); car.FILE = self.was; car.S["till"] = 0.0; f2.Farida2.tearDown(self)
+
+    def test_last_word_after_a_restart(self):
+        """Jan 1, 2027: «never seen» after the house restarted was read as «she never reached it», and she had"""
+        self.assertIn("no word of hers", car.last())
+        t = time.time() - 7200; car.seen("ts", now=t); car.seen("ts", now=t + 60)
+        self.assertEqual(json.load(open(car.LAST))["t"], int(t))   # (one write a quarter of an hour)
+        car.S["t"] = 0.0; w = time.strftime("%m-%d %H:%M", time.localtime(t))
+        self.assertIn(w, car.last()); self.assertIn(w, car.view())
+
+    def test_a_talk_keeps_its_own_time(self):
+        t = int(time.time()) - 3600; L = [{"r": "he", "t": "صباح الخير"}]
+        agent._mind["talks"].clear()
+        for t0 in (t, time.time() + 9999, "x", True): agent.farida_talk_in({"lines": L, "t0": t0, "_car": True})
+        self.assertEqual([x.get("t0") for x in agent._mind["talks"]], [t, None, None, None])
+        v = json.loads(agent._farida_talks_view(60))["talks"]; self.assertEqual(sum("began" in x for x in v), 1)
+        agent._mind["talks"].clear()
 
     def ask(self, path, key=CAR, obj=None):
         rq = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=None if obj is None else json.dumps(obj).encode(), headers={"X-Farida-Key": key} if key else {})
