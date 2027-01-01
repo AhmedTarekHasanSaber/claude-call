@@ -298,6 +298,8 @@ public class Context {
     public android.content.pm.PackageManager getPackageManager() { return new android.content.pm.PackageManager(); }
     public int checkSelfPermission(String p) { return 0; }
     public Intent registerReceiver(BroadcastReceiver r, IntentFilter f, String p, android.os.Handler h) { Tablet.hear(r, f, h); return null; }
+    public static final int RECEIVER_NOT_EXPORTED = 4;   // (from Android 13 on: her own broadcasts and the system's alone)
+    public Intent registerReceiver(BroadcastReceiver r, IntentFilter f, String p, android.os.Handler h, int flags) { if (flags != RECEIVER_NOT_EXPORTED) throw new SecurityException("one of the two must be said"); return registerReceiver(r, f, p, h); }
     public void unregisterReceiver(BroadcastReceiver r) { Tablet.deaf(r); }
     public void sendBroadcast(Intent i) { Proc.here(); if (!Tablet.PKG.equals(i.pkg)) throw new RuntimeException("every app would hear it"); Tablet.say(i); }
     public ComponentName startService(Intent i) { Proc.here(); Tablet.startService(i); return null; }

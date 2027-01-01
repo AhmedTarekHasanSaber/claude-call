@@ -6,6 +6,7 @@ import base64, hashlib, hmac, json, math, os, re, secrets, threading, time, urll
 import farida_apps
 import farida_car
 import farida_devices
+import farida_kinds
 import farida_map
 import farida_route
 
@@ -178,6 +179,7 @@ def _f_set(k, f):
 def switch(o):
     """his page: {id, k, v} → what to tell him; id = a person's (the main device) or one device's own"""
     k, x, v = str(o.get("id") or ""), str(o.get("k") or ""), o.get("v"); dev = k == farida_devices.TAB or farida_devices.who(k) != ""
+    if k in farida_kinds.KINDS and not dev: return farida_kinds.switch(k, x, v if isinstance(v, (bool, int)) else 0)   # Jan 1, 2027: the car's box, the TV
     if k not in _more and not dev: raise ValueError("الشخص ده مش موجود")
     if x not in SW and not (x.startswith(APP) and x[len(APP):] in farida_apps.IDS) or isinstance(v, float) or not isinstance(v, (bool, int)) or not 0 <= int(v) <= (2 if x == "board" else 1): raise ValueError("زرار مش معروف")
     if dev: return farida_devices.switch(k, x, int(v))

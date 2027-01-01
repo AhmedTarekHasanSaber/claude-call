@@ -248,6 +248,14 @@ def key_ok(key):
     return any(hmac.compare_digest(str(x.get("h", "")), h) for x in _keys())
 
 
+def forget(h):
+    """a device he unlinked in «أماكني», or its app of before (Jan 1, 2027): its key opens the board no more either (a key tied to nobody has all of it)"""
+    if not h: return
+    with _lock:
+        l = _keys(); k = [x for x in l if x.get("h") != h]
+        if len(k) != len(l): _keys_save(k)
+
+
 def unpair_all():
     with _lock: _keys_save([]); _code["c"] = ""
 

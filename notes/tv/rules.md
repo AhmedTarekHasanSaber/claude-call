@@ -2,6 +2,7 @@
 
 قاعدة جديدة للجزء ده تتكتب هنا على طول. القواعد العامة في CLAUDE.md بتمشي هنا كمان.
 
+- (1 يناير 2027: طلب تطبيق واحد لكل الأجهزة، والنوع يتختار أول ما ينزل؛ العربية والتلفزيون بقوا أنواع جواه. لحد ما يقول «انزل» القواعد دي ماشية على التطبيقين القدام. الشرح والمميزات كلها: `notes/devices/mega.md`.)
 - TVs: clips / live on the Haier TV go back as it was after; the LG TV is driven by the NAS (`/tv2`, DLNA from SSDP);
   never `live_tv` as a test.
 

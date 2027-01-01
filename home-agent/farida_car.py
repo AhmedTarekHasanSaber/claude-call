@@ -54,6 +54,7 @@ def take(key, lan, now=None):
         S["till"] = 0.0
     return True
 
+def paired(): return bool(_load().get("key"))
 def open_now(now=None): return (now or time.time()) < S["till"]
 
 def seen(via, now=None, **k):
@@ -68,7 +69,7 @@ def heard(code, ans, ms, n=0):
 
 def gate(path):
     """None = the car may ask for this, else (403, body)"""
-    if path in GET or path in POST: return None
+    if (path in GET or path in POST) and not farida_kinds.car_shut(path): return None   # (and what he shut of the car's, Jan 1, 2027)
     S["no"] += 1
     return 403, {"error": "not for the car", "role": "car"}
 
@@ -130,6 +131,7 @@ def news_order(text, wait=45, now=None):
     q = news_said(text)
     if not q: return None
     t0 = now or time.time()
+    if not farida_kinds.may("car", "news"): return False, "النشرة مقفولة للعربية من مفاتيحها."
     if t0 - S["t"] > 120: return False, "فريدة اللي في العربية مش شغالة دلوقتي، فالنشرة مااتبعتتش. شغّل العربية واطلبها تاني."
     i = act("news_on" if q == "on" else "news_off", t0); end = time.time() + wait
     if wait <= 0: return True, "اتبعتت للعربية."
@@ -155,7 +157,7 @@ _DO = re.compile(r" \S{0,3}(?:شغل|وطي|علي|طفي|قفل|افتح|وقف
 _HEAVY = re.compile(r"قطع|فصل|مسح|حذف|بلوك|حظر|منع|عطل|انقل|نقل|حرك|بعت|رساله|اتصل|اشتري|ادفع|فلوس|راوتر|انترنت|واي ?فاي|باسورد|باسوورد|كلمه (?:ال)?سر|سيرفر|مكتب|ديسك|باب|بوابه|سخان|غاز|بوتاجاز|تكييف|ستارت|فورمات|تحديث|غير|شيل"
                     r"| (?:و|ال|عن |ل)*نت | (?:ال)?ناس |nas|router|wi ?fi|internet|password|restart|reboot|delete|remove|block|format|send|desk|door|update")
 
-import farida_news_tv
+import farida_news_tv, farida_kinds
 def risky(path, obj):
     """what cuts, deletes, sends or moves something: only after «أكيد؟»"""
     if path == "/farida/devices":
@@ -264,6 +266,7 @@ def msg_in(obj, now=None):
         if not (-90 <= lat <= 90 and -180 <= lon <= 180): return 400, {"error": "lat, lon"}, "", None
         name = _clean(obj.get("name"), 60) if place == "other" else farida_places.name(place)
         phone = obj.get("_src") == "phone"
+        if obj.get("_src") == "car" and not farida_kinds.may("car", "arrive"): return 200, {"ok": True, "off": True}, "", None   # Jan 1, 2027: his switch of the car
         if place != "other" and not phone and farida_places.phone_judges(now): return 200, {"ok": True, "phone": True}, "", None   # Dec 28 «أصدق حاجة الموبايل»: a tablet left at work isn't him
         if place != "other" and not farida_places.told(place, go, who): return 200, {"ok": True, "off": True}, "", None
         with _lock:   # (the car and the tablet travel together: whoever says it second says nothing)

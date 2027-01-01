@@ -32,7 +32,7 @@ const path = require('path');
   await p.click('#onlyyes'); await p.waitForTimeout(400);
   if (await p.evaluate(() => __S.agreed) !== 1 || JSON.stringify(await p.evaluate(() => __S.maps)) !== '[true]' || await vis('#onlycard')) errs.push('one yes = the place and the map, then gone');
   if (!/شغال/.test(await p.textContent('#onlyst'))) errs.push('its state said');
-  await p.reload(); await p.waitForTimeout(400);
+  await p.reload(); await p.waitForSelector('#only', { state: 'visible', timeout: 5000 }).catch(() => {});   // (a busy machine draws it later than 0.4 s)
   if (!(await vis('#only')) || await vis('#board')) errs.push('reopened: still its one screen');
   await p.waitForTimeout(800);
   if ((await p.evaluate(() => __S.paths)).some((x) => x !== '/board/pair')) errs.push('never a board request: ' + (await p.evaluate(() => __S.paths)).join(','));

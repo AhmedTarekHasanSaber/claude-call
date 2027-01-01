@@ -227,7 +227,7 @@ class BoardTv(unittest.TestCase):
         a = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
         self.assertIn('p.startswith("/boardtv/")', a); self.assertIn("farida_say.on_kick(farida_board_tv.kick)", a)
         sh = open(os.path.join(os.path.dirname(__file__), "..", "tv.sh"), encoding="utf-8").read()
-        self.assertIn('awake || { echo "TV off: not shown"; exit 0; }\n    a shell am start -n com.claudecall.tv/.BoardActivity', sh)   # never wakes it
+        self.assertIn('awake || { echo "TV off: not shown"; exit 0; }\n    a shell am start -n $TVC.BoardActivity', sh)   # never wakes it
 
 
 if __name__ == "__main__": unittest.main()

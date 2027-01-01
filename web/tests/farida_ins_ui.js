@@ -164,7 +164,6 @@ const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'ال
   if (!tm || tm.tune.anims !== 'few' || tm.tune.dance !== false) errs.push('calm mode: ' + JSON.stringify(tm));
   if (!(await p.$('.fmodes .chip[data-mode=calm].on'))) errs.push('calm mode does not light');
   // the tablet sent almost nothing: still draws
-  await p.evaluate(() => document.querySelector('#finsget').scrollIntoView({ block: 'center' }));
   ins = { tablet: { place: 'offline', seen_ago_s: 7200 }, today: {}, tune: null, acts: null };
   await p.click('#finsget'); await p.waitForTimeout(1500);
   const t2 = await p.$eval('#farr', (e) => e.innerText) + (await p.$eval('#fins', (e) => e.innerText));

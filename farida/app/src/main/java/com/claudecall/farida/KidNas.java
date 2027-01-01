@@ -120,7 +120,7 @@ final class KidNas {
             long now = System.currentTimeMillis();
             if (now - lastFind < 180000) return lastFound;
             lastFind = now;
-            final String[] found = {""};
+            final String[] found = {""}, said = {""};
             java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(64);
             for (int i = 1; i < 255; i++) {
                 final String b = "http://" + pre + i + ":" + PORT;
@@ -131,7 +131,7 @@ final class KidNas {
                         if (found[0].isEmpty()) found[0] = b;
                         try {
                             String ts = new org.json.JSONObject(r.text).optString("ts", "");
-                            if (ts.matches("http://100\\.[0-9.]+:[0-9]+") && prefs(c).getString("ts", "").isEmpty()) prefs(c).edit().putString("ts", ts).apply();   // (the first house's address only: anybody answering /cc/ping on a Wi-Fi never replaces it)
+                            if (ts.matches("http://100\\.[0-9.]+:[0-9]+")) said[0] = ts;
                         } catch (Exception ignored) { }
                     }
                 });
@@ -140,6 +140,8 @@ final class KidNas {
             try { ex.awaitTermination(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
             ex.shutdownNow();
             lastFound = found[0];
+            String have = prefs(c).getString("ts", "");   // (the first house's address is kept; another one takes its place only when the kept one no longer answers as the house and the new one does: Nas.tsTake)
+            if (!said[0].isEmpty() && !said[0].equals(have) && (have.isEmpty() || !Nas.house(have) && Nas.house(said[0]))) prefs(c).edit().putString("ts", said[0]).apply();
             if (!found[0].isEmpty()) prefs(c).edit().putString("nas", found[0]).apply();
             return found[0];
         }

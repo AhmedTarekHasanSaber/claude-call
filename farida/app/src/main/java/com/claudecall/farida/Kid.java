@@ -53,7 +53,7 @@ final class Kid {
     /** her «أماكني» code → the house (home Wi-Fi only); "" = linked, else the house's own words */
     static String pair(Context c, String code) {
         try {
-            JSONObject o = new JSONObject().put("code", String.valueOf(code).replaceAll("[^0-9]", "")).put("key", KidNas.key(c)).put("kid", 1).put("dev", every(c) && c.getResources().getConfiguration().smallestScreenWidthDp >= 600 ? 1 : 0);   // (dev: this can be the home's tablet: the one app, on a tablet's screen; «اربط تابلت البيت» typed on a phone by mistake is refused)
+            JSONObject o = new JSONObject().put("code", String.valueOf(code).replaceAll("[^0-9]", "")).put("key", KidNas.key(c)).put("kid", 1).put("dev", every(c) && ("tablet".equals(Kind.picked(c)) || c.getResources().getConfiguration().smallestScreenWidthDp >= 600) ? 1 : 0).put("kind", Kind.of(c));   // (dev: this can be the home's tablet: the one app, on a tablet's screen; «اربط تابلت البيت» typed on a phone by mistake is refused)
             KidNas.Res r = KidNas.call(c, "POST", "/board/pair", o.toString());
             if (r.code == 200 && every(c) && "tablet".equals(new JSONObject(r.text).optString("kind"))) {   // his code «تابلت البيت»: the key he let in is the tablet's from now; she begins again as it (MainActivity.kidPair)
                 Nas.prefs(c).edit().putString("key", KidNas.key(c)).putString("role", "tablet").commit(); doors(c); Diag.add("role: tablet, by his code"); return "";
@@ -67,13 +67,15 @@ final class Kid {
     }
 
     /** her place: "ask" | "perm" | "paused" | "fg" | "on" (163's words) */
-    static String place(Context c) { if (!KidPlace.agreed(c) && KidNas.prefs(c).getBoolean("noPlace", false)) return "none"; String w = KidPlace.word(c); int i = w.indexOf(' '); return i > 0 ? w.substring(0, i) : w; }
+    static String place(Context c) { if (KidNas.prefs(c).getBoolean("noPlace", false)) return "none"; String w = KidPlace.word(c); int i = w.indexOf(' '); return i > 0 ? w.substring(0, i) : w; }
 
     /** Jan 1: one device says where its person is; on another one of theirs (and on any of his own) the question is never asked */
     private static void noPlace(Context c, boolean no) { if (no != KidNas.prefs(c).getBoolean("noPlace", false)) KidNas.prefs(c).edit().putBoolean("noPlace", no).apply(); }
 
     /** her ONE yes (163): the house knows her places and she is on her father's map */
+    private static boolean again;   // (her yes was there already: it was the card «أندرويد لسه مش سامح» she touched)
     static void agree(Activity a) {
+        again = KidPlace.agreed(a);
         KidNas.prefs(a).edit().putBoolean("placeOk", true).apply(); KidPlace.mapTo(a, true);
         if (!KidPlace.allowed(a)) {
             a.requestPermissions(Build.VERSION.SDK_INT >= 33
@@ -90,6 +92,8 @@ final class Kid {
         if (code != ASK_LOC && code != ASK_BG) return false;
         if (code == ASK_LOC && KidPlace.agreed(a) && KidPlace.allowed(a) && !KidPlace.always(a))
             a.requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, ASK_BG);
+        if (code == ASK_LOC && again && !KidPlace.allowed(a) && !a.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION))   // (Android asks no more: its own page of her is the only way left)
+            try { a.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + a.getPackageName()))); } catch (Throwable ignored) { }
         KidPlace.sync(a, true);
         return true;
     }
@@ -98,7 +102,7 @@ final class Kid {
     private static long lookAt;
     static void look(Context c) {
         if (!build(c) || System.currentTimeMillis() - lookAt < 55 * 60_000) return;
-        lookAt = System.currentTimeMillis(); start(c);
+        lookAt = System.currentTimeMillis(); start(c); Updater.check(c);   // (her new build too, as the app of before looked every hour with its page closed: on a Wi-Fi, and only when Android lets her put it on by herself)
     }
 
     /** at start: the house's word on her places, then her place goes on if she said yes */

@@ -157,7 +157,7 @@ final class Nas {
         if (!have.isEmpty() && (house(have) || !house(said))) return;
         prefs(c).edit().putString("ts", said).apply();
     }
-    private static boolean house(String ts) {
+    static boolean house(String ts) {
         String b = Ts.base(ts); if (b.isEmpty()) return false;
         Res r = get(b + "/cc/ping", 8000, null);
         return r.code == 200 && r.text().contains("\"ok\"") && r.text().contains("\"agent\"");
@@ -281,6 +281,7 @@ final class Nas {
     }
     /** build 85: the same with a body that isn't JSON (a piece of a meeting's sound, MeetPost) */
     static Res bytes(Context c, String path, byte[] body, String type, int timeoutMs, String method) {
+        if (nobody(c, path)) { Res n = new Res(); n.code = 403; n.err = "not linked yet"; return n; }
         String b = base(c);
         long end = System.currentTimeMillis() + Math.max(1000, Ts.patient(b, timeoutMs));   // (after base(): a search of the Wi-Fi can take 20 s)
         Res r;
@@ -378,7 +379,10 @@ final class Nas {
     }
 
     /** A path on the NAS (e.g. "farida/home.json?v=1"); looks for the NAS again once when the saved one is gone. */
+    /** Jan 1, 2027: a phone or a tablet that no code has let in yet says nothing of hers to the house: while the car's place is open («ضيف جهاز»), the first new key that speaks there is the car's */
+    private static boolean nobody(Context c, String path) { return path.startsWith("farida/") && Kid.every(c) && Kid.build(c) && !Kid.paired(c); }
     static Res fetch(Context c, String path, int timeoutMs, boolean withKey) {
+        if (withKey && nobody(c, path)) { Res n = new Res(); n.code = 403; return n; }
         String b = base(c), k = withKey ? key(c) : null;
         // the cameras answer on the house's Wi-Fi only: there, always the Wi-Fi address (even right after a miss)
         String saved = prefs(c).getString("nas", "");

@@ -40,7 +40,7 @@ final class Keep {
     /** her process is up (whoever started it): the service, the alarm, and her face if it isn't there */
     static void woke(Context c, String why) {
         app = c.getApplicationContext();
-        if (Quit.closed(app)) return;
+        if (Quit.closed(app) || Kind.quiet(app)) return;
         service(app); alarm(app); face(app, why); Away.again(app);
     }
 
@@ -71,7 +71,7 @@ final class Keep {
     /** her face as the tablet's home (no name in the intent: Android then holds her as a home, not as an app over the
      *  launcher), or by name */
     static Intent homeIntent(Context c) {
-        if (Kid.build(c)) return Kid.open(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);   // (Layan's phone: never a home screen, Dec 30)
+        if (Kid.build(c) || Car.on(c)) return Kid.open(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);   // (Layan's phone: never a home screen, Dec 30)
         return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(c.getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }
     static void open(Context c, boolean byName) {
