@@ -30,9 +30,15 @@ const { chromium } = require('playwright');
   const fits = await p.$eval('.nav', (e) => e.getBoundingClientRect().width <= 412);
   if (!fits) errs.push('nav wider than the phone');
   await p.evaluate(() => document.querySelector('.nav [data-t=cams]').click()); await p.waitForTimeout(3500);
-  for (const id of ['#cm_live', '#cm_last', '#cm_clips', '#cm_list', '#cs_tv', '#cs_evlive']) if (!(await p.$(id))) errs.push('missing ' + id);
+  for (const id of ['#cm_live', '#cm_last', '#cm_clips', '#cm_list', '#dnd_man']) if (!(await p.$(id))) errs.push('missing ' + id);
+  if (await p.$('#cs_tv, #cs_evlive, [data-ckey], .camvol, #dnd_sch, [data-dw]')) errs.push('a setting is still in the cameras tab');
   // Dec 17: the live view's icon is dimmed while the cameras are off on the TV
   if (!(await p.$eval('#cm_live', (e) => e.classList.contains('liveoff') && getComputedStyle(e.querySelector('.pro')).opacity < 0.7))) errs.push('live icon not dimmed while off');
+  // Jan 1, 2027 («انا عايز اي configuration تبقي centralized»): the control panel and the daily quiet hours are the settings' «الكاميرات» page
+  const toSet = async () => { await p.evaluate(() => document.querySelector('.nav [data-t=settings]').click()); await p.waitForTimeout(900); await p.evaluate(() => document.querySelector('#scams').click()); await p.waitForTimeout(2500); };
+  const toCams = async () => { await p.click('.sheetback button'); await p.waitForTimeout(700); if (await p.$('.camset') || !(await p.$('.nav [data-t=settings].on'))) errs.push('«رجوع» from the cameras\' settings'); await p.evaluate(() => document.querySelector('.nav [data-t=cams]').click()); await p.waitForTimeout(900); };
+  await toSet(); for (const id of ['#cs_list', '#cs_tv', '#cs_evlive', '#dnd_sch']) if (!(await p.$('.camset ' + id))) errs.push('missing in the settings ' + id);
+  if (await p.$('.camset #dnd_man')) errs.push('«متزعجنيش دلوقتي» is twice');
   const on = async (k) => p.$eval(`[data-ckey=${k}] .chip.on`, (e) => e.dataset.cval).catch(() => '-');
   // the sound is a bar with − / + like the TV menu (he asked Dec 17); clips have «تلقائي»
   const bar = (k) => p.$eval(`[data-vkey=${k}]`, (e) => (e.classList.contains('auto') ? 'auto' : e.querySelector('[data-vn]').textContent) + '/' + e.querySelector('input').value).catch(() => '-');
@@ -50,13 +56,14 @@ const { chromium } = require('playwright');
   if (sent !== 'clip_vol=0' || (await bar('clip_vol')).split('/')[0] !== 'auto') errs.push('auto: ' + sent + ' ' + await bar('clip_vol'));
   if (await p.$eval('#cs_evlive', (e) => e.classList.contains('on'))) errs.push('event live still on');
   // «متزعجنيش» (he asked Dec 17): by hand, every day between two times, the sound only or the sound and the picture
-  await p.evaluate(() => document.querySelector('#dnd_man').click()); await p.waitForTimeout(1500);
+  await toCams(); await p.evaluate(() => document.querySelector('#dnd_man').click()); await p.waitForTimeout(1500); await toSet();
   await p.evaluate(() => document.querySelector('[data-dw="all"]').click()); await p.waitForTimeout(1500);
   await p.evaluate(() => document.querySelector('#dnd_sch').click()); await p.waitForTimeout(1500);
   if (!(await p.$('#dnd_from')) || !(await p.$('#dnd_to'))) errs.push('dnd times not shown');
   await p.evaluate(() => { const e = document.querySelector('#dnd_from'); e.value = '22:30'; e.dispatchEvent(new Event('change')); }); await p.waitForTimeout(1500);
   const dsent = await p.evaluate(() => window.__sent.filter((x) => x.what === 'camdnd').map((x) => Object.entries(x).filter(([k]) => !['op', 'what', 'id'].includes(k)).map(([k, v]) => k + '=' + v).join(',')).join(' '));
   if (dsent !== 'manual=true hold=all sched=true from=22:30') errs.push('dnd sent: ' + dsent);
+  await p.screenshot({ path: require('os').tmpdir() + '/cc-camset.png' }); await toCams();
   const dsub = await p.$eval('#dnd_man', (e) => e.closest('.row').querySelector('small').textContent);
   if (!/مفيش حاجة هتطلع/.test(dsub)) errs.push('dnd line: ' + dsub);
   await (await p.$('[data-c=dnd]')).screenshot({ path: require('os').tmpdir() + '/cc-camdnd.png' });

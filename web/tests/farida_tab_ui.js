@@ -75,8 +75,8 @@ async function run(b, mode) {
   if (await p.$('.sheet #fcall, .sheet #ftab, .sheet #fpplget')) errs.push(mode + ': her rows are still in «الاتصال ومساعد البيت»');
   await p.click('#cnx'); await p.waitForTimeout(500);
   // Jan 1, 2027 («نوحّد كل الـ setting … في حتّة واحدة … والحاجات المتكررة تتشال وكل حاجة related تبقى جنب بعض»): one settings page, in this order, each thing once
-  { const secs = await p.$$eval('.home .sec', (e) => e.filter((x) => x.offsetParent).map((x) => x.textContent.trim())); if (secs.join('|') !== 'الأجهزة وأصحابها|فريدة|صوت المكالمات|الموبايل ده|البيت والاتصال|المشاكل والفحص|عن التطبيق') errs.push(mode + ': the settings in order: ' + secs.join('|'));
-    const ids = ['sdevs', 'stune', 'fcall', 'fenroll', 'fname', 'voices', 'langs', 'perms', 'alw', 'conn', 'issues', 'fullcheck', 'tests', 'upd'], n = await p.evaluate((ids) => ids.map((i) => document.querySelectorAll('#' + i).length), ids);
+  { const secs = await p.$$eval('.home .sec', (e) => e.filter((x) => x.offsetParent).map((x) => x.textContent.trim())); if (secs.join('|') !== 'الناس والأماكن|فريدة|المكالمات|الموبايل ده|البيت والأجهزة|المشاكل والفحص|عن التطبيق') errs.push(mode + ': the settings in order: ' + secs.join('|'));
+    const ids = ['sdevs', 'fpplopen', 'splaces', 'stune', 'sme', 'fcall', 'fenroll', 'fname', 'sboard', 'svoice', 'scallers', 'sair', 'alw', 'slang', 'perms', 'conn', 'scams', 'snet', 'stags', 'slg', 'issues', 'fullcheck', 'tests', 'upd'], n = await p.evaluate((ids) => ids.map((i) => document.querySelectorAll('#' + i).length), ids);
     if (n.some((x) => x !== 1)) errs.push(mode + ': each setting once: ' + ids.map((x, i) => x + n[i])); }
   const navOrder = await p.$$eval('.nav button', (bs) => bs.map((b) => b.dataset.t));
   if (navOrder.indexOf('farida') !== navOrder.indexOf('devs') + 1) errs.push(mode + ': «فريدة» is not next to «الأجهزة» in the menu: ' + navOrder);
@@ -124,7 +124,8 @@ async function run(b, mode) {
       if (!/مش لاقي الـ NAS/.test(est)) errs.push(mode + ': enroll: no clear refusal: ' + est);
     }
     await F.close(p); await p.waitForTimeout(mode !== 'away' ? 2500 : 500); cmds.length = 0;   // (the tab asks for its own things when it opens)
-    await p.click('.ftile[data-t=people]'); await p.waitForTimeout(mode !== 'away' ? 2500 : 9000);
+    await F.open(p, 'set'); await p.waitForTimeout(mode !== 'away' ? 2500 : 500); cmds.length = 0;
+    await p.click('#fpplopen'); await p.waitForTimeout(mode !== 'away' ? 2500 : 9000);
     const rows = await p.$$eval('#fppl .fprow', (rs) => rs.map((r) => [r.querySelector('b').textContent, r.querySelector('small').textContent, r.querySelector('b').hasAttribute('data-noi18n')]));
     if (mode !== 'away') {
       if (cmds.filter((c) => JSON.parse(c.command).op === 'farida_people').length !== 1) errs.push(mode + ': farida_people not asked once: ' + cmds.map((c) => c.command).join(', '));
@@ -245,10 +246,11 @@ async function run(b, mode) {
     }
     if (posted.some((x) => /farida_(people|forget|conf|facts|fact_del|mind)/.test(x))) errs.push(mode + ': farida went to ntfy');
   }
-  // Dec 29 («بقى مليان حاجات كتيره قوي … الحاجات اللي فيها ستاتستيك او تقارير … تدخل في زرار واحد»): seven tiles, his order, each a page
+  // Dec 29 («بقى مليان حاجات كتيره قوي … الحاجات اللي فيها ستاتستيك او تقارير … تدخل في زرار واحد»): the tiles, his order, each a page
+  // (Jan 1, 2027: her people and his places went to the settings; the map alone stays, «هما فين دلوقتي»)
   await F.close(p);
   { const t = await p.$$eval('#ftiles .ftile', (bs) => bs.map((b) => b.dataset.t).join(','));
-    if (t !== 'stars,play,people,places,tickets,meets,reports') errs.push(mode + ': the tiles: ' + t);
+    if (t !== 'stars,play,where,tickets,meets,reports') errs.push(mode + ': the tiles: ' + t);
     if ((await p.$eval('#ftiles', (e) => e.dataset.arr)) !== 'ftiles') errs.push(mode + ': the tiles are not arrangeable');
     if (await p.$eval('#fhold', (e) => e.offsetParent !== null)) errs.push(mode + ': the old rows still show on the tab');
     if (mode !== 'away') {

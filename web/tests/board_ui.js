@@ -115,6 +115,10 @@ async function run(b, mode) {
   await p.click('#fbundo button'); await p.waitForTimeout(1500);
   if ((await p.$$('.fbrow')).length !== 3) errs.push(mode + ': «رجّعها» did not bring it back');
   if (!/fboardst/.test('fboardst') || !/٢|٣/.test(await p.evaluate(() => localStorage.getItem('fbCount') || ''))) errs.push(mode + ': the count under «لوحة النجوم» did not follow');
+  // Jan 1, 2027: the name on it and the other phones are settings: «لوحة النجوم» in the settings' tab, and not on the board he uses every day
+  if (await p.isVisible('#fbname') || await p.isVisible('#fbpair')) errs.push(mode + ': the board\'s settings are still on the board');
+  await p.click('.sheetback button'); await p.waitForTimeout(700); await p.click('.nav [data-t=settings]'); await p.waitForTimeout(900); await p.click('#sboard'); await p.waitForTimeout(2500);
+  if (!(await p.isVisible('#fbname')) || await p.isVisible('#fbstar') || await p.isVisible('#fbl') || await p.isVisible('#fbclear')) errs.push(mode + ': the board\'s settings page is not the settings alone');
   await p.fill('#fbname', 'Kid2'); await p.dispatchEvent('#fbname', 'change'); await p.waitForTimeout(1500);
   if (!cmds.map((c) => JSON.parse(c.command)).some((o) => o.op === 'farida_board_name' && o.name === 'Kid2')) errs.push(mode + ': the name was not sent');
   // Dec 25: another phone (his wife's app): a code from here, then «افصل»

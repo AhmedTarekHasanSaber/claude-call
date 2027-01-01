@@ -48,9 +48,9 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
       : k === 'getQuestion' ? () => '' : k === 'tagWatchAllowed' ? () => true : () => undefined });
   }, [KEY]);
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500);
-  await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800);
+  await p.click('.nav [data-t=settings]'); await p.waitForTimeout(800);
   const last = () => { const f = cmds.map((c) => JSON.parse(c.command)).filter((c) => /^farida_/.test(c.op || '')); return f[f.length - 1] || {}; };
-  await p.click('.ftile[data-t=people]'); await p.waitForTimeout(1500);
+  await p.click('#fpplopen'); await p.waitForTimeout(1500);
   await p.click('#fppl .fpface[data-fid=p1]'); await p.waitForSelector('.fpics .fpth', { timeout: 20000 }).catch(() => {});
   const tags = await p.$$eval('.fpics .fpth', (bs) => bs.map((b) => (b.querySelector('.fppct') || {}).textContent || ''));
   if (tags.join('|') !== 'شبه سامي تجربة|35%|92%|') errs.push('tags: ' + tags.join('|'));

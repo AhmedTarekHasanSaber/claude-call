@@ -92,10 +92,20 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500);
   await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800);
   const last = () => { const f = cmds.map((c) => JSON.parse(c.command)).filter((c) => /^farida_/.test(c.op || '')); return f[f.length - 1] || {}; };
-  await p.click('.ftile[data-t=places]'); await p.waitForSelector('.fplaces .fplrow', { timeout: 20000 }).catch(() => {});
+  // Jan 1, 2027 («طلع الاشخاص من جوا الاماكن ووديها ال اعدادات / و زرار الاماكن برضو وديه الاعدادات»): three doors now: the people and the places
+  // from the settings, each straight to its page and «رجوع» straight back to the settings; the map alone from Farida's tab
+  const tabTo = async (t) => { for (let i = 0; i < 4 && (await p.$('body > div:not(.closing) > .sheet')); i++) { await p.click('.sheetback button'); await p.waitForTimeout(600); }
+    if (!(await p.$(`.nav [data-t=${t}].on`))) { await p.evaluate((t) => document.querySelector(`.nav [data-t=${t}]`).click(), t); await p.waitForTimeout(900); } };
+  const openPl = async (ms) => { await tabTo('settings'); await p.click('#splaces'); await p.waitForSelector('#fplnpl:not(:empty)', { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(ms || 500); };
+  const openMap = async (ms) => { await tabTo('farida'); await p.click('.ftile[data-t=where]'); await p.waitForTimeout(ms || 2300); };
+  if (await p.$('.ftile[data-t=places], .ftile[data-t=people]')) errs.push('the places / her people are still tiles in Farida\'s tab');
+  await openPl(); await p.waitForSelector('#fplnpl:not(:empty)', { timeout: 20000 }).catch(() => {});
+  if (await p.$('.fplaces .fplk, #fplgoppl, .fplaces #fplmore, #fplmap')) errs.push('the people (or the map) are still inside «أماكني»');
   // «جرّب» is at the top, whatever place is chosen
   await p.waitForSelector('#fpltry:not([hidden]) .chip[data-tp]', { timeout: 15000 }).catch(() => errs.push('no «جرّب» at the top'));
   // Dec 29 («شاشة بتوضح الخريطة والشخصيتين بابا وهبة … واخر مرة جاب اللوكيشن من كام ساعة»)
+  await openMap(500);
+  if (await p.$('.fplonly input, .fplonly .sw, .fplonly #fpltry, .fplonly #fplroad, .fplonly #fplgopl')) errs.push('a setting inside the map alone');
   await p.waitForSelector('#fplmap:not([hidden]) canvas', { timeout: 20000 }).catch(() => errs.push('no map in «أماكني»'));
   { const t = await p.$eval('#fplmap', (e) => e.textContent.replace(/\s+/g, ' '));
     if (!/بابا · حوالي 12 كيلو من البيت/.test(t) || !/آخر مكان من 2 ساعة · من الموبايل/.test(t)) errs.push('him on the map: ' + t);
@@ -126,21 +136,24 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
     if (await p.$('.fmapbig')) errs.push('the big map did not close'); }
   // his switch off (not «allowed all the time» yet): the page sends no fix of its own
   if (cmds.some((o) => /farida_fix/.test(o.command))) errs.push('a fix went with his switch off');
-  const lp = () => places[places.length - 1] || {};
+  const lp = () => { const w = places.filter((x) => !x.where); return w[w.length - 1] || {}; };   // (the map asks for itself: not what he pressed)
   // Dec 30 («نظّم لي لوحة أماكني»): people and places each on their own page, opened from two buttons under the map
-  const top = async () => { for (let i = 0; i < 3 && (await p.$('.fplppl, .fplpls')); i++) { await p.click('.sheetback button'); await p.waitForTimeout(600); } };
-  const goPl = async () => { if (await p.$('.fplpls')) return; await top(); await p.click('#fplgopl'); await p.waitForTimeout(800); };
+  const top = async () => { for (let i = 0; i < 3 && (await p.$('.fplpls')); i++) { await p.click('.sheetback button'); await p.waitForTimeout(600); } };
+  const goPl = async () => { if (await p.$('.fplpls')) return; if (!(await p.$('#fplgopl')) || await p.$('.fplppl')) await openPl(); await p.click('#fplgopl'); await p.waitForTimeout(800); };
   // Dec 31: each person is a row that opens what is inside; the tests open all of them (once a row is open it stays open across redraws)
   const openAll = () => p.evaluate(() => document.querySelectorAll('.fplk.hd:not(.open) > .fplhd .pmrow').forEach((h) => h.querySelector('.pmtx').click()));
   let checkedHd = false;
-  const goPpl = async () => { if (!(await p.$('.fplppl'))) { await top();
-      if (!checkedHd) { if (await p.evaluate(() => [...document.querySelectorAll('#fplmap .pmwho')].some((e) => e.offsetParent))) errs.push('the people rows still under the map'); }
-      await p.click('#fplgoppl'); await p.waitForTimeout(800);
+  const goPpl = async () => { if (!(await p.$('.fplppl'))) {
+      if (!checkedHd) { if (!(await p.$('#fplmap'))) await openMap(); if (await p.evaluate(() => [...document.querySelectorAll('#fplmap .pmwho')].some((e) => e.offsetParent))) errs.push('the people rows still under the map'); }
+      await tabTo('settings'); await p.click('#sdevs'); await p.waitForTimeout(2300);
+      if (!checkedHd) { await p.click('.sheetback button'); await p.waitForTimeout(800);   // «رجوع» from the people = the settings at once, not an empty «أماكني»
+        if ((await p.$('.fplaces')) || !(await p.$('.nav [data-t=settings].on'))) errs.push('back from the people did not land on the settings'); await p.click('#sdevs'); await p.waitForTimeout(2300); }
       if (!checkedHd) { checkedHd = true;
         if (!(await p.$('.fplk.hd[data-k=me] .fplhd .pmrow'))) errs.push('no map row heading a person');
         if (await p.evaluate(() => !!document.querySelector('.fplk.hd[data-k=me] > .row').offsetParent)) errs.push('a person opens closed'); } }
     await openAll(); await p.waitForTimeout(300); };
-  if (!/الأشخاص/.test(await p.$eval('#fplgoppl', (e) => e.textContent).catch(() => '')) || !/الأماكن/.test(await p.$eval('#fplgopl', (e) => e.textContent).catch(() => ''))) errs.push('no people / places buttons');
+  await openPl();
+  if (!/الأماكن/.test(await p.$eval('#fplgopl', (e) => e.textContent).catch(() => ''))) errs.push('no places button');
   if (await p.$('.fplaces:not(.fplpls) .fplrow')) errs.push('the places are still on the first page');
   await goPl();
   if ((await p.$$('.fplaces .fplrow')).length !== 3) errs.push('rows: ' + (await p.$$('.fplaces .fplrow')).length);
@@ -159,7 +172,7 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
   await p.click('#fplallow'); if (!(await p.evaluate(() => window.__askedAlways))) errs.push('«اسمح» did not ask Android');
   await p.evaluate(() => { window.__always = 1; }); await p.waitForTimeout(6500);
   // Dec 29 (PlaceWatch's own sends never reached the house): with the switch on, opening «أماكني» sends the phone's fix through the page
-  { const n0 = cmds.length; await top(); await p.click('.sheetback button').catch(() => {}); await p.waitForTimeout(700); await p.click('.ftile[data-t=places]'); await p.waitForTimeout(6000);
+  { const n0 = cmds.length; await tabTo('settings'); await p.click('#splaces'); await p.waitForTimeout(6000);
     const fx = cmds.slice(n0).map((o) => JSON.parse(o.command)).filter((c) => c.op === 'farida_fix');
     if (fx.length !== 1 || fx[0].la !== 30.0987654 || fx[0].src !== 'phone' || !(fx[0].acc === 20)) errs.push('the page\'s fix: ' + JSON.stringify(fx).replace(/[0-9]{2}\.[0-9]+/g, '<n>'));
     const ls = await p.evaluate(() => JSON.stringify(localStorage)); if (/30\.09|31\.23/.test(ls)) errs.push('a place kept on the page'); }
@@ -226,7 +239,7 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
   { const [f3] = await Promise.all([p.waitForEvent('filechooser'), p.click('.fplrow[data-id=work] .fpllogo')]); await f3.setFiles({ name: 'work.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(800);
     if (!(await p.$('.fplrow[data-id=work] .fpllogo.has img'))) errs.push('the place logo not shown');
     const k = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('cc_pplpic') || '{}')).sort().join(',')); if (!/pl:work/.test(k)) errs.push('logo not kept: ' + k); }
-  if (!(await p.$('#fplmap .pmap .pmplace[data-pid=work] img'))) errs.push('the work logo not on the map');
+  await openMap(); await p.waitForSelector('#fplmap .pmap .pmplace[data-pid=work] img', { timeout: 15000 }).catch(() => {}); if (!(await p.$('#fplmap .pmap .pmplace[data-pid=work] img'))) errs.push('the work logo not on the map'); await goPl();
   { const [f4] = await Promise.all([p.waitForEvent('filechooser'), p.click('.fplrow[data-id=home] .fpllogo')]); await f4.setFiles({ name: 'home.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(800); }
   // Dec 29 («الصور … مش بتظهر على الشاشة»): each photo / logo reaches the house through its door, never ntfy
   if (posted.some((x) => x.includes('data:image'))) errs.push('a photo went through ntfy');
@@ -287,7 +300,7 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
   if (places.filter((x) => x.op === 'farida_place_test').length !== 1) errs.push('a second try within 30 s was sent');
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-places-her.png'), fullPage: true });
   // an older house (no map yet): the card is there all the same, in words, with the photos
-  noWhere = true; await top(); await p.click('.sheetback button').catch(() => {}); await p.waitForTimeout(700); await p.click('.ftile[data-t=places]'); await p.waitForTimeout(7000);
+  noWhere = true; await openMap(7000);
   { const t = await p.$eval('#fplmap', (e) => (e.hidden ? 'HIDDEN ' : '') + e.textContent.replace(/\s+/g, ' ')).catch(() => 'none');
     if (!/الخريطة هتظهر هنا أول ما البيت ياخد التحديث بتاعها/.test(t) || /HIDDEN/.test(t) || !/غيّر الصورة/.test(t)) errs.push('no map yet: ' + t); }
   await p.$eval('#fplmap', (e) => e.scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);
@@ -317,7 +330,7 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
     const tabF = Object.assign({}, on); delete tabF.cal; MINE = [{ id: 'tab', kind: 'tablet', n: '', main: false, ago: 3, v: 176, f: tabF }, { id: 'd00aa1', kind: 'phone', n: 'موبايل الشغل', main: false, ago: 40, v: 181, f: Object.assign({}, on, { board: 2 }) },
       { id: 'car', kind: 'car', n: '', main: false, ago: 5, v: 179, f: { hot: 1, usb: 1, adbw: 1, news: 1, cmd: 1, mind: 1, arrive: 1 } }, { id: 'tv', kind: 'tv', n: '', main: false, ago: null, v: 179, one: 0, can: 1, f: { cams: 1, saver: 1, news: 1, arrive: 1, board: 1 } }];
     const k1 = moreSt.find((k) => k.id === 'k1'); k1.linked = true; k1.devs = [{ id: 'd00bb1', kind: 'phone', n: '', main: true, ago: 9, v: 176, f: Object.assign({}, on) }, { id: 'd00bb2', kind: 'phone', n: 'تابلتها', main: false, ago: null, v: 0, f: Object.assign({}, on, { cams: 0 }) }];
-    await top(); await p.click('.sheetback button').catch(() => {}); await p.waitForTimeout(700); await p.click('.ftile[data-t=places]'); await p.waitForTimeout(7000);   // (read from the house again, as above)
+    await tabTo('settings');   // (read from the house again, as above)
     await goPpl(); const r = '.fplk[data-k=k1] ', t = await p.$eval(r + '.fpldevs', (e) => e.textContent.replace(/\s+/g, ' ')).catch(() => 'none');
     if (!/الموبايل آخر مرة كلّم البيت .* · الإصدار 176 · هو اللي بيقول المكان/.test(t) || !/تابلتها لسه ماكلّمش البيت/.test(t) || !/ضيف جهاز/.test(t) || /تابلت البيت/.test(t)) errs.push('her devices: ' + t);
     if (await p.$(r + '[data-k=code]') || !(await p.$(r + '[data-k=tie]')) || (await p.$$(r + '[data-k=tie]')).length !== 1) errs.push('the old code button, or «ده مين؟» more than once');
@@ -355,6 +368,7 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
   if (!lp().her || lp().her.gone !== true) errs.push('her delete sent: ' + JSON.stringify(lp()));
   if (await p.$('.fplk[data-k=her]')) errs.push('her row still there after delete');
   // Dec 31 (he said yes to TomTom): the key goes to the house once, the field is cleared, nothing kept on the phone; his work and hers are picked from his places
+  await openPl();
   { const has = await p.$('#fplroad'); if (!has) errs.push('no TomTom card');
     else { const t0 = await p.$eval('#fplroad', (e) => e.textContent);
       if (!/لسه مفيش مفتاح/.test(t0) || !/شغلي/.test(t0)) errs.push('road card: ' + t0);

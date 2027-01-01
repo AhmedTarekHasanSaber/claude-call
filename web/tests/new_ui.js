@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   await p.evaluate(() => document.querySelector('#newcard').scrollIntoView({ block: 'center' })); await p.waitForTimeout(300);
   await p.screenshot({ path: '' + require('os').tmpdir() + '/cc-newcard.png' });
   await p.evaluate(() => document.querySelector('[data-new=settings]').click()); await p.waitForTimeout(800);
-  if (!(await p.$('#sfarida'))) errs.push('the new item did not open the settings');
+  if (!(await p.$('#setarr #sdevs'))) errs.push('the new item did not open the settings');
   await p.evaluate(() => document.querySelector('.nav [data-t=home]').click()); await p.waitForTimeout(800); await p.evaluate(() => document.querySelector('#newx').click()); await p.waitForTimeout(200);
   if (await p.evaluate(() => !!document.querySelector('#newcard'))) errs.push('the card did not go');
   console.log(errs.join('\n') || 'no errors'); await b.close();
