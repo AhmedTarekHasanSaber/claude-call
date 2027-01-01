@@ -17,6 +17,9 @@
 D=${TV_DATA:-/data}; IP=$(cat $D/tv_ip 2>/dev/null); MAC=$(cat $D/tv_mac 2>/dev/null)
 [ -n "$IP" ] || { echo "no /data/tv_ip: find the TV in the router's dnsmasq.leases and write its IP there (and the MAC in /data/tv_mac)"; exit 2; }
 T="$IP:5555"
+# which of her apps is on the TV (Jan 1, 2027, farida_kinds.py): Claude TV, or the one Farida with the same screens in it
+TVP=com.claudecall.tv; python3 -I -S -c "import json,sys; sys.exit(0 if (json.load(open(sys.argv[1])).get('tv') or {}).get('one') else 1)" "$D/farida_kinds.json" 2>/dev/null && TVP=com.claudecall.farida
+TVC=$TVP/com.claudecall.tv
 a() { adb -s "$T" "$@"; }
 connect() {
   for i in 1 2 3; do
@@ -207,16 +210,23 @@ case "$cmd" in
   close) connect && a shell am force-stop "$1" && echo "stopped $1" ;;
   live) connect || exit 1   # tv live <base64 of the camera list>: Claude TV shows them straight from the cameras
     awake || key KEYCODE_WAKEUP
-    a shell am start -n com.claudecall.tv/.LiveActivity --es cams "$1" >/dev/null 2>&1 && echo "Claude TV: live" ;;
+    a shell am start -n $TVC.LiveActivity --es cams "$1" >/dev/null 2>&1 && echo "Claude TV: live" ;;
   arrive) connect || exit 1   # tv arrive LAT LON SAY_BASE64 [TILES_TEMPLATE] [PIC_URL] [AUDIO_URL]: «بابا وصل…» for 20 s, only while the TV is on (never wakes it)
     awake || { echo "TV off: not shown"; exit 0; }
-    a shell am start -n com.claudecall.tv/.ArriveActivity --ed lat "$1" --ed lon "$2" --es say64 "$3" \
+    a shell am start -n $TVC.ArriveActivity --ed lat "$1" --ed lon "$2" --es say64 "$3" \
       --es tiles "'${4:-}'" --es pic "'${5:-}'" --es audio "'${6:-}'" --ei secs 20 >/dev/null 2>&1 && echo "arrive shown" ;;
   board) connect || exit 1   # tv board <url of v.json>: a new star / X on the stars board (farida_board_tv.py); the NAS wakes a TV that is off first (`tv on`) and puts it back after
     awake || { echo "TV off: not shown"; exit 0; }
-    a shell am start -n com.claudecall.tv/.BoardActivity --es v "'$1'" >/dev/null 2>&1 && echo "board shown" ;;
+    a shell am start -n $TVC.BoardActivity --es v "'$1'" >/dev/null 2>&1 && echo "board shown" ;;
   appver) connect || exit 1   # the installed versionCode of a package (empty = not installed)
     a shell dumpsys package "$1" 2>/dev/null | tr -d '\r' | grep -m1 -o 'versionCode=[0-9]*' | cut -d= -f2 ;;
+  abi) connect && a shell getprop ro.product.cpu.abilist | tr -d '\r' ;;   # the TV's chips (read-only)
+  one-pick) connect && a shell am start -n com.claudecall.farida/.Pick --es kind tv >/dev/null 2>&1 && echo asked ;;   # the one Farida, just installed: this is a TV
+  one-state) connect && a shell cmd package query-services --brief -a android.service.dreams.DreamService 2>/dev/null | tr -d '\r' | grep 'com.claudecall.farida/' ;;   # its TV parts are open?
+  one-old) connect || exit 1   # Claude TV beside the one Farida: sleeps with all it holds, or wakes (the way back)
+    if [ "$1" = sleep ]; then a shell pm disable-user --user 0 com.claudecall.tv | tr -d '\r'; else a shell pm enable com.claudecall.tv | tr -d '\r'; fi ;;
+  nodream) connect || exit 1   # he shut the photos on the TV: our screensaver goes, another one he chose stays
+    case "$(a shell settings get secure screensaver_components | tr -d '\r')" in *claudecall*) a shell settings put secure screensaver_enabled 0 >/dev/null; echo "screensaver off" ;; esac ;;
   install) connect || exit 1; a install -r "$1" 2>&1 | tr -d '\r' | tail -2 ;;
   reach) connect || exit 1   # tv reach <host> [port]: can the TV itself get to that address (ping + the port)
     a shell "ping -c 1 -W 2 $1 >/dev/null 2>&1 && echo ping-ok || echo no-ping; (echo > /dev/tcp/$1/${2:-554}) 2>/dev/null && echo port-open || { command -v nc >/dev/null && nc -z -w 2 $1 ${2:-554} && echo port-open || echo port-closed; }" 2>&1 | tr -d '\r' | tr '\n' ' ' ;;
@@ -247,11 +257,11 @@ case "$cmd" in
     echo "timer set: TV $what in $n minute(s), at $(date -d "+$n min" +%H:%M 2>/dev/null)" ;;
   untimer) pkill -f "tv-timer" && echo "timer cancelled" || echo "no timer" ;;
   dream) connect || exit 1   # make our local photo screensaver the TV's active daydream (Google TV's menu has no local-folder option)
-    a shell settings put secure screensaver_components com.claudecall.tv/.PhotoDream
+    a shell settings put secure screensaver_components $TVC.PhotoDream
     a shell settings put secure screensaver_enabled 1
     a shell settings put secure screensaver_activate_on_sleep 1
     a shell settings put secure screensaver_activate_on_dock 1
-    a shell settings put secure screensaver_default_component com.claudecall.tv/.PhotoDream >/dev/null 2>&1
+    a shell settings put secure screensaver_default_component $TVC.PhotoDream >/dev/null 2>&1
     # he asked Dec 18: show the screensaver after 2 min with no use, run it ~15 min, then turn the screen off.
     a shell settings put global stay_on_while_plugged_in 0 >/dev/null 2>&1   # let the screen idle (else it never dreams)
     a shell settings put system screen_off_timeout 120000 >/dev/null 2>&1    # 2 min with no use -> the daydream starts
@@ -259,7 +269,7 @@ case "$cmd" in
     # Dec 21: the TV pinged the NAS fine while our app couldn't open a single connection to it (the screensaver said
     # «مش قادر أوصل للـ NAS», the live view after a wake showed nothing): Android cuts an app's own network on standby /
     # doze / app-standby / background-data rules, not the shell's. Exempt Claude TV from every one of them.
-    P=com.claudecall.tv
+    P=$TVP
     U=$(a shell pm list packages -U $P 2>/dev/null | tr -d '\r' | sed -n 's/.*uid:\([0-9]*\).*/\1/p' | head -1)
     a shell dumpsys deviceidle whitelist +$P >/dev/null 2>&1
     a shell cmd appops set $P RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1
@@ -274,11 +284,11 @@ case "$cmd" in
     T=$(a shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'mResumedActivity|ResumedActivity:' | grep -o '[a-z.]*/[A-Za-z.]*' | head -1)
     echo "wake=${W:-?} dream=$D top=${T:-?}" ;;
   photofix) connect || exit 1   # the screensaver shows but the app can't reach the NAS: a fresh app process, the screensaver again
-    a shell am force-stop com.claudecall.tv >/dev/null 2>&1
+    a shell am force-stop $TVP >/dev/null 2>&1
     sleep 2
     a shell am start -n com.android.systemui/.Somnambulator >/dev/null 2>&1 && echo "app restarted, screensaver started again" || echo "app restarted; couldn't start the screensaver" ;;
   photodiag) connect || exit 1   # read-only: why Claude TV may not reach the NAS (its network rules + its own last lines)
-    P=com.claudecall.tv
+    P=$TVP
     U=$(a shell pm list packages -U $P 2>/dev/null | tr -d '\r' | sed -n 's/.*uid:\([0-9]*\).*/\1/p' | head -1)
     echo "android=$(a shell getprop ro.build.version.release | tr -d '\r') uid=${U:-?} bucket=$(a shell am get-standby-bucket $P 2>/dev/null | tr -d '\r')"
     echo "idle-whitelist: $(a shell dumpsys deviceidle whitelist 2>/dev/null | tr -d '\r' | grep -c $P) idle-state: $(a shell dumpsys deviceidle get deep 2>/dev/null | tr -d '\r')/$(a shell dumpsys deviceidle get light 2>/dev/null | tr -d '\r')"
@@ -288,12 +298,12 @@ case "$cmd" in
     echo "app lines:"; a shell logcat -d -t 400 -s ClaudeTV 2>/dev/null | tr -d '\r' | grep -i photos | tail -8 ;;
   photoset) connect || exit 1   # tv photoset <nas base>: tell the app where to fetch the album, then show nothing
     [ -n "$1" ] || { echo "usage: tv photoset <http://nas:port>"; exit 2; }
-    a shell am start -n com.claudecall.tv/.PhotoActivity --es nasset "$1" --ez setup true >/dev/null 2>&1 && echo "photos base set: $1" ;;
+    a shell am start -n $TVC.PhotoActivity --es nasset "$1" --ez setup true >/dev/null 2>&1 && echo "photos base set: $1" ;;
   photos) connect || exit 1   # tv photos: show the photo screensaver now (the fallback full-screen activity)
     awake || key KEYCODE_WAKEUP
-    a shell am start -n com.claudecall.tv/.PhotoActivity >/dev/null 2>&1 && echo "photos on" ;;
+    a shell am start -n $TVC.PhotoActivity >/dev/null 2>&1 && echo "photos on" ;;
   nophotos) connect || exit 1   # tv nophotos: dismiss the fallback screensaver
-    a shell am start -n com.claudecall.tv/.PhotoActivity --es stop 1 >/dev/null 2>&1 && echo "photos off" ;;
+    a shell am start -n $TVC.PhotoActivity --es stop 1 >/dev/null 2>&1 && echo "photos off" ;;
   dreamnow) connect || exit 1   # try to start the daydream now (preview); not every TV allows it (then use `tv photos`)
     a shell am start -n com.android.systemui/.Somnambulator >/dev/null 2>&1 && echo "dreaming" || echo "couldn't start the daydream; try: tv photos" ;;
   *) sed -n '2,9p' "$0"; exit 2 ;;

@@ -1,0 +1,93 @@
+"""Jan 1, 2027 (he said «نفس التطبيق الواحد يبقى لكل الأجهزة بما فيهم التلفزيون والعربية», and the controls from his phone): the car's box and the TV among his devices, their switches held here in the
+house, and the one Farida on the TV in place of Claude TV, with the way back."""
+import json, os, stat, subprocess, sys, tempfile, unittest
+from unittest import mock
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..")); import agent as A, farida_kinds as K, farida_car as C, farida_places as P, farida_devices as D, farida_news_tv as N, farida_board_tv as B
+TV = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tv.sh")
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.d = d.name
+        for o, n, v in ((K, "FILE", self.d + "/farida_kinds.json"), (C, "FILE", self.d + "/car.json"), (A, "diag", lambda *a, **k: None), (A, "cam_log", lambda *a, **k: None)):
+            p = mock.patch.object(o, n, v); p.start(); self.addCleanup(p.stop)
+        K._d["read"] = None; self.addCleanup(lambda: K._d.update(read=None)); self.addCleanup(lambda: C.S.update(till=0.0, t=0.0, v=0))
+
+
+class Switches(Base):
+    def test_everything_is_open_till_he_shuts_it_and_nothing_is_written_for_looking(self):
+        self.assertTrue(all(K.switches("car").values()) and all(K.switches("tv").values())); self.assertEqual(K.car_conf(), {}); self.assertFalse(os.path.exists(K.FILE))
+        self.assertEqual([K.tv_shut(a) for a in (("live", "x"), ("clipwith", "p", "http://h:8973/a.mp4"), ("arrive",), ("board", "u"), ("dreamnow",), ("status",), ())], [""] * 7)
+    def test_a_shut_thing_never_reaches_the_tv_and_its_neighbours_do(self):
+        ran = []; run = mock.patch.object(A.subprocess, "run", side_effect=lambda c, **k: ran.append(c[1:]) or mock.Mock(stdout="ok")); run.start(); self.addCleanup(run.stop)
+        P.switch({"id": "tv", "k": "cams", "v": 0})
+        for a in (("live", "x"), ("clip", "http://10.0.0.2:8973/live.m3u8"), ("clipwith", "p", "http://10.0.0.2:8973/face_1.mp4")): self.assertIn("shut by him", A.tv(*a))
+        self.assertEqual(ran, []); A.tv("clipwith", "p", "http://10.0.0.2:8973/newstv/ab.mp4"); A.tv("clip", "http://10.0.0.2:32400/library/x"); A.tv("status"); self.assertEqual(len(ran), 3)
+        P.switch({"id": "tv", "k": "news", "v": 0}); self.assertIn("shut by him", A.tv("clipwith", "p", "http://10.0.0.2:8973/newstv/ab.mp4")); self.assertEqual(N.start(), (False, "shut")); self.assertEqual(len(ran), 3)
+        P.switch({"id": "tv", "k": "cams", "v": 1}); A.tv("live", "x"); self.assertEqual(len(ran), 4); self.assertEqual(oct(os.stat(K.FILE).st_mode & 0o777), "0o600")
+    def test_shut_cameras_never_wake_the_tv(self):
+        K.switch("tv", "cams", 0)
+        with mock.patch.object(A, "tv", side_effect=AssertionError("the TV was touched")), mock.patch.object(A.os.path, "exists", return_value=True):
+            A._clip_round("x.mp4"); A.EVLIVE.update(on=0); A.event_live(["Cam1"]); self.assertFalse(A.EVLIVE["on"])
+        K.switch("tv", "arrive", 0)
+        with mock.patch.object(A, "_tv_arrive_wake", side_effect=AssertionError("woken")): self.assertEqual(A.farida_tv_arrive({"lat": 1, "lon": 2, "say": "x"}), "")
+    def test_shut_photos_take_our_screensaver_off_and_never_put_it_back(self):
+        K.switch("tv", "saver", 0); did = []
+        with mock.patch.object(A, "tv", side_effect=lambda *a, **k: did.append(a[0]) or "178"): A._photos_tv_assert(force_base=True); A.photos_watch_tick(); A._photos_tv_check()
+        self.assertIn("nodream", did); self.assertFalse({"dream", "photoset", "dreamnow", "photofix"} & set(did))
+    def test_a_switch_nobody_has_is_refused(self):
+        for o in ({"id": "tv", "k": "usb", "v": 1}, {"id": "car", "k": "cams", "v": 1}):
+            with self.assertRaises(ValueError): P.switch(o)
+        self.assertFalse(os.path.exists(K.FILE))
+
+
+class Car(Base):
+    def test_what_he_shuts_is_refused_to_the_car_alone(self):
+        self.assertIsNone(C.gate("/farida/cmd")); P.switch({"id": "car", "k": "cmd", "v": 0})
+        self.assertEqual(C.gate("/farida/cmd")[0], 403); self.assertEqual(C.gate("/farida/devices")[0], 403); self.assertIsNone(C.gate("/farida/conf.json")); self.assertIsNone(C.gate("/farida/news"))
+        K.switch("car", "news", 0); self.assertEqual(C.gate("/farida/news")[0], 403)
+    def test_the_choices_for_its_start_go_with_the_time_he_made_them_and_only_then(self):
+        K.switch("car", "news", 0); self.assertEqual(K.car_conf(), {}); K.switch("car", "hot", 1, now=5); K.switch("car", "adbw", 0, now=7)
+        self.assertEqual(K.car_conf(), {"at": 7000, "hot": 1, "usb": 1, "adbw": 0})
+    def test_his_phone_opens_the_cars_place_and_it_shows_once_it_is_in(self):
+        self.assertEqual(A._farida_things() if not os.path.exists("/data/tv_ip") else [], [])
+        with mock.patch.object(A, "_farida_tab_key", return_value=""):
+            with self.assertRaises(ValueError): A._farida_car_open()
+        with mock.patch.object(A, "_farida_tab_key", return_value="x"): self.assertEqual(D.op({"code": {"who": "him", "kind": "car"}}), ("car", "")); self.assertIn("10", A._farida_car_open())
+        self.assertTrue(C.open_now()); self.assertTrue(C.take("ab" * 32, True)); C.seen("lan", v=179); K.name("car", "x")
+        r = K.rows(car=(C.S["t"], C.S["v"])); self.assertEqual([(x["id"], x["kind"], x["v"], x["ago"], x["n"]) for x in r], [("car", "car", 179, 0, "x")])
+        self.assertEqual(D.op({"set": {"id": "tv", "n": "الصالة"}})[1], ""); self.assertEqual(K.rows(tv=(0, 178))[0]["n"], "الصالة")
+
+
+class OneOnTheTv(Base):
+    def tv(self, **s):
+        s = {"on": "on", "abi": "arm64-v8a,armeabi-v7a", K.OLD: "179", K.ONE: "", "opens": True, **s}; self.did = []
+        def go(*a, **k):
+            self.did.append(a)
+            if a[0] == "install": s[K.ONE] = s.get("gives", "179"); return "Success"
+            return {"status": s["on"], "abi": s["abi"], "appver": s.get(a[1], "") if a[0] == "appver" else "", "one-state": "x/com.claudecall.tv.PhotoDream" if s["opens"] else ""}.get(a[0], "")
+        return go
+    def one(self, v=179, **s): return K.to_one(self.tv(**s), "/f.apk", v, sleep=lambda t: None)
+    def test_it_moves_and_comes_back(self):
+        ok, why = self.one(); self.assertTrue(ok, why); self.assertEqual(K.pkg(), K.ONE); self.assertEqual(K.comp("LiveActivity"), "com.claudecall.farida/com.claudecall.tv.LiveActivity"); self.assertIn(("one-old", "sleep"), self.did)
+        ok, why = K.back(self.tv()); self.assertTrue(ok); self.assertEqual(K.pkg(), K.OLD); self.assertEqual(self.did[0], ("one-old", "wake"))
+    def test_whatever_is_wrong_claude_tv_stays(self):
+        for v, s in ((178, {}), (179, {"on": "asleep"}), (179, {"abi": "armeabi-v7a,armeabi"}), (179, {K.OLD: "178"}), (179, {"gives": ""}), (179, {"opens": False})):
+            ok, why = self.one(v, **s); self.assertFalse(ok, (v, s)); self.assertTrue(why); self.assertEqual(K.pkg(), K.OLD); self.assertNotIn(("one-old", "sleep"), self.did)
+        self.assertFalse([x for x in self.one(179, **{"abi": "armeabi-v7a"}) and self.did if x[0] == "install"])
+    def test_the_same_screens_by_the_same_commands(self):
+        adb = self.d + "/adb"; open(adb, "w").write('#!/bin/sh\n[ "$1" = "-s" ] && shift 2\ncase "$*" in connect*) echo "connected to x";; get-state) echo device;; *"dumpsys power"*) echo "mWakefulness=Awake";; *) echo "$*" >> %s/log;; esac\n' % self.d); os.chmod(adb, os.stat(adb).st_mode | stat.S_IEXEC)
+        open(self.d + "/tv_ip", "w").write("10.0.0.9"); env = dict(os.environ, PATH=self.d + ":" + os.environ["PATH"], TV_DATA=self.d)
+        def run(*a): subprocess.run(["sh", TV, *a], env=env, capture_output=True, text=True, timeout=30)
+        def log(*a):
+            run(*a)
+            with open(self.d + "/log") as fh: t = fh.read()
+            os.remove(self.d + "/log"); return t
+        for p in (K.OLD, K.ONE):
+            if p == K.ONE:
+                with open(self.d + "/farida_kinds.json", "w") as fh: json.dump({"tv": {"one": 1}}, fh)
+            self.assertIn(f"am start -n {p}/com.claudecall.tv.LiveActivity --es cams abc", log("live", "abc")); d = log("dream"); self.assertIn(f"screensaver_components {p}/com.claudecall.tv.PhotoDream", d); self.assertIn(f"deviceidle whitelist +{p}\n", d)
+            self.assertIn(f"{p}/com.claudecall.tv.BoardActivity", log("board", "http://x/v.json")); self.assertIn(f"{p}/com.claudecall.tv.PhotoActivity --es nasset", log("photoset", "http://x")); self.assertIn(f"force-stop {p}\n", log("photofix"))
+
+
+if __name__ == "__main__": unittest.main()

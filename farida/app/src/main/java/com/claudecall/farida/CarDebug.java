@@ -26,6 +26,18 @@ final class CarDebug {
     static boolean hotspot(Context c) { return prefs(c).getBoolean("hotspot", false); }
     static String chooseHotspot(Context c, boolean on) { prefs(c).edit().putBoolean("hotspot", on).apply(); return on ? CarHotspot.start(c) : null; }
 
+    /** his choices for the box's start, from his phone (the house's home.json «cs»): only a word newer than the last one of his phone's, so what he chooses on the box itself stays till he moves it there again */
+    static void fromHouse(Context c0, String j) {
+        final Context c = c0.getApplicationContext(); if (!Car.on(c)) return;
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(j); long at = o.optLong("at", 0); if (at <= prefs(c).getLong("houseAt", 0)) return;
+            boolean hot = o.optInt("hot", 0) == 1, was = hotspot(c);
+            prefs(c).edit().putLong("houseAt", at).putBoolean("dbgUsb", o.optInt("usb", 1) == 1).putBoolean("dbgWifi", o.optInt("adbw", 1) == 1).putBoolean("hotspot", hot).commit();
+            ensure(c); if (hot && !was) { String w = CarHotspot.start(c); if (w != null) Diag.add("car hotspot: " + w); }
+            Diag.add("car settings: from his phone");
+        } catch (Exception e) { Diag.add("car settings: " + e.getClass().getSimpleName()); }
+    }
+
     static boolean isOn(Context c, String key) {
         try { return Settings.Global.getInt(c.getContentResolver(), key, 0) == 1; } catch (Throwable t) { return false; }
     }

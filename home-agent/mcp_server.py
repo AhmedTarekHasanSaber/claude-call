@@ -20,7 +20,7 @@ WAIT = int(os.environ.get("MCP_WAIT_SECONDS", "100"))   # a tool call can't hang
 # the TV), farida logs / ping (adb and knocks on the tablet), farida board (turns the week), farida voices / apps / meet, disk (a throwaway root
 # container), brain, whasync, tailscale, tvprobe, lgtv. What isn't on the lists is refused in `house_look` itself.
 LOOKS = ("log", "diag", "usage", "net", "line", "events", "calls", "names", "farida")
-LOOK_FARIDA = re.compile(r"state|events|net|mind|ears|ears hits|ears log|map|car|car net|car stats(?: [0-9]{1,4})?|faces|birthdays|marks(?: [0-9]{1,2})?|talks(?: [0-9]{1,2}(?: [0-9]{1,2})?)?|talks find [^\n]+")
+LOOK_FARIDA = re.compile(r"state|events|net|mind|ears|ears hits|ears log|map|car|car net|car stats(?: [0-9]{1,4})?|tv|devices|faces|birthdays|marks(?: [0-9]{1,2})?|talks(?: [0-9]{1,2}(?: [0-9]{1,2})?)?|talks find [^\n]+")
 
 TOOLS = [
     {"name": "call_phone",

@@ -14,6 +14,7 @@ import album_faces   # Dec 22: faces Farida learns from his album (cameras threa
 import cam_strangers   # Dec 26: the faces nobody knows, named from his phone with a tap (cameras thread)
 import farida_name   # Dec 22: her own model for «فريدة», trained on his takes (farida-tablet)
 import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
+import farida_kinds   # Jan 1, 2027: his car's box and the TV as devices of hers, and which of her apps is on the TV (one Farida for every device)
 import farida_one   # Dec 31: one of her devices answers, and none answers another (farida-tablet)
 import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
 import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
@@ -1598,6 +1599,8 @@ def face_setup():
 TV_WAKE_LOG = "/data/tv_wake.log"   # every `tv on` and what it said: the owner had to use the remote, this shows why
 
 def tv(*args, t=40):
+    x = farida_kinds.tv_shut(args)
+    if x: return f"shut by him: {x}"   # Jan 1, 2027: what he switched off for the TV never comes on it, whoever asks
     try: out = subprocess.run(["/app/tv.sh", *args], capture_output=True, text=True, timeout=t).stdout.strip()
     except Exception as e: out = "" if not args or args[0] != "on" else f"timeout/error: {e}"
     if args and args[0] == "on":
@@ -3423,7 +3426,7 @@ LIVE_DONE = "/data/live_setup.done"
 LIVE_MAX = int(os.environ.get("LIVE_TV_MINUTES", "30")) * 60
 LIVE_VOL = "26"   # he asked Dec 13: the live view at 20 like the clips, his own volume back after; Dec 15 «الصوت برضو واطي مع ال live»
 live = {"p": None, "t": 0, "app": 0}   # app: when Claude TV started showing the cameras (0 = not)
-TV_APP = "com.claudecall.tv"   # Claude TV (tv/ in the repo): every camera straight over RTSP in a grid, under a second behind
+TV_APP = farida_kinds.pkg()   # the app on the TV: Claude TV (com.claudecall.tv, tv/ in the repo), or the one Farida once he said so (farida_kinds.to_one): every camera straight over RTSP in a grid, under a second behind
 TV_APK = "/data/claude-tv.apk"
 TV_APP_TRY = {"t": 0, "want": 0}
 LIVE_APP_MAX = int(os.environ.get("LIVE_APP_MINUTES", "120")) * 60   # nothing runs on the NAS: it may stay longer
@@ -3599,6 +3602,7 @@ def _tv_restore(what):
 def _tv_app_ready():
     """Claude TV on the TV at the version in dist/tv-version.json: installed over adb from GitHub's copy when missing
     or older (once per 6 h when that fails). True = it can show the cameras."""
+    if farida_kinds.one(): return _tv_one_ready()
     try:
         want = int(json.loads(urllib.request.urlopen(
             f"https://raw.githubusercontent.com/{REPO}/main/dist/tv-version.json?t={int(time.time())}", timeout=20).read())["versionCode"])
@@ -3626,6 +3630,31 @@ def _tv_app_ready():
         try: _photos_tv_assert(force_base=True)   # a fresh build may carry the photo screensaver: set it up while the TV is awake
         except Exception: pass
     return ok or have > 0
+
+def _tv_one_ready():
+    """the same for the one Farida on the TV (Jan 1, 2027): the file the house holds for every device (dist/farida.apk, FARIDA_APK), never a second copy"""
+    want = _farida_apk_v(); have = tv("appver", TV_APP); have = int(have) if have.isdigit() else 0
+    if (have, want) != TV_APP_TRY.get("seen"):
+        TV_APP_TRY["seen"] = (have, want); cam_log(f"Farida TV: the one Farida {have or 'none'} on the TV, {want} in the house" + ("" if have >= want else " · installing"))
+    if have >= want or not want: return have > 0
+    if TV_APP_TRY["want"] == want and time.time() - TV_APP_TRY["t"] < 6 * 3600: return have > 0
+    TV_APP_TRY.update(t=time.time(), want=want); out = tv("install", FARIDA_APK, t=420); v = tv("appver", TV_APP); ok = v.isdigit() and int(v) >= want
+    cam_log(f"Farida TV: {want} installed" if ok else f"Farida TV: install failed ({have or 'none'} there): {out[-160:]}")
+    if ok:
+        try: _photos_tv_assert(force_base=True)
+        except Exception: pass
+    return ok or have > 0
+
+def _tv_one(what):
+    """`house farida tv` (only looking) | `tv one` (the one Farida in place of Claude TV, on his word) | `tv back`"""
+    global TV_APP
+    if what in ("one", "back"):
+        if live["p"] or live.get("app") or TV_ORIGIN or clip_busy.locked(): return "something of ours is on the TV now: in a while"
+        ok, why = farida_kinds.to_one(tv, FARIDA_APK, _farida_apk_v(), cam_log) if what == "one" else farida_kinds.back(tv)
+        TV_APP = farida_kinds.pkg(); cam_log("Farida TV: " + why)
+        if ok: TV_APP_TRY.update(t=0, want=0); _photos_tv["need_base"] = True; _photos_tv_assert(force_base=True)
+        return why
+    return json.dumps({"app": TV_APP, "on": tv("appver", TV_APP), "old": tv("appver", farida_kinds.OLD), "one": tv("appver", farida_kinds.ONE), "chips": tv("abi"), "f": farida_kinds.switches("tv")}, ensure_ascii=False)
 
 def _portal_cams_names():
     try: return [n for n in (json.load(open(RTSP_FILE, encoding="utf-8")) or {})]
@@ -4091,6 +4120,7 @@ def _live_start(on_tv):
     if known and all(c in off for c in known):
         live_stop("every camera is off")
         return "كل الكاميرات مقفولة، شغّل واحدة من صفحة الكاميرات"
+    if on_tv and not farida_kinds.may("tv", "cams"): return "الكاميرات مقفولة على التلفزيون من مفاتيحه"
     live_stop(restore=False)   # a live view already on: the TV's «before» stays the one from before it
     try: urls = json.load(open(RTSP_FILE, encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -4306,6 +4336,7 @@ def event_live(cams):
     for k in [k for k, v in st.items() if time.time() - v > 600]: del st[k]
     for c in cams: st[c] = time.time()   # the motion moving camera to camera: the round waits for each one's clip
     if not os.path.exists(FACE_ON_FILE) or EVLIVE["on"] or clip_busy.locked() or live["p"] or live.get("app"): return
+    if not farida_kinds.may("tv", "cams"): return   # Jan 1, 2027: his switch of the TV
     if not cam_set().get("event_live", True): return   # he turned «الحدث لايف أول ما يبدأ» off
     if dnd_now() == "all": cam_log(f"event started on {', '.join(cams)}: not on the TV (do not disturb)"); return
     EVLIVE.update(on=time.time(), up=0)
@@ -4401,6 +4432,7 @@ def clip_round(replay=None):
 def _clip_round(replay=None):
     """All waiting clips back to back, then the TV once back as it was: the paused film resumes, or it goes off.
     replay = one ready clip (the last event, from «الكليبات» in the app): played the same way, nothing gathered."""
+    if not farida_kinds.may("tv", "cams"): cam_log("clips: not on the TV: he shut the cameras there"); return
     if replay:
         first, plan = [replay], [([replay], 1)]
         if replay.startswith("face_"):   # one camera's clip: its whole event on one split screen (he agreed: every camera, one clock)
@@ -10427,7 +10459,7 @@ def _tv_arr_back(limit=300):
 def farida_tv_arrive(a=None, real=True):
     """he arrived (Dec 26 «يتفتح خريطه علي ال TV»): Claude TV's `tv arrive` with the house's map and his picture, 20 s, then what was there; a TV that is off is woken for it and put back (Dec 29)"""
     a = a or farida_car.arrive()
-    if not a: return ""
+    if not a or not farida_kinds.may("tv", "arrive"): return ""
     try:
         why = _tv_arrive_wake(real)
         if why: diag("farida car: the arrival on the TV: " + why); return why
@@ -10843,10 +10875,10 @@ def farida_places_op(req):
     elif isinstance(req.get("tie"), dict): res = farida_places.tie(req["tie"], _mind_people_names())   # {id, pid}: whose phone it is among the faces she knows
     elif isinstance(req.get("adopt"), str):   # the stars board's phone (paired before «أماكني») is this row's
         l = {x.get("h") for x in farida_board._keys()}; res = farida_places.adopt(req["adopt"], l.pop() if len(l) == 1 else "")
-    elif isinstance(req.get("dev"), dict): res, code = farida_devices.op(req["dev"]); diag(f"farida places: {len(farida_devices.hashes())} devices linked")   # Jan 1: {code: {who | dev, kind?, n?}} | {set: {id, n?, main?}} | {del: id}
+    elif isinstance(req.get("dev"), dict): res, code = farida_devices.op(req["dev"]); res = _farida_car_open() if res == "car" else res; diag(f"farida places: {len(farida_devices.hashes())} devices linked")   # Jan 1: {code: {who | dev, kind?, n?}} | {set: {id, n?, main?}} | {del: id}
     elif isinstance(req.get("more"), dict): res, code = farida_places.more_op(req["more"]); diag(f"farida places: {len(farida_places.more())} more of the house"); _places_kick.set()
     if res and not {"her", "more", "pic", "names", "sw", "tie", "adopt", "dev"} & set(req): _places_kick.set(); diag(f"farida places: {'one saved' if 'set' in req else 'one taken away'}, {len(farida_places.known())} kept")
-    return {"farida_places": farida_places.listed(), "farida_her": farida_places.her(), "farida_names": farida_places.names(), "farida_more": farida_places.more(runs=farida_kidapp.R), "farida_mine": farida_devices.out(farida_devices.HIM, farida_kidapp.R), "farida_door": _farida_apk_v() >= ONE_APK, "farida_soon": list(farida_kidapp.SOON), "farida_apps": farida_apps.names(), "farida_board_phones": len(farida_board._keys()), "farida_pl_pics": farida_places.pics(), **({"farida_more_code": code} if code else {}), **({"result": res} if res else {})}
+    return {"farida_places": farida_places.listed(), "farida_her": farida_places.her(), "farida_names": farida_places.names(), "farida_more": farida_places.more(runs=farida_kidapp.R), "farida_mine": farida_devices.out(farida_devices.HIM, farida_kidapp.R) + _farida_things(), "farida_door": _farida_apk_v() >= ONE_APK, "farida_soon": list(farida_kidapp.SOON), "farida_apps": farida_apps.names(), "farida_board_phones": len(farida_board._keys()), "farida_pl_pics": farida_places.pics(), **({"farida_more_code": code} if code else {}), **({"result": res} if res else {})}
 
 def _arr_pic(what, a=None):
     """the arrival card's pictures (Dec 29: what he puts in «أماكني» shows on the screens): who = whose it is (his own from there, else the one kept before), place = the place's logo, home = the home's; b"" = none"""
@@ -11529,6 +11561,15 @@ def _farida_role(key, ip):
     if not farida_car.take(key, _via_of(ip) in ("lan", "ts")): return "other"   # Dec 26: over his own tailnet too (the box joins it only by HIS sign-in on his phone)
     diag("farida car: let in (its place is closed again)"); return "car"
 
+def _farida_car_open():
+    """«ضيف جهاز» → the car (Jan 1, 2027): its place is open for ten minutes, the same as `house farida pair car`; on the box: «عربية», and it is in (the house's Wi-Fi, or his tailnet by his own sign-in)"""
+    if not _farida_tab_key(): raise ValueError("اربط تابلت البيت الأول")
+    farida_car.arm(); diag("farida car: its place is open for ten minutes, from his phone"); return "مكان العربية مفتوح 10 دقايق: نزّل فريدة على شاشتها واختار «عربية»"
+
+def _farida_things():
+    """his car's box and the TV, as rows among his devices (Jan 1, 2027)"""
+    return farida_kinds.rows(car=(farida_car.S["t"], farida_car.S["v"]) if farida_car.paired() else None, tv=(0, (TV_APP_TRY.get("seen") or (0,))[0]) if os.path.exists("/data/tv_ip") else None)
+
 def _farida_home_car(ip, who, qs):
     """home.json for the car (and for a Farida nobody let in: the weather, as ever, and no place in the tablet's state)"""
     v = int(qs["v"]) if str(qs.get("v", "")).isdigit() else 0
@@ -11542,7 +11583,7 @@ def _farida_home_car(ip, who, qs):
         with open(FARIDA_APK_INFO) as fh: app = int(json.load(fh).get("versionCode") or 0) if os.path.exists(FARIDA_APK) else 0
     except (OSError, ValueError): app = 0
     with _wx_lock: wx, at = _wx["data"], _wx["at"]
-    return {"t": time.time(), "weather": wx, "wx_at": at, "app": app, "net": None, "cams": [], **({"role": "car"} if who == "car" else {})}
+    return {"t": time.time(), "weather": wx, "wx_at": at, "app": app, "net": None, "cams": [], **({"role": "car", "cs": farida_kinds.car_conf()} if who == "car" else {})}
 
 def _farida_paired(key, ip, first=True):
     """Trust on first use: the first tablet that asks with its own random key is the one (its hash kept here); any other
@@ -13011,6 +13052,7 @@ def farida_cmd(what):
     if what == "wifi try": return f"asked (seq {farida_ctl('wifi')}): she closes the Wi-Fi once and must bring it back by herself; within 3 min: farida state, page_errors «wifi: a test»"   # build 80
     if what in ("mic on", "mic off"): return json.dumps(farida_act("mic_" + what[4:]), ensure_ascii=False)   # Dec 23: opened / closed from here, like the touch on her minutes chip
     if what == "apps" or what.startswith("apps "): return farida_apps.cmd(what[4:])   # Dec 23: Plex and the others on her tablet
+    if what == "tv" or what.startswith("tv "): return _tv_one(what[3:])   # Jan 1, 2027
     if what == "pair car":   # Dec 26: her app in his car
         try:
             with open(FARIDA_FILE) as fh: ok = bool(json.load(fh).get("key"))
@@ -15786,6 +15828,7 @@ def _photos_tv_assert(force_base=False):
         have = tv("appver", TV_APP).strip()
         have = int(have) if have.isdigit() else 0
     except Exception: have = 0
+    if not farida_kinds.may("tv", "saver"): tv("nodream"); return   # Jan 1, 2027: his switch: no photos on it
     if have < PHOTOS_TV_MIN: return   # the app on the TV doesn't have the screensaver build yet
     try: r = tv("dream")
     except Exception as e:
@@ -15815,6 +15858,7 @@ def _photos_tv_check():
     standby / doze rules; the shell's ping isn't cut). When the TV is awake and hasn't read the album for a while, set
     the screensaver again (`tv dream` also exempts the app from those rules) and put the TV's own view of it in -diag
     (`tv photodiag`: its network rules for our app + the app's last lines), at most once an hour."""
+    if not farida_kinds.may("tv", "saver"): return False
     now = time.time()
     seen = _photos_tv["read_at"] or _photos_tv.get("started", now)
     if now - seen < PHOTOS_TV_STALE or now - _photos_tv.get("checked", 0) < 3600: return False
@@ -15839,6 +15883,7 @@ PHOTOS_QUIET = 150
 _photos_watch = {"since": 0.0, "step": 0, "at": 0.0, "why": "", "probed": 0.0}
 
 def photos_watch_tick(now=None):
+    if not farida_kinds.may("tv", "saver"): return
     now = now or time.time()
     w = _photos_watch
     st = tv("dreamstate", t=40)

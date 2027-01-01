@@ -1,0 +1,122 @@
+"""The devices of hers that are nobody's pocket: his car's box and the TV (Jan 1, 2027, he said: «نفس التطبيق الواحد يبقى لكل الأجهزة بما فيهم التلفزيون والعربية … ياخد الصلاحيات من الـ control panel من جهاز الـ admin»).
+Here: what each of them may do, as he switches it from his phone (rows «car» and «tv» among his devices), and which of her apps is on the TV: the one of before (com.claudecall.tv) or the one Farida.
+· Everything is open till he shuts it, as it was before there was a switch. The lock is here in the house, not in the apps: a shut thing isn't sent, shown or answered.
+· The car's three switches at its start (hotspot, USB and wireless debugging) go to the box with its settings, with the time he moved them: the box follows a newer word only, so what he chooses on
+  the box itself stays too.
+· The TV takes the one Farida on his word alone (`to_one`, `house tv one`): installed beside the app of before, which hands over what it holds and is put to sleep (kept: `back` wakes it).
+farida_kinds.json (in /data, written on a change only): {"car": {n, f, at}, "tv": {n, f, at, one}}. Never a name of anybody, an address or a key in a log."""
+import json, os, re, threading, time
+
+FILE = "/data/farida_kinds.json"
+CAR = [("hot", 1), ("usb", 1), ("adbw", 1), ("news", 1), ("cmd", 1), ("mind", 1), ("arrive", 1)]
+TV = [("cams", 1), ("saver", 1), ("news", 1), ("arrive", 1), ("board", 1)]
+KINDS = {"car": CAR, "tv": TV}
+OLD, ONE, CLS = "com.claudecall.tv", "com.claudecall.farida", "com.claudecall.tv"
+FIRST = 179   # the first one Farida that can be a TV or the car (Kind.java): an older one is never put there
+_lock = threading.Lock()
+_d = {"read": None}
+
+
+def _load():
+    if _d["read"] is None:
+        try:
+            with open(FILE, encoding="utf-8") as fh: x = json.load(fh)
+            _d["read"] = x if isinstance(x, dict) else {}
+        except (OSError, ValueError, RecursionError): _d["read"] = {}
+    return _d["read"]
+
+
+def _save():
+    os.makedirs(os.path.dirname(FILE), exist_ok=True)
+    fd = os.open(FILE + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh: json.dump(_d["read"], fh, ensure_ascii=False)
+    os.replace(FILE + ".tmp", FILE)
+
+
+def row(k): return _load().get(k) or {}
+
+
+def may(kind, x):
+    """is this open there? (everything, till he shuts it)"""
+    f = row(kind).get("f") or {}; return bool(f.get(x, dict(KINDS[kind]).get(x, 0)))
+
+
+def switches(kind): return {x: int(may(kind, x)) for x, _ in KINDS[kind]}
+
+
+def switch(kind, x, v, now=None):
+    if kind not in KINDS or x not in dict(KINDS[kind]): raise ValueError("المفتاح ده مش موجود")
+    with _lock:
+        r = _load().setdefault(kind, {}); r.setdefault("f", {})[x] = int(bool(v)); r["at"] = int((now or time.time()) * 1000); _save()
+    return "✓ اتفتح" if v else "✓ اتقفل"
+
+
+def name(kind, n):
+    with _lock: _load().setdefault(kind, {})["n"] = n; _save()
+    return "✓ اتحفظ"
+
+
+def rows(car=None, tv=None, now=None):
+    """for his page: [{id, kind, n, f, ago, v}] of the car (when one was let in) and the TV (when the house has one); car = (when it spoke last, its build), tv = the same"""
+    now = now or time.time()
+    def r(k, s): return {"id": k, "kind": k, "n": str(row(k).get("n") or ""), "main": False, "f": switches(k), "ago": int((now - s[0]) / 60) if s[0] else None, "v": int(s[1] or 0), **({"one": int(one())} if k == "tv" else {})}
+    return ([r("car", car)] if car else []) + ([r("tv", tv)] if tv else [])
+
+
+# ---- the car
+def car_conf():
+    """what goes to the box with its settings: his three choices for its start, and when he moved them last ({} = he never did: the box's own stand)"""
+    r = row("car"); f = switches("car")
+    return {"at": r["at"], "hot": f["hot"], "usb": f["usb"], "adbw": f["adbw"]} if r.get("at") and {"hot", "usb", "adbw"} & set(r.get("f") or {}) else {}
+
+
+CAR_PATHS = {"/farida/news": "news", "/farida/cmd": "cmd", "/farida/devices": "cmd", "/farida/mind": "mind", "/farida/mind.json": "mind"}
+def car_shut(path):
+    """→ the switch he shut that this path of the car's needs, "" = open"""
+    x = CAR_PATHS.get(path, ""); return x if x and not may("car", x) else ""
+
+
+# ---- the TV: what of hers may come on it
+TV_CMDS = {"live": "cams", "arrive": "arrive", "board": "board", "dreamnow": "saver", "photos": "saver", "photofix": "saver"}
+def tv_shut(args):
+    """a command for the TV (agent.tv) → the switch he shut that it needs, "" = open. Everything of hers that comes on it passes here"""
+    c = str(args[0]) if args else ""
+    x = TV_CMDS.get(c, "")
+    if c in ("clipwith", "clip"): u = str(args[-1]); x = "news" if "/newstv/" in u else "" if ":32400/" in u else "cams"   # (a film of his own is his)
+    return x if x and not may("tv", x) else ""
+
+
+def one(): return bool(row("tv").get("one"))
+def pkg(): return ONE if one() else OLD
+def comp(a): return f"{pkg()}/{CLS}.{a}"
+
+
+def _ver(tv, p):
+    t = str(tv("appver", p) or "").split("\n")[-1].strip(); return int(t) if t.isdigit() else 0
+
+
+def to_one(tv, apk, v, log=lambda s: None, sleep=time.sleep):
+    """`house tv one`, his word only: the one Farida on the TV in place of Claude TV → (done, what happened). The TV has to be on. Nothing of the app of before is deleted"""
+    if v < FIRST: return False, f"the one Farida the house holds is {v}; the TV's parts come with {FIRST}"
+    if not str(tv("status") or "").startswith("on"): return False, "the TV is off"
+    chips = str(tv("abi") or "").strip(); log(f"Farida TV: its chips: {chips or '?'}")
+    if "arm64-v8a" not in chips: return False, f"the one Farida has no library for this TV's chips ({chips or 'it did not say'}): Claude TV stays"
+    if _ver(tv, OLD) and _ver(tv, OLD) < FIRST: return False, f"Claude TV there is {_ver(tv, OLD)}: {FIRST} hands over what it holds, so it comes first"
+    if _ver(tv, ONE) < v:
+        out = str(tv("install", apk, t=420) or "")
+        if _ver(tv, ONE) < v: return False, "it didn't install: " + re.sub(r"\s+", " ", out)[-140:]
+    tv("one-pick"); ok = False
+    for _ in range(30):
+        sleep(2)
+        if "PhotoDream" in str(tv("one-state") or ""): ok = True; break   # (the TV's parts open only once it is a TV)
+    if not ok: tv("close", ONE); return False, "it was installed but didn't become a TV: Claude TV stays"
+    with _lock: _load().setdefault("tv", {})["one"] = 1; _save()
+    tv("one-old", "sleep"); return True, f"the one Farida {v} is the TV's now; Claude TV sleeps there"
+
+
+def back(tv):
+    """`house tv back`: Claude TV again, with all it had"""
+    tv("one-old", "wake")
+    if not _ver(tv, OLD): return False, "Claude TV isn't on the TV"
+    with _lock: _load().setdefault("tv", {}).pop("one", None); _save()
+    tv("close", ONE); return True, "Claude TV is the TV's again"

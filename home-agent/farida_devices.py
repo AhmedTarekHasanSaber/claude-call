@@ -6,6 +6,7 @@ farida_devices.json (mode 600, beside the places): {"v": 1, "d": {id: {who, n, h
 · A file that can't be read is never an empty one: its copy (.bak) is used; neither readable = `sick()`: «later» (503) to a key nobody knows, never «not paired» (a phone takes a 403 of /board/fix as its own unlinking).
 Never a name or a key in a log or in `view()`."""
 import json, os, re, secrets, threading, time
+import farida_kinds
 
 HIM, TAB, MAX, MAX_ONE = "him", "tab", 16, 6
 _d, _st, _said = {}, {"sick": "", "try": 0.0}, {}
@@ -211,6 +212,7 @@ def op(o):
     with _places().farida_car._lock:
         well()
         if isinstance(o.get("code"), dict):
+            if o["code"].get("kind") == "car": return "car", ""   # (agent.py opens the car's place: no code to type while driving)
             c = o["code"]; i, k, kind = str(c.get("dev") or ""), str(c.get("who") or ""), "tablet" if c.get("kind") == "tablet" else "phone"
             if i:
                 if i not in _d or i == TAB: raise ValueError("الجهاز ده مش موجود")
@@ -221,6 +223,7 @@ def op(o):
                 return "", P.code_new("+tab", {"who": HIM, "kind": "tablet"})
             room(k); return "", P.code_new("+" + k, {"who": k, "n": words(c.get("n"))})
         s = o.get("set") if isinstance(o.get("set"), dict) else None; i = str((s or {}).get("id") or o.get("del") or "")
+        if i in farida_kinds.KINDS and s and "n" in s: return farida_kinds.name(i, words(s["n"])), ""
         if i == TAB and s and "n" in s and _tab["get"](): _d.setdefault(TAB, {"who": HIM})["n"] = words(s["n"]); _write(); return "✓ اتحفظ", ""
         if i not in _d or i == TAB: raise ValueError("الجهاز ده مش موجود")
         k = who(i)
