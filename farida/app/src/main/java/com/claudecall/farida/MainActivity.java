@@ -626,10 +626,10 @@ public class MainActivity extends Activity {
     private boolean overAsked;
     private void overAsk() {
         if (overAsked || Build.VERSION.SDK_INT < 23 || !Kid.every(this) || !Car.on(this) || AutoTap.there(this) || !hasAll() || android.provider.Settings.canDrawOverlays(this) || Nas.prefs(this).getBoolean("overNo", false)) return;
-        overAsked = true;
-        new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert).setTitle("إذن واحد للعربية").setMessage("عشان فريدة تفتح لوحدها مع العربية، وتشغّل الخرايط والأغاني: اسمح لها تظهر فوق البرامج التانية")
+        if (isDestroyed()) return; overAsked = true;
+        try { new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert).setTitle("إذن واحد للعربية").setMessage("عشان فريدة تفتح لوحدها مع العربية، وتشغّل الخرايط والأغاني: اسمح لها تظهر فوق البرامج التانية")
             .setPositiveButton("افتح الإعداد", (d, w) -> { try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getPackageName()))); } catch (Throwable e) { Diag.add("car: no page for the overlay leave"); } })
-            .setNegativeButton("بعدين", (d, w) -> Nas.prefs(this).edit().putBoolean("overNo", true).apply()).show();
+            .setNegativeButton("بعدين", (d, w) -> Nas.prefs(this).edit().putBoolean("overNo", true).apply()).show(); } catch (Throwable e) { Diag.add("car: the leave wasn't asked: " + e.getClass().getSimpleName()); }
     }
 
     void askAll() {

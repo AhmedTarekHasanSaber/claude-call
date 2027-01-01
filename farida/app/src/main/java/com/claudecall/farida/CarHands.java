@@ -139,7 +139,8 @@ public class CarHands extends AccessibilityService {
     static void back(final Context c, long ms, final String from) {
         final String to = before;
         if (to.isEmpty()) return;
-        H.postDelayed(() -> { if (!from.equals(top)) return; Intent i = launch(c, to); if (i != null) try { c.startActivity(i); } catch (Exception ignored) { } }, ms);
+        H.postDelayed(() -> { if (bound ? !from.equals(top) : !android.provider.Settings.canDrawOverlays(c) || ((AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).getMode() != AudioManager.MODE_NORMAL) return;   // (the plain file doesn't know what is in front: never over a call, all the same)
+            Intent i = launch(c, to); if (i != null) try { c.startActivity(i); } catch (Exception ignored) { } }, ms);
     }
 
     /** play / pause / next / previous on whatever plays (Spotify), without opening anything */

@@ -115,7 +115,7 @@ final class KidNas {
     }
 
     /** he pressed «اربطيني» again: a look that found nothing isn't taken for an answer (Jan 1, 2027: three minutes of «مش لاقية البيت» whatever he did meanwhile) */
-    static void fresh() { synchronized (LOCK) { if (lastFound.isEmpty()) lastFind = 0; } }
+    static void fresh() { synchronized (LOCK) { lastFind = 0; } }
 
     /** asks /cc/ping on the phone's /24, 64 at a time, at most once in 30 s; the NAS's Tailscale address comes with its answer */
     static String find(Context c) {

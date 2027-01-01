@@ -11136,6 +11136,7 @@ def _farida_tab_apk():
     try:
         with open(FARIDA_APK_INFO) as f: light = bool(json.load(f).get("light"))
     except (OSError, ValueError, AttributeError): light = False
+    light = light or v >= 182   # (a house of before may have taken it and not kept the word)
     return (a, j, b) if b > max(v, h) else (ha, hj, h) if light or h and h >= v else (FARIDA_APK, FARIDA_APK_INFO, v)
 
 def _fprob_cams(sn):
@@ -15749,7 +15750,7 @@ def farida_tablet_tick(now=None, asked=False):
 def _farida_tick(now, asked=False):
     d = _ftab_load(); before = json.dumps(d, sort_keys=True)
     have = _farida_apk_sync(); tab = _farida_tab_apk()
-    if tab[2] > (have or 0): have = tab[2]
+    have = tab[2]   # (0 = the tablet's own file isn't here yet: nothing is put on it, and no number is marked as refused)
     if farida_meet.busy(now): return 300   # build 85: she is in a meeting: a build put on the tablet from here would end her app, and the writing with it (her own updates wait for its end too)
     want = have if have and have != d.get("bad_v") else 0   # a build that didn't take isn't tried again (a newer one is)
     try: nv = _net_view()

@@ -80,7 +80,7 @@ class DistMirror(unittest.TestCase):
         self.assertIn("$D/farida.apk:/f.apk:ro", sent[1]); self.assertEqual(agent._farida_tab_apk()[2], 179)   # forward again: the next number
 
     def test_the_tablet_keeps_the_file_with_her_hands(self):   # Jan 1, 2027, 22:40: Play Protect refused the one APK on a phone for its accessibility services: the plain file has none, the tablet goes on with the other
-        a, j = self.one(182); json.dump({**json.load(open(j)), "light": True}, open(j, "w")); self.assertEqual(agent._farida_tab_apk()[2], 0)   # the plain one is known to be plain and the other isn't here yet: nothing, never the plain one
+        a, j = self.one(182); json.dump({**json.load(open(j)), "light": True}, open(j, "w")); self.assertEqual(agent._farida_tab_apk()[2], 0); self.one(182); self.assertEqual(agent._farida_tab_apk()[2], 0)   # (a house of before that kept only its number, too)   # the plain one is known to be plain and the other isn't here yet: nothing, never the plain one
         os.makedirs(agent.DIST_DIR, exist_ok=True)
         for n, v in (("farida-hands", 182), ("farida-tablet", 170)): open(os.path.join(agent.DIST_DIR, n + ".apk"), "wb").write(b"PK" + n.encode()); json.dump({"versionCode": v}, open(os.path.join(agent.DIST_DIR, n + "-version.json"), "w"))
         f = agent._farida_tab_apk(); self.assertEqual((os.path.basename(f[0]), f[2]), ("farida-hands.apk", 182)); self.assertEqual(agent.dist_file("farida.apk")[0], a); self.assertEqual(os.path.basename(agent.dist_file("farida-hands.apk")[0]), "farida-hands.apk")
