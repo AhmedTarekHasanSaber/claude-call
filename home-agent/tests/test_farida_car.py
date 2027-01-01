@@ -503,5 +503,18 @@ class CarBulletin(unittest.TestCase):
         self.assertEqual((r["car"][0]["name"], r["car"][0]["hand_min"], r["car"][0]["seen_min"], r["car"][0]["in_kb"], r["car"][0]["key"]), ("farida-car-1", 10, None, 4, base64.b64encode(k).decode()[:5])); self.assertEqual(len(r["others"]), 1)
         self.assertIn("didn't answer", car.net(lambda c: ""))
 
+
+class CarStats(unittest.TestCase):
+    """Jan 1, 2027: the box's own numbers reach the house (RAM only) and `car stats` shows them"""
+    def test_stats_kept_and_shown(self):
+        car.STATS.clear(); car.S.pop("stats_at", None)
+        self.assertIn("no numbers", car.stats())
+        code, body, say, it = car.msg_in({"kind": "stats", "lines": ["01-01 12:13:30 v176 free 412/1946 low 0 | me 310 ts 45 | cpu 38%", "<b>x</b> «ok»"]}, now=1000)
+        self.assertEqual((code, it), (200, None))
+        out = car.stats("5", now=1010)
+        self.assertIn("2 lines, the last came 10 s ago", out); self.assertIn("free 412/1946", out); self.assertNotIn("<", out); self.assertNotIn("«", out)
+        car.msg_in({"kind": "stats", "lines": ["a"] * 5000}, now=1020)
+        self.assertLessEqual(len(car.STATS), 3000)
+
 if __name__ == "__main__": unittest.main()
 
