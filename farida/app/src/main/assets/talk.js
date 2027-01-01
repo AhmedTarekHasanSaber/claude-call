@@ -493,14 +493,17 @@
   const offLine = () => navigator.onLine === false && !(window.FaridaCar && FaridaCar.on);
   /** his car: the house doesn't answer, and why, in codes; "" = it does */
   const houseWhy = () => { try { const N = window.FaridaNative; return DRIVER && N && N.houseWhy ? String(N.houseWhy() || "").slice(0, 80) : ""; } catch (e) { return ""; } };
+  /** his car, 181 (seen on the emulator with Google shut, and his own words: «مفيش إنترنت» with the SIM working): the house answered her over the net a moment ago, so the net is there and it is Google that doesn't answer */
+  const netByHouse = () => DRIVER && Date.now() - (S.nasSeen || 0) < 120000;
   function mood() {
     const w = why(), h = health(), t = T(), TX = (t && t.TEXT) || {};
     dot(S.state !== "idle" && S.awake ? "cloud" : window.Ears && Ears.state === "on" ? "listen" : "");
-    const hw = (!h || h === "nas" || h === "deaf" || (h === "net" && !S.netGone)) ? houseWhy() : "", key = h + hw;   // (the internet is there and only the house is missing: that is what the line says, never «no internet»)
+    const hw = (!h || h === "nas" || h === "deaf" || (h === "net" && !S.netGone)) ? houseWhy() : "", ng = (h === "net" || (h === "backoff" && S.offNet)) && !hw && netByHouse(), key = h + hw + (ng ? " google" : "");   // (the internet is there and only the house is missing: that is what the line says, never «no internet»)
     if (key === lastMood) return w;
     lastMood = key;
     eyes();
     if (hw) { note("البيت مش بيرد · " + hw); return w; }
+    if (ng) { if (!WR.showing) note("النت شغال، بس جوجل مش بترد. جرّبني كمان شوية"); return w; }
     if (h === "nokey") note(TX.noKey);
     else if (h === "core") note(TX.noCore);
     else if (h === "nas") note(TX.noNas || "");
@@ -3096,6 +3099,7 @@
   const cutOff = () => (S.netDown || offLine()) && !(!offLine() && earsOn() && !placeAway());
   function noNetSaid() {
     const K = window.FaridaKept, now = Date.now(); if (!cutOff() || S.test || S.state !== "idle" || readyNo() || micShut() || singing() || solo() || now - (S.netSaid || 0) < NET_SAY_MS) return false;
+    if (netByHouse()) { S.netSaid = now; log("Google doesn't answer, and the house does"); lastMood = "?"; mood(); return false; }   // (never her «no internet, maybe the power is off» then)
     const x = K && K.pick("net-out"); if (!x) return false; S.netSaid = now; S.netSays = (S.netSays || 0) + 1; log("no internet and no house: she says so");
     // (one connection that failed is no power cut: where the tablet has a network, Google is looked at first)
     (offLine() ? Promise.resolve(false) : netProbe()).then((up) => { if (!up) return K.pcm(x); S.netDown = false; S.netSaid = 0; S.netSays--; log("no: Google is there"); return null; }).then((p) => { if (!p || !cutOff() || S.state !== "idle" || readyNo()) return; K.said(x); return soloSay({ t: x.t, pcm: p, at: now, mine: () => true }); }).catch((e) => log("no net: " + e.message)); return true;
