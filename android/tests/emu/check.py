@@ -279,6 +279,9 @@ def tv():
     if not (F in d and "PhotoDream" in d): print("    its log:", [l[6:220] for l in adb("logcat", "-d", t=60).splitlines() if "ream" in l and ("claudecall" in l or "DreamManager" in l or "DreamController" in l)][-12:])
     need("nothing of her face runs on a TV", svc(F, ".KeepService") == "not running" and svc(F, ".TsService") == "not running"); need("no crash at all", fell() == 0, fell())
     sh(f"am start -n {F}/com.claudecall.farida.MainActivity"); time.sleep(5); need("her own screen leads to the cameras", "LiveActivity" in top(), top())
+    # the house's own way back and forward («رجّع التطبيق القديم»: tv.sh one-old): Claude TV awake again with all it held, its screen in front; then asleep again
+    sh(f"pm disable-user --user 0 {TV}"); need("Claude TV sleeps beside her", TV not in sh("pm list packages -e " + TV), ""); sh(f"pm enable {TV}"); sh(f"am force-stop {F}"); sh(f"am start -n {TV}/.LiveActivity --es cams {cams}"); time.sleep(6); shot("tv-back")
+    need("the way back: Claude TV's own screen, its settings there", top().startswith(TV + "/") and (not R0 or pref(TV, "tv", "ss_last") == "check"), top()); sh("input keyevent 4"); sh(f"pm disable-user --user 0 {TV}"); scr("forward again", f"am start -n {F}/{TV}.LiveActivity --es cams {cams}", "LiveActivity")
     sh(f"pm clear {F}"); sh(f"am start -n {F}/com.claudecall.farida.Tv"); t = until(lambda: any("الجهاز ده إيه" in x for x in texts()), 40, 2); shot("tv-pick"); need("a new TV asks, and its own button is lit", t and "focused=\"true\"" in sh("cat /sdcard/u.xml"), texts()[:8]); sh("input keyevent 23"); need("chosen with the remote alone", until(kd, 30), parts())
 try: {"car": car, "tv": tv, "phone": phone, "board": board, "girls": girls, "tablet": tablet, "one": one}[WHAT]()
 finally:
