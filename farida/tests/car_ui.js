@@ -59,6 +59,10 @@ async function open(b, car, role, hour) {
     ok(!bg.called && bg.heard > 5 && bg.up && /in front/.test(bg.show) && bg.down && /still hear/.test(bg.hide) && /did NOT/.test(bg.stuck), 'behind the map: ' + JSON.stringify(bg) + at);
     ok(await p.evaluate(() => /سلمى/.test(Mind.note()) && /بتحب الرسم/.test(Mind.note())), 'her memory in words (a line that was ready before it came gets it as a note: talk.js)' + at);
     ok(await p.evaluate(() => Talk.seenWithin(1000)), 'somebody is always in the car: she waits for no face' + at);
+    // Jan 1: «مفيش إنترنت» on a box whose SIM was working: the browser's word isn't believed there, and a house that doesn't answer is called that, with why
+    const hw = await p.evaluate(async () => { Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }); FaridaNative.houseWhy = () => 'Running · same · diallate'; const w = (f) => new Promise((r) => { let n = 0; const t = setInterval(() => { if (f() || ++n > 120) { clearInterval(t); r(); } }, 100); }), e = document.getElementById('note');
+      await w(() => /البيت مش بيرد/.test(e.textContent)); const line = e.textContent; FaridaNative.houseWhy = () => ''; await w(() => !e.classList.contains('on')); const after = e.textContent; delete navigator.onLine; return { line, after }; });
+    ok(hw.line === 'البيت مش بيرد · Running · same · diallate' && !/مش بيرد|مفيش نت/.test(hw.after), 'the house is silent, and the line says so and why: ' + JSON.stringify(hw) + at);
     // his buttons on the car's screen (Dec 26): sound, mic, and OFF only on a second tap
     const cc = await p.evaluate(async () => { const C = window.FaridaCarControls, b = document.getElementById('carctl'); if (!C || !b) return { none: true };
       let quit = 0; const q0 = window.FaridaNative.quit; window.FaridaNative.quit = () => { quit++; };

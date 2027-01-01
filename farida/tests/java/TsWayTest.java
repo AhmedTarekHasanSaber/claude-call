@@ -32,6 +32,9 @@ public class TsWayTest {
         ok(TsWay.tag("stuck", "unread", "SocketTimeoutException", "fwdConnectException").equals("stuck-unread-sockettimeout-fwdconnect"), "the tag: " + TsWay.tag("stuck", "unread", "SocketTimeoutException", "fwdConnectException"));
         ok(TsWay.tag("a b.c", "1.2.3.4:55", "x".repeat(99), "y".repeat(99), "z".repeat(99)).matches("[a-z0-9-]{1,44}"), "always a name");
         ok(TsWay.dial("{\"log\":[\"12:00 dial 7.0.0.1:8973: tsnet: backend in state NoState\"]}").equals("stateNoState") && TsWay.dial("{\"log\":[\"dial x: context deadline exceeded\"]}").equals("late") && TsWay.dial("{}").isEmpty(), "why a call broke, in a word");
+        String dead = "http://127.0.0.1:1", live = "http://127.0.0.1:" + p; TsWay.Try ask = (u, k) -> { try { return TsWay.get(u + "/cc/ping", 300, 1000).contains("agent"); } catch (Exception e) { return false; } };
+        ok(TsWay.first(new String[]{dead, live}, ask) == 1, "the kept address is dead, the APK's own answers: that one");
+        ok(TsWay.first(new String[]{live, dead}, ask) == 0 && TsWay.first(new String[]{dead, ""}, ask) == -1, "the kept one first; none = none");
         System.out.println(bad == 0 ? "java ok " + n : "java FAILED"); System.exit(bad == 0 ? 0 : 1);
     }
 }

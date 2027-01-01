@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
             final String st = Ts.state();
             runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.onTs&&onTs(" + org.json.JSONObject.quote(st) + ")", null); });
         }).start();
-        ui.postDelayed(this, "Running".equals(Ts.word()) || Ts.works() ? 60_000 : 5_000);
+        ui.postDelayed(this, "Running".equals(Ts.word()) || Ts.works() ? 60_000 : Car.on(MainActivity.this) ? 15_000 : 5_000);
     } };
 
     // ---- build 8 (Dec 20): her failures reach the NAS by themselves (Diag), the page's «I'm up» watchdog, her control
@@ -880,6 +880,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String micNow() { return MainActivity.micNow(MainActivity.this); }
         @JavascriptInterface public boolean screenOn() { return !screenOff; }
         @JavascriptInterface public boolean owner() { return Owner.is(MainActivity.this); }
+        /** his car: why the house is silent, in codes («Running · same · dial-late»); "" = it answers, or nothing was tried yet */
+        @JavascriptInterface public String houseWhy() { return Ts.silent; }
         @JavascriptInterface public String tsState() { return Ts.last; }   // the newest /state of her Tailscale (no call)
         @JavascriptInterface public int version() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }

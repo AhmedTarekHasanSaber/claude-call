@@ -90,6 +90,7 @@ final class Ts {
     private static volatile long stuckAt, reachedAt; private static volatile int stuckN;
     private static final java.util.concurrent.atomic.AtomicBoolean LOOKING = new java.util.concurrent.atomic.AtomicBoolean();
     private static void stuck(String w) {
+        if (car()) return;   // (there: lost())
         long now = System.currentTimeMillis(); final String un0 = unread; final boolean un = !un0.isEmpty();
         if ("Running".equals(w) && !un) stuckN = 0;
         if (app == null || "Broken".equals(w) || (!un && w.matches("|Running|NeedsLogin|NeedsMachineAuth|Broken")) || Diag.net(app).startsWith("none")) { stuckAt = 0; return; }
@@ -105,15 +106,41 @@ final class Ts {
             } finally { LOOKING.set(false); }
         }, "ts-try").start();
     }
-    /** the house asked through her node, now: "" = it answered, else where it broke */
+    /** the house asked through her node, now: "" = it answered, else where it broke. The address she kept first; out of the house nothing ever changed a wrong one (Nas.tsTake asks at home only), so the one
+     *  her APK came with is tried too, and whichever answers AS THE HOUSE is kept */
     private static String tried() {
-        String t = Nas.tsTarget(app); if (t.isEmpty()) return "noaddress";
+        final String have = Nas.tsTarget(app), own = Nas.tsOwn(app);
+        final String[] said = new String[2], at = { have, own.equals(have) ? "" : own };
+        int k = TsWay.first(at, (t, n) -> { said[n] = one(t); return said[n].isEmpty(); });
+        if (k == 1) { Nas.tsKeep(app, own); fwdAt = 0; Diag.add("tailscale: the kept address was wrong, the APK's own answers"); }
+        if (k >= 0) { silent = ""; return ""; }
+        String w = said[0] == null ? "noaddress" : said[0];
+        silent = (unread.isEmpty() ? word() : "unread") + " · " + (have.isEmpty() ? "none" : said[1] == null ? "same" : "saved+config") + " · " + w + (said[1] == null || said[1].equals(w) ? "" : "/" + said[1]);
+        return w;
+    }
+    /** his car: why the house didn't answer the last real try, in codes (no address); "" = it does */
+    static volatile String silent = "";
+    private static String one(String t) {
         int p;
         try { p = TsWay.port(get("/forward?t=" + t.substring("http://".length()), 1500)); } catch (Throwable e) { return "fwd" + why(e); }
-        try { TsWay.get("http://127.0.0.1:" + p + "/cc/ping", 4_000, 15_000); return ""; } catch (java.io.FileNotFoundException e) { return ""; } catch (TsWay.Said e) { return ""; } catch (Throwable e) {
+        try { String r = TsWay.get("http://127.0.0.1:" + p + "/cc/ping", 4_000, 15_000); return r.contains("\"agent\"") ? "" : "nothouse"; } catch (TsWay.Said e) { return "nothouse"; } catch (Throwable e) {
             String d = ""; try { d = TsWay.dial(get("/state", 800)); } catch (Throwable ignored) { }
             return d.isEmpty() ? "get" + why(e) : "dial" + d;
         }
+    }
+
+    private static volatile long lostAt; private static volatile int lostN;
+    /** His car, asked by CarStats' own thread (no clock of its own): the house silent for three minutes = one real try; the second that fails ends the node and begins it again, with the reason in its name.
+     *  Each waits longer than the last (1.5, 3, 6 … 30 min): a box that is already short of breath isn't made to run */
+    static void lost() {
+        long now = System.currentTimeMillis();
+        if (!car() || works() || now - Nas.viaAt < 180_000 || "NeedsLogin".equals(word()) || now < lostAt || !LOOKING.compareAndSet(false, true)) return;
+        try {
+            String said = tried();
+            if (said.isEmpty()) { lostN = 0; reached(); return; }
+            lostN++; lostAt = System.currentTimeMillis() + Math.min(30 * 60_000L, 90_000L << Math.min(lostN - 1, 5));
+            if (lostN >= 2 && !"noaddress".equals(said)) restart("the house doesn't answer", TsWay.tag("lost", unread.isEmpty() ? word() : "unread", said));
+        } finally { LOOKING.set(false); }
     }
 
     /** One word for the NAS's log (her heartbeat): Running, NeedsLogin, Starting, Broken… */
@@ -157,26 +184,21 @@ final class Ts {
     private static volatile String netSeen = "";
     static void missed() {
         long now = System.currentTimeMillis();
-        if (car() && unread.isEmpty() && !"Running".equals(word())) return;   // (still starting: stuck() is its judge)
+        if (car()) return;   // (there: lost())
         if (miss++ == 0) missFrom = now;
-        if (miss >= 3 && now - missFrom > 120_000 && car()) {   // (the box may only be slow: one patient try before her node is ended, and why it broke goes into the next one's name)
-            if (now - restartAt < 5 * 60_000 || !LOOKING.compareAndSet(false, true)) return;
-            new Thread(() -> { try { String said = tried(); if (said.isEmpty()) reached(); else if (!"noaddress".equals(said)) restart("misses over Tailscale", TsWay.tag("miss", unread.isEmpty() ? word() : "unread", said)); } finally { LOOKING.set(false); } }, "ts-try").start();
-        } else if (miss >= 3 && now - missFrom > 120_000) restart("3 misses over Tailscale", TsWay.tag("miss", unread.isEmpty() ? word() : "unread", unread));
+        if (miss >= 3 && now - missFrom > 120_000) restart("3 misses over Tailscale", TsWay.tag("miss", unread.isEmpty() ? word() : "unread", unread));
     }
     static void reached() {
-        miss = 0; reachedAt = System.currentTimeMillis();
+        miss = 0; lostN = 0; silent = ""; reachedAt = System.currentTimeMillis();
         if (!clean && car()) { clean = true; try { new File(dir(app), "why").delete(); } catch (Throwable ignored) { } }
     }
     private static volatile boolean clean;
     static void netIs(String id) {
         if (id == null || id.equals(netSeen)) return;
-        if (car()) {   // (on the road the network comes and goes all day, and this used to end a node that was fine, without one try: now the house is asked through it first)
+        if (car()) {   // (on the road the network comes and goes all day, and this used to end a node that was fine, without one try)
             if (id.startsWith("none")) return;
             id = id.split("\\|")[0]; if (id.equals(netSeen)) return;
-            boolean was = !netSeen.isEmpty(); netSeen = id; fwdAt = 0;
-            if (!was || System.currentTimeMillis() - restartAt < 5 * 60_000 || !LOOKING.compareAndSet(false, true)) return;
-            new Thread(() -> { try { Thread.sleep(20_000); String said = tried(); if (said.isEmpty()) reached(); else if (!"noaddress".equals(said)) restart("a new network", TsWay.tag("net", said)); } catch (InterruptedException ignored) { } finally { LOOKING.set(false); } }, "ts-try").start();
+            netSeen = id; fwdAt = 0; reachedAt = 0; lostAt = 0; lostN = 0;   // (lost() looks again)
             return;
         }
         boolean first = netSeen.isEmpty(); netSeen = id;

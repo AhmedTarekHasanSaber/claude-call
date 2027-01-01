@@ -139,11 +139,15 @@ final class Nas {
      *  phone app's own file, copied into her assets at build time). */
     static String tsTarget(Context c) {
         String t = prefs(c).getString("ts", "");
-        if (t.matches("http://100\\.[0-9.]+:[0-9]+")) return t;
+        return t.matches("http://100\\.[0-9.]+:[0-9]+") ? t : tsOwn(c);
+    }
+    static void tsKeep(Context c, String t) { prefs(c).edit().putString("ts", t).apply(); }
+    /** the address her APK came with */
+    static String tsOwn(Context c) {
         try (InputStream in = c.getAssets().open("voice/config.json")) {
             ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
             while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
-            t = new org.json.JSONObject(o.toString("UTF-8")).optString("nasTailscale", "");
+            String t = new org.json.JSONObject(o.toString("UTF-8")).optString("nasTailscale", "");
             return t.matches("http://100\\.[0-9.]+:[0-9]+") ? t : "";
         } catch (Exception e) { return ""; }
     }

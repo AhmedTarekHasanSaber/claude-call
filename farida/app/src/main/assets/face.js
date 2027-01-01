@@ -818,8 +818,9 @@
   }
   /** the next frame: at once, as always; in a meeting only while something moves. Between two blinks her eyes are drawn once and stay (an hour of
    *  it was 200 000 full frames of the same picture on a slow tablet that has a talk to write down) */
-  let nap = 0;
+  let nap = 0; const CAR = !!(window.FaridaCar && FaridaCar.on);
   function next(now) {
+    if (CAR) return void setTimeout(() => requestAnimationFrame(safeFrame), 34);   // (about 20 pictures a second: the box has a map, a radio and little breath)
     if (!st.meet || st.blinkAt || now < st.stirTill) return void requestAnimationFrame(safeFrame);
     nap = setTimeout(() => { nap = 0; requestAnimationFrame(safeFrame); }, Math.max(30, Math.min(20000, st.nextBlink - now)));
   }

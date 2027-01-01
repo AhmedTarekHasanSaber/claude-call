@@ -39,6 +39,10 @@ final class TsWay {
     static String word(String json) { Matcher m = Pattern.compile("\"state\"\\s*:\\s*\"([A-Za-z]+)\"").matcher(json == null ? "" : json); return m.find() ? m.group(1) : ""; }
     static int port(String json) { Matcher m = Pattern.compile("\"port\"\\s*:\\s*(\\d+)").matcher(json == null ? "" : json); return m.find() ? Integer.parseInt(m.group(1)) : 0; }
 
+    interface Try { boolean ok(String target, int n); }
+    /** the first of these addresses that answers as the house (an empty one is skipped); -1 = none */
+    static int first(String[] at, Try t) { for (int i = 0; i < at.length; i++) if (at[i] != null && !at[i].isEmpty() && t.ok(at[i], i)) return i; return -1; }
+
     /** the last thing her node wrote about a call it couldn't make, in one word (no address) */
     static String dial(String json) {
         String s = json == null ? "" : json; int i = s.lastIndexOf("dial "); if (i < 0) return "";

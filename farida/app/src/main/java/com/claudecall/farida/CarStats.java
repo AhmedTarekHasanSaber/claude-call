@@ -31,7 +31,7 @@ import java.util.Locale;
  */
 final class CarStats {
     private CarStats() { }
-    private static final int EVERY = 30_000, KEEP = 2880, BATCH = 300;   // 2880 lines = a day of driving at 30 s
+    private static final int EVERY = 60_000, KEEP = 1440, BATCH = 300;   // 1440 lines = a day of driving at a line a minute (it was 30 s: «بقت تعلق», the box is short of breath)
     private static File f;
     private static long rx0 = -1, tx0 = -1, cpu0 = -1, at0;
     private static final SimpleDateFormat HM = new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US);
@@ -45,7 +45,8 @@ final class CarStats {
             while (true) {
                 try { Thread.sleep(n == 0 ? 15_000 : EVERY); } catch (InterruptedException e) { return; }
                 try { ends(app); add(line(app)); } catch (Throwable e) { Log.w("Farida", "car stats: " + e); }
-                if (n++ % 2 == 0) try { send(app); } catch (Throwable e) { Log.w("Farida", "car stats send: " + e); }
+                if (n > 0) try { Ts.lost(); } catch (Throwable e) { Log.w("Farida", "car lost: " + e); }
+                n++; try { send(app); } catch (Throwable e) { Log.w("Farida", "car stats send: " + e); }
             }
         }, "car-stats");
         t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); t.start();
