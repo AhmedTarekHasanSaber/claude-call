@@ -30,9 +30,9 @@ jobs:
       - name: The tablet's build of today (main) and the one APK, for the phones' chips and for the Android 10 emulator's
         if: steps.c.outputs.cache-hit != 'true'
         run: |
-          set -o pipefail; mkdir -p out/arm out/x86; git fetch -q --depth 1 origin main && git worktree add -q ../before FETCH_HEAD; sed -i "s/abiFilters 'arm64-v8a'/abiFilters 'x86_64'/" ../before/farida/app/build.gradle; grep -q "abiFilters 'x86_64'" ../before/farida/app/build.gradle
+          set -o pipefail; mkdir -p out/arm out/x86; git fetch -q --depth 1 origin main && git worktree add -q ../before FETCH_HEAD
           b() { (cd $1 && chmod +x android/gradlew && ./android/gradlew -p farida assembleRelease -PversionCode=$2 $4 $5 --console=plain 2>&1 | grep -vE "^(Download|$)" | tail -25); cp $1/farida/app/build/outputs/apk/release/app-release.apk out/$3-$2.apk; }
-          b ../before 1000 x86/tablet -Pback; b ../before 1003 x86/tablet -Pback; for v in 1002 1004; do b . $v x86/one -Pphone -Pabi=x86_64; b . $v arm/one -Pphone; done; b . 1002 x86/now -Pback -Pabi=x86_64; b . 1002 arm/layan -Playan; ls -la out/*
+          b ../before 1000 x86/tablet -Pback -Pabi=x86_64; b ../before 1003 x86/tablet -Pback -Pabi=x86_64; for v in 1002 1004; do b . $v x86/one -Pphone -Pabi=x86_64; b . $v arm/one -Pphone; done; b . 1002 x86/now -Pback -Pabi=x86_64; b . 1002 arm/layan -Playan; ls -la out/*
       - name: What Android reads in the one APK
         run: |
           T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); A=out/arm/one-1002.apk; $T/aapt2 dump badging $A | grep -E "^(package|sdkVersion|targetSdk|native|launchable)" | cut -c1-200; $T/aapt2 dump permissions $A | sort; M=$($T/aapt2 dump xmltree --file AndroidManifest.xml $A)
