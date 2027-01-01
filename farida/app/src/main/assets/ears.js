@@ -338,7 +338,7 @@
   // his car, a request for the microphone that nobody answers (Dec 26, seen on the box itself: «starting» for ever, no error; Jan 1, 2027: 47 minutes of it on 179 and 181, asked again 80 times, and then
   //      «Could not start audio source»). Chromium answers one request of a page at a time, so each new one only stands in line behind the first: ONE is asked, its late answer is the microphone, and she goes
   //      on at once. Meanwhile Android's own recording is tried beside it (micTry, half a second): the box's mic gives sound and her page still has no answer = the page begins again (the line goes with it;
-  //      twice in half an hour, then her whole process, micNew); the box's mic gives none = nothing to begin again, looked at once a minute till it does
+  //      twice in half an hour, then her whole process, micNew); the box's mic gives none = nothing to begin again, looked at once a minute till it does («ok … 0» = only zeros: Android silences her there, or the box does)
   const Hang = { ms: 12000, more: 15000, min: 60000, wait: 8000, n: 0, last: "", was: "", fresh: 0,
     free: () => !resting && !(window.Talk && Talk.S && Talk.S.state !== "idle"),
     again() {
@@ -346,23 +346,23 @@
       let l = []; try { l = JSON.parse(sessionStorage.getItem("__micnew") || "[]").filter((t) => Date.now() - t < 1800000 && t <= Date.now()); } catch (e) {}
       if (l.length >= 2) { try { if (FaridaNative.micNew && FaridaNative.micNew()) say("her process begins again"); } catch (e) {} return; }
       l.push(Date.now()); try { sessionStorage.setItem("__micnew", JSON.stringify(l)); } catch (e) { return; }
-      Hang.fresh++; say("the box's mic gives sound and her page has no answer: the page begins again"); setTimeout(() => location.reload(), 300);
+      Hang.fresh++; say("the box's mic gives sound and her page has no answer: the page begins again"); setTimeout(() => { let ok = false; try { ok = !!(FaridaNative.micFresh && FaridaNative.micFresh()); } catch (e) {} if (!ok) location.reload(); }, 300);
     },
     ask(audio) {
       const p = navigator.mediaDevices.getUserMedia({ audio: audio }); if (!Zero.car()) return p;
-      let done = false, t = 0; const over = () => { done = true; clearTimeout(t); window.__micTried = null; };
+      let done = false, t = 0; const over = () => { done = true;  clearTimeout(t); window.__micTried = null; };
       window.__micTried = (w) => {
         w = String(w); Hang.last = w; const k = w.replace(/\d+/g, "#"); if (k !== Hang.was) { Hang.was = k; say("the box's own mic: " + w); }
-        if (/^ok/.test(w)) setTimeout(() => { if (!done && Hang.free()) Hang.again(); }, Hang.wait);
+        if (/^ok \d+ [1-9]/.test(w)) setTimeout(() => { if (!done && Hang.free()) Hang.again(); }, Hang.wait);
       };
       const look = () => {
         if (done) return; Hang.n++; if (Hang.n <= 3 || Hang.n % 20 === 0) say("the mic doesn't answer, time " + Hang.n + ": " + native());
         if (!resting) try { FaridaNative.micFront(); } catch (e) {}
-        try { if (FaridaNative.micTry) FaridaNative.micTry(); else if (Hang.n % 5 === 0 && Hang.free()) Hang.again(); } catch (e) {}   // (an app of before 182 has no such look)
+        if (!resting) try { if (FaridaNative.micTry) FaridaNative.micTry(); else if (Hang.n % 5 === 0 && Hang.free()) Hang.again(); } catch (e) {}   // (an app of before 182 has no such look)
         t = setTimeout(look, Hang.n < 3 ? Hang.more : Hang.min);
       };
       t = setTimeout(look, Hang.ms);
-      return p.then((s) => { over(); if (Hang.n) say("the mic answered, after " + Hang.n); Hang.n = 0; return s; }, (e) => { over(); throw e; });
+      return p.then((s) => { over(); if (Hang.n) say("the mic answered, after " + Hang.n); Hang.n = 0; return s; }, (e) => { over(); Hang.n = 0; throw e; });
     } };
   Ears.hang = Hang;
   async function start() {

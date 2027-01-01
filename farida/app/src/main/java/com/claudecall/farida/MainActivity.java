@@ -375,7 +375,8 @@ public class MainActivity extends Activity {
                 return super.onConsoleMessage(m);
             }
             @Override public void onPermissionRequest(PermissionRequest r) {
-                if (hasAll()) { r.grant(r.getResources()); return; }
+                asks++; askAt = android.os.SystemClock.elapsedRealtime();
+                if (hasAll()) { grants++; r.grant(r.getResources()); return; }
                 pending.add(r);
                 if (asking) return;   // Android's question is on screen: answered with its result
                 if (System.currentTimeMillis() - askedAt < 10 * 60 * 1000) answerPending(); else askAll();
@@ -478,6 +479,11 @@ public class MainActivity extends Activity {
     static boolean talkedWithin(long ms) { return talking || System.currentTimeMillis() - talkEnd < ms; }
     /** build 133: the microphone as Android sees it: each recording that runs now (source, the input's type, sN = Android gives it silence), the mode, muted, and the box's inputs. Numbers only */
     static String micNow(Context c) {
+        String s = micSeen(c); return Car.on(c) ? s + " ask." + asks + "." + grants + "." + (askAt == 0 ? "no" : String.valueOf((android.os.SystemClock.elapsedRealtime() - askAt) / 1000)) : s;
+    }
+    /** … and in his car where her page's own requests stand (Jan 1, 2027): how many reached the app, how many it said yes to at once, seconds since the last one */
+    private static volatile int asks, grants; private static volatile long askAt;
+    private static String micSeen(Context c) {
         try {
             AudioManager am = (AudioManager) c.getSystemService(AUDIO_SERVICE); if (am == null || Build.VERSION.SDK_INT < 24) return "-";
             StringBuilder b = new StringBuilder("m" + am.getMode() + (c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED ? "" : " noperm") + (am.isMicrophoneMute() ? " muted" : "") + (inFront ? " front" : " behind"));
@@ -888,6 +894,11 @@ public class MainActivity extends Activity {
             micFrontAt = t; runOnUiThread(() -> { Keep.behind = android.os.SystemClock.elapsedRealtime(); Keep.open(MainActivity.this, true); }); return true;
         }
         @JavascriptInterface public String micNow() { return MainActivity.micNow(MainActivity.this); }
+        /** his car: the box's mic gives sound and her page has no answer: in front (a page begun behind the map may get no microphone), her page again, and behind as always once she hears or after 6 s */
+        @JavascriptInterface public boolean micFresh() {
+            if (!Car.on(MainActivity.this) || talkedWithin(60_000)) return false;
+            runOnUiThread(() -> { if (!inFront) { micFrontAt = Keep.behind = android.os.SystemClock.elapsedRealtime(); Keep.open(MainActivity.this, true); } ui.postDelayed(() -> uiOpen(), inFront ? 0 : 400); }); return true;
+        }
         /** his car (Jan 1, 2027: 47 min of «the mic doesn't answer»): a plain recording of Android's own, half a second of it, beside her page's request that nobody answers: is it the box's microphone,
          *  or her page? One at a time. The word goes to window.__micTried: "ok <ms> <loudest>" | "err <where> …" | "stuck <where>" (then, if it ends after all, its own word too: the mic is back) */
         @JavascriptInterface public boolean micTry() { return Car.on(MainActivity.this) && MicTry.go(MainActivity.this, (w) -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.__micTried&&__micTried('" + w.replaceAll("[^A-Za-z0-9 .-]", "") + "')", null); })); }
