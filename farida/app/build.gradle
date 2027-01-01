@@ -19,6 +19,10 @@ def girl = project.hasProperty('phone') ? 'phone' : project.hasProperty('koky') 
 // which one it is comes from the link (Kid.tab), and the tablet's own doors in it are shut till then (Kid.doors).
 def idOf = girl == 'phone' ? 'com.claudecall.farida' : 'com.claudecall.' + girl
 def layan = girl != null   // (a young one's phone, either of the two)
+// Jan 1, 2027: dist/farida.apk is the one APK alone. The command of before (assembleRelease with no -P of its own) made the tablet's old build: put there, it would pull the tablet back and reach the family's
+// phones. It stops here; the tablet's way back (dist/farida-tablet.apk) is asked for by its name: -Pback
+if (!car && !girl && !project.hasProperty('back') && gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') })
+    throw new GradleException('Farida is ONE APK now: farida/ship-kid.sh phone N "<notes>" (it writes dist/farida.apk). The plain build is only the tablet\'s way back: -Pback. notes/devices/one-apk-built.md')
 
 android {
     namespace 'com.claudecall.farida'
