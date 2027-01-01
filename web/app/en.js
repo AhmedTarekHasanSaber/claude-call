@@ -404,6 +404,7 @@ I18N.add({
 "إصدار 178 مع باقي التطبيقات": "Version 178 with the other apps",
 "إصدار 179 مع باقي التطبيقات": "Version 179 with the other apps",
 "إصدار 181 مع باقي التطبيقات": "Version 181 with the other apps",
+"إصدار 182 مع باقي التطبيقات": "Version 182 with the other apps",
 "إضافات الـ": "add-ons",
 "إضافات الـ {}": "{} add-ons",
 "إعدادات فريدة": "Farida's settings",
