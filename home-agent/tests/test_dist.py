@@ -56,8 +56,31 @@ class DistMirror(unittest.TestCase):
 
     def test_only_known_names(self):
         agent.dist_sync_once()
-        for bad in ("../agent.py", "secret.json", "farida.apk", ""):
+        for bad in ("../agent.py", "secret.json", "farida_apk.json", ""):
             self.assertIsNone(agent.dist_file(bad))
+
+    def one(self, v, body=b"PKone"):
+        a, j = os.path.join(self.d, "one.apk"), os.path.join(self.d, "one.json"); open(a, "wb").write(body); json.dump({"versionCode": v, "sha256": hashlib.sha256(body).hexdigest(), "size": len(body)}, open(j, "w"))
+        for k, x in (("FARIDA_APK", a), ("FARIDA_APK_INFO", j)): p = mock.patch.object(agent, k, x); p.start(); self.addCleanup(p.stop)
+        return a, j
+
+    def test_the_one_apk_is_one_file_for_the_tablet_and_the_phones(self):   # Jan 1, 2027
+        with mock.patch.object(agent, "FARIDA_APK", "/none"): self.assertIsNone(agent.dist_file("farida.apk")); self.assertIsNone(agent.dist_file("farida-version.json"))
+        a, j = self.one(177); self.assertEqual(agent.dist_file("farida.apk")[0], a); d = json.load(open(agent.dist_file("farida-version.json")[0])); self.assertEqual((d["versionCode"], len(d["sha256"])), (177, 64))
+        self.assertEqual(agent._farida_tab_apk(), (a, j, 177)); self.assertIn("farida-phone.apk", agent.DIST_APPS.values())   # (the app of before is still given, as it was)
+
+    def test_the_tablet_alone_can_go_back(self):
+        a, j = self.one(177); self.v["versionCode"] = 178; agent.dist_sync_once()
+        self.assertEqual(agent._farida_tab_apk()[2], 178); self.assertTrue(agent._farida_tab_apk()[0].endswith("farida-tablet.apk")); self.assertEqual(agent.dist_file("farida.apk")[0], a)   # the phones stay on the one APK
+        self.one(179); self.assertEqual(agent._farida_tab_apk()[2], 179)   # forward again: the next number
+
+    def test_no_way_back_up_there_says_nothing(self):
+        said = []; real = agent.urllib.request.urlopen
+        def up(url, timeout=0):
+            if "farida-tablet" in url: raise agent.urllib.error.HTTPError(url, 404, "Not Found", None, None)
+            return real(url, timeout)
+        with mock.patch.object(agent.urllib.request, "urlopen", up), mock.patch.object(agent, "diag", said.append): agent.dist_sync_once()
+        self.assertFalse([x for x in said if "farida-tablet" in x])
 
     def test_her_screen_bundle_too(self):   # Dec 30: APKs as rare as possible: the tablet's page comes from the house
         agent.dist_sync_once()

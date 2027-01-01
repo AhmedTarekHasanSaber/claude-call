@@ -122,7 +122,7 @@ final class Kid {
     }
     private static String home(Context c) { String b = Nas.base(c); return b.startsWith("http://") && !b.startsWith("http://100.") && !b.startsWith("http://127.") && Diag.localNet(c) ? b : ""; }
     private static JSONObject one(Context c) throws Exception {
-        Nas.Res r = Nas.fetch(c, "dist/farida-phone-version.json", 15000, false); if (r.code != 200) return null;
+        Nas.Res r = Nas.fetch(c, "dist/farida-version.json", 15000, false); if (r.code != 200) return null;
         JSONObject j = new JSONObject(r.text()); return j.optInt("versionCode", 0) > 0 && j.optString("sha256", "").matches("[0-9a-fA-F]{64}") ? j : null;
     }
     /** the file is the one Farida and signed by whoever signed this app: the house speaks http, and somebody else's Wi-Fi could answer in its place */
@@ -145,7 +145,7 @@ final class Kid {
                 String b = home(c); JSONObject j = b.isEmpty() ? null : one(c); if (j == null) throw new Exception("no house");
                 final long all = Math.max(1, j.optLong("size", 78_000_000L));
                 Thread eye = new Thread(() -> { try { while (moving) { mv = "%" + Math.min(99, f.length() * 100 / all); Thread.sleep(700); } } catch (InterruptedException ignored) { } }); eye.setDaemon(true); eye.start();
-                Updater.download(b + "/dist/farida-phone.apk", f);
+                Updater.download(b + "/dist/farida.apk", f);
                 if (!Updater.sha256(f).equals(j.getString("sha256").toLowerCase())) { f.delete(); throw new Exception("sha256"); }
                 if (!ours(c, f)) { f.delete(); throw new Exception("not ours"); }
                 moving = false; eye.interrupt(); eye.join(1500); mv = "ask";

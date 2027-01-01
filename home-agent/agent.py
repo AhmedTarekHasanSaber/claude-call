@@ -1092,7 +1092,7 @@ def serve_clips(outside=False):
                     if df[0].endswith(".json"): return self._send(200, open(df[0], "rb").read(), df[1])
                     return self._send_file_range(df[0], df[1])
                 if p in ("/f", "/f/", "/farida.apk"):   # her app for a browser on the tablet (the first install without a cable)
-                    return self._farida("/farida/app.apk", name="Farida.apk")
+                    return self._farida("/farida/app.apk", name="Farida.apk")   # (Jan 1: the one APK, for a new phone of the house too)
                 if p == "/photos/list.json":   # the TV photo screensaver's album list (ids + folder captions)
                     _photos_tv_read(self.client_address[0], self.path)
                     if not _photos["at"]:   # just restarted, not scanned yet: 503 so the TV retries (an empty list read as «no photos»)
@@ -1285,11 +1285,12 @@ def serve_clips(outside=False):
                 if p.endswith(".json"): return self._send(200, open(df[0], "rb").read(), df[1])
                 return self._send_file_range(df[0], df[1])
             if p == "/farida/app.apk":   # resumable (Range: bytes=N-) with its build and sha256: mobile data never takes it twice
+                fa, fj = (FARIDA_APK, FARIDA_APK_INFO) if name else _farida_tab_apk()[:2]   # (a browser's = the one APK, never the tablet's way back)
                 try:
-                    with open(FARIDA_APK, "rb") as fh:
+                    with open(fa, "rb") as fh:
                         size = os.fstat(fh.fileno()).st_size
                         try:
-                            with open(FARIDA_APK_INFO) as fi: info = json.load(fi)
+                            with open(fj) as fi: info = json.load(fi)
                         except (OSError, ValueError): info = {}
                         m = re.fullmatch(r"bytes=(\d+)-", str(self.headers.get("Range") or "").strip())
                         start = int(m.group(1)) if m else 0
@@ -11041,11 +11042,17 @@ def _fprob_now(now):
         else: _fprob["parts"].pop(part, None)
     return out
 
-def _farida_apk_v():
+def _farida_apk_v(apk=None, info=None):
     """her newest build the NAS holds (0 = none)"""
     try:
-        with open(FARIDA_APK_INFO) as f: return int(json.load(f).get("versionCode") or 0) if os.path.exists(FARIDA_APK) else 0
+        with open(info or FARIDA_APK_INFO) as f: return int(json.load(f).get("versionCode") or 0) if os.path.exists(apk or FARIDA_APK) else 0
     except (OSError, ValueError): return 0
+
+def _farida_tab_apk():
+    """(the file, its json, its number) the home's tablet takes. Jan 1, 2027: dist/farida.apk is the one APK, the phones' too, so the way back for the tablet alone is a file of its own
+    (dist/farida-tablet.apk: its build of before, made for Android 9, under a higher number): while that number is the higher one the tablet takes it, and no phone ever does"""
+    a, j = (os.path.join(DIST_DIR, x) for x in ("farida-tablet.apk", "farida-tablet-version.json")); v, b = _farida_apk_v(), _farida_apk_v(a, j)
+    return (a, j, b) if b > v else (FARIDA_APK, FARIDA_APK_INFO, v)
 
 def _fprob_cams(sn):
     """her heartbeat's counters of the cameras' events (f failed; l m v s shown live / split / as a clip / as a picture): a failure stays open until the cameras show again"""
@@ -11282,7 +11289,8 @@ def _farida_apk_sync():
 DIST_DIR = "/data/dist"
 DIST_APPS = {"version.json": "claude-call.apk", "board-version.json": "board.apk", "layan-version.json": "layan.apk",
              "koky-version.json": "koky.apk", "farida-phone-version.json": "farida-phone.apk", "farida-car-version.json": "farida-car.apk",
-             "farida-ui.json": "farida-ui.zip"}   # (the tablet has /farida/app.apk, the TV its own push; farida-ui = her screen without an APK, Dec 30)
+             "farida-ui.json": "farida-ui.zip", "farida-tablet-version.json": "farida-tablet.apk"}   # (the tablet has /farida/app.apk, the TV its own push; farida-ui = her screen without an APK, Dec 30)
+DIST_MAY = {"farida-tablet-version.json"}   # (Jan 1: there only when the tablet had to go back, _farida_tab_apk: most of the time GitHub has none)
 
 # Dec 30: the girls' small apps up to 165 (Koky's) / 164 (Layan's) stop at 40 MB in silence, and their next app is ~75 MB: such a phone is given the small
 # app that can take it (the bridge) first, and the big one once it says it has that. A phone that never said its build (not linked yet) is offered the two in
@@ -11350,19 +11358,22 @@ def dist_sync_once():
             with open(os.path.join(DIST_DIR, vj + ".tmp"), "w") as f: json.dump(want, f, ensure_ascii=False)
             os.replace(os.path.join(DIST_DIR, vj + ".tmp"), os.path.join(DIST_DIR, vj))   # the version last: never one whose file isn't here
             took.append(f"{apk} v{want.get('versionCode')}")
-        except Exception as e: diag(f"dist {apk}: {str(e)[:120]}")
+        except Exception as e:
+            if not (vj in DIST_MAY and getattr(e, "code", 0) == 404): diag(f"dist {apk}: {str(e)[:120]}")
     if took: diag("dist: the house holds " + ", ".join(took))
     return took
 
 def dist_loop():
     time.sleep(120)
     while True:
-        try: _bridge_sync(); dist_sync_once()
+        try: _bridge_sync(); dist_sync_once(); _farida_apk_sync()   # (the one APK: the phones take it from here too, a tablet that is off doesn't hold it back)
         except Exception as e: diag(f"dist loop: {e}")
         time.sleep(1800)
 
 def dist_file(name):
     """(path, content type) of a file the LAN door may give at /dist/<name>, or None."""
+    if name in ("farida.apk", "farida-version.json"):   # Jan 1: the one APK, the same file the tablet takes (/farida/app.apk): kept once on the disk
+        return (FARIDA_APK, "application/vnd.android.package-archive") if name.endswith(".apk") and _farida_apk_v() else (FARIDA_APK_INFO, "application/json; charset=utf-8") if name.endswith(".json") and _farida_apk_v() else None
     if name in DIST_APPS or name in DIST_APPS.values():
         fp = _bridge_file(name) or os.path.join(DIST_DIR, name)
         if os.path.exists(fp): return fp, ("application/json; charset=utf-8" if name.endswith(".json") else "application/zip" if name.endswith(".zip") else "application/vnd.android.package-archive")
@@ -11475,8 +11486,7 @@ def _farida_home(ip, v=0, ts="", fc="", tk="", upd=False):
     if upd and time.time() - _farida_sync["asked"] > 60:   # Dec 22: his tap on her build number: GitHub now, not in 30 min
         _farida_sync.update(asked=time.time(), t=0.0); diag("farida: he tapped her build number: looking for a new build now")
     threading.Thread(target=_farida_apk_sync, daemon=True).start()
-    try: app = int(json.load(open(FARIDA_APK_INFO)).get("versionCode") or 0) if os.path.exists(FARIDA_APK) else 0
-    except (OSError, ValueError): app = 0
+    app = _farida_tab_apk()[2]
     with _wx_lock: wx, at = _wx["data"], _wx["at"]
     return {"t": time.time(), "weather": wx, "wx_at": at, "app": app, "net": _farida_net(ip),
             "cams": [{"n": c["name"], "l": c["label"]} for c in _portal_cams()]}
@@ -13025,7 +13035,7 @@ def farida_cmd(what):
     if what == "devices": return farida_devices.view(farida_kidapp.R)   # Jan 1: whose devices are linked, in ids and numbers
     if what in ("phone", "phone usb"):   # Dec 31: a person's Xiaomi phone on the NAS's cable: only when asked
         try:
-            with open(os.path.join(DIST_DIR, "farida-phone-version.json")) as fh: v = int(json.load(fh).get("versionCode", 0))
+            v = _farida_apk_v()
         except (OSError, ValueError, TypeError): v = 0
         if what == "phone usb":
             if _ftab["busy"]: return "the tablet is being looked for on the same cable: again in a few minutes"
@@ -15629,7 +15639,8 @@ def farida_tablet_tick(now=None, asked=False):
 
 def _farida_tick(now, asked=False):
     d = _ftab_load(); before = json.dumps(d, sort_keys=True)
-    have = _farida_apk_sync()
+    have = _farida_apk_sync(); tab = _farida_tab_apk()
+    if tab[2] > (have or 0): have = tab[2]
     if farida_meet.busy(now): return 300   # build 85: she is in a meeting: a build put on the tablet from here would end her app, and the writing with it (her own updates wait for its end too)
     want = have if have and have != d.get("bad_v") else 0   # a build that didn't take isn't tried again (a newer one is)
     try: nv = _net_view()
@@ -15668,8 +15679,8 @@ def _farida_tick(now, asked=False):
             mac = next((x.get("mac") for x in nv if x.get("ip") == ip), "")
             if mac: d["mac"] = mac
             if want and on >= want and d.get("need") == "install": d["need"] = ""; d.pop("err", None)   # on it (he put it on)
-            if want and on < want and os.path.exists(FARIDA_APK):
-                rc, out = _fadb("-s", serial, "install", "-r", "-g", FARIDA_APK, t=300)
+            if want and on < want and os.path.exists(tab[0]):
+                rc, out = _fadb("-s", serial, "install", "-r", "-g", tab[0], t=300)
                 if "Success" in out:
                     after = _farida_on(serial)
                     if after is not None and after < want: _farida_bad(d, want, after, "the Wi-Fi")

@@ -638,6 +638,7 @@ I18N.add({
 "اكتب حجم باقة النت بالظبط زي ما هو في الفاتورة": "Enter your internet plan size exactly as it is on the bill",
 "اكتب ردّك": "Type your reply",
 "اكتب رقم بالجيجا": "Enter a number in GB",
+"لسه مفيهوش فريدة؟ افتح العنوان ده في متصفح الجهاز وهو على واي فاي البيت:": "No Farida on it yet? Open this address in the device's browser, on the home Wi-Fi:",
 "اكتبه في تطبيق موبايله وهو على واي فاي البيت، في خلال 10 دقايق": "Type it in their phone's app on the home Wi-Fi, within 10 minutes",
 "الأجهزة": "Devices",
 "الأجهزة اللي أعرفها": "Devices I know",

@@ -1,9 +1,10 @@
 #!/bin/sh
+# Jan 1, 2027: `phone` is THE ONE APK (the home's tablet and every phone): it goes into dist/farida.apk, and it is the only build that may go there. dist/farida-phone.*, layan.* and koky.* are left as they are (notes/devices/one-apk-built.md).
 # farida/ship-kid.sh <phone|layan|koky> <versionCode> "<notes>": a young one's own build of the same Farida (-Playan / -Pkoky), into dist/<who>.apk + dist/<who>-version.json.
 # Run it after the tablet's build, with the same number (rule 11): her phone updates itself from these two files only (Updater.java). Pack the page first (tools/farida_ui_pack.py).
 # Needs ANDROID_HOME, CC_KEYSTORE and the keystore's password in the environment, as the tablet's build does.
 set -e
-cd "$(dirname "$0")/.."; W=$1; N=$2; case "$W" in phone) F=farida-phone; P=com.claudecall.farida;; layan|koky) F=$W; P=com.claudecall.$W;; *) echo "phone, layan or koky"; exit 1;; esac; [ "$N" -gt 0 ]
+cd "$(dirname "$0")/.."; W=$1; N=$2; case "$W" in phone) F=farida; P=com.claudecall.farida;; layan|koky) F=$W; P=com.claudecall.$W;; *) echo "phone, layan or koky"; exit 1;; esac; [ "$N" -gt 0 ]
 [ ! -f "dist/$F-version.json" ] || [ "$(python3 -I -S -c "import json,sys;print(json.load(open(sys.argv[1]))['versionCode'])" "dist/$F-version.json")" -lt "$N" ] || { echo "her number is already $N or above"; exit 1; }
 android/gradlew -q -p farida assembleRelease -PversionCode="$N" -P"$W"
 A=farida/app/build/outputs/apk/release/app-release.apk

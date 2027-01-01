@@ -16,6 +16,8 @@
   for ships without asking him again (still gathered with what is waiting); only our own ideas are asked first (rule 7).
 - (اتغيّر: «كل كام يوم» قديمة، دلوقتي نسخة كل ساعة لو فيه جديد نيتف، شوف «HOURLY releases» تحت.)
 
+- **(Jan 1, 2027: «apk واحد لكل الاجهزه»)** `dist/farida.apk` = فريدة الواحدة (`farida/ship-kid.sh phone N`)، للتابلت ولكل موبايل. `farida-phone` و`layan` و`koky` واقفين على 176 بقصد، وما يتبنوش تاني. التفاصيل والرجوع: `devices/one-apk-built.md`.
+
 (قاعدة 8 من قواعد كل التطبيقات في CLAUDE.md. «rule N» في الملف ده = القواعد دي.)
 
   8. A tap on the version number checks for an update AT ONCE in EVERY app (he said Dec 29 «سيبها زي تطبيق هبة …», then «ال برامج كلها لو ضغطت علي رقم النسخه يدور علي اخر اصدار»): «دي آخر نسخة ✓», or the newer one is downloaded and installed then and there (Heba's `Updater.res` / `upNow`).

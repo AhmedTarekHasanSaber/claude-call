@@ -212,7 +212,7 @@ def one():
     need("a phone is never asked «which home?»", homes() == h0, homes()); open_(25); tap("Got it"); t = texts(); shot("one-link"); need("a new phone asks for its code", any("الكود" in x or "اربطيني" in x for x in t), t[:5]); sh("input keyevent 3"); time.sleep(3); need("the home button is the phone's own", F not in top(), top())
     post(_board_pair=[200, {"ok": True, "only": "place"}], _board_fix=[200, {"ok": True, "on": False}]); code(); ok = until(lambda: kid("paired") == "true", 40, 2); shot("one-linked"); need("linked with a code", ok, texts()[:5])
     need("linked: the owner's door is shut, no home door", any("Admin" in x for x in shut_()) and homes() == h0, shut_()); open_(); need("linked: still a phone", pref(F, "farida", "role") == "", pref(F, "farida", "role"))
-    shutil.copy(os.path.join(APKS, "one-1004.apk"), os.path.join(H, "dist", "farida-phone.apk")); b = open(os.path.join(APKS, "one-1004.apk"), "rb").read(); json.dump({"versionCode": 1004, "sha256": hashlib.sha256(b).hexdigest()}, open(os.path.join(H, "dist", "farida-phone-version.json"), "w"))
+    shutil.copy(os.path.join(APKS, "one-1004.apk"), os.path.join(H, "dist", "farida.apk")); b = open(os.path.join(APKS, "one-1004.apk"), "rb").read(); json.dump({"versionCode": 1004, "sha256": hashlib.sha256(b).hexdigest()}, open(os.path.join(H, "dist", "farida-version.json"), "w"))
     time.sleep(31); sh(f"am force-stop {F}"); n0 = len(hits())
     for n in range(3):   # (she looks when she starts, then every ten minutes: a start where the house wasn't found yet waits for the next look, so she is started again)
         open_(8 + 10 * n); sh("input keyevent 3"); ok = until(lambda: ver(F) == 1004 or asks(), 110, 3)
