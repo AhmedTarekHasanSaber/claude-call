@@ -85,6 +85,8 @@ async function open(b, nas, query) {
     navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error('denied'), { name: 'NotAllowedError' }));
   });
   await page.goto('https://farida.app/index.html' + (query || '?noears&nohear&day'));
+  // a fixed day clock (10:30, ticking), as in build9_ui: run at a prayer time, its card opens over her face and moves the number below the ✕
+  await page.waitForFunction(() => window.FaridaPlug); await page.evaluate(() => { const t0 = Date.now(), base = new Date(2026, 11, 20, 10, 30).getTime(); FaridaPlug.clock = () => new Date(base + Date.now() - t0); FaridaPlug.closeCard(); });
   return { page, errs };
 }
 
