@@ -274,7 +274,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         // Jan 1, 2027, the one Farida for every kind: a new device is asked what it is (Pick); a TV has no face of hers, its own screens; an app of before that gave all it had opens the one Farida
-        if (Kind.ask(this) || Kind.tv(this)) { startActivity(new Intent(this, Pick.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish(); return; }
+        if (Kind.ask(this) || Kind.tv(this)) { startActivity(new Intent(Intent.ACTION_MAIN).setClass(this, Pick.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish(); return; }
         if (com.claudecall.tv.Hand.gave(this)) { try { startActivity(new Intent().setClassName(com.claudecall.tv.Hand.ONE, com.claudecall.tv.Hand.ONE + ".MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable ignored) { } finish(); return; }
         // build 23, his kill switch (Quit.java): closed by him = only his tap on her icon (or her home screen) opens her
         // again, and that clears the mark; anything else that starts her meanwhile finds her closed and goes
@@ -541,7 +541,7 @@ public class MainActivity extends Activity {
         if (path.startsWith("farida/event/") && path.split("\\?", 2)[0].endsWith(".mp4")) return none(403);
         // Farida 2: her conf (the Gemini key from his phone), the heartbeat and the house's answers: only with her key
         boolean mine = mine(path);
-        if (path.startsWith("farida/home.json")) path += (path.contains("?") ? "&" : "?") + "ts=" + Ts.word();   // her Tailscale, for the NAS's log
+        if (path.startsWith("farida/home.json")) path += (path.contains("?") ? "&" : "?") + "ts=" + Ts.word() + CarDebug.word(this);   // her Tailscale, for the NAS's log
         Nas.Res r = Nas.fetch(this, path, 30000, mine);
         Map<String, String> h = new HashMap<>();
         h.put("Cache-Control", "no-store");

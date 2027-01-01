@@ -1,6 +1,6 @@
 """Jan 1, 2027 (he said «نفس التطبيق الواحد يبقى لكل الأجهزة بما فيهم التلفزيون والعربية», and the controls from his phone): the car's box and the TV among his devices, their switches held here in the
 house, and the one Farida on the TV in place of Claude TV, with the way back."""
-import zipfile, json, os, stat, subprocess, sys, tempfile, unittest
+import zipfile, json, os, stat, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..")); import agent as A, farida_kinds as K, farida_car as C, farida_places as P, farida_devices as D, farida_news_tv as N, farida_board_tv as B
 TV = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tv.sh")
@@ -48,7 +48,17 @@ class Car(Base):
         K.switch("car", "news", 0); self.assertEqual(C.gate("/farida/news")[0], 403)
     def test_the_choices_for_its_start_go_with_the_time_he_made_them_and_only_then(self):
         K.switch("car", "news", 0); self.assertEqual(K.car_conf(), {}); K.switch("car", "hot", 1, now=5); K.switch("car", "adbw", 0, now=7)
-        self.assertEqual(K.car_conf(), {"at": 7000, "hot": 1, "usb": 1, "adbw": 0})
+        self.assertEqual(K.car_conf(), {"at": 7000, "hot": 1, "adbw": 0})   # (USB was never moved: it isn't said)
+        K.switch("car", "news", 1, now=9); self.assertEqual(K.car_conf()["at"], 7000)
+    def test_the_box_says_how_its_three_stand(self):
+        f = lambda: {x: v for x, v in K.rows(car=(1, 179))[0]["f"].items() if x in K.START}; self.addCleanup(K.BOX.update, cs="")
+        K.switch("car", "hot", 0, now=5); K.BOX["cs"] = "111.0"; self.assertEqual(f()["hot"], 0)   # (his word is on its way)
+        K.BOX["cs"] = "011.5000"; self.assertEqual(f(), {"usb": 0, "adbw": 1, "hot": 1})             # (he moved them on the box after)
+        K.switch("car", "adbw", 0, now=8); self.assertEqual(K.car_conf(), {"at": 8000, "adbw": 0})
+        for w in ("", "x", "11.5", "110.-1"): K.BOX["cs"] = w; self.assertEqual(f()["adbw"], 0)
+    def test_his_phone_lets_the_car_go(self):
+        C.S.update(till=time.time() + 600); self.assertTrue(C.take("cd" * 32, True)); K.switch("car", "news", 0)
+        self.assertEqual(D.op({"del": "car"})[1], ""); self.assertFalse(C.paired()); self.assertTrue(K.may("car", "news"))
     def test_his_phone_opens_the_cars_place_and_it_shows_once_it_is_in(self):
         self.assertEqual(A._farida_things() if not os.path.exists("/data/tv_ip") else [], [])
         with mock.patch.object(A, "_farida_tab_key", return_value=""):

@@ -25,11 +25,13 @@ public class Pick extends Activity {
     private TextView line;
     private LinearLayout row;
     private boolean went;
+    private String sure = "";
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         String now = Kind.of(this);
-        boolean again = getIntent().getBooleanExtra("again", false) && !Kid.paired(this) && (now.equals("phone") || now.equals("tablet")) && !Owner.is(this) && !Kid.tab(this);   // (he chose wrong: only until it is linked)
+        boolean again = getIntent().getBooleanExtra("again", false) && !Kid.paired(this) && !Owner.is(this) && !Kid.tab(this);   // (he chose wrong: only until it is linked)
+        if (now.equals("tv") && !Kind.isTv(this) && Kind.before(this, "tv").isEmpty() && Intent.ACTION_MAIN.equals(String.valueOf(getIntent().getAction()))) again = true;   // (a phone that was called a TV by mistake: her icon asks again)
         if (!now.isEmpty() && !again) { go(now); return; }
         draw();
         String want = String.valueOf(getIntent().getStringExtra("kind"));
@@ -70,12 +72,15 @@ public class Pick extends Activity {
     private GradientDrawable box(int in, int edge, int w) { GradientDrawable g = new GradientDrawable(); g.setColor(in); g.setCornerRadius(dp(22)); g.setStroke(dp(w), edge); return g; }
 
     private void take(final String k) {
+        if (!k.equals(Kind.looks(this)) && (k.equals("car") || k.equals("tv")) && !sure.equals(k)) {   // (a wrong tap on a phone)
+            sure = k; line.setText("الجهاز ده شكله مش " + (k.equals("car") ? "عربية" : "تلفزيون") + ". لو هو فعلًا كده دوس عليها تاني"); return;
+        }
         if (went) return; went = true; row.setVisibility(View.INVISIBLE);
         final boolean old = !Kind.before(this, k).isEmpty();
         line.setText(old ? "لحظة، بنقل كل حاجة من فريدة القديمة…" : "لحظة…");
         new Thread(() -> {
             String bad = Kind.choose(getApplicationContext(), k);
-            runOnUiThread(() -> { if (bad.isEmpty()) go(k); else { line.setText("حاجات فريدة القديمة مااتنقلتش (" + bad + "). هبدأ من جديد، والقديمة زي ما هي."); line.postDelayed(() -> go(k), 6000); } });
+            runOnUiThread(() -> { if (bad.isEmpty()) go(k); else { line.setText("حاجات فريدة القديمة مااتنقلتش، والقديمة زي ما هي. حدّثها الأول وجرّب تاني (" + bad + ")"); went = false; row.setVisibility(View.VISIBLE); } });
         }, "pick").start();
     }
 

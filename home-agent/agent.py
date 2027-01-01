@@ -11590,6 +11590,7 @@ def _farida_home_car(ip, who, qs):
     """home.json for the car (and for a Farida nobody let in: the weather, as ever, and no place in the tablet's state)"""
     v = int(qs["v"]) if str(qs.get("v", "")).isdigit() else 0
     if who == "car":
+        farida_kinds.BOX["cs"] = str(qs.get("cs") or "")[:24]
         gone = farida_car.seen(_via_of(ip), v=v, ts=re.sub(r"[^A-Za-z]", "", str(qs.get("ts") or ""))[:16], **({"tk": _farida_pairs(qs["tk"], _FARIDA_TK)} if qs.get("tk") else {}))
         if gone: diag(f"farida car: a word from her after {gone} min of silence (over {_via_of(ip)}, build {v})")
         threading.Thread(target=_farida_apk_sync, daemon=True).start()

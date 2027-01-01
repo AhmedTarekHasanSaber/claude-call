@@ -346,6 +346,7 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
       await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-devs-kinds.png') });
       p.once('dialog', (d) => d.dismiss()); await p.click(tv + '[data-dk=tvone]'); await p.waitForTimeout(600); if (lp().dev && lp().dev.tv) errs.push('the TV changed without his yes');
       p.once('dialog', (d) => d.accept()); await p.click(tv + '[data-dk=tvone]'); await p.waitForTimeout(1200); if (JSON.stringify(lp().dev) !== '{"tv":"one"}') errs.push('the one Farida on the TV: ' + JSON.stringify(lp()));
+      p.once('dialog', (d) => d.dismiss()); await p.click(car + '[data-dk=del]'); await p.waitForTimeout(500); if (lp().dev && lp().dev.del) errs.push('the car unlinked without his yes');
       p.once('dialog', (d) => d.accept()); await p.click(me + '[data-dk=addcar]'); await p.waitForTimeout(1200); if (JSON.stringify(lp().dev) !== '{"code":{"who":"him","kind":"car"}}') errs.push('the car\'s code: ' + JSON.stringify(lp())); }
     MINE = null; delete k1.devs; }
   // Dec 30 («امسح هبه اللي فوق»): her slot has its own delete; gone = off the persons page

@@ -29,6 +29,7 @@ public class CarSettings extends Activity {
         l.addView(sw("الهوت سبوت يفتح مع كل تشغيل", CarDebug.hotspot(this), (v, on) -> { String w = CarDebug.chooseHotspot(this, on); if (w != null) hot = w; }));
         state = new TextView(this); state.setTextSize(18); state.setGravity(Gravity.END); state.setPadding(0, 24, 0, 24);
         l.addView(state);
+        if (Kid.every(this)) { Button k = new Button(this); k.setText("نوع الجهاز غلط؟"); k.setTextSize(16); k.setOnClickListener(v -> { startActivity(new android.content.Intent(this, Pick.class).putExtra("again", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); finish(); }); l.addView(k); }
         Button back = new Button(this); back.setText("رجوع"); back.setTextSize(20); back.setOnClickListener(v -> finish());
         l.addView(back);
         setContentView(l);

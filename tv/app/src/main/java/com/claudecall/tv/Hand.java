@@ -35,8 +35,8 @@ public class Hand extends ContentProvider {
         return gave(c);
     }
     public static boolean gave(Context c) { return !ONE.equals(c.getPackageName()) && mark(c).getBoolean("gave", false) && one(c); }
-    /** the one Farida is on this device, signed as this app is */
-    static boolean one(Context c) { try { return c.getPackageManager().checkSignatures(c.getPackageName(), ONE) == PackageManager.SIGNATURE_MATCH; } catch (Exception e) { return false; } }
+    /** the one Farida is on this device, signed as this app is, and awake (put to sleep = the way back) */
+    static boolean one(Context c) { try { return c.getPackageManager().checkSignatures(c.getPackageName(), ONE) == PackageManager.SIGNATURE_MATCH && c.getPackageManager().getApplicationInfo(ONE, 0).enabled; } catch (Exception e) { return false; } }
 
     private void ours() {
         Context c = getContext(); int u = Binder.getCallingUid();

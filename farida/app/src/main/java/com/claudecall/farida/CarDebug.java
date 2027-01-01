@@ -23,7 +23,9 @@ final class CarDebug {
     static boolean wifi(Context c) { return prefs(c).getBoolean("dbgWifi", true); }
     static void choose(Context c, boolean usb, boolean wifi) { prefs(c).edit().putBoolean("dbgUsb", usb).putBoolean("dbgWifi", wifi).apply(); ensure(c); }
     /** the box's hotspot at every start: OFF unless he turns it on in her settings */
-    static boolean hotspot(Context c) { return prefs(c).getBoolean("hotspot", false); }
+    static boolean hotspot(Context c) { return prefs(c).getBoolean("hotspot", Kid.every(c)); }   // (in the one Farida it opens by itself: he said Jan 1, 2027 «أول ما التطبيق يشتغل يفتح الهوت سبوت»)
+    /** how the box stands now, for the switches on his phone: USB, wireless, hotspot, and the last word of his phone it took */
+    static String word(Context c) { return !Kid.every(c) || !Car.on(c) ? "" : "&cs=" + (usb(c) ? 1 : 0) + (wifi(c) ? 1 : 0) + (hotspot(c) ? 1 : 0) + "." + prefs(c).getLong("houseAt", 0); }
     static String chooseHotspot(Context c, boolean on) { prefs(c).edit().putBoolean("hotspot", on).apply(); return on ? CarHotspot.start(c) : null; }
 
     /** his choices for the box's start, from his phone (the house's home.json «cs»): only a word newer than the last one of his phone's, so what he chooses on the box itself stays till he moves it there again */
@@ -31,8 +33,8 @@ final class CarDebug {
         final Context c = c0.getApplicationContext(); if (!Car.on(c)) return;
         try {
             org.json.JSONObject o = new org.json.JSONObject(j); long at = o.optLong("at", 0); if (at <= prefs(c).getLong("houseAt", 0)) return;
-            boolean hot = o.optInt("hot", 0) == 1, was = hotspot(c);
-            prefs(c).edit().putLong("houseAt", at).putBoolean("dbgUsb", o.optInt("usb", 1) == 1).putBoolean("dbgWifi", o.optInt("adbw", 1) == 1).putBoolean("hotspot", hot).commit();
+            boolean was = hotspot(c), hot = o.has("hot") ? o.optInt("hot") == 1 : was;   // (only what he moved there)
+            prefs(c).edit().putLong("houseAt", at).putBoolean("dbgUsb", o.has("usb") ? o.optInt("usb") == 1 : usb(c)).putBoolean("dbgWifi", o.has("adbw") ? o.optInt("adbw") == 1 : wifi(c)).putBoolean("hotspot", hot).commit();
             ensure(c); if (hot && !was) { String w = CarHotspot.start(c); if (w != null) Diag.add("car hotspot: " + w); }
             Diag.add("car settings: from his phone");
         } catch (Exception e) { Diag.add("car settings: " + e.getClass().getSimpleName()); }
@@ -63,7 +65,7 @@ final class CarDebug {
             String p = c.getPackageName(), want[] = { p + "/com.claudecall.farida.CarHands", p + "/com.claudecall.farida.AutoTap" };
             String cur = Settings.Secure.getString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES); cur = cur == null ? "" : cur;
             String was = cur;
-            if (com.claudecall.tv.Hand.ONE.equals(p) && cur.contains(Kind.CAR + "/")) {   // (Jan 1, 2027: the app of before gave all it had and stands still: its hands rest too; if it comes back it turns them on itself)
+            if (com.claudecall.tv.Hand.ONE.equals(p) && Kind.CAR.equals(Kind.prefs(c).getString("from", "")) && cur.contains(Kind.CAR + "/")) {   // (Jan 1, 2027: the app of before gave all it had and stands still: its hands rest too; if it comes back it turns them on itself)
                 StringBuilder k = new StringBuilder(); for (String x : cur.split(":")) if (!x.startsWith(Kind.CAR + "/")) k.append(k.length() > 0 ? ":" : "").append(x); cur = k.toString();
             }
             StringBuilder b = new StringBuilder(cur); boolean add = false;

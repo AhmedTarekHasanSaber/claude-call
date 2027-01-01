@@ -41,13 +41,18 @@ def may(kind, x):
     f = row(kind).get("f") or {}; return bool(f.get(x, dict(KINDS[kind]).get(x, 0)))
 
 
+START = ("usb", "adbw", "hot")   # the car's three at its start: they live on the box, and it says how they stand
 def switches(kind): return {x: int(may(kind, x)) for x, _ in KINDS[kind]}
 
 
 def switch(kind, x, v, now=None):
     if kind not in KINDS or x not in dict(KINDS[kind]): raise ValueError("المفتاح ده مش موجود")
     with _lock:
-        r = _load().setdefault(kind, {}); r.setdefault("f", {})[x] = int(bool(v)); r["at"] = int((now or time.time()) * 1000); _save()
+        r = _load().setdefault(kind, {})
+        if kind == "car" and x in START and _stands(): [r.get("f", {}).pop(y, None) for y in START]   # (it took those already, and may have moved on by his hand there: only the new one goes)
+        r.setdefault("f", {})[x] = int(bool(v))
+        if kind == "tv" or x in START: r["at"] = int((now or time.time()) * 1000)
+        _save()
     return "✓ اتفتح" if v else "✓ اتقفل"
 
 
@@ -63,18 +68,31 @@ def in_his_words(why):
     return "ما اكتملتش: القديم زي ما هو"
 
 
+BOX = {"cs": ""}   # (RAM: what the box said last)
+def _stands():
+    """the car's three as the box says they stand ("110.<the last word of his it took>"); {} while a newer word of his is on its way"""
+    m = re.fullmatch(r"([01]{3})\.(\d{1,15})", BOX["cs"]); return dict(zip(START, map(int, m[1]))) if m and int(m[2]) >= int(row("car").get("at") or 0) else {}
+
+
 def rows(car=None, tv=None, now=None, can=False):
     """for his page: [{id, kind, n, f, ago, v}] of the car (when one was let in) and the TV (when the house has one); car = (when it spoke last, its build), tv = the same"""
     now = now or time.time()
-    def r(k, s): return {"id": k, "kind": k, "n": str(row(k).get("n") or ""), "main": False, "f": switches(k), "ago": int((now - s[0]) / 60) if s[0] else None, "v": int(s[1] or 0), **({"one": int(one()), "can": int(can)} if k == "tv" else {}), **({"said": SAID[k]} if SAID.get(k) else {})}
+    def r(k, s): return {"id": k, "kind": k, "n": str(row(k).get("n") or ""), "main": False, "f": {**switches(k), **(_stands() if k == "car" else {})}, "ago": int((now - s[0]) / 60) if s[0] else None, "v": int(s[1] or 0), **({"one": int(one()), "can": int(can)} if k == "tv" else {}), **({"said": SAID[k]} if SAID.get(k) else {})}
     return ([r("car", car)] if car else []) + ([r("tv", tv)] if tv else [])
 
 
 # ---- the car
+def forget_car():
+    """his «فك الربط» on the car's row: its key is out (farida_car), his switches and its name go too"""
+    import farida_car
+    farida_car.forget()
+    with _lock: _load().pop("car", None); _save()
+
+
 def car_conf():
     """what goes to the box with its settings: his three choices for its start, and when he moved them last ({} = he never did: the box's own stand)"""
-    r = row("car"); f = switches("car")
-    return {"at": r["at"], "hot": f["hot"], "usb": f["usb"], "adbw": f["adbw"]} if r.get("at") and {"hot", "usb", "adbw"} & set(r.get("f") or {}) else {}
+    r = row("car"); f = {x: v for x, v in (r.get("f") or {}).items() if x in START}   # (only what he moved here)
+    return {"at": r["at"], **f} if r.get("at") and f else {}
 
 
 CAR_PATHS = {"/farida/news": "news", "/farida/cmd": "cmd", "/farida/devices": "cmd", "/farida/mind": "mind", "/farida/mind.json": "mind"}

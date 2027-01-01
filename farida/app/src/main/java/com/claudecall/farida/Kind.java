@@ -68,9 +68,13 @@ final class Kind {
         try {
             String old = before(c, k);
             if (!old.isEmpty()) bad = take(c, old);
-            if (k.equals("car")) { Nas.prefs(c).edit().putString("role", "car").commit(); }
+            if (!bad.isEmpty()) return bad;   // (the app of before goes on as it was, and this one is still nothing: never two of her with one key)
+            SharedPreferences n = Nas.prefs(c);
+            if (k.equals("car")) n.edit().putString("role", "car").commit();
+            else if ("car".equals(n.getString("role", ""))) n.edit().remove("role").remove("key").commit();   // (he chose the car by mistake: its key goes with it)
             p.edit().putString("k", k).commit(); doors(c);
         } finally { p.edit().remove("busy").commit(); }
+        others(c);   // (a service of hers that Android started again meanwhile began as nothing: it begins again as what the device is)
         return bad;
     }
 
@@ -95,27 +99,33 @@ final class Kind {
     /** all that the app of before holds: its settings (her key, his choices), its files (her Tailscale, what waits for the house), her page's own store. The app of before stands still from the
      *  first question; if anything fails it is itself again, and this one begins as a new one */
     static String take(Context c, String pkg) {
+        ArrayList<String> laid = null; Bundle put = null; File root = new File(c.getApplicationInfo().dataDir);
         ContentResolver r = c.getContentResolver(); Uri u = Uri.parse("content://" + pkg + ".hand");
         try {
             r.call(u, "begin", null, null); Thread.sleep(1500);
             Bundle ps = r.call(u, "prefs", null, null), fs = r.call(u, "files", null, null);
             if (ps == null || fs == null) throw new Exception("no answer");
-            File root = new File(c.getApplicationInfo().dataDir), tmp = new File(c.getCacheDir(), "hand"); wipe(tmp);
-            ArrayList<String> names = fs.getStringArrayList("files"); int n = 0;
+            File tmp = new File(c.getCacheDir(), "hand"); wipe(tmp);
+            ArrayList<String> names = fs.getStringArrayList("files"), got = new ArrayList<>(); int n = 0;
             for (String f : names == null ? new ArrayList<String>() : names) {
                 if (f.contains("..") || !f.matches("(files|app_webview|databases)/.+")) continue;
                 File to = new File(tmp, f); to.getParentFile().mkdirs();
                 try (InputStream in = r.openInputStream(u.buildUpon().path("/" + f).build()); FileOutputStream o = new FileOutputStream(to)) { byte[] b = new byte[65536]; int k; while ((k = in.read(b)) > 0) o.write(b, 0, k); }
                 catch (java.io.FileNotFoundException gone) { to.delete(); continue; }
-                n++;
+                n++; got.add(f);
             }
+            laid = got; put = ps;
             for (String f : new String[] { "app_webview", "databases" }) if (new File(tmp, f).isDirectory()) { wipe(new File(root, f)); }
             lay(tmp, root);
-            int k = 0; for (String name : ps.keySet()) { Bundle b = ps.getBundle(name); if (b != null) { put(c.getSharedPreferences(name, Context.MODE_PRIVATE), b); k += b.size(); } }
+            int k = 0; for (String name : ps.keySet()) { Bundle b = ps.getBundle(name); if (b != null && !name.equals("kind")) { put(c.getSharedPreferences(name, Context.MODE_PRIVATE), b); k += b.size(); } }
             r.call(u, "done", null, null); wipe(tmp);
             prefs(c).edit().putString("from", pkg).putString("took", n + " files, " + k + " settings").commit();
             return "";
         } catch (Throwable e) {
+            if (laid != null) {   // (what was laid here goes before the app of before is itself again)
+                for (String f : laid) new File(root, f).delete();
+                for (String name : put.keySet()) if (!name.equals("kind")) c.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit();
+            }
             try { r.call(u, "back", null, null); } catch (Throwable ignored) { }
             android.util.Log.w("Farida", "hand: " + e); return e.getClass().getSimpleName() + (e.getMessage() == null ? "" : " " + e.getMessage().substring(0, Math.min(60, e.getMessage().length())));
         }
