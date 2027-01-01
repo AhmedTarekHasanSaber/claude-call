@@ -92,7 +92,7 @@ jobs:
             tail -12 /tmp/o.txt | cut -c1-900 | sed 's/^/     /'
             [ -d ../before ] || { git fetch -q --depth 1 origin main && git worktree add -q ../before FETCH_HEAD; }
             if one ../before $t; then echo "FAIL $t"; bad=1; else echo "same on main: $t"; fi
-          done; ls $TMPDIR | head -80; exit $bad
+          done; for f in $TMPDIR/cc-devs*.png; do [ -f $f ] && { command -v convert >/dev/null || sudo apt-get install -y -q imagemagick >/dev/null 2>&1; echo "PIC $(basename $f .png) $(convert $f -resize 400x -quality 60 jpg:- | base64 -w0)"; }; done; exit $bad
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "pages-${{ matrix.part }}", path: "${{ runner.temp }}/shots/cc-devs*.png", retention-days: 2, if-no-files-found: ignore }

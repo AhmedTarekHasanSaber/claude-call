@@ -72,7 +72,7 @@ def crashes(p): return len(re.findall(rf"FATAL EXCEPTION[\s\S]{{0,200}}?Process:
 
 adb("wait-for-device"); adb("root"); time.sleep(3); adb("wait-for-device")
 say("android", f"api {sh('getprop ro.build.version.sdk').strip()} ({sh('getprop ro.build.version.sdk_full').strip()}) {sh('getprop ro.build.fingerprint').strip()}")
-sh("settings put global package_verifier_user_consent -1; locksettings set-disabled false; svc wifi enable; settings put system screen_off_timeout 600000; settings put global window_animation_scale 0; settings put secure immersive_mode_confirmations confirmed"); unlock()
+sh("settings put global package_verifier_user_consent -1; locksettings set-disabled false; svc wifi enable; settings put system screen_off_timeout 600000; settings put global window_animation_scale 0; settings put secure immersive_mode_confirmations confirmed; settings put global hide_error_dialogs 1"); unlock()
 say("Android's floor for a silent own update", [l.strip()[:160] for l in sh("dumpsys platform_compat").splitlines() if "SILENT" in l][:4])
 say("wi-fi", re.findall(r"inet (\S+) .*?(wlan0|eth0)", sh("ip -4 addr")))
 house = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "house.py"), H, REPO])
@@ -156,7 +156,7 @@ F = "com.claudecall.farida"
 def post(**kw): json.dump({k.replace("_", "/"): v for k, v in kw.items()}, open(os.path.join(H, "post.json"), "w"))
 def homes(): return sorted(set(re.findall(r"(com\.[\w.]+/[\w.]+)", sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME"))))
 def home_is(): return next((l.strip() for l in sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").splitlines() if "/" in l), "?")
-def fell(): return crashes(F) + len(re.findall(re.escape(F), " ".join(re.findall(r">>> (\S+) <<<", adb("logcat", "-d", "-b", "crash")))))   # (a native one too)
+def fell(): return crashes(F) + len(re.findall(re.escape(F) + r"(?!:ts)", " ".join(re.findall(r">>> (\S+) <<<", adb("logcat", "-d", "-b", "crash")))))   # (a native one too; not her Tailscale's own process: its library is for real ARM chips, and the emulator's translation stops at an instruction it doesn't know)
 def owner(): m = re.search(r"Device Owner:[\s\S]{0,200}?ComponentInfo\{([^}]+)\}", sh("dumpsys device_policy")); return m[1] if m else "none"
 def given(): return sorted(set(re.findall(r"android\.permission\.(\w+): granted=true", sh(f"dumpsys package {F}"))))
 def shut_(): m = re.search(r"disabledComponents:\n((?:\s+com\.\S+\n)+)", sh(f"dumpsys package {F}")); return m[1].split() if m else []
@@ -195,7 +195,9 @@ def one():
     def kid(k): return pref(F, "board", k)
     def open_(s=8): unlock(); sh(f"am start -n {F}/.MainActivity"); time.sleep(s)
     def code():
-        open_(); tap("android.widget.EditText"); sh("input text 123456"); time.sleep(1); sh("input keyevent 4"); time.sleep(1); return tap("اربطيني")
+        open_(); tap("android.widget.EditText"); sh("input text 123456"); time.sleep(2); shot(f"one-code-{len(posts().splitlines())}")
+        if "mInputShown=true" in sh("dumpsys input_method"): sh("input keyevent 4"); time.sleep(2)   # (the keyboard away, when there is one: «رجوع» would close her otherwise)
+        return tap("اربطيني") or say("no button on the screen", texts()[:8])
     h0 = homes(); sh("wm user-rotation lock 0"); a = adb("install", "-r", "-g", "--abi", "arm64-v8a", os.path.join(APKS, "one-1002.apk"), t=400); adb("push", os.path.join(APKS, "one-1002.apk"), "/data/local/tmp/a.apk", t=200); say("installed", a.strip()[-80:] + " / " + sh(f"pm install -r -g -i {F} /data/local/tmp/a.apk", t=400).strip()[-60:]); sh(f"appops set {F} REQUEST_INSTALL_PACKAGES allow")
     need("a phone is never asked «which home?»", homes() == h0, homes()); open_(25); tap("Got it"); t = texts(); shot("one-link"); need("a new phone asks for its code", any("الكود" in x or "اربطيني" in x for x in t), t[:5]); sh("input keyevent 3"); time.sleep(3); need("the home button is the phone's own", F not in top(), top())
     post(_board_pair=[200, {"ok": True, "only": "place"}], _board_fix=[200, {"ok": True, "on": False}]); code(); ok = until(lambda: kid("paired") == "true", 40, 2); shot("one-linked"); need("linked with a code", ok, texts()[:5])
