@@ -213,7 +213,12 @@ def one():
     post(_board_pair=[200, {"ok": True, "only": "place"}], _board_fix=[200, {"ok": True, "on": False}]); code(); ok = until(lambda: kid("paired") == "true", 40, 2); shot("one-linked"); need("linked with a code", ok, texts()[:5])
     need("linked: the owner's door is shut, no home door", any("Admin" in x for x in shut_()) and homes() == h0, shut_()); open_(); need("linked: still a phone", pref(F, "farida", "role") == "", pref(F, "farida", "role"))
     shutil.copy(os.path.join(APKS, "one-1004.apk"), os.path.join(H, "dist", "farida-phone.apk")); b = open(os.path.join(APKS, "one-1004.apk"), "rb").read(); json.dump({"versionCode": 1004, "sha256": hashlib.sha256(b).hexdigest()}, open(os.path.join(H, "dist", "farida-phone-version.json"), "w"))
-    time.sleep(31); sh(f"am force-stop {F}"); open_(5); sh("input keyevent 3"); ok = until(lambda: ver(F) == 1004 or asks(), 240, 3); need("a phone's update by itself", ver(F) == 1004 and not asks(), f"on {ver(F)} {asks()}"); need("still linked after it, still no home door", kid("paired") == "true" and homes() == h0)
+    time.sleep(31); sh(f"am force-stop {F}"); n0 = len(hits())
+    for n in range(3):   # (she looks when she starts, then every ten minutes: a start where the house wasn't found yet waits for the next look, so she is started again)
+        open_(8 + 10 * n); sh("input keyevent 3"); ok = until(lambda: ver(F) == 1004 or asks(), 110, 3)
+        if ok: break
+        print("    the update, again: she asked the house for", sorted({x.split()[3] + " " + x.split()[4] for x in hits()[n0:] if "/dist/" in x or "/cc/ping" in x})); sh(f"am force-stop {F}")
+    need("a phone's update by itself", ver(F) == 1004 and not asks(), f"on {ver(F)} {asks()}"); need("still linked after it, still no home door", kid("paired") == "true" and homes() == h0)
     need("a phone never says it can be the tablet", '"dev":0' in posts().replace(" ", ""))
     post(_board_pair=[200, {"ok": True, "only": "place", "kind": "tablet"}]); sh(f"wm density 180; pm clear {F}"); [sh(f"pm grant {F} android.permission.{x}") for x in ("CAMERA", "RECORD_AUDIO", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS")]; open_(20); code(); need("a tablet's screen says it can", '"dev":1' in posts().replace(" ", "")); ok = until(lambda: pref(F, "farida", "role") == "tablet", 40, 2); need("his code «تابلت البيت» makes it the tablet", ok, kid("paired") or "not a phone's link")
     need("the tablet's home door is open now", any(x.endswith(".Home") for x in homes()), homes()); time.sleep(20); shot("one-as-tablet"); open_(); need("she runs as the tablet", F in top(), top()); need("no crash at all", fell() == 0, fell())
