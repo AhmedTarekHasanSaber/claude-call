@@ -369,7 +369,9 @@
       drag.raf = requestAnimationFrame(autoscroll);
     }
     document.addEventListener("pointerdown", (ev) => {
-      const it = ev.target.closest && ev.target.closest("[data-arr-id]");
+      let it = ev.target.closest && ev.target.closest("[data-arr-id]");
+      // (Jan 1: the settings' groups hold tiles that move too: while the groups are arranged, a finger on a tile takes its group)
+      if (box && it && it.parentElement !== box) for (let up = it.parentElement; up && up !== document.body; up = up.parentElement) if (up.parentElement === box && up.dataset.arrId != null) { it = up; break; }
       if (box && !it && !ev.target.closest(".arrbar") && !box.contains(ev.target)) { stop(); eatClick = Date.now(); return; }
       if (box && it && it.parentElement === box) {   // arranging: it moves at once
         const r = it.getBoundingClientRect();
@@ -908,7 +910,7 @@
     else if (tab === "cams") body = camsTab();
     else if (tab === "net") body = netTab();
     else if (tab === "callers") body = `<div class="oneui-head" style="height:22vh;min-height:150px"><h1>مين يكلمني</h1></div>
-      <p class="hint-p">لكل برنامج اختار يكلمك في إيه، أو اقفله خالص. لو قفلته، طلباته هتفضل على الكمبيوتر بس.</p>${callersCard()}`;
+      <p class="hint-p">${callersHint}</p>${callersCard()}`;
     else if (tab === "farida") body = faridaTab();
     else if (tab === "devs") body = "";   // «الأجهزة» tab: devicesSheet draws itself into .home right after the render (below)
     else body = settingsTab(s);
@@ -932,7 +934,7 @@
         <button data-t="settings" class="${tab === "settings" ? "on" : ""}">${I.gear}<span class="nl">الإعدادات</span></button>
       </nav>`;
     if (tab === "home") { Arrange.on(app.querySelector("#homearr"), "home", (e) => e.dataset.o); Arrange.on(app.querySelector("#quick"), "quick", (e) => e.dataset.q); }
-    if (tab === "settings") { bindFarida(app.querySelector(".home")); arrangeSettings(); }
+    if (tab === "settings") { arrangeSettings(); bindFarida(app.querySelector(".home")); }
     if (tab === "cams") bindCams();
     if (tab === "net") bindNet();
     if (tab === "farida") bindFarida(app.querySelector(".home"));
@@ -1006,9 +1008,9 @@
       ${parts.length ? `<div class="nlist">${parts.map((x) => `<span>${x}</span>`).join("")}</div><small>دوس تشوف التفاصيل في سجل البيت</small>` : `<div class="nlist"><span>${P.ok}الليلة عدّت هادية، مفيش حاجة حصلت</span></div>`}</div>`;
   }
   // «الجديد»: what was added (once per batch of versions), each item opens its page
-  const WHATS_NEW = { v: 414, items: [
-    [P.gear || I.gear, "كل الإعدادات في مكان واحد", "إعدادات فريدة بقت جوه «الإعدادات» مع بقية البرنامج، مترتبة جنب بعض ومن غير المتكرر", "settings"],
-    [I.devices, "كل الأجهزة وأصحابها", "العربية والتلفزيون بقوا وسط أجهزتك: لكل جهاز مفاتيحه، تفتحها وتقفلها من موبايلك", "settings"]
+  const WHATS_NEW = { v: 419, items: [
+    [P.gear || I.gear, "كل الإعدادات في «الإعدادات»", "بقت زراير مترتبة: الناس والأماكن، فريدة، المكالمات، الكاميرات، الشبكة، وكل زرار مكتوب عليه حالته", "settings"],
+    [P.pin, "هما فين دلوقتي", "الخريطة لوحدها بقت زرار في تاب «فريدة»، والأشخاص والأماكن في «الإعدادات»", "farida"]
   ] };
   function newCard() {
     if (+(localStorage.getItem("newSeen") || 0) >= WHATS_NEW.v) return "";
@@ -1118,23 +1120,13 @@
     return on ? (c.what === "all" ? "all" : "sound") : null;
   }
   function camsTab() {
-    const d = camsState() || {}, cs = Object.assign({}, CAMSET_DEF, d.camset || {}), cams = d.cams || [];
+    const d = camsState() || {}, cams = d.cams || [];
     const okN = cams.filter((c) => c.ok || c.off).length, clips = d.clips || [];
     const disc = (c, ico) => `<div class="ic pro" style="--c1:${c};--c2:color-mix(in srgb,${c} 62%,#000)">${ico}</div>`;
     const svg = (p) => `<svg viewBox="0 0 256 256" fill="currentColor">${p}</svg>`;
-    const chips = (key, opts) => `<div class="chips camchips" data-ckey="${key}">${opts.map(([v, l]) =>
-      `<button class="chip ${String(cs[key]) === String(v) ? "on" : ""}" data-cval="${esc(String(v))}">${esc(l)}</button>`).join("")}</div>`;
     const sw = (id, on) => `<button class="dsw ${on ? "on" : ""}" id="${id}" aria-pressed="${!!on}"></button>`;
-    // the TV's sound for clips / live as a bar with − and + (he asked Dec 17: «زي اللي فالتلفزيون», the TV menu's bar)
-    const vbar = (key, label, sub, v, auto) => { const a = auto && !v, n = v || 20;
-      return `<div class="hmvol camvol ${a ? "auto" : ""}" data-vkey="${key}"><div class="hmvh"><span>${esc(label)}</span><span class="cvr">${auto
-        ? `<button class="chip ${a ? "on" : ""}" data-vauto="1" aria-pressed="${a}">تلقائي</button>` : ""}<b data-vn>${a ? "" : n}</b></span></div>
-        <div class="hmvr"><button class="hmvb" data-vd="-1" aria-label="أوطى">−</button>
-        <input type="range" min="1" max="60" step="1" value="${n}" style="--p:${100 * (n - 1) / 59}%" aria-label="${esc(label)}">
-        <button class="hmvb" data-vd="1" aria-label="أعلى">+</button></div><small class="cvsub">${esc(sub)}</small></div>`; };
     const last = clips.length ? [...clips].sort((a, b) => (b.t || 0) - (a.t || 0))[0] : null;
     const lastTxt = last && last.t ? new Date(last.t * 1000).toLocaleString(LOC(), { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "";
-    const tvApp = d.tv_app_ver || 0;
     // «متزعجنيش» (he asked Dec 17): by hand or every day between two times; the sound only, or the sound and the picture
     const dd = Object.assign({ manual: false, sched: false, from: "23:00", to: "07:00", what: "sound" }, d.camdnd || {}), dn = camDndNow(dd);
     const dndSub = dn ? (dn === "all" ? "شغال: مفيش حاجة هتطلع على التلفزيون لوحدها" : "شغال: البث والكليبات من غير صوت")
@@ -1155,7 +1147,31 @@
         <button class="row" id="cm_list">${disc(cams.length && okN === cams.length ? "#1fbf62" : "#ff9f0a", svg(DEV_ICONS.camOn))}
           <div class="ri"><b>ترتيب الكاميرات وأساميها</b><small class="${cams.length && okN === cams.length ? "ok" : "warn"}">${cams.length ? (okN === cams.length ? cams.length + " شغالين" : okN + " من " + cams.length + " شغالين") : "لسه مفيش بيانات من الـ NAS"}</small></div></button>
       </div></div>
-      <div data-c="panel"><div class="sec">التحكم</div>
+      <div data-c="dnd"><div class="sec">متزعجنيش</div>
+      <div class="card camdnd">
+        <div class="row"><div class="ri"><b>متزعجنيش دلوقتي</b><small class="${dn ? "warn" : ""}">${esc(dndSub)}</small></div>${sw("dnd_man", dd.manual)}</div>
+      </div></div>
+      </div>
+`;
+  }
+  // Jan 1, 2027 (he said «انا عايز اي configuration تبقي centralized فالزرار ده»): what the cameras do by themselves (the panel, the daily
+  // quiet hours) lives in the settings' «الكاميرات» page; their tab keeps what he does with them and «متزعجنيش دلوقتي»
+  function camSetHTML() {
+    const d = camsState() || {}, cs = Object.assign({}, CAMSET_DEF, d.camset || {}), tvApp = d.tv_app_ver || 0;
+    const dd = Object.assign({ manual: false, sched: false, from: "23:00", to: "07:00", what: "sound" }, d.camdnd || {});
+    const chips = (key, opts) => `<div class="chips camchips" data-ckey="${key}">${opts.map(([v, l]) =>
+      `<button class="chip ${String(cs[key]) === String(v) ? "on" : ""}" data-cval="${esc(String(v))}">${esc(l)}</button>`).join("")}</div>`;
+    const sw = (id, on) => `<button class="dsw ${on ? "on" : ""}" id="${id}" aria-pressed="${!!on}"></button>`;
+    // the TV's sound for clips / live as a bar with − and + (he asked Dec 17: «زي اللي فالتلفزيون», the TV menu's bar)
+    const vbar = (key, label, sub, v, auto) => { const a = auto && !v, n = v || 20;
+      return `<div class="hmvol camvol ${a ? "auto" : ""}" data-vkey="${key}"><div class="hmvh"><span>${esc(label)}</span><span class="cvr">${auto
+        ? `<button class="chip ${a ? "on" : ""}" data-vauto="1" aria-pressed="${a}">تلقائي</button>` : ""}<b data-vn>${a ? "" : n}</b></span></div>
+        <div class="hmvr"><button class="hmvb" data-vd="-1" aria-label="أوطى">−</button>
+        <input type="range" min="1" max="60" step="1" value="${n}" style="--p:${100 * (n - 1) / 59}%" aria-label="${esc(label)}">
+        <button class="hmvb" data-vd="1" aria-label="أعلى">+</button></div><small class="cvsub">${esc(sub)}</small></div>`; };
+    return `<div data-c="list"><div class="card"><button class="row" id="cs_list"><div class="ic pro" style="--c1:#1fbf62;--c2:color-mix(in srgb,#1fbf62 62%,#000)"><svg viewBox="0 0 256 256" fill="currentColor">${DEV_ICONS.camOn}</svg></div>
+          <div class="ri"><b>الكاميرات واحدة واحدة</b><small class="wrap">ترتيبها، اسمها، كودها، وتقفلها أو تشغّلها</small></div></button></div></div>
+      <div data-c="panel"><div class="sec">على التلفزيون</div>
       <div class="card campanel">
         <div class="row"><div class="ri"><b>كليبات الحركة على التلفزيون</b><small>أي حركة تطلع على التلفزيون لوحدها</small></div>${sw("cs_tv", d.cams_tv)}</div>
         <div class="row"><div class="ri"><b>البث الحي وقت الحركة</b><small>التلفزيون يفتح البث وهي بتحصل، والكليب بعدها</small></div>${sw("cs_evlive", cs.event_live)}</div>
@@ -1166,17 +1182,22 @@
         <div class="row cs"><div class="ri"><b>الكليبات تتعرض على</b><small>${cs.clip_player === "claude" && tvApp && tvApp < 8 ? "Claude TV الجديد لسه بيتسطّب، لحد ما يخلص هتتعرض على VLC" : "Claude TV فيه قايمة الكليبات كمان"}</small></div></div>
         ${chips("clip_player", [["vlc", "VLC"], ["claude", "Claude TV"]])}
       </div></div>
-      <div data-c="dnd"><div class="sec">متزعجنيش</div>
+      <div data-c="sched"><div class="sec">متزعجنيش</div>
       <div class="card camdnd">
-        <div class="row"><div class="ri"><b>متزعجنيش دلوقتي</b><small class="${dn ? "warn" : ""}">${esc(dndSub)}</small></div>${sw("dnd_man", dd.manual)}</div>
         <div class="row"><div class="ri"><b>كل يوم في مواعيد</b><small>${dd.sched ? `من ${esc(dd.from)} لـ ${esc(dd.to)}` : "مقفول"}</small></div>${sw("dnd_sch", dd.sched)}</div>
         ${dd.sched ? `<div class="row dndtimes"><label>من <input type="time" id="dnd_from" value="${esc(dd.from)}"></label><label>لـ <input type="time" id="dnd_to" value="${esc(dd.to)}"></label></div>` : ""}
         <div class="row cs"><div class="ri"><b>يمنع إيه؟</b><small>اللي بتفتحه انت من التطبيق بيشتغل عادي</small></div></div>
         <div class="chips camchips" id="dnd_what">${[["sound", "الصوت بس"], ["all", "الصوت والصورة"]].map(([v, l]) =>
           `<button class="chip ${dd.what === v ? "on" : ""}" data-dw="${v}">${l}</button>`).join("")}</div>
       </div></div>
-      </div>
       ${d.camset ? "" : `<p class="hint-p">بجيب الإعدادات من الـ NAS…</p>`}`;
+  }
+  function camSetSheet() {
+    const m = document.createElement("div");
+    m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet camset"><div><h3>الكاميرات</h3><div id="csbody"></div></div></div>`;
+    const draw = () => Sheets.later(() => { if (!m.isConnected || Arrange.hold(m, draw)) return; const b = m.querySelector("#csbody"); b.innerHTML = camSetHTML(); Arrange.on(b, "camset", (e) => e.dataset.c || null); bindCamSet(m, draw); });
+    document.body.appendChild(m); draw();
+    nasDevices({ op: "get" }).then((b) => { if (b && b.state) { try { localStorage.setItem("devState", JSON.stringify(b.state)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} draw(); } }).catch(() => {});
   }
   // Dec 22 (he chose «ابدأ بصور الألبوم»): the faces the NAS found in his album, one group per person; he names a group
   // (someone Farida knows, or a new name), says yes to the NAS's guess, or hides it. Names and faces: the home Wi-Fi only.
@@ -1264,20 +1285,28 @@
     FaridaTab.people().then((p) => { ppl = p; if (v) render(); }).catch(() => {});
   }
   function bindCams() {
-    const on = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = f; };
-    const keep = (b) => { if (b && b.state) { try { localStorage.setItem("devState", JSON.stringify(b.state)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} if (tab === "cams") renderHome(); } return b; };
+    bindCamSet(app, () => { if (tab === "cams") renderHome(); });
+    Arrange.on(app.querySelector("#camarr"), "cams", (e) => e.dataset.c);
+    // the NAS's fresh state (settings, cameras, clips) once per opening
+    if (!bindCams.asked || Date.now() - bindCams.asked > 60000) { bindCams.asked = Date.now(); nasDevices({ op: "get" }).then((b) => { if (b && b.state) { try { localStorage.setItem("devState", JSON.stringify(b.state)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} if (tab === "cams") renderHome(); } }).catch(() => {}); }
+  }
+  // the cameras' buttons and switches, in their tab (root = the app) and in the settings' page (root = its sheet): one code for both
+  function bindCamSet(root, redraw) {
+    const on = (id, f) => { const e = root.querySelector("#" + id); if (e) e.onclick = f; };
+    const keep = (b) => { if (b && b.state) { try { localStorage.setItem("devState", JSON.stringify(b.state)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} redraw(); } return b; };
     const act = (cmd, wait) => { if (wait) toast(wait); return nasDevices(cmd).then((b) => { keep(b); toast(b.result || "✓"); }).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
-    const local = (f) => { const d = camsState() || {}; f(d); try { localStorage.setItem("devState", JSON.stringify(d)); } catch (e) {} renderHome(); };
+    const local = (f) => { const d = camsState() || {}; f(d); try { localStorage.setItem("devState", JSON.stringify(d)); } catch (e) {} redraw(); };
     on("cm_live", () => { native.vibrate(15); act({ op: "act", what: "live_toggle" }, (camsState() || {}).live ? "بقفل البث…" : "بفتح الكاميرات على التلفزيون… ثواني"); });
     on("cm_last", () => { native.vibrate(15); act({ op: "act", what: "clip_tv" }, "ببعت آخر حدث للتلفزيون…"); });
     on("cm_clips", () => devicesSheet("clips"));
     on("cm_list", () => devicesSheet("camlist"));
     on("cm_album", () => albumFacesView());
+    on("cs_list", () => devicesSheet("camlist"));
     on("cs_tv", () => { native.vibrate(15); const v = !(camsState() || {}).cams_tv; local((d) => d.cams_tv = v);
       act({ op: "set", cams_tv: v }).then(() => toast(v ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع")); });
     on("cs_evlive", () => { native.vibrate(15); const cs = Object.assign({}, CAMSET_DEF, (camsState() || {}).camset || {}), v = !cs.event_live;
       local((d) => d.camset = Object.assign({}, cs, { event_live: v })); act({ op: "act", what: "camset", key: "event_live", value: v }); });
-    app.querySelectorAll("[data-ckey] [data-cval]").forEach((b) => b.onclick = () => {
+    root.querySelectorAll("[data-ckey] [data-cval]").forEach((b) => b.onclick = () => {
       const key = b.parentElement.dataset.ckey, raw = b.dataset.cval, v = /^\d+$/.test(raw) ? +raw : raw;
       native.vibrate(10); const cs = Object.assign({}, CAMSET_DEF, (camsState() || {}).camset || {});
       if (String(cs[key]) === raw) return;
@@ -1288,8 +1317,8 @@
     on("dnd_man", () => { const v = !((camsState() || {}).camdnd || {}).manual; dnd({ manual: v }, v ? "✓ متزعجنيش شغال لحد ما تقفله" : "✓ متزعجنيش اتقفل"); });
     on("dnd_sch", () => { const v = !((camsState() || {}).camdnd || {}).sched; dnd({ sched: v }); });
     ["dnd_from", "dnd_to"].forEach((id) => { const e = document.getElementById(id); if (e) e.onchange = () => { if (/^\d\d:\d\d$/.test(e.value)) dnd({ [id === "dnd_from" ? "from" : "to"]: e.value }); }; });
-    app.querySelectorAll("[data-dw]").forEach((b) => b.onclick = () => { if (!b.classList.contains("on")) dnd({ what: b.dataset.dw }); });
-    app.querySelectorAll(".camvol").forEach((box) => {
+    root.querySelectorAll("[data-dw]").forEach((b) => b.onclick = () => { if (!b.classList.contains("on")) dnd({ what: b.dataset.dw }); });
+    root.querySelectorAll(".camvol").forEach((box) => {
       const key = box.dataset.vkey, rg = box.querySelector("input"), nb = box.querySelector("[data-vn]");
       let t = null;
       const show = (n) => { rg.value = n; rg.style.setProperty("--p", (100 * (n - 1) / 59) + "%"); nb.textContent = n; box.classList.remove("auto");
@@ -1304,9 +1333,6 @@
       if (au) au.onclick = () => { native.vibrate(10); if (au.classList.contains("on")) return;
         box.classList.add("auto"); au.classList.add("on"); nb.textContent = ""; send(0); };
     });
-    Arrange.on(app.querySelector("#camarr"), "cams", (e) => e.dataset.c);
-    // the NAS's fresh state (settings, cameras, clips) once per opening
-    if (!bindCams.asked || Date.now() - bindCams.asked > 60000) { bindCams.asked = Date.now(); nasDevices({ op: "get" }).then(keep).catch(() => {}); }
   }
   // «الشبكة» tab (he asked Dec 16: «اعملي tab برضو بحجات الشبكه كلها و شيلها برضو من الاجهزه، زي الراوتر، الشبكة،
   // الاستهلاك»): the internet lines, the line's state, who is on the Wi-Fi, the usage, the router and what is blocked.
@@ -1534,14 +1560,15 @@
   }
   // the house in words, for the voice in a call (house_status)
   function houseStatusText(h, u) { return FV.houseStatusText(h, u, { quiet: House.quiet(h), age: House.age(h) }); }
-  // the settings' sections (a heading and its card) are moved as one (he asked Dec 15: «نفس الكلام فكل ال app»)
+  // the settings' groups (a heading and its tiles) move as one from the heading, a tile inside its group (he asked Dec 15: «نفس الكلام فكل ال app»)
   function arrangeSettings() {
-    const h = app.querySelector(".home"), kids = [...h.children], i0 = kids.findIndex((e) => e.classList.contains("sec"));
-    if (i0 < 0) return;
-    const box = document.createElement("div"); box.className = "arrbox"; h.insertBefore(box, kids[i0]);
-    let g = null;
-    kids.slice(i0).forEach((e) => { if (e.classList.contains("sec")) { g = document.createElement("div"); g.dataset.o = e.textContent.trim(); box.appendChild(g); } g.appendChild(e); });
-    Arrange.on(box, "settings", (e) => e.dataset.o);
+    Arrange.on(app.querySelector("#setarr"), "setgroups", (e) => e.dataset.o);
+    app.querySelectorAll("#setarr .stiles").forEach((g) => Arrange.on(g, "set-" + g.parentElement.dataset.o, (e) => e.id || null));
+    // back from a tile's page: the tiles say the new state
+    app.querySelector("#setarr").addEventListener("click", (e) => { if (!e.target.closest(".stile") || arrangeSettings.mo) return;
+      const any = () => document.querySelector("body > div > .sheet"); let was = !!any();   // (its page is in already: the tile's own tap comes first)
+      const mo = arrangeSettings.mo = new MutationObserver(() => { if (any()) { was = true; return; } if (!was) return; mo.disconnect(); arrangeSettings.mo = null; if (tab === "settings") renderHome(); });
+      mo.observe(document.body, { childList: true }); });
   }
   function bindHouse() {   // again after each redraw of the card (it is replaced, with its handler)
     const c = $("#housecard"); if (!c) return;
@@ -2083,6 +2110,15 @@
       };
     });
   }
+  // the lines' plans (two lines) or the month's plan: opened from the usage page and from the settings' «الشبكة»; then(c): saved (c = fresh numbers, or nothing yet)
+  function planEdit(u, then) {
+    const no = (e) => toast("مقدرتش أوصل للـ NAS: " + e.message), fresh = () => UsageCache.refresh().then((c) => { if (c) then(c); return c; });
+    if ((u.lines || []).length) { linesSheet(u.lines, (unit, line) => { toast("بحفظ…"); return nasDevices({ op: "set", line: Object.assign({ unit }, line) })
+      .then(() => { toast("✓ اتحفظ"); return fresh(); }).catch((e) => { no(e); throw e; }); }); return; }
+    const setQ = (gb) => { toast("بحفظ الباقة…"); nasDevices({ op: "set", quota: gb }).then(() => { u.quota_gb = gb; then(); toast(gb ? "✓ الباقة " + gb + " جيجا" : "✓ من غير باقة"); UsageCache.refresh(); }).catch(no); };
+    const setT = (gb) => { toast("بحفظ الشحنة…"); nasDevices({ op: "set", topup: gb }).then(() => { toast(gb ? "✓ الشحنة " + gb + " جيجا لحد يوم 15" : "✓ الشحنة اتشالت"); fresh(); }).catch(no); };
+    planSheet(u.plan_gb != null ? u.plan_gb : (u.quota_gb || 0), setQ, u.topup, setT);
+  }
   function planSheet(cur, save, topup, saveTop) {
     const m = document.createElement("div");
     m.innerHTML = `<div class="sheet-bg show" id="plbg"></div><div class="sheet show alwsheet plansheet"><div>
@@ -2604,15 +2640,7 @@
             if (m.isConnected) render();
           }).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message));
         });
-        const pl = m.querySelector("#plan"); if (pl) pl.onclick = () => { native.vibrate(10);
-          const setQ = (gb) => { toast("بحفظ الباقة…"); nasDevices({ op: "set", quota: gb }).then(() => { u.quota_gb = gb; if (m.isConnected) render(); toast(gb ? "✓ الباقة " + gb + " جيجا" : "✓ من غير باقة"); UsageCache.refresh(); })
-            .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
-          const setT = (gb) => { toast("بحفظ الشحنة…"); nasDevices({ op: "set", topup: gb }).then(() => { toast(gb ? "✓ الشحنة " + gb + " جيجا لحد يوم 15" : "✓ الشحنة اتشالت"); UsageCache.refresh().then((c) => { if (c) { u = c; if (m.isConnected) render(); } }); })
-            .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
-          if ((u.lines || []).length) { linesSheet(u.lines, (unit, line) => { toast("بحفظ…"); return nasDevices({ op: "set", line: Object.assign({ unit }, line) })
-            .then(() => { toast("✓ اتحفظ"); return UsageCache.refresh().then((c) => { if (c) { u = c; if (m.isConnected) render(); } return c; }); })
-            .catch((e) => { toast("مقدرتش أوصل للـ NAS: " + e.message); throw e; }); }); return; }
-          planSheet(u.plan_gb != null ? u.plan_gb : (u.quota_gb || 0), setQ, u.topup, setT); };
+        const pl = m.querySelector("#plan"); if (pl) pl.onclick = () => { native.vibrate(10); planEdit(u, (c) => { if (c) u = c; if (m.isConnected) render(); }); };
         m.querySelectorAll("[data-uv]").forEach((b) => b.onclick = () => { if (uview === b.dataset.uv) return; uview = b.dataset.uv; localStorage.setItem("useView", uview); native.vibrate(10); render(); });
         m.querySelectorAll("[data-app]").forEach((b) => b.onclick = () => { openApp = openApp === b.dataset.app ? null : b.dataset.app; native.vibrate(10); render(); });
         m.querySelectorAll("[data-dev]").forEach((b) => b.onclick = () => { open = open === b.dataset.dev ? null : b.dataset.dev; native.vibrate(10); render(); });
@@ -2773,7 +2801,6 @@
       watch();   // something already playing / waiting when the page opens
     }
     const deskSub = () => !d.desk ? "دوس للاختيارات" : d.desk.h == null ? "مش باعت حالته" : (d.desk.fault ? "عطل · " : d.desk.mode && d.desk.mode !== "idle" && d.desk.mode !== "fault" ? "بيتحرك · " : "") + (+d.desk.h).toFixed(1) + " سم";
-    const tagsOn = () => d.speaker === false ? 0 : d.tags.filter((t) => !t.off.includes("*")).length;
     let tsheet = null;   // the tags open in their own sheet over this one (back closes it)
     let csheet = null;   // the cameras too
     let cstills = null;   // a still of each camera for the board at its top (Dec 29), fetched once a time the page opens
@@ -2807,7 +2834,6 @@
           ${tile("spk", "ياسمينا", yasOn(), yasOn() ? DEV_ICONS.spkOn : DEV_ICONS.spkOff, "#34e0b4", "#0a7a6a", yasSub())}
           ${tile("power", "الكهربا", true, DEV_ICONS.bolt, "#ffd84d", "#c98a00", powerSub())}
           ${tile("desk", "المكتب", !!(d.desk && d.desk.h != null && !d.desk.fault), DEV_ICONS.desk, "#c9a27a", "#7a4f2a", deskSub())}
-          ${tile("tags", "التاجات", tagsOn() > 0, DEV_ICONS.tag, "#ff8fc7", "#b0306e", d.tags.length ? `${tagsOn()} من ${d.tags.length} بتتقال` : "لسه مفيش")}
           ${Object.entries(d.hosts || {}).filter(([k]) => k !== "router").map(([k, h]) => tile("h:" + k, esc(h.name), !!h.on, k === "router" ? ICONS.router[2] : DEV_ICONS.laptop,
             k === "router" ? "#2ad4d4" : "#b7a6ff", k === "router" ? "#0a6f9e" : "#5a3fd6", h.on ? "شغال · دوس للاختيارات" : "مقفول · دوس للاختيارات")).join("")}
         </div>
@@ -2832,7 +2858,6 @@
         if (t === "netq") { powerView("net"); return; }
         if (t === "usage") { usageView(); return; }   // his office desk, drawn: it rises and falls as the real one moves
         if (t === "camlist") { cstills = null; csheet = document.createElement("div"); csheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(csheet); draw(); return; }
-        if (t === "tags") { tsheet = document.createElement("div"); tsheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(tsheet); draw(); return; }
         if (t.startsWith("h:")) { hostMenu(t.slice(2), d.hosts[t.slice(2)]); return; }
         if (pend) return; native.vibrate(15);
         if (t === "spk") {
@@ -2843,8 +2868,7 @@
             ["قول جملة تجربة", () => run({ op: "act", what: "say_test" }, null, "ياسمينا بتقول…")],
             ["الصوت واطي (٣٠٪)", () => run({ op: "act", what: "yas_vol", level: 0.3 })],
             ["الصوت متوسط (٦٠٪)", () => run({ op: "act", what: "yas_vol", level: 0.6 })],
-            ["الصوت عالي (١٠٠٪)", () => run({ op: "act", what: "yas_vol", level: 1 })],
-            [d.speaker ? "متقولش التاجات" : "قول التاجات", () => { d.speaker = !d.speaker; draw(); save({ speaker: d.speaker }, d.speaker ? "✓ ياسمينا هتقول التاجات" : "✓ ياسمينا مش هتقول التاجات"); }],
+            ["الصوت عالي (١٠٠٪)", () => run({ op: "act", what: "yas_vol", level: 1 })]
           ]);
           return;
         }
@@ -2873,8 +2897,6 @@
             ["ابعت آخر كليب للتلفزيون", () => run({ op: "act", what: "lgtv", v: "clip" }, null, "ببعت آخر كليب للـ LG TV…")],
             ["صوت أوطى", () => nasDevices({ op: "act", what: "lgtv", v: "vol_down" }).then((b) => b.result || "✓"), false, true],
             ["صوت أعلى", () => nasDevices({ op: "act", what: "lgtv", v: "vol_up" }).then((b) => b.result || "✓"), false, true],
-            ["خلّيه يفتح لوحده أول ما التلفزيون يشتغل", () => run({ op: "act", what: "lgtv", v: "autolaunch", arg: "on" }, null, "لحظة…")],
-            ["بطّل الفتح التلقائي", () => run({ op: "act", what: "lgtv", v: "autolaunch", arg: "off" }, null, "لحظة…")],
             ["وقّف العرض على التلفزيون", () => run({ op: "act", what: "lgtv", v: "stop" }, null, "بوقّف العرض…")],
           ]);
           return;
@@ -2926,7 +2948,6 @@
       const prev = csheet.querySelector(".devsheet"), top = prev ? prev.scrollTop : 0;
       csheet.innerHTML = `<div class="sheet-bg show" id="cmbg"></div><div class="sheet show alwsheet devsheet"><div>
         <h3>الكاميرات</h3>${old || stale ? `<div class="dold">${esc(stale ? "بجيب الجديد من الـ NAS… دي آخر نسخة محفوظة" : oldNote())}</div>` : ""}
-        <button class="opt camtv ${d.cams_tv ? "onn" : ""}" id="cmclips" aria-pressed="${!!d.cams_tv}">${d.cams_tv ? "كليبات الحركة على التلفزيون: شغالة ✓ (دوس تقفلها)" : "كليبات الحركة على التلفزيون: مقفولة (دوس تشغّلها)"}</button>
         <small class="rhint">القفل بيوقف استخدام البيت للكاميرا بس، والتسجيل جوه برنامج المراقبة مكمّل.</small>
         ${d.cams.length > 1 ? `<small class="rhint">دوسة طويلة على أي كاميرا واسحبها لمكانها: ده شكلها على التلفزيون والتابلت، والقايمة تحت بتمشي معاها.</small>${camGrid()}` : ""}
         <div id="camord">${d.cams.length ? d.cams.map((c, i) => `<div class="dtag" data-cn="${esc(c.name)}"><div class="dhead"><span><bdi>${esc(c.name)}</bdi>${c.label ? ` · <b><bdi>${esc(c.label)}</bdi></b>` : ""}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "مقفولة" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>
@@ -2941,8 +2962,6 @@
         nasDevices({ op: "cam_stills" }).then((b) => { cstills = b.stills || {}; drawCams(); }).catch(() => { cstills = {}; }); }
       csheet.querySelector(".devsheet").scrollTop = top;
       csheet.querySelector("#cmbg").onclick = csheet.querySelector("#cmdone").onclick = () => { cstills = null; csheet.remove(); };
-      // moved here from the TV's menu (Dec 15: nothing of the cameras in the TV's menu)
-      csheet.querySelector("#cmclips").onclick = () => { d.cams_tv = !d.cams_tv; native.vibrate(15); drawCams(); run({ op: "set", cams_tv: d.cams_tv }, d.cams_tv ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع"); };
       csheet.querySelectorAll("[data-camsw]").forEach((btn) => btn.onclick = () => {
         const c = d.cams[+btn.dataset.camsw]; c.off = !c.off; if (!c.off) c.ok = c.net = null;
         native.vibrate(15); drawCams(); draw();
@@ -2965,12 +2984,13 @@
       tsheet.innerHTML = `<div class="sheet-bg show" id="tgbg"></div><div class="sheet show alwsheet devsheet"><div>
         <h3>التاجات</h3>
         <small class="rhint">العلامة الخضرا = ياسمينا تقولها. أي تاج جديد بيظهر هنا لوحده أول ما يوصل منه إشعار.${N && N.tagWatchAllowed && !N.tagWatchAllowed() ? ` <a href="#" id="dperm">⚠️ لازم تدي البرنامج «Notification access»</a>` : ""}</small>
-        ${d.speaker === false ? `<small class="rhint warn">ياسمينا مش بتقول التاجات خالص دلوقتي (من زرار ياسمينا)</small>` : ""}
+        <div class="card"><div class="row"><div class="ri"><b>ياسمينا تقول التاجات</b><small class="wrap ${d.speaker ? "ok" : "warn"}">${d.speaker ? "شغالة: بتقول اللي عليه علامة خضرا تحت" : "مقفولة: مش بتقول أي تاج"}</small></div>${sw(`id="tgspk" aria-pressed="${!!d.speaker}"`, d.speaker)}</div></div>
         ${tags || `<div class="empty">مفيش تاجات</div>`}
         <button class="opt" id="tgdone">تمام</button></div></div>`;
       tsheet.querySelector(".devsheet").scrollTop = top;
       tsheet.querySelector("#tgbg").onclick = tsheet.querySelector("#tgdone").onclick = () => tsheet.remove();
       const save = (patch, msg) => run({ op: "set", ...patch }, msg || "✓ اتحفظ");
+      tsheet.querySelector("#tgspk").onclick = () => { native.vibrate(15); d.speaker = !d.speaker; draw(); save({ speaker: d.speaker }, d.speaker ? "✓ ياسمينا هتقول التاجات" : "✓ ياسمينا مش هتقول التاجات"); };
       const perm = tsheet.querySelector("#dperm"); if (perm) perm.onclick = (e) => { e.preventDefault(); N.openTagWatchSettings(); };
       tsheet.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => {
         const t = d.tags[+b.dataset.tag], k = b.dataset.cat;
@@ -3176,7 +3196,7 @@
     // what he tapped opens over it; one that needs the NAS's state and has none saved yet opens when it comes
     let waitThen = "";
     const openThen = () => {
-      const needs = then === "power" || then === "netq" || then === "clips" || then === "camlist";
+      const needs = then === "power" || then === "netq" || then === "clips" || then === "camlist" || then === "tags";
       if (needs && !d) { waitThen = then; return; }
       waitThen = "";
       if (then === "usage") usageView();
@@ -3184,6 +3204,7 @@
       else if (then === "netq") { if (d.netq && d.netq.at) powerView("net"); else toast("لسه مفيش أرقام لخط النت من الراوتر"); }
       else if (then === "clips") clipsView();
       else if (then === "camlist") { cstills = null; csheet = document.createElement("div"); csheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(csheet); draw(); }
+      else if (then === "tags") { tsheet = document.createElement("div"); tsheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(tsheet); draw(); }   // (from the settings)
       // opened straight from a button (home «الكهربا», «النت النهارده»…): «رجوع» goes back to where he tapped, not to «الأجهزة»
       // (he said Dec 12: back has to return to the point it was opened from). «الأجهزة» was only the way in: it closes with it.
       const sub = document.body.lastElementChild; if (then && sub && sub !== sheet && sub.querySelector(":scope > .sheet-bg")) { sub._carrier = sheet; sheet.classList.add("carrier"); }
@@ -3348,13 +3369,31 @@
     } catch (e) {}
   }
 
+  function bindCallers(root) {
+    const c0 = root.querySelector("#callers");
+    if (c0) c0.onclick = (e) => {
+      const b = e.target.closest("[data-act]"); if (!b) return;
+      const box = b.closest(".caller"), id = box.dataset.id;
+      const rules = JSON.parse(native.getRules() || "{}"), r = rules[id] || { on: !box.classList.contains("ask"), topics: Object.keys(TOPICS) };
+      if (b.dataset.act === "on") {
+        r.on = !b.classList.contains("on");   // (a chat that waits for his yes has no rule yet: its switch shows off)
+        b.classList.toggle("on", r.on); box.querySelector(".topics").classList.toggle("off", !r.on);
+        toast(r.on ? "هيكلمك تاني" : "مش هيكلمك خالص");
+      } else {
+        const t = b.dataset.t, set = new Set(r.topics || Object.keys(TOPICS));
+        set.has(t) ? set.delete(t) : set.add(t); r.topics = Object.keys(TOPICS).filter((k) => set.has(k));
+        b.classList.toggle("on", set.has(t));
+      }
+      rules[id] = r; native.setRules(JSON.stringify(rules)); native.vibrate(15);
+    };
+  }
   function callersCard() {
     if (!hasNative("getCallers")) return `<div class="card"><div class="row"><div class="ri"><b>محتاج تحديث للتطبيق</b><small>نزّل آخر نسخة من الإشعار عشان تتحكم مين يكلمك</small></div></div></div>`;
     const callers = knownCallers(), rules = JSON.parse(native.getRules() || "{}");
     const ids = Object.keys(callers).sort((x, y) => (callers[y].last || 0) - (callers[x].last || 0));
     if (!ids.length) return `<div class="card"><div class="row"><div class="ri"><b>لسه محدش كلمك</b><small>أي برنامج يتصل بيك هيظهر هنا وتقدر تمنعه أو تختار يكلمك في إيه</small></div></div></div>`;
     return `<div class="card" id="callers">` + ids.map((id) => {
-      const c = callers[id], r = rules[id] || {}, on = c.ask ? r.on === true : r.on !== false, tp = r.topics || Object.keys(TOPICS);
+      const c = callers[id], r = rules[id] || {}, on = callerOn(c, r), tp = r.topics || Object.keys(TOPICS);
       const chat = /^claude-chat:/.test(id), sub = id === "claude-chat:old" ? "قبل ما كل محادثة تبقى متصل واحد · " : chat ? (c.ask && !rules[id] ? "مقفولة لحد ما تفتحها · " : "") : "";
       return `<div class="caller${c.ask ? " ask" : ""}" data-id="${esc(id)}">
         <div class="row">${avatarHTML(id, c.icon, "ic av-s", c.app === "claude" || /^Claude/.test(c.name || ""), (c.name || "").replace(/^Claude Code ·?\s*/, "") + " " + id.replace(/^claude:/, ""))}
@@ -3610,10 +3649,6 @@
       <div class="sec">لوحة النجوم</div><div class="card">
         <button class="row" id="fboard"><div class="ic pro" style="--c1:#f2b230;--c2:color-mix(in srgb,#f2b230 62%,#000)"><svg viewBox="0 0 256 256">${BOARD_STAR}</svg></div>
           <div class="ri"><b>لوحة النجوم</b><small class="wrap" id="fboardst">نجمة لما تعمل حاجة صح، X لما تغلط، والسبب تقوله فريدة</small></div></button></div>
-      </div><div data-fs="people">
-      <div class="sec">الناس اللي فريدة تعرفهم</div><div class="card">
-        <button class="row" id="fpplopen"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${I.people}</div>
-          <div class="ri"><b>الناس اللي فريدة تعرفهم</b><small class="wrap" id="fppltab">دوس عشان تشوفهم</small></div></button></div>
       </div><div data-fs="mind">
       <div class="sec">شخصية فريدة وذاكرتها</div><div class="card" id="fmind">
         <button class="row" id="fmindget"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.spark}</div>
@@ -3623,23 +3658,19 @@
   }
   // Jan 1, 2027 (he said «نوحّد كل الـ setting اللي موجودة في التاب بتاع فريدة وفي التاب بتاع الـ setting … في حتّة واحدة … والحاجات المتكررة تتشال وكل حاجة related تبقى جنب بعض»): her settings
   // live in the settings' tab, beside the phone's and the house's; this tab keeps what he does with her every day
-  function faridaSet() {
-    return `<button class="row" id="stune"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${P.tablet}</div>
-          <div class="ri"><b>طبعها على التابلت</b><small class="wrap">أوضاعها، صوتها وكلامها، حركاتها، وأقصى كلام في اليوم</small></div></button>
-        <div class="row"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${I.people}</div>
+  function faridaSet() {   // what the settings' «تعرفك إنت» holds: the name she calls him by, and his face
+    return `<div class="card"><div class="row"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${I.people}</div>
           <div class="ri"><b>تحب تتنده بإيه</b><input id="fcall" maxlength="40" placeholder="مثلاً: يا باشا" value="${esc(FaridaTab.call())}"><small class="wrap" id="ftabst"></small>
           <button class="chip" id="ftab" style="display:none">ابعتها دلوقتي</button></div></div>
         <button class="row" id="fenroll"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${P.scan}</div>
-          <div class="ri"><b>عرّفها عليّا</b><small class="wrap" id="fenrollst">فريدة تحفظ وشّك إنك صاحبها (على واي فاي البيت بس)</small></div></button>
-        <button class="row" id="fname"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${I.mic}</div>
-          <div class="ri"><b>علّمها اسمها</b><small class="wrap">قول «فريدة» كام مرة بصوتك عشان تصحى على اسمها أسرع وماتتلخبطش</small></div></button>`;
+          <div class="ri"><b>عرّفها عليّا</b><small class="wrap" id="fenrollst">فريدة تحفظ وشّك إنك صاحبها (على واي فاي البيت بس)</small></div></button></div>`;
   }
   // Dec 29 (he said «الزرار بتاع فريده … بقى مليان حاجات كتيره قوي … عايزك تعمل له ريفامب … الحاجات اللي فيها ستاتستيك او تقارير …
   // تدخل في زرار واحد»): under her state, the quick controls and «قولي حاجة بصوتها», big tiles, two a row, each opening its page;
   // all the numbers in one «التقارير»; he arranges the tiles (long press)
   const FTILES = [["stars", "لوحة النجوم", "#f2b230", () => `<svg viewBox="0 0 256 256">${BOARD_STAR}</svg>`, "نجوم وإكسات بأسبابها"],
-    ["play", "العبي معاهم", "#34c759", () => P.game, "ألعاب وبرامج التابلت"], ["people", "الناس اللي تعرفهم", "#2fb3c6", () => I.people, "وشوشهم وصورهم"],
-    ["places", "أماكني", "#e0763f", () => P.pin, "الوصول والمغادرة وجرّب"], ["tickets", "البلاغات", "#3e91ff", () => P.doc || I.doc || P.book || P.warn, "اللي قلتهولها وإيه اتعمل"],
+    ["play", "العبي معاهم", "#34c759", () => P.game, "ألعاب وبرامج التابلت"], 
+    ["where", "هما فين دلوقتي", "#e0763f", () => P.pin, "كل واحد على الخريطة"], ["tickets", "البلاغات", "#3e91ff", () => P.doc || I.doc || P.book || P.warn, "اللي قلتهولها وإيه اتعمل"],
     ["meets", "الاجتماعات", "#d0568f", () => I.people, "ميعادها، اللي حضروا، الكلام والملخص"], ["reports", "التقارير", "#6d5ce8", () => P.chart, "النهارده، بتتعلم، ذاكرتها"]];
   function faridaTiles() {
     return FTILES.map(([k, t, c, ic, sub]) => `<button class="ftile" data-t="${k}" style="--c1:${c};--c2:color-mix(in srgb,${c} 62%,#000)">
@@ -3937,7 +3968,7 @@
   function bindFarida(root) {
     if (!root) return;
     const q = (id) => root.querySelector("#" + id) || document.querySelector(".fpplsheet #" + id) || document.querySelector(".ffolder #" + id), on = (id, ev, f) => { const e = q(id); if (e) e[ev] = f; };
-    const ftDraw = (l) => { const e = q("ftabst"), b = q("ftab"); if (!e) return; l = l || FaridaTab.line(); e.className = "wrap " + l.cls; e.textContent = l.txt; if (b) b.style.display = l.cls === "ok" ? "none" : ""; };   // (they go by themselves: a button only when they couldn't)
+    const ftDraw = (l) => { const e = q("ftabst"), b = q("ftab"); if (!e) return; l = l || FaridaTab.line(); e.className = "wrap " + l.cls; e.textContent = l.txt; const t = q("smest"); if (t) t.innerHTML = meSub(); if (b) b.style.display = l.cls === "ok" ? "none" : ""; };   // (they go by themselves: a button only when they couldn't)
     ftDraw();
     on("fcall", "onchange", () => { localStorage.setItem("faridaCall", q("fcall").value.trim().slice(0, 40)); toast("اتحفظ ✓"); ftDraw(); });
     on("ftab", "onclick", async () => {
@@ -3959,7 +3990,7 @@
     });
     // her people: one row each (his names stay as he wrote them: no translating), forget = asks first
     const pplDraw = (list) => {
-      const card = q("fppl"); if (!card) return;
+      const card = q("fppl"); if (!card) return; pplTab(list);
       card.querySelectorAll(".fprow, .fpedit, .fpaddrow").forEach((e) => e.remove());
       const ps = q("fpplst"); ps.className = "wrap ok";
       ps.textContent = list.length ? "فريدة تعرف " + list.length + " (دوس تاني عشان تحدّث)" : "فريدة لسه ماتعرفش حد. دوس «عرّفها عليّا» الأول";
@@ -4097,7 +4128,8 @@
       catch (e) { st.className = "wrap warn"; st.textContent = e.message; toast(e.message); }
       finally { FaridaTab.busy = false; }
     });
-    const pplTab = (list) => { const e = q("fppltab"); if (e) { e.className = "wrap ok"; e.textContent = list.length ? "فريدة تعرف " + list.length : "فريدة لسه ماتعرفش حد"; } };
+    const pplTab = (list) => { if (!FaridaTab.pplSeen || FaridaTab.pplSeen.l !== list) FaridaTab.pplSeen = { l: list, at: Date.now() }; const e = q("fppltab"); if (e) { e.className = "ok"; e.textContent = list.length ? "فريدة تعرف " + list.length : "فريدة لسه ماتعرفش حد"; } };
+    const pplCount = async () => { const c = FaridaTab.pplSeen; if (c) pplTab(c.l); if (c && Date.now() - c.at < 60e3) return; try { pplTab(await FaridaTab.people()); } catch (e) {} };   // (for the tile only: quiet, and a press meanwhile still works)
     const pplGet = async () => {
       if (FaridaTab.busy) return; FaridaTab.busy = true;
       const ps = q("fpplst"); if (ps) { ps.className = "wrap"; ps.textContent = "بجيب القايمة من الـ NAS…"; }
@@ -4250,14 +4282,14 @@
     // Dec 28: «أماكني», his places for Farida (the tablet, the car, the phone): the list, add by a Google Maps link or «أنا هنا دلوقتي»,
     // rename, on / off, delete (asks first). The home three are fixed: their place changes and their words go off, never deleted.
     // A point goes straight from the phone's fix to the NAS (home Wi-Fi / Tailscale) and is kept nowhere here, logged nowhere.
+    // Jan 1, 2027 (he said «طلع الاشخاص من جوا الاماكن ووديها ال اعدادات / و زرار الاماكن برضو وديه الاعدادات»): three doors, no page inside another:
+    // "ppl" = the people and their devices, nothing = his places (both from the settings), "map" = the map alone (Farida's tab)
     const placesOpen = (to) => {
-      const m = document.createElement("div"); if (to === "ppl") m.className = "carrier";   // (from the settings: straight to the devices, «رجوع» goes back there)
-      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fplaces"><div><h3>أماكني</h3><small class="wrap fhst fplstl" id="fplst">بجيبها من الـ NAS…</small>
-        <div class="card fcard fplmap" id="fplmap" hidden></div>
-        <div class="fplnav"><button class="fplgo" id="fplgoppl"><div class="ic pro" style="--c1:#b48cff;--c2:color-mix(in srgb,#b48cff 62%,#000)">${P.users || P.user}</div><b>الأشخاص وأجهزتهم</b><small id="fplnppl"></small></button>
-          <button class="fplgo" id="fplgopl"><div class="ic pro" style="--c1:#e0763f;--c2:color-mix(in srgb,#e0763f 62%,#000)">${P.pin}</div><b>الأماكن</b><small id="fplnpl"></small></button></div>
+      const m = document.createElement("div"); if (to === "ppl") m.className = "carrier";   // (straight to the people, «رجوع» goes back to where he tapped)
+      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fplaces${to === "map" ? " fplonly" : ""}"><div><h3>${to === "map" ? "هما فين دلوقتي" : "أماكني"}</h3><small class="wrap fhst fplstl" id="fplst">بجيبها من الـ NAS…</small>
+        ${to === "map" ? `<div class="card fcard fplmap" id="fplmap" hidden></div>` : to ? "" : `<div class="card"><button class="row" id="fplgopl"><div class="ic pro" style="--c1:#e0763f;--c2:color-mix(in srgb,#e0763f 62%,#000)">${P.pin}</div><div class="ri"><b>الأماكن</b><small class="wrap" id="fplnpl"></small></div><span class="chev">‹</span></button></div>
         <div class="card fcard fpltry" id="fpltry"></div>
-        <div class="sec">زحمة الطريق (TomTom)</div><div class="card fcard fplroad" id="fplroad"><small class="wrap">بجيبها من البيت…</small></div></div></div>`;
+        <div class="sec">زحمة الطريق (TomTom)</div><div class="card fcard fplroad" id="fplroad"><small class="wrap">بجيبها من البيت…</small></div>`}</div></div>`;
       document.body.appendChild(m);
       let list = [];
       // Dec 31 (he said yes to TomTom with his own free account, «اعملي دمج لتوم توم … وابعتلي لينك اعمل عليه أكونت»): the way home → his work and home → hers
@@ -4285,7 +4317,7 @@
         const tt = c.querySelector("#fprtry"); if (tt) tt.onclick = () => go({ try: 1 });
         c.querySelectorAll("[data-rw]").forEach((x) => { x.onchange = () => go({ to: { [x.dataset.rw]: x.value } }); });
       };
-      if (to !== "ppl") setTimeout(() => road(), 50);
+      if (!to) setTimeout(() => road(), 50);
       // Dec 30 (he said «عايزك تنظم لي لوحة اماكني … زرار يبقى فيه الشخصيات كلها وتبقى ليها نفس السيتنجز … وزرار تاني للاماكن … وحط لي فيها
       // سيتنجز زي اللي موجودة في لوحة النجوم، ان انا اقدر اربطها باي موبايل تاني»): the map on top, two buttons (people / places) that open
       // their own pages, «جرّب», and a card to link another phone by a code, like the stars board's
@@ -4294,9 +4326,9 @@
       const QA = (sel) => [m, pp, ps].filter((x) => x && x.isConnected).flatMap((x) => [...x.querySelectorAll(sel)]);
       const nameOf = (w) => (names && names[w]) || tr(w === "her" ? "هبة" : "بابا");
       const pplOpen = (add) => { if (pp && pp.isConnected) return; pp = document.createElement("div");
-        pp.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fplaces fplppl"><div><h3>${esc(tr("الأجهزة وأصحابها"))}</h3><small class="wrap fhst fplstl"></small>
+        pp.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fplaces fplppl"><div><h3>${esc(tr("الأشخاص وأجهزتهم"))}</h3><small class="wrap fhst fplstl"></small>
           <small class="wrap fhst">${esc(tr("دوس على حد تشوف أجهزته: كل جهاز باسمه ومفاتيحه. التابلت والعربية والتلفزيون تحت اسمك"))}</small><div class="card fcard fplmore" id="fplmore"></div></div></div>`;
-        if (to === "ppl") { pp._carrier = m; pOpen.add("me"); } document.body.appendChild(pp); draw(); if (add) setTimeout(() => { const i = Q("#fplkname"); if (i) i.focus(); }, 400); };
+        pp._carrier = m; document.body.appendChild(pp); draw(); if (add) setTimeout(() => { const i = Q("#fplkname"); if (i) i.focus(); }, 400); };
       const plOpen = () => { if (ps && ps.isConnected) return; ps = document.createElement("div");
         ps.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fplaces fplpls"><div><h3>${esc(tr("الأماكن"))}</h3><small class="wrap fhst fplstl"></small>
           <small class="wrap fhst">${esc(tr("كل مكان بلوجو واسمه ولينكه، ومين يتبلّغ عنه لما يوصل أو يمشي"))}</small><div class="card fcard" id="fpll"></div>
@@ -4306,8 +4338,7 @@
           <div class="fbadd"><button class="opt" id="fplbylink">${esc(tr("ضيفه باللينك"))}</button><button class="opt" id="fplhere">${P.pin} ${esc(tr("أنا هنا دلوقتي"))}</button></div>
           <small class="wrap" id="fplwhy">${esc(tr("فريدة بتقول «بابا وصل…» و«بابا مشي من…» لما توصل المكان أو تمشي منه. المكان نفسه بيفضل في البيت بس."))}</small></div></div></div>`;
         document.body.appendChild(ps); bindAdd(); draw(); };
-      m.querySelector("#fplgoppl").onclick = () => pplOpen();
-      m.querySelector("#fplgopl").onclick = () => plOpen();
+      if (!to) m.querySelector("#fplgopl").onclick = () => plOpen();
       const st = (t, cls) => [m, pp, ps].forEach((x) => { const e = x && x.isConnected && x.querySelector(".fplstl"); if (e) { e.className = "wrap fhst fplstl " + (cls || ""); e.textContent = t; } });
       const why = (er) => /[\u0600-\u06FF]/.test(er.message) ? er.message : /home door/.test(er.message) ? tr("أماكنك بتتظبط من واي فاي البيت أو Tailscale بس") : tr("الـ NAS مقبلش التغيير ده");
       // Dec 28 (he said «كل مكان … اختيار أبلّغ عند الوصول، واختيار أبلّغ عند المغادرة … واختيار أحط فيه اللينك … وكل option فيهم ليه رسالة
@@ -4494,8 +4525,7 @@
             else if (a === "code") { b.disabled = true; await send({ more: { code: k.id } }); b.disabled = false; }
             else if (a === "del" && k.id === "her") { if (confirm(tr("أمسحها من أماكني؟ موبايلها هيبطّل يبلّغ البيت"))) send({ her: { gone: true } }); }   // (Dec 30 «امسح هبه اللي فوق»)
             else if (a === "del" && confirm(tr("أمسحه من أماكني؟ موبايله هيبطّل يبلّغ البيت"))) { const o = pics(); delete o[k.id]; try { localStorage.setItem(PIC, JSON.stringify(o)); } catch (er) {} send({ more: { del: k.id } }); } }; }); }); };
-      const navDraw = () => { const a = m.querySelector("#fplnppl"), b = m.querySelector("#fplnpl");
-        if (a) a.textContent = String(1 + (her && !her.gone ? 1 : 0) + (more || []).length) + " " + tr("· الأجهزة والمفاتيح والصور");
+      const navDraw = () => { const b = m.querySelector("#fplnpl");
         if (b) b.textContent = String(list.length) + " " + tr("· اللوجو واللينك والكلام"); };
       // (a map refresh redraws the persons: the code shown stays its 10 minutes)
       let codeLast = null; const devCount = () => (raw.farida_mine || []).length + (more || []).reduce((n, k) => n + (k.devs || []).length, 0);   // (one more linked = the code is used)
@@ -4532,18 +4562,19 @@
       // Dec 29 («شاشة بتوضح الخريطة والشخصيتين بابا وهبة موجودين فين على الخريطة بالنسبة للبيت … واخر مرة جاب اللوكيشن من كام ساعة»):
       // the house draws the map itself (its own tiles, no address leaves it) and says where each one is in the picture's dots
       const whereGet = async (big) => {
-        const W = big ? Math.min(1280, Math.round(innerWidth * 1.6)) : 800, H = big ? Math.round(W * innerHeight / innerWidth) : 600;
+        const W = big ? Math.min(1280, Math.round(innerWidth * 1.6)) : 800, H = big ? Math.round(W * innerHeight / innerWidth) : to === "map" ? 1000 : 600;
         try { const r = await FaridaTab.places({ where: { w: W, h: H } }); if (!big) wrAsked = true; return r[3] && typeof r[3] === "object" ? r[3] : null; } catch (e) { if (!big) wrAsked = true; return null; }
       };
       // Dec 29 (he said «مش لاقي مكان أغيّر منه صورة كل شخص على الخريطة» and «مش شايف الخريطة»): the card always shows, the photo
       // changes from it (a tap on the face or «غيّر الصورة»; a long press takes it off), and an older house says it in words
       let lastWr = null, wrAsked = false, lastPk = null;
-      const whereShow = (wr) => { const c = m.querySelector("#fplmap"); if (!c) return; c.hidden = false; if (wr) lastWr = wr; else if (wrAsked) wr = lastWr;
+      const whereShow = (wr) => { const c = m.querySelector("#fplmap"); if (c) c.hidden = false; if (wr) lastWr = wr; else if (wrAsked) wr = lastWr;
         const none = !wr ? (wrAsked ? "الخريطة هتظهر هنا أول ما البيت ياخد التحديث بتاعها" : "بجيب الخريطة…") : "";
         if (wr && names) (wr.people || []).forEach((p) => { if (!p.name && names[p.who]) p.name = names[p.who]; });
         if (!wr) wr = { people: [{ who: "him" }, ...(her && her.on ? [{ who: "her" }] : []), ...(more || []).filter((k) => k.on).map((k) => ({ who: k.id, name: k.name }))] };
         const pk = Object.assign({}, pics()); for (const x of list) if (pk["pl:" + x.id]) pk["@" + x.name] = pk["pl:" + x.id];   // (the house says a place by its name)
-        c.innerHTML = PlaceMap.html(wr, pk, none); PlaceMap.paint(c, wr, pk); wireFaces(c); lastPk = pk; if (pp && pp.isConnected) peopleDraw();
+        lastPk = pk; if (pp && pp.isConnected) peopleDraw(); if (!c) return;   // (the people's rows say where each one is too)
+        c.innerHTML = PlaceMap.html(wr, pk, none); PlaceMap.paint(c, wr, pk); wireFaces(c);
         c.querySelector(".pmap").onclick = () => { if (lastWr) PlaceMap.big(whereGet, pk); };
         const rf = c.querySelector(".pmrf"); if (rf) rf.onclick = async (ev) => { ev.stopPropagation(); rf.disabled = true; whereShow(await whereGet()); }; };
       // (Dec 29: the house keeps places in RAM only, so after its restart the first answer can say «never» till the page's fix lands: ask once more)
@@ -4554,7 +4585,7 @@
         try { const [res, l, h, , mo, code, pst, nms, all] = await FaridaTab.places(q); raw = all || {}; if (pst && typeof pst === "object" && !syncing) { const first = !stamps; stamps = pst; if (first) setTimeout(() => picSync(), 300); }
           names = nms && typeof nms === "object" ? nms : null; list = l; her = h && typeof h === "object" ? h : null; more = Array.isArray(mo) ? mo.filter((k) => k && /^k[1-4]$/.test(k.id)) : null;
           if (code && q && q.more && q.more.code) codeShow(q.more.code, String(code));
-          if (code && q && q.dev && q.dev.code) { const c = q.dev.code; codeShow(c.dev || "+" + (c.who === "him" ? "me" : c.who), String(code), devCount()); } draw(); st(res || (list.length ? tr("دي أماكنك") : tr("مفيش أماكن لسه")), /^✓/.test(res) ? "ok" : ""); if (done) done(); return true; }
+          if (code && q && q.dev && q.dev.code) { const c = q.dev.code; codeShow(c.dev || "+" + (c.who === "him" ? "me" : c.who), String(code), devCount()); } draw(); st(res || (to ? "" : list.length ? tr("دي أماكنك") : tr("مفيش أماكن لسه")), /^✓/.test(res) ? "ok" : ""); if (done) done(); return true; }
         catch (er) { st(why(er), "warn"); toast(why(er)); return false; }
       };
       const fixNow = async () => {   // the phone's own fix, straight to the house: not kept, not logged
@@ -4611,7 +4642,9 @@
       let always = null;
       const back = () => { if (!m.isConnected) { document.removeEventListener("visibilitychange", back); return; } if (!document.hidden) share(); };
       share(); document.addEventListener("visibilitychange", back);
-      send({});
+      if (to === "ppl") pplOpen();
+      // (the map at once from what the house has; the phone's own fix, a few seconds later, draws it again)
+      send({}).then((ok) => { if (ok && m.isConnected && !lastWr) whereGet().then((w) => { if (w && !lastWr) whereShow(w); }); });
     };
     // Dec 28 (he said: everything he tells her gets a number, and a table of what is done and what isn't, «integrated مع الموبايل»):
     // the house keeps them (farida_tickets, home Wi-Fi / Tailscale only, never ntfy); his words in them are his: shown, never logged
@@ -4666,20 +4699,20 @@
     // build 85: her meetings (a list, then one meeting: the summary, tasks, the whole text; delete)
     // Dec 24 (he said «لوحة … نوتي بورد … لما بتعمل حاجة صح بادّيها نجمة، لما بتعمل حاجة غلط بادّيها X … التحكم كله من الموبايل من عندي»):
     // the board's sheet: its name, the week's count and feeling, a star / an X with its reason, the list (newest first) with delete; Saturday 12 at night it empties
-    const boardOpen = async () => {
-      const m = document.createElement("div");
-      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fboard"><div><h3>لوحة النجوم</h3><small class="wrap fhst" id="fbst">بجيبها من الـ NAS…</small>
+    const boardOpen = async (setup) => {   // setup (Jan 1, from the settings): her name on it and the other phones; from Farida's tab: the stars only
+      const m = document.createElement("div"), day = setup ? " hidden" : "", set = setup ? "" : " hidden";
+      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fboard"><div><h3>${setup ? "إعدادات لوحة النجوم" : "لوحة النجوم"}</h3><small class="wrap fhst" id="fbst">بجيبها من الـ NAS…</small><div${day}>
         <div class="card fcard"><div class="fbtot" id="fbtot"></div></div>
         <div class="card fcard"><div class="fbin"><input id="fbwhy" maxlength="120" dir="auto" placeholder="السبب: عملت إيه؟"></div>
           <div class="fbadd"><button class="fbbtn s" id="fbstar"><svg viewBox="0 0 256 256">${BOARD_STAR}</svg>نجمة</button><button class="fbbtn x" id="fbx"><svg viewBox="0 0 256 256">${BOARD_X}</svg>X</button></div>
           <div class="chips" id="fbrecent"></div></div>
         <div class="fbundo" id="fbundo" hidden><span></span><button class="chip">رجّعها</button></div>
-        <div class="sec">الأسبوع ده</div><div class="card fcard" id="fbl"></div>
-        <div class="card fcard"><div class="row"><div class="ri"><b>اسمها على اللوحة</b><input id="fbname" maxlength="20" dir="auto" placeholder="الاسم اللي فريدة تعرفها بيه"></div></div></div>
+        <div class="sec">الأسبوع ده</div><div class="card fcard" id="fbl"></div></div>
+        <div${set}><div class="card fcard"><div class="row"><div class="ri"><b>اسمها على اللوحة</b><input id="fbname" maxlength="20" dir="auto" placeholder="الاسم اللي فريدة تعرفها بيه"></div></div></div>
         <div class="sec">موبايل تاني يتحكم فيها</div><div class="card fcard"><div class="row"><div class="ri"><b>تطبيق «لوحة النجوم»</b><small class="wrap" id="fbphst">موبايل تاني (زي موبايل مراتك) يدّي نجوم وX زيك بالظبط: نزّل عليه التطبيق، ودوس هنا تطلع كود تكتبه فيه</small>
           <b class="fbcode" id="fbcode" hidden></b></div></div>
           <div class="chips"><button class="chip" id="fbpair">اربط موبايل تاني</button><button class="chip" id="fbunpair" hidden>افصل الموبايلات التانية</button></div></div>
-        <div class="fqa"><div class="chips"><button class="chip" id="fbclear">فضّي اللوحة دلوقتي</button></div></div></div></div>`;
+        </div><div class="fqa"${day}><div class="chips"><button class="chip" id="fbclear">فضّي اللوحة دلوقتي</button></div></div></div></div>`;
       document.body.appendChild(m);
       const $ = (id) => m.querySelector("#" + id);
       const st = (c, t) => { const e = $("fbst"); e.className = "wrap fhst " + c; e.textContent = t; };
@@ -4925,11 +4958,14 @@
       mo.observe(document.body, { childList: true });
     };
     const tapIn = (id) => { const b = q(id); if (b) b.click(); else toast(tr(FaridaTab.PPL_OFF)); };
-    const TILE = { meets: () => meetsOpen(), stars: () => tapIn("fboard"), people: () => tapIn("fpplopen"), places: () => placesOpen(), tickets: () => tapIn("ftktopen"),
+    const TILE = { meets: () => meetsOpen(), stars: () => tapIn("fboard"), where: () => placesOpen("map"), tickets: () => tapIn("ftktopen"),
       play: () => folder("play", "العبي معاهم", ['[data-fc="play"]']),
       reports: () => folder("reports", "التقارير", ['[data-fc="today"]', '[data-fc="learn"]', '[data-fs="mind"]']) };
     on("stune", "onclick", () => { if (!editing()) folder("tune", "طبعها على التابلت", ['[data-fc="tune"]']); });   // (the settings' tab)
+    on("sme", "onclick", () => { if (!editing()) folder("me", "تعرفك إنت", ['[data-fs="me"]']); });
     on("sdevs", "onclick", () => { if (!editing()) placesOpen("ppl"); });
+    on("splaces", "onclick", () => { if (!editing()) placesOpen(); });
+    on("sboard", "onclick", () => { if (!editing()) boardOpen(true); });
     const tl = q("ftiles");
     if (tl) { tl.querySelectorAll(".ftile").forEach((b) => { b.onclick = () => { if (!(Arrange.editing && Arrange.editing())) (TILE[b.dataset.t] || (() => {}))(); }; });
       Arrange.on(tl, "ftiles", (e) => e.dataset.t || null); }   // Dec 24: the stars board
@@ -4978,7 +5014,7 @@
       load(true);
     }, 60e3);
     // her people load by themselves too (the button stays for a refresh)
-    setTimeout(() => { if (root.isConnected && q("fppltab") && Conn.mode() === "home" && !FaridaTab.busy) pplGet(); }, 400);   // the count on the tab
+    setTimeout(() => { if (root.isConnected && q("fppltab") && Conn.mode() === "home") pplCount(); }, 400);   // the count on the tab
     on("fname", "onclick", () => { if (!(Arrange.editing && Arrange.editing())) nameSheet(); });
   }
   // Dec 22 «علّمها اسمها» (he approved «ابدأ بتسجيلات اسمها من الموبايل»): 30 takes of «فريدة» (near, far, low, loud, fast,
@@ -5373,59 +5409,119 @@
     nasDevices({ op: "get" }).then((b) => { if (b && b.state) { try { localStorage.setItem("devState", JSON.stringify(b.state)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} } fresh = true; if (m.isConnected) redraw(); })
       .catch(() => { fresh = true; if (m.isConnected) { redraw(); const h = m.querySelector("#ishouse .sec"); if (h) h.textContent = "البيت · آخر نسخة محفوظة (الـ NAS مابيردش)"; } });
   }
+  // Jan 1, 2027 (he said «انا عايز اي configuration تبقي centralized فالزرار ده و تترتب و تبقي فشكل زراير كويسه»): every setting of the app is
+  // here, once, as tiles in groups; each opens its own page and says its state without opening it. A setting that is also in reach where he
+  // uses it (a camera, a device on the Wi-Fi, the VPN, what is blocked, the airplane mode) opens the very same page from here.
+  // The list of what is where: notes/devices/mega.md «الإعدادات في مكان واحد».
+  const SVOICES = ["Puck", "Charon", "Kore", "Aoede", "Orus", "Fenrir"];
+  const setTile = (id, c, ic, title, sub, o) => { o = o || {}; const cls = o.cls || "";
+    return `<button class="ftile stile${cls === "warn" || cls === "bad" ? " need " + cls : ""}${o.more ? " " + o.more : ""}" id="${id}" style="--c1:${c};--c2:color-mix(in srgb,${c} 62%,#000)"><span class="ic pro">${ic}</span><span class="stx"><b>${title}</b><small class="${cls}"${o.sid ? ` id="${o.sid}"` : ""}>${sub}</small>${o.html || ""}</span></button>`; };
+  const meSub = () => { const c = FaridaTab.call(); return c ? `بتندهك <bdi data-noi18n>${esc(c)}</bdi>` : "بتندهك بإيه، وتحفظ وشّك"; };
   function settingsTab(s) {
-    const voice = localStorage.getItem("voice") || config.voice;
+    const voice = localStorage.getItem("voice") || config.voice, d = camsState() || {}, cams = d.cams || [], okN = cams.filter((c) => c.ok || c.off).length, tags = d.tags || [];
+    const n = permIssues(s), conn = !!(s.server && s.channel && Home.secret() && s.hasGeminiKey);
+    const air = Air.active(), off = callersOff();
+    // its colour says what is inside (he asked Dec 13): all fine green, a house problem red, only the phone's own / being fixed amber
+    const ni = issuesCount(), red = houseProblems().some((p) => !p.fixing), icol = !ni ? "var(--green)" : red ? "#f2443a" : "#ff9f0a";
+    const svg = (p) => `<svg viewBox="0 0 256 256">${p}</svg>`, ok = (b) => b ? "var(--green)" : "#ff9f0a";
+    const tagN = d.speaker === false ? 0 : tags.filter((t) => !(t.off || []).includes("*")).length;
+    const group = (k, title, tiles) => `<div data-o="${k}"><div class="sec">${title}</div><div class="ftiles stiles">${tiles.join("")}</div></div>`;
     return `
       <div class="oneui-head" style="height:22vh;min-height:150px"><h1>الإعدادات</h1></div>
-      <div class="sec">الأجهزة وأصحابها</div>
-      <div class="card"><button class="row" id="sdevs"><div class="ic pro" style="--c1:#b48cff;--c2:color-mix(in srgb,#b48cff 62%,#000)">${P.phone}</div>
-          <div class="ri"><b>كل الأجهزة اللي عليها فريدة</b><small class="wrap">التابلت والعربية والتلفزيون وموبايلات البيت: اربط جهاز، وافتح واقفل اللي فيه</small></div></button></div>
-      <div class="sec">فريدة</div>
-      <div class="card" id="sfarida">${faridaSet()}</div>
-      <div class="sec">صوت المكالمات</div>
-      <div class="card">
-        <div class="row" style="padding-bottom:0"><div class="ic pro" style="--c1:var(--accent);--c2:color-mix(in srgb,var(--accent) 62%,#000)">${I.wave}</div><div class="ri"><b>صوت المساعد</b><small>دوس على أي صوت عشان تسمعه</small></div></div>
-        <div class="chips" id="voices">${["Puck", "Charon", "Kore", "Aoede", "Orus", "Fenrir"].map((v) =>
-          `<button class="chip ${v === voice ? "on" : ""}" data-v="${v}"><span class="eq"><i></i><i></i><i></i></span>${v}</button>`).join("")}</div>
-      
+      <div class="arrbox" id="setarr">
+      ${group("people", "الناس والأماكن", [
+        setTile("sdevs", "#b48cff", I.devices, "الأشخاص وأجهزتهم", "صورهم وربط أجهزتهم ومفاتيحها"),
+        setTile("fpplopen", "#2fb3c6", I.people, "الناس اللي فريدة تعرفهم", "وشوشهم، أساميهم، وتتعامل معاهم إزاي", { sid: "fppltab" }),
+        setTile("splaces", "#e0763f", P.pin, "أماكني", "الأماكن، مين يتبلّغ عنها، وزحمة الطريق")])}
+      ${group("farida", "فريدة", [
+        setTile("stune", "#6d5ce8", P.tablet, "طبعها على التابلت", "صوتها وكلامها وحركاتها"),
+        setTile("sme", "#e0559b", P.scan, "تعرفك إنت", meSub(), { sid: "smest" }),
+        setTile("fname", "#d0568f", I.mic, "علّمها اسمها", "قوله بصوتك عشان تصحى عليه أسرع"),
+        setTile("sboard", "#f2b230", svg(BOARD_STAR), "لوحة النجوم", "الاسم اللي عليها، والموبايلات التانية")])}
+      ${group("calls", "المكالمات", [
+        setTile("svoice", "var(--accent)", I.wave, "صوت المكالمات", `<bdi data-noi18n>${esc(voice)}</bdi>`, { sid: "svoicest" }),
+        setTile("scallers", "#3e91ff", P.user || I.people, "مين يكلمني", off.ask ? `${off.ask} مستني موافقتك` : off.n ? `${off.n} مقفول والباقي مسموح` : "كلهم مسموح لهم", { cls: off.ask ? "warn" : off.n ? "" : "ok" }),
+        setTile("sair", air ? "#ff9f0a" : "#636366", I.plane, "وضع الطيران والنوم", esc(Air.label()), { cls: air ? "warn" : "" }),
+        setTile("alw", "#1fbf62", P.hand, "متسألنيش تاني", "الحاجات اللي بتتوافق لوحدها")])}
+      ${group("phone", "الموبايل ده", [
+        setTile("slang", "#7a5af8", P.globe, "لغة التطبيق", `<bdi data-noi18n>${I18.en() ? "English" : "العربي"}</bdi>`),
+        setTile("perms", ok(!n), I.lock, "الصلاحيات", n ? n + " محتاجة تظبيط · دوس هنا" : "كلها تمام", { cls: n ? "warn" : "ok" })])}
+      ${group("house", "البيت والأجهزة", [
+        setTile("conn", ok(conn), I.server, "الاتصال ومساعد البيت", conn ? "السيرفر والقناة والمفاتيح متظبطين" : !s.hasGeminiKey && s.server && s.channel && Home.secret() ? "مفيش مفتاح Gemini · دوس هنا" : "فيه حاجة ناقصة · دوس هنا", { cls: conn ? "ok" : "warn" }),
+        setTile("scams", "#3a8dff", svg(DEV_ICONS.camOn), "الكاميرات", !cams.length ? "كل كاميرا، واللي يطلع على التلفزيون" : okN === cams.length ? cams.length + " شغالين" : okN + " من " + cams.length + " شغالين", { cls: !cams.length ? "" : okN === cams.length ? "ok" : "warn" }),
+        setTile("snet", "#19a7d6", svg(DEV_ICONS.wifi), "الشبكة", "الباقات، الـ VPN، والممنوع"),
+        setTile("stags", "#ff8fc7", svg(DEV_ICONS.tag), "التاجات", !d.tags ? "اللي ياسمينا تقوله بصوتها" : d.speaker === false ? "ياسمينا مش بتقولها" : tags.length ? `${tagN} من ${tags.length} بتتقال` : "لسه مفيش"),
+        setTile("slg", "#ff7a52", svg(DEV_ICONS.tv), "LG TV", "الشكل الجديد يفتح لوحده")])}
+      ${group("check", "المشاكل والفحص", [
+        setTile("issues", icol, ni ? I.xmark : I.tick, "المشاكل", ni ? ni + " مشكلة · دوس تشوف وتصلّح" : "مفيش مشاكل", { cls: !ni ? "ok" : red ? "bad" : "warn" }),
+        setTile("fullcheck", "#e0a82e", I.check, "فحص شامل", checkAt() ? "آخر فحص " + checkAt() : "كام دقيقة وبيكلمك بالنتيجة", { sid: "chks", more: "gold", html: `<span class="chkbar" id="chkbar" hidden><i id="chkfill"></i></span>` }),
+        setTile("tests", "#12a5b8", I.phone, "اختبارات", "جرّب مكالمة، أو السيرفر كله", { sid: "e2es" })])}
+      ${group("about", "عن التطبيق", [setTile("upd", "#5a5a60", I.update, `الإصدار ${s.versionCode}`, "دوس عشان تشيك على تحديث")])}
       </div>
-      <div class="sec">الموبايل ده</div>
-      <div class="card">
-        <div class="row" style="padding-bottom:0"><div class="ic pro" style="--c1:#7a5af8;--c2:color-mix(in srgb,#7a5af8 62%,#000)">${P.globe}</div><div class="ri"><b>لغة التطبيق</b><small>الكلام والأرقام والتواريخ وصوت المكالمات</small></div></div>
-        <div class="chips" id="langs" data-noi18n>${[["ar", "العربي"], ["en", "English"]].map(([k, l]) =>
-          `<button class="chip ${k === (I18.en() ? "en" : "ar") ? "on" : ""}" data-lang="${k}">${l}</button>`).join("")}</div>
-      
-        ${(() => { const n = permIssues(s); return `<button class="row" id="perms"><div class="ic pro" style="--c1:${n ? "#ff9f0a" : "var(--green)"};--c2:color-mix(in srgb,${n ? "#ff9f0a" : "var(--green)"} 62%,#000)">${I.lock}</div>
-          <div class="ri"><b>الصلاحيات</b><small class="${n ? "warn" : "ok"}">${n ? n + " محتاجة تظبيط · دوس هنا" : "كلها تمام"}</small></div></button>`; })()}
-        <button class="row" id="alw"><div class="ic pro" style="--c1:#1fbf62;--c2:color-mix(in srgb,#1fbf62 62%,#000)">${P.hand}</div>
-          <div class="ri"><b>الحاجات اللي قلت عليها «متسألنيش تاني»</b><small class="wrap">شيل العلامة من أي حاجة عشان يرجع يسألك عليها</small></div></button>
-      
-      </div>
-      <div class="sec">البيت والاتصال</div>
-      <div class="card">
-        ${(() => { const ok = !!(s.server && s.channel && Home.secret() && s.hasGeminiKey); return `<button class="row" id="conn"><div class="ic pro" style="--c1:${ok ? "var(--green)" : "#ff9f0a"};--c2:color-mix(in srgb,${ok ? "var(--green)" : "#ff9f0a"} 62%,#000)">${I.home}</div>
-          <div class="ri"><b>الاتصال ومساعد البيت</b><small class="wrap ${ok ? "ok" : "warn"}">${ok ? "السيرفر والقناة ومفتاح البيت ومفتاح Gemini متظبطين" : !s.hasGeminiKey && s.server && s.channel && Home.secret() ? "مفيش مفتاح Gemini · دوس هنا" : "فيه حاجة ناقصة · دوس هنا"}</small></div></button>`; })()}
-      
-      </div>
-      <div class="sec">المشاكل والفحص</div>
-      <div class="card">
-        ${(() => { // its colour says what is inside (he asked Dec 13): all fine green, a house problem red, only the phone's own / being fixed amber
-        const n = issuesCount(), hp = houseProblems(), red = hp.some((p) => !p.fixing), col = !n ? "var(--green)" : red ? "#f2443a" : "#ff9f0a";
-        return `<button class="row" id="issues"><div class="ic pro" style="--c1:${col};--c2:color-mix(in srgb,${col} 62%,#000)">${n ? I.xmark : I.tick}</div>
-          <div class="ri"><b>المشاكل</b><small class="${!n ? "ok" : red ? "bad" : "warn"}">${n ? n + " مشكلة · دوس تشوف وتصلّح" : "مفيش مشاكل"}</small></div></button>`; })()}
-        <button class="row gold" id="fullcheck"><div class="ic pro" style="--c1:#e0a82e;--c2:color-mix(in srgb,#e0a82e 55%,#000)">${I.check}</div>
-          <div class="ri"><b>فحص شامل لكل حاجة</b><small id="chks">${checkAt() ? "آخر فحص " + checkAt() + " · " : ""}الـ NAS والراوتر والنت والأجهزة والكاميرات والتلفزيون والكود. بياخد كام دقيقة وبيكلمك بالنتيجة</small>
-          <div class="chkbar" id="chkbar" hidden><i id="chkfill"></i></div></div></button>
-        <button class="row" id="tests"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.phone}</div>
-          <div class="ri"><b>اختبارات</b><small id="e2es">مكالمة واردة تجريبية، أو اختبار كامل عن طريق السيرفر</small></div></button>
-      
-      </div>
-      <div id="fhold" hidden><div class="arrbox" id="farr"></div></div>
-      <div class="sec">عن التطبيق</div>
-      <div class="card">
-        <button class="row" id="upd"><div class="ic pro" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.update}</div>
-          <div class="ri"><b>الإصدار ${s.versionCode}</b><small>الواجهة بتتحدث لوحدها. دوس عشان تشيك على تحديث التطبيق</small></div></button>
-      </div>`;
+      <div id="fhold" hidden><div data-fs="me">${faridaSet()}</div><div class="arrbox" id="farr"></div></div>`;
+  }
+  // the small pages behind the tiles
+  function setPage(title, html, cls) {
+    const m = document.createElement("div");
+    m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet ${cls || ""}"><div><h3>${title}</h3>${html}</div></div>`;
+    document.body.appendChild(m); return m;
+  }
+  function voiceSheet() {
+    const cur = curVoice(), m = setPage("صوت المكالمات", `<small class="rhint">دوس على أي صوت عشان تسمعه، واللي تسيبه منوّر هو اللي هيكلمك</small>
+      <div class="card"><div class="chips setchips" id="voices">${SVOICES.map((v) => `<button class="chip ${v === cur ? "on" : ""}" data-v="${v}"><span class="eq"><i></i><i></i><i></i></span>${v}</button>`).join("")}</div></div>`, "setvoice");
+    m.querySelector("#voices").onclick = (e) => {
+      const btn = e.target.closest(".chip"); if (!btn) return;
+      const v = btn.dataset.v;
+      localStorage.setItem("voice", v);
+      m.querySelectorAll("#voices .chip").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+      const t = $("#svoicest bdi"); if (t) t.textContent = v;
+      playSample(v, btn);
+    };
+  }
+  function langSheet() {   // the whole app in the language he picks (Dec 16); the NAS writes to him in it too
+    const cur = I18.en() ? "en" : "ar", m = setPage("لغة التطبيق", `<small class="rhint">الكلام والأرقام والتواريخ وصوت المكالمات</small>
+      <div class="card"><div class="chips setchips" id="langs" data-noi18n>${[["ar", "العربي"], ["en", "English"]].map(([k, l]) => `<button class="chip ${k === cur ? "on" : ""}" data-lang="${k}">${l}</button>`).join("")}</div></div>`);
+    m.querySelector("#langs").onclick = (e) => {
+      const b = e.target.closest("[data-lang]"); if (!b || b.dataset.lang === cur) return;
+      native.vibrate(15); const l = b.dataset.lang;
+      nasDevices({ op: "set", lang: l }).catch(() => {});
+      setTimeout(() => I18.set(l), 250);
+    };
+  }
+  // «مين يكلمني»: the same card and switches as the «المتصلين» tab
+  const callersHint = `لكل برنامج اختار يكلمك في إيه، أو اقفله خالص. لو قفلته، طلباته هتفضل على الكمبيوتر بس.`;
+  const callerOn = (c, r) => c.ask ? r.on === true : r.on !== false;
+  function callersOff() {   // how many he shut, and how many new chats wait for his yes
+    let n = 0, ask = 0; try { const all = knownCallers(), rules = JSON.parse(native.getRules() || "{}");
+      for (const [id, c] of Object.entries(all)) { if (id === "claude-chat:old" || callerOn(c, rules[id] || {})) continue; if (c.ask && !rules[id]) ask++; else n++; } } catch (e) {}
+    return { n, ask };
+  }
+  function callersSheet() {
+    const m = setPage("مين يكلمني", `<small class="rhint">${callersHint}</small>${callersCard()}`, "setcallers");
+    bindCallers(m);
+  }
+  // «الشبكة»: the plans, the VPN, what is blocked and each device's name and hours; each opens the page it has in the network tab
+  function netSetSheet() {
+    const disc = (c, ico) => `<div class="ic pro" style="--c1:${c};--c2:color-mix(in srgb,${c} 62%,#000)">${ico}</div>`, svg = (p) => `<svg viewBox="0 0 256 256" fill="currentColor">${p}</svg>`;
+    const use = () => UsageCache.get() || (camsState() || {}).usage || null;
+    const planSub = () => { const u = use(); return !u ? "حجم الباقة والفاضل فيها" : (u.lines || []).length ? esc(u.lines.map((x) => x.name + (x.gb ? " " + x.gb + " جيجا" : "")).join(" · ")) : u.quota_gb ? "باقة الشهر " + Math.round(u.quota_gb) + " جيجا" : "باقة الشهر مش متحددة"; };
+    let bl = null; try { bl = JSON.parse(localStorage.getItem("blocksCache") || "null"); } catch (e) {}
+    const m = setPage("الشبكة", `<div class="arrbox" id="nsarr">
+        <button class="row nrow" data-n="plan" id="ns_plan">${disc("#3a8dff", svg(DEV_ICONS.globe))}<div class="ri"><b>باقات النت</b><small class="wrap" id="nsplan">${planSub()}</small></div></button>
+        ${VpnSw.row()}
+        <button class="row nrow" data-n="blocks" id="ns_blocks">${disc("#f2443a", I.lock)}<div class="ri"><b>الحاجات الممنوعة</b><small class="wrap">${bl && bl.length ? bl.length + " حاجة ممنوعة" : "اللي اتوقف في البيت، وترجّع أي حاجة منهم"}</small></div></button>
+        <button class="row nrow" data-n="devs" id="ns_devs">${disc("#1fbf62", svg(DEV_ICONS.wifi))}<div class="ri"><b>أجهزة الواي فاي</b><small class="wrap">دوسة طويلة: اسمه. دوسة: ساعات النت بتاعته كل ليلة</small></div></button>
+      </div>`);
+    const on = (id, f) => { m.querySelector("#" + id).onclick = () => { native.vibrate(10); f(); }; }, planDraw = () => { const e = m.querySelector("#nsplan"); if (e) e.innerHTML = planSub(); };
+    on("ns_plan", () => { const u = use(); if (u) { planEdit(u, planDraw); return; }
+      toast("بجيب الأرقام…"); UsageCache.refresh().then((c) => { if (c && m.isConnected) { planDraw(); planEdit(c, planDraw); } else if (!c) toast("لسه مفيش بيانات من الـ NAS"); }).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); });
+    on("ns_blocks", () => blocksSheet()); on("ns_devs", () => netView());
+    VpnSw.bind(); Arrange.on(m.querySelector("#nsarr"), "netset", (e) => e.dataset.n);
+  }
+  // the LG opens the house's new screen by itself when it starts (the NAS keeps the choice; it doesn't send it back, so two clear buttons)
+  function lgSetMenu() {
+    const go = (arg) => { toast("لحظة…"); nasDevices({ op: "act", what: "lgtv", v: "autolaunch", arg }).then((b) => toast(b.result || "✓")).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
+    actionMenu("LG TV", "الشكل الجديد أول ما التلفزيون يشتغل", true, [["خلّيه يفتح لوحده أول ما التلفزيون يشتغل", () => go("on")], ["بطّل الفتح التلقائي", () => go("off")]]);
   }
 
   // ---------- voice samples (cached on the phone after the first play) ----------
@@ -5541,21 +5637,7 @@
       }
       airSheet();
     });
-    on("callers", "onclick", (e) => {
-      const b = e.target.closest("[data-act]"); if (!b) return;
-      const box = b.closest(".caller"), id = box.dataset.id;
-      const rules = JSON.parse(native.getRules() || "{}"), r = rules[id] || { on: !box.classList.contains("ask"), topics: Object.keys(TOPICS) };
-      if (b.dataset.act === "on") {
-        r.on = !b.classList.contains("on");   // (a chat that waits for his yes has no rule yet: its switch shows off)
-        b.classList.toggle("on", r.on); box.querySelector(".topics").classList.toggle("off", !r.on);
-        toast(r.on ? "هيكلمك تاني" : "مش هيكلمك خالص");
-      } else {
-        const t = b.dataset.t, set = new Set(r.topics || Object.keys(TOPICS));
-        set.has(t) ? set.delete(t) : set.add(t); r.topics = Object.keys(TOPICS).filter((k) => set.has(k));
-        b.classList.toggle("on", set.has(t));
-      }
-      rules[id] = r; native.setRules(JSON.stringify(rules)); native.vibrate(15);
-    });
+    bindCallers(document);
     // the two tests behind one button (he asked Dec 13)
     on("tests", "onclick", () => actionMenu("اختبارات", "اختار الاختبار", false, [
       ["جرّب مكالمة واردة (يرن عليك كأن Claude محتاج قرار)", () => { native.testCall(2500); toast("هيرن كمان ثانيتين… اقفل الشاشة لو تحب"); }],
@@ -5570,19 +5652,8 @@
       $("#sw").classList.toggle("on", v);
       $("#sw").previousElementSibling.querySelector("small").textContent = v ? "شغال" : "مقفول";
     });
-    on("langs", "onclick", (e) => {   // the whole app in the language he picks (Dec 16); the NAS writes to him in it too
-      const b = e.target.closest("[data-lang]"); if (!b || b.dataset.lang === (I18.en() ? "en" : "ar")) return;
-      native.vibrate(15); const l = b.dataset.lang;
-      nasDevices({ op: "set", lang: l }).catch(() => {});
-      setTimeout(() => I18.set(l), 250);
-    });
-    on("voices", "onclick", (e) => {
-      const btn = e.target.closest(".chip"); if (!btn) return;
-      const v = btn.dataset.v;
-      localStorage.setItem("voice", v);
-      $("#voices").querySelectorAll(".chip").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
-      playSample(v, btn);
-    });
+    on("svoice", "onclick", voiceSheet); on("slang", "onclick", langSheet); on("scallers", "onclick", callersSheet); on("sair", "onclick", airSheet);
+    on("scams", "onclick", camSetSheet); on("snet", "onclick", netSetSheet); on("stags", "onclick", () => devicesSheet("tags")); on("slg", "onclick", lgSetMenu);
     on("perms", "onclick", () => permsSheet());
     on("conn", "onclick", () => connSheet());
     on("issues", "onclick", () => issuesSheet());

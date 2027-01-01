@@ -65,6 +65,18 @@ const { chromium } = require('playwright');
   // the settings sections move as one (heading + card)
   await p.evaluate(() => { document.querySelector('.nav [data-t=settings]').click(); }); await p.waitForTimeout(500);
   const secs = await p.$$eval('.home .arrbox > [data-arr-id]', (a) => a.map((e) => e.dataset.arrId));
-  if (secs.length < 5 || !secs.includes('صوت المكالمات')) errs.push('settings sections: ' + JSON.stringify(secs));
+  if (secs.length < 5 || !secs.includes('calls')) errs.push('settings sections: ' + JSON.stringify(secs));
+  // Jan 1, 2027: a tile moves inside its group (a long press on it), a whole group from its heading; the order is kept by the group's own name
+  const tl = () => p.$$eval('#setarr [data-o=farida] .stile', (a) => a.map((e) => e.id).join()), gr = () => p.$$eval('#setarr > [data-o]', (a) => a.map((e) => e.dataset.o).join());
+  const drag = async (from, to) => { await p.evaluate((q) => document.querySelector(q).scrollIntoView({ block: 'center' }), from); await p.waitForTimeout(300); const [fx, fy] = await centre(from);
+    await p.mouse.move(fx, fy); await p.mouse.down(); await p.waitForTimeout(750); await p.mouse.up(); await p.waitForTimeout(300); const [a, b2] = await centre(from), [c, d] = await centre(to); await p.mouse.move(a, b2); await p.mouse.down();
+    for (let i = 1; i <= 10; i++) { await p.mouse.move(a + (c - a) * i / 10, b2 + (d - b2) * i / 10); await p.waitForTimeout(30); } await p.mouse.up(); await p.waitForTimeout(400); };
+  const t0 = await tl(), g0 = await gr(); await drag('#stune', '#sme');
+  if (await p.$('body > div > .sheet')) errs.push('a long press on a settings tile opened its page');
+  const t1 = await tl(); if (t1 === t0 || t1.split(',')[1] !== 'stune') errs.push('the settings tile did not move: ' + t0 + ' -> ' + t1);
+  await p.evaluate(() => document.querySelector('.arrbar .arrdone').click()); await p.waitForTimeout(500);
+  await drag('#setarr [data-o=farida] > .sec', '#setarr [data-o=people] > .sec'); const g1 = await gr(); if (g1 === g0 || g1.split(',')[0] !== 'farida') errs.push('the group did not move: ' + g1);
+  await p.evaluate(() => document.querySelector('.arrbar .arrdone').click()); await p.waitForTimeout(500);
+  const so = await p.evaluate(() => window.__orders.slice(-2).map((o) => o.key).join()); if (so !== 'set-farida,setgroups') errs.push('the settings order not sent: ' + so);
   console.log(errs.length ? errs.join('\n') : 'no errors'); await b.close();
 })();
