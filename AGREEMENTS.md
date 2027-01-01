@@ -56,6 +56,10 @@ Rules for whoever changes this project (a person or Claude):
 - The split screen's sound follows the motion ← `cameras/live-clips.md`
 - The «الكاميرات» tab and Claude TV's clips ← `cameras/live-clips.md`، `mobile/app.md`، `mobile/places.md`، `tv/screensaver.md`
 - فريدة in the car ← `car/car.md`، `family/one-app.md`، `mobile/app.md`، `mobile/farida-tab.md`، `mobile/places.md`، `tablet/app.md`، `tablet/face.md`، `tablet/games.md`، `tablet/hearing.md`، `tablet/news.md`، `tablet/running.md`، `tablet/talk.md`
+- البيت: كل جهاز لوحده ← `devices/one-apk-built.md`
+- التطبيق: `-Pphone` هو الواحد ← `devices/one-apk-built.md`
+- لما ييجي وقت النقل (كل جهاز بكلمته، التابلت آخر واحد) ← `devices/one-apk-built.md`
+- اللي المحاكي ما يقولوش ← `devices/one-apk-built.md`
 - فريدة on Koky's phone ← `family/koky.md`
 - فريدة on Layan's phone ← `family/layan.md`
 - TarekAIBrain leaves the NAS ← `house/house.md`

@@ -11641,10 +11641,16 @@ def _pal(p, ip, key, obj=None):
     r = farida_pal.talk(obj, pid, farida_talk_in) if p == "/pal/talk" else farida_pal.note(obj, pid, farida_mind_in, (view["people"].get(pid) or {}).get("facts") or [], _mind_same)
     diag(farida_pal.counts()); return r
 
+_dev_bad = {"on": False}
 def _board_no(ip, what):
     k = (ip, what)
     if time.time() - _board_said.get(k, 0) > 600: _board_said[k] = time.time(); diag(f"board phone: refused {what} to .{str(ip).rsplit('.', 1)[-1]} (not let in)")
-    if farida_devices.sick(): return 503, {"error": "later"}   # (Jan 1: who is linked can't be read now: a phone takes a 403 as its own unlinking)
+    why = farida_devices.sick()
+    if bool(why) != _dev_bad["on"]:   # (he is told once, and once when it reads again: both writes are rare)
+        _dev_bad["on"] = bool(why)
+        if why: problem("farida-devices", "ملف أجهزة العيلة في البيت مش بيتقري، فموبايلات العيلة مستنية", f"farida_more.json / farida_devices.json beside farida.json, and their .bak: {why}")
+        else: problem_ok("farida-devices", "the file reads again", "each write keeps the one before it as .bak")
+    if why: return 503, {"error": "later"}   # (Jan 1: who is linked can't be read now: a phone takes a 403 as its own unlinking)
     return 403, {"error": "not paired", "gone": 1}   # (gone: the house knows all its devices and this isn't one; the one APK unlinks itself on that word only)
 
 def _board_post(p, ip, key, obj, build="", app=""):
