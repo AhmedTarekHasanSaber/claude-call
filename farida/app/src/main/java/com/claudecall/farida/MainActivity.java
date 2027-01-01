@@ -213,19 +213,19 @@ public class MainActivity extends Activity {
             Nas.prefs(this).edit().putInt("ctl_seq", seq).commit();
             Log.i("Farida", "control " + seq + ": " + cmd);
             if ("reload".equals(cmd) && web != null) { open(); ui.postDelayed(diag, 15_000); ui.postDelayed(watchdog, 60_000); }
-            else if ("restart".equals(cmd)) restartApp("a restart asked from the NAS");
+            else if ("restart".equals(cmd)) restartApp();
             else if ("wifi".equals(cmd)) { Wifi.tryIt(); ui.postDelayed(diag, 25_000); }
         } catch (Exception e) { Log.w("Farida", "control: " + e); }
     }
 
     /** her whole app again: this process ends and Android brings her back; an alarm looks after it 4 s later */
-    void restartApp(String why) {
+    void restartApp() {
         try {
             PendingIntent pi = PendingIntent.getActivity(this, 9, Keep.homeIntent(this), PendingIntent.FLAG_CANCEL_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
             AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
             if (am != null) am.set(AlarmManager.RTC, System.currentTimeMillis() + 4000, pi);
         } catch (Exception e) { Log.w("Farida", "restart alarm: " + e); }
-        BlackBox.why(why);
+        BlackBox.why("a restart asked from the NAS");
         // (build 72: her screen isn't finished first: Android itself starts a home whose process ended, at once)
         ui.postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 300);
     }
@@ -648,7 +648,8 @@ public class MainActivity extends Activity {
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
-    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); covered = !f && up; if (f) immersive(); else if (up) AutoTap.covered(); }
+    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); covered = !f && up; if (f && web != null && Car.on(this) && !web.hasFocus()) web.requestFocus();   // (Jan 1, 2027: the box's WebView, 101, keeps a page's request for the microphone till the page itself has the focus: no touch since the start = never)
+        if (f) immersive(); else if (up) AutoTap.covered(); }
     /** her face is up and a window that isn't hers has the focus over it (build 149: AutoTap looks whether it's Huawei's warning) */
     static volatile boolean covered;
     /** build 72: the screen is on and something that isn't hers covers her: he is in another app (Keep never jumps over it) */
@@ -860,7 +861,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String kidWho() { return Kid.who(MainActivity.this); }
         @JavascriptInterface public void kindAgain() { ui.post(() -> { if (!Kid.paired(MainActivity.this)) startActivity(new Intent(MainActivity.this, Pick.class).putExtra("again", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }); }   // (he chose the wrong kind: till it is linked)
         @JavascriptInterface public boolean kidPaired() { return Kid.paired(MainActivity.this); }
-        @JavascriptInterface public String kidPair(String code) { if (!Kid.build(MainActivity.this)) return "no"; String r = Kid.pair(MainActivity.this, String.valueOf(code)); if (r.isEmpty() && Kid.tab(MainActivity.this)) { ui.post(() -> { Owner.apply(MainActivity.this); restartApp("a restart asked from the NAS"); }); return "tablet"; } if (r.isEmpty()) Kid.start(MainActivity.this); return r; }   // (the tablet: all of her again, as it)
+        @JavascriptInterface public String kidPair(String code) { if (!Kid.build(MainActivity.this)) return "no"; String r = Kid.pair(MainActivity.this, String.valueOf(code)); if (r.isEmpty() && Kid.tab(MainActivity.this)) { ui.post(() -> { Owner.apply(MainActivity.this); restartApp(); }); return "tablet"; } if (r.isEmpty()) Kid.start(MainActivity.this); return r; }   // (the tablet: all of her again, as it)
         @JavascriptInterface public String kidPlace() { return Kid.build(MainActivity.this) ? Kid.place(MainActivity.this) : ""; }
         @JavascriptInterface public void kidAgree() { if (Kid.build(MainActivity.this)) ui.post(() -> Kid.agree(MainActivity.this)); }
         @JavascriptInterface public void carSet(String j) { CarDebug.fromHouse(MainActivity.this, String.valueOf(j)); }   // Jan 1, 2027: what he chose on his phone for the box
@@ -894,19 +895,14 @@ public class MainActivity extends Activity {
             micFrontAt = t; runOnUiThread(() -> { Keep.behind = android.os.SystemClock.elapsedRealtime(); Keep.open(MainActivity.this, true); }); return true;
         }
         @JavascriptInterface public String micNow() { return MainActivity.micNow(MainActivity.this); }
-        /** his car: the box's mic gives sound and her page has no answer: in front (a page begun behind the map may get no microphone), her page again, and behind as always once she hears or after 6 s */
-        @JavascriptInterface public boolean micFresh() {
-            if (!Car.on(MainActivity.this) || talkedWithin(60_000)) return false;
-            runOnUiThread(() -> { if (!inFront) { micFrontAt = Keep.behind = android.os.SystemClock.elapsedRealtime(); Keep.open(MainActivity.this, true); } ui.postDelayed(() -> uiOpen(), inFront ? 0 : 400); }); return true;
-        }
-        /** his car (Jan 1, 2027: 47 min of «the mic doesn't answer»): a plain recording of Android's own, half a second of it, beside her page's request that nobody answers: is it the box's microphone,
-         *  or her page? One at a time. The word goes to window.__micTried: "ok <ms> <loudest>" | "err <where> …" | "stuck <where>" (then, if it ends after all, its own word too: the mic is back) */
-        @JavascriptInterface public boolean micTry() { return Car.on(MainActivity.this) && MicTry.go(MainActivity.this, (w) -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.__micTried&&__micTried('" + w.replaceAll("[^A-Za-z0-9 .-]", "") + "')", null); })); }
-        /** his car: the box's microphone gives sound and two new pages of hers still got none: the whole process begins again (Keep opens her). Once in half an hour */
-        @JavascriptInterface public boolean micNew() {
-            final android.content.SharedPreferences p = Nas.prefs(MainActivity.this); long now = System.currentTimeMillis();
-            if (!Car.on(MainActivity.this) || talkedWithin(60_000) || Math.abs(now - p.getLong("micNewAt", 0)) < 30 * 60_000) return false;
-            p.edit().putLong("micNewAt", now).commit(); runOnUiThread(() -> restartApp("the box's mic works and her page gets none")); return true;
+        /** his car (Jan 1, 2027: 47 min of «the mic doesn't answer»): the microphone recorded by the app itself (MicFeed), for the page whose own request nobody answers: window.__micPcm(base64) ten times a
+         *  second (it gives 1 while it is wanted), window.__micWord("ok <ms>" | "err <where> …" | "stuck <where>") */
+        @JavascriptInterface public boolean micFeed(boolean on) {
+            if (!Car.on(MainActivity.this)) return false; if (!on) { MicFeed.stop(); return true; }
+            return MicFeed.go(getApplicationContext(), new MicFeed.Out() {
+                @Override public void pcm(String b, MicFeed.Took took) { runOnUiThread(() -> { if (web == null || isDestroyed()) { took.is(false); return; } web.evaluateJavascript("window.__micPcm?window.__micPcm('" + b + "'):0", (r) -> took.is("1".equals(r))); }); }
+                @Override public void word(String w) { runOnUiThread(() -> { if (web != null && !isDestroyed()) web.evaluateJavascript("window.__micWord&&window.__micWord('" + w.replaceAll("[^A-Za-z0-9 .-]", "") + "')", null); }); }
+            });
         }
         @JavascriptInterface public boolean screenOn() { return !screenOff; }
         @JavascriptInterface public boolean owner() { return Owner.is(MainActivity.this); }

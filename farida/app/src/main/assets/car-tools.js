@@ -64,7 +64,7 @@
     REC.on = true;
     setTimeout(function () {
       try { if (W.Talk && Talk.close) Talk.close("his voice message"); } catch (e) {}
-      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (st) {
+      (W.Ears && Ears.take ? Ears.take({ echoCancellation: true, noiseSuppression: true }) : navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })).then(function (st) {
         var mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
         var mr = new MediaRecorder(st, { mimeType: mime, audioBitsPerSecond: 32000 }), parts = [], t0 = Date.now(), heard = 0, quiet = 0;
         var ac = new (W.AudioContext || W.webkitAudioContext)(), an = ac.createAnalyser(), buf = new Uint8Array(512); ac.createMediaStreamSource(st).connect(an);

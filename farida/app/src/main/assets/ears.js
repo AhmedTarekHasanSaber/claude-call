@@ -335,35 +335,49 @@
   const native = () => { try { return String(window.FaridaNative && FaridaNative.micNow ? FaridaNative.micNow() : "-").slice(0, 160); } catch (e) { return "err"; } };
   const how = (k) => { const on = k % 2 === 0, d = k > 1 ? Zero.devs[(k >> 1) - 1] : ""; const o = { echoCancellation: on, noiseSuppression: on, autoGainControl: on, channelCount: 1 }; if (d) o.deviceId = d; return o; };
   setInterval(() => { Zero.look(); }, 2000);
-  // his car, a request for the microphone that nobody answers (Dec 26, seen on the box itself: «starting» for ever, no error; Jan 1, 2027: 47 minutes of it on 179 and 181, asked again 80 times, and then
-  //      «Could not start audio source»). Chromium answers one request of a page at a time, so each new one only stands in line behind the first: ONE is asked, its late answer is the microphone, and she goes
-  //      on at once. Meanwhile Android's own recording is tried beside it (micTry, half a second): the box's mic gives sound and her page still has no answer = the page begins again (the line goes with it;
-  //      twice in half an hour, then her whole process, micNew); the box's mic gives none = nothing to begin again, looked at once a minute till it does («ok … 0» = only zeros: Android silences her there, or the box does)
-  const Hang = { ms: 12000, more: 15000, min: 60000, wait: 8000, n: 0, last: "", was: "", fresh: 0,
-    free: () => !resting && !(window.Talk && Talk.S && Talk.S.state !== "idle"),
-    again() {
-      if (Hang.going) return; Hang.going = 1; setTimeout(() => { Hang.going = 0; }, 20000);
-      let l = []; try { l = JSON.parse(sessionStorage.getItem("__micnew") || "[]").filter((t) => Date.now() - t < 1800000 && t <= Date.now()); } catch (e) {}
-      if (l.length >= 2) { try { if (FaridaNative.micNew && FaridaNative.micNew()) say("her process begins again"); } catch (e) {} return; }
-      l.push(Date.now()); try { sessionStorage.setItem("__micnew", JSON.stringify(l)); } catch (e) { return; }
-      Hang.fresh++; say("the box's mic gives sound and her page has no answer: the page begins again"); setTimeout(() => { let ok = false; try { ok = !!(FaridaNative.micFresh && FaridaNative.micFresh()); } catch (e) {} if (!ok) location.reload(); }, 300);
+  // his car, a request for the microphone that nobody answers (Dec 26, seen on the box itself: «starting» for ever, no error; Jan 1, 2027: 47 minutes of it on 179 and 181, asked again 80 times). Found again on
+  //      an emulator with the box's own WebView (101): the request never reaches the app, in front or behind, on an empty page too, while Android's plain recording works beside it. Chromium answers one request of a
+  //      page at a time, so a second one only stands in line: ONE is asked; no answer in 8 s and the app records by itself (MicFeed.java) and her page makes the microphone out of it. Remembered for this
+  //      WebView: the next start doesn't wait the 8 s. The page's own answer, whenever it comes first, is the one that counts. The box's own sound gives none = looked at again every minute till it does
+  const MEM = "farida_mic_own", WV = (/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1] || "?";
+  const Hang = { ms: 8000, more: 15000, min: 60000, n: 0, last: "", was: "", own: false, got: 0, feeding: null,
+    mem(v) { try { if (v === undefined) return localStorage.getItem(MEM) === WV; if (v) localStorage.setItem(MEM, WV); else localStorage.removeItem(MEM); } catch (e) {} return false; },
+    /** Android's own recording as a stream like any other; its track's stop() ends the recording */
+    stream() {
+      const AC = window.AudioContext || window.webkitAudioContext; let c; try { c = new AC({ sampleRate: RATE }); } catch (e) { c = new AC(); }
+      const d = c.createMediaStreamDestination(), tr = d.stream.getAudioTracks()[0], stop0 = tr.stop.bind(tr); let at = 0;
+      const pcm = (b) => {
+        if (window.__micPcm !== pcm) return 0; const s = atob(b), n = s.length >> 1, a = c.createBuffer(1, n, RATE), x = a.getChannelData(0); for (let i = 0; i < n; i++) { const v = s.charCodeAt(2 * i) | s.charCodeAt(2 * i + 1) << 8; x[i] = (v > 32767 ? v - 65536 : v) / 32768; }
+        Hang.got++; if (c.state === "suspended") c.resume().catch(() => {}); const now = c.currentTime; if (at < now + .02) at = now + .08; if (at > now + .6) return 1;
+        const q = c.createBufferSource(); q.buffer = a; q.connect(d); q.start(at); at += a.duration; return 1;
+      };
+      window.__micPcm = pcm; Hang.own = true;
+      tr.stop = () => { stop0(); if (window.__micPcm !== pcm) return; window.__micPcm = null; Hang.own = false; try { FaridaNative.micFeed(false); } catch (e) {} try { c.close().catch(() => {}); } catch (e) {} };
+      return d.stream;
+    },
+    feed() {
+      if (Hang.feeding) return Hang.feeding; const f = Hang.feeding = new Promise((ok, no) => {
+        window.__micWord = (w) => { w = Hang.last = String(w); const k = w.replace(/\d+/g, "#"); if (k !== Hang.was) { Hang.was = k; say("the box's own mic: " + w); } if (/^err/.test(w)) no(new Error(w)); };
+        window.__micPcm = (b) => { const s = Hang.stream(); ok(s); return window.__micPcm(b); };
+        let y = false; try { y = !!(FaridaNative.micFeed && FaridaNative.micFeed(true)); } catch (e) {} if (!y) no(new Error("no way"));
+      });
+      const end = () => { if (Hang.feeding === f) Hang.feeding = null; }; f.then(end, end); return f;
     },
     ask(audio) {
       const p = navigator.mediaDevices.getUserMedia({ audio: audio }); if (!Zero.car()) return p;
-      let done = false, t = 0; const over = () => { done = true;  clearTimeout(t); window.__micTried = null; };
-      window.__micTried = (w) => {
-        w = String(w); Hang.last = w; const k = w.replace(/\d+/g, "#"); if (k !== Hang.was) { Hang.was = k; say("the box's own mic: " + w); }
-        if (/^ok \d+ [1-9]/.test(w)) setTimeout(() => { if (!done && Hang.free()) Hang.again(); }, Hang.wait);
-      };
-      const look = () => {
-        if (done) return; Hang.n++; if (Hang.n <= 3 || Hang.n % 20 === 0) say("the mic doesn't answer, time " + Hang.n + ": " + native());
-        if (!resting) try { FaridaNative.micFront(); } catch (e) {}
-        if (!resting) try { if (FaridaNative.micTry) FaridaNative.micTry(); else if (Hang.n % 5 === 0 && Hang.free()) Hang.again(); } catch (e) {}   // (an app of before 182 has no such look)
-        t = setTimeout(look, Hang.n < 3 ? Hang.more : Hang.min);
-      };
-      t = setTimeout(look, Hang.ms);
-      return p.then((s) => { over(); if (Hang.n) say("the mic answered, after " + Hang.n); Hang.n = 0; return s; }, (e) => { over(); Hang.n = 0; throw e; });
+      return new Promise((ok, no) => {
+        let done = false, t = 0, mine = null; const shutAll = (s) => { try { s.getTracks().forEach((x) => x.stop()); } catch (e) {} }, end = () => { if (done) return false; done = true; clearTimeout(t); Hang.n = 0; return true; };
+        const look = (soon) => {
+          if (done) return; if (soon !== true) { Hang.n++; if (Hang.n <= 3 || Hang.n % 20 === 0) say("the mic doesn't answer, time " + Hang.n + ": " + native()); if (!resting) try { FaridaNative.micFront(); } catch (e) {} }
+          if (!resting) Hang.feed().then((s) => { if (mine === s) return; if (!end()) return shutAll(s); mine = s; if (!Hang.mem()) say("Android's own recording is her microphone now (WebView " + WV + ")"); Hang.mem(true); ok(s); }, () => {});
+          t = setTimeout(look, soon === true ? Hang.ms : Hang.n < 3 ? Hang.more : Hang.min);
+        };
+        t = setTimeout(look, Hang.mem() ? 60 : Hang.ms, Hang.mem());
+        p.then((s) => { const n = Hang.n; if (!end()) return shutAll(s); if (n) say("the mic answered, after " + n); Hang.mem(false); ok(s); }, (e) => { if (end()) no(e); });
+      });
     } };
+  /** a microphone for another part of hers in the car (his voice message): the one she has, when it is Android's own recording */
+  Ears.take = (audio) => Hang.own && curStream ? Promise.resolve(curStream.clone()) : navigator.mediaDevices.getUserMedia({ audio: audio });
   Ears.hang = Hang;
   async function start() {
     if (resting || Ears.state === "on" || Ears.state === "starting") return;
