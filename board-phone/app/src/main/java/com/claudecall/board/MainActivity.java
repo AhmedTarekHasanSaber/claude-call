@@ -39,8 +39,23 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "Nas");
         Ui.show(this, web);   // Dec 30 (he asked): her screen from the house when it has a newer one, with no new APK
-        setContentView(web);
+        setContentView(edges(web));
         Ts.start(this);   // build 6: its own Tailscale, the way home from outside
+    }
+
+    /** Jan 1, 2027 (made for Android 16): from Android 15 on a window runs under the clock and the bottom bar, and the two colours set
+     *  above do nothing: the page stays between them, as it was, and above the keyboard */
+    private android.view.View edges(WebView w) {
+        if (Build.VERSION.SDK_INT < 35) return w;
+        android.widget.FrameLayout f = new android.widget.FrameLayout(this);
+        f.setBackgroundColor(Color.parseColor("#141517"));
+        f.addView(w);
+        f.setOnApplyWindowInsetsListener((v, in) -> {
+            android.graphics.Insets i = in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime());
+            v.setPadding(i.left, i.top, i.right, i.bottom);
+            return android.view.WindowInsets.CONSUMED;
+        });
+        return f;
     }
 
     @Override protected void onResume() {

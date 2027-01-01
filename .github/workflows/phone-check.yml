@@ -1,0 +1,111 @@
+name: Phone apps check
+# The phone apps built before (main) and after (this branch) and tried on an emulator. Throwaway key made here, nothing published,
+# no secret read: a signed release is still built by the sessions that hold the key.
+on:
+  push:
+    branches: [claude/farida-modern-target-b000zj]
+    paths: ['android/**', 'board-phone/**', 'farida/app/**', '.github/workflows/phone-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: phone-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - id: c
+        uses: actions/cache@v5
+        with: { path: out, key: "apks-${{ hashFiles('android/app/**', 'board-phone/app/**', 'farida/app/**', 'web/**') }}" }
+      - name: SDK
+        if: steps.c.outputs.cache-hit != 'true'
+        run: |
+          SM=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin | tail -1); yes | $SM/sdkmanager --licenses >/dev/null || true
+          $SM/sdkmanager "platforms;android-34" "platforms;android-36" >/dev/null
+      - name: Throwaway key
+        if: steps.c.outputs.cache-hit != 'true'
+        run: |
+          P=$(openssl rand -hex 12); echo "CC_KEYSTORE_PASS=$P" >> $GITHUB_ENV; echo "::add-mask::$P"; echo "CC_KEYSTORE=$RUNNER_TEMP/t.jks" >> $GITHUB_ENV
+          keytool -genkeypair -keystore $RUNNER_TEMP/t.jks -alias claudecall -storepass $P -keypass $P -keyalg RSA -keysize 2048 -validity 30 -dname CN=check
+      - name: Build
+        if: steps.c.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p out; git fetch -q --depth 1 origin main && git worktree add -q ../before FETCH_HEAD
+          b() { # root project versionCode name [flags]
+            echo "::group::$4 v$3"; (cd $1 && chmod +x android/gradlew && ./android/gradlew -p $2 assembleRelease -PversionCode=$3 $5 --console=plain 2>&1 | grep -vE "^(Download|$)" | tail -25) ; echo "::endgroup::"
+            cp $1/$2/app/build/outputs/apk/release/app-release.apk out/$4-$3.apk; }
+          set -o pipefail
+          for v in 1000 1001; do b ../before android $v phone; b ../before board-phone $v board; done
+          for v in 1002 1003; do b . android $v phone; b . board-phone $v board; done
+          b ../before farida 1000 farida-tablet; b . farida 1002 farida-tablet
+          for w in phone layan koky; do b ../before farida 1000 farida-$w -P$w; b . farida 1002 farida-$w -P$w; done
+          ls -la out
+      - name: What Android reads
+        run: |
+          T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          for a in out/*.apk; do n=$(basename $a .apk); $T/aapt2 dump xmltree --file AndroidManifest.xml $a > out/$n.manifest.txt
+            echo "$n: $($T/aapt2 dump badging $a | grep -E "^(package|sdkVersion|targetSdkVersion)" | tr '\n' ' ' | cut -c1-200)"
+            $T/zipalign -c -P 16 -v 4 $a >/dev/null 2>&1 && echo "  16 KB ok" || echo "  16 KB: not aligned"; done
+          for w in phone-1001:phone-1002 board-1001:board-1002 farida-tablet-1000:farida-tablet-1002 farida-phone-1000:farida-phone-1002 farida-layan-1000:farida-layan-1002 farida-koky-1000:farida-koky-1002; do
+            echo "== $w"; diff <(sed 's/ (line=.*//' out/${w%%:*}.manifest.txt) <(sed 's/ (line=.*//' out/${w##*:}.manifest.txt) || true; done
+      - uses: actions/upload-artifact@v4
+        with: { name: apks, path: out, retention-days: 2 }
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: phone, api: '37.0' }
+          - { what: phone, api: '37.1', img: google_apis_ps16k }
+          - { what: phone, api: '37.2' }
+          - { what: board, api: '37.2' }
+          - { what: board, api: '36' }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: apks, path: apks }
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          SM=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin | tail -1); yes | $SM/sdkmanager --licenses >/dev/null || true
+          I="system-images;android-${{ matrix.api }};${{ matrix.img || 'google_apis' }};x86_64"; export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
+          $SM/sdkmanager "$I" emulator platform-tools >/dev/null; echo no | $SM/avdmanager create avd -n t -k "$I" -d pixel_7 --force
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emu.log 2>&1 &
+          timeout 400 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emu.log; exit 1; }
+      - name: Check
+        timeout-minutes: 28
+        run: mkdir -p out && python3 -u android/tests/emu/check.py apks out ${{ matrix.what }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "emu-${{ matrix.what }}-${{ matrix.api }}", path: out, retention-days: 2 }
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] }
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm i -g playwright@1.63.0 >/dev/null && npx playwright@1.63.0 install --with-deps chromium >/dev/null
+      - name: The repo's own page tests (a tenth of them); one that fails is tried again on main
+        shell: bash {0}
+        env: { TZ: Africa/Cairo }
+        run: |
+          export NODE_PATH=$(npm root -g); i=0; bad=0
+          one() { (cd $1/$(dirname $2) && timeout 110 node $(basename $2)) > /tmp/o.txt 2>&1; local r=$?; [ "$(tail -1 /tmp/o.txt)" = "no errors" ] || { [ $r = 0 ] && ! grep -qE "^(FAIL|Error)" /tmp/o.txt; }; }
+          for t in web/tests/*_ui.js board-phone/tests/*_ui.js farida/tests/*_ui.js farida/tests/*_test.js koky-phone/tests/*_ui.js layan-phone/tests/*_ui.js; do i=$((i+1)); [ $((i%10)) = ${{ matrix.part }} ] || continue
+            if one . $t; then echo "ok   $t"; continue; fi
+            tail -5 /tmp/o.txt | cut -c1-300 | sed 's/^/     /'
+            [ -d ../before ] || { git fetch -q --depth 1 origin main && git worktree add -q ../before FETCH_HEAD; }
+            if one ../before $t; then echo "FAIL $t"; bad=1; else echo "same on main: $t"; fi
+          done; exit $bad

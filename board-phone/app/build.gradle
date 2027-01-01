@@ -8,12 +8,12 @@ def ks = System.getenv('CC_KEYSTORE')
 
 android {
     namespace 'com.claudecall.board'
-    compileSdk 34
+    compileSdk 36
     defaultConfig {
         applicationId 'com.claudecall.board'
         minSdk 26   // build 6: its own Tailscale (tsn.aar needs Android 8)
         ndk { abiFilters 'arm64-v8a' }   // (tsn.aar's Go library is arm64 only)
-        targetSdk 34
+        targetSdk 36   // (as the phone app, Jan 1 2027: on a new Android only an app made for a recent one updates itself with no question; why 36 and not 37: android/app/build.gradle)
         versionCode vc
         versionName "${vc}"   // (one number for all the apps, his rule 11)
     }
