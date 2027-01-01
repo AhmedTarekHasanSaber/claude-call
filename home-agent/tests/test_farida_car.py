@@ -492,6 +492,14 @@ class CarBulletin(unittest.TestCase):
             ok, said = car.news_order("شغليلي النشرة عالعربية", wait=0.01)
         self.assertFalse(ok); self.assertEqual(car.acts(), [])   # (never later by itself)
 
+    def test_is_her_node_there(self):
+        """Jan 1: the box the house never saw: its node, without an address"""
+        import base64
+        k = bytes(range(32)); d = {"Peer": {"a": {"DNSName": "farida-car-1.x.ts.net.", "HostName": "farida-car", "Online": True, "LastHandshake": "2027-01-01T10:00:00Z", "LastSeen": "0001-01-01T00:00:00Z", "RxBytes": 4096, "TxBytes": 0, "CurAddr": "", "PublicKey": "nodekey:" + k.hex(), "TailscaleIPs": ["100.1.2.3"]},
+                            "b": {"DNSName": "pixel.x.ts.net.", "Online": False}}}
+        r = car.net(lambda c: json.dumps(d), now=1798798200); self.assertNotIn("100.1", r); self.assertNotIn("pixel", r); r = json.loads(r)
+        self.assertEqual((r["car"][0]["name"], r["car"][0]["hand_min"], r["car"][0]["seen_min"], r["car"][0]["in_kb"], r["car"][0]["key"]), ("farida-car-1", 10, None, 4, base64.b64encode(k).decode()[:5])); self.assertEqual(len(r["others"]), 1)
+        self.assertIn("didn't answer", car.net(lambda c: ""))
 
 if __name__ == "__main__": unittest.main()
 

@@ -302,6 +302,25 @@ def diag_in(obj, keys, mask, now=None):
             if len(S["hour"]) < 12 or now - S["hour"][0] > 3600: S["hour"].append(now); new.append(m)   # (12 an hour to the log, as the tablet's)
     return 200, {"ok": True, "role": "car", "ctl": {"seq": 0, "cmd": ""}}, new
 
+PEERS = r"""c=$(docker ps --format '{{.Names}} {{.Image}}' | awk 'tolower($0) ~ /tailscale/ {print $1; exit}'); [ -n "$c" ] && docker exec $c tailscale status --json"""
+def net(sh=None, now=None):
+    """`house farida car net` (Jan 1, he said «فريده عربيه مبقتش تسمعني تماما», and the house had never seen the box): is the car's node on his tailnet, and does
+    anything of it reach the house? Farida's own nodes only, no address: name, online, its last handshake and last sight (min ago), KB in / out, the short key as in Tailscale's log"""
+    import base64, calendar, subprocess
+    sh = sh or (lambda c: subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", c], capture_output=True, text=True, errors="replace", timeout=40).stdout); now = now or time.time()
+    def ago(s):
+        try: t = calendar.timegm(time.strptime(str(s)[:19], "%Y-%m-%dT%H:%M:%S"))
+        except ValueError: return None
+        return int((now - t) / 60) if t > 0 else None
+    def short(k):
+        try: return base64.b64encode(bytes.fromhex(str(k).split(":")[-1])).decode()[:5]
+        except ValueError: return ""
+    try: d = json.loads(sh(PEERS))
+    except Exception as e: return "the house's Tailscale didn't answer: " + type(e).__name__
+    l = [{"name": str(p.get("DNSName") or p.get("HostName") or "").split(".")[0][:40], "online": bool(p.get("Online")), "hand_min": ago(p.get("LastHandshake")), "seen_min": ago(p.get("LastSeen")), "made_min": ago(p.get("Created")),
+          "in_kb": int(p.get("RxBytes") or 0) >> 10, "out_kb": int(p.get("TxBytes") or 0) >> 10, "expired": bool(p.get("Expired")), "direct": bool(p.get("CurAddr")), "key": short(p.get("PublicKey"))} for p in (d.get("Peer") or {}).values()]
+    return json.dumps({"car": [x for x in l if x["name"].startswith("farida-car")], "farida": [x for x in l if x["name"].startswith("farida") and not x["name"].startswith("farida-car")], "others": [{k: x[k] for k in ("online", "hand_min", "key")} for x in l if not x["name"].startswith("farida")]}, ensure_ascii=False)
+
 def view(now=None):
     """`house farida car`"""
     now = now or time.time(); d = _load()
