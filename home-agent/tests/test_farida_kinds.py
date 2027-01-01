@@ -74,11 +74,20 @@ class Car(Base):
     def test_his_phone_lets_the_car_go(self):
         C.S.update(till=time.time() + 600); self.assertTrue(C.take("cd" * 32, True)); K.switch("car", "news", 0)
         self.assertEqual(D.op({"del": "car"})[1], ""); self.assertFalse(C.paired()); self.assertTrue(K.may("car", "news"))
+    def test_the_cars_code(self):
+        # Jan 2, 2027: the car is linked as every device: a code under his name, typed on the box; a phone can't use it and the box can't use a person's
+        key, post = "ab" * 32, lambda c, kind, ip="10.0.0.9", k="ab" * 32: A._board_post("/board/pair", ip, k, {"code": c, "key": k, "kid": 1, "kind": kind})
+        code = D.op({"code": {"who": "him", "kind": "car"}})[1]; mine = D.op({"code": {"who": "him"}})[1]
+        self.assertEqual(post(code, "phone", k="cd" * 32)[0], 403); self.assertEqual(post(mine, "car")[0], 403); self.assertFalse(C.paired())
+        with mock.patch.object(A, "_clips_url", return_value="http://10.0.0.2:1"): s, r = post(code, "car", "100.70.0.3")
+        self.assertEqual((s, r), (200, {"ok": True, "only": "car", "kind": "car", "lan": "http://10.0.0.2:1"})); self.assertTrue(C.is_car(key)); self.assertFalse(D.of(key))
+        self.assertEqual(post(code, "car", k="ef" * 32)[0], 403); self.assertTrue(C.is_car(key))   # (once)
+        self.assertEqual(post(mine, "phone", k="cd" * 32)[0], 200)   # (the person's code waited for its phone)
     def test_his_phone_opens_the_cars_place_and_it_shows_once_it_is_in(self):
         self.assertEqual(A._farida_things() if not os.path.exists("/data/tv_ip") else [], [])
         with mock.patch.object(A, "_farida_tab_key", return_value=""):
             with self.assertRaises(ValueError): A._farida_car_open()
-        with mock.patch.object(A, "_farida_tab_key", return_value="x"): self.assertEqual(D.op({"code": {"who": "him", "kind": "car"}}), ("car", "")); self.assertIn("10", A._farida_car_open())
+        with mock.patch.object(A, "_farida_tab_key", return_value="x"): w, code = D.op({"code": {"who": "him", "kind": "car"}}); self.assertEqual(w, "car"); self.assertRegex(code, r"^\d{6}$"); self.assertIn("10", A._farida_car_open())
         self.assertTrue(C.open_now()); self.assertTrue(C.take("ab" * 32, True)); C.seen("lan", v=179); K.name("car", "x")
         r = K.rows(car=(C.S["t"], C.S["v"])); self.assertEqual([(x["id"], x["kind"], x["v"], x["ago"], x["n"]) for x in r], [("car", "car", 179, 0, "x")])
         self.assertEqual(D.op({"set": {"id": "tv", "n": "الصالة"}})[1], ""); self.assertEqual(K.rows(tv=(0, 178))[0]["n"], "الصالة")

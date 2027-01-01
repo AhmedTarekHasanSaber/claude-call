@@ -19,7 +19,9 @@
   if (f) { OFF = on ? ["weather"] : []; if (no("cams")) OFF.push("cameras"); if (no("clock")) OFF.push("clock"); if (no("board")) OFF.push("board.js"); if (f.apps === 0 && f.games === 0) OFF.push("apps"); if (f.pray === 0) OFF.push("prayer"); }
   function tell() { try { if (f && NAT.kidF) NAT.kidF(JSON.stringify(f)); } catch (e) { /* an older build */ } }
   var X = W.FaridaKid = { on: on, who: who, f: f, off: function (x) { return OFF.indexOf(x) >= 0; }, no: function (k) { return no(k); }, placed: function () { } };
-  if (car) return;
+  var carNew = false; try { carNew = car && !!NAT.carNew && !!NAT.carNew(); } catch (e) { /* an older build */ }   // (Jan 2, 2027: a box he has just made a car: the same first start as every device, the QR and the code)
+  if (car && !carNew) return;
+  X.carNew = carNew;
   /** a switch of his that closes one of hers: the page's own memory of «closed» / «silent» is set before those parts read it, and taken away when he opens it again (never her own closing of it) */
   function hold(k, keys) {
     try {
@@ -54,7 +56,7 @@
   var GAME = { riddle: "riddle", saga: "story", read: "q20", draw: "draw" }, TOOL = { draw: "draw", ink_answer: "draw", draw_with_me: "draw", tictactoe: "games", rps: "games", hide_seek: "games", count_fingers: "games", sing: "song", take_photo: "photo", open_app: "apps", prayer_times: "pray" };
   // Dec 31 (he asked for the four that said «قريب»): the bulletin, the meetings, the cameras. Shut unless his switch says open (an older house sends none of them)
   var NEW = { news: "نشرة الأخبار", meet: "وضع الاجتماع", cams: "كاميرات البيت" }; Object.keys(NEW).forEach(function (k) { MORE[k] = NEW[k]; }); TOOL.news_bulletin = "news";
-  if (on || f) X.shut = function (k) { return NEW[k] ? !(f && f[k]) : !!f && !!MORE[k] && f[k] === 0; };
+  if (on || f || carNew) X.shut = function (k) { return NEW[k] ? !(f && f[k]) : !!f && !!MORE[k] && f[k] === 0; };
   /** Dec 31 («اقدر اتحكم انهي برنامج يظهر»): is this app one he put in her box? (an older house: all of them or none) */
   X.app = function (id) { return !f || ("app:" + id in f ? !!f["app:" + id] : f.apps !== 0); };
   X.gameOf = function (id) { return GAME[id] || "games"; };
@@ -86,7 +88,7 @@
   tell();
   X.reload = function () { location.reload(); };
   D.documentElement.className += on ? " kid sw" : f ? " sw" : "";
-  if (!on && !f) return;   // (the tablet with nothing shut)
+  if (!on && !f && !carNew) return;   // (the tablet with nothing shut)
   // her eyes are the phone's FRONT camera, as the tablet's (he said Dec 30: «الديتكشن بتاع العيون … التعرف على الاشخاص … معظم الشخصيات … هو ليان
   // نفسها»); her mic on the phone's loudspeaker keeps its echo
   // canceller and level, never Chromium's noise suppression or voice isolation (they cut her words while Farida speaks: he said the mic «بيعلق»
@@ -95,6 +97,7 @@
   if (md && md.getUserMedia) {
     var real = md.getUserMedia.bind(md);
     md.getUserMedia = function (c) {
+      if (carNew) return Promise.reject(new DOMException("not linked yet", "NotAllowedError"));
       if (gone) return Promise.reject(new DOMException("the new one is here", "NotAllowedError"));
       if (c && ((c.audio && no("mic")) || (c.video && no("face")))) return Promise.reject(new DOMException("closed from his phone", "NotAllowedError"));   // (the one door both go through)
       // Jan 1, 2027, 23:43 (his order: the kind, the QR, a person, and only then «ياخد صلاحيات»): a device nobody is linked to asks for nothing, and a new one waits for his switches first (20 s at most: a house that says none)
@@ -120,7 +123,7 @@
     "@media (orientation:portrait){#kidLink .jn{flex-direction:column;gap:3vh}#kidLink .jn .qr{width:min(80vw,52vh);height:min(80vw,52vh)}#kidLink .jn .tx{flex:none;max-width:88vw}#kidLink h1{font-size:4vh}#kidLink p,#kidLink .why,#kidLink button{font-size:2.5vh}#kidLink input{font-size:5vh;width:80%}}" +
     "#kidLink button.no{background:#1c232d;color:#cfd6de}#kidLink .why{min-height:5vh;margin-top:2vh;color:#f5a524;font-size:3.4vh}";
   (D.head || D.documentElement).appendChild(css);
-  if (!on) return;   // (the rest is a person's own device: its link, its place, its updates)
+  if (!on && !carNew) return;   // (the rest is a person's own device: its link, its place, its updates)
   var AR = function (s) { return String(s).replace(/[0-9]/g, function (c) { return "٠١٢٣٤٥٦٧٨٩".charAt(+c); }); };
   var EN = function (s) { return String(s).replace(/[٠-٩]/g, function (c) { return String("٠١٢٣٤٥٦٧٨٩".indexOf(c)); }); };
   function card(html) {
@@ -155,8 +158,8 @@
   }
   // her link to the house: the code of HER row in «أماكني» (on his phone); once. in_ = she has just joined his tailnet
   function link(in_) {
-    var el = card('<h1>' + (in_ ? 'اتوصلت بـ Tailscale، فاضل الكود' : ONE ? 'أهلًا' : 'أهلًا بيكي') + '</h1><p>' + (ONE ? 'الكود من موبايل صاحب البيت: «الإعدادات»، «كل الأجهزة اللي عليها فريدة»، الاسم، «ضيف جهاز»' : 'بابا يطلع لك الكود من «الإعدادات» على موبايله: «كل الأجهزة اللي عليها فريدة»، اسمك، «ضيف جهاز»') + '</p>' +
-      '<input id="kidCode" inputmode="numeric" maxlength="8" autocomplete="off"><button id="kidGo">اربطيني</button><div class="why" id="kidWhy"></div>' + (ONE && !in_ && ts().state !== "Running" ? '<button class="no" id="joinAgain">الجهاز برا البيت؟ اربطه بـ Tailscale الأول</button>' : '') + (NAT.kindAgain ? '<button class="no" id="kindAgain">نوع الجهاز غلط؟</button>' : ''));
+    var el = card('<h1>' + (in_ ? 'اتوصلت بـ Tailscale، فاضل الكود' : ONE || carNew ? 'أهلًا' : 'أهلًا بيكي') + '</h1><p>' + (carNew ? 'الكود من موبايلك: «الإعدادات»، «الأشخاص وأجهزتهم»، اسمك، «اربط العربية»' : ONE ? 'الكود من موبايل صاحب البيت: «الإعدادات»، «الأشخاص وأجهزتهم»، الاسم، «ضيف جهاز»' : 'بابا يطلع لك الكود من «الإعدادات» على موبايله: «الأشخاص وأجهزتهم»، اسمك، «ضيف جهاز»') + '</p>' +
+      '<input id="kidCode" inputmode="numeric" maxlength="8" autocomplete="off"><button id="kidGo">اربطيني</button><div class="why" id="kidWhy"></div>' + ((ONE || carNew) && !in_ && ts().state !== "Running" ? '<button class="no" id="joinAgain">الجهاز برا البيت؟ اربطه بـ Tailscale الأول</button>' : '') + (NAT.kindAgain ? '<button class="no" id="kindAgain">نوع الجهاز غلط؟</button>' : ''));
     var kg = el.querySelector("#kindAgain"); if (kg) kg.addEventListener("click", function () { try { NAT.kindAgain(); } catch (e) { } });
     var ja = el.querySelector("#joinAgain"); if (ja) ja.addEventListener("click", join);
     var inp = el.querySelector("#kidCode"), why = el.querySelector("#kidWhy"), go = el.querySelector("#kidGo");
@@ -166,6 +169,7 @@
       go.disabled = true; why.textContent = "ثانية…";
       function said(r) {
         X.linked = null; go.disabled = false;
+        if (r === "" && carNew) { location.reload(); return; }   // (her leaves are asked for now: MainActivity.carIn)
         if (r === "") { place(true); return; }
         if (r === "tablet") { card("<h1>ده تابلت البيت دلوقتي</h1><p>ثانية وهرجع</p>"); return; }   // (Jan 1: his code for it; the app begins again)
         why.textContent = r;
@@ -222,7 +226,12 @@
     };
     mt = setInterval(step, 1000); step();
   }
+  // his car's box: the house may know it already (the place he opened on his phone lets in the first box that asks), so it is asked before the card and while it waits
+  function carAsk() {
+    fetch("nas/farida/home.json?v=" + (NAT.version ? NAT.version() : 0), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.role === "car" && carNew) { carNew = X.carNew = false; try { NAT.carIn(); } catch (e) { } location.reload(); } }).catch(function () { });
+  }
   function begin() {
+    if (carNew) { setInterval(carAsk, 6000); carAsk(); if (NAT.tsState && ts().state !== "Running") join(); else link(true); return; }
     var paired = false; try { paired = !!NAT.kidPaired(); } catch (e) { }
     if (!paired) { if (ONE && NAT.tsState && ts().state !== "Running") join(); else link(ONE && ts().state === "Running"); } else place(false);
   }

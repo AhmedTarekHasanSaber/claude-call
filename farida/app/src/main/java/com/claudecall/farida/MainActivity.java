@@ -377,6 +377,7 @@ public class MainActivity extends Activity {
             @Override public void onPermissionRequest(PermissionRequest r) {
                 asks++; askAt = android.os.SystemClock.elapsedRealtime();
                 if (own()) { if (!Kid.paired(MainActivity.this)) { r.deny(); return; } pending.add(r); if (!asking) askFor(); return; }
+                if (Kind.carNew(MainActivity.this)) { r.deny(); return; }   // (a box nobody has linked yet asks for nothing)
                 if (hasAll()) { grants++; r.grant(r.getResources()); return; }
                 pending.add(r);
                 if (asking) return;   // Android's question is on screen: answered with its result
@@ -396,7 +397,7 @@ public class MainActivity extends Activity {
             Nas.prefs(this).edit().remove("tap_at").remove("tap_v").apply();
         }
         immersive();
-        if (!hasAll() && !own()) askAll();
+        if (!hasAll() && !own() && !Kind.carNew(this)) askAll();
         open(); ui.postDelayed(uiTick, 90_000);
         ui.postDelayed(upd, 30000);
         Ts.start(this);
@@ -883,7 +884,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean kidPaired() { return Kid.paired(MainActivity.this); }
         /** the same with the page going on meanwhile (a look for the house over a whole Wi-Fi can take half a minute, and a page that waits for Java hears no finger): the answer comes to FaridaKid.linked */
         @JavascriptInterface public void kidPairGo(final String code) { new Thread(() -> { final String r = kidPair(code); page("window.FaridaKid&&FaridaKid.linked&&FaridaKid.linked(" + org.json.JSONObject.quote(r) + ")"); }, "kid-pair").start(); }
-        @JavascriptInterface public String kidPair(String code) { if (!Kid.build(MainActivity.this)) return "no"; String r = Kid.pair(MainActivity.this, String.valueOf(code)); if (r.isEmpty() && Kid.tab(MainActivity.this)) { ui.post(() -> { Owner.apply(MainActivity.this); restartApp(); }); return "tablet"; } if (r.isEmpty()) Kid.start(MainActivity.this); return r; }   // (the tablet: all of her again, as it)
+        @JavascriptInterface public String kidPair(String code) { if (!Kid.build(MainActivity.this) && !Kind.carNew(MainActivity.this)) return "no"; String r = Kid.pair(MainActivity.this, String.valueOf(code)); if (r.isEmpty() && Kid.tab(MainActivity.this)) { ui.post(() -> { Owner.apply(MainActivity.this); restartApp(); }); return "tablet"; } if (r.isEmpty()) { if (Car.on(MainActivity.this)) carIn(); else Kid.start(MainActivity.this); } return r; }   // (the tablet: all of her again, as it)
+        /** his car's box: is it still to be linked? / the house let it in (by his code, or by the place he opened on his phone): her leaves are asked for from now, one at a time */
+        @JavascriptInterface public boolean carNew() { return Kind.carNew(MainActivity.this); }
+        @JavascriptInterface public void carIn() { final MainActivity a = MainActivity.this; if (!Car.on(a)) return; Nas.prefs(a).edit().putBoolean("carIn", true).commit(); ui.postDelayed(() -> { if (isFinishing() || isDestroyed()) return; if (!hasAll()) askAll(); else CarLeave.ask(a); }, 1500); }
         @JavascriptInterface public String kidPlace() { return Kid.build(MainActivity.this) ? Kid.place(MainActivity.this) : ""; }
         @JavascriptInterface public void kidAgree() { if (Kid.build(MainActivity.this)) ui.post(() -> Kid.agree(MainActivity.this)); }
         @JavascriptInterface public void carSet(String j) { CarDebug.fromHouse(MainActivity.this, String.valueOf(j)); }   // Jan 1, 2027: what he chose on his phone for the box

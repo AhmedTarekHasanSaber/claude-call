@@ -53,12 +53,13 @@ final class Kid {
     /** her «أماكني» code → the house (home Wi-Fi only); "" = linked, else the house's own words */
     static String pair(Context c, String code) {
         try {
-            JSONObject o = new JSONObject().put("code", String.valueOf(code).replaceAll("[^0-9]", "")).put("key", KidNas.key(c)).put("kid", 1).put("dev", every(c) && ("tablet".equals(Kind.picked(c)) || c.getResources().getConfiguration().smallestScreenWidthDp >= 600) ? 1 : 0).put("kind", Kind.of(c));   // (dev: this can be the home's tablet: the one app, on a tablet's screen; «اربط تابلت البيت» typed on a phone by mistake is refused)
+            JSONObject o = new JSONObject().put("code", String.valueOf(code).replaceAll("[^0-9]", "")).put("key", Car.on(c) ? Nas.key(c) : KidNas.key(c)).put("kid", 1).put("dev", every(c) && ("tablet".equals(Kind.picked(c)) || c.getResources().getConfiguration().smallestScreenWidthDp >= 600) ? 1 : 0).put("kind", Kind.of(c));   // (dev: this can be the home's tablet: the one app, on a tablet's screen; «اربط تابلت البيت» typed on a phone by mistake is refused)
             KidNas.fresh(); KidNas.Res r = KidNas.call(c, "POST", "/board/pair", o.toString());
             if (r.code == 200) { String lan = new JSONObject(r.text).optString("lan", ""); if (Nas.net24(lan) != null) { Nas.learnLan(c, lan); if (KidNas.prefs(c).getString("nas", "").isEmpty()) KidNas.prefs(c).edit().putString("nas", lan).apply(); } }   // (linked from outside: where the house is on its own Wi-Fi, for when she comes home)
             if (r.code == 200 && every(c) && "tablet".equals(new JSONObject(r.text).optString("kind"))) {   // his code «تابلت البيت»: the key he let in is the tablet's from now; she begins again as it (MainActivity.kidPair)
                 Nas.prefs(c).edit().putString("key", KidNas.key(c)).putString("role", "tablet").commit(); doors(c); Diag.add("role: tablet, by his code"); return "";
             }
+            if (Car.on(c)) { String k = r.code == 200 ? new JSONObject(r.text).optString("kind") : ""; if ("car".equals(k)) { Nas.prefs(c).edit().putBoolean("carIn", true).commit(); return ""; } if (r.code == 200) return "ده مش كود العربية: «اربط العربية» تحت اسمك"; }
             if (r.code == 200 && "place".equals(new JSONObject(r.text).optString("only"))) { noPlace(c, new JSONObject(r.text).optInt("place", 1) == 0); KidNas.prefs(c).edit().putBoolean("paired", true).apply(); doors(c); return ""; }
             if (r.code == 200) { KidNas.prefs(c).edit().remove("key").apply(); return "ده مش كود «أماكني»"; }   // (never let in to the board)
             if (r.code <= 0) { Diag.add("link: no house (" + Diag.net(c) + ", tailscale " + Ts.word() + ")"); return "Running".equals(Ts.word()) ? "البيت مش بيرد دلوقتي. جرّب تاني بعد دقيقة" : "مش لاقية البيت. الجهاز لازم يكون على واي فاي البيت، أو متوصل بـ Tailscale الأول"; }

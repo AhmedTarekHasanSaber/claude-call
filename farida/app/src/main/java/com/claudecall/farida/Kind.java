@@ -42,6 +42,9 @@ final class Kind {
         if (Kid.tab(c) || Owner.is(c)) return "tablet";
         return !k.isEmpty() ? k : Kid.paired(c) ? "phone" : "";
     }
+    /** Jan 2, 2027 (his order for every device that takes the one Farida: the kind, the QR, the link, and only then her leaves): a box that became a car by his finger and that the house hasn't let in yet. What the
+     *  app of before gave (its key is the house's already) and a box the house ever answered as its car are in */
+    static boolean carNew(Context c) { return Kid.every(c) && Car.on(c) && !Nas.prefs(c).getBoolean("carIn", false) && !CAR.equals(prefs(c).getString("from", "")); }
     static boolean tv(Context c) { return Kid.every(c) && "tv".equals(picked(c)); }
     /** her first start on a new device: «الجهاز ده إيه؟» */
     static boolean ask(Context c) { return of(c).isEmpty(); }

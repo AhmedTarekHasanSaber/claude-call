@@ -11559,7 +11559,7 @@ def _farida_role(key, ip):
 def _farida_car_open():
     """«ضيف جهاز» → the car (Jan 1, 2027): its place is open for ten minutes, the same as `house farida pair car`; on the box: «عربية», and it is in (the house's Wi-Fi, or his tailnet by his own sign-in)"""
     if not _farida_tab_key(): raise ValueError("اربط تابلت البيت الأول")
-    farida_car.arm(); diag("farida car: its place is open for ten minutes, from his phone"); return "مكان العربية مفتوح 10 دقايق: نزّل فريدة على شاشتها واختار «عربية»"
+    farida_car.arm(); diag("farida car: its place is open for ten minutes, from his phone"); return "مكان العربية مفتوح 10 دقايق: افتح فريدة على شاشتها، اختار «عربية»، واكتب الكود ده عليها"
 
 def _farida_things():
     """his car's box and the TV, as rows among his devices (Jan 1, 2027)"""
@@ -11716,7 +11716,8 @@ def _board_post(p, ip, key, obj, build="", app=""):
     if p == "/board/pair":
         # Jan 1, 2027 (he asked, a new phone away from the house's Wi-Fi: «عشان يشتغل حتي لو بره البيت»): over his own tailnet too, as the car (a device joins it only by HIS sign-in on his phone), with the same code of ten minutes. Never the outside door (do_POST)
         if farida_devices.sick(): return 503, {"error": "البيت مش قادر يربط دلوقتي، جرّب بعد شوية"}
-        dev = farida_places.more_pair(obj.get("code"), obj.get("key"), new=obj.get("dev") == 1)
+        dev = farida_places.more_pair(obj.get("code"), obj.get("key"), new=obj.get("dev") == 1, car=obj.get("kind") == "car")
+        if dev == "car": diag(f"farida car: let in by his code (over {_via_of(ip)})"); return 200, {"ok": True, "only": "car", "kind": "car", **({"lan": _clips_url()} if _via_of(ip) == "ts" and _clips_url() else {})}
         if dev:
             farida_places.as_today(farida_places.more_who(obj.get("key")), app); diag(f"farida places: a device of the house let in: {farida_devices.who(dev) or 'him'} {dev}, {len(farida_devices.hashes())} linked")
             return 200, {"ok": True, "only": "place", **({"lan": _clips_url()} if _via_of(ip) == "ts" and _clips_url() else {}), **({"kind": "tablet"} if dev == farida_devices.TAB else {} if farida_devices.says_place(dev) else {"place": 0})}   # (place 0: another one of that person's says where they are)

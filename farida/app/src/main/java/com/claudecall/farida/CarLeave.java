@@ -44,7 +44,7 @@ final class CarLeave {
     /** her screen is going (MainActivity.onDestroy): its question goes with it */
     static void gone(Activity a) { if (on.get() == a && up != null) { try { up.dismiss(); } catch (Throwable ignored) { } up = null; } }
     static void ask(Activity a) {
-        if (!Kid.every(a) || !Car.on(a) || a.isFinishing() || a.isDestroyed() || up != null && on.get() == a && up.isShowing()) return;
+        if (!Kid.every(a) || !Car.on(a) || Kind.carNew(a) || a.isFinishing() || a.isDestroyed() || up != null && on.get() == a && up.isShowing()) return;
         for (final String k : ALL) {
             if (ok(a, k) || Nas.prefs(a).getBoolean("leaveNo_" + k, false) || !said.add(k)) continue;
             try {

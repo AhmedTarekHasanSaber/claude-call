@@ -51,6 +51,24 @@ async function open(b, car, role, hour, who) {
     await p.click('#kidYes'); await p.waitForTimeout(800); ok(await p.evaluate(() => sessionStorage.getItem('__agreed') === '1'), 'her yes reaches the phone');
     ok(!errs.length, 'no errors (link): ' + errs.slice(0, 3)); await p.close();
   }
+  { // Jan 2, 2027 (his order for every device: the kind, the QR, the link, and only then her leaves): a box that has just become the car
+    const p = await b.newPage({ viewport: { width: 1024, height: 552 } }), errs = []; p.on('pageerror', (e) => errs.push(e.message)); let role = ''; const asked = [];
+    await p.route('https://farida.app/**', (r) => { const u = new URL(r.request().url()), f = decodeURIComponent(u.pathname).slice(1);
+      if (f.startsWith('nas/')) { asked.push(f); return f === 'nas/farida/home.json' ? r.fulfill({ status: 200, contentType: TYPES.json || 'application/json', body: JSON.stringify(Object.assign({ t: Date.now() / 1000, cams: [] }, role ? { role } : {})) }) : r.fulfill({ status: 403, contentType: 'application/json', body: '{}' }); }
+      const fp = [path.join(ASSETS, f), path.join(WEBAPP, f)].find((x) => fs.existsSync(x) && fs.statSync(x).isFile()); return fp ? r.fulfill({ status: 200, contentType: TYPES[path.extname(f).slice(1)] || 'text/plain', body: fs.readFileSync(fp) }) : r.fulfill({ status: 404, body: '' }); });
+    await p.addInitScript(() => { window.__n = JSON.parse(sessionStorage.getItem('n') || '[]'); const say = (x) => { window.__n.push(x); sessionStorage.setItem('n', JSON.stringify(window.__n)); }; window.__gum = 0;
+      const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = (o) => { window.__gum++; return g(o); };
+      window.FaridaNative = { version: () => 183, role: () => 'car', setRole: () => false, owner: () => false, brightness() {}, hasMic: () => true, tsState: () => window.__ts || '{"state":"NeedsLogin","url":"https://login.example/a/abc"}', pageError() {}, nasPost() {}, kidPaired: () => false,
+        carNew: () => !sessionStorage.getItem('in'), carIn: () => { sessionStorage.setItem('in', '1'); say('in'); }, kidPairGo: (c) => { say('pair ' + c); setTimeout(() => { if (c === '123456') sessionStorage.setItem('in', '1'); FaridaKid.linked(c === '123456' ? '' : 'الكود مش صح'); }, 200); } }; });
+    await p.goto('https://farida.app/index.html'); await p.waitForTimeout(3000); ok(await p.isVisible('#joinQr svg'), 'car: first the QR, big'); ok(await p.evaluate(() => window.__gum) === 0, 'car: nothing asked before the link'); if (OUT) await p.screenshot({ path: path.join(OUT, 'car-new-qr.png') });
+    await p.evaluate(() => { window.__ts = '{"state":"Running"}'; }); await p.waitForSelector('#kidCode'); ok(/اربط العربية/.test(await p.textContent('#kidLink')), 'car: then his code for it'); if (OUT) await p.screenshot({ path: path.join(OUT, 'car-new-code.png') });
+    ok(await p.evaluate(() => { const r = document.querySelector('#kidLink .bx').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'car: the card is all on the box\'s low screen');
+    await p.fill('#kidCode', '111111'); await p.click('#kidGo'); await p.waitForTimeout(600); ok(/مش صح/.test(await p.textContent('#kidWhy')), 'car: a wrong code is said');
+    const nav = p.waitForEvent('load'); await p.fill('#kidCode', '123456'); await p.click('#kidGo'); await nav; await p.waitForTimeout(3000); ok(!await p.$('#kidLink'), 'car: linked = the card is gone');
+    await p.evaluate(() => sessionStorage.clear()); role = ''; await p.reload(); await p.waitForTimeout(2500); ok(await p.$('#kidLink'), 'car: new again'); role = 'car'; const nav2 = p.waitForEvent('load', { timeout: 15000 }); await nav2; await p.waitForTimeout(2500);
+    ok(!await p.$('#kidLink') && (await p.evaluate(() => window.__n)).includes('in'), 'car: the place he opened on his phone lets it in with no code'); ok(!errs.length, 'car: no errors: ' + errs.slice(0, 3)); await p.close();
+  }
+  if (process.env.ONLY === 'car') { await b.close(); console.log(fails.length ? fails.join('\n') : 'no errors'); process.exit(fails.length ? 1 : 0); }
   for (const hour of [14, 2]) {
     const { p, errs, asked } = await open(b, false, 'paired', hour), at = ' (' + hour + ':00)'; await p.waitForTimeout(7000);
     const s = await p.evaluate(() => ({ on: FaridaKid.on, kid: document.documentElement.classList.contains('kid'), car: FaridaCar.on, miss: FaridaDiag.miss, ring: FaridaDiag.ring, cam: window.__cam, sc: window.Senses && Senses.cam, card: !!document.getElementById('kidLink'),
