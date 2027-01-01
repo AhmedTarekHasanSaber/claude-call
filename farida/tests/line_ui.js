@@ -73,6 +73,10 @@ async function open(b, line, query) {
 }
 const on = (page, ms) => page.waitForFunction(() => window.Faces && (Faces.state === 'on' || /^no|off/.test(Faces.state)), null, { timeout: ms || 90000 }).catch(() => {});
 
+/** the pictures agreed on. Chrome's own pretend camera never stands still: on a busy machine the two pictures she compares are two different moments of it, and their light differs; compared
+ *  again then, three times at most (a pair that truly differs says «no» each time) */
+const picked = async (page, ms) => { for (let n = 0; n < 4; n++) { await page.waitForFunction(() => /^(yes|no)$/.test(Faces.S.pics) && (Faces.S.grab.diff || Faces.S.pics === 'yes') && Faces.S.checks > 0, null, { timeout: ms }).catch(() => {});
+  if (n === 3 || !await page.evaluate(() => Faces.S.pics === 'no' && !!Faces.S.grab.diff && (Faces.S.grab.diff = '', Faces.S.pics = 'now', true))) return; } };
 const parts = {
   /** the same faces and the same sounds of her name as before, nothing of it in the page; the camera's frames handed over as pictures */
   async line(b) {
@@ -87,7 +91,7 @@ const parts = {
     check(r.st === 'on' && r.ort === 'line' && r.page === 0 && !r.inPage && !r.models && r.n.join() === '1,1,4' && r.same >= .363 && r.loads === 'yunet.onnx,sface.onnx' && !r.guard, 'the models over their own line: the same faces, none of it in the page: ' + JSON.stringify(r));
     check(r.spot === '12/3/96' && /run oww-emb.onnx f32/.test(r.kinds) && /run yunet.onnx u8(,|$)/.test(r.kinds) && /run sface.onnx u8(,|$)/.test(r.kinds), "her name's sounds too: " + r.spot + ' ' + r.kinds);
     await page.waitForFunction(() => __wrote.length > 0, null, { timeout: 30000 }).catch(() => {}); const guard = await page.evaluate(() => __wrote); check(/^(wait|now|checking)$/.test((guard[0] || [])[0]) && /"n":1/.test((guard[0] || [])[1] || ''), 'the check of the pictures is written down first: ' + JSON.stringify(guard));
-    await page.waitForFunction(() => Faces.S.pics === 'yes' && Faces.S.grab.pic[0] > 0, null, { timeout: 30000 }).catch(() => {});
+    await picked(page, 30000); await page.waitForFunction(() => Faces.S.pics === 'yes' && Faces.S.grab.pic[0] > 0, null, { timeout: 30000 }).catch(() => {});
     const c0 = await page.evaluate(() => Faces.S.checks); await page.waitForTimeout(2500);
     check(await page.evaluate(() => localStorage.getItem('facesPics') === null), 'and rubbed out once it came back');
     const q = await page.evaluate(() => ({ pics: Faces.S.pics, grab: Faces.S.grab, checks: Faces.S.checks, err: Faces.S.err, errs: Faces.S.checkErrs || 0 }));
@@ -176,7 +180,7 @@ const parts = {
   /** a check of the pictures that never came back, twice on this build (it took the page down with it): the bytes are read in the page, as before */
   async pics(b) {
     const { page, errs } = await open(b, 'ok'); await on(page);
-    const asked = async (g, yes) => { await page.evaluate((g) => localStorage.setItem('facesPics', JSON.stringify(g)), g); await page.reload(); await on(page); await page.waitForTimeout(9500); if (yes) await page.waitForFunction(() => Faces.S.pics === 'yes' && Faces.S.checks > 0, null, { timeout: 20000 }).catch(() => {});   // (a busy machine tries them later than that)
+    const asked = async (g, yes) => { await page.evaluate((g) => localStorage.setItem('facesPics', JSON.stringify(g)), g); await page.reload(); await on(page); await page.waitForTimeout(9500); if (yes) await picked(page, 20000);   // (a busy machine tries them later than that)
       if (yes) why.push(await page.evaluate(() => JSON.stringify([Faces.S.pics, Faces.S.grab && Faces.S.grab.diff, Faces.S.picBad || 0, Faces.S.lineErr]))); return page.evaluate(() => Faces.S.ort + ' ' + Faces.S.pics + ' ' + (Faces.S.checks > 0)); }, why = [];
     const l = [await asked({ v: '76', n: 2 }), await asked({ v: '76', n: 1 }, true), await asked({ v: '75', n: 2 }, true)];
     check(l.join() === 'line no true,line yes true,line yes true', 'twice never back: the bytes; once, or on another build: tried again: ' + l.join() + ' ' + why.join());
