@@ -45,10 +45,10 @@ def _places():
 
 def sick(now=None):
     """the people's file or this one can't be read: why, "" = all is well. Looked at again every half minute"""
-    with _rl:
-        if (_st["sick"] or _places()._more_bad["why"]) and (now or time.time()) - _st["try"] > 30:
-            _st["try"] = now or time.time(); _places()._more_read()
-        return _places()._more_bad["why"] or _st["sick"]
+    if (_st["sick"] or _places()._more_bad["why"]) and (now or time.time()) - _st["try"] > 30 and _places().farida_car._lock.acquire(blocking=False):   # (never while something of his is being written: the next look, then)
+        try: _st["try"] = now or time.time(); _places()._more_read()
+        finally: _places().farida_car._lock.release()
+    with _rl: return _places()._more_bad["why"] or _st["sick"]
 
 
 def well():

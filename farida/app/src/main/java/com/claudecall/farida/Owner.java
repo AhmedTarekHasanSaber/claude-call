@@ -39,9 +39,9 @@ final class Owner {
         } catch (Throwable t) { Log.w(TAG, "home: " + t); }
     }
 
-    /** the one APK's home is another door of hers than the tablet's build had (Kid.home): the older one is let go first, once */
+    /** the one APK's home is another door of hers than the tablet's build had (Kid.door): the older one is let go first, once */
     private static void takeHome(Context c, DevicePolicyManager dpm, ComponentName me, IntentFilter home) {
-        Kid.doors(c); ComponentName h = Kid.home(c);
+        Kid.doors(c); ComponentName h = Kid.door(c);
         if (!h.getClassName().equals(Nas.prefs(c).getString("homeDoor", MainActivity.class.getName()))) { dpm.clearPackagePersistentPreferredActivities(me, c.getPackageName()); Nas.prefs(c).edit().putString("homeDoor", h.getClassName()).apply(); }
         dpm.addPersistentPreferredActivity(me, home, h);
     }

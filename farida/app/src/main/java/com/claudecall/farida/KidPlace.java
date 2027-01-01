@@ -81,7 +81,7 @@ public class KidPlace extends Service {
     }
 
     /** Jan 1: is that 403 the house's own word that this device isn't one of its any more? The one APK unlinks itself on that word alone: a house gone back to older code, which never heard of a second device, unlinks nobody */
-    static boolean gone(Context c, String text) { if (!Kid.one(c)) return true; try { return new JSONObject(text).optInt("gone", 0) == 1; } catch (Exception e) { return false; } }
+    static boolean gone(Context c, String text) { if (!Kid.every(c)) return true; try { return new JSONObject(text).optInt("gone", 0) == 1; } catch (Exception e) { return false; } }
 
     /** the house no longer knows this phone: not linked, her yes forgotten, the service stopped; the page shows the linking screen again */
     static void unlinked(Context c) {

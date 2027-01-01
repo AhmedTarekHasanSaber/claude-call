@@ -25,19 +25,19 @@ final class Kid {
     static boolean build(Context c) { return !who(c).isEmpty() && !tab(c); }
 
     // ---- the one APK as the home's tablet: where the house said «tablet» to this very app (the tablet that took it as an update: kept in her settings since build 122), or a code of his «اربط تابلت البيت»
-    static boolean one(Context c) { return "phone".equals(who(c)); }
+    static boolean every(Context c) { return "phone".equals(who(c)); }
     static boolean tab(Context c) {
-        if (!one(c)) return false;
+        if (!every(c)) return false;
         SharedPreferences p = Nas.prefs(c); String r = p.getString("role", ""); return "tablet".equals(r) || (r.isEmpty() && p.getInt("wallpaperV", 0) >= 1);
     }
     /** her screen as Android's home: the one APK's is a door of its own (.Home), shut as it comes, so nobody's phone is ever asked «which home?»; opened on the tablet alone */
-    static ComponentName home(Context c) { return one(c) ? new ComponentName(c.getPackageName(), "com.claudecall.farida.Home") : new ComponentName(c, MainActivity.class); }
-    /** the tablet's two doors in the one APK: her home and the owner's (Admin). On a person's phone, once it is linked, neither is there; the owner's is never shut where she is the owner (Android would take the tablet from her) */
+    static ComponentName door(Context c) { return every(c) ? new ComponentName(c.getPackageName(), "com.claudecall.farida.Home") : new ComponentName(c, MainActivity.class); }
+    /** the tablet's two doors in the one APK: her home and the owner's (Admin). On a person's phone, once it is linked, neither is there; where she is the owner neither is ever shut (Android would take the tablet from her; and a tablet whose data was cleared opens on her still, asking for its code) */
     static void doors(Context c) {
-        if (!one(c)) return;
+        if (!every(c)) return;
         try {
             boolean t = tab(c), own = Owner.is(c); android.content.pm.PackageManager p = c.getPackageManager();
-            door(p, home(c), t ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT);
+            door(p, door(c), t || own ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT);
             door(p, new ComponentName(c, Admin.class), t || own || !paired(c) ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED);
         } catch (Throwable e) { Diag.add("doors: " + e); }
     }
@@ -51,9 +51,9 @@ final class Kid {
     /** her «أماكني» code → the house (home Wi-Fi only); "" = linked, else the house's own words */
     static String pair(Context c, String code) {
         try {
-            JSONObject o = new JSONObject().put("code", String.valueOf(code).replaceAll("[^0-9]", "")).put("key", KidNas.key(c)).put("kid", 1).put("dev", one(c) ? 1 : 0);   // (dev: this app can be told that it is the home's tablet)
+            JSONObject o = new JSONObject().put("code", String.valueOf(code).replaceAll("[^0-9]", "")).put("key", KidNas.key(c)).put("kid", 1).put("dev", every(c) && c.getResources().getConfiguration().smallestScreenWidthDp >= 600 ? 1 : 0);   // (dev: this can be the home's tablet: the one app, on a tablet's screen; «اربط تابلت البيت» typed on a phone by mistake is refused)
             KidNas.Res r = KidNas.call(c, "POST", "/board/pair", o.toString());
-            if (r.code == 200 && one(c) && "tablet".equals(new JSONObject(r.text).optString("kind"))) {   // his code «تابلت البيت»: the key he let in is the tablet's from now; she begins again as it (MainActivity.kidPair)
+            if (r.code == 200 && every(c) && "tablet".equals(new JSONObject(r.text).optString("kind"))) {   // his code «تابلت البيت»: the key he let in is the tablet's from now; she begins again as it (MainActivity.kidPair)
                 Nas.prefs(c).edit().putString("key", KidNas.key(c)).putString("role", "tablet").commit(); doors(c); Diag.add("role: tablet, by his code"); return "";
             }
             if (r.code == 200 && "place".equals(new JSONObject(r.text).optString("only"))) { noPlace(c, new JSONObject(r.text).optInt("place", 1) == 0); KidNas.prefs(c).edit().putBoolean("paired", true).apply(); doors(c); return ""; }

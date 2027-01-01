@@ -71,7 +71,7 @@ def home(app=0):
 
 def me(more, names, view, p):
     """whose phone this is, for her own page alone (Dec 31, he: «النسخه تفهم انها نسخه …ها»): the person he chose on the row, else the row's name"""
-    if more.get("own"): return {"n": str(more.get("name") or "طارق")[:40], "nick": "", "g": 0, "own": 1}   # (Jan 1: a device of his own)
+    if more.get("own"): return {"n": str(more.get("name") or "صاحب البيت")[:40], "nick": "", "g": 0, "own": 1}   # (Jan 1: a device of his own)
     kid = (view.get("kids") or {}).get(p) or [None, None]; g = kid[1] if len(kid) > 1 and kid[1] in (0, 1) else more.get("g") if more.get("g") in (0, 1) else None
     return {"n": str((names.get(p) or {}).get("name") or more.get("name") or "")[:40], "nick": str((view.get("nicks") or {}).get(p) or "")[:24] if p else "", "g": g}
 
