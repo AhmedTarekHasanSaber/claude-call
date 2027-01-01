@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.os.Bundle;
 
 import com.claudecall.tv.Hand;
+import com.claudecall.tv.Mark;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -28,7 +29,10 @@ final class Kind {
     private static final String[] TVS = { "LiveActivity", "ClipsActivity", "PhotoDream", "ArriveActivity", "BoardActivity", "PhotoActivity" };
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("kind", Context.MODE_PRIVATE); }
-    static String picked(Context c) { return prefs(c).getString("k", ""); }
+    /** what was picked (a Mark first: the settings «kind» are opened by every process of hers at the very moment the picker writes them; they hold what 180 and 181 wrote) */
+    static String picked(Context c) { String k = seen; if (k == null) { k = Mark.get(c, "kind"); if (k == null) k = prefs(c).getString("k", ""); seen = k; } return k; }
+    private static volatile String seen;   // (her other processes end when it changes)
+    private static long busy(Context c) { try { return Long.parseLong(String.valueOf(Mark.get(c, "busy"))); } catch (NumberFormatException e) { return 0; } }
 
     /** "phone" | "tablet" | "car" | "tv", "" = nobody has said yet */
     static String of(Context c) {
@@ -42,7 +46,7 @@ final class Kind {
     /** her first start on a new device: «الجهاز ده إيه؟» */
     static boolean ask(Context c) { return of(c).isEmpty(); }
     /** nothing of hers may run now: a TV, an app of before that gave all it had to the one Farida, or the moment of choosing itself */
-    static boolean quiet(Context c) { long b = prefs(c).getLong("busy", 0); return tv(c) || Hand.quiet(c) || b > 0 && Math.abs(System.currentTimeMillis() - b) < 3 * 60_000; }
+    static boolean quiet(Context c) { long b = busy(c); return tv(c) || Hand.quiet(c) || b > 0 && Math.abs(System.currentTimeMillis() - b) < 3 * 60_000; }
 
     /** what the device looks like: the button the picker stands on */
     static String looks(Context c) {
@@ -63,7 +67,7 @@ final class Kind {
     /** his choice, from the picker's own process (her other processes are ended first: they start again as what the device is now). → "" or what went wrong with the old app's things */
     static String choose(Context c, String k) {
         String bad = ""; SharedPreferences p = prefs(c);
-        p.edit().putLong("busy", System.currentTimeMillis()).commit(); others(c);
+        Mark.put(c, "busy", String.valueOf(System.currentTimeMillis())); others(c);
         try {
             String old = before(c, k);
             if (!old.isEmpty()) for (int i = 0; i < 3; i++) { bad = take(c, old); if (bad.isEmpty()) break; try { Thread.sleep(2000); } catch (InterruptedException e) { break; } }   // (Android may end the other app's process at any moment: once more)
@@ -71,8 +75,8 @@ final class Kind {
             SharedPreferences n = Nas.prefs(c);
             if (k.equals("car")) n.edit().putString("role", "car").commit();
             else if ("car".equals(n.getString("role", ""))) n.edit().remove("role").remove("key").commit();   // (he chose the car by mistake: its key goes with it)
-            p.edit().putString("k", k).commit(); doors(c);
-        } finally { p.edit().remove("busy").commit(); }
+            if (!Mark.put(c, "kind", k)) return "no room"; seen = k; p.edit().putString("k", k).commit(); doors(c);
+        } finally { Mark.put(c, "busy", ""); }
         others(c);   // (a service of hers that Android started again meanwhile began as nothing: it begins again as what the device is)
         new File(c.getFilesDir(), "run.txt").delete();   // (ended here on purpose: BlackBox must not count it as a fall of hers)
         return bad;

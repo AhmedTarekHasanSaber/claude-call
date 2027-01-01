@@ -25,16 +25,22 @@ import java.util.ArrayList;
 public class Hand extends ContentProvider {
     public static final String ONE = "com.claudecall.farida";
     private static final long GIVES = 5 * 60_000;
-    static SharedPreferences mark(Context c) { return c.getSharedPreferences("hand", Context.MODE_PRIVATE); }
+    /** where its giving stands: the moment it began | "gave" | "" (Mark: every process of it reads the same word; what 180 and 181 wrote is in the settings «hand») */
+    private static String mark(Context c) {
+        String m = Mark.get(c, "hand"); if (m != null) return m;
+        SharedPreferences p = c.getSharedPreferences("hand", Context.MODE_PRIVATE); long at = p.getLong("at", 0);
+        return p.getBoolean("gave", false) ? "gave" : at > 0 ? String.valueOf(at) : "";
+    }
+    private static void mark(Context c, String word) { if (!Mark.put(c, "hand", word)) throw new IllegalStateException("no room for the mark"); }   // (the one that asks is told: nothing is taken from an app that couldn't stand still)
 
     /** it gives what it holds right now, or it gave it all and the one Farida is here */
     public static boolean quiet(Context c) {
         if (ONE.equals(c.getPackageName())) return false;
-        SharedPreferences p = mark(c);
-        long at = p.getLong("at", 0); if (at > 0 && Math.abs(System.currentTimeMillis() - at) < GIVES) return true;   // (0 = never: a box whose clock begins at 1970 is not giving anything)
+        String m = mark(c); long at = 0; try { at = Long.parseLong(m); } catch (NumberFormatException ignored) { }   // ("" = never: a box whose clock begins at 1970 is not giving anything)
+        if (at > 0 && Math.abs(System.currentTimeMillis() - at) < GIVES) return true;
         return gave(c);
     }
-    public static boolean gave(Context c) { return !ONE.equals(c.getPackageName()) && mark(c).getBoolean("gave", false) && one(c); }
+    public static boolean gave(Context c) { return !ONE.equals(c.getPackageName()) && "gave".equals(mark(c)) && one(c); }
     /** the one Farida is on this device, signed as this app is, and awake (put to sleep = the way back) */
     static boolean one(Context c) { try { return c.getPackageManager().checkSignatures(c.getPackageName(), ONE) == PackageManager.SIGNATURE_MATCH && c.getPackageManager().getApplicationInfo(ONE, 0).enabled; } catch (Exception e) { return false; } }
 
@@ -47,7 +53,7 @@ public class Hand extends ContentProvider {
     @Override public Bundle call(String what, String arg, Bundle extra) {
         ours(); Context c = getContext(); Bundle b = new Bundle();
         if ("begin".equals(what)) {
-            mark(c).edit().putLong("at", System.currentTimeMillis()).remove("gave").commit();
+            mark(c, String.valueOf(System.currentTimeMillis()));
             new Handler(Looper.getMainLooper()).postDelayed(() -> end(getContext()), 400);
         } else if ("prefs".equals(what)) {
             for (File f : list(new File(c.getApplicationInfo().dataDir, "shared_prefs"))) {
@@ -65,8 +71,8 @@ public class Hand extends ContentProvider {
             ArrayList<String> l = new ArrayList<>(); String root = c.getApplicationInfo().dataDir;
             for (String d : new String[] { "files", "app_webview", "databases" }) walk(new File(root, d), d, l, 0);
             b.putStringArrayList("files", l);
-        } else if ("done".equals(what)) mark(c).edit().putBoolean("gave", true).putLong("at", 0).commit();
-        else if ("back".equals(what)) mark(c).edit().clear().commit();
+        } else if ("done".equals(what)) mark(c, "gave");
+        else if ("back".equals(what)) mark(c, "");
         return b;
     }
 
