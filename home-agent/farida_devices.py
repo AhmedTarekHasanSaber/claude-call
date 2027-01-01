@@ -209,6 +209,7 @@ def room(k):
 def op(o):
     """his page: {set: {id, n?, main?}} | {del: id} | {code: {who} | {dev}, kind?} → (what to tell him, the code or "")"""
     P = _places(); words = lambda s: " ".join(re.sub(r"[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>«»\"]", " ", str(s or "")).split())[:24]
+    if o.get("del") == "car": farida_kinds.forget_car(); return "✓ العربية اتفك ربطها", ""   # (before the lock: it takes it itself)
     with _places().farida_car._lock:
         well()
         if isinstance(o.get("code"), dict):
@@ -225,7 +226,6 @@ def op(o):
         s = o.get("set") if isinstance(o.get("set"), dict) else None; i = str((s or {}).get("id") or o.get("del") or "")
         if i in farida_kinds.KINDS and s and "n" in s: return farida_kinds.name(i, words(s["n"])), ""
         if i == TAB and s and "n" in s and _tab["get"](): _d.setdefault(TAB, {"who": HIM})["n"] = words(s["n"]); _write(); return "✓ اتحفظ", ""
-        if i == "car" and s is None: farida_kinds.forget_car(); return "✓ العربية اتفك ربطها", ""
         if i not in _d or i == TAB: raise ValueError("الجهاز ده مش موجود")
         k = who(i)
         if s is None: was = head(k); _drop(i); _save(); moved = was == i

@@ -206,7 +206,8 @@ def one():
             if any(x in ("123456", "١٢٣٤٥٦") for x in t) and tap("اربطيني"): return True
             if n == 1: sh("input keyevent 61; input text 123456"); time.sleep(2); t = texts()   # (the field by the keyboard's Tab, where a tap doesn't reach it)
             if any(x in ("123456", "١٢٣٤٥٦") for x in t) and tap("اربطيني"): return True
-            print("    the code, again:", top(), t[:6]); shot(f"one-code-{len(posts().splitlines())}-{n}"); sh(f"am force-stop {F}")
+            print("    the code, again:", top(), t[:6]); shot(f"one-code-{len(posts().splitlines())}-{n}"); print("      what she is:", [(x, pref(F, "farida", x)) for x in ("role", "wallpaperV", "kind")], pref(F, "kind", "k"), kid("paired"), "load", sh("cat /proc/loadavg").strip()); p = pid(F)
+            print("      her log:", "\n        ".join([""] + [l[6:230] for l in adb("logcat", "-d", t=60).splitlines() if (p and f" {p} " in l) and not re.search(r"avc:|EGL|Codec|OpenGL", l)][-18:])); sh(f"am force-stop {F}")
         return False
     h0 = homes(); sh("wm user-rotation lock 0"); a = adb("install", "-r", "-g", "--abi", "arm64-v8a", os.path.join(APKS, "one-1002.apk"), t=400); adb("push", os.path.join(APKS, "one-1002.apk"), "/data/local/tmp/a.apk", t=200); say("installed", a.strip()[-80:] + " / " + sh(f"pm install -r -g -i {F} /data/local/tmp/a.apk", t=400).strip()[-60:]); sh(f"appops set {F} REQUEST_INSTALL_PACKAGES allow")
     need("a phone is never asked «which home?»", homes() == h0, homes()); need("nothing of the TV or the car is open on it", not parts(), parts()); open_(20); pick("موبايل", "one-pick"); time.sleep(20); tap("Got it"); t = texts(); shot("one-link"); need("a new phone asks for its code", any("الكود" in x or "اربطيني" in x for x in t), t[:5]); sh("input keyevent 3"); time.sleep(3); need("the home button is the phone's own", F not in top(), top())
