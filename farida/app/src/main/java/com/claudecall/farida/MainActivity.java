@@ -436,6 +436,13 @@ public class MainActivity extends Activity {
         };
     }
 
+    /** the car with no cable near it: where he is while the map is in front of her (arriving, «أنا فين») is a leave Android asks for alone, after the others; once */
+    private boolean carPlace() {
+        if (Build.VERSION.SDK_INT < 29 || !Kid.every(this) || !Car.on(this) || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+            || checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED || Nas.prefs(this).getBoolean("bgAsked", false)) return false;
+        Nas.prefs(this).edit().putBoolean("bgAsked", true).apply(); asking = true; requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, REQ); return true;
+    }
+
     /** the one Farida in his car with no cable near it: all that the car's parts need, asked once together (install.ps1 gives them over the cable) */
     private static String[] carAsks() {
         java.util.ArrayList<String> l = new java.util.ArrayList<>(java.util.Arrays.asList(Manifest.permission.RECORD_AUDIO, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE));
@@ -614,6 +621,7 @@ public class MainActivity extends Activity {
         if (g.length == 0 && Kid.every(this) && Car.on(this) && !hasAll() && carAgain++ < 3) { ui.postDelayed(() -> { if (!asking && !hasAll() && !isFinishing()) askAll(); }, 4000); return; }   // (the car's first start: the question comes back)
         if (Kid.build(this) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) try { startService(new Intent(this, KeepService.class)); } catch (Throwable ignored) { }   // (Android 14 lets her «microphone» service stand in front only once the mic is allowed: a new phone's first start came before it)
         if (!pending.isEmpty()) answerPending();
+        else if (carPlace()) { }
         else if (hasAll() && web != null) web.reload();   // the page asked before Android did: start its camera / mic again
     }
 
@@ -636,7 +644,7 @@ public class MainActivity extends Activity {
         if (isFinishing() || isChangingConfigurations() || one == null || one.get() != this || screenOff || !interactive(this)) return;
         if (CamsActivity.live == null && !ClipActivity.busy()) { BlackBox.front(false); Away.gone(this); }
     }
-    @Override protected void onResume() { super.onResume(); inFront = true; Updater.front(this);
+    @Override protected void onResume() { super.onResume(); inFront = true; Updater.front(this); if (Kid.build(this)) KidPlace.sync(this, true);   // (her place with «while using the app» alone: it begins again when she opens her, as the app of before did)
         final boolean back = Keep.behind > 0 && android.os.SystemClock.elapsedRealtime() - Keep.behind < 10_000; Keep.behind = 0;
         if (back) { touched = went = false; ui.postDelayed(() -> goBehind(0), 700); ui.postDelayed(() -> goBehind(99), 7000); } else BlackBox.front(true);
         if (Car.on(this)) Keep.service(this);   // build 133: from Android 11 on a service that was started in the dark (a start of the box) gives no microphone behind another app; asked for again while she is in front, it does

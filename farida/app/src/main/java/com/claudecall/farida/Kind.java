@@ -2,7 +2,6 @@ package com.claudecall.farida;
 
 import android.app.ActivityManager;
 import android.content.ComponentName;
-import android.content.ContentResolver;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -97,21 +96,36 @@ final class Kind {
         try { for (ActivityManager.RunningAppProcessInfo x : ((ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE)).getRunningAppProcesses()) if (x.pid != me && x.uid == android.os.Process.myUid()) android.os.Process.killProcess(x.pid); } catch (Throwable ignored) { }
     }
 
+    /** Jan 1, 2027 (two car runs of five: «Killing …:pick: depends on provider … in dying proc»): the app of before ends its own processes at «begin», and Android ends with them whoever holds
+     *  its provider the ordinary way (ContentResolver.call, openInputStream): her picker went in the middle. Held the unstable way nobody is ended: a process that goes is an
+     *  exception here, and the question is asked again of the one that comes after it */
+    private interface Ask<T> { T of(android.content.ContentProviderClient p) throws Exception; }
+    private static <T> T hold(Context c, Uri u, Ask<T> q) throws Exception {
+        for (int i = 0; ; i++) {
+            android.content.ContentProviderClient p = c.getContentResolver().acquireUnstableContentProviderClient(u);
+            try { if (p == null) throw new android.os.DeadObjectException("no provider"); return q.of(p); }
+            catch (android.os.DeadObjectException e) { if (i >= 5) throw e; Thread.sleep(600); }
+            finally { if (p != null) p.release(); }
+        }
+    }
+    private static Bundle tell(Context c, Uri u, String what) throws Exception { return hold(c, u, (p) -> p.call(what, null, null)); }
+    private static android.os.ParcelFileDescriptor file(Context c, Uri u, Uri f) throws Exception { return hold(c, u, (p) -> { android.os.ParcelFileDescriptor d = p.openFile(f, "r"); if (d == null) throw new java.io.FileNotFoundException(); return d; }); }
+
     /** all that the app of before holds: its settings (her key, his choices), its files (her Tailscale, what waits for the house), her page's own store. The app of before stands still from the
      *  first question; if anything fails it is itself again, and this one begins as a new one */
     static String take(Context c, String pkg) {
         ArrayList<String> laid = null; Bundle put = null; File root = new File(c.getApplicationInfo().dataDir);
-        ContentResolver r = c.getContentResolver(); Uri u = Uri.parse("content://" + pkg + ".hand");
+        Uri u = Uri.parse("content://" + pkg + ".hand");
         try {
-            r.call(u, "begin", null, null); Thread.sleep(1500);
-            Bundle ps = r.call(u, "prefs", null, null), fs = r.call(u, "files", null, null);
+            tell(c, u, "begin"); Thread.sleep(1500);
+            Bundle ps = tell(c, u, "prefs"), fs = tell(c, u, "files");
             if (ps == null || fs == null) throw new Exception("no answer");
             File tmp = new File(c.getCacheDir(), "hand"); wipe(tmp);
             ArrayList<String> names = fs.getStringArrayList("files"), got = new ArrayList<>(); int n = 0;
             for (String f : names == null ? new ArrayList<String>() : names) {
                 if (f.contains("..") || !f.matches("(files|app_webview|databases)/.+")) continue;
                 File to = new File(tmp, f); to.getParentFile().mkdirs();
-                try (InputStream in = r.openInputStream(u.buildUpon().path("/" + f).build()); FileOutputStream o = new FileOutputStream(to)) { byte[] b = new byte[65536]; int k; while ((k = in.read(b)) > 0) o.write(b, 0, k); }
+                try (InputStream in = new android.os.ParcelFileDescriptor.AutoCloseInputStream(file(c, u, u.buildUpon().path("/" + f).build())); FileOutputStream o = new FileOutputStream(to)) { byte[] b = new byte[65536]; int k; while ((k = in.read(b)) > 0) o.write(b, 0, k); }
                 catch (java.io.FileNotFoundException gone) { to.delete(); continue; }
                 n++; got.add(f);
             }
@@ -119,7 +133,7 @@ final class Kind {
             for (String f : new String[] { "app_webview", "databases" }) if (new File(tmp, f).isDirectory()) { wipe(new File(root, f)); }
             lay(tmp, root);
             int k = 0; for (String name : ps.keySet()) { Bundle b = ps.getBundle(name); if (b != null && !name.equals("kind")) { put(c.getSharedPreferences(name, Context.MODE_PRIVATE), b); k += b.size(); } }
-            r.call(u, "done", null, null); wipe(tmp);
+            tell(c, u, "done"); wipe(tmp);
             prefs(c).edit().putString("from", pkg).putString("took", n + " files, " + k + " settings").commit();
             return "";
         } catch (Throwable e) {
@@ -127,7 +141,7 @@ final class Kind {
                 for (String f : laid) new File(root, f).delete();
                 for (String name : put.keySet()) if (!name.equals("kind")) c.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit();
             }
-            try { r.call(u, "back", null, null); } catch (Throwable ignored) { }
+            try { tell(c, u, "back"); } catch (Throwable ignored) { }
             android.util.Log.w("Farida", "hand: " + (laid == null ? "nothing was laid, " : "taken back, ") + e, e); return e.getClass().getSimpleName() + (e.getMessage() == null ? "" : " " + e.getMessage().substring(0, Math.min(60, e.getMessage().length())));
         }
     }

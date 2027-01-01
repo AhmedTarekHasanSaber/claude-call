@@ -143,6 +143,12 @@
   // her ONE yes (163's): the house knows her places, she is on her father's map
   function place(first) {
     var w = ""; try { w = String(NAT.kidPlace()); } catch (e) { }
+    if (w === "perm" && !X.permAsked) {   // (the yes is there, Android's isn't: said once a start, with the way to it)
+      X.permAsked = true;
+      var q = card("<h1>مكانك</h1><p>أندرويد لسه مش سامح لفريدة تعرف المكان</p><button id='kidYes'>اسمح</button><button class='no' id='kidLater'>بعدين</button>"), end = function () { shut(); if (first) location.reload(); else mayUp(); };
+      q.querySelector("#kidYes").addEventListener("click", function () { try { NAT.kidAgree(); } catch (e) { } end(); }); q.querySelector("#kidLater").addEventListener("click", end);
+      return;
+    }
     if (w !== "ask") { shut(); if (first) location.reload(); else mayUp(); return; }
     var el = card("<h1>مكانك</h1><p>البيت يعرف إنتي فين، وتبقي على خريطة " + (ONE ? "طارق" : "بابا") + "؟</p><button id='kidYes'>آه</button><button class='no' id='kidLater'>بعدين</button>");
     el.querySelector("#kidYes").addEventListener("click", function () { try { NAT.kidAgree(); } catch (e) { } shut(); if (first) location.reload(); else mayUp(); });

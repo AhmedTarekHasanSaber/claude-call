@@ -221,7 +221,7 @@ final class Meet {
                 IntentFilter f = new IntentFilter(ACT);
                 f.addAction("android.media.VOLUME_CHANGED_ACTION"); f.addAction("android.media.STREAM_MUTE_CHANGED_ACTION"); f.addAction("android.media.MASTER_MUTE_CHANGED_ACTION");
                 f.addAction(AudioManager.RINGER_MODE_CHANGED_ACTION); f.addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED);
-                app.registerReceiver(ear, f, null, h());
+                if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(ear, f, null, h(), Context.RECEIVER_NOT_EXPORTED); else app.registerReceiver(ear, f, null, h());
             } else app.unregisterReceiver(ear);
             ears = want;
         } catch (Throwable t) { log(id, String.valueOf(t)); }

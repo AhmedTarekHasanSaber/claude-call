@@ -6,7 +6,7 @@ farida_devices.json (mode 600, beside the places): {"v": 1, "d": {id: {who, n, h
 · A file that can't be read is never an empty one: its copy (.bak) is used; neither readable = `sick()`: «later» (503) to a key nobody knows, never «not paired» (a phone takes a 403 of /board/fix as its own unlinking).
 Never a name or a key in a log or in `view()`."""
 import json, os, re, secrets, threading, time
-import farida_kinds
+import farida_board, farida_kinds
 
 HIM, TAB, MAX, MAX_ONE = "him", "tab", 16, 6
 _d, _st, _said = {}, {"sick": "", "try": 0.0}, {}
@@ -185,7 +185,7 @@ def let_in(t, h, app=""):
     if i and (i == to or not to and who(i) == k): _save(); return i   # (it is that one already)
     if i: _drop(i)
     if to not in _d: to = _new(k, t.get("n", ""))
-    v = _d[to]; v["h"] = h
+    v = _d[to]; farida_board.forget(v["h"] if v.get("h") != h else ""); v["h"] = h
     if k != HIM and not head(k): v["main"] = 1
     if not isinstance(v.get("f"), dict):   # a copy of its person's; his own: everything
         f = _all(k) if k == HIM else dict((P._more.get(k) or {}).get("f") or {}) or None
@@ -199,7 +199,7 @@ def _drop(i):
 
 
 def person_gone(k):
-    for i in [i for i in _d if i != TAB and _d[i].get("who") == k]: _d.pop(i)
+    for i in [i for i in _d if i != TAB and _d[i].get("who") == k]: farida_board.forget((_d.pop(i) or {}).get("h"))
 
 
 def room(k):
@@ -228,7 +228,7 @@ def op(o):
         if i == TAB and s and "n" in s and _tab["get"](): _d.setdefault(TAB, {"who": HIM})["n"] = words(s["n"]); _write(); return "✓ اتحفظ", ""
         if i not in _d or i == TAB: raise ValueError("الجهاز ده مش موجود")
         k = who(i)
-        if s is None: was = head(k); _drop(i); _save(); moved = was == i
+        if s is None: was = head(k); h = _d[i].get("h"); _drop(i); _save(); farida_board.forget(h); moved = was == i
         else:
             moved = bool(s.get("main")) and k != HIM and head(k) != i
             if "n" in s: _d[i]["n"] = words(s["n"])

@@ -194,4 +194,20 @@ class HomeTablet(Base):
     def test_the_first_tablet_of_a_house(self): self.assertEqual(A.farida_places_op({})["farida_mine"], []); self.add("him", K4, kind="tablet"); self.assertEqual(A._farida_role(K4, "1"), "tablet")
 
 
+class BoardKey(Base):
+    def test_a_phone_he_unlinks_loses_the_board_too(self):
+        """Jan 1, 2027: the board's own key stayed behind, and a key tied to nobody had the whole board"""
+        self.before(); i = D.of(K1)
+        B._keys_save([{"h": H(K1), "at": 1}, {"h": H(K5), "at": 1}])
+        self.assertTrue(B.key_ok(K1)); D.op({"del": i}); self.assertFalse(B.key_ok(K1)); self.assertTrue(B.key_ok(K5))   # (another phone of the board's own is nobody's business here)
+        self.assertEqual(self.post("/board/op", {"op": "farida_board"}, K1)[0], 403)
+    def test_its_app_of_before_goes_when_a_new_code_takes_its_place(self):
+        self.before(); i = D.of(K1)
+        B._keys_save([{"h": H(K1), "at": 1}])
+        with C._lock: self.assertEqual(D.let_in({"dev": i}, H(K1)), i)
+        self.assertTrue(B.key_ok(K1))   # (the same phone again: nothing of it changes)
+        with C._lock: self.assertEqual(D.let_in({"dev": i}, H(K4)), i)
+        self.assertFalse(B.key_ok(K1))
+
+
 if __name__ == "__main__": unittest.main()

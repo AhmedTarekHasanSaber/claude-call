@@ -266,6 +266,9 @@ case "$cmd" in
     a shell settings put global stay_on_while_plugged_in 0 >/dev/null 2>&1   # let the screen idle (else it never dreams)
     a shell settings put system screen_off_timeout 120000 >/dev/null 2>&1    # 2 min with no use -> the daydream starts
     a shell settings put secure sleep_timeout 1020000 >/dev/null 2>&1        # screen off ~15 min after it starts (2 + 15)
+    U=$("$0" exempt | sed -n "s/.*uid=//p")
+    echo "screensaver=$(a shell settings get secure screensaver_components | tr -d '\r') on=$(a shell settings get secure screensaver_enabled | tr -d '\r') idle=2m off=17m net-exempt uid=${U:-?}" ;;
+  exempt) connect || exit 1   # our app on the TV may always use the network (also with the photos shut: the cameras and the clips need it too, and a new app has none of this yet)
     # Dec 21: the TV pinged the NAS fine while our app couldn't open a single connection to it (the screensaver said
     # «مش قادر أوصل للـ NAS», the live view after a wake showed nothing): Android cuts an app's own network on standby /
     # doze / app-standby / background-data rules, not the shell's. Exempt Claude TV from every one of them.
@@ -277,7 +280,7 @@ case "$cmd" in
     a shell am set-standby-bucket $P active >/dev/null 2>&1
     [ -n "$U" ] && a shell cmd netpolicy add restrict-background-whitelist $U >/dev/null 2>&1
     a shell cmd power set-low-power-standby-enabled false >/dev/null 2>&1   # Google TV's standby network cut (Android 13+)
-    echo "screensaver=$(a shell settings get secure screensaver_components | tr -d '\r') on=$(a shell settings get secure screensaver_enabled | tr -d '\r') idle=2m off=17m net-exempt uid=${U:-?}" ;;
+    echo "net-exempt uid=${U:-?}" ;;
   dreamstate) connect || { echo "wake=off"; exit 0; }   # read-only: is our photo screensaver on the screen now?
     W=$(a shell dumpsys power 2>/dev/null | tr -d '\r' | sed -n 's/.*mWakefulness=\([A-Za-z]*\).*/\1/p' | head -1)
     D=$(a shell dumpsys dreams 2>/dev/null | tr -d '\r' | grep -i -c 'claudecall.tv.*PhotoDream')

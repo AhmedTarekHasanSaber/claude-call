@@ -41,6 +41,20 @@ class Switches(Base):
         self.assertFalse(os.path.exists(K.FILE))
 
 
+    def test_with_the_photos_shut_the_tv_app_still_gets_its_way_to_the_network(self):
+        K.switch("tv", "saver", 0); did = []
+        with mock.patch.object(A, "tv", side_effect=lambda *a, **k: did.append(a[0]) or "178"): A._photos_tv_assert()
+        self.assertEqual(did[-2:], ["nodream", "exempt"])
+    def test_what_the_release_says_of_the_kinds_is_kept_beside_the_build(self):
+        """Jan 1, 2027: the house kept the number and dropped `kinds`, so the TV could never take the one Farida"""
+        apk, info = self.d + "/farida.apk", self.d + "/farida_apk.json"; data = b"PK" + b"0" * 64; import hashlib
+        vj = {"versionCode": 179, "sha256": hashlib.sha256(data).hexdigest(), "kinds": 179}
+        with mock.patch.object(A, "FARIDA_APK", apk), mock.patch.object(A, "FARIDA_APK_INFO", info), mock.patch.dict(A._farida_sync, {"t": 0.0, "bad": 0}), mock.patch.object(A, "_gh_whole", return_value=data), \
+             mock.patch.object(A.urllib.request, "urlopen", return_value=mock.Mock(read=lambda: json.dumps(vj).encode())):
+            self.assertEqual(A._farida_apk_fetch(), 179); self.assertEqual(A._farida_kinds_from(), 179)
+            vj.pop("kinds"); vj["versionCode"] = 180; A._farida_sync["t"] = 0.0; self.assertEqual(A._farida_apk_fetch(), 180); self.assertEqual(A._farida_kinds_from(), 0)   # (a build of before again: no TV in it)
+
+
 class Car(Base):
     def test_what_he_shuts_is_refused_to_the_car_alone(self):
         self.assertIsNone(C.gate("/farida/cmd")); P.switch({"id": "car", "k": "cmd", "v": 0})

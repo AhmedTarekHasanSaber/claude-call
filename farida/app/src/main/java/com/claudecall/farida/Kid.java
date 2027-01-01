@@ -90,6 +90,8 @@ final class Kid {
         if (code != ASK_LOC && code != ASK_BG) return false;
         if (code == ASK_LOC && KidPlace.agreed(a) && KidPlace.allowed(a) && !KidPlace.always(a))
             a.requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, ASK_BG);
+        if (code == ASK_LOC && KidPlace.agreed(a) && !KidPlace.allowed(a) && !a.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION))   // (Android asks no more: its own page of her is the only way left)
+            try { a.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + a.getPackageName()))); } catch (Throwable ignored) { }
         KidPlace.sync(a, true);
         return true;
     }
@@ -98,7 +100,7 @@ final class Kid {
     private static long lookAt;
     static void look(Context c) {
         if (!build(c) || System.currentTimeMillis() - lookAt < 55 * 60_000) return;
-        lookAt = System.currentTimeMillis(); start(c);
+        lookAt = System.currentTimeMillis(); start(c); Updater.check(c);   // (her new build too, as the app of before looked every hour with its page closed: on a Wi-Fi, and only when Android lets her put it on by herself)
     }
 
     /** at start: the house's word on her places, then her place goes on if she said yes */

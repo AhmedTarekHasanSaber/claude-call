@@ -423,7 +423,7 @@
   $("faceWx").addEventListener("click", () => go("weather"));
   // build 99 (Dec 24, he said «اعمل ايكون لل naughty board على يمين بره»; a few minutes before it he had asked her where it was): the stars board had been two swipes away, behind the weather. Now a star and an X
   // above the other small icons bring it with one touch. Only to look at, as ever: stars and X's are given from his phone (board.js). Not at his work: it carries the child's name and the reasons.
-  const boardHere = () => { const B = window.FaridaBoard, f = $("faceBoard"); if (f) f.classList.toggle("on", !!(B && plugSpec("board")) && !(window.Office && Office.place && Office.place() === "away")); };
+  const boardHere = () => { const B = window.FaridaBoard, f = $("faceBoard"); if (f) f.classList.toggle("on", !!(B && plugSpec("board")) && (!(window.Office && Office.place && Office.place() === "away") || !!(window.FaridaKid && FaridaKid.on))); };   // (a person's own phone is theirs wherever they are)
   $("faceBoard").innerHTML = ph("star") + ph("x-mark");
   $("faceBoard").addEventListener("click", () => {
     const B = window.FaridaBoard, f = $("faceBoard"), up = () => chip("board"); if (!B) return;
@@ -523,7 +523,7 @@
     updAt = Date.now();
     UI.upd = (UI.upd || 0) + 1;
     toast("بدوّر على نسخة جديدة…");
-    if (window.FaridaCar && FaridaCar.on && NAT && NAT.updateNow) {   // Dec 29 (his rule 8): the car's build is its own, never the tablet's number
+    if ((window.FaridaCar && FaridaCar.on || window.FaridaKid && FaridaKid.on) && NAT && NAT.updateNow) {   // Dec 29 (his rule 8): the car's build is its own, never the tablet's number
       let st = ""; try { st = String(NAT.updateNow(0)); } catch (e) { /* below */ }
       for (let i = 0; st === "look" && i < 30; i++) { await new Promise((ok) => setTimeout(ok, 1000)); try { const x = String(NAT.updateNow(-1)); if (!/^v-2/.test(x)) st = x; } catch (e) { st = ""; } }
       const v = +(/^v(-?\d+)/.exec(st) || [])[1];

@@ -38,6 +38,7 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
     <queries>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent><!-- from Android 11's rules on (target 30+) a voice engine she doesn't name is one she can't see: her own voice with no internet -->
         <package android:name="com.plexapp.android" />
         <package android:name="net.mbc.shahid.hms" />
         <package android:name="com.amazon.avod.thirdpartyclient" />

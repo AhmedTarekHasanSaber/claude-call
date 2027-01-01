@@ -157,7 +157,7 @@ final class Nas {
         if (!have.isEmpty() && (house(have) || !house(said))) return;
         prefs(c).edit().putString("ts", said).apply();
     }
-    private static boolean house(String ts) {
+    static boolean house(String ts) {
         String b = Ts.base(ts); if (b.isEmpty()) return false;
         Res r = get(b + "/cc/ping", 8000, null);
         return r.code == 200 && r.text().contains("\"ok\"") && r.text().contains("\"agent\"");

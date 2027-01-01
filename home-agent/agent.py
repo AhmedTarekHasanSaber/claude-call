@@ -11361,7 +11361,7 @@ def _farida_apk_fetch():
         _farida_sync["bad"] = 0
         with open(FARIDA_APK + ".tmp", "wb") as f: f.write(data)
         os.replace(FARIDA_APK + ".tmp", FARIDA_APK)
-        json.dump({"versionCode": want, "at": time.strftime("%F %T"), "size": len(data), "sha256": got}, open(FARIDA_APK_INFO, "w"))
+        json.dump({"versionCode": want, "at": time.strftime("%F %T"), "size": len(data), "sha256": got, "kinds": int(vj.get("kinds") or 0)}, open(FARIDA_APK_INFO, "w"))
         cam_log(f"farida: build {want} ready on the NAS for the tablet ({len(data) // 1048576} MB)")
         return want
     except Exception as e:
@@ -15872,7 +15872,7 @@ def _photos_tv_assert(force_base=False):
         have = tv("appver", TV_APP).strip()
         have = int(have) if have.isdigit() else 0
     except Exception: have = 0
-    if not farida_kinds.may("tv", "saver"): tv("nodream"); return   # Jan 1, 2027: his switch: no photos on it
+    if not farida_kinds.may("tv", "saver"): tv("nodream"); tv("exempt"); return   # Jan 1, 2027: his switch: no photos on it
     if have < PHOTOS_TV_MIN: return   # the app on the TV doesn't have the screensaver build yet
     try: r = tv("dream")
     except Exception as e:

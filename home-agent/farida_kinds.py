@@ -137,12 +137,13 @@ def to_one(tv, apk, v, first, log=lambda s: None, sleep=time.sleep):
         out = str(tv("install", apk, t=420) or "")
         if _ver(tv, ONE) < v: return False, "it didn't install: " + re.sub(r"\s+", " ", out)[-140:]
     tv("one-pick"); ok = False
-    for _ in range(30):
+    for n in range(30):
         sleep(2)
+        if n == 15: tv("one-pick")   # (once more: an old set may be slow to begin)
         if "PhotoDream" in str(tv("one-state") or ""): ok = True; break   # (the TV's parts open only once it is a TV)
     if not ok: tv("close", ONE); return False, "it was installed but didn't become a TV: Claude TV stays"
     with _lock: _load().setdefault("tv", {})["one"] = 1; _save()
-    tv("one-old", "sleep"); return True, f"the one Farida {v} is the TV's now; Claude TV sleeps there"
+    tv("exempt"); tv("one-old", "sleep"); return True, f"the one Farida {v} is the TV's now; Claude TV sleeps there"
 
 
 def back(tv):
