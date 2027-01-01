@@ -82,7 +82,7 @@ class OneOnTheTv(Base):
         p = self.d + "/f.apk"
         with zipfile.ZipFile(p, "w") as z: [z.writestr(f"lib/{a}/libvlc.so", b"") for a in self.libs]
         return p
-    def one(self, v=179, **s): return K.to_one(self.tv(**s), self.apk(), v, sleep=lambda t: None)
+    def one(self, v=179, **s): return K.to_one(self.tv(**s), self.apk(), v, 179, sleep=lambda t: None)
     def test_it_moves_and_comes_back(self):
         ok, why = self.one(); self.assertTrue(ok, why); self.assertEqual(K.pkg(), K.ONE); self.assertEqual(K.comp("LiveActivity"), "com.claudecall.farida/com.claudecall.tv.LiveActivity"); self.assertIn(("one-old", "sleep"), self.did)
         ok, why = K.back(self.tv()); self.assertTrue(ok); self.assertEqual(K.pkg(), K.OLD); self.assertEqual(self.did[0], ("one-old", "wake"))

@@ -3651,7 +3651,7 @@ def _tv_one(what):
     global TV_APP
     if what in ("one", "back"):
         if live["p"] or live.get("app") or TV_ORIGIN or clip_busy.locked(): return "something of ours is on the TV now: in a while"
-        ok, why = farida_kinds.to_one(tv, FARIDA_APK, _farida_apk_v(), cam_log) if what == "one" else farida_kinds.back(tv)
+        ok, why = farida_kinds.to_one(tv, FARIDA_APK, _farida_apk_v(), _farida_kinds_from(), cam_log) if what == "one" else farida_kinds.back(tv)
         TV_APP = farida_kinds.pkg(); cam_log("Farida TV: " + why)
         if ok: TV_APP_TRY.update(t=0, want=0); _photos_tv["need_base"] = True; _photos_tv_assert(force_base=True)
         return why
@@ -3660,7 +3660,7 @@ def _tv_one(what):
 _tv_one_run = threading.Lock()
 def _tv_one_his(what):
     """his tap on the TV's row in «الأجهزة»: minutes of work, so it goes on by itself and the row says how it ended (farida_kinds.SAID)"""
-    if what == "one" and _farida_apk_v() < farida_kinds.FIRST: raise ValueError("النسخة اللي فيها التلفزيون لسه ما نزلتش البيت")
+    if what == "one" and not _farida_kinds_from(): raise ValueError("النسخة اللي فيها التلفزيون لسه ما نزلتش البيت")
     if not _tv_one_run.acquire(blocking=False): raise ValueError("بيتعمل دلوقتي")
     farida_kinds.SAID["tv"] = "بنزّلها على التلفزيون دلوقتي…" if what == "one" else "برجّع القديم دلوقتي…"
     def go():
@@ -11098,6 +11098,12 @@ def _farida_apk_v(apk=None, info=None):
 
 ONE_APK = 177   # the first release whose dist/farida.apk is the one for every device: «أماكني» shows the door /f only from then (before it, /f is the tablet's own build)
 
+def _farida_kinds_from():
+    """the first number of the one Farida that can be a TV or the car (Jan 1, 2027: ship-kid.sh writes it beside the build), 0 = the build here can't"""
+    try:
+        with open(FARIDA_APK_INFO) as f: return int(json.load(f).get("kinds") or 0) if os.path.exists(FARIDA_APK) else 0
+    except (OSError, ValueError, TypeError, AttributeError): return 0
+
 def _farida_tab_apk():
     """(the file, its json, its number) the home's tablet takes. Jan 1, 2027: dist/farida.apk is the one APK, the phones' too, so the way back for the tablet alone is a file of its own
     (dist/farida-tablet.apk: its build of before, made for Android 9, under a higher number): while that number is the higher one the tablet takes it, and no phone ever does"""
@@ -11584,7 +11590,7 @@ def _farida_car_open():
 
 def _farida_things():
     """his car's box and the TV, as rows among his devices (Jan 1, 2027)"""
-    return farida_kinds.rows(car=(farida_car.S["t"], farida_car.S["v"]) if farida_car.paired() else None, tv=(0, (TV_APP_TRY.get("seen") or (0,))[0]) if os.path.exists("/data/tv_ip") else None, can=_farida_apk_v() >= farida_kinds.FIRST)
+    return farida_kinds.rows(car=(farida_car.S["t"], farida_car.S["v"]) if farida_car.paired() else None, tv=(0, (TV_APP_TRY.get("seen") or (0,))[0]) if os.path.exists("/data/tv_ip") else None, can=bool(_farida_kinds_from()))
 
 def _farida_home_car(ip, who, qs):
     """home.json for the car (and for a Farida nobody let in: the weather, as ever, and no place in the tablet's state)"""

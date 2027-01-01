@@ -14,7 +14,6 @@ $raw = "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/
 $was = "com.claudecall.faridacar"          # «فريدة كار»
 $car = if ($Old) { $was } else { "com.claudecall.farida" }   # the app that runs on the box
 $apk = if ($Old) { "farida-car" } else { "farida" }
-$first = 179                               # the first number of the one Farida that holds the car
 $cls = "com.claudecall.farida"             # her classes' own names inside it
 $tablet = "com.claudecall.farida"          # with -Old: put to sleep
 $dir = Join-Path $env:TEMP "farida-car"
@@ -32,7 +31,8 @@ $want = (Get-Content (Join-Path $dir "$apk-version.json") -Raw | ConvertFrom-Jso
 $sha = (Get-FileHash (Join-Path $dir "$apk.apk") -Algorithm SHA256).Hash.ToLower()
 Say ($sha -eq $want.sha256) "$apk.apk is build $($want.versionCode) (sha256 checked)"
 if ($sha -ne $want.sha256) { exit 1 }
-if (-not $Old -and $want.versionCode -lt $first) { Say $false "the one Farida on the site is $($want.versionCode): the car comes with $first. Nothing was changed."; exit 1 }
+$first = [int]$want.kinds                  # the first number of the one Farida that holds the car (ship-kid.sh writes it)
+if (-not $Old -and -not $first) { Say $false "the one Farida on the site ($($want.versionCode)) has no car in it yet. Nothing was changed."; exit 1 }
 
 # 2. the box
 if ($Addr) { adb connect $Addr | Out-Host }

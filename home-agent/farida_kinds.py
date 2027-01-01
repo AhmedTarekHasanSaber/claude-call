@@ -12,7 +12,6 @@ CAR = [("hot", 1), ("usb", 1), ("adbw", 1), ("news", 1), ("cmd", 1), ("mind", 1)
 TV = [("cams", 1), ("saver", 1), ("news", 1), ("arrive", 1), ("board", 1)]
 KINDS = {"car": CAR, "tv": TV}
 OLD, ONE, CLS = "com.claudecall.tv", "com.claudecall.farida", "com.claudecall.tv"
-FIRST = 179   # the first one Farida that can be a TV or the car (Kind.java): an older one is never put there
 _lock = threading.Lock()
 _d = {"read": None}
 
@@ -127,13 +126,13 @@ def _libs(apk):
     except (OSError, zipfile.BadZipFile): return set()
 
 
-def to_one(tv, apk, v, log=lambda s: None, sleep=time.sleep):
-    """`house tv one`, his word only: the one Farida on the TV in place of Claude TV → (done, what happened). The TV has to be on. Nothing of the app of before is deleted"""
-    if v < FIRST: return False, f"the one Farida the house holds is {v}; the TV's parts come with {FIRST}"
+def to_one(tv, apk, v, first, log=lambda s: None, sleep=time.sleep):
+    """first = the first number that can be a TV (dist/farida-version.json `kinds`, written by ship-kid.sh; 0 = this one can't). `house tv one`, his word only: the one Farida on the TV in place of Claude TV → (done, what happened). The TV has to be on. Nothing of the app of before is deleted"""
+    if not first or v < first: return False, f"the one Farida the house holds ({v}) has no TV in it yet"
     if not str(tv("status") or "").startswith("on"): return False, "the TV is off"
     chips = str(tv("abi") or "").strip(); log(f"Farida TV: its chips: {chips or '?'}")
     if not set(chips.replace(" ", "").split(",")) & _libs(apk): return False, f"the one Farida has no library for this TV's chips ({chips or 'it did not say'}): Claude TV stays"
-    if _ver(tv, OLD) and _ver(tv, OLD) < FIRST: return False, f"Claude TV there is {_ver(tv, OLD)}: {FIRST} hands over what it holds, so it comes first"
+    if _ver(tv, OLD) and _ver(tv, OLD) < first: return False, f"Claude TV there is {_ver(tv, OLD)}: {first} hands over what it holds, so it comes first"
     if _ver(tv, ONE) < v:
         out = str(tv("install", apk, t=420) or "")
         if _ver(tv, ONE) < v: return False, "it didn't install: " + re.sub(r"\s+", " ", out)[-140:]
