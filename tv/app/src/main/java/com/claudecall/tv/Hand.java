@@ -71,7 +71,10 @@ public class Hand extends ContentProvider {
             ArrayList<String> l = new ArrayList<>(); String root = c.getApplicationInfo().dataDir;
             for (String d : new String[] { "files", "app_webview", "databases" }) walk(new File(root, d), d, l, 0);
             b.putStringArrayList("files", l);
-        } else if ("done".equals(what)) mark(c, "gave");
+        } else if ("done".equals(what)) {
+            mark(c, "gave");
+            new Handler(Looper.getMainLooper()).postDelayed(() -> end(getContext()), 400);   // (a process of it that began as itself while it gave, as when a box's clock jumps from 1970 to now, goes too)
+        }
         else if ("back".equals(what)) mark(c, "");
         return b;
     }

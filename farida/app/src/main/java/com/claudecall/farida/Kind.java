@@ -66,16 +66,15 @@ final class Kind {
 
     /** his choice, from the picker's own process (her other processes are ended first: they start again as what the device is now). → "" or what went wrong with the old app's things */
     static String choose(Context c, String k) {
-        String bad = ""; SharedPreferences p = prefs(c);
-        Mark.put(c, "busy", String.valueOf(System.currentTimeMillis())); others(c);
+        String bad = "", old = before(c, k); SharedPreferences p = prefs(c);
+        if (!Mark.put(c, "busy", String.valueOf(System.currentTimeMillis()))) return "no room"; others(c);   // (asked before anything is taken)
         try {
-            String old = before(c, k);
             if (!old.isEmpty()) for (int i = 0; i < 3; i++) { bad = take(c, old); if (bad.isEmpty()) break; try { Thread.sleep(2000); } catch (InterruptedException e) { break; } }   // (Android may end the other app's process at any moment: once more)
             if (!bad.isEmpty()) return bad;   // (the app of before goes on as it was, and this one is still nothing: never two of her with one key)
             SharedPreferences n = Nas.prefs(c);
             if (k.equals("car")) n.edit().putString("role", "car").commit();
             else if ("car".equals(n.getString("role", ""))) n.edit().remove("role").remove("key").commit();   // (he chose the car by mistake: its key goes with it)
-            if (!Mark.put(c, "kind", k)) return "no room"; seen = k; p.edit().putString("k", k).commit(); doors(c);
+            if (!Mark.put(c, "kind", k)) { if (!old.isEmpty()) { n.edit().remove("role").remove("key").commit(); try { tell(c, Uri.parse("content://" + old + ".hand"), "back"); } catch (Exception ignored) { } } return "no room"; } seen = k; p.edit().putString("k", k).commit(); doors(c);
         } finally { Mark.put(c, "busy", ""); }
         others(c);   // (a service of hers that Android started again meanwhile began as nothing: it begins again as what the device is)
         new File(c.getFilesDir(), "run.txt").delete();   // (ended here on purpose: BlackBox must not count it as a fall of hers)

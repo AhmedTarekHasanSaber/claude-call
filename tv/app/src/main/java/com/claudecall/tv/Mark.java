@@ -20,9 +20,14 @@ public final class Mark {
         File to = at(c, name), aside = new File(to.getPath() + "." + android.os.Process.myPid());
         try {
             try (FileOutputStream o = new FileOutputStream(aside)) { o.write(word.getBytes("UTF-8")); o.getFD().sync(); }
-            if (aside.renameTo(to)) return true;
+            if (aside.renameTo(to)) { kept(to.getParentFile()); return true; }
         } catch (Exception e) { android.util.Log.w("Farida", "mark " + name + ": " + e); }
         aside.delete(); return false;
+    }
+
+    /** the folder's own list on the disk too: a car's key may be turned seconds later */
+    private static void kept(File dir) {
+        try { java.io.FileDescriptor d = android.system.Os.open(dir.getPath(), android.system.OsConstants.O_RDONLY, 0); try { android.system.Os.fsync(d); } finally { android.system.Os.close(d); } } catch (Exception ignored) { }
     }
 
     /** null = never written here */
