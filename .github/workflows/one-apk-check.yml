@@ -61,6 +61,7 @@ jobs:
           - { what: car, api: '33', apks: car }
           - { what: car, api: '33', apks: car, try: 2 }   # (the hand-over from the app of before is a matter of moments: three times over)
           - { what: car, api: '33', apks: car, try: 3 }
+          - { what: mic, api: '33', apks: car }
           - { what: tv, api: '34', apks: tv, image: 'android-tv;x86', device: tv_1080p }
           - { what: one, api: '37.2', apks: arm }
           - { what: one, api: '37.0', apks: arm }

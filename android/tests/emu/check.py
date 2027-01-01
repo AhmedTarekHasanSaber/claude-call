@@ -240,6 +240,54 @@ def pick(word, name):
 def raw(p, d, text):   # a file of an app's own
     u = sh(f"stat -c %u /data/data/{p}").strip(); g = f"/data/data/{p}/{d}"; sh(f"mkdir -p $(dirname {g}); echo -n {text} > {g}; chown -R {u}:{u} /data/data/{p}/files; restorecon -R /data/data/{p}/files")
 
+class Web:   # her page, asked from outside (an emulator of this kind lets every WebView be looked into): one question, one answer, with no library
+    def __init__(w, p):
+        import socket, base64, urllib.request
+        a = pid(p); adb("forward", "tcp:9333", f"localabstract:webview_devtools_remote_{a}"); l = json.load(urllib.request.urlopen("http://127.0.0.1:9333/json", timeout=10)); u = next(x for x in l if x.get("type") == "page")["webSocketDebuggerUrl"]
+        w.s = socket.create_connection(("127.0.0.1", 9333), 20); w.s.sendall(f"GET /{u.split('/', 3)[3]} HTTP/1.1\r\nHost: 127.0.0.1:9333\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\nSec-WebSocket-Version: 13\r\n\r\n".encode())
+        h = b""
+        while not h.endswith(b"\r\n\r\n"): h += w.s.recv(1)
+        w.n = 0
+    def get(w, n):
+        b = b""
+        while len(b) < n:
+            x = w.s.recv(n - len(b))
+            if not x: raise OSError("closed")
+            b += x
+        return b
+    def js(w, e, t=40):
+        import struct
+        w.n += 1; d = json.dumps({"id": w.n, "method": "Runtime.evaluate", "params": {"expression": e, "awaitPromise": True, "returnByValue": True}}).encode(); m = os.urandom(4); k = len(d)
+        w.s.settimeout(t); w.s.sendall(b"\x81" + (bytes([0x80 | k]) if k < 126 else b"\xfe" + struct.pack(">H", k) if k < 65536 else b"\xff" + struct.pack(">Q", k)) + m + bytes(c ^ m[i % 4] for i, c in enumerate(d)))
+        while True:
+            h = w.get(2); k = h[1] & 127; k = struct.unpack(">H", w.get(2))[0] if k == 126 else struct.unpack(">Q", w.get(8))[0] if k == 127 else k; b = w.get(k)
+            if h[0] & 15 == 1:
+                r = json.loads(b)
+                if r.get("id") == w.n: r = r.get("result", {}); return r.get("result", {}).get("value", r.get("exceptionDetails", {}).get("text", r))
+def js(p, e, t=40):
+    try: w = Web(p); v = w.js(e, t); w.s.close(); return v
+    except Exception as x: return "? " + type(x).__name__ + " " + str(x)[:80]
+
+def mic():   # the microphone in his car (Jan 1, 2027: «ears: the mic doesn't answer» 80 times running on the box)
+    CARM = f"{CAR}/com.claudecall.farida.MainActivity"
+    for c in ("car-1001.apk",):
+        a = adb("install", "-r", "-g", os.path.join(APKS, c), t=400); say("installed " + c, a.strip()[-90:])
+    for c in (f"pm grant {CAR} android.permission.WRITE_SECURE_SETTINGS", f"appops set {CAR} WRITE_SETTINGS allow", "settings put global hidden_api_policy 1", f"dumpsys deviceidle whitelist +{CAR}", f"appops set {CAR} SYSTEM_ALERT_WINDOW allow"): sh(c)
+    prefs(CAR, "farida", {"nas": "http://10.0.2.2:8973", "home24": "10.0.2.", "key": "c" * 64}); prefs(CAR, "farida_car", {"dbgUsb": True, "dbgWifi": False, "hotspot": False})
+    Q = "JSON.stringify([Ears.state, document.visibilityState, FaridaNative.micNow(), Ears.hang.n, Ears.n, Math.round(performance.now() / 1000), FaridaCar.on])"
+    def see(tag, n, step=6):
+        for i in range(n): say(tag, [js(CAR, Q), top()[-40:]]); time.sleep(step)
+    say("webview", re.findall(r"Current WebView package[^\n]*", sh("dumpsys webviewupdate"))); sh(f"am start -n {CARM}"); time.sleep(12); see("in front, a first start", 4)
+    sh("am start -a android.settings.SETTINGS"); see("behind, its mic open", 3)
+    RAW = "(async () => { const t = performance.now(); const a = await Promise.race([navigator.mediaDevices.getUserMedia({audio: true}).then((s) => { s.getTracks().forEach((x) => x.stop()); return 'ok'; }, (e) => String(e)), new Promise((r) => setTimeout(() => r('no answer'), 15000))]); return a + ' ' + Math.round(performance.now() - t) + ' ' + document.visibilityState; })()"
+    say("behind, one more asked for", js(CAR, RAW))
+    adb("reboot"); time.sleep(10); adb("wait-for-device", t=200); until(lambda: sh("getprop sys.boot_completed").strip() == "1", 240, 2); adb("root"); time.sleep(3); adb("wait-for-device"); sh("am start -a android.settings.SETTINGS"); until(lambda: pid(CAR), 90, 2); see("after a restart", 14, 5)
+    say("dumpsys audio", "\n".join(l.strip()[:170] for l in sh("dumpsys audio").splitlines() if re.search(r"rec (start|stop|update)|src:|recording", l))[-2500:])
+    say("one more asked for, as it stands", js(CAR, RAW)); sh(f"am start -n {CARM}"); time.sleep(3); see("brought in front", 5); say("one more asked for, in front", js(CAR, RAW))
+    js(CAR, "location.reload()"); time.sleep(6); see("its page begun again in front", 4)
+    sh("am start -a android.settings.SETTINGS"); time.sleep(2); js(CAR, "location.reload()"); time.sleep(6); see("its page begun again behind", 6); sh(f"am start -n {CARM}"); time.sleep(3); see("in front again", 5)
+    print("LOG\n" + "\n".join(l[6:260] for l in adb("logcat", "-d", t=60).splitlines() if re.search(r"Farida.*(diag|mic)|cr_(Audio|media)|chromium.*(audio|media)|AudioRecord|AAudio|APM_AudioPolicy|permission.*RECORD", l))[-9000:])
+
 def car():
     A = sh("getprop ro.product.cpu.abilist"); say("chips", A.strip())
     def put(apk): a = adb("install", "-r", "-g", os.path.join(APKS, apk), t=400); say("installed " + apk, a.strip()[-90:]); return "Success" in a
@@ -291,7 +339,7 @@ def tv():
     sh(f"pm disable-user --user 0 {TV}"); need("Claude TV sleeps beside her", TV not in sh("pm list packages -e " + TV), ""); sh(f"pm enable {TV}"); sh(f"am force-stop {F}"); sh(f"am start -n {TV}/.LiveActivity --es cams {cams}"); time.sleep(6); shot("tv-back")
     need("the way back: Claude TV's own screen, its settings there", top().startswith(TV + "/") and (not R0 or pref(TV, "tv", "ss_last") == "check"), top()); sh("input keyevent 4"); sh(f"pm disable-user --user 0 {TV}"); scr("forward again", f"am start -n {F}/{TV}.LiveActivity --es cams {cams}", "LiveActivity")
     sh(f"pm clear {F}"); sh(f"am start -n {F}/com.claudecall.farida.Tv"); t = until(lambda: any("الجهاز ده إيه" in x for x in texts()), 40, 2); shot("tv-pick"); need("a new TV asks, and its own button is lit", t and "focused=\"true\"" in sh("cat /sdcard/u.xml"), texts()[:8]); sh("input keyevent 23"); need("chosen with the remote alone", until(kd, 30), parts())
-try: {"car": car, "tv": tv, "phone": phone, "board": board, "girls": girls, "tablet": tablet, "one": one}[WHAT]()
+try: {"car": car, "mic": mic, "tv": tv, "phone": phone, "board": board, "girls": girls, "tablet": tablet, "one": one}[WHAT]()
 finally:
     if WHAT in ("tablet", "one", "car", "tv"):   # (why she ended, every time she did, in the log itself)
         print("CRASHES\n" + "\n".join(l[:260] for l in adb("logcat", "-d", "-b", "crash", t=60).splitlines()[:90])); print("ENDS\n" + "\n".join(l.strip()[:260] for l in sh(f"dumpsys activity exit-info {F}").splitlines() if "reason=" in l or "description=" in l)[:5000])
