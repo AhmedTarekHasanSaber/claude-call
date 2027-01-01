@@ -266,6 +266,7 @@ def msg_in(obj, now=None):
         if not (-90 <= lat <= 90 and -180 <= lon <= 180): return 400, {"error": "lat, lon"}, "", None
         name = _clean(obj.get("name"), 60) if place == "other" else farida_places.name(place)
         phone = obj.get("_src") == "phone"
+        if obj.get("_src") == "car" and not farida_kinds.may("car", "arrive"): return 200, {"ok": True, "off": True}, "", None   # Jan 1, 2027: his switch of the car
         if place != "other" and not phone and farida_places.phone_judges(now): return 200, {"ok": True, "phone": True}, "", None   # Dec 28 «أصدق حاجة الموبايل»: a tablet left at work isn't him
         if place != "other" and not farida_places.told(place, go, who): return 200, {"ok": True, "off": True}, "", None
         with _lock:   # (the car and the tablet travel together: whoever says it second says nothing)

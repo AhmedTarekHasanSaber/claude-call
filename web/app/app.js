@@ -112,6 +112,7 @@
     cam: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M192,72V184a16,16,0,0,1-16,16H32a16,16,0,0,1-16-16V72A16,16,0,0,1,32,56H176A16,16,0,0,1,192,72Zm58,.25a8.23,8.23,0,0,0-6.63,1.22L209.78,95.86A4,4,0,0,0,208,99.19v57.62a4,4,0,0,0,1.78,3.33l33.78,22.52a8,8,0,0,0,8.58.19,8.33,8.33,0,0,0,3.86-7.17V80A8,8,0,0,0,250,72.25Z"/></svg>',
     bolt: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M213.85,125.46l-112,120a8,8,0,0,1-13.69-7l14.66-73.33L45.19,143.49a8,8,0,0,1-3-13l112-120a8,8,0,0,1,13.69,7L153.18,90.9l57.63,21.61a8,8,0,0,1,3,12.95Z"/></svg>',
     warn: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z"/></svg>',
+    car: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M240,112H211.31L168,68.69A15.86,15.86,0,0,0,156.69,64H44.28A16,16,0,0,0,31,71.12L1.34,115.56A8.07,8.07,0,0,0,0,120v48a16,16,0,0,0,16,16H33a32,32,0,0,0,62,0h66a32,32,0,0,0,62,0h17a16,16,0,0,0,16-16V128A16,16,0,0,0,240,112ZM44.28,80H156.69l32,32H23ZM64,192a16,16,0,1,1,16-16A16,16,0,0,1,64,192Zm128,0a16,16,0,1,1,16-16A16,16,0,0,1,192,192Z"/></svg>',
     tv: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,64H147.31l34.35-34.34a8,8,0,1,0-11.32-11.32L128,60.69,85.66,18.34A8,8,0,0,0,74.34,29.66L108.69,64H40A16,16,0,0,0,24,80V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V80A16,16,0,0,0,216,64Zm0,136H40V80H216V200ZM200,100v80a4,4,0,0,1-4,4H60a4,4,0,0,1-4-4V100a4,4,0,0,1,4-4H196A4,4,0,0,1,200,100Z"/></svg>',
     line: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,24h0A104,104,0,1,0,232,128,104.12,104.12,0,0,0,128,24Zm87.62,96H175.79C174,83.49,159.94,57.67,148.41,42.4A88.19,88.19,0,0,1,215.63,120ZM96.23,136h63.54c-2.31,41.61-22.23,67.11-31.77,77C118.45,203.1,98.54,177.6,96.23,136Zm0-16C98.54,78.39,118.46,52.89,128,43c9.55,9.93,29.46,35.43,31.77,77Zm52.18,93.6c11.53-15.27,25.56-41.09,27.38-77.6h39.84A88.19,88.19,0,0,1,148.41,213.6Z"/></svg>',
     wifi: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M244.35,92.8l-104,125.43A15.93,15.93,0,0,1,128,224h0a15.93,15.93,0,0,1-12.31-5.77L11.65,92.8A15.65,15.65,0,0,1,8.11,80.91,15.93,15.93,0,0,1,14.28,70.1,186.67,186.67,0,0,1,128,32,186.67,186.67,0,0,1,241.72,70.1a15.93,15.93,0,0,1,6.17,10.81A15.65,15.65,0,0,1,244.35,92.8Z"/></svg>',
@@ -931,7 +932,7 @@
         <button data-t="settings" class="${tab === "settings" ? "on" : ""}">${I.gear}<span class="nl">الإعدادات</span></button>
       </nav>`;
     if (tab === "home") { Arrange.on(app.querySelector("#homearr"), "home", (e) => e.dataset.o); Arrange.on(app.querySelector("#quick"), "quick", (e) => e.dataset.q); }
-    if (tab === "settings") arrangeSettings();
+    if (tab === "settings") { bindFarida(app.querySelector(".home")); arrangeSettings(); }
     if (tab === "cams") bindCams();
     if (tab === "net") bindNet();
     if (tab === "farida") bindFarida(app.querySelector(".home"));
@@ -3645,25 +3646,29 @@
       <div class="sec">شخصية فريدة وذاكرتها</div><div class="card" id="fmind">
         <button class="row" id="fmindget"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.spark}</div>
           <div class="ri"><b>شخصيتها واللي اتعلمته</b><small class="wrap" id="fmindst">دوس تشوف شخصيتها اللي اتكونت من كلامها معاكم واللي تعرفه عن البيت</small></div></button></div>
-      </div><div data-fs="setup">
-      <div class="sec">تجهيزها</div><div class="card">
+      </div>
+      <div class="arrbox" id="farr"></div></div>`;
+  }
+  // Jan 1, 2027 (he said «نوحّد كل الـ setting اللي موجودة في التاب بتاع فريدة وفي التاب بتاع الـ setting … في حتّة واحدة … والحاجات المتكررة تتشال وكل حاجة related تبقى جنب بعض»): her settings
+  // live in the settings' tab, beside the phone's and the house's; this tab keeps what he does with her every day
+  function faridaSet() {
+    return `<button class="row" id="stune"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${P.tablet}</div>
+          <div class="ri"><b>طبعها على التابلت</b><small class="wrap">أوضاعها، صوتها وكلامها، حركاتها، وأقصى كلام في اليوم</small></div></button>
         <div class="row"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${I.people}</div>
-          <div class="ri"><b>تحب تتنده بإيه</b><input id="fcall" maxlength="40" placeholder="مثلاً: يا باشا" value="${esc(FaridaTab.call())}"></div></div>
-        <button class="row" id="ftab"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${P.tablet}</div>
-          <div class="ri"><b>فريدة على التابلت</b><small class="wrap" id="ftabst"></small></div></button>
+          <div class="ri"><b>تحب تتنده بإيه</b><input id="fcall" maxlength="40" placeholder="مثلاً: يا باشا" value="${esc(FaridaTab.call())}"><small class="wrap" id="ftabst"></small>
+          <button class="chip" id="ftab" hidden>ابعتها دلوقتي</button></div></div>
         <button class="row" id="fenroll"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${P.scan}</div>
           <div class="ri"><b>عرّفها عليّا</b><small class="wrap" id="fenrollst">فريدة تحفظ وشّك إنك صاحبها (على واي فاي البيت بس)</small></div></button>
         <button class="row" id="fname"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${I.mic}</div>
-          <div class="ri"><b>علّمها اسمها</b><small class="wrap">قول «فريدة» كام مرة بصوتك عشان تصحى على اسمها أسرع وماتتلخبطش</small></div></button></div></div>
-      <div class="arrbox" id="farr"></div></div>`;
+          <div class="ri"><b>علّمها اسمها</b><small class="wrap">قول «فريدة» كام مرة بصوتك عشان تصحى على اسمها أسرع وماتتلخبطش</small></div></button>`;
   }
   // Dec 29 (he said «الزرار بتاع فريده … بقى مليان حاجات كتيره قوي … عايزك تعمل له ريفامب … الحاجات اللي فيها ستاتستيك او تقارير …
   // تدخل في زرار واحد»): under her state, the quick controls and «قولي حاجة بصوتها», big tiles, two a row, each opening its page;
-  // all the numbers in one «التقارير»; her settings and setup in one «إعداداتها»; he arranges the tiles (long press)
+  // all the numbers in one «التقارير»; he arranges the tiles (long press)
   const FTILES = [["stars", "لوحة النجوم", "#f2b230", () => `<svg viewBox="0 0 256 256">${BOARD_STAR}</svg>`, "نجوم وإكسات بأسبابها"],
     ["play", "العبي معاهم", "#34c759", () => P.game, "ألعاب وبرامج التابلت"], ["people", "الناس اللي تعرفهم", "#2fb3c6", () => I.people, "وشوشهم وصورهم"],
     ["places", "أماكني", "#e0763f", () => P.pin, "الوصول والمغادرة وجرّب"], ["tickets", "البلاغات", "#3e91ff", () => P.doc || I.doc || P.book || P.warn, "اللي قلتهولها وإيه اتعمل"],
-    ["meets", "الاجتماعات", "#d0568f", () => I.people, "ميعادها، اللي حضروا، الكلام والملخص"], ["reports", "التقارير", "#6d5ce8", () => P.chart, "النهارده، الاجتماعات، بتتعلم، ذاكرتها"], ["setup", "إعدادات فريدة", "#8e8e93", () => I.gear, "أوضاعها، صوتها، التابلت، تعرّفها عليك"]];
+    ["meets", "الاجتماعات", "#d0568f", () => I.people, "ميعادها، اللي حضروا، الكلام والملخص"], ["reports", "التقارير", "#6d5ce8", () => P.chart, "النهارده، بتتعلم، ذاكرتها"]];
   function faridaTiles() {
     return FTILES.map(([k, t, c, ic, sub]) => `<button class="ftile" data-t="${k}" style="--c1:${c};--c2:color-mix(in srgb,${c} 62%,#000)">
       <span class="ic pro">${ic()}</span><b>${esc(t)}</b><small>${esc(sub)}</small></button>`).join("");
@@ -3926,7 +3931,7 @@
         return row("#6d5ce8", I.mic, "بتسمع اللي حواليها", line(st[0], st[1])
           + line(+fl ? "warn" : "", ["كتبت " + (+dn || 0), "بعتت " + (+sn || 0), +q ? "مستنية " + q + " ثانية" : "", +dr ? "سابت " + dr : "", +fl ? "فشلت " + fl : ""].filter(Boolean).join(" · "))); })() : "",
       d.sky ? row("#2fb3c6", P.sun, "الجو ورا عينيها", `<small class="wrap" data-noi18n dir="auto">${esc(String(d.sky))}</small>`) : "",
-    ].filter(Boolean).join("") + `<div class="fqa"><div class="chips">${chip("moves_now", "ألّفيلها حركة جديدة دلوقتي")}</div></div>`;
+    ].filter(Boolean).join("");   // («حركة جديدة» is on the quick grid)
     // 4) her settings
     const t = Object.assign({}, FI.TUNE, d.tune || {});
     const seg = (k, opts) => `<div class="chips" data-tk="${k}">${opts.map(([v, l]) => `<button class="chip ${t[k] === v ? "on" : ""}" data-tv="${v}">${esc(l)}</button>`).join("")}</div>`;
@@ -3953,16 +3958,14 @@
       : [N(mt.today) && +mt.today ? "النهارده " + mt.today + " (" + Math.round(+mt.today_mins || 0) + " دقيقة)" : "", ml && ml.title ? "آخر واحد: " + ml.title : ""].filter(Boolean).join(" · ");
     const mtile = `<button class="row" id="fmeetsopen"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${I.people}</div>
       <div class="ri"><b>الاجتماعات</b><small class="wrap ${mon ? "ok" : +mt.wait ? "warn" : ""}">${esc(msum || "لسه مفيش اجتماعات")}</small>${+mt.wait ? `<small class="wrap warn">${esc("فيه " + mt.wait + " حتة لسه على التابلت ما اتكتبتش")}</small>` : ""}</div></button>`;
-    const pltile = `<button class="row" id="fplacesopen"><div class="ic pro" style="--c1:#e0763f;--c2:color-mix(in srgb,#e0763f 62%,#000)">${P.pin}</div>
-      <div class="ri"><b>أماكني</b><small class="wrap">البيت والشغل وأي مكان تضيفه: فريدة بتقول لما توصل أو تمشي</small></div></button>`;
     const tktile = `<button class="row" id="ftktopen"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${P.doc || I.doc || P.book}</div>
       <div class="ri"><b>البلاغات</b><small class="wrap">كل حاجة تقولها لفريدة ليها رقم: إيه خلص وإيه لسه</small></div></button>`;
-    return sec("play", "العبي معاهم", play) + sec("meets", "الاجتماعات", mtile) + sec("today", "النهارده", ttile) + sec("tickets", "البلاغات", tktile) + sec("learn", "بتتعلم", learn) + sec("tune", "إعداداتها", pltile + tune);
+    return sec("play", "العبي معاهم", play) + sec("meets", "الاجتماعات", mtile) + sec("today", "النهارده", ttile) + sec("tickets", "البلاغات", tktile) + sec("learn", "بتتعلم", learn) + sec("tune", "طبعها", tune);
   }
   function bindFarida(root) {
     if (!root) return;
     const q = (id) => root.querySelector("#" + id) || document.querySelector(".fpplsheet #" + id) || document.querySelector(".ffolder #" + id), on = (id, ev, f) => { const e = q(id); if (e) e[ev] = f; };
-    const ftDraw = (l) => { const e = q("ftabst"); if (!e) return; l = l || FaridaTab.line(); e.className = "wrap " + l.cls; e.textContent = l.txt; };
+    const ftDraw = (l) => { const e = q("ftabst"), b = q("ftab"); if (!e) return; l = l || FaridaTab.line(); e.className = "wrap " + l.cls; e.textContent = l.txt; if (b) b.hidden = l.cls !== "warn"; };   // (they go by themselves: a button only when they couldn't)
     ftDraw();
     on("fcall", "onchange", () => { localStorage.setItem("faridaCall", q("fcall").value.trim().slice(0, 40)); toast("اتحفظ ✓"); ftDraw(); });
     on("ftab", "onclick", async () => {
@@ -4173,6 +4176,7 @@
       actDraw(); bindCards(box);
       // Dec 29 (Fable): a page open over the tab shows the fresh parts too (the old ones leave it, so no id is twice)
       document.querySelectorAll(".ffolder .ffbody > [data-fc]").forEach((old) => { const n = box.querySelector(`[data-fc="${old.dataset.fc}"]`); if (n) old.replaceWith(n); });
+      document.querySelectorAll(".ffolder").forEach((f) => { const b = f.querySelector(".ffbody"); (f._sels || []).forEach((x) => { const n = b && !b.querySelector(x) && box.querySelector(x); if (n) { b.querySelectorAll(".ffoff").forEach((e) => e.remove()); b.appendChild(n); } }); });
     };
     FaridaTab.draw = (d) => finsDraw(d); FaridaTab.drawAct = () => actDraw();
     const probsOpen = () => {
@@ -4274,15 +4278,14 @@
     // Dec 28: «أماكني», his places for Farida (the tablet, the car, the phone): the list, add by a Google Maps link or «أنا هنا دلوقتي»,
     // rename, on / off, delete (asks first). The home three are fixed: their place changes and their words go off, never deleted.
     // A point goes straight from the phone's fix to the NAS (home Wi-Fi / Tailscale) and is kept nowhere here, logged nowhere.
-    const placesOpen = () => {
-      const m = document.createElement("div");
+    const placesOpen = (to) => {
+      const m = document.createElement("div"); if (to === "ppl") m.className = "carrier";   // (from the settings: straight to the devices, «رجوع» goes back there)
       m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fplaces"><div><h3>أماكني</h3><small class="wrap fhst fplstl" id="fplst">بجيبها من الـ NAS…</small>
         <div class="card fcard fplmap" id="fplmap" hidden></div>
-        <div class="fplnav"><button class="fplgo" id="fplgoppl"><div class="ic pro" style="--c1:#b48cff;--c2:color-mix(in srgb,#b48cff 62%,#000)">${P.users || P.user}</div><b>الأشخاص</b><small id="fplnppl"></small></button>
+        <div class="fplnav"><button class="fplgo" id="fplgoppl"><div class="ic pro" style="--c1:#b48cff;--c2:color-mix(in srgb,#b48cff 62%,#000)">${P.users || P.user}</div><b>الأشخاص وأجهزتهم</b><small id="fplnppl"></small></button>
           <button class="fplgo" id="fplgopl"><div class="ic pro" style="--c1:#e0763f;--c2:color-mix(in srgb,#e0763f 62%,#000)">${P.pin}</div><b>الأماكن</b><small id="fplnpl"></small></button></div>
         <div class="card fcard fpltry" id="fpltry"></div>
-        <div class="sec">زحمة الطريق (TomTom)</div><div class="card fcard fplroad" id="fplroad"><small class="wrap">بجيبها من البيت…</small></div>
-        <div class="sec">موبايل تاني يبلّغ مكانه</div><div class="card fcard fplpair" id="fplpair"></div></div></div>`;
+        <div class="sec">زحمة الطريق (TomTom)</div><div class="card fcard fplroad" id="fplroad"><small class="wrap">بجيبها من البيت…</small></div></div></div>`;
       document.body.appendChild(m);
       let list = [];
       // Dec 31 (he said yes to TomTom with his own free account, «اعملي دمج لتوم توم … وابعتلي لينك اعمل عليه أكونت»): the way home → his work and home → hers
@@ -4310,7 +4313,7 @@
         const tt = c.querySelector("#fprtry"); if (tt) tt.onclick = () => go({ try: 1 });
         c.querySelectorAll("[data-rw]").forEach((x) => { x.onchange = () => go({ to: { [x.dataset.rw]: x.value } }); });
       };
-      setTimeout(() => road(), 50);
+      if (to !== "ppl") setTimeout(() => road(), 50);
       // Dec 30 (he said «عايزك تنظم لي لوحة اماكني … زرار يبقى فيه الشخصيات كلها وتبقى ليها نفس السيتنجز … وزرار تاني للاماكن … وحط لي فيها
       // سيتنجز زي اللي موجودة في لوحة النجوم، ان انا اقدر اربطها باي موبايل تاني»): the map on top, two buttons (people / places) that open
       // their own pages, «جرّب», and a card to link another phone by a code, like the stars board's
@@ -4319,9 +4322,9 @@
       const QA = (sel) => [m, pp, ps].filter((x) => x && x.isConnected).flatMap((x) => [...x.querySelectorAll(sel)]);
       const nameOf = (w) => (names && names[w]) || tr(w === "her" ? "هبة" : "بابا");
       const pplOpen = (add) => { if (pp && pp.isConnected) return; pp = document.createElement("div");
-        pp.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fplaces fplppl"><div><h3>${esc(tr("الأشخاص"))}</h3><small class="wrap fhst fplstl"></small>
-          <small class="wrap fhst">${esc(tr("كل واحد بصورته واسمه، وموبايله بيبلّغ البيت بمكانه"))}</small><div class="card fcard fplmore" id="fplmore"></div></div></div>`;
-        document.body.appendChild(pp); draw(); if (add) setTimeout(() => { const i = Q("#fplkname"); if (i) i.focus(); }, 400); };
+        pp.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fplaces fplppl"><div><h3>${esc(tr("الأجهزة وأصحابها"))}</h3><small class="wrap fhst fplstl"></small>
+          <small class="wrap fhst">${esc(tr("دوس على حد تشوف أجهزته: كل جهاز باسمه ومفاتيحه. التابلت والعربية والتلفزيون تحت اسمك"))}</small><div class="card fcard fplmore" id="fplmore"></div></div></div>`;
+        if (to === "ppl") { pp._carrier = m; pOpen.add("me"); } document.body.appendChild(pp); draw(); if (add) setTimeout(() => { const i = Q("#fplkname"); if (i) i.focus(); }, 400); };
       const plOpen = () => { if (ps && ps.isConnected) return; ps = document.createElement("div");
         ps.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fplaces fplpls"><div><h3>${esc(tr("الأماكن"))}</h3><small class="wrap fhst fplstl"></small>
           <small class="wrap fhst">${esc(tr("كل مكان بلوجو واسمه ولينكه، ومين يتبلّغ عنه لما يوصل أو يمشي"))}</small><div class="card fcard" id="fpll"></div>
@@ -4423,6 +4426,9 @@
         ["تسمع وتتكلم وتشوف", [["mic", "المايك"], ["spk", "السماعات"], ["face", "الكاميرا (تعرف اللي قدامها)"], ["photo", "التصوير"]]],
         ["اللعب والحكايات", [["draw", "الرسم عالشاشة"], ["riddle", "الفوازير"], ["joke", "النكت"], ["quip", "الإفيهات والقفشات"], ["story", "الحواديت"], ["q20", "لعبة الـ ٢٠ سؤال والنجمة"], ["games", "بقية الألعاب"], ["song", "الأغاني"], ["sfx", "المؤثرات الصوتية"]]],
         ["الشغل", [["meet", "الاجتماعات"]]]];
+      // Jan 1, 2027 («ياخد الصلاحيات من الـ control panel من جهاز الـ admin»): the car's box and the TV have their own; the house holds them (farida_kinds.py)
+      const KGRP = { car: [["مع كل تشغيل للعربية", [["hot", "الهوت سبوت يفتح"], ["usb", "USB debugging"], ["adbw", "Wireless debugging"]]], ["فريدة في العربية", [["cmd", "أوامر البيت"], ["mind", "ذاكرتها"], ["news", "نشرة الأخبار"], ["arrive", "تبلّغ بالوصول"]]]],
+        tv: [["اللي يظهر على التلفزيون", [["cams", "الكاميرات وأحداثها"], ["saver", "صور الشاشة"], ["news", "نشرة الأخبار"], ["arrive", "خريطة الوصول"], ["board", "إعلان النجوم"]]]] };
       const FSW = FGRP.flatMap((g) => g[1]), fOpen = new Set(), pOpen = new Set();
       const BOARD3 = ["مقفولة", "يتفرج", "يتحكم"];
       // Dec 31 (he said «البرامج … محتاج افصصها عشان اقدر اتحكم انهي برنامج يظهر»): once the house sends the tablet's apps, each one is its own switch
@@ -4430,31 +4436,33 @@
       const grpOf = () => { const ap = appsOf(); return !ap.length ? FGRP : FGRP.map(([gn, ws]) => [gn, ws.filter(([w]) => w !== "apps")])
         .concat([["البرامج", ap.map((a) => ["app:" + a.id, a.name, 1])]]); };
       const swHtml = (k) => { if (!k.f || typeof k.f !== "object") return ""; const soon = Array.isArray(raw.farida_soon) ? raw.farida_soon : [];
-        const G = grpOf(), SW = G.flatMap((x) => x[1]), val = (w) => /^app:/.test(w) ? +(w in k.f ? k.f[w] : k.f.apps) || 0 : +k.f[w] || 0;
+        const G = KGRP[k.kind] || grpOf(), B1 = !!KGRP[k.kind], SW = G.flatMap((x) => x[1]), val = (w) => /^app:/.test(w) ? +(w in k.f ? k.f[w] : k.f.apps) || 0 : +k.f[w] || 0;
         const has = (w) => (/^app:/.test(w) ? w in k.f || "apps" in k.f : w in k.f) && !soon.includes(w), hid = (w) => !!k.dev && !has(w), B3 = k.kind === "tablet" ? ["مقفولة", "مفتوحة"] : BOARD3, nOn = SW.filter(([w]) => has(w) && val(w)).length, nAll = SW.filter(([w]) => has(w)).length, op = fOpen.has(k.id);
         return `<div class="fplsw"><button class="chip fswhead${op ? " on" : ""}" data-k="fsw">${esc(tr(k.dev ? "اللي على الجهاز ده" : "اللي في تطبيقه"))} · ${nOn}/${nAll} ${op ? "▴" : "▾"}</button>
           ${op ? G.filter(([, ws]) => ws.some(([w]) => !hid(w))).map(([g, ws]) => `<small class="fqh fswg">${esc(tr(g))}</small><div class="chips">${ws.filter(([w]) => !hid(w)).map(([w, t, own]) => { const v = val(w), sn = !has(w);   // (one the house doesn't have yet: «قريب»)
-            return `<button class="chip${v && !sn ? " on" : ""}${sn ? " soon" : ""}" data-fs="${esc(w)}"${sn ? " disabled" : ""}${own ? " data-noi18n" : ""}>${esc(own ? t : tr(t))}${w === "board" && !sn ? " · " + esc(tr(B3[v] || B3[0])) : ""}${sn ? " · " + esc(tr("قريب")) : ""}</button>`; }).join("")}</div>`).join("") : ""}
+            return `<button class="chip${v && !sn ? " on" : ""}${sn ? " soon" : ""}" data-fs="${esc(w)}"${sn ? " disabled" : ""}${own ? " data-noi18n" : ""}>${esc(own ? t : tr(t))}${w === "board" && !sn && !B1 ? " · " + esc(tr(B3[v] || B3[0])) : ""}${sn ? " · " + esc(tr("قريب")) : ""}</button>`; }).join("")}</div>`).join("") : ""}
           ${k.dev ? "" : whoHtml(k)}</div>`; };
       const whoHtml = (k) => { const who = k.pid && fppl ? (fppl.find((y) => y.id === k.pid) || {}).name : "";
         return `<div class="chips"><button class="chip${k.linked && !k.pid ? " pmgo" : ""}" data-k="tie">${esc(k.pid ? tr("ده مين؟") + ": " + (who || tr("متعرّف")) : tr("ده مين؟"))}</button>${+raw.farida_board_phones === 1 && !k.linked ? `<button class="chip" data-k="adopt">${esc(tr("موبايل لوحة النجوم يبقى بتاعه"))}</button>` : ""}</div>`; };
       // Jan 1 (he asked: «نسخه تانيه تنزل علي بقيه الاجهزه و تربطها باصحابها . حتي الادمن نفسه … اكتر من جهاز فاكتر من مكان», and «التحكم فامكانيتها من جهاز ال admin»): each person's devices, his own and the
       // home's tablet among them; each one has its name, its switches, a code for a new app on it and its own unlinking. Only from a house that sends them (`devs` / `farida_mine`)
       const devsOf = (k) => k.id === "me" ? (Array.isArray(raw.farida_mine) ? raw.farida_mine : null) : Array.isArray(k.devs) ? k.devs : null;
-      const devName = (d, i) => d.n || (d.kind === "tablet" ? tr("تابلت البيت") : i ? tr("جهاز") + " " + (i + 1) : tr("الموبايل"));
-      const devsHtml = (k) => { const l = devsOf(k); if (!l) return ""; const ph = l.filter((d) => d.kind !== "tablet");
-        return `<div class="fpldevs">${l.map((d, i) => { const tab = d.kind === "tablet", nm = devName(d, i);
-          return `<div class="fpldev" data-dev="${esc(d.id)}"><div class="fpldh"><span class="fpldi">${(tab ? P.tablet : P.phone) || ""}</span><div class="ri"><b data-noi18n dir="auto">${esc(nm)}</b>
-            <small class="wrap">${esc([d.ago == null ? tr("لسه ماكلّمش البيت") : tr("آخر مرة كلّم البيت") + " " + FI.ago(+d.ago * 60), +d.v > 0 ? tr("الإصدار") + " " + d.v : "", d.main && k.id !== "me" && ph.length > 1 ? tr("هو اللي بيقول المكان") : ""].filter(Boolean).join(" · "))}</small></div></div>
-            <div class="chips"><button class="chip" data-dk="name">${esc(tr("غيّر اسمه"))}</button>${!tab && !d.main && k.id !== "me" ? `<button class="chip" data-dk="main">${esc(tr("خليه هو اللي يقول المكان"))}</button>` : ""}${tab ? "" : `<button class="chip" data-dk="code">${esc(tr("كود لتطبيق جديد عليه"))}</button><button class="chip" data-dk="del">${esc(tr("فك الربط"))}</button>`}</div>
-            <div class="fplcode" data-cd="${esc(d.id)}" hidden></div>${swHtml({ id: d.id, f: d.f, dev: 1, kind: d.kind })}</div>`; }).join("")}
-          <div class="chips"><button class="chip pmgo" data-dk="add">${P.plus || ""} ${esc(tr("ضيف جهاز"))}</button>${k.id === "me" ? `<button class="chip" data-dk="addtab">${esc(tr("اربط تابلت البيت"))}</button>` : ""}</div><div class="fplcode" data-cd="+${esc(k.id)}" hidden></div></div>`; };
+      const devName = (d, i) => d.n || ({ tablet: tr("تابلت البيت"), car: tr("العربية"), tv: tr("التلفزيون") }[d.kind] || (i ? tr("جهاز") + " " + (i + 1) : tr("الموبايل")));
+      const devsHtml = (k) => { const l = devsOf(k); if (!l) return ""; const ph = l.filter((d) => d.kind === "phone");
+        return `<div class="fpldevs">${l.map((d, i) => { const tab = d.kind !== "phone", nm = devName(d, i);
+          return `<div class="fpldev" data-dev="${esc(d.id)}"><div class="fpldh"><span class="fpldi">${{ tablet: P.tablet, car: P.car, tv: P.tv }[d.kind] || P.phone || ""}</span><div class="ri"><b data-noi18n dir="auto">${esc(nm)}</b>
+            <small class="wrap">${esc([d.kind === "tv" ? "" : d.ago == null ? tr("لسه ماكلّمش البيت") : tr("آخر مرة كلّم البيت") + " " + FI.ago(+d.ago * 60), +d.v > 0 ? tr("الإصدار") + " " + d.v : "", d.main && k.id !== "me" && ph.length > 1 ? tr("هو اللي بيقول المكان") : ""].filter(Boolean).join(" · "))}</small></div></div>
+            <div class="chips"><button class="chip" data-dk="name">${esc(tr("غيّر اسمه"))}</button>${!tab && !d.main && k.id !== "me" ? `<button class="chip" data-dk="main">${esc(tr("خليه هو اللي يقول المكان"))}</button>` : ""}${tab ? "" : `<button class="chip" data-dk="code">${esc(tr("كود لتطبيق جديد عليه"))}</button><button class="chip" data-dk="del">${esc(tr("فك الربط"))}</button>`}${d.kind === "tv" && (d.one || d.can) ? `<button class="chip" data-dk="${d.one ? "tvback" : "tvone"}">${esc(tr(d.one ? "رجّع التطبيق القديم" : "نزّل عليه فريدة الواحدة"))}</button>` : ""}</div>
+            ${d.said ? `<small class="wrap" dir="auto">${esc(tr(d.said))}</small>` : ""}<div class="fplcode" data-cd="${esc(d.id)}" hidden></div>${swHtml({ id: d.id, f: d.f, dev: 1, kind: d.kind })}</div>`; }).join("")}
+          <div class="chips"><button class="chip pmgo" data-dk="add">${P.plus || ""} ${esc(tr("ضيف جهاز"))}</button>${k.id === "me" ? `<button class="chip" data-dk="addtab">${esc(tr("اربط تابلت البيت"))}</button>${raw.farida_kinds ? `<button class="chip" data-dk="addcar">${P.car || ""} ${esc(tr("اربط العربية"))}</button>` : ""}` : ""}</div><div class="fplcode" data-cd="+${esc(k.id)}" hidden></div></div>`; };
       const devWire = (r, k) => r.querySelectorAll("[data-dk]").forEach((b) => { b.onclick = async () => { const a = b.dataset.dk, e = b.closest("[data-dev]"), l = devsOf(k) || [], i = e ? l.findIndex((d) => d.id === e.dataset.dev) : -1, d = l[i], who = k.id === "me" ? "him" : k.id;
         if (a === "name" && d) { const n = prompt(tr("اسم الجهاز (مثلا: موبايل الشغل)"), d.n || ""); if (n !== null && n.trim() !== (d.n || "")) send({ dev: { set: { id: d.id, n: n.trim().slice(0, 24) } } }); }
         else if (a === "main" && d) send({ dev: { set: { id: d.id, main: 1 } } });
         else if (a === "del" && d) { if (confirm(tr("أفك الجهاز ده؟ مش هيرجع إلا بكود جديد") + "\n" + devName(d, i))) send({ dev: { del: d.id } }); }
         else if (a === "code" && d) { b.disabled = true; await send({ dev: { code: { dev: d.id } } }); b.disabled = false; }
         else if (a === "add") { b.disabled = true; await send({ dev: { code: { who } } }); b.disabled = false; }
+        else if (a === "addcar") { if (!l.some((y) => y.kind === "car") || confirm(tr("العربية اللي مربوطة دلوقتي هتتفك لو عربية جديدة دخلت. أكمّل؟"))) { b.disabled = true; await send({ dev: { code: { who: "him", kind: "car" } } }); b.disabled = false; } }
+        else if (a === "tvone" || a === "tvback") { if (confirm(tr(a === "tvone" ? "فريدة الواحدة تنزل على التلفزيون مكان القديمة؟ القديمة بتفضل نايمة عليه. التلفزيون لازم يكون مفتوح، وبياخد كام دقيقة" : "أرجّع تطبيق التلفزيون القديم؟"))) { b.disabled = true; await send({ dev: { tv: a === "tvone" ? "one" : "back" } }); b.disabled = false; } }
         else if (a === "addtab") { if (l.some((y) => y.kind === "tablet") && !confirm(tr("تابلت البيت اللي شغال دلوقتي هيتفك، والجهاز اللي هتكتب فيه الكود ياخد مكانه. أكمّل؟"))) return; b.disabled = true; await send({ dev: { code: { who, kind: "tablet" } } }); b.disabled = false; } }; });
       const tiePick = async (k) => {
         try { if (!fppl) fppl = await FaridaTab.people(); } catch (er) { toast(why(er)); return; }
@@ -4500,7 +4508,7 @@
         e.querySelectorAll(".fplk").forEach((r) => { const k = rows.find((y) => y.id === r.dataset.k); if (!k) return;
           const nt = r.querySelector(".fplnm input"); if (nt) nt.onkeydown = (ev) => { if (ev.key === "Enter") r.querySelector("[data-k=nmsave]").click(); else if (ev.key === "Escape") nt.parentElement.parentElement.hidden = true; };
           r.querySelectorAll("[data-fs]").forEach((b) => { b.onclick = () => { const de = b.closest("[data-dev]"), o = de ? (devsOf(k) || []).find((d) => d.id === de.dataset.dev) || {} : k;
-            const w = b.dataset.fs, f0 = o.f || {}, v = +(/^app:/.test(w) && !(w in f0) ? f0.apps : f0[w]) || 0; send({ sw: { id: o.id, k: w, v: w === "board" && o.kind !== "tablet" ? (v + 1) % 3 : v ? 0 : 1 } }); }; });
+            const w = b.dataset.fs, f0 = o.f || {}, v = +(/^app:/.test(w) && !(w in f0) ? f0.apps : f0[w]) || 0; send({ sw: { id: o.id, k: w, v: w === "board" && o.kind === "phone" ? (v + 1) % 3 : v ? 0 : 1 } }); }; });
           devWire(r, k);
           r.querySelectorAll("[data-k]").forEach((b) => { if (b === r) return; b.onclick = async () => { const a = b.dataset.k;
             if (a === "pic") pickFace(k.id);
@@ -4514,18 +4522,8 @@
             else if (a === "code") { b.disabled = true; await send({ more: { code: k.id } }); b.disabled = false; }
             else if (a === "del" && k.id === "her") { if (confirm(tr("أمسحها من أماكني؟ موبايلها هيبطّل يبلّغ البيت"))) send({ her: { gone: true } }); }   // (Dec 30 «امسح هبه اللي فوق»)
             else if (a === "del" && confirm(tr("أمسحه من أماكني؟ موبايله هيبطّل يبلّغ البيت"))) { const o = pics(); delete o[k.id]; try { localStorage.setItem(PIC, JSON.stringify(o)); } catch (er) {} send({ more: { del: k.id } }); } }; }); }); };
-      // the stars board's way (a code typed in the other phone's app on the home Wi-Fi): one card on the first page
-      const pairDraw = () => { const e = m.querySelector("#fplpair"); if (!e) return;
-        const ks = more || [];
-        e.innerHTML = `<div class="row"><div class="ic pro" style="--c1:#1fbf62;--c2:color-mix(in srgb,#1fbf62 62%,#000)">${P.phone || P.wifi || P.user}</div><div class="ri"><b>${esc(tr("اربط موبايل تاني"))}</b>
-          <small class="wrap">${esc(tr(more ? "اختار مين، وهيطلعلك كود تكتبه في تطبيق «فريدة» على موبايله وهو على واي فاي البيت" : "البيت لسه ماخدش التحديث اللي بيربط موبايلات تانية"))}</small></div></div>
-          ${more ? `<div class="chips">${Array.isArray(raw.farida_mine) ? `<button class="chip" data-pk="him">${esc(tr("جهاز ليا أنا"))}</button>` : ""}${ks.map((k) => `<button class="chip${k.linked ? " on" : ""}" data-pk="${k.id}" data-noi18n>${esc(k.name || "")}${k.linked ? " ✓" : ""}</button>`).join("")}
-            ${ks.length < 4 ? `<button class="chip pmgo" id="fplpairnew">${P.plus || ""} ${esc(tr("حد جديد"))}</button>` : ""}</div>
-            <div class="fplcode" id="fplpaircode" hidden></div>` : ""}`;
-        e.querySelectorAll("[data-pk]").forEach((b) => { b.onclick = async () => { b.disabled = true; await send(Array.isArray(raw.farida_mine) ? { dev: { code: { who: b.dataset.pk } } } : { more: { code: b.dataset.pk } }); b.disabled = false; }; });   // (Jan 1: one more device of theirs, never in the other's place)
-        const nw = e.querySelector("#fplpairnew"); if (nw) nw.onclick = () => pplOpen(true); };
       const navDraw = () => { const a = m.querySelector("#fplnppl"), b = m.querySelector("#fplnpl");
-        if (a) a.textContent = String(1 + (her && !her.gone ? 1 : 0) + (more || []).length) + " " + tr("· الصور والأسماء والربط");
+        if (a) a.textContent = String(1 + (her && !her.gone ? 1 : 0) + (more || []).length) + " " + tr("· الأجهزة والمفاتيح والصور");
         if (b) b.textContent = String(list.length) + " " + tr("· اللوجو واللينك والكلام"); };
       // (a map refresh redraws the persons: the code shown stays its 10 minutes)
       let codeLast = null; const devCount = () => (raw.farida_mine || []).length + (more || []).reduce((n, k) => n + (k.devs || []).length, 0);   // (one more linked = the code is used)
@@ -4533,9 +4531,9 @@
       const doorTx = () => { const m = /^https?:\/\/((?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.[0-9.]+:\d+)/.exec(localStorage.getItem("lanBase") || ""); return m && raw.farida_door ? `<small class="wrap">${esc(tr("لسه مفيهوش فريدة؟ افتح العنوان ده في متصفح الجهاز وهو على واي فاي البيت:"))}</small><b class="fpldoor" dir="ltr" data-noi18n>${esc(m[1])}/f</b>` : ""; };
       const codeShow = (id, code, n, t) => (codeLast = { id, code, n, t: t || Date.now() + 600000 }) && setTimeout(() => { [QA(n == null ? `.fplk[data-k="${id}"] .fplcode` : `.fplcode[data-cd="${id}"]`), n == null || id[0] === "+" ? QA("#fplpaircode") : []].flat().forEach((c) => { c.hidden = false;
         const k = (more || []).find((y) => y.id === id.replace("+", "")); if (c.id === "fplpaircode" && k) c.dataset.who = k.name || "";
-        c.innerHTML = `<b dir="ltr">${esc(code.replace(/^(\d{3})(\d{3})$/, "$1 $2"))}</b><small class="wrap">${esc(tr("اكتبه في تطبيق موبايله وهو على واي فاي البيت، في خلال 10 دقايق"))}</small>${doorTx()}`; }); }, 0);
+        c.innerHTML = `<b dir="ltr">${esc(code.replace(/^(\d{3})(\d{3})$/, "$1 $2"))}</b><small class="wrap">${esc(tr("نزّل فريدة على الجهاز واختار نوعه، واكتب الكود وهو على واي فاي البيت، في خلال 10 دقايق"))}</small>${doorTx()}`; }); }, 0);
       const draw = () => {
-        peopleDraw(); pairDraw(); navDraw(); tryDraw();
+        peopleDraw(); navDraw(); tryDraw();
         const box = Q("#fpll"); if (!box) return;
         box.innerHTML = list.length ? list.map((x) => `<div class="fplrow" data-id="${esc(x.id)}"><div class="row">${pics()["pl:" + x.id]
           ? `<button class="fpllogo has" data-face="pl:${esc(x.id)}" aria-label="${esc(tr("لوجو المكان"))}"><img alt="" src="${esc(pics()["pl:" + x.id])}"></button>`
@@ -4944,9 +4942,9 @@
       const box = q("farr"), hold = q("fhold"); if (!hold) return;
       const nodes = sels.map((x) => root.querySelector(x)).filter(Boolean);
       const m = document.createElement("div");
-      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet ffolder" data-k="${k}"><div><h3>${esc(tr(title))}</h3><div class="ffbody"></div></div></div>`;
+      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet ffolder" data-k="${k}"><div><h3>${esc(tr(title))}</h3><div class="ffbody"></div></div></div>`; m.querySelector(".ffolder")._sels = sels;
       const body = m.querySelector(".ffbody");
-      if (!nodes.length) body.innerHTML = `<small class="wrap fhst warn">${esc(tr(FaridaTab.PPL_OFF))}</small>`;
+      if (!nodes.length) body.innerHTML = `<small class="wrap fhst warn ffoff">${esc(tr(FaridaTab.PPL_OFF))}</small>`;
       nodes.forEach((n) => body.appendChild(n));
       document.body.appendChild(m);
       Arrange.on(body, "ffold-" + k, (e) => e.dataset.fc || e.dataset.fs || null);   // (he arranges a page's parts too)
@@ -4955,14 +4953,15 @@
       mo.observe(document.body, { childList: true });
     };
     const tapIn = (id) => { const b = q(id); if (b) b.click(); else toast(tr(FaridaTab.PPL_OFF)); };
-    const TILE = { meets: () => meetsOpen(), stars: () => tapIn("fboard"), people: () => tapIn("fpplopen"), places: () => tapIn("fplacesopen"), tickets: () => tapIn("ftktopen"),
+    const TILE = { meets: () => meetsOpen(), stars: () => tapIn("fboard"), people: () => tapIn("fpplopen"), places: () => placesOpen(), tickets: () => tapIn("ftktopen"),
       play: () => folder("play", "العبي معاهم", ['[data-fc="play"]']),
-      reports: () => folder("reports", "التقارير", ['[data-fc="today"]', '[data-fc="meets"]', '[data-fc="learn"]', '[data-fs="mind"]']),
-      setup: () => folder("setup", "إعدادات فريدة", ['[data-fc="tune"]', '[data-fs="setup"]']) };
+      reports: () => folder("reports", "التقارير", ['[data-fc="today"]', '[data-fc="learn"]', '[data-fs="mind"]']) };
+    on("stune", "onclick", () => { if (!editing()) folder("tune", "طبعها على التابلت", ['[data-fc="tune"]']); });   // (the settings' tab)
+    on("sdevs", "onclick", () => { if (!editing()) placesOpen("ppl"); });
     const tl = q("ftiles");
     if (tl) { tl.querySelectorAll(".ftile").forEach((b) => { b.onclick = () => { if (!(Arrange.editing && Arrange.editing())) (TILE[b.dataset.t] || (() => {}))(); }; });
       Arrange.on(tl, "ftiles", (e) => e.dataset.t || null); }   // Dec 24: the stars board
-    setTimeout(() => { if (root.isConnected && Conn.mode() === "home") FaridaTab.board({}).then(([, b]) => FaridaTab.boardSeen(b)).catch(() => {}); }, 900);
+    setTimeout(() => { if (root.isConnected && q("fboardst") && Conn.mode() === "home") FaridaTab.board({}).then(([, b]) => FaridaTab.boardSeen(b)).catch(() => {}); }, 900);
     { const e = q("fboardst"), c = localStorage.getItem("fbCount"); if (e && c) e.textContent = c; }   // the count he saw last (no name, no reason); the sheet asks the NAS
     { const i = q("fsaytxt"); if (i) i.onkeydown = (e) => { if (e.key === "Enter") sayGo(); }; }
     saysDraw();
@@ -4974,7 +4973,6 @@
       bindActs(box);
       const to = box.querySelector("#ftodayopen"); if (to) to.onclick = () => { if (!editing()) todayOpen(); };
       const tko = box.querySelector("#ftktopen"); if (tko) tko.onclick = () => { if (!editing()) ticketsOpen(); };
-      const plo = box.querySelector("#fplacesopen"); if (plo) plo.onclick = () => { if (!editing()) placesOpen(); };
       const mo = box.querySelector("#fmeetsopen"); if (mo) mo.onclick = () => { if (!editing()) meetsOpen(); };
       box.querySelectorAll(".fmodes .chip[data-mode]").forEach((c) => { c.onclick = () => {
         if (editing() || c.classList.contains("on") || !fins) return;
@@ -5008,7 +5006,7 @@
       load(true);
     }, 60e3);
     // her people load by themselves too (the button stays for a refresh)
-    setTimeout(() => { if (root.isConnected && Conn.mode() === "home" && !FaridaTab.busy) pplGet(); }, 400);   // the count on the tab
+    setTimeout(() => { if (root.isConnected && q("fppltab") && Conn.mode() === "home" && !FaridaTab.busy) pplGet(); }, 400);   // the count on the tab
     on("fname", "onclick", () => { if (!(Arrange.editing && Arrange.editing())) nameSheet(); });
   }
   // Dec 22 «علّمها اسمها» (he approved «ابدأ بتسجيلات اسمها من الموبايل»): 30 takes of «فريدة» (near, far, low, loud, fast,
@@ -5407,46 +5405,50 @@
     const voice = localStorage.getItem("voice") || config.voice;
     return `
       <div class="oneui-head" style="height:22vh;min-height:150px"><h1>الإعدادات</h1></div>
-      <div class="sec">الصوت</div>
+      <div class="sec">الأجهزة وأصحابها</div>
+      <div class="card"><button class="row" id="sdevs"><div class="ic pro" style="--c1:#b48cff;--c2:color-mix(in srgb,#b48cff 62%,#000)">${I.devices}</div>
+          <div class="ri"><b>كل الأجهزة اللي عليها فريدة</b><small class="wrap">التابلت والعربية والتلفزيون وموبايلات البيت: اربط جهاز، وافتح واقفل اللي فيه</small></div></button></div>
+      <div class="sec">فريدة</div>
+      <div class="card" id="sfarida">${faridaSet()}</div>
+      <div class="sec">صوت المكالمات</div>
       <div class="card">
         <div class="row" style="padding-bottom:0"><div class="ic pro" style="--c1:var(--accent);--c2:color-mix(in srgb,var(--accent) 62%,#000)">${I.wave}</div><div class="ri"><b>صوت المساعد</b><small>دوس على أي صوت عشان تسمعه</small></div></div>
         <div class="chips" id="voices">${["Puck", "Charon", "Kore", "Aoede", "Orus", "Fenrir"].map((v) =>
           `<button class="chip ${v === voice ? "on" : ""}" data-v="${v}"><span class="eq"><i></i><i></i><i></i></span>${v}</button>`).join("")}</div>
+      
       </div>
-      <div class="sec">اللغة</div>
+      <div class="sec">الموبايل ده</div>
       <div class="card">
         <div class="row" style="padding-bottom:0"><div class="ic pro" style="--c1:#7a5af8;--c2:color-mix(in srgb,#7a5af8 62%,#000)">${P.globe}</div><div class="ri"><b>لغة التطبيق</b><small>الكلام والأرقام والتواريخ وصوت المكالمات</small></div></div>
         <div class="chips" id="langs" data-noi18n>${[["ar", "العربي"], ["en", "English"]].map(([k, l]) =>
           `<button class="chip ${k === (I18.en() ? "en" : "ar") ? "on" : ""}" data-lang="${k}">${l}</button>`).join("")}</div>
+      
+        ${(() => { const n = permIssues(s); return `<button class="row" id="perms"><div class="ic pro" style="--c1:${n ? "#ff9f0a" : "var(--green)"};--c2:color-mix(in srgb,${n ? "#ff9f0a" : "var(--green)"} 62%,#000)">${I.lock}</div>
+          <div class="ri"><b>الصلاحيات</b><small class="${n ? "warn" : "ok"}">${n ? n + " محتاجة تظبيط · دوس هنا" : "كلها تمام"}</small></div></button>`; })()}
+        <button class="row" id="alw"><div class="ic pro" style="--c1:#1fbf62;--c2:color-mix(in srgb,#1fbf62 62%,#000)">${I.lock}</div>
+          <div class="ri"><b>الحاجات اللي قلت عليها «متسألنيش تاني»</b><small class="wrap">شيل العلامة من أي حاجة عشان يرجع يسألك عليها</small></div></button>
+      
       </div>
-      <div class="sec">الاتصال ومساعد البيت</div>
+      <div class="sec">البيت والاتصال</div>
       <div class="card">
         ${(() => { const ok = !!(s.server && s.channel && Home.secret() && s.hasGeminiKey); return `<button class="row" id="conn"><div class="ic pro" style="--c1:${ok ? "var(--green)" : "#ff9f0a"};--c2:color-mix(in srgb,${ok ? "var(--green)" : "#ff9f0a"} 62%,#000)">${I.home}</div>
           <div class="ri"><b>الاتصال ومساعد البيت</b><small class="wrap ${ok ? "ok" : "warn"}">${ok ? "السيرفر والقناة ومفتاح البيت ومفتاح Gemini متظبطين" : !s.hasGeminiKey && s.server && s.channel && Home.secret() ? "مفيش مفتاح Gemini · دوس هنا" : "فيه حاجة ناقصة · دوس هنا"}</small></div></button>`; })()}
+      
       </div>
-      <div class="sec">متسألنيش تاني</div>
+      <div class="sec">المشاكل والفحص</div>
       <div class="card">
-        <button class="row" id="alw"><div class="ic pro" style="--c1:#1fbf62;--c2:color-mix(in srgb,#1fbf62 62%,#000)">${I.lock}</div>
-          <div class="ri"><b>الحاجات اللي قلت عليها «متسألنيش تاني»</b><small class="wrap">شيل العلامة من أي حاجة عشان يرجع يسألك عليها</small></div></button>
-      </div>
-      <div class="sec">الصلاحيات</div>
-      <div class="card">
-        ${(() => { const n = permIssues(s); return `<button class="row" id="perms"><div class="ic pro" style="--c1:${n ? "#ff9f0a" : "var(--green)"};--c2:color-mix(in srgb,${n ? "#ff9f0a" : "var(--green)"} 62%,#000)">${I.lock}</div>
-          <div class="ri"><b>الصلاحيات</b><small class="${n ? "warn" : "ok"}">${n ? n + " محتاجة تظبيط · دوس هنا" : "كلها تمام"}</small></div></button>`; })()}
-      </div>
-      ${(() => { // its colour says what is inside (he asked Dec 13): all fine green, a house problem red, only the phone's own / being fixed amber
+        ${(() => { // its colour says what is inside (he asked Dec 13): all fine green, a house problem red, only the phone's own / being fixed amber
         const n = issuesCount(), hp = houseProblems(), red = hp.some((p) => !p.fixing), col = !n ? "var(--green)" : red ? "#f2443a" : "#ff9f0a";
-        return `<div class="sec">المشاكل</div><div class="card"><button class="row" id="issues"><div class="ic pro" style="--c1:${col};--c2:color-mix(in srgb,${col} 62%,#000)">${n ? I.xmark : I.tick}</div>
-          <div class="ri"><b>المشاكل</b><small class="${!n ? "ok" : red ? "bad" : "warn"}">${n ? n + " مشكلة · دوس تشوف وتصلّح" : "مفيش مشاكل"}</small></div></button></div>`; })()}
-      <div class="sec">فحص شامل</div>
-      <div class="card"><button class="row gold" id="fullcheck"><div class="ic pro" style="--c1:#e0a82e;--c2:color-mix(in srgb,#e0a82e 55%,#000)">${I.check}</div>
+        return `<button class="row" id="issues"><div class="ic pro" style="--c1:${col};--c2:color-mix(in srgb,${col} 62%,#000)">${n ? I.xmark : I.tick}</div>
+          <div class="ri"><b>المشاكل</b><small class="${!n ? "ok" : red ? "bad" : "warn"}">${n ? n + " مشكلة · دوس تشوف وتصلّح" : "مفيش مشاكل"}</small></div></button>`; })()}
+        <button class="row gold" id="fullcheck"><div class="ic pro" style="--c1:#e0a82e;--c2:color-mix(in srgb,#e0a82e 55%,#000)">${I.check}</div>
           <div class="ri"><b>فحص شامل لكل حاجة</b><small id="chks">${checkAt() ? "آخر فحص " + checkAt() + " · " : ""}الـ NAS والراوتر والنت والأجهزة والكاميرات والتلفزيون والكود. بياخد كام دقيقة وبيكلمك بالنتيجة</small>
-          <div class="chkbar" id="chkbar" hidden><i id="chkfill"></i></div></div></button></div>
-      <div class="sec">اختبارات</div>
-      <div class="card">
+          <div class="chkbar" id="chkbar" hidden><i id="chkfill"></i></div></div></button>
         <button class="row" id="tests"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.phone}</div>
           <div class="ri"><b>اختبارات</b><small id="e2es">مكالمة واردة تجريبية، أو اختبار كامل عن طريق السيرفر</small></div><span class="chev">‹</span></button>
+      
       </div>
+      <div id="fhold" hidden><div class="arrbox" id="farr"></div></div>
       <div class="sec">عن التطبيق</div>
       <div class="card">
         <button class="row" id="upd"><div class="ic pro" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.update}</div>

@@ -1364,6 +1364,7 @@ def serve_clips(outside=False):
                 except ValueError: return self._send(400, {"error": "not json"})
                 if isinstance(obj, dict): obj.pop("_src", None); obj.pop("_who", None); obj.pop("_at", None)   # (the phone's word is the house's own to give)
                 if not farida_car.is_car(key) and not (isinstance(obj, dict) and obj.get("kind") in ("arrive", "leave", "near") and obj.get("place") in farida_places.known()): return self._send(403, {"error": "the car's only"})   # Dec 28: his tablet says when he reaches or leaves one of his own places
+                if isinstance(obj, dict) and farida_car.is_car(key): obj["_src"] = "car"
                 code, body, say, it = farida_car.msg_in(obj)
                 if it: farida_car_msg_out(it)
                 return self._send(code, body)
@@ -3655,6 +3656,20 @@ def _tv_one(what):
         if ok: TV_APP_TRY.update(t=0, want=0); _photos_tv["need_base"] = True; _photos_tv_assert(force_base=True)
         return why
     return json.dumps({"app": TV_APP, "on": tv("appver", TV_APP), "old": tv("appver", farida_kinds.OLD), "one": tv("appver", farida_kinds.ONE), "chips": tv("abi"), "f": farida_kinds.switches("tv")}, ensure_ascii=False)
+
+_tv_one_run = threading.Lock()
+def _tv_one_his(what):
+    """his tap on the TV's row in «الأجهزة»: minutes of work, so it goes on by itself and the row says how it ended (farida_kinds.SAID)"""
+    if what == "one" and _farida_apk_v() < farida_kinds.FIRST: raise ValueError("النسخة اللي فيها التلفزيون لسه ما نزلتش البيت")
+    if not _tv_one_run.acquire(blocking=False): raise ValueError("بيتعمل دلوقتي")
+    farida_kinds.SAID["tv"] = "بنزّلها على التلفزيون دلوقتي…" if what == "one" else "برجّع القديم دلوقتي…"
+    def go():
+        was = farida_kinds.one()
+        try: why = _tv_one(what)
+        except Exception as e: why = type(e).__name__; cam_log("Farida TV: " + str(e)[:150])
+        finally: _tv_one_run.release()
+        ok = farida_kinds.one() == (what == "one"); farida_kinds.SAID["tv"] = ("✓ فريدة الواحدة بقت على التلفزيون" if what == "one" else "✓ رجع القديم") if ok else farida_kinds.in_his_words(why)
+    threading.Thread(target=go, daemon=True, name="tv-one").start(); return "✓ بدأت"
 
 def _portal_cams_names():
     try: return [n for n in (json.load(open(RTSP_FILE, encoding="utf-8")) or {})]
@@ -10875,10 +10890,11 @@ def farida_places_op(req):
     elif isinstance(req.get("tie"), dict): res = farida_places.tie(req["tie"], _mind_people_names())   # {id, pid}: whose phone it is among the faces she knows
     elif isinstance(req.get("adopt"), str):   # the stars board's phone (paired before «أماكني») is this row's
         l = {x.get("h") for x in farida_board._keys()}; res = farida_places.adopt(req["adopt"], l.pop() if len(l) == 1 else "")
+    elif isinstance(req.get("dev"), dict) and req["dev"].get("tv") in ("one", "back"): res = _tv_one_his(req["dev"]["tv"])   # Jan 1, 2027: his own tap on the TV's row
     elif isinstance(req.get("dev"), dict): res, code = farida_devices.op(req["dev"]); res = _farida_car_open() if res == "car" else res; diag(f"farida places: {len(farida_devices.hashes())} devices linked")   # Jan 1: {code: {who | dev, kind?, n?}} | {set: {id, n?, main?}} | {del: id}
     elif isinstance(req.get("more"), dict): res, code = farida_places.more_op(req["more"]); diag(f"farida places: {len(farida_places.more())} more of the house"); _places_kick.set()
     if res and not {"her", "more", "pic", "names", "sw", "tie", "adopt", "dev"} & set(req): _places_kick.set(); diag(f"farida places: {'one saved' if 'set' in req else 'one taken away'}, {len(farida_places.known())} kept")
-    return {"farida_places": farida_places.listed(), "farida_her": farida_places.her(), "farida_names": farida_places.names(), "farida_more": farida_places.more(runs=farida_kidapp.R), "farida_mine": farida_devices.out(farida_devices.HIM, farida_kidapp.R) + _farida_things(), "farida_door": _farida_apk_v() >= ONE_APK, "farida_soon": list(farida_kidapp.SOON), "farida_apps": farida_apps.names(), "farida_board_phones": len(farida_board._keys()), "farida_pl_pics": farida_places.pics(), **({"farida_more_code": code} if code else {}), **({"result": res} if res else {})}
+    return {"farida_places": farida_places.listed(), "farida_her": farida_places.her(), "farida_names": farida_places.names(), "farida_more": farida_places.more(runs=farida_kidapp.R), "farida_mine": farida_devices.out(farida_devices.HIM, farida_kidapp.R) + _farida_things(), "farida_door": _farida_apk_v() >= ONE_APK, "farida_kinds": 1, "farida_soon": list(farida_kidapp.SOON), "farida_apps": farida_apps.names(), "farida_board_phones": len(farida_board._keys()), "farida_pl_pics": farida_places.pics(), **({"farida_more_code": code} if code else {}), **({"result": res} if res else {})}
 
 def _arr_pic(what, a=None):
     """the arrival card's pictures (Dec 29: what he puts in «أماكني» shows on the screens): who = whose it is (his own from there, else the one kept before), place = the place's logo, home = the home's; b"" = none"""
@@ -11568,7 +11584,7 @@ def _farida_car_open():
 
 def _farida_things():
     """his car's box and the TV, as rows among his devices (Jan 1, 2027)"""
-    return farida_kinds.rows(car=(farida_car.S["t"], farida_car.S["v"]) if farida_car.paired() else None, tv=(0, (TV_APP_TRY.get("seen") or (0,))[0]) if os.path.exists("/data/tv_ip") else None)
+    return farida_kinds.rows(car=(farida_car.S["t"], farida_car.S["v"]) if farida_car.paired() else None, tv=(0, (TV_APP_TRY.get("seen") or (0,))[0]) if os.path.exists("/data/tv_ip") else None, can=_farida_apk_v() >= farida_kinds.FIRST)
 
 def _farida_home_car(ip, who, qs):
     """home.json for the car (and for a Farida nobody let in: the weather, as ever, and no place in the tablet's state)"""

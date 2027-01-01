@@ -56,10 +56,17 @@ def name(kind, n):
     return "✓ اتحفظ"
 
 
-def rows(car=None, tv=None, now=None):
+SAID = {}   # how the last move of the TV ended, for its row (RAM)
+def in_his_words(why):
+    for k, w in (("is off", "التلفزيون مقفول: افتحه وجرّب تاني"), ("chips", "شريحة التلفزيون ده مش بتاخد الواحدة: القديم زي ما هو"), ("on the TV now", "فيه حاجة من بتوعنا شغالة عليه: جرّب بعد شوية"), ("comes first", "القديم محتاج يتحدّث الأول: استنى شوية وجرّب"), ("install", "مانزلتش على التلفزيون: القديم زي ما هو")):
+        if k in why: return w
+    return "ما اكتملتش: القديم زي ما هو"
+
+
+def rows(car=None, tv=None, now=None, can=False):
     """for his page: [{id, kind, n, f, ago, v}] of the car (when one was let in) and the TV (when the house has one); car = (when it spoke last, its build), tv = the same"""
     now = now or time.time()
-    def r(k, s): return {"id": k, "kind": k, "n": str(row(k).get("n") or ""), "main": False, "f": switches(k), "ago": int((now - s[0]) / 60) if s[0] else None, "v": int(s[1] or 0), **({"one": int(one())} if k == "tv" else {})}
+    def r(k, s): return {"id": k, "kind": k, "n": str(row(k).get("n") or ""), "main": False, "f": switches(k), "ago": int((now - s[0]) / 60) if s[0] else None, "v": int(s[1] or 0), **({"one": int(one()), "can": int(can)} if k == "tv" else {}), **({"said": SAID[k]} if SAID.get(k) else {})}
     return ([r("car", car)] if car else []) + ([r("tv", tv)] if tv else [])
 
 

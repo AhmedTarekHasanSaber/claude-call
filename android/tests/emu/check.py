@@ -256,9 +256,10 @@ def car():
 def tv():
     say("chips", sh("getprop ro.product.cpu.abilist").strip()); import base64, threading
     def put(apk): a = adb("install", "-r", "-g", os.path.join(APKS, apk), t=400); say("installed " + apk, a.strip()[-90:]); return "Success" in a
-    put("oldtv-1001.apk"); prefs(TV, "tv", {"nas": "http://10.0.2.2:8973", "ss_last": "check", "ss_hide_wait": "kept"}); put("one-1002.apk"); need("the one Farida gave itself no part yet", not parts(), parts())
+    R0 = "uid=0" in sh("id"); say("root", R0); kd = lambda: pref(F, "kind", "k") == "tv" if R0 else any(".tv." in x for x in parts())   # (a TV image that gives no root: what Android offers says it)
+    put("oldtv-1001.apk"); R0 and prefs(TV, "tv", {"nas": "http://10.0.2.2:8973", "ss_last": "check", "ss_hide_wait": "kept"}); put("one-1002.apk"); need("the one Farida gave itself no part yet", not parts(), parts())
     l = sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER"); need("she is on the TV's home", F + "/" in l, re.findall(r"com\.claudecall\S+", l))
-    sh(f"am start -n {F}/com.claudecall.farida.Pick --es kind tv"); need("it became a TV by the house's word", until(lambda: pref(F, "kind", "k") == "tv", 60, 2), texts()[:5]); need("the TV's settings came over", pref(F, "tv", "ss_last") == "check" and pref(F, "tv", "nas") != "", pref(F, "kind", "took")); time.sleep(6); shot("tv-first")
+    sh(f"am start -n {F}/com.claudecall.farida.Pick --es kind tv"); need("it became a TV by the house's word", until(kd, 60, 2), texts()[:5]); not R0 or need("the TV's settings came over", pref(F, "tv", "ss_last") == "check" and pref(F, "tv", "nas") != "", pref(F, "kind", "took")); time.sleep(6); shot("tv-first")
     need("the TV's parts are open and the car's aren't", len([x for x in parts() if ".tv." in x]) >= 2 and not [x for x in parts() if "CarHands" in x], parts())
     cams = base64.b64encode(json.dumps([{"name": "Check", "url": "rtsp://10.0.2.2:8554/check"}]).encode()).decode()
     def scr(n, c, want): sh(c); time.sleep(6); shot("tv-" + n); need("the TV's screen: " + n, want in top(), top()); sh("input keyevent 4"); time.sleep(1)
@@ -268,7 +269,7 @@ def tv():
     sh(f"settings put secure screensaver_enabled 1; settings put secure screensaver_components {F}/{TV}.PhotoDream; settings put secure screensaver_default_component {F}/{TV}.PhotoDream; am start -n com.android.systemui/.Somnambulator"); time.sleep(8); d = sh("dumpsys dreams"); shot("tv-dream"); need("her photos are the TV's screensaver", F in d and "PhotoDream" in d, [x.strip()[:140] for x in d.splitlines() if "claudecall" in x][:3]); sh("input keyevent 4")
     need("nothing of her face runs on a TV", svc(F, ".KeepService") == "not running" and svc(F, ".TsService") == "not running"); need("no crash at all", fell() == 0, fell())
     sh(f"am start -n {F}/com.claudecall.farida.MainActivity"); time.sleep(5); need("her own screen leads to the cameras", "LiveActivity" in top(), top())
-    sh(f"pm clear {F}"); sh(f"am start -n {F}/com.claudecall.farida.Tv"); t = until(lambda: any("الجهاز ده إيه" in x for x in texts()), 40, 2); shot("tv-pick"); need("a new TV asks, and its own button is lit", t and "focused=\"true\"" in sh("cat /sdcard/u.xml"), texts()[:8]); sh("input keyevent 23"); need("chosen with the remote alone", until(lambda: pref(F, "kind", "k") == "tv", 30), pref(F, "kind", "k"))
+    sh(f"pm clear {F}"); sh(f"am start -n {F}/com.claudecall.farida.Tv"); t = until(lambda: any("الجهاز ده إيه" in x for x in texts()), 40, 2); shot("tv-pick"); need("a new TV asks, and its own button is lit", t and "focused=\"true\"" in sh("cat /sdcard/u.xml"), texts()[:8]); sh("input keyevent 23"); need("chosen with the remote alone", until(kd, 30), parts())
 try: {"car": car, "tv": tv, "phone": phone, "board": board, "girls": girls, "tablet": tablet, "one": one}[WHAT]()
 finally:
     if WHAT in ("tablet", "one", "car", "tv"):   # (why she ended, every time she did, in the log itself)

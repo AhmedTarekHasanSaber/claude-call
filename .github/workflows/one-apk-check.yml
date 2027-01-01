@@ -73,6 +73,7 @@ jobs:
           I="system-images;android-${{ matrix.api }};${{ matrix.image || 'google_apis;x86_64' }}"; export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
           $SM/sdkmanager "$I" emulator platform-tools >/dev/null; echo no | $SM/avdmanager create avd -n t -k "$I" -d ${{ matrix.device || matrix.what == 'tablet' && 'pixel_c' || 'pixel_7' }} --force; echo "hw.keyboard=yes" >> $ANDROID_AVD_HOME/t.avd/config.ini
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          mkdir -p ~/.android; [ -f ~/.android/adbkey ] || $ANDROID_HOME/platform-tools/adb keygen ~/.android/adbkey; $ANDROID_HOME/platform-tools/adb pubkey ~/.android/adbkey > ~/.android/adbkey.pub
           nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 -partition-size 6000 > emu.log 2>&1 &
           timeout 400 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emu.log; exit 1; }
       - name: Check
