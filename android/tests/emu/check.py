@@ -181,8 +181,11 @@ def tablet():
     def wifi(tag):
         time.sleep(5); sh("svc wifi disable"); time.sleep(3); off = sh("dumpsys wifi | head -1").strip(); b = until(lambda: "enabled" in sh("dumpsys wifi | head -1") and "Wi-Fi is enabled" in sh("dumpsys wifi | head -1"), 45, 2)
         say(f"{tag}: the Wi-Fi switched off ({off})", "SHE OPENED IT" if b else "she couldn't open it"); sh("svc wifi enable"); time.sleep(12)
+    def net(): return re.sub(r"\s+", " ", sh("ip -4 -o addr show wlan0 | cut -c1-60")).strip()
     def update(tag, apk, v):
-        was = ver(F); offer(apk, v); sh(f"am force-stop {F}"); unlock(); sh(f"am start -n {F}/.MainActivity"); ok = until(lambda: ver(F) == v or asks(), 240, 3)
+        if not until(net, 60, 2): print("    no Wi-Fi yet, off and on:", sh("dumpsys wifi | head -1").strip()); sh("svc wifi disable"); time.sleep(4); sh("svc wifi enable"); until(net, 60, 2)   # (after a restart the emulator's own Wi-Fi is the test's to bring up: on the phone network she looks for no house)
+        was = ver(F); offer(apk, v); n0 = len(hits()); sh(f"am force-stop {F}"); unlock(); sh(f"am start -n {F}/.MainActivity"); ok = until(lambda: ver(F) == v or asks(), 240, 3)
+        if ver(F) != v: print("    why:", net() or "no Wi-Fi", "| asked the house:", sorted({x.split()[3].split("?")[0] + " " + x.split()[4] for x in hits()[n0:] if len(x.split()) > 4})[:12], "| kept:", [(k, pref(F, "farida", k)) for k in ("nas", "upd_v", "bad_v", "bad_n", "ask_v")], "\n      ".join([""] + [l[6:230] for l in adb("logcat", "-d", t=60).splitlines() if re.search(r"update|Updater|PackageInstaller|INSTALL_", l) and "claudecall" in l or " Farida " in l][-14:]))
         need(f"{tag}: {was} -> {v} by herself, no question", ver(F) == v and not asks(), f"on {ver(F)} {asks()}"); need(f"{tag}: her face came back alone", face(60), top()); time.sleep(20); shot("tablet-" + tag)
     offer("tablet-1000.apk", 1000); say("installed 1000", adb("install", "-r", os.path.join(APKS, "tablet-1000.apk"), t=300).strip()[-60:])
     say("owner", sh(f"dpm set-device-owner {F}/.Admin").strip()[:120])
