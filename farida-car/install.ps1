@@ -59,7 +59,7 @@ elseif (Has $car) { A shell pm enable $car | Out-Null }   # (it slept after an -
 if (-not $Old -and (Has $was) -and (Ver $was) -lt $first) { Say $false "Farida Car on the box is $(Ver $was): it hands over what it holds from $first on, so it updates first. Nothing was changed."; exit 1 }
 $r = "$(A install -r -g (Join-Path $dir "$apk.apk"))"; Say ($r -match "Success") "Farida installed: $r"
 if (-not ($r -match "Success")) { exit 1 }
-if ($Old -and (Has $tablet)) { A shell pm disable-user --user 0 $tablet | Out-Null; Say $true "the one Farida sleeps" }
+if ($Old -and (Has $tablet)) { A shell pm disable-user --user 0 $tablet | Out-Null; A shell am force-stop $was | Out-Null; Say $true "the one Farida sleeps" }
 A shell pm grant $car android.permission.WRITE_SECURE_SETTINGS; Say ($LASTEXITCODE -eq 0) "she may keep debugging on (her settings choose)"
 foreach ($p in @("RECORD_AUDIO", "CALL_PHONE", "READ_CONTACTS", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "POST_NOTIFICATIONS", "ANSWER_PHONE_CALLS", "READ_PHONE_STATE")) {
     A shell pm grant $car "android.permission.$p" 2>$null | Out-Null
