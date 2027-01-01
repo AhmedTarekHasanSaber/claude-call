@@ -41,7 +41,7 @@ final class Ts {
     }
     private static void again() { try { app.startService(new Intent(app, TsService.class)); } catch (Throwable ignored) { } }
 
-    private static boolean car() { return app != null && Car.build(app); }
+    private static boolean car() { return app != null && Car.on(app); }   // (the one Farida in the car too)
     /** her control port in ":ts"; a busy box gets more time; when the port itself doesn't answer, the same question by hand (the binder she holds it with, his car only): that tells her node from its port; the house itself still needs a port */
     static String get(String path, int ms) throws Exception {
         try { String r = TsWay.get("http://127.0.0.1:" + TsService.CTL + path, car() ? 3_000 : ms, car() ? 9_000 : ms + 3000); byHand = ""; return r; }
