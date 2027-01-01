@@ -309,7 +309,7 @@ public class ClipsActivity extends Activity {
         time.setTextDirection(View.TEXT_DIRECTION_LTR);
         r.addView(time, new LinearLayout.LayoutParams(-2, -2));
         ImageView ic = new ImageView(this);
-        ic.setImageResource(c.night ? R.drawable.ic_moon : R.drawable.ic_sun);
+        ic.setImageResource(getResources().getIdentifier(c.night ? "ic_moon" : "ic_sun", "drawable", getPackageName()));
         LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(30, 30); il.setMarginStart(8); il.setMarginEnd(8);
         r.addView(ic, il);
         String cams = c.cams <= 1 ? "كاميرا" : c.cams == 2 ? "كاميرتين" : c.cams + " كاميرات";

@@ -40,7 +40,7 @@ final class Keep {
     /** her process is up (whoever started it): the service, the alarm, and her face if it isn't there */
     static void woke(Context c, String why) {
         app = c.getApplicationContext();
-        if (Quit.closed(app)) return;
+        if (Quit.closed(app) || Kind.quiet(app)) return;
         service(app); alarm(app); face(app, why); Away.again(app);
     }
 

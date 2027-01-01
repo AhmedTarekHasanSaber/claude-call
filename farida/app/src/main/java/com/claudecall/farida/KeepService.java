@@ -57,7 +57,7 @@ public class KeepService extends Service {
     }
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
-        if (Quit.closed(this)) { stopSelf(); return START_NOT_STICKY; }
+        if (Quit.closed(this) || Kind.quiet(this)) { stopSelf(); return START_NOT_STICKY; }
         front();
         if (i == null) Keep.face(this, "the tablet started her service again");
         return START_STICKY;

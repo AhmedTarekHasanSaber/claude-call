@@ -19,7 +19,7 @@ public class TsService extends Service {
     @Override public IBinder onBind(Intent i) { return hand; }   // (bound in his car only: Ts.hold)
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (Keep.closedMark(this).exists()) { stopSelf(); return START_NOT_STICKY; }   // his kill switch
+        if (Keep.closedMark(this).exists() || Kind.quiet(this)) { stopSelf(); return START_NOT_STICKY; }   // his kill switch
         if (up) return START_STICKY;
         watch();
         File dir = Ts.dir(this);
@@ -32,7 +32,7 @@ public class TsService extends Service {
         try { n = Integer.parseInt(new String(Files.readAllBytes(tries.toPath())).trim()); } catch (Exception ignored) { }
         if (n >= 2) { stopSelf(); return START_NOT_STICKY; }
         up = true;
-        if (Car.build(this)) {   // for CarStats: when this one began, and how many there were since this build came
+        if (Car.on(this)) {   // for CarStats: when this one began, and how many there were since this build came
             File born = new File(dir, "born"); int k = 0;
             try { String[] b = new String(Files.readAllBytes(born.toPath())).trim().split(" "); if (b[2].equals(v)) k = Integer.parseInt(b[1]); } catch (Exception ignored) { }
             write(born, System.currentTimeMillis() + " " + (k + 1) + " " + v);
@@ -40,7 +40,7 @@ public class TsService extends Service {
         write(tries, String.valueOf(n + 1));   // cleared once it has lived 40 s
         final String d = dir.getAbsolutePath();
         new Thread(() -> {
-            try { tsn.Tsn.serve(d, Car.build(this) ? carName() : Kid.build(this) ? "farida-" + Kid.who(this) : "farida-tablet", CTL); }   // farida-car: the box is its own node «farida-car» on his tailnet
+            try { tsn.Tsn.serve(d, Car.on(this) ? carName() : Kid.build(this) ? "farida-" + Kid.who(this) : "farida-tablet", CTL); }   // farida-car: the box is its own node «farida-car» on his tailnet
             catch (Throwable e) { write(new File(d, "crash.txt"), "serve: " + e); }   // (a 32-bit tablet: no arm64 library)
         }, "tsnet").start();
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> tries.delete(), 40_000);

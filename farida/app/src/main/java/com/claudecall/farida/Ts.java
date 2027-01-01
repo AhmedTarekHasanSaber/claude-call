@@ -23,7 +23,7 @@ final class Ts {
         app = c.getApplicationContext();
         if (android.os.Build.VERSION.SDK_INT < 26) { last = "{\"state\":\"Broken\",\"err\":\"Android older than 8\"}"; return; }   // tsn.aar's minimum
         try { app.startService(new Intent(app, TsService.class)); } catch (Throwable ignored) { }
-        if (Car.build(app)) hold();
+        if (Car.on(app)) hold();
     }
 
     /** Jan 1, 2027, his car («فريده عربيه مبقتش تسمعني تماما»): the house saw her node there come up anew every 90 s and never reach it. ":ts" was a plain started

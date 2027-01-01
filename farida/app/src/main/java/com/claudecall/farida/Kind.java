@@ -1,0 +1,137 @@
+package com.claudecall.farida;
+
+import android.app.ActivityManager;
+import android.content.ComponentName;
+import android.content.ContentResolver;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.net.Uri;
+import android.os.Bundle;
+
+import com.claudecall.tv.Hand;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashSet;
+
+/**
+ * What this device is, in the one Farida (Jan 1, 2027, he said: «أول ما بينزل يختار نوع الجهاز إيه، كار والّا TV والّا تابلت والّا فون»): asked once, on her first start (Pick), kept here.
+ * A device that was linked before this is never asked: what it is, is known (the house's word, its link). Each kind has its own parts and the others' are shut: the TV's screens
+ * and its screensaver on a TV alone, the car's hands and settings in the car alone. On a TV nothing of her face runs at all (quiet): the house opens the TV's screens, as it always did.
+ */
+final class Kind {
+    private Kind() { }
+    static final String CAR = "com.claudecall.faridacar", TV = "com.claudecall.tv";
+    private static final String[] TVS = { "LiveActivity", "ClipsActivity", "PhotoDream", "ArriveActivity", "BoardActivity", "PhotoActivity" };
+
+    static SharedPreferences prefs(Context c) { return c.getSharedPreferences("kind", Context.MODE_PRIVATE); }
+    static String picked(Context c) { return prefs(c).getString("k", ""); }
+
+    /** "phone" | "tablet" | "car" | "tv", "" = nobody has said yet */
+    static String of(Context c) {
+        if (Car.on(c)) return "car";
+        if (!Kid.every(c)) return Kid.build(c) ? "phone" : "tablet";   // (the builds of before say it by themselves)
+        String k = picked(c); if (k.equals("tv")) return k;
+        if (Kid.tab(c) || Owner.is(c)) return "tablet";
+        return !k.isEmpty() ? k : Kid.paired(c) ? "phone" : "";
+    }
+    static boolean tv(Context c) { return Kid.every(c) && "tv".equals(picked(c)); }
+    /** her first start on a new device: «الجهاز ده إيه؟» */
+    static boolean ask(Context c) { return of(c).isEmpty(); }
+    /** nothing of hers may run now: a TV, an app of before that gave all it had to the one Farida, or the moment of choosing itself */
+    static boolean quiet(Context c) { return tv(c) || Hand.quiet(c) || Math.abs(System.currentTimeMillis() - prefs(c).getLong("busy", 0)) < 3 * 60_000; }
+
+    /** what the device looks like: the button the picker stands on */
+    static String looks(Context c) {
+        if (here(c, CAR)) return "car";
+        int ui = c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK; PackageManager p = c.getPackageManager();
+        if (ui == Configuration.UI_MODE_TYPE_TELEVISION || p.hasSystemFeature(PackageManager.FEATURE_LEANBACK) || here(c, TV)) return "tv";
+        if (ui == Configuration.UI_MODE_TYPE_CAR || p.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) return "car";
+        return c.getResources().getConfiguration().smallestScreenWidthDp >= 600 ? "tablet" : "phone";
+    }
+    static boolean isTv(Context c) { return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION || c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK); }
+
+    /** an app of hers of before on this device, signed as this one is */
+    static boolean here(Context c, String pkg) { try { return !pkg.equals(c.getPackageName()) && c.getPackageManager().checkSignatures(c.getPackageName(), pkg) == PackageManager.SIGNATURE_MATCH; } catch (Exception e) { return false; } }
+    static String before(Context c, String k) { String p = k.equals("car") ? CAR : k.equals("tv") ? TV : ""; return !p.isEmpty() && here(c, p) ? p : ""; }
+
+    /** his choice, from the picker's own process (her other processes are ended first: they start again as what the device is now). → "" or what went wrong with the old app's things */
+    static String choose(Context c, String k) {
+        String bad = ""; SharedPreferences p = prefs(c);
+        p.edit().putLong("busy", System.currentTimeMillis()).commit(); others(c);
+        try {
+            String old = before(c, k);
+            if (!old.isEmpty()) bad = take(c, old);
+            if (k.equals("car")) { Nas.prefs(c).edit().putString("role", "car").commit(); }
+            p.edit().putString("k", k).commit(); doors(c);
+        } finally { p.edit().remove("busy").commit(); }
+        return bad;
+    }
+
+    /** each kind's own parts, and only them (shut in the file itself: on a phone there is no TV in the list of «open with») */
+    static void doors(Context c) {
+        if (!Kid.every(c)) return;
+        PackageManager p = c.getPackageManager(); String k = of(c);
+        for (String n : TVS) door(p, new ComponentName(c.getPackageName(), TV + "." + n), k.equals("tv"));
+        door(p, new ComponentName(c, CarHands.class), k.equals("car")); door(p, new ComponentName(c, CarSettings.class), k.equals("car"));
+    }
+    private static void door(PackageManager p, ComponentName n, boolean open) {
+        int st = open ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
+        try { if (p.getComponentEnabledSetting(n) != st) p.setComponentEnabledSetting(n, st, PackageManager.DONT_KILL_APP); } catch (Throwable e) { android.util.Log.w("Farida", "door: " + e); }
+    }
+
+    /** her other processes end (hers alone, never another app's) */
+    static void others(Context c) {
+        int me = android.os.Process.myPid();
+        try { for (ActivityManager.RunningAppProcessInfo x : ((ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE)).getRunningAppProcesses()) if (x.pid != me && x.uid == android.os.Process.myUid()) android.os.Process.killProcess(x.pid); } catch (Throwable ignored) { }
+    }
+
+    /** all that the app of before holds: its settings (her key, his choices), its files (her Tailscale, what waits for the house), her page's own store. The app of before stands still from the
+     *  first question; if anything fails it is itself again, and this one begins as a new one */
+    static String take(Context c, String pkg) {
+        ContentResolver r = c.getContentResolver(); Uri u = Uri.parse("content://" + pkg + ".hand");
+        try {
+            r.call(u, "begin", null, null); Thread.sleep(1500);
+            Bundle ps = r.call(u, "prefs", null, null), fs = r.call(u, "files", null, null);
+            if (ps == null || fs == null) throw new Exception("no answer");
+            File root = new File(c.getApplicationInfo().dataDir), tmp = new File(c.getCacheDir(), "hand"); wipe(tmp);
+            ArrayList<String> names = fs.getStringArrayList("files"); int n = 0;
+            for (String f : names == null ? new ArrayList<String>() : names) {
+                if (f.contains("..") || !f.matches("(files|app_webview|databases)/.+")) continue;
+                File to = new File(tmp, f); to.getParentFile().mkdirs();
+                try (InputStream in = r.openInputStream(u.buildUpon().path("/" + f).build()); FileOutputStream o = new FileOutputStream(to)) { byte[] b = new byte[65536]; int k; while ((k = in.read(b)) > 0) o.write(b, 0, k); }
+                catch (java.io.FileNotFoundException gone) { to.delete(); continue; }
+                n++;
+            }
+            for (String f : new String[] { "app_webview", "databases" }) if (new File(tmp, f).isDirectory()) { wipe(new File(root, f)); }
+            lay(tmp, root);
+            int k = 0; for (String name : ps.keySet()) { Bundle b = ps.getBundle(name); if (b != null) { put(c.getSharedPreferences(name, Context.MODE_PRIVATE), b); k += b.size(); } }
+            r.call(u, "done", null, null); wipe(tmp);
+            prefs(c).edit().putString("from", pkg).putString("took", n + " files, " + k + " settings").commit();
+            return "";
+        } catch (Throwable e) {
+            try { r.call(u, "back", null, null); } catch (Throwable ignored) { }
+            android.util.Log.w("Farida", "hand: " + e); return e.getClass().getSimpleName() + (e.getMessage() == null ? "" : " " + e.getMessage().substring(0, Math.min(60, e.getMessage().length())));
+        }
+    }
+    @SuppressWarnings("deprecation")
+    private static void put(SharedPreferences p, Bundle b) {
+        SharedPreferences.Editor e = p.edit();
+        for (String k : b.keySet()) {
+            Object o = b.get(k);
+            if (o instanceof String) e.putString(k, (String) o); else if (o instanceof Boolean) e.putBoolean(k, (Boolean) o); else if (o instanceof Integer) e.putInt(k, (Integer) o);
+            else if (o instanceof Long) e.putLong(k, (Long) o); else if (o instanceof Float) e.putFloat(k, (Float) o);
+            else if (o instanceof ArrayList) { HashSet<String> s = new HashSet<>(); for (Object x : (ArrayList<?>) o) s.add(String.valueOf(x)); e.putStringSet(k, s); }
+        }
+        e.commit();
+    }
+    private static void lay(File from, File to) {
+        File[] l = from.listFiles(); if (l == null) return; to.mkdirs();
+        for (File f : l) { File t = new File(to, f.getName()); if (f.isDirectory()) lay(f, t); else { t.delete(); if (!f.renameTo(t)) android.util.Log.w("Farida", "hand: " + f.getName()); } }
+    }
+    private static void wipe(File f) { File[] l = f.listFiles(); if (l != null) for (File x : l) wipe(x); f.delete(); }
+}

@@ -53,7 +53,7 @@ final class Kid {
     /** her «أماكني» code → the house (home Wi-Fi only); "" = linked, else the house's own words */
     static String pair(Context c, String code) {
         try {
-            JSONObject o = new JSONObject().put("code", String.valueOf(code).replaceAll("[^0-9]", "")).put("key", KidNas.key(c)).put("kid", 1).put("dev", every(c) && c.getResources().getConfiguration().smallestScreenWidthDp >= 600 ? 1 : 0);   // (dev: this can be the home's tablet: the one app, on a tablet's screen; «اربط تابلت البيت» typed on a phone by mistake is refused)
+            JSONObject o = new JSONObject().put("code", String.valueOf(code).replaceAll("[^0-9]", "")).put("key", KidNas.key(c)).put("kid", 1).put("dev", every(c) && ("tablet".equals(Kind.picked(c)) || c.getResources().getConfiguration().smallestScreenWidthDp >= 600) ? 1 : 0).put("kind", Kind.of(c));   // (dev: this can be the home's tablet: the one app, on a tablet's screen; «اربط تابلت البيت» typed on a phone by mistake is refused)
             KidNas.Res r = KidNas.call(c, "POST", "/board/pair", o.toString());
             if (r.code == 200 && every(c) && "tablet".equals(new JSONObject(r.text).optString("kind"))) {   // his code «تابلت البيت»: the key he let in is the tablet's from now; she begins again as it (MainActivity.kidPair)
                 Nas.prefs(c).edit().putString("key", KidNas.key(c)).putString("role", "tablet").commit(); doors(c); Diag.add("role: tablet, by his code"); return "";

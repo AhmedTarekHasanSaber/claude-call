@@ -38,7 +38,7 @@ final class Updater {
     static SharedPreferences prefs(Context c) { return Nas.prefs(c); }
     /** an app of hers with its own builds (dist/<own>-version.json + dist/<own>.apk), null = the tablet's (the NAS's home.json carries them):
      *  the car's box, and Layan's phone (Dec 30, Kid) */
-    static String own(Context c) { return Car.build(c) ? "farida-car" : !Kid.build(c) ? null : Kid.every(c) ? "farida" : Kid.who(c); }   // (Jan 1: the one APK is one file, dist/farida.apk, for the tablet and for every phone; dist/farida-phone.* stays as it was, for a phone still on the app of before)
+    static String own(Context c) { return Car.build(c) ? "farida-car" : !Kid.build(c) && !(Kid.every(c) && Car.on(c)) ? null : Kid.every(c) ? "farida" : Kid.who(c); }   // (Jan 1: the one APK is one file, dist/farida.apk, for the tablet and for every phone; dist/farida-phone.* stays as it was, for a phone still on the app of before)
 
     /** a build handed to the installer lately (and not refused since): never downloaded again for 6 h */
     static boolean handedLately(Context c, int v) {

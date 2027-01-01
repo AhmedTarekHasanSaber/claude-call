@@ -4,7 +4,7 @@ name: One Farida check
 on:
   push:
     branches: [claude/farida-one-apk-aea71b]
-    paths: ['web/**', 'farida/**', 'android/tests/emu/**', '.github/workflows/one-apk-check.yml']
+    paths: ['web/**', 'farida/**', 'tv/**', 'android/tests/emu/**', '.github/workflows/one-apk-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - id: c
         uses: actions/cache@v5
-        with: { path: out, key: "one-${{ hashFiles('farida/app/**', 'web/app/*.js', 'web/app/config.json', '.github/workflows/one-apk-check.yml') }}" }
+        with: { path: out, key: "one-${{ hashFiles('farida/app/**', 'tv/app/**', 'web/app/*.js', 'web/app/config.json', '.github/workflows/one-apk-check.yml') }}" }
       - name: SDK and a throwaway key
         if: steps.c.outputs.cache-hit != 'true'
         run: |
@@ -30,14 +30,22 @@ jobs:
       - name: The tablet's build of today (main) and the one APK, for the phones' chips and for the Android 10 emulator's
         if: steps.c.outputs.cache-hit != 'true'
         run: |
-          set -o pipefail; mkdir -p out/arm out/x86; git fetch -q --depth 1 origin main && git worktree add -q ../before FETCH_HEAD
+          set -o pipefail; mkdir -p out/arm out/x86 out/car out/tv; git fetch -q --depth 1 origin main && git worktree add -q ../before FETCH_HEAD
           b() { (cd $1 && chmod +x android/gradlew && ./android/gradlew -p farida assembleRelease -PversionCode=$2 $4 $5 --console=plain 2>&1 | grep -vE "^(Download|$)" | tail -25); cp $1/farida/app/build/outputs/apk/release/app-release.apk out/$3-$2.apk; }
-          b ../before 1000 x86/tablet -Pback -Pabi=x86_64; b ../before 1003 x86/tablet -Pback -Pabi=x86_64; for v in 1002 1004; do b . $v x86/one -Pphone -Pabi=x86_64; b . $v arm/one -Pphone; done; b . 1002 x86/now -Pback -Pabi=x86_64; b . 1002 arm/layan -Playan; ls -la out/*
+          b ../before 1000 x86/tablet -Pback -Pabi=x86_64; b ../before 1003 x86/tablet -Pback -Pabi=x86_64; for v in 1002 1004; do b . $v x86/one -Pphone -Pabi=x86_64; b . $v arm/one -Pphone; done; b . 1002 x86/now -Pback -Pabi=x86_64; b . 1002 arm/layan -Playan
+          b . 1001 car/car -Pcar -Pabi=x86_64; cp out/x86/one-1002.apk out/car/; b . 1002 tv/one -Pphone -Pabi=x86; sed -i "s/abiFilters 'armeabi-v7a', 'arm64-v8a'/abiFilters 'x86'/" tv/app/build.gradle; grep -q "abiFilters 'x86'" tv/app/build.gradle
+          ./android/gradlew -p tv assembleRelease -PversionCode=1001 --console=plain 2>&1 | tail -5; cp tv/app/build/outputs/apk/release/app-release.apk out/tv/oldtv-1001.apk; git checkout -q tv/app/build.gradle; ls -la out/*
       - name: What Android reads in the one APK
         run: |
           T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); A=out/arm/one-1002.apk; $T/aapt2 dump badging $A | grep -E "^(package|sdkVersion|targetSdk|native|launchable)" | cut -c1-200; $T/aapt2 dump permissions $A | sort; M=$($T/aapt2 dump xmltree --file AndroidManifest.xml $A)
-          bad=0; for w in CALL_PHONE READ_CONTACTS ANSWER_PHONE_CALLS WRITE_SETTINGS CarHands CarSettings; do ! grep -q "$w" <<< "$M" || { echo "FAIL still has $w"; bad=1; }; done
-          for w in com.claudecall.farida.Home com.claudecall.farida.Admin com.claudecall.farida.AutoTap CHANGE_WIFI_STATE; do grep -q "$w" <<< "$M" || { echo "FAIL no $w"; bad=1; }; done; ls -la $A; exit $bad
+          bad=0; python3 -I - "$M" <<'P' || bad=1
+          import re, sys
+          M = sys.argv[1]; bad = 0
+          for w in ("com.claudecall.farida.CarHands", "com.claudecall.farida.CarSettings", *("com.claudecall.tv." + x for x in "LiveActivity ClipsActivity PhotoDream ArriveActivity BoardActivity PhotoActivity".split())):
+              b = next((e for e in re.split(r"(?=\bE: )", M) if re.match(r"E: (activity|service) ", e) and '"' + w + '"' in e), ""); ok = re.search(r"enabled\([^)]*\)=(false|\(type 0x12\)0x0)", b); print("ok  " if ok else "FAIL", w, "is in it and shut till it is chosen"); bad |= not ok
+          sys.exit(bad)
+          P
+          for w in CALL_PHONE READ_CONTACTS ANSWER_PHONE_CALLS WRITE_SETTINGS LEANBACK_LAUNCHER com.claudecall.farida.Pick com.claudecall.farida.Home com.claudecall.farida.Admin com.claudecall.farida.AutoTap CHANGE_WIFI_STATE; do grep -q "$w" <<< "$M" || { echo "FAIL no $w"; bad=1; }; done; ls -la $A; exit $bad
       - uses: actions/upload-artifact@v4
         with: { name: apks, path: out, retention-days: 2 }
   emulator:
@@ -49,6 +57,8 @@ jobs:
       matrix:
         include:
           - { what: tablet, api: '29', apks: x86 }
+          - { what: car, api: '33', apks: car }
+          - { what: tv, api: '34', apks: tv, image: 'android-tv;x86', device: tv_1080p }
           - { what: one, api: '37.2', apks: arm }
           - { what: one, api: '37.0', apks: arm }
           - { what: one, api: '34', apks: arm }
@@ -60,8 +70,8 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           SM=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin | tail -1); yes | $SM/sdkmanager --licenses >/dev/null || true
-          I="system-images;android-${{ matrix.api }};google_apis;x86_64"; export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
-          $SM/sdkmanager "$I" emulator platform-tools >/dev/null; echo no | $SM/avdmanager create avd -n t -k "$I" -d ${{ matrix.what == 'tablet' && 'pixel_c' || 'pixel_7' }} --force; echo "hw.keyboard=yes" >> $ANDROID_AVD_HOME/t.avd/config.ini
+          I="system-images;android-${{ matrix.api }};${{ matrix.image || 'google_apis;x86_64' }}"; export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
+          $SM/sdkmanager "$I" emulator platform-tools >/dev/null; echo no | $SM/avdmanager create avd -n t -k "$I" -d ${{ matrix.device || matrix.what == 'tablet' && 'pixel_c' || 'pixel_7' }} --force; echo "hw.keyboard=yes" >> $ANDROID_AVD_HOME/t.avd/config.ini
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
           nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 -partition-size 6000 > emu.log 2>&1 &
           timeout 400 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emu.log; exit 1; }

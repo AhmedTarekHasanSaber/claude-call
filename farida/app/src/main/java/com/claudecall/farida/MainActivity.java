@@ -272,6 +272,9 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        // Jan 1, 2027, the one Farida for every kind: a new device is asked what it is (Pick); a TV has no face of hers, its own screens; an app of before that gave all it had opens the one Farida
+        if (Kind.ask(this) || Kind.tv(this)) { startActivity(new Intent(this, Pick.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish(); return; }
+        if (com.claudecall.tv.Hand.gave(this)) { try { startActivity(new Intent().setClassName(com.claudecall.tv.Hand.ONE, com.claudecall.tv.Hand.ONE + ".MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable ignored) { } finish(); return; }
         // build 23, his kill switch (Quit.java): closed by him = only his tap on her icon (or her home screen) opens her
         // again, and that clears the mark; anything else that starts her meanwhile finds her closed and goes
         if (Quit.stay(this, getIntent())) { finishAndRemoveTask(); return; }
@@ -429,6 +432,14 @@ public class MainActivity extends Activity {
             try { android.os.Process.killProcess(android.os.Process.myPid()); } catch (Throwable ignored) { }
             if (then != null) then.uncaughtException(t, e);
         };
+    }
+
+    /** the one Farida in his car with no cable near it: all that the car's parts need, asked once together (install.ps1 gives them over the cable) */
+    private static String[] carAsks() {
+        java.util.ArrayList<String> l = new java.util.ArrayList<>(java.util.Arrays.asList(Manifest.permission.RECORD_AUDIO, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE));
+        if (Build.VERSION.SDK_INT >= 26) l.add(Manifest.permission.ANSWER_PHONE_CALLS);
+        if (Build.VERSION.SDK_INT >= 33) l.add(Manifest.permission.POST_NOTIFICATIONS);
+        return l.toArray(new String[0]);
     }
 
     @Override protected void onDestroy() {
@@ -590,7 +601,7 @@ public class MainActivity extends Activity {
         askedAt = System.currentTimeMillis();
         if (Build.VERSION.SDK_INT >= 23) asking = true;
         if (Build.VERSION.SDK_INT >= 23)
-            requestPermissions(Car.blind(this) ? new String[]{Manifest.permission.RECORD_AUDIO} : new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, REQ);
+            requestPermissions(Kid.every(this) && Car.on(this) ? carAsks() : Car.blind(this) ? new String[]{Manifest.permission.RECORD_AUDIO} : new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, REQ);
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] g) {
@@ -819,6 +830,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void kidLeave() { if (Kid.build(MainActivity.this)) ui.post(() -> Kid.leave(MainActivity.this)); }
         @JavascriptInterface public void kidF(String f) { if (Kid.build(MainActivity.this)) Kid.follow(MainActivity.this, String.valueOf(f)); }
         @JavascriptInterface public String kidWho() { return Kid.who(MainActivity.this); }
+        @JavascriptInterface public void kindAgain() { ui.post(() -> { if (!Kid.paired(MainActivity.this)) startActivity(new Intent(MainActivity.this, Pick.class).putExtra("again", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }); }   // (he chose the wrong kind: till it is linked)
         @JavascriptInterface public boolean kidPaired() { return Kid.paired(MainActivity.this); }
         @JavascriptInterface public String kidPair(String code) { if (!Kid.build(MainActivity.this)) return "no"; String r = Kid.pair(MainActivity.this, String.valueOf(code)); if (r.isEmpty() && Kid.tab(MainActivity.this)) { ui.post(() -> { Owner.apply(MainActivity.this); restartApp(); }); return "tablet"; } if (r.isEmpty()) Kid.start(MainActivity.this); return r; }   // (the tablet: all of her again, as it)
         @JavascriptInterface public String kidPlace() { return Kid.build(MainActivity.this) ? Kid.place(MainActivity.this) : ""; }

@@ -37,7 +37,7 @@ final class CarStats {
     private static final SimpleDateFormat HM = new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US);
 
     static synchronized void start(Context c) {
-        if (f != null || !Car.build(c)) return;
+        if (f != null || !Car.on(c)) return;
         final Context app = c.getApplicationContext();
         f = new File(app.getFilesDir(), "carstats.txt");
         Thread t = new Thread(() -> {

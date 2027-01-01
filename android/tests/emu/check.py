@@ -209,7 +209,7 @@ def one():
             print("    the code, again:", top(), t[:6]); shot(f"one-code-{len(posts().splitlines())}-{n}"); sh(f"am force-stop {F}")
         return False
     h0 = homes(); sh("wm user-rotation lock 0"); a = adb("install", "-r", "-g", "--abi", "arm64-v8a", os.path.join(APKS, "one-1002.apk"), t=400); adb("push", os.path.join(APKS, "one-1002.apk"), "/data/local/tmp/a.apk", t=200); say("installed", a.strip()[-80:] + " / " + sh(f"pm install -r -g -i {F} /data/local/tmp/a.apk", t=400).strip()[-60:]); sh(f"appops set {F} REQUEST_INSTALL_PACKAGES allow")
-    need("a phone is never asked «which home?»", homes() == h0, homes()); open_(25); tap("Got it"); t = texts(); shot("one-link"); need("a new phone asks for its code", any("الكود" in x or "اربطيني" in x for x in t), t[:5]); sh("input keyevent 3"); time.sleep(3); need("the home button is the phone's own", F not in top(), top())
+    need("a phone is never asked «which home?»", homes() == h0, homes()); need("nothing of the TV or the car is open on it", not parts(), parts()); open_(20); pick("موبايل", "one-pick"); time.sleep(20); tap("Got it"); t = texts(); shot("one-link"); need("a new phone asks for its code", any("الكود" in x or "اربطيني" in x for x in t), t[:5]); sh("input keyevent 3"); time.sleep(3); need("the home button is the phone's own", F not in top(), top())
     post(_board_pair=[200, {"ok": True, "only": "place"}], _board_fix=[200, {"ok": True, "on": False}]); code(); ok = until(lambda: kid("paired") == "true", 40, 2); shot("one-linked"); need("linked with a code", ok, texts()[:5])
     need("linked: the owner's door is shut, no home door", any("Admin" in x for x in shut_()) and homes() == h0, shut_()); open_(); need("linked: still a phone", pref(F, "farida", "role") == "", pref(F, "farida", "role"))
     shutil.copy(os.path.join(APKS, "one-1004.apk"), os.path.join(H, "dist", "farida.apk")); b = open(os.path.join(APKS, "one-1004.apk"), "rb").read(); json.dump({"versionCode": 1004, "sha256": hashlib.sha256(b).hexdigest()}, open(os.path.join(H, "dist", "farida-version.json"), "w"))
@@ -220,11 +220,58 @@ def one():
         print("    the update, again: she asked the house for", sorted({x.split()[3] + " " + x.split()[4] for x in hits()[n0:] if "/dist/" in x or "/cc/ping" in x})); sh(f"am force-stop {F}")
     need("a phone's update by itself", ver(F) == 1004 and not asks(), f"on {ver(F)} {asks()}"); need("still linked after it, still no home door", kid("paired") == "true" and homes() == h0)
     need("a phone never says it can be the tablet", '"dev":0' in posts().replace(" ", ""))
-    post(_board_pair=[200, {"ok": True, "only": "place", "kind": "tablet"}]); sh(f"wm density 180; pm clear {F}"); [sh(f"pm grant {F} android.permission.{x}") for x in ("CAMERA", "RECORD_AUDIO", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS")]; open_(20); code(); need("a tablet's screen says it can", '"dev":1' in posts().replace(" ", "")); ok = until(lambda: pref(F, "farida", "role") == "tablet", 40, 2); need("his code «تابلت البيت» makes it the tablet", ok, kid("paired") or "not a phone's link")
+    post(_board_pair=[200, {"ok": True, "only": "place", "kind": "tablet"}]); sh(f"wm density 180; pm clear {F}"); [sh(f"pm grant {F} android.permission.{x}") for x in ("CAMERA", "RECORD_AUDIO", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS")]; open_(12); pick("تابلت", "one-pick-tablet"); time.sleep(15); code(); need("a tablet's screen says it can", '"dev":1' in posts().replace(" ", "")); ok = until(lambda: pref(F, "farida", "role") == "tablet", 40, 2); need("his code «تابلت البيت» makes it the tablet", ok, kid("paired") or "not a phone's link")
     need("the tablet's home door is open now", any(x.endswith(".Home") for x in homes()), homes()); time.sleep(20); shot("one-as-tablet"); open_(); need("she runs as the tablet", F in top(), top()); need("no crash at all", fell() == 0, fell())
-try: {"phone": phone, "board": board, "girls": girls, "tablet": tablet, "one": one}[WHAT]()
+CAR, TV = "com.claudecall.faridacar", "com.claudecall.tv"
+def parts():   # the parts of the other kinds that Android offers now
+    a = sh("cmd package query-activities --brief -a android.intent.action.VIEW -t video/mp4 -d http://x/a.mp4") + sh("cmd package query-services --brief -a android.service.dreams.DreamService") + sh("cmd package query-services --brief -a android.accessibilityservice.AccessibilityService")
+    return sorted(set(x for x in re.findall(re.escape(F) + r"/(\S+)", a) if "AutoTap" not in x))
+def pick(word, name):
+    t = until(lambda: any("الجهاز ده إيه" in x for x in texts()) and texts(), 40, 2) or texts(); shot(name); need(f"a new device is asked what it is ({word})", any("الجهاز ده إيه" in x for x in t), t[:8]); tap(word); time.sleep(4)
+def raw(p, d, text):   # a file of an app's own
+    u = sh(f"stat -c %u /data/data/{p}").strip(); g = f"/data/data/{p}/{d}"; sh(f"mkdir -p $(dirname {g}); echo -n {text} > {g}; chown -R {u}:{u} /data/data/{p}/files; restorecon -R /data/data/{p}/files")
+
+def car():
+    A = sh("getprop ro.product.cpu.abilist"); say("chips", A.strip())
+    def put(apk): a = adb("install", "-r", "-g", os.path.join(APKS, apk), t=400); say("installed " + apk, a.strip()[-90:]); return "Success" in a
+    def give(p):   # install.ps1's own lines
+        for c in (f"pm grant {p} android.permission.WRITE_SECURE_SETTINGS", f"appops set {p} WRITE_SETTINGS allow", "settings put global hidden_api_policy 1", f"dumpsys deviceidle whitelist +{p}", f"appops set {p} SYSTEM_ALERT_WINDOW allow"): sh(c)
+    def hands(): return sh("settings get secure enabled_accessibility_services").strip()
+    put("car-1001.apk"); give(CAR); prefs(CAR, "farida", {"nas": "http://10.0.2.2:8973", "home24": "10.0.2.", "key": "c" * 64}); prefs(CAR, "farida_car", {"dbgUsb": True, "dbgWifi": False, "hotspot": True}); raw(CAR, "files/tsnet/check.txt", "her-node")
+    sh(f"am start -n {CAR}/com.claudecall.farida.MainActivity"); time.sleep(30); shot("car-before"); need("the car's app of before runs", CAR in top(), top()); need("its hands are on", "CarHands" in hands(), hands()); say("its service", svc(CAR, ".KeepService"))
+    put("one-1002.apk"); give(F); need("the one Farida gave itself no part yet", not parts(), parts())
+    sh(f"am start -n {F}/.Pick --es kind car"); ok = until(lambda: pref(F, "kind", "k") == "car", 60, 2); shot("car-picked"); need("it became the car by the cable's word", ok, [pref(F, "kind", "k"), texts()[:5]])
+    need("her key came over", pref(F, "farida", "key") == "c" * 64); need("his choices came over", pref(F, "farida_car", "dbgWifi") == "false" and pref(F, "farida_car", "hotspot") == "true"); need("her files came over", sh(f"cat /data/data/{F}/files/tsnet/check.txt").strip() == "her-node", pref(F, "kind", "took"))
+    need("she runs as the car", until(lambda: F + "/.MainActivity" in top() or "GrantPermissions" in top(), 40, 2), top()); time.sleep(25); shot("car-after"); need("the car's parts are open and the TV's aren't", [x for x in parts() if "CarHands" in x] and not [x for x in parts() if ".tv." in x], parts())
+    need("her hands are on by herself", F + "/com.claudecall.farida.CarHands" in hands() or F + "/.CarHands" in hands(), hands()); sh("settings put global adb_wifi_enabled 0"); say("the box's hotspot", sh("dumpsys wifi | grep -i -m3 'mWifiApState\\|SoftAp'").strip()[:200])
+    say("its service", svc(F, ".KeepService")); need("the app of before stands still", svc(CAR, ".KeepService") == "not running" and svc(CAR, ".TsService") == "not running", [pid(CAR), svc(CAR, ".KeepService"), svc(CAR, ".TsService")])
+    sh(f"am start -n {CAR}/com.claudecall.farida.MainActivity"); time.sleep(6); need("its icon opens the one Farida", top().startswith(F + "/"), top())
+    sh("input keyevent 3"); sh(f"am start -n {F}/.CarSettings"); time.sleep(4); shot("car-settings"); need("the car's settings open", "CarSettings" in top(), texts()[:6]); sh("input keyevent 4")
+    p = pid(F); sh(f"kill -9 {p}"); need("back by herself after her process is ended", until(lambda: pid(F) not in ("", p), 60, 2)); need("no crash at all", fell() == 0, fell())
+    adb("reboot"); time.sleep(10); adb("wait-for-device", t=200); until(lambda: sh("getprop sys.boot_completed").strip() == "1", 240, 3); adb("root"); time.sleep(5); adb("wait-for-device"); need("after a restart she is there", until(lambda: pid(F), 90, 3)); time.sleep(15); shot("car-restart")
+    need("after a restart the app of before still stands still", svc(CAR, ".KeepService") == "not running", svc(CAR, ".KeepService"))
+    adb("uninstall", F); sh(f"am start -n {CAR}/com.claudecall.farida.MainActivity"); time.sleep(20); need("the way back: without the one Farida the app of before is itself again, with her key", CAR in top() and pref(CAR, "farida", "key") == "c" * 64, top())
+    adb("uninstall", CAR); adb("install", os.path.join(APKS, "one-1002.apk"), t=400); unlock(); sh(f"am start -n {F}/.MainActivity"); pick("عربية", "car-new"); until(lambda: pref(F, "kind", "k") == "car", 30); time.sleep(12); shot("car-new-asks"); need("a new box: Android asks for the car's leave", "ermission" in top(), [top(), texts()[:4]])
+
+def tv():
+    say("chips", sh("getprop ro.product.cpu.abilist").strip()); import base64, threading
+    def put(apk): a = adb("install", "-r", "-g", os.path.join(APKS, apk), t=400); say("installed " + apk, a.strip()[-90:]); return "Success" in a
+    put("oldtv-1001.apk"); prefs(TV, "tv", {"nas": "http://10.0.2.2:8973", "ss_last": "check", "ss_hide_wait": "kept"}); put("one-1002.apk"); need("the one Farida gave itself no part yet", not parts(), parts())
+    l = sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER"); need("she is on the TV's home", F + "/" in l, re.findall(r"com\.claudecall\S+", l))
+    sh(f"am start -n {F}/com.claudecall.farida.Pick --es kind tv"); need("it became a TV by the house's word", until(lambda: pref(F, "kind", "k") == "tv", 60, 2), texts()[:5]); need("the TV's settings came over", pref(F, "tv", "ss_last") == "check" and pref(F, "tv", "nas") != "", pref(F, "kind", "took")); time.sleep(6); shot("tv-first")
+    need("the TV's parts are open and the car's aren't", len([x for x in parts() if ".tv." in x]) >= 2 and not [x for x in parts() if "CarHands" in x], parts())
+    cams = base64.b64encode(json.dumps([{"name": "Check", "url": "rtsp://10.0.2.2:8554/check"}]).encode()).decode()
+    def scr(n, c, want): sh(c); time.sleep(6); shot("tv-" + n); need("the TV's screen: " + n, want in top(), top()); sh("input keyevent 4"); time.sleep(1)
+    scr("cameras", f"am start -n {F}/{TV}.LiveActivity --es cams {cams}", "LiveActivity"); scr("clips", f"am start -n {F}/{TV}.ClipsActivity", "ClipsActivity"); scr("photos", f"am start -n {F}/{TV}.PhotoActivity --es nasset http://10.0.2.2:8973", "PhotoActivity")
+    scr("a clip by its address", f"am start -a android.intent.action.VIEW -d http://10.0.2.2:8973/a.mp4 -t video/mp4 -p {F}", "ClipsActivity")
+    for n in ("ArriveActivity", "BoardActivity"): say("the TV's screen: " + n, sh(f"am start -n {F}/{TV}.{n}").strip()[-120:]); time.sleep(4); shot("tv-" + n)
+    sh(f"settings put secure screensaver_enabled 1; settings put secure screensaver_components {F}/{TV}.PhotoDream; settings put secure screensaver_default_component {F}/{TV}.PhotoDream; am start -n com.android.systemui/.Somnambulator"); time.sleep(8); d = sh("dumpsys dreams"); shot("tv-dream"); need("her photos are the TV's screensaver", F in d and "PhotoDream" in d, [x.strip()[:140] for x in d.splitlines() if "claudecall" in x][:3]); sh("input keyevent 4")
+    need("nothing of her face runs on a TV", svc(F, ".KeepService") == "not running" and svc(F, ".TsService") == "not running"); need("no crash at all", fell() == 0, fell())
+    sh(f"am start -n {F}/com.claudecall.farida.MainActivity"); time.sleep(5); need("her own screen leads to the cameras", "LiveActivity" in top(), top())
+    sh(f"pm clear {F}"); sh(f"am start -n {F}/com.claudecall.farida.Tv"); t = until(lambda: any("الجهاز ده إيه" in x for x in texts()), 40, 2); shot("tv-pick"); need("a new TV asks, and its own button is lit", t and "focused=\"true\"" in sh("cat /sdcard/u.xml"), texts()[:8]); sh("input keyevent 23"); need("chosen with the remote alone", until(lambda: pref(F, "kind", "k") == "tv", 30), pref(F, "kind", "k"))
+try: {"car": car, "tv": tv, "phone": phone, "board": board, "girls": girls, "tablet": tablet, "one": one}[WHAT]()
 finally:
-    if WHAT in ("tablet", "one"):   # (why she ended, every time she did, in the log itself)
+    if WHAT in ("tablet", "one", "car", "tv"):   # (why she ended, every time she did, in the log itself)
         print("CRASHES\n" + "\n".join(l[:260] for l in adb("logcat", "-d", "-b", "crash", t=60).splitlines()[:90])); print("ENDS\n" + "\n".join(l.strip()[:260] for l in sh(f"dumpsys activity exit-info {F}").splitlines() if "reason=" in l or "description=" in l)[:5000])
     open(os.path.join(OUT, "logcat.txt"), "w").write(adb("logcat", "-d", t=60)[-3_000_000:]); house.kill()
     pics(); print("\nRESULT " + WHAT); [print(f"  {k}: {v}") for k, v in R]
