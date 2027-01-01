@@ -1,6 +1,6 @@
 """Farida as a young one's own phone app (he asked Dec 30 for Layan's: «نفس الإمكانيات اللي موجودة على التابلت من حيث التفاعل مع الأطفال …
 والألعاب … متشال منها … الطقس والأخبار والكاميرا … لوحة النجوم تتفرج عليه»). The same app as the tablet, built as `farida/ -Playan`; it says
-its X-Farida-Key, which is the key of her row in «أماكني» (farida_places.more_who). The house answers it as role «kid»: her own memory only,
+its X-Farida-Key, which is the key of a device linked from «أماكني» (farida_devices.of: hers, one of hers, or one of his own). The house answers it as role «kid»: her own memory only,
 her name's ears, her eyes (the phone's front camera: the people's faces to know them, never a change of them), her games, the moves, the stars board to look at (hers alone); never the house, the network, the news, the cameras, his
 places, his orders; and nothing of hers is counted as the tablet's. RAM only here (no file of its own)."""
 import collections
@@ -14,7 +14,7 @@ GET = {"/farida/home.json", "/farida/conf.json", "/farida/mind.json", "/farida/h
 POST = {"/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think"}
 CONF = ("key", "voice", "lang", "call", "v", "models", "hear", "talk", "apps")   # apps: the apps' chip (Plex, the games …) on her phone too, he said Dec 30
 S = {"asked": 0, "no": 0, "t": 0.0, "v": 0, "lines": collections.deque(maxlen=30), "said": {}}
-R = {}   # each phone's own state, by its row (never one phone's build or ears' budget counted on another's)
+R = {}   # each phone's own state, by its device (never one phone's build or ears' budget counted on another's)
 # Dec 30, one Farida for every person: what a switch of his («أماكني») opens at the house; what isn't here follows no switch. A camera's link can carry a password: the home Wi-Fi alone.
 NEED = {"/farida/hear": "mic", "/farida/name": "mic", "/farida/name/model.json": "mic", "/farida/again": "mic", "/farida/meet": "meet", "/farida/people": "face", "/farida/board.json": "board",
         "/farida/news": "news", "/farida/news.json": "news", "/farida/cams.json": "cams", "/farida/stills.json": "cams", "/farida/still": "cams", "/farida/speaker": "cams",
@@ -23,13 +23,13 @@ LAN = ("/farida/cams.json", "/farida/stills.json", "/farida/still", "/farida/spe
 SOON = ()   # switches shown to him as «قريب» (Dec 31, he asked for the four that were: the meetings, the bulletin, the cameras and the calendar their screens)
 
 
-def of(row): return R.setdefault(row, {})
+def of(dev): return R.setdefault(dev, {})
 
 
 def who(key):
-    """the row in «أماكني» whose phone this key is, "" = not a young one's phone"""
-    import farida_places
-    return farida_places.more_who(key)
+    """the device whose key this is (farida_devices), "" = not one of theirs"""
+    import farida_devices
+    return farida_devices.of(key)
 
 
 def is_kid(key): return bool(who(key))
@@ -43,6 +43,13 @@ def need(path):
     if re.fullmatch(r"/farida/still/[A-Za-z0-9_\-]{1,40}\.jpg", path): return "cams"
     if re.fullmatch(r"/farida/event/[0-9a-f]{12}(?:-all)?\.(?:jpg|mp4)", path): return "cams"
     return NEED.get(path, "")
+
+
+TAB = {"/farida/board": "board", "/farida/event": "cams"}   # (what the tablet's own paths are called at its gate)
+def tab_gate(path, f):
+    """Jan 1 («التحكم فامكانيتها من جهاز ال admin»): the home's tablet, when he shut something of it: None = it may, else (403, body). /farida/events is never shut (his orders to her go with it): the agent takes the cameras out of it"""
+    n = TAB.get(path) or need(path)
+    return (403, {"error": "closed from his phone", "off": n}) if n and path != "/farida/events" and not f.get(n) else None
 
 
 def gate(path, now=None, f=None, lan=True, post=False):
@@ -64,6 +71,7 @@ def home(app=0):
 
 def me(more, names, view, p):
     """whose phone this is, for her own page alone (Dec 31, he: «النسخه تفهم انها نسخه …ها»): the person he chose on the row, else the row's name"""
+    if more.get("own"): return {"n": str(more.get("name") or "صاحب البيت")[:40], "nick": "", "g": 0, "own": 1}   # (Jan 1: a device of his own)
     kid = (view.get("kids") or {}).get(p) or [None, None]; g = kid[1] if len(kid) > 1 and kid[1] in (0, 1) else more.get("g") if more.get("g") in (0, 1) else None
     return {"n": str((names.get(p) or {}).get("name") or more.get("name") or "")[:40], "nick": str((view.get("nicks") or {}).get(p) or "")[:24] if p else "", "g": g}
 
@@ -158,6 +166,7 @@ def diag_in(obj, now=None, row=""):
 def pid(row, more, names, kids, same):
     """who of the people she knows this phone's owner is: his own choice on the row, else (as before) the young one of the same name; "" = nobody"""
     import farida_pal
+    if (more or {}).get("own"): return next((k for k, v in names.items() if (v or {}).get("role") == "owner"), "")   # (Jan 1: his own device: his own memory; what is his alone still waits for his face or his voice, on the page)
     p = str((more or {}).get("pid") or "")
     if p: return p if p in names and (names[p] or {}).get("role") != "owner" else ""
     return farida_pal.pid_of((more or {}).get("name"), names, same, kids)

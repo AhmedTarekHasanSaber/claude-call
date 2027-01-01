@@ -18,7 +18,7 @@
   const say = (t) => { try { W.toast && W.toast(t); } catch (e) {} };
   const err = (e, w) => { try { P && P.err ? P.err(e, w) : W.FaridaDiag && FaridaDiag.add("meet", e, w); } catch (x) {} };
   const log = (t) => { try { NAT && NAT.log && NAT.log("meet: " + t); } catch (e) {} };
-  const shut = () => { try { return !!(W.FaridaKid && FaridaKid.on && FaridaKid.shut("meet")); } catch (e) { return false; } };   // (a person's phone, Dec 31: only with his switch)
+  const shut = () => { try { return !!(W.FaridaKid && FaridaKid.shut && FaridaKid.shut("meet")); } catch (e) { return false; } };   // (a person's phone, Dec 31: only with his switch)
   const can = () => !!(NAT && NAT.meetStart && NAT.meetStop) && !shut();
   /** ph: "" | "starting" | "on" | "ending"; home = the newest meeting the NAS told of */
   const S = { ph: "", by: "", stopFor: "", stopAt: 0, now: null, pushAt: 0, endAt: 0, home: null, muteAt: 0, ready: false };

@@ -57,17 +57,17 @@ class KidUi(unittest.TestCase):
         self.assertEqual(K.get(["koky", "manifest.json"])[0], 503)
 
     def test_the_list_is_signed_for_her_phone_alone(self):
-        import hashlib, hmac, farida_places
+        import hashlib, hmac, farida_devices
         key = "ab" * 16; h = hashlib.sha256(key.encode()).hexdigest(); pid = hashlib.sha256(h.encode()).hexdigest()
         K.refresh("koky", Fake(self.files())); n = "0f" * 16
-        old = dict(farida_places._more); farida_places._more.clear(); farida_places._more["k9"] = {"h": h}
+        old = dict(farida_devices._d); farida_devices._d.clear(); farida_devices._d["d000001"] = {"who": "k1", "h": h}   # (Jan 1: a linked device, whoever's)
         try:
             code, r, _ = K.get(["koky", "manifest.json"], {"n": n, "k": pid}); self.assertEqual(code, 200)
             self.assertTrue(hmac.compare_digest(r["s"], hmac.new(h.encode(), (n + "|" + r["m"]).encode(), hashlib.sha256).hexdigest()))
             self.assertIn("index.html", json.loads(r["m"])["files"])
             self.assertEqual(K.get(["koky", "manifest.json"], {"n": n, "k": "1" * 64})[0], 403)   # (no phone of the house)
             self.assertEqual(K.get(["koky", "manifest.json"], {"n": "x", "k": pid})[0], 403)
-        finally: farida_places._more.clear(); farida_places._more.update(old)
+        finally: farida_devices._d.clear(); farida_devices._d.update(old)
 
     def test_the_real_lists_point_at_real_files(self):
         root = os.path.join(os.path.dirname(__file__), "..", "..")

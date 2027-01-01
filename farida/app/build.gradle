@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 
 // «فريدة» on the Huawei MatePad (he asked Dec 19: like Alexa, with eyes that make expressions like EMO, a camera, a mic
 // and a speaker). A full-screen WebView over the face page in assets/ (served from a fake https origin so the camera
-// and mic work). Built with the phone app's gradle: ../android/gradlew -p farida assembleRelease -PversionCode=N
+// and mic work). Built with the phone app's gradle: farida/ship-kid.sh phone N (Jan 1, 2027: -Pphone is the one for the tablet too; the plain build is only its way back, notes/devices/one-apk-built.md)
 def vc = (project.findProperty('versionCode') ?: '1') as Integer
 def ks = System.getenv('CC_KEYSTORE')
 // farida-car (he said Dec 26: «application واحد اسمه فريدة كار … ابني عليه بقية فريدة كلّها»): -Pcar builds the very same Farida as
@@ -13,9 +13,11 @@ def car = project.hasProperty('car')
 // targetSdk 36 here only (34 until Jan 1, 2027: why 36 is in android/app/build.gradle; her updates install with no tap: USER_ACTION_NOT_REQUIRED); the tablet stays at 28. Its manifest is the tablet's, minus the
 // calls, the device's own controls and the home screen (generated below, never a second copy in git).
 // Koky's phone (he asked Dec 30: «عامل زي التابلت بالضبط»): the same with -Pkoky, as com.claudecall.koky over her app 165, and no stars board (kid.js).
-// One Farida for every person's phone (Dec 30, CLAUDE.md rule 5): -Pphone = com.claudecall.faridaphone, the very same file whoever holds it; who she is comes from her link in «أماكني» alone.
+// One Farida for every person's phone (Dec 30, CLAUDE.md rule 5): -Pphone, the very same file whoever holds it; who she is comes from her link in «أماكني» alone.
 def girl = project.hasProperty('phone') ? 'phone' : project.hasProperty('koky') ? 'koky' : project.hasProperty('layan') ? 'layan' : null
-def idOf = girl == 'phone' ? 'com.claudecall.faridaphone' : 'com.claudecall.' + girl
+// Jan 1, 2027 («apk واحد لكل الاجهزه»): -Pphone is the one APK, the home's tablet too. It keeps the tablet's name (com.claudecall.farida), so the tablet takes it as an update and stays its owner;
+// which one it is comes from the link (Kid.tab), and the tablet's own doors in it are shut till then (Kid.doors).
+def idOf = girl == 'phone' ? 'com.claudecall.farida' : 'com.claudecall.' + girl
 def layan = girl != null   // (a young one's phone, either of the two)
 
 android {
@@ -33,7 +35,7 @@ android {
         // Dec 30 (UiPack.java): the number of the page this APK carries; a bundle of the house is taken only above it. tools/farida_ui_pack.py runs before a release's build
         resValue 'integer', 'ui_v', String.valueOf(new groovy.json.JsonSlurper().parse(file('../../dist/farida-ui.json')).versionCode)
         resValue 'string', 'kid_who', girl ?: ''   // (Kid.who: the build says what it is, never the package's name)
-        ndk { abiFilters 'arm64-v8a' }
+        ndk { abiFilters(*(project.findProperty('abi') ?: 'arm64-v8a').toString().split(',')) }   // (-Pabi=x86_64: the check's Android 10 emulator alone, never a release)
     }
     signingConfigs {
         release {
@@ -60,13 +62,18 @@ if (layan) {
     def m = file('src/main/AndroidManifest.xml').getText('UTF-8')
     m = m.replaceAll('(?s)<!--.*?-->', '')   // (its comments: the checks below read only what Android reads)
     ['CALL_PHONE', 'READ_CONTACTS', 'ANSWER_PHONE_CALLS', 'WRITE_SETTINGS', 'SET_WALLPAPER', 'REQUEST_DELETE_PACKAGES', 'SYSTEM_ALERT_WINDOW', 'WRITE_SECURE_SETTINGS', 'CHANGE_WIFI_STATE', 'WRITE_EXTERNAL_STORAGE'].each { p ->
+        if (girl == 'phone' && p in ['SET_WALLPAPER', 'REQUEST_DELETE_PACKAGES', 'SYSTEM_ALERT_WINDOW', 'CHANGE_WIFI_STATE']) return   // (the tablet's, never asked for on a phone)
         if (p == 'WRITE_SECURE_SETTINGS' && girl == 'phone') return   // (Dec 31: given over a cable only, `house farida phone usb`: she keeps AutoTap on by it)
         m = m.replaceAll('(?s)<uses-permission android:name="android\\.permission\\.' + p + '"[^>]*/>', '')
     }
     m = m.replace('<category android:name="android.intent.category.HOME" />', '')   // (her phone's own launcher stays hers)
     (girl == 'phone' ? ['CarHands'] : ['AutoTap', 'CarHands']).each { s -> m = m.replaceAll('(?s)<service\\s+android:name="\\.' + s + '".*?</service>', '') }
     m = m.replaceAll('(?s)<activity android:name="\\.CarSettings"[^>]*/>', '')
-    m = m.replaceAll('(?s)<receiver\\s+android:name="\\.Admin".*?</receiver>', '')
+    if (girl != 'phone') m = m.replaceAll('(?s)<receiver\\s+android:name="\\.Admin".*?</receiver>', '')
+    else m = m.replace('</application>', '''    <activity-alias android:name="com.claudecall.farida.Home" android:targetActivity="com.claudecall.farida.MainActivity" android:label="فريدة" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
+        </activity-alias>
+    </application>''')
     m = m.replace('<service android:name=".KeepService" android:exported="false"', '<service android:name=".KeepService" android:foregroundServiceType="microphone" android:exported="false"')
     m = m.replace('<service android:name=".MeetService" android:exported="false"', '<service android:name=".MeetService" android:foregroundServiceType="microphone" android:exported="false"')
     m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', '''<uses-permission android:name="android.permission.INTERNET" />
@@ -76,17 +83,17 @@ if (layan) {
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />''')
     m = m.replace('</application>', '''    <service android:name=".KidPlace" android:foregroundServiceType="location" android:exported="false" />
     </application>''')
-    (girl == 'phone' ? [] : ['AutoTap']).plus(['CALL_PHONE', 'CarHands', 'CarSettings', 'category.HOME', 'BIND_DEVICE_ADMIN']).each { w -> if (m.contains(w)) throw new GradleException('layan manifest still has ' + w) }
+    (girl == 'phone' ? [] : ['AutoTap', 'category.HOME', 'BIND_DEVICE_ADMIN']).plus(['CALL_PHONE', 'CarHands', 'CarSettings']).each { w -> if (m.contains(w)) throw new GradleException('layan manifest still has ' + w) }
     // the launcher entry keeps the component's name of her old app (com.claudecall.<girl>.Farida): her icon stays where she put it
     def entry = '(?s)<intent-filter>\\s*<action android:name="android\\.intent\\.action\\.MAIN" />\\s*<category android:name="android\\.intent\\.category\\.LAUNCHER" />.*?</intent-filter>'
     if (!(m =~ entry)) throw new GradleException('no launcher entry')
-    m = m.replaceFirst(entry, '').replace('</application>', '''    <activity-alias android:name="''' + idOf + '''.Farida" android:targetActivity="com.claudecall.farida.MainActivity" android:label="فريدة" android:exported="true">
+    if (girl != 'phone') m = m.replaceFirst(entry, '').replace('</application>', '''    <activity-alias android:name="''' + idOf + '''.Farida" android:targetActivity="com.claudecall.farida.MainActivity" android:label="فريدة" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity-alias>
     </application>''')
     if (girl != 'phone') {   // (her app of before: it brings the one Farida and offers to go, Kid.move / Kid.leave)
-        m = m.replace('<queries>', '<uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />\n    <queries>\n        <package android:name="com.claudecall.faridaphone" />')
-        if (!m.contains('com.claudecall.faridaphone')) throw new GradleException('no way to the one Farida')
+        m = m.replace('<queries>', '<uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />\n    <queries>\n        <package android:name="com.claudecall.farida" />')
+        if (!m.contains('<package android:name="com.claudecall.farida" />')) throw new GradleException('no way to the one Farida')
     }
     // made for Android 16: «رجوع» (onBackPressed) still comes only when the app says so
     m = m.replaceFirst('<application\\s', '<application android:enableOnBackInvokedCallback="false" ')

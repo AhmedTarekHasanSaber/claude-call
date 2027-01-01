@@ -4,7 +4,7 @@ Only when asked (`house farida phone usb`), never by itself; only a Xiaomi / Red
 read, no port is left open on it, and its permissions stay as its person chose them. What is said here: marks and numbers only."""
 import re, subprocess, threading, time
 
-PKG = "com.claudecall.faridaphone"
+PKG = "com.claudecall.farida"   # (Jan 1: the one APK keeps the tablet's name)
 TAP = PKG + "/com.claudecall.farida.AutoTap"
 HOST = "/volume1/docker/claude-home/data"
 _st = {"busy": False, "at": 0, "out": ""}
@@ -14,7 +14,7 @@ SWITCHES = "on the phone, Developer options: «USB debugging (Security settings)
 
 RUN = r"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
 IMG=$(docker inspect -f '{{.Config.Image}}' claude-home 2>/dev/null); [ -n "$IMG" ] || { echo "usb: no image"; exit 2; }
-D=%s; APK=; [ -f $D/dist/farida-phone.apk ] && APK="-v $D/dist/farida-phone.apk:/f.apk:ro"
+D=%s; APK=; [ -f $D/farida.apk ] && APK="-v $D/farida.apk:/f.apk:ro"
 docker run -i --rm --privileged --net=none -v /dev/bus/usb:/dev/bus/usb -v $D/android:/root/.android $APK --entrypoint= "$IMG" sh -c 'cat >/tmp/s && sh /tmp/s </dev/null' 2>&1""" % HOST
 
 SCRIPT = r"""P=__PKG__; T='__TAP__'

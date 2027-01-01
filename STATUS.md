@@ -178,7 +178,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   fake origin https://farida.app/, NAS proxied at /nas/, libVLC cameras, updates from the NAS, device owner when he
   allows it): a flip clock like his + the weather + the cameras, her EMO-like eyes small above the clock and full screen
   on a tap. NAS: `/farida/home.json|cams.json|app.apk` (LAN only, cameras only for the paired tablet), `house farida`.
-  APK 1 sent Dec 19; build `android/gradlew -p farida assembleRelease -PversionCode=N` → `dist/farida.apk` +
+  (Jan 1, 2027: the build is now `farida/ship-kid.sh phone N`, the one APK, `notes/devices/one-apk-built.md`.) APK 1 sent Dec 19; build then `android/gradlew -p farida assembleRelease -PversionCode=N` → `dist/farida.apk` +
   `dist/farida-version.json`. The NAS puts her on the tablet by itself (`farida_tablet_loop`: the tablet on the NAS's
   USB, or adb 5555 on the Wi-Fi; Huawei has no Wireless debugging, so USB debugging + one cable to the NAS once), then
   gives her the tablet once she runs (home, camera/mic, device owner if no Huawei ID); `house farida state|install`.

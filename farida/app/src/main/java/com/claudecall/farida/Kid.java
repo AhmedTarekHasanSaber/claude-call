@@ -2,8 +2,10 @@ package com.claudecall.farida;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Build;
 
 import org.json.JSONObject;
@@ -19,7 +21,27 @@ final class Kid {
     static String who(Context c) { return c.getString(R.string.kid_who); }
     static final int ASK_LOC = 41, ASK_BG = 42;
 
-    static boolean build(Context c) { return !who(c).isEmpty(); }
+    /** a person's own device (a phone of the family, another one of his). Jan 1, 2027 («apk واحد لكل الاجهزه»): the one APK (`-Pphone`) is the home's tablet too, and which it is comes from the link, not from the file */
+    static boolean build(Context c) { return !who(c).isEmpty() && !tab(c); }
+
+    // ---- the one APK as the home's tablet: where the house said «tablet» to this very app (the tablet that took it as an update: kept in her settings since build 122), or a code of his «اربط تابلت البيت»
+    static boolean every(Context c) { return "phone".equals(who(c)); }
+    static boolean tab(Context c) {
+        if (!every(c)) return false;
+        SharedPreferences p = Nas.prefs(c); String r = p.getString("role", ""); return "tablet".equals(r) || (r.isEmpty() && p.getInt("wallpaperV", 0) >= 1);
+    }
+    /** her screen as Android's home: the one APK's is a door of its own (.Home), shut as it comes, so nobody's phone is ever asked «which home?»; opened on the tablet alone */
+    static ComponentName door(Context c) { return every(c) ? new ComponentName(c.getPackageName(), "com.claudecall.farida.Home") : new ComponentName(c, MainActivity.class); }
+    /** the tablet's two doors in the one APK: her home and the owner's (Admin). On a person's phone, once it is linked, neither is there; where she is the owner neither is ever shut (Android would take the tablet from her; and a tablet whose data was cleared opens on her still, asking for its code) */
+    static void doors(Context c) {
+        if (!every(c)) return;
+        try {
+            boolean t = tab(c), own = Owner.is(c); android.content.pm.PackageManager p = c.getPackageManager();
+            door(p, door(c), t || own ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT);
+            door(p, new ComponentName(c, Admin.class), t || own || !paired(c) ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED);
+        } catch (Throwable e) { Diag.add("doors: " + e); }
+    }
+    private static void door(android.content.pm.PackageManager p, ComponentName n, int st) { if (p.getComponentEnabledSetting(n) != st) p.setComponentEnabledSetting(n, st, android.content.pm.PackageManager.DONT_KILL_APP); }
 
     static Intent open(Context c) { return new Intent(c, MainActivity.class).setPackage(c.getPackageName()); }
 
@@ -29,9 +51,12 @@ final class Kid {
     /** her «أماكني» code → the house (home Wi-Fi only); "" = linked, else the house's own words */
     static String pair(Context c, String code) {
         try {
-            JSONObject o = new JSONObject().put("code", String.valueOf(code).replaceAll("[^0-9]", "")).put("key", KidNas.key(c)).put("kid", 1);
+            JSONObject o = new JSONObject().put("code", String.valueOf(code).replaceAll("[^0-9]", "")).put("key", KidNas.key(c)).put("kid", 1).put("dev", every(c) && c.getResources().getConfiguration().smallestScreenWidthDp >= 600 ? 1 : 0);   // (dev: this can be the home's tablet: the one app, on a tablet's screen; «اربط تابلت البيت» typed on a phone by mistake is refused)
             KidNas.Res r = KidNas.call(c, "POST", "/board/pair", o.toString());
-            if (r.code == 200 && "place".equals(new JSONObject(r.text).optString("only"))) { KidNas.prefs(c).edit().putBoolean("paired", true).apply(); return ""; }
+            if (r.code == 200 && every(c) && "tablet".equals(new JSONObject(r.text).optString("kind"))) {   // his code «تابلت البيت»: the key he let in is the tablet's from now; she begins again as it (MainActivity.kidPair)
+                Nas.prefs(c).edit().putString("key", KidNas.key(c)).putString("role", "tablet").commit(); doors(c); Diag.add("role: tablet, by his code"); return "";
+            }
+            if (r.code == 200 && "place".equals(new JSONObject(r.text).optString("only"))) { noPlace(c, new JSONObject(r.text).optInt("place", 1) == 0); KidNas.prefs(c).edit().putBoolean("paired", true).apply(); doors(c); return ""; }
             if (r.code == 200) { KidNas.prefs(c).edit().remove("key").apply(); return "ده مش كود «أماكني»"; }   // (never let in to the board)
             if (r.code <= 0) return "مش لاقية البيت: لازم تكوني على واي فاي البيت";
             String e = new JSONObject(r.text.isEmpty() ? "{}" : r.text).optString("error", "");
@@ -40,7 +65,10 @@ final class Kid {
     }
 
     /** her place: "ask" | "perm" | "paused" | "fg" | "on" (163's words) */
-    static String place(Context c) { String w = KidPlace.word(c); int i = w.indexOf(' '); return i > 0 ? w.substring(0, i) : w; }
+    static String place(Context c) { if (!KidPlace.agreed(c) && KidNas.prefs(c).getBoolean("noPlace", false)) return "none"; String w = KidPlace.word(c); int i = w.indexOf(' '); return i > 0 ? w.substring(0, i) : w; }
+
+    /** Jan 1: one device says where its person is; on another one of theirs (and on any of his own) the question is never asked */
+    private static void noPlace(Context c, boolean no) { if (no != KidNas.prefs(c).getBoolean("noPlace", false)) KidNas.prefs(c).edit().putBoolean("noPlace", no).apply(); }
 
     /** her ONE yes (163): the house knows her places and she is on her father's map */
     static void agree(Activity a) {
@@ -80,7 +108,7 @@ final class Kid {
 
     // ---- the one Farida (Dec 30, «لما أنزل فريدة على أي جهاز تبقى نفس الـ apk»): her app of before takes it from the house, on her tap, and then offers to delete itself. Nothing is copied:
     // everything of hers is at the house, and the new one is linked with a new code (which puts the old one's key out)
-    static final String ONE = "com.claudecall.faridaphone";
+    static final String ONE = "com.claudecall.farida";   // (Jan 1: the one APK keeps the tablet's name, so the tablet takes it as an update)
     private static volatile String mv = "";
     private static volatile boolean moving;
     static boolean old(Context c) { String w = who(c); return w.equals("layan") || w.equals("koky"); }
@@ -94,7 +122,7 @@ final class Kid {
     }
     private static String home(Context c) { String b = Nas.base(c); return b.startsWith("http://") && !b.startsWith("http://100.") && !b.startsWith("http://127.") && Diag.localNet(c) ? b : ""; }
     private static JSONObject one(Context c) throws Exception {
-        Nas.Res r = Nas.fetch(c, "dist/farida-phone-version.json", 15000, false); if (r.code != 200) return null;
+        Nas.Res r = Nas.fetch(c, "dist/farida-version.json", 15000, false); if (r.code != 200) return null;
         JSONObject j = new JSONObject(r.text()); return j.optInt("versionCode", 0) > 0 && j.optString("sha256", "").matches("[0-9a-fA-F]{64}") ? j : null;
     }
     /** the file is the one Farida and signed by whoever signed this app: the house speaks http, and somebody else's Wi-Fi could answer in its place */
@@ -117,7 +145,7 @@ final class Kid {
                 String b = home(c); JSONObject j = b.isEmpty() ? null : one(c); if (j == null) throw new Exception("no house");
                 final long all = Math.max(1, j.optLong("size", 78_000_000L));
                 Thread eye = new Thread(() -> { try { while (moving) { mv = "%" + Math.min(99, f.length() * 100 / all); Thread.sleep(700); } } catch (InterruptedException ignored) { } }); eye.setDaemon(true); eye.start();
-                Updater.download(b + "/dist/farida-phone.apk", f);
+                Updater.download(b + "/dist/farida.apk", f);
                 if (!Updater.sha256(f).equals(j.getString("sha256").toLowerCase())) { f.delete(); throw new Exception("sha256"); }
                 if (!ours(c, f)) { f.delete(); throw new Exception("not ours"); }
                 moving = false; eye.interrupt(); eye.join(1500); mv = "ask";
@@ -144,7 +172,7 @@ final class Kid {
     /** his switches, as the page heard them from the house (conf.json «f»): what the native side needs of them. Only meetings here; the house refuses the rest by itself */
     static boolean may(Context c, String k) { return KidNas.prefs(c).getInt("f_" + k, 0) == 1; }
     static void follow(Context c, String f) {
-        int m = 0; try { m = new JSONObject(f).optInt("meet", 0) == 1 ? 1 : 0; } catch (Exception ignored) { }
+        int m = 0; try { JSONObject o = new JSONObject(f); m = o.optInt("meet", 0) == 1 ? 1 : 0; if (o.has("loc")) noPlace(c, o.optInt("loc", 1) == 0); } catch (Exception ignored) { }
         if (m == KidNas.prefs(c).getInt("f_meet", 0)) return;
         KidNas.prefs(c).edit().putInt("f_meet", m).commit(); if (m == 1) Meet.open(c);
     }

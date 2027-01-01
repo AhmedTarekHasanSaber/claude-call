@@ -33,6 +33,7 @@ final class Car {
     static boolean set(Context c, String r) {
         if (!("car".equals(r) || "tablet".equals(r)) || r.equals(role(c)) || build(c) || Kid.build(c)) return false;
         Nas.prefs(c).edit().putString("role", r).commit(); Diag.add("role: " + r);
+        Kid.doors(c);
         if ("car".equals(r)) CarDebug.start(c);   // farida-car: debugging at start, as he chose in her settings
         return true;
     }

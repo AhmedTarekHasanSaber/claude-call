@@ -5,6 +5,7 @@
   games (`draw riddle joke story q20 games`, `farida_places.SW`, open unless he closes them; an older house that sends none = open). Shut (`FaridaKid.shut`) = no tool,
   no door of his words, no finger's drawing, nothing she offers by herself, and she says kindly that it is closed on this phone. Never on the tablet. Tests: `kid_ui.js`
   («fun»), `test_farida_kid.py`.
+- **(اتغيّر Jan 1, 2027)** `-Pphone` بقى `com.claudecall.farida` في `dist/farida.apk`، للتابلت كمان: `notes/devices/one-apk-built.md`. اللي تحت عن `faridaphone` وصف التطبيق القديم.
 - **One phone APK for anybody (Dec 30, build 170, «نفس ال apk»)**: `-Pphone` = com.claudecall.faridaphone, dist/farida-phone.*; no name in it, who the
   holder is = her code in «أماكني». Before his switches come it has no board, clock, weather or cameras. The apps of before (layan, koky) offer it once the
   house holds it, only on a tap, home Wi-Fi only, sha256 + the same signature as themselves (`Kid.ours`), then Android's own question to remove them

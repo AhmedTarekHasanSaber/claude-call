@@ -20,12 +20,12 @@
   function took(o) {
     if (typeof o === "string") { try { o = JSON.parse(o); } catch (e) { return; } }
     if (!o || !Array.isArray(o.apps)) return;
-    S.v = String(o.v || ""); S.why = String(o.why || ""); S.apps = o.apps.filter((a) => a && a.id && a.state !== "gone" && (!KID || !KID.app || KID.app(a.id)));
+    S.v = String(o.v || ""); S.why = String(o.why || ""); S.apps = o.apps.filter((a) => a && a.id && a.state !== "gone" && (!SW || !SW.app || SW.app(a.id)));
     draw();
   }
   W.onApps = took;
   // Dec 31: a person's phone never had the list (the app reads it only where it may install): the page asks for it there. Nothing is installed on a phone: one that isn't there says so when it is touched
-  const KID = W.FaridaKid && FaridaKid.on ? FaridaKid : null; let list = null, lv = "", miss = {};
+  const SW = W.FaridaKid || null, KID = SW && SW.on ? SW : null; let list = null, lv = "", miss = {};
   const read = () => { try { const o = NAT && NAT.apps ? JSON.parse(NAT.apps()) : null; if (KID && list && !(o && o.apps && o.apps.length)) took({ v: list.v, apps: (list.apps || []).map((a) => ({ id: a.id, name: a.name, state: miss[a.id] ? "no" : "on" })) }); else if (o) took(o); } catch (e) { err(e, "apps read"); } };
   const ask = (v) => { if (v === lv) return; lv = v; fetch("nas/farida/apps.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((o) => { if (o && Array.isArray(o.apps)) { list = o; read(); } else lv = ""; }).catch(() => { lv = ""; }); };
   const of = (id) => S.apps.find((a) => a.id === id) || null;

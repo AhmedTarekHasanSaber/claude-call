@@ -1187,7 +1187,7 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 /* Dec 29: more of the house in «أماكني» */
 .fplmore .fplk{border-inline-start:3px solid var(--who);margin:6px 10px;border-radius:12px;background:color-mix(in srgb,var(--who) 8%,transparent)}
 .fplmore .fplk .chips{padding:4px 0 0}.fplmore .fplcode{margin-top:8px;padding:10px 12px;border-radius:12px;background:#0f2a1c}
-.fplmore .fplcode b{font-size:26px;letter-spacing:4px;display:block;color:#5fd38d}.fplmore .fplkadd{padding:4px 14px 14px}
+.fplmore .fplcode b{font-size:26px;letter-spacing:4px;display:block;color:#5fd38d}.fplmore .fplcode .fpldoor,.fplpair .fplcode .fpldoor{font-size:17px;letter-spacing:.5px;user-select:text}.fplmore .fplkadd{padding:4px 14px 14px}
 .tsqr{padding:6px 16px 16px;text-align:center}.tsqr svg{width:200px;height:200px;border-radius:12px;display:block;margin:4px auto 8px}
 
 /* rule 11 (Dec 30): beside the version number */
@@ -1197,6 +1197,8 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fplgo{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;border:0;border-radius:22px;background:rgba(var(--fg),.07);color:inherit;font-family:inherit;text-align:start}
 .fplgo b{font-size:17px}.fplgo small{opacity:.7;font-size:12.5px;line-height:1.4}
 .fplpair .fplcode{margin:4px 14px 14px;padding:10px 12px;border-radius:12px;background:#0f2a1c}.fplpair .fplcode b{font-size:30px;letter-spacing:4px;display:block;color:#5fd38d}.fplpair .fplcode small{display:block}
+.fpldevs{display:grid;gap:10px;margin-top:10px}.fpldev{padding:10px 12px;border-radius:12px;background:rgba(127,140,160,.09)}
+.fpldh{display:flex;gap:10px;align-items:center}.fpldh .ri{flex:1;min-width:0}.fplmore .fplk.hd > .row .fpldh .ri > b{display:block}.fpldi{flex:none;width:22px;height:22px;opacity:.8}.fpldi svg{width:22px;height:22px;display:block}
 .fplsw{margin-top:8px}.fplsw .chip.soon{opacity:.45}
 .fswg{display:block;margin:8px 2px 2px;opacity:.75}.fswhead{font-weight:600}
 .fmq{width:100%;box-sizing:border-box;margin:6px 0;padding:10px 12px;border-radius:12px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;font:inherit}
