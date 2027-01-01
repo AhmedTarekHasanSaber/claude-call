@@ -1,5 +1,5 @@
 """The young ones' apps' screens, kept by the house (Dec 30, his core rule «أي ابديت … يتعمل في الواجهة … بس الحاجات
-الضرورية جدا جدا APK»): Malika's (koky-phone) and Layan's (layan-phone) page and Farida's talking part come from here on
+الضرورية جدا جدا APK»): Koky's (koky-phone) and Layan's (layan-phone) page and Farida's talking part come from here on
 the home Wi-Fi (and through Tailscale away), so a change to what they show needs no new APK. Each app lists its files in
 its own `<app>/ui.json` in git ({"min": <APK versionCode>, "files": {"<served path>": {"src": "<path in the repo>",
 "sha256": …}}}, written by tools/kid_ui_release.py after the app's own tests: a file changed on main by another project
