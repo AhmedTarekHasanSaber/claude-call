@@ -17,18 +17,19 @@ The owner talks Egyptian Arabic. Reply in Egyptian colloquial, not فصحى.
 | المحادثة | الجزء |
 |---|---|
 | المحادثة الرئيسية | `notes/releases.md` (النسخة والجدول كل ساعة)، وصفحات `STATUS.md` |
-| فريدة تابلت، شخصيتها، ألعابها، النشرة | `notes/tablet/` |
+| «Farida . بقيه الموبيلات»: التابلت وموبايلات العيلة وأي جهاز تاني غير موبايل الأدمن والعربية (دمج 1 يناير) | `notes/devices/STATUS.md` الأول، وهو بيقول تقرا إيه من `notes/tablet/` و`notes/family/` |
+| شخصية فريدة، اسمها، النشرة، شغل الليل (محادثات لوحدها) | `notes/tablet/` |
 | فريدة موبايل، المكالمات، «أماكني» | `notes/mobile/` |
 | التلفزيونات، شاشة الصور، Farida TV | `notes/tv/` |
 | الكاميرات | `notes/cameras/` |
 | فريدة في العربية | `notes/car/` (وقواعد التابلت، هي نفس فريدة) |
 | الشبكة، خطوط النت، الاستهلاك | `notes/network/` |
 | لوحة النجوم | `notes/board/` (قواعدها هو في `notes/tablet/rules.md`، «THE STARS BOARD») |
-| موبايلات هبة وليان وكوكي، فريدة الواحدة | `notes/family/` (وقواعد التابلت) |
 | البيت: الـ NAS (nas-core)، الدواكر، المكتب | `notes/house/` |
 
 - اتفاق جديد يتكتب ساعتها في ملف موضوعه تحت `notes/` (بأرقامه واختباره)، وقاعدة جديدة لجزء في `rules.md` بتاعه، والقاعدة العامة بس هنا (ده معنى «goes here» و«its section of AGREEMENTS.md / STATUS.md» تحت). بعدها `python3 notes/notes.py index`. وانت ماشي حدّث `STATUS.md` بتاع جزءك.
 - لو قاعدتين عكس بعض: ما تختارش، بص في `notes/CONFLICTS.md` واسأله.
+- مين ياخد أنهي تطبيق (موبايل الأدمن، كل الأجهزة التانية، العربية): `notes/devices/rules.md` (كلامه 1 يناير).
 
 ## Owner rules (he said them; never forget, never make him repeat them)
 **First read the index of `AGREEMENTS.md`, then the sections of your task**: what he agreed, where it lives, the test that keeps it, and the breakthroughs. Breaking
