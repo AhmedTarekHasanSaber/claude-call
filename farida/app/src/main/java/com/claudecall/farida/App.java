@@ -22,6 +22,7 @@ public class App extends Application {
         try { if (!Kid.build(this)) HisPlaces.start(this); } catch (Throwable ignored) { }   // (never on Layan's phone: her places are KidPlace's, never «his»)   // build 147: his places, on the tablet and in the car
         try { Kid.doors(this); } catch (Throwable ignored) { }   // (the one APK: her home is there on the tablet, and not on a phone)
         try { BlackBox.open(this); } catch (Throwable ignored) { }
+        try { CarStats.start(this); } catch (Throwable ignored) { }   // Jan 1, 2027: the car box's own numbers, for Claude (in the car only)
         try { Meet.open(this); } catch (Throwable t) { Diag.add("meet: open: " + t); }   // build 85: a meeting that is on goes on (before her page, her updates and her apps)
         try {
             if (!MainActivity.crashHooked) {
