@@ -12970,6 +12970,7 @@ def farida_cmd(what):
     if what == "arrive" or what.startswith("arrive "): return farida_arrive_test(what[7:])
     if what in ("map", "map get"): return farida_map.get() if what == "map get" else farida_map.state() + "\n" + json.dumps(farida_places.farida_route.state())
     if what == "pin" or what.startswith("pin "): return farida_map.pin(what[4:])
+    if what == "car net": return farida_car.net()   # (only looking)
     if what in ("car", "car forget"): return farida_car.forget() if what == "car forget" else farida_car.view()
     if what == "genie" or what.startswith("genie "): return farida_genie.cmd(what[6:])   # Dec 29: «الجنية فريدة»: counts; "genie get id|article|name;;…" = these pictures now; "genie del <name>"
     if what == "road" or what.startswith("road "): return farida_news.farida_road.cmd(what[5:])   # Dec 31: the way to work now
