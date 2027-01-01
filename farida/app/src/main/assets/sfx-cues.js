@@ -73,6 +73,9 @@
   starfish: 300-5800 waves .45; 1100 twinkle .35; 1800 squeak .35 1.6; 2900 splash .6; 3000-4000 whoosh .4 .8; 4500 giggle .5; 4700 twinkle .4
   corn: 300-3000 fire .4; 400-2800 sizzle .35; 3100 blow .6; 4000 crunch .8 1.2; 4300 crunch .8 1.3; 4600 crunch .8 1.4; 4900 crunch .8 1.5
   snail: 300-5600 stretchy .25 .6; 2900 boing .35 .7; 3300 giggle .45; 4700 twinkle .35
+  camel: 200-2400 stomp .22 .5; 2800 crunch .3; 3300 crunch .3; 4600-6600 stomp .22 .5; 4400 giggle .4
+  fireworks: 560 whoosh .35; 1400 pop .5; 1960 whoosh .35; 2800 pop .5; 3220 whoosh .3; 4060 pop .5; 4900 tada .4; 5040 cheer .35
+  bubbles: 500 blow .35; 1800 blow .35; 2600 bloop .4; 3300 pop .3; 3900 pop .3; 4500 pop .35; 5000 giggle .4
   crab: 200-1800 tiptoe .5 1.4; 2300 snap .6; 2800 snap .6 1.1; 3300 snap .6; 3800 snap .6 1.1; 4300 bubbles .35; 4900-5800 tiptoe .5 1.4
   balloon: 500 inflate .6; 1200 inflate .6 1.1; 1900 inflate .6 1.2; 2900 balloonrub .4; 3100 whoosh .4 .8; 4900 giggle .45
   dragon: 350 roar .5 1.5; 1250 sniff .6 .8; 1850 poof .6; 2350 aww .4; 3000 sniff .7 .7; 3700-5900 bubbles .7; 3750 blow .5; 4500 pop .3 1.4; 5100 pop .3 1.6; 5250 giggle .5; 5700 pop .3 1.5

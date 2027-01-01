@@ -1344,7 +1344,7 @@
     if (j.lagN && !j.lagIn) { j.lagIn = true; S.lags = S.lags.concat({ ms: j.lagN * 20, lv: loudOfHim(u) }).slice(-8); }
     if (S.gated) { if (nameIn(t)) { S.gateText = t; wake("her name (live)"); } return; }
     if (S.hum && S.hum.job === j) hisAfterAll(j);
-    if (S.soft && t && S.turn && S.turn.job && S.turn.job.u === u && !maybeHers(j, t)) pauseHer(S.live, true);
+    if (S.soft && t && (S.turn && S.turn.job ? S.turn.job.u === u : S.cur === u) && (STOPW.test(" " + plain(t) + " ") || !maybeHers(j, t))) pauseHer(S.live, true);   // (Jan 1, the advisor: a short «استني» whose turn had ended before its first word was written didn't stop her; a stop word is never taken for her own echo)
     if (S.doubt && S.cur === u && callsHer(t)) sure("google");
   }
   /** a turn of his is written for good */
@@ -1738,7 +1738,8 @@
   //  cough, a door, a laugh across the room never stops her. Marks: «low» = softer, «still» = a word came and she stopped. S.tune.soften === false = she stops at any sound, as till page 52 (the car and the phones: that way for now, softens())
   const SOFT = .2, SOFT_ECHO = 2600;
   /** the tablet first (he said yes to it there, Jan 1): the car and the phones stay as they were till an evening of real talk on the tablet is compared; S.tune.soften = true / false says it for any */
-  const softens = () => (S.tune.soften != null ? S.tune.soften !== false : !((window.FaridaCar && FaridaCar.on) || (window.FaridaKid && FaridaKid.on)));
+  const STOPW = / (?:بس|استني|استنى|استنا|اسكتي|اسكت|اسكتوا|كفايه|خلاص|فريده|ششش|شش|هس|اقفي|بطلي) /;
+  const softens = () => !S.test && (S.tune.soften != null ? S.tune.soften !== false : !((window.FaridaCar && FaridaCar.on) || (window.FaridaKid && FaridaKid.on)));
   const loudness = (live, v) => { const g = live.outGain && live.outGain.gain; if (!g) return false; try { const t = live.outCtx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, .03); } catch (e) { g.value = v; } return true; };
   function pauseHer(live, word) {
     if (S.soft && word) { S.soft = false; tl("still"); try { live.outCtx.suspend().catch(() => {}); } catch (e) {} return; }   // somebody does speak: now she waits, and goes on or not as ever
@@ -1749,7 +1750,7 @@
   /** one or two words that she is saying herself just now: maybe her own voice in the room, maybe a child who says it after her. She isn't stopped for it; it is asked as his when his turn is over */
   function maybeHers(j, t) { const w = plain(t).split(" ").filter(Boolean), e = " " + (j.echo || []).join(" ") + " "; return w.length < 3 && e.includes(" " + w.join(" ") + " "); }
   /** she speaks on, softly, while what is heard goes to her pen: three and more of her own words in their order are hers, coming back through the room (scribe.js) */
-  function softEcho() { const j = S.soft && S.turn && S.turn.job; if (!j) return; j.echo = plain(S.aiTurn).split(" ").filter(Boolean).slice(-60); j.echoMin = 3; j.echoTill = Date.now() + SOFT_ECHO; }
+  function softEcho() { const j = S.soft && S.turn && S.turn.job; if (!j) return; j.echo = plain(S.aiTurn).split(" ").filter(Boolean).slice(-400); j.echoMin = 3; j.echoTill = Date.now() + SOFT_ECHO; }
   function goOn(live, drop) {
     if (drop && live.sources && live.sources.length) { if (S.paused) S.bargeAt = Date.now(); live._flush(); }
     if (S.paused) {

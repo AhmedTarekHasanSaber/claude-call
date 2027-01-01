@@ -296,10 +296,12 @@
   /** → true: the TV has it and she is quiet | false (tvWhy says why, in his words) */
   /** Dec 31 (he said «لما اقول لاي فريده شغليلي النشره عالعربيه تشتغل بالظبط زي نشره التابلت بس علي العربيه»): the car plays its own copy; the house sends it there */
   async function toCar(on = true) { const r = await post("farida/news", { car: on ? 1 : 0 }); return !!(r.b && r.b.ok); }
+  /** he said Dec 31 («مسموحه لاهل البيت فقط مش الضيوف»): somebody in front who isn't of the house (a guest by her book, or a face she doesn't know, seen more than a moment) */
+  function guestNow() { const F = W.Faces; if (!F || F.stub || !F.S) return false; try { return (F.S.tracks || []).some((t) => { const p = t && t.pid && (F.people || []).find((x) => x.id === t.pid); return p ? (p.unk || p.role === "guest") : !!(t && t.embs && t.embs.length > 1); }); } catch (e) { return false; } }
   async function toTv() {
     tvWhy = ""; if (!home()) { tvWhy = "النشرة بتطلع على التلفزيون من البيت بس"; return false; } if (held() === "meeting") { tvWhy = "إحنا في اجتماع"; return false; }
     if (old()) await load(); if (old()) { tvWhy = "نشرة المسا لسه مش جاهزة"; return false; } if (!ready() && !(await load())) { tvWhy = "النشرة لسه مش جاهزة"; return false; }
-    const x = shown(), r = await post("farida/news", { tv: 1, at: x ? x.id || x.k : "" }), b = r.b;
+    const x = shown(), r = await post("farida/news", Object.assign({ tv: 1, at: x ? x.id || x.k : "" }, guestNow() ? { g: 1 } : {}))   /* (a guest in front: the news alone on the TV, no house part, no night prints) */, b = r.b;
     if (!b || !b.ok) { tvWhy = b && b.why === "cameras" ? "الكاميرات على التلفزيون دلوقتي" : b && b.why === "not ready" ? "النشرة لسه مش جاهزة" : b && b.why === "meeting" ? "إحنا في اجتماع" : r.code === 403 ? "النشرة بتطلع على التلفزيون من البيت بس" : "ماعرفتش أوصل للبيت"; diag((b && b.why) || "the house: " + r.code, "tv"); return false; }
     tvTill = now() + 15 * 60000; C.tv = (C.tv || 0) + 1; log("on the TV"); const i = cur ? here(cur) : -1; if (cur) stop("said"); else heard(); watch(i); if (W.toast) W.toast("ثواني والنشرة تطلع على التلفزيون"); return true;
   }
@@ -345,7 +347,7 @@
   }
 
   const N = W.FaridaNews = {
-    clock: () => (P && P.now ? +P.now() : Date.now()), more, back, vote, share, prev, leave: () => (cur && cur.deep ? back() : stop("finger")), go, stop, wait, resume, next, asked, act, due, ready, load, held, details, usd, fact, sight, toTv, offTv, get tvWhy() { return tvWhy; }, get onTv() { return now() < tvTill; },
+    clock: () => (P && P.now ? +P.now() : Date.now()), more, back, vote, share, prev, leave: () => (cur && cur.deep ? back() : stop("finger")), go, stop, wait, resume, next, asked, act, due, ready, load, held, details, usd, fact, sight, toTv, offTv, guestNow, get tvWhy() { return tvWhy; }, get onTv() { return now() < tvTill; },
     get on() { return !!(cur && (cur.deep ? cur.deep.play : !cur.waits)); }, get open() { return !!cur; }, get no() { return no; }, get state() { return cur ? { i: cur.i, n: cur.l.length, waits: cur.waits, k: (shown() || {}).k, deep: cur.deep ? { st: cur.deep.st, i: cur.deep.i, n: cur.deep.l.length, play: cur.deep.play, hold: cur.deep.hold } : null } : null; }, tick,
     /** her heartbeat: begun . heard to the end . waits . sounds that failed . parts ready today . on */
     hb: () => [C.plays, C.whole, C.waits, C.miss, ready() ? day.items.length : 0, cur ? 1 : 0, C.more || 0].join("."), reset: () => { M = null; day = null; got = 0; cur = null; over = null; },

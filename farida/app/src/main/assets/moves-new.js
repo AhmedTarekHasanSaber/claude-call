@@ -389,4 +389,54 @@
       if (t < .44) { const b = k.bump((t * 3 / .44) % 1); me(() => k.at(0, 0, 0, q, () => { k.oval(0, 34, 5 + 2 * b, 5 + 2 * b); k.fill(k.rgb("120,40,60")); })); }
       if (t > .78) k.say("باي يا بلونة!", W0 * .5, k.H * .26, u * 7, C.white, span(t, .78, .82, .94, .98));
     } });
+
+  // Jan 1, three for the night: a camel, fireworks for the new year, soap bubbles
+  // camel: a camel walks in along the sand with its own gait (legs swinging in pairs, the neck bobbing, the hump rocking), stops, chews with its lips, and walks on; she smiles and nods with it
+  const CM = "214,170,110", CM2 = "168,124,72";
+  M.add("camel", "جمل", { dur: 6800,
+    start(o, k) { k.mood("curious", 1000); o.on(1400, () => k.mood("happy", 900)); o.on(2900, () => k.mood("giggle", 1000)); o.on(4300, () => { k.mood("joy", 900); k.bounce(); }); },
+    draw(o, t, ms, k) {
+      const u = k.u, W0 = k.W, H = k.H, q = pop(t, .02, .1), walk = 1 - k.bump(k.seg(t, .38, .62)), X = k.lerp(-W0 * .1, W0 * 1.1, k.seg(t, .02, .36) * .5 + k.seg(t, .62, .98) * .5), ph = ms / 260 * walk, Y = H * .7 - Math.abs(sin(ph)) * u * 2 * walk, chew = t > .4 && t < .6 ? sin(ms / 90) : 0;
+      k.look((X / W0 - .5) * 1.6, .7, 140); stay(t, .5, { y: -.14 });
+      ctx.save(); ctx.globalAlpha *= .5 * span(t, .03, .08, .92, .98); ctx.beginPath(); ctx.moveTo(0, H * .7 + u * 25); ctx.quadraticCurveTo(W0 * .5, H * .7 + u * 21, W0, H * .7 + u * 25); k.line(k.rgb("240,210,150"), u * 3); ctx.restore();
+      k.at(X, Y, sin(ph) * .03 * walk, u * .55 * q, () => {
+        for (const [lx, d] of [[-22, 0], [-14, PI], [18, PI], [26, 0]]) { const sw = sin(ph + d) * 9 * walk; k.curve(lx, 8, lx + sw * .4, 26, lx + sw, 42); k.line(k.rgb(CM2), 5); }
+        k.oval(2, 0, 34, 16); k.fill(k.ball(-6, -8, 36, CM)); const hump = 1 + sin(ph * 2) * .05 * walk; k.oval(0, -14 * hump, 16, 14 * hump); k.fill(k.ball(-4, -22, 18, CM));
+        const nb = sin(ph * 2) * 3 * walk; k.curve(30, -4, 42, -20 + nb, 44, -34 + nb); k.line(k.rgb(CM), 9); k.oval(50, -36 + nb, 10, 6.5, .15); k.fill(k.ball(46, -40 + nb, 12, CM));
+        k.oval(52, -40 + nb, 2.2); k.fill("#3a2410"); k.oval(58, -32 + nb + chew * 1.2, 3.4, 1.6 + Math.abs(chew) * .8); k.fill(k.rgb(CM2)); k.curve(-32, -2, -40, 4, -38 + sin(ms / 200) * 3, 14); k.line(k.rgb(CM2), 2.4);
+      });
+      if (t > .42 && t < .6) k.say("مضغ مضغ!", X + u * 30, Y - u * 30, u * 5, C.white, span(t, .42, .45, .56, .6));
+    } });
+
+  // fireworks: for the new year, rockets go up with a thin trail from the bottom, burst into rings of sparks that fall and fade with gravity; her eyes follow each one up and she cheers «سنة سعيدة!»
+  const FW = ["255,90,110", "255,200,80", "120,220,255", "170,255,150", "220,140,255"];
+  M.add("fireworks", "ألعاب نارية", { dur: 7000,
+    start(o, k) { k.mood("surprised", 700); o.on(900, () => k.look(-.5, -.9, 700)); o.on(2300, () => k.look(.5, -.9, 700)); o.on(3700, () => k.look(0, -1, 700)); o.on(1500, () => k.mood("joy", 800)); o.on(4600, () => { k.mood("happy", 1200); k.bounce(); }); },
+    draw(o, t, ms, k) {
+      const u = k.u, W0 = k.W, H = k.H; stay(t, .55, { y: .1 });
+      [[.06, .3, .24], [.22, .7, .2], [.38, .5, .14], [.48, .2, .26], [.56, .82, .22]].forEach(([t0, fx, fy], i) => {
+        const up = k.seg(t, t0, t0 + .12), burst = k.seg(t, t0 + .12, t0 + .36), x = W0 * fx, y0 = H * 1.02, y1 = H * fy, col = FW[i % FW.length];
+        if (up > 0 && up < 1) { const y = k.lerp(y0, y1, k.ease(up)); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + sin(ms / 60) * u, y + u * 18); k.line(k.rgb(col, .8), u * 1.2); k.oval(x, y, u * 1.4); k.fill(k.rgb(C.white)); }
+        if (burst > 0 && burst < 1) { const r = k.ease(burst) * u * 34, fall = burst * burst * u * 22, a = 1 - burst;
+          for (let j = 0; j < 18; j++) { const ang = j / 18 * TAU + i, px = x + cos(ang) * r, py = y1 + sin(ang) * r + fall; ctx.beginPath(); ctx.moveTo(x + cos(ang) * r * .7, y1 + sin(ang) * r * .7 + fall * .8); ctx.lineTo(px, py); k.line(k.rgb(col, a), u * 1.1); k.oval(px, py, u * .9 * a + .3); k.fill(k.rgb(C.white, a)); }
+          if (burst < .2) { k.oval(x, y1, u * 6 * (1 - burst * 5)); k.fill(k.rgb(C.white, .6 * (1 - burst * 5))); } }
+      });
+      if (t > .72) k.say("سنة سعيدة!", W0 * .5, H * .78, u * 7, C.white, span(t, .72, .76, .93, .97));
+    } });
+
+  // bubbles: she blows through a little wand, soap bubbles come out of it, wobble as they rise and drift, shine with rainbow edges, and pop one by one «بوب!» when they touch her eyes or the top
+  M.add("bubbles", "فقاقيع صابون", { dur: 6400,
+    start(o, k) { k.mood("curious", 700); o.on(500, () => k.pose({ w: 1.05, h: .94 }, 600)); o.on(1800, () => k.pose({ w: 1.05, h: .94 }, 600)); o.on(2600, () => k.mood("joy", 900)); o.on(3600, () => k.look(0, -.8, 1200)); o.on(4800, () => { k.mood("giggle", 1000); k.bounce(); }); },
+    draw(o, t, ms, k) {
+      const u = k.u, f = k.f, W0 = k.W, H = k.H, q = pop(t, .02, .08), WX = f.x + u * 52 * f.s, WY = f.y + u * 40 * f.s;
+      stay(t, .6, { x: -.08, y: .06 });
+      k.at(WX, WY, -.5, u * .5 * q, () => { k.oval(0, -22, 9); k.line(k.rgb("255,180,220"), 3); ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(0, 22); k.line(k.rgb("255,180,220"), 3.4); });
+      for (let i = 0; i < 12; i++) {
+        const born = .08 + i * .045, a = k.seg(t, born, born + .4); if (a <= 0 || a >= 1) continue;
+        const r = u * (4 + (i * 7 % 5)) * (1 + .06 * sin(ms / 120 + i)), x = WX + u * 8 + a * u * ((i % 2 ? -1 : 1) * (6 + (i * 13 % 22))) + sin(ms / 500 + i * 2) * u * 5, y = WY - u * 10 - a * H * .55, popAt = a > .86;
+        if (popAt) { const p = (a - .86) / .14; for (let j = 0; j < 6; j++) { const g = j / 6 * TAU; k.oval(x + cos(g) * r * (1 + p), y + sin(g) * r * (1 + p), u * .5 * (1 - p) + .2); k.fill(k.rgb(C.white, 1 - p)); } continue; }
+        k.oval(x, y, r * (1 + .05 * sin(ms / 90 + i)), r * (1 - .05 * sin(ms / 90 + i))); k.line(k.rgb(["150,220,255", "255,170,230", "190,255,190"][i % 3], .85), u * .6); k.oval(x - r * .35, y - r * .35, r * .22); k.fill(k.rgb(C.white, .7));
+      }
+      if (t > .5 && t < .66) k.say("بوب!", W0 * .5, H * .22, u * 6, C.white, span(t, .5, .53, .62, .66));
+    } });
 })(typeof window === "undefined" ? globalThis : window);

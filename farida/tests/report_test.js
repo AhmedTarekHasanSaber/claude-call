@@ -13,4 +13,7 @@ for (const [t, k] of [["طيب بلغها ان الغلطة دي عشان ما �
 for (const [t, w] of [["لا", true], ["لا لا", true], ["بلاش", true], ["خلاص", true], ["ما تصورينيش", true], ["صورينا كلنا خلاص جاهزين", false], ["لا دي حلوة استنوا هضحك", false]]) is(R.stop(t), w, "stop «" + t + "»");
 // Dec 31 night: «كمان واحدة» right after her photo is an ask; the same words after something else are not
 is(R.photoTool("كمان واحدة", "أحلى صورة لأحلى لولي!"), "", "«كمان واحدة» after her photo: an ask"); is(R.photoTool("كمان واحدة", "الساعة تسعة يا باشا") !== "", true, "after anything else: not");
+// ticket #17 (Dec 31 18:27): his fault quoted is no ask
+for (const t of ["فريدة فريدة اللي بتقول صوري يا فريدة انتي عبيطة؟", "مين اللي قالك صوريني؟", "فريدة محدش قال لك صوري"]) is(R.photoTool(t, "") !== "", true, "quoted, no ask «" + t + "»");
+for (const t of ["فريدة صوريني", "صوري", "قولي صوريني يا فريدة"]) is(R.photoTool(t, ""), "", "still an ask «" + t + "»");
 console.log(bad.length ? bad.length + " errors:\n" + bad.join("\n") : "no errors (" + n + " checks)"); process.exit(bad.length ? 1 : 0);

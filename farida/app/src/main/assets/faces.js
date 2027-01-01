@@ -530,7 +530,7 @@
   }
   const monoNow = () => { try { return performance.now(); } catch (e) { return NaN; } };   // (a clock nobody can set; no such clock = no number, and the cameras' key never turns)
   function identify(t, emb, now) {
-    t.embAt = now; t.cmpAt = S.shotAt || now; t.cmpM = monoNow() - Math.min(10000, Math.max(0, now - t.cmpAt)); S.embeds++; const was0 = t.pid;   // (cmpAt: when the picture it was compared from was taken: voices.js, a lesson's turn; cmpM, build 105: the same on a clock nobody can set, for the cameras' key. Never `t.shot`: that is the passer-by's kept picture, three lines down)
+    t.embAt = now; t.cmpAt = S.shotAt || now; t.cmpM = monoNow() - Math.min(60000, Math.max(0, now - t.cmpAt)); S.embeds++; const was0 = t.pid;   // (cmpAt: when the picture it was compared from was taken: voices.js, a lesson's turn; cmpM, build 105: the same on a clock nobody can set, for the cameras' key. Never `t.shot`: that is the passer-by's kept picture, three lines down)
     if (t.clear) { t.embs.push(emb); if (t.embs.length > 6) t.embs.shift(); }
     // Dec 22: a face nobody she knows: its picture and icon taken now, while it is here (a passer-by is kept when gone)
     if (t.clear && !t.pid && !t.snapped && !t.shot && t.embs.length >= 2 && farOff(t, 1)) { t.shot = { img: picOf(t), icon: iconOf(t) }; }
