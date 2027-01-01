@@ -83,6 +83,11 @@ class Car(Base):
         self.assertEqual((s, r), (200, {"ok": True, "only": "car", "kind": "car", "lan": "http://10.0.0.2:1"})); self.assertTrue(C.is_car(key)); self.assertFalse(D.of(key))
         self.assertEqual(post(code, "car", k="ef" * 32)[0], 403); self.assertTrue(C.is_car(key))   # (once)
         self.assertEqual(post(mine, "phone", k="cd" * 32)[0], 200)   # (the person's code waited for its phone)
+        code = D.op({"code": {"who": "him", "kind": "car"}})[1]
+        with mock.patch.dict(D._tab, {"get": lambda: P._hash("12" * 32)}): self.assertEqual(post(code, "car", k="12" * 32)[0], 403); self.assertTrue(C.is_car(key))   # (the home's tablet is never the car)
+        code = D.op({"code": {"who": "him", "kind": "car"}})[1]
+        with mock.patch.object(C.os, "replace", side_effect=OSError("full")): self.assertEqual(post(code, "car", k="cd" * 32)[0], 403)
+        self.assertTrue(C.is_car(key)); self.assertTrue(D.of("cd" * 32))   # (a disk that is full: the car stays the car, the phone its person's)
     def test_his_phone_opens_the_cars_place_and_it_shows_once_it_is_in(self):
         self.assertEqual(A._farida_things() if not os.path.exists("/data/tv_ip") else [], [])
         with mock.patch.object(A, "_farida_tab_key", return_value=""):

@@ -182,8 +182,9 @@ def let_in(t, h, app=""):
         if i: _drop(i)
         _tab["set"](h); _save(); return TAB
     if t.get("kind") == "car":
+        if h == _tab["get"]() or not P.farida_car.let(h): return ""   # (never the home's tablet; written first: a full disk takes no phone off its person)
         if i: _drop(i); _save()
-        P.farida_car.let(h); return "car"
+        return "car"
     k = t.get("head") or t.get("who") or who(t.get("dev")); to = t.get("dev") or (head(k) if t.get("head") else "")
     if i and (i == to or not to and who(i) == k): _save(); return i   # (it is that one already)
     if i: _drop(i)

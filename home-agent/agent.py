@@ -3583,7 +3583,7 @@ def _tv_app_ready():
 def _tv_one_apk():
     """(the one Farida's file for this TV's chips, its number): the house's own, or for a 32-bit TV the same build's second file from GitHub (dist/farida-32.apk; checked by its sha256)"""
     chips = str(tv("abi") or "")
-    if not chips.strip(): raise ValueError("the TV didn't say its chips (off?)")
+    if "arm" not in chips: raise ValueError("the TV didn't say its chips (off?)")
     if "arm64-v8a" in chips or "armeabi" not in chips: return FARIDA_APK, _farida_apk_v()
     u = f"https://raw.githubusercontent.com/{REPO}/main/dist/farida-32"; info = json.loads(urllib.request.urlopen(f"{u}-version.json?t={int(time.time())}", timeout=20).read()); v = int(info["versionCode"])
     if not _tv32["v"] == v or not os.path.exists(TV32_APK):
@@ -3603,7 +3603,7 @@ def _tv_one_ready():
     if TV_APP_TRY["want"] == want and time.time() - TV_APP_TRY["t"] < 6 * 3600: return have > 0
     TV_APP_TRY.update(t=time.time(), want=want)
     try: apk, want = _tv_one_apk()
-    except Exception as e: TV_APP_TRY.update(t=0); cam_log(f"Farida TV: its file didn't come: {str(e)[:120]}"); return have > 0   # (asked again at the next look)
+    except Exception as e: TV_APP_TRY.update(t=time.time() - 5.5 * 3600); cam_log(f"Farida TV: its file didn't come: {str(e)[:120]}"); return have > 0   # (asked again in half an hour)
     if have >= want: return have > 0
     out = tv("install", apk, t=420); v = tv("appver", TV_APP); ok = v.isdigit() and int(v) >= want
     cam_log(f"Farida TV: {want} installed" if ok else f"Farida TV: install failed ({have or 'none'} there): {out[-160:]}")
@@ -11721,7 +11721,7 @@ def _board_post(p, ip, key, obj, build="", app=""):
         if dev:
             farida_places.as_today(farida_places.more_who(obj.get("key")), app); diag(f"farida places: a device of the house let in: {farida_devices.who(dev) or 'him'} {dev}, {len(farida_devices.hashes())} linked")
             return 200, {"ok": True, "only": "place", **({"lan": _clips_url()} if _via_of(ip) == "ts" and _clips_url() else {}), **({"kind": "tablet"} if dev == farida_devices.TAB else {} if farida_devices.says_place(dev) else {"place": 0})}   # (place 0: another one of that person's says where they are)
-        if _via_of(ip) != "lan" and not obj.get("kid"): return 403, {"error": "من واي فاي البيت بس"}   # (the board's own phones: as it was)
+        if _via_of(ip) != "lan" and not obj.get("kid"): return 403, {"error": "الكود مش مظبوط أو عدّى وقته"}   # (a phone over his tailnet; the board's own phones stay the home Wi-Fi's alone)
         if obj.get("kid"): _board_no(ip, "pairing"); return 403, {"error": "ده مش كود «أماكني»: طارق يطلع الكود من صفّها في «أماكني»"}   # (a young one's app: never let in to change the board)
         try: farida_board.pair(obj.get("code"), obj.get("key"))
         except ValueError as e: _board_no(ip, "pairing"); return 403, {"error": str(e)}

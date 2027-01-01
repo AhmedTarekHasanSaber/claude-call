@@ -56,9 +56,12 @@ def take(key, lan, now=None):
 
 def let(h):
     """his code was typed on the box (farida_places.more_pair, _lock held): its key is the car's from now, and the open place is closed"""
-    fd = os.open(FILE + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as fh: json.dump({"key": h, "at": time.strftime("%F %T")}, fh)
-    os.replace(FILE + ".tmp", FILE); S["till"] = 0.0
+    try:
+        fd = os.open(FILE + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as fh: json.dump({"key": h, "at": time.strftime("%F %T")}, fh)
+        os.replace(FILE + ".tmp", FILE)
+    except OSError: return False
+    S["till"] = 0.0; return True
 
 def paired(): return bool(_load().get("key"))
 def open_now(now=None): return (now or time.time()) < S["till"]

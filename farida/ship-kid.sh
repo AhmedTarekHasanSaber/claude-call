@@ -6,6 +6,9 @@
 set -e
 cd "$(dirname "$0")/.."; W=$1; N=$2; case "$W" in phone) F=farida; P=com.claudecall.farida;; layan|koky) F=$W; P=com.claudecall.$W;; *) echo "phone, layan or koky"; exit 1;; esac; [ "$N" -gt 0 ]
 [ ! -f "dist/$F-version.json" ] || [ "$(python3 -I -S -c "import json,sys;print(json.load(open(sys.argv[1]))['versionCode'])" "dist/$F-version.json")" -lt "$N" ] || [ -n "$OUT" ] || { echo "her number is already $N or above"; exit 1; }
+# Jan 2, 2027: dist/farida.apk is what the home's TABLET takes by itself. From 183 this file holds no AutoTap, and nobody has seen that tablet (Huawei, Android 10) take the number AFTER such a file with no hand
+# on it: it did on an emulator, as the device's owner. So `phone N` into dist/ waits for his word about the tablet (notes/devices/mega.md «التابلت مستني»); building into OUT is free.
+[ "$W" != phone ] || [ -n "$OUT" ] || [ "$TABLET_OK" = 1 ] || { echo "phone: the tablet would take this file by itself, and that waits for his word (notes/devices/mega.md): OUT=<folder> builds it without publishing, TABLET_OK=1 publishes it"; exit 1; }
 # OUT=<folder>: the files of this number are built, checked and left in that folder alone: nothing of dist/ is touched (Jan 1, 2027: he tries a file by hand before it is published)
 A=farida/app/build/outputs/apk/release/app-release.apk
 T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
