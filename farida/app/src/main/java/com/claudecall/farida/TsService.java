@@ -15,7 +15,16 @@ public class TsService extends Service {
     static final int CTL = 47229;
     static boolean up = false;   // this process already runs it (startService comes again on every poll)
 
-    private final IBinder hand = new android.os.Binder();
+    static final int ASK = 1;
+    private final IBinder hand = new android.os.Binder() {   // the control port's two questions, with no port (Ts.get)
+        @Override protected boolean onTransact(int code, android.os.Parcel q, android.os.Parcel a, int flags) throws android.os.RemoteException {
+            if (code != ASK) return super.onTransact(code, q, a, flags);
+            if (getCallingUid() != android.os.Process.myUid() || !up) return false;
+            String p = q.readString(), r = "";
+            try { r = "/state".equals(p) ? tsn.Tsn.state() : p != null && p.startsWith("/forward?t=") ? "{\"port\":" + tsn.Tsn.forward(p.substring(11)) + "}" : ""; } catch (Throwable ignored) { }
+            a.writeString(r); return true;
+        }
+    };
     @Override public IBinder onBind(Intent i) { return hand; }   // (bound in his car only: Ts.hold)
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -52,7 +61,8 @@ public class TsService extends Service {
     private String carName() {
         String s = "farida-car"; int k = 0;
         try { k = Integer.parseInt(new String(Files.readAllBytes(new File(Ts.dir(this), "born").toPath())).trim().split(" ")[1]); } catch (Exception ignored) { }
-        if (k < 4) return s;
+        try { String w = new String(Files.readAllBytes(new File(Ts.dir(this), "why").toPath())).trim(); if (w.matches("[a-z0-9-]{1,44}")) s += "-r" + k + "-" + w; } catch (Exception ignored) { }   // (her own guard ended the last one: why, from the first time)
+        if (k < 4 || s.length() > 46) return s;
         s += "-n" + k;
         if (android.os.Build.VERSION.SDK_INT >= 30) try {
             int t = -1, m = -1;
