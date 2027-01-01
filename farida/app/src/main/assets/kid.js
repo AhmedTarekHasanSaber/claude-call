@@ -3,8 +3,8 @@
 // the house answers her as «kid» (farida_kidapp.py). Loaded right after car.js. ES5. On the tablet and in the car it does nothing.
 (function () {
   "use strict";
-  var W = window, D = document, NAT = W.FaridaNative || null, on = false;
-  try { on = !!(NAT && NAT.role && NAT.role() === "kid"); } catch (e) { /* the tablet */ }
+  var W = window, D = document, NAT = W.FaridaNative || null, on = false, car = false;
+  try { var ro = NAT && NAT.role ? NAT.role() : ""; on = ro === "kid"; car = ro === "car"; } catch (e) { /* the tablet */ }
   // whose phone: "phone" = the one Farida, anybody's (Dec 30): what it has is his switches' alone. The apps of before: "layan" or "koky" (the build's own name, Kid.java). Neither has the weather nor the house's cameras; Koky's has no stars board at all, not even to look at, and no clock (he asked Dec 30:
   // «عامل زي التابلت بالضبط … ولا اللوحة بتاعة النجوم والإكس … ولا الطقس ولا الساعة»); everything else is the same for both
   var who = ""; try { who = on && NAT.kidWho ? String(NAT.kidWho()) : ""; } catch (e) { /* an older build: Layan's */ }
@@ -14,11 +14,12 @@
   // clock, mic, spk, face, …}. Kept here, so a start with no house has the same; a house that sends none = what the phone had before. A closed mic / camera closes at once, on the spot;
   // the rest of a change is a page loaded again, when she isn't talking.
   var FK = "faridaF", f = null, live = [], no = function (k) { return !!f && !f[k]; };
-  try { f = on ? JSON.parse(localStorage.getItem(FK) || "null") : null; if (!f || typeof f !== "object") f = null; } catch (e) { f = null; }
-  if (f) { OFF = ["weather"]; if (no("cams")) OFF.push("cameras"); if (no("clock")) OFF.push("clock"); if (no("board")) OFF.push("board.js"); if (f.apps === 0 && f.games === 0) OFF.push("apps"); if (f.pray === 0) OFF.push("prayer"); }
+  // Jan 1 («التحكم فامكانيتها من جهاز ال admin»): the home's tablet has switches too, once he shut something of it: what is shut goes, and nothing else of it changes (`on` stays false there)
+  try { f = car ? null : JSON.parse(localStorage.getItem(FK) || "null"); if (!f || typeof f !== "object") f = null; } catch (e) { f = null; }
+  if (f) { OFF = on ? ["weather"] : []; if (no("cams")) OFF.push("cameras"); if (no("clock")) OFF.push("clock"); if (no("board")) OFF.push("board.js"); if (f.apps === 0 && f.games === 0) OFF.push("apps"); if (f.pray === 0) OFF.push("prayer"); }
   function tell() { try { if (f && NAT.kidF) NAT.kidF(JSON.stringify(f)); } catch (e) { /* an older build */ } }
-  var X = W.FaridaKid = { on: on, who: who, f: f, off: function (x) { return OFF.indexOf(x) >= 0; }, no: function (k) { return on && no(k); }, placed: function () { } };
-  if (!on) return;
+  var X = W.FaridaKid = { on: on, who: who, f: f, off: function (x) { return OFF.indexOf(x) >= 0; }, no: function (k) { return no(k); }, placed: function () { } };
+  if (car) return;
   /** a switch of his that closes one of hers: the page's own memory of «closed» / «silent» is set before those parts read it, and taken away when he opens it again (never her own closing of it) */
   function hold(k, keys) {
     try {
@@ -33,11 +34,13 @@
   // Dec 31 (he linked a girl's phone with her code, held it, and the card said good evening to HIM: «المفروض … تكلمها هيا … و النسخه تفهم انها نسختها»): whose copy this is. The
   // house says it in her settings (`me` {n, nick, g}), an older house's memory names her alone. In memory only, never kept here
   var me = null;
-  X.hers = function (o) { me = o && typeof o === "object" && typeof o.n === "string" && o.n.trim() ? { n: o.n.trim().slice(0, 40), nick: String(o.nick || "").trim().slice(0, 24), g: o.g === 1 || o.g === 0 ? o.g : null } : null; };
+  X.hers = function (o) { me = o && typeof o === "object" && typeof o.n === "string" && o.n.trim() ? { n: o.n.trim().slice(0, 40), nick: String(o.nick || "").trim().slice(0, 24), g: o.g === 1 || o.g === 0 ? o.g : null, own: o.own === 1 } : null; };   // (own, Jan 1: a device of his own)
   X.me = function () { if (me) return me; try { return W.Mind && W.Mind.mine ? W.Mind.mine() : null; } catch (e) { return null; } };
   X.call = function () { var m = X.me(); return m ? m.nick || m.n : ""; };
   X.follow = function (n) {
-    if (!n || typeof n !== "object") return false; var s = JSON.stringify(n); if (f && s === JSON.stringify(f)) return false;
+    if (!on && f && n === undefined) { try { localStorage.removeItem(FK); } catch (e) { /* no memory */ } f = null; X.reload(); return true; }   // (the tablet, and a house that knows no switch of it: all of it again)
+    if (!n || typeof n !== "object") return false; if (!on && !f && !Object.keys(n).some(function (k) { return n[k] === 0; })) return false;   // (the tablet, all of it open: as it ever was)
+    var s = JSON.stringify(n); if (f && s === JSON.stringify(f)) return false;
     try { localStorage.setItem(FK, s); } catch (e) { /* asked again at the next start */ }
     f = X.f = n; tell(); if (n.board === 0 && OFF.indexOf("board") < 0) OFF.push("board"); if (!n.cams) { if (OFF.indexOf("cameras") < 0) OFF.push("cameras"); try { if (NAT.camsUp && NAT.camsUp()) NAT.camsClose(); } catch (e) { /* none up */ } } try { if (W.FaridaBoardCtl) W.FaridaBoardCtl.follow(); } catch (e) { /* the new page has it right */ }   // (Dec 31: the board goes, and its control comes or goes, at once)
     live = live.filter(function (t) { if (t.readyState === "ended") return false; if (no(t.kind === "audio" ? "mic" : "face")) { try { t.stop(); } catch (e) { } return false; } return true; });
@@ -51,12 +54,14 @@
   var GAME = { riddle: "riddle", saga: "story", read: "q20", draw: "draw" }, TOOL = { draw: "draw", ink_answer: "draw", draw_with_me: "draw", tictactoe: "games", rps: "games", hide_seek: "games", count_fingers: "games", sing: "song", take_photo: "photo", open_app: "apps", prayer_times: "pray" };
   // Dec 31 (he asked for the four that said «قريب»): the bulletin, the meetings, the cameras. Shut unless his switch says open (an older house sends none of them)
   var NEW = { news: "نشرة الأخبار", meet: "وضع الاجتماع", cams: "كاميرات البيت" }; Object.keys(NEW).forEach(function (k) { MORE[k] = NEW[k]; }); TOOL.news_bulletin = "news";
-  X.shut = function (k) { return NEW[k] ? !(f && f[k]) : !!f && !!MORE[k] && f[k] === 0; };
+  if (on || f) X.shut = function (k) { return NEW[k] ? !(f && f[k]) : !!f && !!MORE[k] && f[k] === 0; };
   /** Dec 31 («اقدر اتحكم انهي برنامج يظهر»): is this app one he put in her box? (an older house: all of them or none) */
   X.app = function (id) { return !f || ("app:" + id in f ? !!f["app:" + id] : f.apps !== 0); };
   X.gameOf = function (id) { return GAME[id] || "games"; };
-  X.closed = function (k) { return "(«" + MORE[k] + "» مقفولة على الموبايل ده دلوقتي: ماتعمليهاش بنفسك ولا بأي طريقة تانية. قوليله ده بلطف في جملة قصيرة، واقترحي حاجة تانية تعملوها.)"; };
+  var HERE = on ? "الموبايل ده" : "التابلت";
+  X.closed = function (k) { return "(«" + MORE[k] + "» مقفولة على " + HERE + " دلوقتي: ماتعمليهاش بنفسك ولا بأي طريقة تانية. قوليله ده بلطف في جملة قصيرة، واقترحي حاجة تانية تعملوها.)"; };
   D.addEventListener("DOMContentLoaded", function () {
+    if (!X.shut) return;   // (the tablet with nothing shut)
     var P = W.FaridaPlug, G = W.FaridaGames && W.FaridaGames.GAMES;
     if (G) Object.keys(G).forEach(function (id) { var can = G[id].can; G[id].can = function () { return !X.shut(X.gameOf(id)) && can.apply(G[id], arguments); }; });
     // the parts' own doors, for what comes to them by another way than her tools
@@ -69,18 +74,19 @@
     if (P.guard) P.guard(function (fc, i) {
       var a = i.args, k = i.name === "game" ? (a.id === "end" || a.id === "next" ? "" : X.gameOf(a.id)) : TOOL[i.name];
       if (i.name === "draw" && a.clear || i.name === "draw_with_me" && a.on === false) return null;   // (taking one away is always allowed)
-      if (i.name === "open_app" && !X.shut("apps") && a.app && a.app !== "list" && !X.app(a.app)) return { result: "(البرنامج ده مقفول على الموبايل ده دلوقتي، ومافيش حاجة اتفتحت. قوليله ده بلطف في جملة قصيرة، واقترحي حاجة تانية.)" };
+      if (i.name === "open_app" && !X.shut("apps") && a.app && a.app !== "list" && !X.app(a.app)) return { result: "(البرنامج ده مقفول على " + HERE + " دلوقتي، ومافيش حاجة اتفتحت. قوليله ده بلطف في جملة قصيرة، واقترحي حاجة تانية.)" };
       return k && X.shut(k) ? { result: X.closed(k) } : null;
     });
-    if (P.context) P.context("mine", function () {
-      var m = X.me(); if (!m) return "الموبايل ده بتاع حد من أهل البيت، مش بتاع طارق: ماتناديش اللي بيكلمك «طارق» إلا لو شايفة وشه هو"; var g = m.g === 1 ? 1 : 0, y = function (a, b) { return g ? a : b; };
+    if (P.context && on) P.context("mine", function () {
+      var m = X.me(); if (m && m.own) return "الجهاز ده بتاع " + m.n + " صاحب البيت، وممكن يكون في الشغل أو في أي مكان: اللي بيكلمك هو غالبًا، بس اللي يخصه هو بس (أخبار البيت والنت والكاميرات) بعد ما تشوفي وشه أو تعرفي صوته، زي التابلت بالظبط"; if (!m) return "الموبايل ده بتاع حد من أهل البيت، مش بتاع طارق: ماتناديش اللي بيكلمك «طارق» إلا لو شايفة وشه هو"; var g = m.g === 1 ? 1 : 0, y = function (a, b) { return g ? a : b; };
       return "إنتي هنا على موبايل " + m.n + (m.nick && m.nick !== m.n ? " (دلع" + y("ها", "ه") + " «" + m.nick + "»)" : "") + ": النسخة دي من فريدة بتاع" + y("تها هي", "ته هو") + "، واللي بيكلمك هو " + m.n + " إلا لو شايفة وش حد تاني أو قالك إنه حد تاني. نادي" + y("ها", "ه") + " باسم" + y("ها أو دلعها، وكلميها", "ه أو دلعه، وكلميه") + " على قد سن" + y("ها", "ه") + "، ومش طارق اللي بيكلمك هنا";
     }, 0);
-    if (P.context) P.context("closed", function () { var l = Object.keys(MORE).filter(function (k) { return !NEW[k] && X.shut(k); }).map(function (k) { return MORE[k]; }); return l.length ? "مقفول على الموبايل ده، ماتعمليهوش ولا تعرضيه ولو طلبوه قولي بلطف إنه مقفول: " + l.join("، ") : ""; }, 1);
+    if (P.context) P.context("closed", function () { var l = Object.keys(MORE).filter(function (k) { return !NEW[k] && X.shut(k); }).map(function (k) { return MORE[k]; }); return l.length ? "مقفول على " + HERE + "، ماتعمليهوش ولا تعرضيه ولو طلبوه قولي بلطف إنه مقفول: " + l.join("، ") : ""; }, 1);
   });
   tell();
   X.reload = function () { location.reload(); };
-  D.documentElement.className += " kid";
+  D.documentElement.className += on ? " kid sw" : f ? " sw" : "";
+  if (!on && !f) return;   // (the tablet with nothing shut)
   // her eyes are the phone's FRONT camera, as the tablet's (he said Dec 30: «الديتكشن بتاع العيون … التعرف على الاشخاص … معظم الشخصيات … هو ليان
   // نفسها»); her mic on the phone's loudspeaker keeps its echo
   // canceller and level, never Chromium's noise suppression or voice isolation (they cut her words while Farida speaks: he said the mic «بيعلق»
@@ -91,7 +97,7 @@
     md.getUserMedia = function (c) {
       if (gone) return Promise.reject(new DOMException("the new one is here", "NotAllowedError"));
       if (c && ((c.audio && no("mic")) || (c.video && no("face")))) return Promise.reject(new DOMException("closed from his phone", "NotAllowedError"));   // (the one door both go through)
-      if (c && c.audio) {
+      if (c && c.audio && on) {
         var a = typeof c.audio === "object" ? Object.assign({}, c.audio) : {};
         a.echoCancellation = true; a.autoGainControl = true; a.noiseSuppression = false; a.voiceIsolation = false;
         c = Object.assign({}, c, { audio: a });
@@ -100,13 +106,14 @@
     };
   }
   var css = D.createElement("style");
-  css.textContent = "html.kid #faceWx,html.kid #screen-news .nlike{display:none!important}" + (X.off("cameras") ? "html.kid #faceCams,html.kid #camKey,html.kid #camSeek{display:none!important}" : "") + (X.off("board.js") ? "html.kid #faceBoard{display:none!important}" : "") + (X.off("clock") ? "html.kid #faceClock{display:none!important}" : "") + (X.off("apps") ? "html.kid #faceApps{display:none!important}" : "") + (X.shut("pray") ? "html.kid #prayLine{display:none!important}" : "") + (no("mic") ? "html.kid #micoff,html.kid #ear.shut{display:none!important}" : "") +
+  css.textContent = "html.kid #faceWx,html.kid #screen-news .nlike{display:none!important}" + (X.off("cameras") ? "html.sw #faceCams,html.sw #camKey,html.sw #camSeek{display:none!important}" : "") + (X.off("board.js") ? "html.sw #faceBoard{display:none!important}" : "") + (X.off("clock") ? "html.sw #faceClock{display:none!important}" : "") + (X.off("apps") ? "html.sw #faceApps{display:none!important}" : "") + (X.shut("pray") ? "html.sw #prayLine{display:none!important}" : "") + (no("mic") ? "html.sw #micoff,html.sw #ear.shut{display:none!important}" : "") +
     "#kidLink{position:fixed;top:0;left:0;right:0;bottom:0;z-index:99990;background:#06080c;color:#eef2f6;display:flex;align-items:center;justify-content:center;direction:rtl;font:600 4.4vh/1.4 Manrope,system-ui,sans-serif}" +
     "#kidLink .bx{width:84vw;width:min(84vw,120vh);text-align:center}#kidLink h1{font-size:6vh;margin:0 0 2vh}#kidLink p{margin:0 0 3vh;color:#aeb8c4;font-size:3.6vh}" +
     "#kidLink input{direction:ltr;width:60%;font:700 7vh/1.2 Manrope,system-ui,sans-serif;text-align:center;letter-spacing:1.4vh;background:#11161e;color:#fff;border:1px solid #2a3442;border-radius:2.4vh;padding:1.6vh}" +
     "#kidLink button{display:block;margin:3vh auto 0;min-width:40%;font:700 4.4vh/1 Manrope,system-ui,sans-serif;padding:2.2vh 4vh;border:0;border-radius:2.4vh;background:#3b82f6;color:#fff}" +
     "#kidLink button.no{background:#1c232d;color:#cfd6de}#kidLink .why{min-height:5vh;margin-top:2vh;color:#f5a524;font-size:3.4vh}";
   (D.head || D.documentElement).appendChild(css);
+  if (!on) return;   // (the rest is a person's own device: its link, its place, its updates)
   var AR = function (s) { return String(s).replace(/[0-9]/g, function (c) { return "٠١٢٣٤٥٦٧٨٩".charAt(+c); }); };
   var EN = function (s) { return String(s).replace(/[٠-٩]/g, function (c) { return String("٠١٢٣٤٥٦٧٨٩".indexOf(c)); }); };
   function card(html) {

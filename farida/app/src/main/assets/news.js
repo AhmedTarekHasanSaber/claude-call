@@ -24,7 +24,7 @@
   const alone = () => { try { return !!(W.FaridaHis && W.FaridaHis.alone()); } catch (e) { return false; } };
   const home = () => { try { return !W.Office || !W.Office.place || W.Office.place() === "home"; } catch (e) { return false; } };
   /** a person's own phone (Dec 31): his switch «النشرة» there; only when asked for (never by itself in the morning), nothing of his: no name, no house, no thumbs, no share */
-  const person = () => !!(W.FaridaKid && W.FaridaKid.on), shut = () => person() && W.FaridaKid.shut("news");
+  const person = () => !!(W.FaridaKid && W.FaridaKid.on), shut = () => !!(W.FaridaKid && W.FaridaKid.shut && W.FaridaKid.shut("news"));
   /** why she can't be heard now ("" = she can): the same rules as her songs */
   function held() { let h = ""; try { h = W.FaridaSongs && W.FaridaSongs.held ? W.FaridaSongs.held() : ""; } catch (e) { h = ""; } if (h) return h; if (W.FaridaSongs && W.FaridaSongs.on) return "song"; if (W.FaridaGames && W.FaridaGames.busy) return "game";
     try { const s = W.Timers && !W.Timers.stub && W.Timers.state && W.Timers.state(); if (s && (s.board || s.on)) return "timer"; } catch (e) { /* fine */ } return ""; }
