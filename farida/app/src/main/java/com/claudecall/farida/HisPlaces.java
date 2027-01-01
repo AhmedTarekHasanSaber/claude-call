@@ -43,13 +43,14 @@ final class HisPlaces {
         if (on) return; on = true;
         H.postDelayed(new Runnable() { @Override public void run() { long next = 60_000; try { next = look(c); } catch (Throwable ignored) { } H.postDelayed(this, next); } }, 40_000);
         try {   // the tablet in his bag, its screen off: Android lets her look every few minutes
-            c.registerReceiver(new BroadcastReceiver() { @Override public void onReceive(Context x, Intent i) {
+            BroadcastReceiver r = new BroadcastReceiver() { @Override public void onReceive(Context x, Intent i) {
                 try {
                     final PowerManager.WakeLock w = ((PowerManager) c.getSystemService(Context.POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "farida:places");
                     w.acquire(50_000); look(c); H.postDelayed(() -> { try { look(c); } catch (Throwable ignored) { } }, 35_000);
                 } catch (Throwable ignored) { }
                 alarm(c);
-            } }, new IntentFilter(ACT));
+            } };
+            if (Build.VERSION.SDK_INT >= 33) c.registerReceiver(r, new IntentFilter(ACT), Context.RECEIVER_NOT_EXPORTED); else c.registerReceiver(r, new IntentFilter(ACT));   // (target 34+: without the word Android throws)
             alarm(c);
         } catch (Throwable t) { Diag.add("places: alarm: " + t.getClass().getSimpleName()); }
     }

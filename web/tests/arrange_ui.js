@@ -65,6 +65,6 @@ const { chromium } = require('playwright');
   // the settings sections move as one (heading + card)
   await p.evaluate(() => { document.querySelector('.nav [data-t=settings]').click(); }); await p.waitForTimeout(500);
   const secs = await p.$$eval('.home .arrbox > [data-arr-id]', (a) => a.map((e) => e.dataset.arrId));
-  if (secs.length < 5 || !secs.includes('الصوت')) errs.push('settings sections: ' + JSON.stringify(secs));
+  if (secs.length < 5 || !secs.includes('صوت المكالمات')) errs.push('settings sections: ' + JSON.stringify(secs));
   console.log(errs.length ? errs.join('\n') : 'no errors'); await b.close();
 })();

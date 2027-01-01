@@ -63,7 +63,6 @@ const FULL0 = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fa
   });
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500); F.auto(p);
   await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800);
-  if (!(await p.$('#fname'))) errs.push('no «علّمها اسمها» row');
   await p.click('#fname'); await p.waitForTimeout(1500);
   const ops = () => cmds.map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_name' && c.act !== 'state');
   const lastOp = () => { const f = ops(); return f[f.length - 1] || { act: 'state' }; };

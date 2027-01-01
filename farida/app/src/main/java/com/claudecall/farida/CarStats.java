@@ -31,21 +31,22 @@ import java.util.Locale;
  */
 final class CarStats {
     private CarStats() { }
-    private static final int EVERY = 30_000, KEEP = 2880, BATCH = 300;   // 2880 lines = a day of driving at 30 s
+    private static final int EVERY = 60_000, KEEP = 1440, BATCH = 300;   // 1440 lines = a day of driving at a line a minute (it was 30 s: «بقت تعلق», the box is short of breath)
     private static File f;
     private static long rx0 = -1, tx0 = -1, cpu0 = -1, at0;
     private static final SimpleDateFormat HM = new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US);
 
     static synchronized void start(Context c) {
-        if (f != null || !Car.build(c)) return;
+        if (f != null || !Car.on(c)) return;
         final Context app = c.getApplicationContext();
         f = new File(app.getFilesDir(), "carstats.txt");
         Thread t = new Thread(() -> {
             int n = 0;
             while (true) {
                 try { Thread.sleep(n == 0 ? 15_000 : EVERY); } catch (InterruptedException e) { return; }
-                try { add(line(app)); } catch (Throwable e) { Log.w("Farida", "car stats: " + e); }
-                if (n++ % 2 == 0) try { send(app); } catch (Throwable e) { Log.w("Farida", "car stats send: " + e); }
+                try { ends(app); add(line(app)); } catch (Throwable e) { Log.w("Farida", "car stats: " + e); }
+                if (n > 0) try { Ts.lost(); } catch (Throwable e) { Log.w("Farida", "car lost: " + e); }
+                n++; try { send(app); } catch (Throwable e) { Log.w("Farida", "car stats send: " + e); }
             }
         }, "car-stats");
         t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); t.start();
@@ -79,7 +80,8 @@ final class CarStats {
         cpu0 = cpu; at0 = now;
         String la = first("/proc/loadavg"); if (!la.isEmpty()) b.append(" load ").append(la.split(" ")[0]);
         try { if (Build.VERSION.SDK_INT >= 29) b.append(" | heat ").append(((PowerManager) c.getSystemService(Context.POWER_SERVICE)).getCurrentThermalStatus()); } catch (Throwable ignored) { }
-        b.append(" | ts ").append(Ts.word().isEmpty() ? "-" : Ts.word());
+        b.append(" | ts ").append(Ts.word().isEmpty() ? "-" : Ts.word()).append(Ts.unread.isEmpty() ? "" : " unread " + Ts.unread).append(Ts.byHand.isEmpty() ? "" : " hand " + Ts.byHand);
+        try { String[] s = first(new File(Ts.dir(c), "born").getPath()).split(" "); b.append(" age ").append((now - Long.parseLong(s[0])) / 1000).append("s n ").append(s[1]); } catch (Throwable ignored) { }   // (how long her Tailscale has lived, which start of this build)
         b.append(" | house ").append(Nas.viaAt > 0 ? (now - Nas.viaAt) / 1000 + "s " + Nas.via : "never");
         try {
             int u = Process.myUid(); long rx = TrafficStats.getUidRxBytes(u), tx = TrafficStats.getUidTxBytes(u);
@@ -88,6 +90,54 @@ final class CarStats {
         } catch (Throwable ignored) { }
         b.append(" | front ").append(BlackBox.front ? 1 : 0).append(" screen ").append(MainActivity.interactive(c) ? 1 : 0);
         return b.toString();
+    }
+
+    /** what Android says of each end of hers (from Android 11 on): which process, why, how much memory it held. Each told once */
+    private static void ends(Context c) {
+        if (Build.VERSION.SDK_INT < 30) return;
+        try {
+            android.content.SharedPreferences p = CarDebug.prefs(c); long seen = p.getLong("ends_at", 0), top = seen;
+            List<android.app.ApplicationExitInfo> l = ((ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE)).getHistoricalProcessExitReasons(c.getPackageName(), 0, 12);
+            for (int i = l.size() - 1; i >= 0; i--) {
+                android.app.ApplicationExitInfo x = l.get(i); if (x.getTimestamp() <= seen) continue;
+                top = Math.max(top, x.getTimestamp()); String n = x.getProcessName(); int k = n.indexOf(':');
+                add(HM.format(new Date(x.getTimestamp())) + " ended " + (k < 0 ? "me" : n.substring(k + 1)) + " why " + x.getReason() + " status " + x.getStatus() + " weight " + x.getImportance() + " rss " + (x.getRss() >> 10) + " " + Nas.why(new Exception(String.valueOf(x.getDescription()))).replace("Exception: ", ""));
+            }
+            if (top > seen) p.edit().putLong("ends_at", top).apply();
+        } catch (Throwable e) { Log.w("Farida", "car stats: ends: " + e); }
+    }
+
+    private static volatile long googleAt;
+    /** a line to Google didn't open (talk.js `failed`): each step of the way by itself and how long it took, at most once a minute:
+     *  «01-01 17:19:53 google LTE real | name 40 | tcp 210 | tls 900», or where it stopped: «| tcp no 8000 SocketTimeout». No address, no key */
+    static void google(Context c) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (f == null || (googleAt > 0 && now - googleAt < 60_000)) return;
+        googleAt = now; final Context app = c.getApplicationContext();
+        Thread t = new Thread(() -> {
+            StringBuilder b = new StringBuilder(HM.format(new Date())).append(" google ").append(net(app)); String step = "name"; long t0 = android.os.SystemClock.elapsedRealtime();
+            try {
+                java.net.InetAddress a = java.net.InetAddress.getByName(GOOGLE); b.append(" | name ").append(android.os.SystemClock.elapsedRealtime() - t0);
+                step = "tcp"; t0 = android.os.SystemClock.elapsedRealtime();
+                try (java.net.Socket s = new java.net.Socket(java.net.Proxy.NO_PROXY)) {
+                    s.connect(new java.net.InetSocketAddress(a, 443), 8000); b.append(" | tcp ").append(android.os.SystemClock.elapsedRealtime() - t0);
+                    step = "tls"; t0 = android.os.SystemClock.elapsedRealtime(); s.setSoTimeout(8000);
+                    try (javax.net.ssl.SSLSocket x = (javax.net.ssl.SSLSocket) ((javax.net.ssl.SSLSocketFactory) javax.net.ssl.SSLSocketFactory.getDefault()).createSocket(s, GOOGLE, 443, true)) { x.startHandshake(); }
+                    b.append(" | tls ").append(android.os.SystemClock.elapsedRealtime() - t0);
+                }
+            } catch (Throwable e) { b.append(" | ").append(step).append(" no ").append(android.os.SystemClock.elapsedRealtime() - t0).append(' ').append(e.getClass().getSimpleName().replace("Exception", "")); }
+            add(b.toString());
+        }, "car-google");
+        t.setDaemon(true); t.start();
+    }
+    private static final String GOOGLE = "generativelanguage.googleapis.com";
+    /** the box's network now: its kind, and whether Android itself reached the internet on it («real») */
+    private static String net(Context c) {
+        try {
+            android.net.ConnectivityManager m = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            android.net.NetworkCapabilities n = m.getNetworkCapabilities(m.getActiveNetwork()); if (n == null) return "no-network";
+            return (n.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ? "wifi" : n.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) ? "sim" : "other") + (n.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? " real" : " not-real");
+        } catch (Throwable e) { return "net?"; }
     }
 
     /** utime + stime of a process of hers (ticks), 0 when it can't be read */

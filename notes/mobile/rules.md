@@ -21,6 +21,7 @@
   (`devicesSheet("usage"/"clips"/…)`), so the carrier back-behavior keeps working. A tile tapped inside the tab opens its
   page as an overlay over the tab, and «رجوع» returns to the tab (`back_ui.js`); UI tests open the tab by
   `.nav [data-t=devs]`, not `#devs`.
+- كل الإعدادات في تاب «الإعدادات» بس (1 يناير 2027: «نوحّد كل الـ setting … في حتّة واحدة، ويترتبوا ويتنظموا والحاجات المتكررة تتشال وكل حاجة related تبقى جنب بعض»): إعداد جديد، لفريدة أو للموبايل أو للبيت، يتحط جنب إخواته هناك ومرة واحدة، مش في تاب «فريدة». الترتيب في `notes/devices/mega.md`. «كل الأجهزة اللي عليها فريدة» هناك غير أجهزة البيت اللي شالها Dec 18.
 
 - The app has an English mode (Dec 16, AGREEMENTS «The app in English»): every new Arabic text gets its English in
   `web/app/en.js` (`tools/i18n_extract.py` → `tools/i18n_build.py`), checked by `lang_ui.js` and the audit.

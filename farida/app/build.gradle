@@ -19,6 +19,10 @@ def girl = project.hasProperty('phone') ? 'phone' : project.hasProperty('koky') 
 // which one it is comes from the link (Kid.tab), and the tablet's own doors in it are shut till then (Kid.doors).
 def idOf = girl == 'phone' ? 'com.claudecall.farida' : 'com.claudecall.' + girl
 def layan = girl != null   // (a young one's phone, either of the two)
+// Jan 1, 2027: dist/farida.apk is the one APK alone. The command of before (assembleRelease with no -P of its own) made the tablet's old build: put there, it would pull the tablet back and reach the family's
+// phones. It stops here; the tablet's way back (dist/farida-tablet.apk) is asked for by its name: -Pback
+if (!car && !girl && !project.hasProperty('back') && gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') })
+    throw new GradleException('Farida is ONE APK now: farida/ship-kid.sh phone N "<notes>" (it writes dist/farida.apk). The plain build is only the tablet\'s way back: -Pback. notes/devices/one-apk-built.md')
 
 android {
     namespace 'com.claudecall.farida'
@@ -35,6 +39,7 @@ android {
         // Dec 30 (UiPack.java): the number of the page this APK carries; a bundle of the house is taken only above it. tools/farida_ui_pack.py runs before a release's build
         resValue 'integer', 'ui_v', String.valueOf(new groovy.json.JsonSlurper().parse(file('../../dist/farida-ui.json')).versionCode)
         resValue 'string', 'kid_who', girl ?: ''   // (Kid.who: the build says what it is, never the package's name)
+        // Jan 1, 2027: a TV may run 32-bit (Claude TV carried both): both in one file came to 98 MB, too near GitHub's 100, so `-Pabi=armeabi-v7a` makes a second file of the very same build (dist/farida-32.apk, ship-kid.sh), which the house gives to such a TV alone; that device can be a TV only (Kind.small)
         ndk { abiFilters(*(project.findProperty('abi') ?: 'arm64-v8a').toString().split(',')) }   // (-Pabi=x86_64: the check's Android 10 emulator alone, never a release)
     }
     signingConfigs {
@@ -53,7 +58,7 @@ android {
             signingConfig ks ? signingConfigs.release : signingConfigs.debug
         }
     }
-    packagingOptions { jniLibs { useLegacyPackaging true } }   // libVLC's .so compressed in the APK: half the download
+    packagingOptions { jniLibs { useLegacyPackaging true; excludes += 'lib/armeabi-v7a/libonnxruntime*' } }   // libVLC's .so compressed in the APK: half the download
     lint { checkReleaseBuilds false; abortOnError false }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
@@ -62,13 +67,14 @@ if (layan) {
     def m = file('src/main/AndroidManifest.xml').getText('UTF-8')
     m = m.replaceAll('(?s)<!--.*?-->', '')   // (its comments: the checks below read only what Android reads)
     ['CALL_PHONE', 'READ_CONTACTS', 'ANSWER_PHONE_CALLS', 'WRITE_SETTINGS', 'SET_WALLPAPER', 'REQUEST_DELETE_PACKAGES', 'SYSTEM_ALERT_WINDOW', 'WRITE_SECURE_SETTINGS', 'CHANGE_WIFI_STATE', 'WRITE_EXTERNAL_STORAGE'].each { p ->
+        if (girl == 'phone' && p in ['CALL_PHONE', 'READ_CONTACTS', 'ANSWER_PHONE_CALLS', 'WRITE_SETTINGS']) return   // (Jan 1, the one Farida is the car's too: asked for in the car alone)
         if (girl == 'phone' && p in ['SET_WALLPAPER', 'REQUEST_DELETE_PACKAGES', 'SYSTEM_ALERT_WINDOW', 'CHANGE_WIFI_STATE']) return   // (the tablet's, never asked for on a phone)
         if (p == 'WRITE_SECURE_SETTINGS' && girl == 'phone') return   // (Dec 31: given over a cable only, `house farida phone usb`: she keeps AutoTap on by it)
         m = m.replaceAll('(?s)<uses-permission android:name="android\\.permission\\.' + p + '"[^>]*/>', '')
     }
     m = m.replace('<category android:name="android.intent.category.HOME" />', '')   // (her phone's own launcher stays hers)
-    (girl == 'phone' ? ['CarHands'] : ['AutoTap', 'CarHands']).each { s -> m = m.replaceAll('(?s)<service\\s+android:name="\\.' + s + '".*?</service>', '') }
-    m = m.replaceAll('(?s)<activity android:name="\\.CarSettings"[^>]*/>', '')
+    (girl == 'phone' ? [] : ['AutoTap', 'CarHands']).each { s -> m = m.replaceAll('(?s)<service\\s+android:name="\\.' + s + '".*?</service>', '') }
+    if (girl != 'phone') m = m.replaceAll('(?s)<activity android:name="\\.CarSettings"[^>]*/>', '')
     if (girl != 'phone') m = m.replaceAll('(?s)<receiver\\s+android:name="\\.Admin".*?</receiver>', '')
     else m = m.replace('</application>', '''    <activity-alias android:name="com.claudecall.farida.Home" android:targetActivity="com.claudecall.farida.MainActivity" android:label="فريدة" android:enabled="false" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
@@ -83,7 +89,7 @@ if (layan) {
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />''')
     m = m.replace('</application>', '''    <service android:name=".KidPlace" android:foregroundServiceType="location" android:exported="false" />
     </application>''')
-    (girl == 'phone' ? [] : ['AutoTap', 'category.HOME', 'BIND_DEVICE_ADMIN']).plus(['CALL_PHONE', 'CarHands', 'CarSettings']).each { w -> if (m.contains(w)) throw new GradleException('layan manifest still has ' + w) }
+    (girl == 'phone' ? [] : ['AutoTap', 'category.HOME', 'BIND_DEVICE_ADMIN']).plus(girl == 'phone' ? [] : ['CALL_PHONE', 'CarHands', 'CarSettings']).each { w -> if (m.contains(w)) throw new GradleException('layan manifest still has ' + w) }
     // the launcher entry keeps the component's name of her old app (com.claudecall.<girl>.Farida): her icon stays where she put it
     def entry = '(?s)<intent-filter>\\s*<action android:name="android\\.intent\\.action\\.MAIN" />\\s*<category android:name="android\\.intent\\.category\\.LAUNCHER" />.*?</intent-filter>'
     if (!(m =~ entry)) throw new GradleException('no launcher entry')
@@ -98,6 +104,32 @@ if (layan) {
     // made for Android 16: «رجوع» (onBackPressed) still comes only when the app says so
     m = m.replaceFirst('<application\\s', '<application android:enableOnBackInvokedCallback="false" ')
     if (!m.contains('enableOnBackInvokedCallback')) throw new GradleException('no back')
+    // Jan 1, 2027 («نفس التطبيق الواحد يبقى لكل الأجهزة بما فيهم التلفزيون والعربية»): the one Farida asks what the device is on her first start (Pick), and holds every kind's parts, each shut
+    // (enabled=false) till the device is that kind (Kind.doors): the car's hands and settings, and the TV app's own screens as they stand in tv/'s manifest (never a second copy in git)
+    if (girl == 'phone') {
+        ['<service\n            android:name=".CarHands"', '<activity android:name=".CarSettings"'].each { w -> if (!m.contains(w)) throw new GradleException('no ' + w); m = m.replace(w, w + ' android:enabled="false"') }
+        def tv = file('../../tv/app/src/main/AndroidManifest.xml').getText('UTF-8').replaceAll('(?s)<!--.*?-->', '')
+        def parts = (tv =~ '(?s)<activity\\s+android:name="\\.\\w+"[^>]*?/>|<activity\\s.*?</activity>|<service\\s.*?</service>').collect { it }
+        if (parts.size() != 6) throw new GradleException('the TV has ' + parts.size() + ' parts, not 6: look at Kind.TVS')
+        def block = parts.collect { it.replaceFirst('android:name="\\.', 'android:enabled="false" android:name="com.claudecall.tv.') }.join('\n        ')
+        block = block.replaceAll('(?s)<intent-filter>\\s*<action android:name="android.intent.action.MAIN" />.*?</intent-filter>', '')   // (a TV's home opens her through Pick, whatever was chosen)
+        m = m.replace('</application>', '''    <activity android:name=".Pick" android:exported="true" android:process=":pick" android:launchMode="singleTask" android:taskAffinity="com.claudecall.farida.pick" android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|smallestScreenSize" android:theme="@android:style/Theme.Black.NoTitleBar" />
+        <activity-alias android:name="com.claudecall.farida.Tv" android:targetActivity="com.claudecall.farida.Pick" android:label="فريدة" android:banner="@drawable/banner_farida" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LEANBACK_LAUNCHER" /></intent-filter>
+        </activity-alias>
+        ''' + block + '''
+    </application>''')
+        m = m.replaceFirst('(?s)<provider\\s+android:name="com.claudecall.tv.Hand"[^>]*/>', '')   // (she takes, she never gives)
+        m = m.replace('<queries>', '''<uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <queries>
+        <package android:name="com.claudecall.faridacar" />
+        <package android:name="com.claudecall.tv" />
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent>''')
+        ['.Pick', 'com.claudecall.tv.PhotoDream', 'LEANBACK_LAUNCHER', 'com.claudecall.faridacar'].each { w -> if (!m.contains(w)) throw new GradleException('the one Farida has no ' + w) }
+    } else m = m.replaceFirst('(?s)<provider\\s+android:name="com.claudecall.tv.Hand"[^>]*/>', '')
     def out = layout.buildDirectory.file('generated/' + girl + '-manifest/AndroidManifest.xml').get().asFile
     out.parentFile.mkdirs(); out.setText(m, 'UTF-8')
     android.sourceSets.main.manifest.srcFile(out)
@@ -115,6 +147,16 @@ tasks.register('copyVoiceCore', Copy) {
 }
 android.sourceSets.main.assets.srcDir(voiceOut)
 preBuild.dependsOn 'copyVoiceCore'
+
+// Jan 1, 2027: the TV app's own code is in every build (Hand: what an app of before gives to the one Farida), its pictures and sounds in the one Farida alone. tv/ stays their only place
+def tvMain = file('../../tv/app/src/main')
+android.sourceSets.main.java.srcDir(new File(tvMain, 'java'))
+if (girl == 'phone') {
+    def tvRes = layout.buildDirectory.dir('generated/tv-res')
+    tasks.register('copyTvRes', Copy) { from(new File(tvMain, 'res')) { exclude '**/ic_farida.xml' }; into(tvRes) }   // (her icon is the same file in both)
+    android.sourceSets.main.res.srcDir(tvRes); android.sourceSets.main.assets.srcDir(new File(tvMain, 'assets'))
+    preBuild.dependsOn 'copyTvRes'
+}
 
 // libVLC for the cameras, the same as Claude TV (Media3 refuses the outdoor camera's empty sprop-parameter-sets, Dec 13)
 dependencies {

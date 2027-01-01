@@ -416,7 +416,7 @@
 
   try { build(); } catch (e) { diag(e, "build"); return; }
   setInterval(poll, POLL_MS);
-  setInterval(() => { const O = W.Office; if (!(O && O.place && O.place() === "away")) poll(); }, FAST_MS);   // Dec 25: at home a new star shows in a few seconds (the house answers «same» in a few bytes)
+  setInterval(() => { const O = W.Office; if (!(O && O.place && O.place() === "away") || W.FaridaKid && W.FaridaKid.on) poll(); }, FAST_MS);   // Dec 25: at home a new star shows in a few seconds (the house answers «same» in a few bytes)
   setInterval(() => { if (!D.hidden && B.v && (shownNow() || (B.v.items.some((x) => !keyOf(x)) && asks++ < 8))) poll(); }, 5000);   // the board is looked at, or a new star's sentence is being made
   setTimeout(poll, 4000);
   addEventListener("load", () => { const f = W.onAwayTick; W.onAwayTick = function () { try { poll(); } catch (e) { diag(e, "tick"); } if (typeof f === "function") return f.apply(this, arguments); }; });   // (under a film her timers are slowed: Away.java's tick every 5 s asks too)

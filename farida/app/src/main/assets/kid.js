@@ -123,8 +123,9 @@
   function shut() { var el = D.getElementById("kidLink"); if (el) el.remove(); }
   // her link to the house: the code of HER row in «أماكني» (on his phone), at home on the Wi-Fi; once
   function link() {
-    var el = card('<h1>' + (ONE ? 'أهلًا' : 'أهلًا بيكي') + '</h1><p>' + (ONE ? 'الكود من موبايل طارق: «أماكني»، الصف اللي باسمك، «كود الربط»' : 'بابا يطلع لك الكود من «أماكني» على موبايله، الصف اللي باسمك، «كود الربط»') + '</p>' +
-      '<input id="kidCode" inputmode="numeric" maxlength="8" autocomplete="off"><button id="kidGo">اربطيني</button><div class="why" id="kidWhy"></div>');
+    var el = card('<h1>' + (ONE ? 'أهلًا' : 'أهلًا بيكي') + '</h1><p>' + (ONE ? 'الكود من موبايل صاحب البيت: «الإعدادات»، «كل الأجهزة اللي عليها فريدة»، الاسم، «ضيف جهاز»' : 'بابا يطلع لك الكود من «الإعدادات» على موبايله: «كل الأجهزة اللي عليها فريدة»، اسمك، «ضيف جهاز»') + '</p>' +
+      '<input id="kidCode" inputmode="numeric" maxlength="8" autocomplete="off"><button id="kidGo">اربطيني</button><div class="why" id="kidWhy"></div>' + (NAT.kindAgain ? '<button class="no" id="kindAgain">نوع الجهاز غلط؟</button>' : ''));
+    var kg = el.querySelector("#kindAgain"); if (kg) kg.addEventListener("click", function () { try { NAT.kindAgain(); } catch (e) { } });
     var inp = el.querySelector("#kidCode"), why = el.querySelector("#kidWhy"), go = el.querySelector("#kidGo");
     inp.addEventListener("input", function () { inp.value = AR(EN(inp.value).replace(/[^0-9]/g, "")); });
     go.addEventListener("click", function () {
@@ -142,6 +143,12 @@
   // her ONE yes (163's): the house knows her places, she is on her father's map
   function place(first) {
     var w = ""; try { w = String(NAT.kidPlace()); } catch (e) { }
+    if (w === "perm" && !X.permAsked) {   // (the yes is there, Android's isn't: said once a start, with the way to it)
+      X.permAsked = true;
+      var q = card("<h1>مكانك</h1><p>أندرويد لسه مش سامح لفريدة تعرف المكان</p><button id='kidYes'>اسمح</button><button class='no' id='kidLater'>بعدين</button>"), end = function () { shut(); if (first) location.reload(); else mayUp(); };
+      q.querySelector("#kidYes").addEventListener("click", function () { try { NAT.kidAgree(); } catch (e) { } end(); }); q.querySelector("#kidLater").addEventListener("click", end);
+      return;
+    }
     if (w !== "ask") { shut(); if (first) location.reload(); else mayUp(); return; }
     var el = card("<h1>مكانك</h1><p>البيت يعرف إنتي فين، وتبقي على خريطة " + (ONE ? "طارق" : "بابا") + "؟</p><button id='kidYes'>آه</button><button class='no' id='kidLater'>بعدين</button>");
     el.querySelector("#kidYes").addEventListener("click", function () { try { NAT.kidAgree(); } catch (e) { } shut(); if (first) location.reload(); else mayUp(); });

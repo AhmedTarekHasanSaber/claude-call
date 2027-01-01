@@ -424,3 +424,4 @@ body.asleep #tsqr.on { opacity: .55; }
 .car .chip, .car #strip > div { pointer-events: none !important; }
 /* Dec 29 (his rules 8, 9): her two rings are in the car as on the tablet, and a tap on her build number looks for a new build */
 .car #strip > #ver { pointer-events: auto !important; }
+html.kid #tsqr .qr { width: max(16vh, 176px); height: max(16vh, 176px); } html.kid #tsqr p { font-size: max(1.55vh, 12px); }   /* a phone on its side is ~390 px tall: 16vh there is too small for another phone's camera */

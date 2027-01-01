@@ -7,6 +7,7 @@ it opens on the TV with picture and sound for the whole house, the night's print
 import hashlib, json, os, re, shutil, subprocess, threading, time, uuid
 
 import farida_font
+import farida_kinds
 import farida_news as N
 import farida_newsmore as M
 
@@ -226,6 +227,7 @@ def _chapter1(j, wait):
 
 def start(at="", his=True, again=False):
     """he said it: from the story `at` (its id or kind) on, else from the beginning → (ok, why)"""
+    if not farida_kinds.may("tv", "news"): return False, "shut"
     if _h["hold"] and _h["hold"](): return False, "meeting"
     if his and _guest(): his = False; _diag("a guest in front: the news alone")
     l = _items(his)

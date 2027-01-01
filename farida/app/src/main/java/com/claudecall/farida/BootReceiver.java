@@ -14,6 +14,7 @@ import android.util.Log;
  */
 public class BootReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
+        if (Kind.quiet(c)) return;
         Log.i("Farida", "start after " + (i == null ? "?" : i.getAction()));
         // build 23: a restart or an update of hers ends his kill switch (Quit.java): she comes back as always
         String act = i == null ? "" : String.valueOf(i.getAction());

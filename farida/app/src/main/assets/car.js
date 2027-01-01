@@ -11,6 +11,7 @@
     /** Java hands this in place of a part that stays out of the car */
     skip: function (file) { off.push(file); },
     role: function (h) {
+      if (h && h.cs && h.cs.at && NAT && NAT.carSet) try { NAT.carSet(JSON.stringify(h.cs)); } catch (e) { }   // (Jan 1, 2027: his choices for the box's start, from his phone)
       if (!h || (h.role !== "car" && h.role !== "tablet") || !NAT || !NAT.setRole) return false;
       try { if (!NAT.setRole(h.role)) return false; } catch (e) { return false; }   // (false: she knew)
       if (!on && h.role === "tablet") return false;

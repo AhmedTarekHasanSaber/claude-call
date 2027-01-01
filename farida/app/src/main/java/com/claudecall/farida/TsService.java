@@ -15,10 +15,20 @@ public class TsService extends Service {
     static final int CTL = 47229;
     static boolean up = false;   // this process already runs it (startService comes again on every poll)
 
-    @Override public IBinder onBind(Intent i) { return null; }
+    static final int ASK = 1;
+    private final IBinder hand = new android.os.Binder() {   // the control port's two questions, with no port (Ts.get)
+        @Override protected boolean onTransact(int code, android.os.Parcel q, android.os.Parcel a, int flags) throws android.os.RemoteException {
+            if (code != ASK) return super.onTransact(code, q, a, flags);
+            if (getCallingUid() != android.os.Process.myUid() || !up) return false;
+            String p = q.readString(), r = "";
+            try { r = "/state".equals(p) ? tsn.Tsn.state() : p != null && p.startsWith("/forward?t=") ? "{\"port\":" + tsn.Tsn.forward(p.substring(11)) + "}" : ""; } catch (Throwable ignored) { }
+            a.writeString(r); return true;
+        }
+    };
+    @Override public IBinder onBind(Intent i) { return hand; }   // (bound in his car only: Ts.hold)
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (Keep.closedMark(this).exists()) { stopSelf(); return START_NOT_STICKY; }   // his kill switch
+        if (Keep.closedMark(this).exists() || Kind.quiet(this)) { stopSelf(); return START_NOT_STICKY; }   // his kill switch
         if (up) return START_STICKY;
         watch();
         File dir = Ts.dir(this);
@@ -31,14 +41,38 @@ public class TsService extends Service {
         try { n = Integer.parseInt(new String(Files.readAllBytes(tries.toPath())).trim()); } catch (Exception ignored) { }
         if (n >= 2) { stopSelf(); return START_NOT_STICKY; }
         up = true;
+        if (Car.on(this)) {   // for CarStats: when this one began, and how many there were since this build came
+            File born = new File(dir, "born"); int k = 0;
+            try { String[] b = new String(Files.readAllBytes(born.toPath())).trim().split(" "); if (b[2].equals(v)) k = Integer.parseInt(b[1]); } catch (Exception ignored) { }
+            write(born, System.currentTimeMillis() + " " + (k + 1) + " " + v);
+        }
         write(tries, String.valueOf(n + 1));   // cleared once it has lived 40 s
         final String d = dir.getAbsolutePath();
         new Thread(() -> {
-            try { tsn.Tsn.serve(d, Car.build(this) ? "farida-car" : Kid.build(this) ? "farida-" + Kid.who(this) : "farida-tablet", CTL); }   // farida-car: the box is its own node «farida-car» on his tailnet
+            try { tsn.Tsn.serve(d, Car.on(this) ? carName() : Kid.build(this) ? "farida-" + Kid.who(this) : "farida-tablet", CTL); }   // farida-car: the box is its own node «farida-car» on his tailnet
             catch (Throwable e) { write(new File(d, "crash.txt"), "serve: " + e); }   // (a 32-bit tablet: no arm64 library)
         }, "tsnet").start();
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> tries.delete(), 40_000);
         return START_STICKY;
+    }
+
+    /** «farida-car», and when her Tailscale there keeps ending, why, in the node's own name (numbers only: «farida-car-n12-t3-m10»: the 12th start of this build,
+     *  Android's reason for the last end of ":ts" and of her own process): the house reads it in his tailnet's list even when nothing of hers gets through (Jan 1, 2027) */
+    private String carName() {
+        String s = "farida-car"; int k = 0;
+        try { k = Integer.parseInt(new String(Files.readAllBytes(new File(Ts.dir(this), "born").toPath())).trim().split(" ")[1]); } catch (Exception ignored) { }
+        try { String w = new String(Files.readAllBytes(new File(Ts.dir(this), "why").toPath())).trim(); if (w.matches("[a-z0-9-]{1,44}")) s += "-r" + k + "-" + w; } catch (Exception ignored) { }   // (her own guard ended the last one: why, from the first time)
+        if (k < 4 || s.length() > 46) return s;
+        s += "-n" + k;
+        if (android.os.Build.VERSION.SDK_INT >= 30) try {
+            int t = -1, m = -1;
+            for (android.app.ApplicationExitInfo x : ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).getHistoricalProcessExitReasons(getPackageName(), 0, 12)) {
+                if (t < 0 && x.getProcessName().endsWith(":ts")) t = x.getReason();
+                if (m < 0 && getPackageName().equals(x.getProcessName())) m = x.getReason();
+            }
+            if (t >= 0) s += "-t" + t; if (m >= 0) s += "-m" + m;
+        } catch (Throwable ignored) { }
+        return s;
     }
 
     /** build 72 (Keep): the other half of «she never stays closed»: her own process gone for more than a minute and nobody

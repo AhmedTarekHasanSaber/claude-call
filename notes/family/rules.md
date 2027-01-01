@@ -17,6 +17,7 @@
 
      - LINKING: when a new device is linked with the place code he also ASSIGNS it to one of his people in «أماكني»; Farida then knows who it is, ties it to that person's pictures already recognised by face, and applies that person's switches.
      The TV (no face, rule 10) and his own phone app stay their own apps.
+     - (اتغيّر، 1 يناير 2027: التلفزيون والعربية كمان هيبقوا جوه الواحدة، وتطبيق الأدمن بس يفضل لوحده: `notes/devices/mega.md`.)
 
 - Heba's «فريدة» app (`board-phone`, Dec 28): updates itself in the background with no tap (hourly + when she leaves it, never on her screen); every new build keeps that (AGREEMENTS «HER APP UPDATES ITSELF»).
   NO OPTION OF MY OWN IN IT (he said Dec 29 «ما تضيفش option من دماغك غير لمّا أقول لك عليه»): no line, switch, button or card on her app's screen unless he asked for it; a one-time question he asked for is the most (build 12 took away the map line, build 13 the notice's «وقّفي الخريطة» button).

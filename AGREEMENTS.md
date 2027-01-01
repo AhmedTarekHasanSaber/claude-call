@@ -56,6 +56,13 @@ Rules for whoever changes this project (a person or Claude):
 - The split screen's sound follows the motion ← `cameras/live-clips.md`
 - The «الكاميرات» tab and Claude TV's clips ← `cameras/live-clips.md`، `mobile/app.md`، `mobile/places.md`، `tv/screensaver.md`
 - فريدة in the car ← `car/car.md`، `family/one-app.md`، `mobile/app.md`، `mobile/farida-tab.md`، `mobile/places.md`، `tablet/app.md`، `tablet/face.md`، `tablet/games.md`، `tablet/hearing.md`، `tablet/news.md`، `tablet/running.md`، `tablet/talk.md`
+- ازاي شغال ← `devices/mega.md`
+- كل مميزات التطبيقات، وكل واحدة راحت فين ← `devices/mega.md`
+- الإعدادات في مكان واحد (فريدة موبايل، 1 يناير 2027) ← `devices/mega.md`
+- اختيارات خدتها وهو برّه (الأأمن، وتتغير بكلمة) ← `devices/mega.md`
+- خطوات النزول (هو قال «نزّلها» 1 يناير 16:10) ← `devices/mega.md`
+- نقل موبايل هبة (من `board-phone` للواحدة) ← `devices/mega.md`
+- لسه ← `devices/mega.md`
 - البيت: كل جهاز لوحده ← `devices/one-apk-built.md`
 - التطبيق: `-Pphone` هو الواحد ← `devices/one-apk-built.md`
 - للي هيوقّع النسخة (اقرا ده قبل أي بناء) ← `devices/one-apk-built.md`

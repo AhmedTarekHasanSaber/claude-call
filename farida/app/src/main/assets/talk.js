@@ -470,7 +470,7 @@
     const w = why();
     if (w === "backoff" && deafNow()) return "deaf";
     if (w && w !== "wait") return w;
-    if (S.netDown || navigator.onLine === false) return "net";
+    if (S.netDown || offLine()) return "net";
     if (S.conf && !S.conf.key && S.confErr && Date.now() - (S.nasSeen || 0) > 3 * 60000) return "nas";
     if (deafNow()) return "deaf";
     return "";
@@ -489,12 +489,18 @@
     return true;
   }
   let lastMood = null;
+  /** the browser's word that there is no network. Not believed in his car (Jan 1: she said «مفيش إنترنت» on a box whose SIM was working): there only a try that failed counts */
+  const offLine = () => navigator.onLine === false && !(window.FaridaCar && FaridaCar.on);
+  /** his car: the house doesn't answer, and why, in codes; "" = it does */
+  const houseWhy = () => { try { const N = window.FaridaNative; return DRIVER && N && N.houseWhy ? String(N.houseWhy() || "").slice(0, 80) : ""; } catch (e) { return ""; } };
   function mood() {
     const w = why(), h = health(), t = T(), TX = (t && t.TEXT) || {};
     dot(S.state !== "idle" && S.awake ? "cloud" : window.Ears && Ears.state === "on" ? "listen" : "");
-    if (h === lastMood) return w;
-    lastMood = h;
+    const hw = (!h || h === "nas" || h === "deaf" || (h === "net" && !S.netGone)) ? houseWhy() : "", key = h + hw;   // (the internet is there and only the house is missing: that is what the line says, never «no internet»)
+    if (key === lastMood) return w;
+    lastMood = key;
     eyes();
+    if (hw) { note("البيت مش بيرد · " + hw); return w; }
     if (h === "nokey") note(TX.noKey);
     else if (h === "core") note(TX.noCore);
     else if (h === "nas") note(TX.noNas || "");
@@ -1968,7 +1974,7 @@
     if (why0 === "no reply" && S.openWhy !== "song") { S.nr++; if (S.openWhy === "her name" && (S.sureBy === "trust" || (DRIVER && S.sureBy === "clear"))) { S.nrAt.push(Date.now()); S.nrAt = S.nrAt.filter((t) => Date.now() - t < 3600000); } }
     // build 20: a talk she was awake for goes to her memory (his words and hers, who was in front, home or work)
     if (wasAwake && !back && !S.test && why0 !== "not her name" && window.Mind) {
-      try { Mind.talked({ lines: why0 === "shush" ? [] : S.tr, who: S.trWho.concat(heardHere().filter((x) => !S.trWho.includes(x))), place: S.trPlace, mins: (Date.now() - S.openedAt) / 60000, log: S.tl }); } catch (e) { log("mind: " + e.message); }
+      try { Mind.talked({ lines: why0 === "shush" ? [] : S.tr, who: S.trWho.concat(heardHere().filter((x) => !S.trWho.includes(x))), place: S.trPlace, mins: (Date.now() - S.openedAt) / 60000, log: S.tl, t0: S.tlAt }); } catch (e) { log("mind: " + e.message); }
     }
     if (wasAwake && !S.test && why0 !== "shush" && why0 !== "not her name" && S.sureBy !== "trust" && window.FaridaTaught) { try { FaridaTaught.keep(S.tr, S.trPlace); } catch (e) { log("taught: " + e.message); } }
     if (wasAwake && !back && !S.test && window.FaridaRiddles) { try { FaridaRiddles.heard(S.tr); } catch (e) { log("riddles: " + e.message); } }   // build 100: a riddle Google told by itself is told
@@ -2042,10 +2048,13 @@
     }, Math.min(left, 15000) + 60);
   }
   const goOnFrom = (t) => "وبعدين يا فريدة؟ كمّلي، كنتي بتقولي: «" + t + "…»";   // (as he would ask it: 5 of 5 went on from there at Google's; told as a note in brackets, 3 of 5 said nothing)
+  /** why a line to Google never opened, in a code of its own for the talk's timeline: «late» = no answer in time, «1006» = cut before it opened, «quota», «key» */
+  const failWhy = (r) => !r ? "late" : /quota|exhaust|rate|429|limit/i.test(r) ? "quota" : /key|permission|denied/i.test(r) ? "key" : (/code (\d+)/.exec(r) || [0, "said"])[1];
   function failed(code, reason, quota, wasOpen) {
     reason = String(reason || "");
     const live = S.live, model = live ? (wasOpen ? live.model : live.trying) : "", now = Date.now();
-    log("failed " + code + " " + reason.slice(0, 80) + (quota ? " quota" : "") + (model ? " " + model : "")); tl("fail-" + code);
+    log("failed " + code + " " + reason.slice(0, 80) + (quota ? " quota" : "") + (model ? " " + model : "")); tl("fail-" + code); if (!wasOpen) tl("why-" + failWhy(reason));
+    if (!wasOpen && DRIVER) { try { NAT && NAT.googleWhy && NAT.googleWhy(); } catch (e) {} }   // (the box looks where its way to Google stops, on a thread of its own: CarStats.google)
     const daily = /per.?day|daily|PerDay|RPD|requests per day/i.test(reason);
     if (quota || daily) { gqKeep(code, daily); aside(model, daily ? nextReset() : now + ASIDE_MS); }   // 24.22: Google's own limit, kept
     const noNet = code === 0 && !wasOpen && /network|fetch|offline/i.test(reason);
@@ -2235,7 +2244,7 @@
     if (NOWARM) return "off"; if (S.state !== "idle") return "talk";
     if (!S.conf || !S.conf.key || !T() || typeof GeminiLive === "undefined") return "nokey";
     if (window.Shush && Shush.silent) return "silent"; if (window.FaridaAsleep) return "screen"; if (window.Ears && Ears.muted) return "mic";
-    if (why()) return "off-" + why(); if (S.netDown || navigator.onLine === false) return "net"; if (!rested().length) return "quota";
+    if (why()) return "off-" + why(); if (S.netDown || offLine()) return "net"; if (!rested().length) return "quota";
     if (S.test) return S.test.ready ? "" : "test";
     const now = Date.now(), face = faceNow();
     if (night() && !face && !DRIVER) return "night";
@@ -2439,7 +2448,7 @@
   /** her voice can't answer now: she answers in writing. 24.3: silent (his meeting), never a sound; 22.5: today's limit, or backing off (one try a minute) */
   const mustWrite = () => silentNow() || overQuota(why()) || (why() === "backoff" && Date.now() - S.backoffTry < 60000);
   /** her pen can write now: its own line and its own limit at Google, whatever her voice can do */
-  const penOk = () => !!(pen && !pen.down && S.conf && S.conf.key && T() && T().scribeSetup && !S.netDown && navigator.onLine !== false);
+  const penOk = () => !!(pen && !pen.down && S.conf && S.conf.key && T() && T().scribeSetup && !S.netDown && !offLine());
   /** her name. Sure = the talk opens from just before it; heard once, quickly = a hunch first */
   function wakeByName(c, w) {
     if (S.state !== "idle" || window.FaridaAsleep || window.FaridaRec) return;
@@ -2619,7 +2628,7 @@
   function wrNote(code) { const r = WR.rec; if (r && r.tl.length < 240) r.tl.push(Math.max(0, Date.now() - r.t0) + " " + code); }
   function wrOver() {
     const r = WR.rec; if (!r || WR.busy || WR.showing || writing()) return;
-    WR.rec = null; try { if (window.Mind) Mind.talked({ lines: r.quiet ? [] : r.tr, who: r.who, place: Mind.place(), mins: (WR.at - r.t0) / 60000, log: r.tl }); } catch (e) { log("mind: " + e.message); }
+    WR.rec = null; try { if (window.Mind) Mind.talked({ lines: r.quiet ? [] : r.tr, who: r.who, place: Mind.place(), mins: (WR.at - r.t0) / 60000, log: r.tl, t0: r.t0 }); } catch (e) { log("mind: " + e.message); }
   }
   function writeNote() {
     if (window.Shush && Shush.silent) return "\n\n(مهم: إنتي في وضع السكوت عشان هو في اجتماع أو مشغول: ممنوع أي صوت، فبتكلّميه كتابة بس: ردك بيتكتب سطور تحت عينيك على الشاشة. " +
@@ -2697,7 +2706,7 @@
   }
   /** build 24 p3: does Google answer at all now? (2.5 s) */
   async function netProbe() {
-    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 2500);
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), DRIVER ? 9000 : 2500);
     try { await fetch("https://generativelanguage.googleapis.com/", { method: "HEAD", mode: "no-cors", cache: "no-store", signal: ac.signal }); return true; }
     catch (e) { return false; } finally { clearTimeout(to); }
   }
@@ -2985,7 +2994,7 @@
     G.errRun++; G.st = "e" + S.checkErr;
     if (e.code === 0) {
       // build 23: the NAS answered in the last 2 min = the line works, only Google didn't: not «no internet»
-      if (now - Math.max(S.nasSeen || 0, EARS.last || 0) > 120000) S.netDown = true;
+      if (now - Math.max(S.nasSeen || 0, EARS.last || 0) > 120000 && !(DRIVER && e.timeout)) S.netDown = true;   // (his car: a slow answer is no cut line)
       S.checkOff = now + 30000;
       if (away && e.timeout) S.gOffUntil = now + 3600000;   // at work a slow Google costs his data for nothing: an hour
     } else if (e.code === 429) {
@@ -3075,7 +3084,7 @@
     if (micShut()) { tapNone("mic"); try { EarSign.nudge(); } catch (e) {} return false; }   // build 79: never «أيوه؟» with nobody listening (the ear and the button say why)
     // 24.5: a tap right after a voice at her that the NAS called «not her»: he had called her (learnt, `miss`)
     try { if (window.Spot && Spot.missed && Spot.missed(8000)) S.miss = (S.miss || 0) + 1; } catch (e) {}
-    if (navigator.onLine === false && noNetSaid()) { tapNone("net"); lastMood = "?"; mood(); return false; }   // (no Wi-Fi at all: nothing to try)
+    if (offLine() && noNetSaid()) { tapNone("net"); lastMood = "?"; mood(); return false; }   // (no Wi-Fi at all: nothing to try)
     open(null, TAP, "tap"); if (S.state !== "idle") { tp.open++; return true; } noNetSaid();
     tapNone(why() || "no"); lastMood = "?"; mood(); return false;
   }
@@ -3084,12 +3093,12 @@
   //      her own voice, kept on the tablet: that there is no internet, and that his phone's hotspot brings her back. Only to somebody who touched her or called her, never by herself
   const NET_SAY_MS = 15000, NET_EAR_MS = 3 * 60000;
   /** neither Google nor the house can be reached */
-  const cutOff = () => (S.netDown || navigator.onLine === false) && !(navigator.onLine !== false && earsOn() && !placeAway());
+  const cutOff = () => (S.netDown || offLine()) && !(!offLine() && earsOn() && !placeAway());
   function noNetSaid() {
     const K = window.FaridaKept, now = Date.now(); if (!cutOff() || S.test || S.state !== "idle" || readyNo() || micShut() || singing() || solo() || now - (S.netSaid || 0) < NET_SAY_MS) return false;
     const x = K && K.pick("net-out"); if (!x) return false; S.netSaid = now; S.netSays = (S.netSays || 0) + 1; log("no internet and no house: she says so");
     // (one connection that failed is no power cut: where the tablet has a network, Google is looked at first)
-    (navigator.onLine === false ? Promise.resolve(false) : netProbe()).then((up) => { if (!up) return K.pcm(x); S.netDown = false; S.netSaid = 0; S.netSays--; log("no: Google is there"); return null; }).then((p) => { if (!p || !cutOff() || S.state !== "idle" || readyNo()) return; K.said(x); return soloSay({ t: x.t, pcm: p, at: now, mine: () => true }); }).catch((e) => log("no net: " + e.message)); return true;
+    (offLine() ? Promise.resolve(false) : netProbe()).then((up) => { if (!up) return K.pcm(x); S.netDown = false; S.netSaid = 0; S.netSays--; log("no: Google is there"); return null; }).then((p) => { if (!p || !cutOff() || S.state !== "idle" || readyNo()) return; K.said(x); return soloSay({ t: x.t, pcm: p, at: now, mine: () => true }); }).catch((e) => log("no net: " + e.message)); return true;
   }
   const someone = () => faceNow() || seenWithin(WOKE.seenMs);
   function wokeTalk() {

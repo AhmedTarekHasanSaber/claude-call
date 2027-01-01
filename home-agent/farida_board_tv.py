@@ -9,7 +9,7 @@
 import hmac, json, re, threading, time, uuid
 from datetime import datetime
 
-import farida_board, farida_say
+import farida_board, farida_kinds, farida_say
 
 NEED = 25            # Farida TV's first build with BoardActivity
 MORE_S = 2           # seconds: a second star put right after the first rides along (was 5: he said Dec 27 «التلفزيون بيتاخر اوي … التابلت بيعرضها اسرع منه بكتير»)
@@ -77,7 +77,7 @@ def _ver():
     """Farida TV's build on the TV; a good answer is kept an hour (one adb call less each time)"""
     v, t = _st["ver"]
     if v >= NEED and time.time() - t < 3600: return v
-    try: v = int(re.sub(r"\D", "", str(_st["tv"]("appver", "com.claudecall.tv")).split("\n")[-1]) or 0)
+    try: v = int(re.sub(r"\D", "", str(_st["tv"]("appver", farida_kinds.pkg())).split("\n")[-1]) or 0)
     except (ValueError, IndexError, TypeError): v = 0
     _st["ver"] = (v, time.time()); return v
 
@@ -86,6 +86,7 @@ def once(sleep=time.sleep, now=time.time):
     """one look after a kick -> what happened (for -diag, counts only)"""
     if not fresh(farida_board.get(), learn=False):
         fresh(farida_board.get()); return ""   # (a delete / an edit: only learnt)
+    if not farida_kinds.may("tv", "board"): fresh(farida_board.get()); return ""   # Jan 1, 2027: his switch of the TV (only learnt)
     tv, pre = _st["tv"], None
     if tv:   # the TV is woken NOW, while her sentence is being made (both take seconds: side by side, not one after the other)
         was = str(tv("status") or "").startswith("on"); w = {}

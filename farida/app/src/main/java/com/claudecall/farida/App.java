@@ -17,6 +17,14 @@ public class App extends Application {
         super.onCreate();
         try { Hush.heal(this); } catch (Throwable ignored) { }
         if (!hers(this)) return;
+        begin();
+    }
+    private boolean began;
+    /** all that starts with her process; called again by her face, for a process that started while nothing of hers might run (Kind.quiet) and now may */
+    void begin() {
+        if (began || Kind.quiet(this)) return;   // Jan 1, 2027: a TV (the house opens its screens), or an app of before that gave all it had to the one Farida
+        began = true;
+        try { Kind.doors(this); } catch (Throwable ignored) { }
         try { Diag.open(this); } catch (Throwable ignored) { }
         try { CarDebug.start(this); } catch (Throwable ignored) { }   // farida-car: in the car only (debugging kept on, her name «فريدة كار»)
         try { if (!Kid.build(this)) HisPlaces.start(this); } catch (Throwable ignored) { }   // (never on Layan's phone: her places are KidPlace's, never «his»)   // build 147: his places, on the tablet and in the car
