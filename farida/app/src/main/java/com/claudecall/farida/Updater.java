@@ -170,7 +170,7 @@ final class Updater {
                     Nas.Res d = Nas.fetch(app, "dist/" + own(app) + "-version.json", 15000, false); String b = Nas.base(app);
                     if (d.code == 200 && !b.isEmpty()) { txt = d.text(); src = b + "/dist/"; }
                 }
-                if (Kid.build(app) && !Diag.localNet(app)) { lookV = -1; return; }   // (Layan's phone: her ~80 MB never over mobile data; on a Wi-Fi)
+                if (Kid.build(app) && !Diag.localNet(app)) { lookV = -3; return; }   // (Layan's phone: her ~80 MB never over mobile data; on a Wi-Fi)
                 if (txt == null) {
                     HttpURLConnection h = (HttpURLConnection) new URL(RAW + (car ? own(app) + "-version.json?t=" : "farida-version.json?t=") + System.currentTimeMillis() / 60000).openConnection();
                     h.setConnectTimeout(10000); h.setReadTimeout(20000); h.setUseCaches(false);

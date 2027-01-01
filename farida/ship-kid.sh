@@ -13,7 +13,13 @@ T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 sign() { "$T/apksigner" verify --print-certs "$1" 2>/dev/null | grep -m1 "SHA-256 digest"; }
 [ -n "$(sign "$A")" ] && [ "$(sign "$A")" = "$(sign "dist/farida.apk")" ] || { echo "another signature: her phone would refuse it"; exit 1; }
 [ "$(du -m "$A" | cut -f1)" -le 88 ] || { echo "$(du -m "$A" | cut -f1) MB: too near GitHub's 100 MB for one file, nothing was put in dist/ (what grew? unzip -lv)"; exit 1; }
-cp "$A" "dist/$F.apk"
+M=$(mktemp -d); cp "$A" "$M/$F.apk"   # (nothing goes into dist/ till every file of this number is built and checked)
+# a 32-bit TV's file of the same build (notes/devices/mega.md): only once it is needed (`TV32=1` the first time, then while it is there)
+if [ "$W" = phone ] && { [ -n "$TV32" ] || [ -f dist/farida-32.apk ]; }; then
+  android/gradlew -q -p farida assembleRelease -PversionCode="$N" -Pphone -Pabi=armeabi-v7a
+  [ "$(sign "$A")" = "$(sign dist/farida.apk)" ] && cp "$A" "$M/farida-32.apk" || { echo "farida-32: another signature"; exit 1; }
+fi
+cp "$M/$F.apk" "dist/$F.apk"
 python3 -I -S - "$F" "$N" "$3" <<'P'
 import hashlib, json, os, sys
 w = sys.argv[1]; kinds = {}
@@ -23,10 +29,9 @@ if w == "farida":   # the first number that can be a TV or the car too (Kind.jav
 json.dump({"versionCode": int(sys.argv[2]), "sha256": hashlib.sha256(open(f"dist/{w}.apk", "rb").read()).hexdigest(), "size": os.path.getsize(f"dist/{w}.apk"), "notes": sys.argv[3], **kinds}, open(f"dist/{w}-version.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 P
 echo "$W $N: $(du -m "dist/$F.apk" | cut -f1) MB"
-# a 32-bit TV's file of the same build (notes/devices/mega.md): only once it is needed (`TV32=1` the first time, then while it is there)
-if [ "$W" = phone ] && { [ -n "$TV32" ] || [ -f dist/farida-32.apk ]; }; then
-  android/gradlew -q -p farida assembleRelease -PversionCode="$N" -Pphone -Pabi=armeabi-v7a
-  [ "$(sign "$A")" = "$(sign dist/farida.apk)" ] && cp "$A" dist/farida-32.apk || { echo "farida-32: another signature"; exit 1; }
+if [ -f "$M/farida-32.apk" ]; then
+  cp "$M/farida-32.apk" dist/farida-32.apk
   python3 -I -S -c "import hashlib,json,sys;b=open('dist/farida-32.apk','rb').read();json.dump({'versionCode':int(sys.argv[1]),'sha256':hashlib.sha256(b).hexdigest(),'size':len(b)},open('dist/farida-32-version.json','w'),indent=1)" "$N"
   echo "farida-32 $N: $(du -m dist/farida-32.apk | cut -f1) MB"
 fi
+rm -rf "$M"

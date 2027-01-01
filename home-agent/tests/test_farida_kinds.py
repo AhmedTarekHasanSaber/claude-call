@@ -52,6 +52,7 @@ class Switches(Base):
         with mock.patch.object(A, "FARIDA_APK", apk), mock.patch.object(A, "FARIDA_APK_INFO", info), mock.patch.dict(A._farida_sync, {"t": 0.0, "bad": 0}), mock.patch.object(A, "_gh_whole", return_value=data), \
              mock.patch.object(A.urllib.request, "urlopen", return_value=mock.Mock(read=lambda: json.dumps(vj).encode())):
             self.assertEqual(A._farida_apk_fetch(), 179); self.assertEqual(A._farida_kinds_from(), 179)
+            json.dump({"versionCode": 179}, open(info, "w")); A._farida_sync["t"] = 0.0; self.assertEqual(A._farida_apk_fetch(), 179); self.assertEqual(A._farida_kinds_from(), 179)   # (the same build taken by a house of before)
             vj.pop("kinds"); vj["versionCode"] = 180; A._farida_sync["t"] = 0.0; self.assertEqual(A._farida_apk_fetch(), 180); self.assertEqual(A._farida_kinds_from(), 0)   # (a build of before again: no TV in it)
 
 
@@ -110,7 +111,7 @@ class OneOnTheTv(Base):
         import hashlib, io
         apk = b"PK32"; info = {"versionCode": 180, "sha256": hashlib.sha256(apk).hexdigest()}; asked = []; chips = ["arm64-v8a,armeabi-v7a"]; f = self.d + "/tv.apk"; self.addCleanup(A._tv32.update, v=0)
         def get(u, timeout=0): asked.append(u); return io.BytesIO(json.dumps(info).encode() if ".json" in u else apk)
-        with mock.patch.object(A, "tv", side_effect=lambda *a, **k: chips[0]), mock.patch.object(A.urllib.request, "urlopen", side_effect=get), mock.patch.object(A, "TV_APK", f):
+        with mock.patch.object(A, "tv", side_effect=lambda *a, **k: chips[0]), mock.patch.object(A.urllib.request, "urlopen", side_effect=get), mock.patch.object(A, "TV32_APK", f):
             for c in ("arm64-v8a,armeabi-v7a", "", "no device"): chips[0] = c; self.assertEqual(A._tv_one_apk()[0], A.FARIDA_APK)
             self.assertEqual(asked, []); chips[0] = "armeabi-v7a,armeabi"; self.assertEqual(A._tv_one_apk(), (f, 180))
             with open(f, "rb") as h: self.assertEqual(h.read(), apk)

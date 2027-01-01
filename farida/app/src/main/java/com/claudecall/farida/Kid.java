@@ -67,13 +67,15 @@ final class Kid {
     }
 
     /** her place: "ask" | "perm" | "paused" | "fg" | "on" (163's words) */
-    static String place(Context c) { if (!KidPlace.agreed(c) && KidNas.prefs(c).getBoolean("noPlace", false)) return "none"; String w = KidPlace.word(c); int i = w.indexOf(' '); return i > 0 ? w.substring(0, i) : w; }
+    static String place(Context c) { if (KidNas.prefs(c).getBoolean("noPlace", false)) return "none"; String w = KidPlace.word(c); int i = w.indexOf(' '); return i > 0 ? w.substring(0, i) : w; }
 
     /** Jan 1: one device says where its person is; on another one of theirs (and on any of his own) the question is never asked */
     private static void noPlace(Context c, boolean no) { if (no != KidNas.prefs(c).getBoolean("noPlace", false)) KidNas.prefs(c).edit().putBoolean("noPlace", no).apply(); }
 
     /** her ONE yes (163): the house knows her places and she is on her father's map */
+    private static boolean again;   // (her yes was there already: it was the card «أندرويد لسه مش سامح» she touched)
     static void agree(Activity a) {
+        again = KidPlace.agreed(a);
         KidNas.prefs(a).edit().putBoolean("placeOk", true).apply(); KidPlace.mapTo(a, true);
         if (!KidPlace.allowed(a)) {
             a.requestPermissions(Build.VERSION.SDK_INT >= 33
@@ -90,7 +92,7 @@ final class Kid {
         if (code != ASK_LOC && code != ASK_BG) return false;
         if (code == ASK_LOC && KidPlace.agreed(a) && KidPlace.allowed(a) && !KidPlace.always(a))
             a.requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, ASK_BG);
-        if (code == ASK_LOC && KidPlace.agreed(a) && !KidPlace.allowed(a) && !a.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION))   // (Android asks no more: its own page of her is the only way left)
+        if (code == ASK_LOC && again && !KidPlace.allowed(a) && !a.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION))   // (Android asks no more: its own page of her is the only way left)
             try { a.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + a.getPackageName()))); } catch (Throwable ignored) { }
         KidPlace.sync(a, true);
         return true;

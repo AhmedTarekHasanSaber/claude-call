@@ -3633,17 +3633,17 @@ def _tv_app_ready():
     return ok or have > 0
 
 def _tv_one_apk():
-    """(the one Farida's file for this TV's chips, its number): the house's own, or for a 32-bit TV the same build's second file from GitHub (dist/farida-32.apk; checked by its sha256, kept where Claude TV's was)"""
+    """(the one Farida's file for this TV's chips, its number): the house's own, or for a 32-bit TV the same build's second file from GitHub (dist/farida-32.apk; checked by its sha256)"""
     chips = str(tv("abi") or "")
     if "arm64-v8a" in chips or "armeabi" not in chips: return FARIDA_APK, _farida_apk_v()
     u = f"https://raw.githubusercontent.com/{REPO}/main/dist/farida-32"; info = json.loads(urllib.request.urlopen(f"{u}-version.json?t={int(time.time())}", timeout=20).read()); v = int(info["versionCode"])
-    if not _tv32["v"] == v or not os.path.exists(TV_APK):
+    if not _tv32["v"] == v or not os.path.exists(TV32_APK):
         data = urllib.request.urlopen(f"{u}.apk?t={int(time.time())}", timeout=300).read()
         if hashlib.sha256(data).hexdigest() != info["sha256"]: raise ValueError("farida-32.apk isn't whole")
-        with open(TV_APK, "wb") as f: f.write(data)
+        with open(TV32_APK, "wb") as f: f.write(data)
         _tv32["v"] = v
-    return TV_APK, v
-_tv32 = {"v": 0}   # (RAM: which number of it stands in TV_APK)
+    return TV32_APK, v
+_tv32, TV32_APK = {"v": 0}, "/data/farida-32.apk"   # (RAM: which number of it stands there)
 
 def _tv_one_ready():
     """the same for the one Farida on the TV (Jan 1, 2027): the file the house holds for every device (dist/farida.apk, FARIDA_APK), never a second copy"""
@@ -11353,6 +11353,9 @@ def _farida_apk_fetch():
         vj = json.loads(urllib.request.urlopen(
             f"https://raw.githubusercontent.com/{REPO}/main/dist/farida-version.json?t={int(time.time())}", timeout=20).read())
         want, sha = int(vj["versionCode"]), str(vj.get("sha256") or "").lower()
+        if want == have and vj.get("kinds") and not _farida_kinds_from():   # (a house of before took this very build and kept only its number)
+            with open(FARIDA_APK_INFO) as f: i = json.load(f)
+            with open(FARIDA_APK_INFO, "w") as f: json.dump({**i, "kinds": int(vj["kinds"])}, f)
         if want <= have: return have
         data = _gh_whole(f"https://raw.githubusercontent.com/{REPO}/main/dist/farida.apk?t={int(time.time())}")
         if not data.startswith(b"PK"): raise ValueError("not an apk")

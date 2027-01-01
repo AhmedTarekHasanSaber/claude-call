@@ -185,12 +185,12 @@ def let_in(t, h, app=""):
     if i and (i == to or not to and who(i) == k): _save(); return i   # (it is that one already)
     if i: _drop(i)
     if to not in _d: to = _new(k, t.get("n", ""))
-    v = _d[to]; farida_board.forget(v["h"] if v.get("h") != h else ""); v["h"] = h
+    v = _d[to]; was = v["h"] if v.get("h") != h else ""; v["h"] = h
     if k != HIM and not head(k): v["main"] = 1
     if not isinstance(v.get("f"), dict):   # a copy of its person's; his own: everything
         f = _all(k) if k == HIM else dict((P._more.get(k) or {}).get("f") or {}) or None
         if f: v["f"] = f
-    _save(); return to
+    _save(); farida_board.forget(was); return to
 
 
 def _drop(i):
