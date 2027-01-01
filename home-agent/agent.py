@@ -1415,7 +1415,7 @@ def serve_clips(outside=False):
                 if p == "/farida/cmd": obj = {"id": obj.get("id"), "text": obj.get("text"), "said": obj.get("said"), "sure": obj.get("sure") is True, "_car": True}
             elif isinstance(obj, dict): obj.pop("_car", None)
             if car and p == "/farida/hear" and isinstance(obj, dict): obj.pop("keep", None); obj.pop("who", None); obj["_car"] = True   # (what is heard around her there isn't kept: only her talks)
-            if car and p == "/farida/talk" and isinstance(obj, dict): obj = {**{k: obj.get(k) for k in ("lines", "mins", "log")}, "_car": True}   # Dec 29 (he said «فريده العربيه ليها full access . read and write»)
+            if car and p == "/farida/talk" and isinstance(obj, dict): obj = {**{k: obj.get(k) for k in ("lines", "mins", "log", "t0")}, "_car": True}   # Dec 29 (he said «فريده العربيه ليها full access . read and write»)
             if p == "/farida/news" and isinstance(obj, dict) and "tv" in obj and (car or _via_of(ip) != "lan"): return self._send(403, {"error": "at home only"})   # Dec 31
             if car and p == "/farida/mind": return self._send(*_farida_car_mind(obj))
             if p == "/farida/hear" and isinstance(obj, dict) and not kidh: obj["_lan"] = _via_of(ip) == "lan" and not car; obj["_car"] = car; obj["_dev"] = "car" if car else "tablet"; obj["_home"] = _via_of(ip) == "lan"   # (Dec 25: her name's call is looked at as a voice at home only)
@@ -14468,21 +14468,22 @@ def farida_talk_in(obj):
         if t: lines.append({"r": l["r"], "t": t, **({"w": l["w"]} if l["r"] == "he" and isinstance(l.get("w"), str) and l["w"] in by and not obj.get("_car") else {})})
     try: mins = max(0.0, min(60.0, float(obj.get("mins") or 0)))
     except (TypeError, ValueError): mins = 0.0
-    now = time.time()
+    now = time.time(); t0 = obj.get("t0")   # when it began on her own clock: a talk that waited for the house came with the minute it was sent in (Jan 1, 2027)
+    t0 = {"t0": int(t0)} if isinstance(t0, (int, float)) and not isinstance(t0, bool) and now - 7 * 86400 < t0 <= now + 60 else {}
     if not any(l["r"] == "he" for l in lines):   # none of his words were written down, or she was silent (Dec 23): when things happened, for the reader of `house farida talks` only
         if _talk_log(obj.get("log")):
             with _mind["lock"]:
                 bare = [x for x in _mind["past"] if x.get("bare")]
                 _mind["past"] = [x for x in _mind["past"] if not (len(bare) >= MIND_BARE_N and x is bare[0])] + [{
                     "at": now, "who": _mind_ids(obj.get("who"), _mind_people_names()), "place": at_,
-                    "lines": lines, "mins": round(mins, 1), "log": _talk_log(obj.get("log")), "bare": 1}]
+                    "lines": lines, "mins": round(mins, 1), "log": _talk_log(obj.get("log")), "bare": 1, **t0}]
         return 200, {"ok": True, "kept": False}
     with _mind["lock"]:
         known = _mind_people_names()
         who = _mind_ids(obj.get("who"), known)
         place = at_
         log = _talk_log(obj.get("log"))
-        _mind["talks"].append({"at": now, "who": who, "place": place, "lines": lines, "mins": round(mins, 1), **({"log": log} if log else {}), **({"pal": 1} if obj.get("pal") and len(who) == 1 else {})})
+        _mind["talks"].append({"at": now, "who": who, "place": place, "lines": lines, "mins": round(mins, 1), **({"log": log} if log else {}), **({"pal": 1} if obj.get("pal") and len(who) == 1 else {}), **t0})
         _mind["talks"] = [x for x in _mind["talks"] if now - x["at"] < 86400][-60:]
         _mind["talk_end"] = now
         s = _mind_store()
@@ -15185,7 +15186,7 @@ def _farida_talks_view(n=20, skip=0):
     role = {"owner": "owner", "family": "family"}
     out = []
     for x in l[max(0, skip):max(0, skip) + max(1, min(60, n))]:
-        out.append({"at": time.strftime("%F %T", time.localtime(x["at"])), "mins": x.get("mins"), "place": x.get("place"),
+        out.append({"at": time.strftime("%F %T", time.localtime(x["at"])), **({"began": time.strftime("%F %T", time.localtime(x["t0"]))} if x.get("t0") else {}), "mins": x.get("mins"), "place": x.get("place"),
                     "who": [role.get((names.get(i) or {}).get("role"), "guest") for i in x.get("who") or []],
                     **({"call": 1} if x.get("call") else {}), **({"log": x["log"]} if x.get("log") else {}),
                     "lines": [("H: " if y["r"] == "he" else "F: ") + mask(y["t"]) for y in x.get("lines") or []]})

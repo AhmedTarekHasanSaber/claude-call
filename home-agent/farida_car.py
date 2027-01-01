@@ -57,9 +57,26 @@ def take(key, lan, now=None):
 def paired(): return bool(_load().get("key"))
 def open_now(now=None): return (now or time.time()) < S["till"]
 
+LAST, LAST_EVERY, BORN = "/data/farida_car_last.json", 900, time.time()   # Jan 1, 2027: «never seen» after a restart of the house was read as «179 didn't reach it», and it had: the time of her last word is kept (one tiny write a quarter of an hour at most, only while she talks to the house)
+def _last_keep(now, via):
+    if now - S.get("last_w", 0) < LAST_EVERY: return
+    S["last_w"] = now
+    try:
+        with open(LAST + ".tmp", "w") as fh: json.dump({"t": int(now), "via": via}, fh)
+        os.replace(LAST + ".tmp", LAST)
+    except OSError: pass
+def last(now=None):
+    """her last word to the house in words, whatever restarted since (to a quarter of an hour)"""
+    now = now or time.time(); t = S["t"]
+    if not t:
+        try:
+            with open(LAST) as fh: t = json.load(fh)["t"]
+        except (OSError, ValueError, KeyError, TypeError): t = 0
+    return (f"her last word: {time.strftime('%m-%d %H:%M', time.localtime(t))}" if t else "no word of hers is kept") + f"; the house's own counts are from {time.strftime('%m-%d %H:%M', time.localtime(BORN))} on"
+
 def seen(via, now=None, **k):
     """a word from the car; → minutes of silence before it when they were more than 10 (else 0)"""
-    now = now or time.time(); was = S["t"]; S.update(t=now, via=via, **k); S["asked"] += 1
+    now = now or time.time(); was = S["t"]; S.update(t=now, via=via, **k); S["asked"] += 1; _last_keep(now, via)
     return round((now - was) / 60) if was and now - was > 600 else 0
 
 def heard(code, ans, ms, n=0):
@@ -352,11 +369,11 @@ def stats(n="", now=None):
     try: k = max(1, min(3000, int(str(n).strip() or 120)))
     except ValueError: k = 120
     x = list(STATS)[-k:]
-    return (f"{len(STATS)} lines, the last came {int(now - S['stats_at'])} s ago" if S.get("stats_at") else "no numbers from the box yet") + ("\n" + "\n".join(x) if x else "")
+    return (f"{len(STATS)} lines, the last came {int(now - S['stats_at'])} s ago" if S.get("stats_at") else "no numbers from the box since the house started (" + last(now) + ")") + ("\n" + "\n".join(x) if x else "")
 
 
 def view(now=None):
     """`house farida car`"""
     now = now or time.time(); d = _load()
-    return json.dumps({"paired": bool(d.get("key")), "paired_at": d.get("at", ""), "open_for_s": max(0, int(S["till"] - now)), "seen_ago_s": int(now - S["t"]) if S["t"] else None,
+    return json.dumps({"paired": bool(d.get("key")), "paired_at": d.get("at", ""), "open_for_s": max(0, int(S["till"] - now)), "seen_ago_s": int(now - S["t"]) if S["t"] else None, "last": last(now),
                        "via": S["via"], "app": S["v"], "tailscale": S["ts"], "asked": S["asked"], "refused": S["no"], "device": S["dev"], "talk": S["tk"], "ears": {**{k: v for k, v in S["ears"].items() if k != "ms"}, "ms": sorted(S["ears"]["ms"])[len(S["ears"]["ms"]) // 2] if S["ears"]["ms"] else None}, "errors": list(S["lines"])}, ensure_ascii=False)
