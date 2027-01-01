@@ -622,6 +622,16 @@ public class MainActivity extends Activity {
         pending.clear();
     }
 
+    /** Jan 1, 2027: on a box that has the plain file (from its own browser, no laptop yet) Android opens nothing for her from behind another app, nor her face with the car, without this leave: asked once a start, till it is given or he says later */
+    private boolean overAsked;
+    private void overAsk() {
+        if (overAsked || Build.VERSION.SDK_INT < 23 || !Kid.every(this) || !Car.on(this) || AutoTap.there(this) || !hasAll() || android.provider.Settings.canDrawOverlays(this) || Nas.prefs(this).getBoolean("overNo", false)) return;
+        overAsked = true;
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert).setTitle("إذن واحد للعربية").setMessage("عشان فريدة تفتح لوحدها مع العربية، وتشغّل الخرايط والأغاني: اسمح لها تظهر فوق البرامج التانية")
+            .setPositiveButton("افتح الإعداد", (d, w) -> { try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getPackageName()))); } catch (Throwable e) { Diag.add("car: no page for the overlay leave"); } })
+            .setNegativeButton("بعدين", (d, w) -> Nas.prefs(this).edit().putBoolean("overNo", true).apply()).show();
+    }
+
     void askAll() {
         askedAt = System.currentTimeMillis();
         if (Build.VERSION.SDK_INT >= 23) asking = true;
