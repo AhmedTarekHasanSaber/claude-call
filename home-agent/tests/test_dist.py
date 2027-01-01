@@ -67,12 +67,17 @@ class DistMirror(unittest.TestCase):
     def test_the_one_apk_is_one_file_for_the_tablet_and_the_phones(self):   # Jan 1, 2027
         with mock.patch.object(agent, "FARIDA_APK", "/none"): self.assertIsNone(agent.dist_file("farida.apk")); self.assertIsNone(agent.dist_file("farida-version.json"))
         a, j = self.one(177); self.assertEqual(agent.dist_file("farida.apk")[0], a); d = json.load(open(agent.dist_file("farida-version.json")[0])); self.assertEqual((d["versionCode"], len(d["sha256"])), (177, 64))
-        self.assertEqual(agent._farida_tab_apk(), (a, j, 177)); self.assertIn("farida-phone.apk", agent.DIST_APPS.values())   # (the app of before is still given, as it was)
+        self.assertTrue(agent.farida_places_op({})["farida_door"]); self.assertEqual(agent._farida_tab_apk(), (a, j, 177)); self.assertIn("farida-phone.apk", agent.DIST_APPS.values())   # (the app of before is still given, as it was)
 
     def test_the_tablet_alone_can_go_back(self):
         a, j = self.one(177); self.v["versionCode"] = 178; agent.dist_sync_once()
         self.assertEqual(agent._farida_tab_apk()[2], 178); self.assertTrue(agent._farida_tab_apk()[0].endswith("farida-tablet.apk")); self.assertEqual(agent.dist_file("farida.apk")[0], a)   # the phones stay on the one APK
-        self.one(179); self.assertEqual(agent._farida_tab_apk()[2], 179)   # forward again: the next number
+        sent = []; run = lambda a, **k: sent.append(a[-1]) or mock.Mock(stdout="", stderr="")   # by the NAS's cable too: the file is the one whose number is asked for
+        with mock.patch.object(agent.subprocess, "run", run): agent._farida_usb({}, 178, 0)
+        self.assertIn("$D/dist/farida-tablet.apk:/f.apk:ro", sent[0])
+        self.one(179)
+        with mock.patch.object(agent.subprocess, "run", run): agent._farida_usb({}, 179, 0)
+        self.assertIn("$D/farida.apk:/f.apk:ro", sent[1]); self.assertEqual(agent._farida_tab_apk()[2], 179)   # forward again: the next number
 
     def test_no_way_back_up_there_says_nothing(self):
         said = []; real = agent.urllib.request.urlopen

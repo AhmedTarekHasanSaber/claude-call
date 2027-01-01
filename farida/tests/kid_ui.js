@@ -81,10 +81,10 @@ async function open(b, car, role, hour, who) {
     ok(await p.evaluate(() => FaridaKid.off('board.js') && FaridaKid.off('clock') && FaridaKid.off('cameras')), 'phone: nothing that he did not open');
     ok(!errs.length, 'phone: no errors: ' + errs.slice(0, 3)); await p.close();
   }
-  { // her app of before brings the one Farida: offered once the house has it, only on her tap; then her mic closes and it offers to go
+  { // her app of before brings the one Farida: never offered any more (Jan 1, 2027: that file takes no more updates, the phone moves by hand); one already asked for still says how far it is, then her mic closes and it offers to go
     const { p, errs } = await open(b, false, 'paired', 14); await p.waitForTimeout(1500); ok(!await p.$('#kidLink'), 'move: nothing said while the house has none (an older app too)'); await p.close();
     const q = (await open(b, false, 'paired', 14)), P = q.p; await P.addInitScript(() => { window.__one = 'new'; window.__mv = []; FaridaNative.kidOne = () => window.__one; FaridaNative.kidMove = () => { window.__mv.push('go'); window.__one = '%7'; }; FaridaNative.kidBye = () => window.__mv.push('bye'); });
-    await P.reload(); await P.waitForSelector('#oneGo', { timeout: 9000 }); ok(!(await P.evaluate(() => window.__mv.length)), 'move: never by itself');
+    await P.reload(); await P.waitForTimeout(4000); ok(!await P.$('#oneGo') && !(await P.evaluate(() => window.__mv.length)), 'move: never offered, never by itself'); await P.evaluate(() => { window.__one = 'no'; }); await P.waitForSelector('#oneGo', { timeout: 9000 });
     await P.click('#oneGo'); await P.waitForSelector('#onePc'); await P.evaluate(() => { window.__one = '%55'; }); await P.waitForTimeout(1300); ok(await P.textContent('#onePc') === '55%', 'move: how far it is');
     await P.evaluate(() => { window.__one = 'no'; }); await P.waitForTimeout(1300); ok(await P.isVisible('#oneGo'), 'move: again when it did not work');
     await P.evaluate(() => { window.__one = 'in'; }); await P.waitForSelector('#oneBye'); if (OUT) await P.screenshot({ path: path.join(OUT, 'kid-move.png') });

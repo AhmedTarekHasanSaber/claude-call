@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 
 // «فريدة» on the Huawei MatePad (he asked Dec 19: like Alexa, with eyes that make expressions like EMO, a camera, a mic
 // and a speaker). A full-screen WebView over the face page in assets/ (served from a fake https origin so the camera
-// and mic work). Built with the phone app's gradle: ../android/gradlew -p farida assembleRelease -PversionCode=N
+// and mic work). Built with the phone app's gradle: farida/ship-kid.sh phone N (Jan 1, 2027: -Pphone is the one for the tablet too; the plain build is only its way back, notes/devices/one-apk-built.md)
 def vc = (project.findProperty('versionCode') ?: '1') as Integer
 def ks = System.getenv('CC_KEYSTORE')
 // farida-car (he said Dec 26: «application واحد اسمه فريدة كار … ابني عليه بقية فريدة كلّها»): -Pcar builds the very same Farida as

@@ -4529,8 +4529,8 @@
         if (b) b.textContent = String(list.length) + " " + tr("· اللوجو واللينك والكلام"); };
       // (a map refresh redraws the persons: the code shown stays its 10 minutes)
       let codeLast = null; const devCount = () => (raw.farida_mine || []).length + (more || []).reduce((n, k) => n + (k.devs || []).length, 0);   // (one more linked = the code is used)
-      // Jan 1: where a new device gets the one Farida from (the house itself, on its own Wi-Fi: the door /f), beside the code it will ask for; only with a house that knows devices
-      const doorTx = () => { const m = /^https?:\/\/((?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.[0-9.]+:\d+)/.exec(localStorage.getItem("lanBase") || ""); return m && Array.isArray(raw.farida_mine) ? `<small class="wrap">${esc(tr("لسه مفيهوش فريدة؟ افتح العنوان ده في متصفح الجهاز وهو على واي فاي البيت:"))}</small><b class="fpldoor" dir="ltr" data-noi18n>${esc(m[1])}/f</b>` : ""; };
+      // Jan 1: where a new device gets the one Farida from (the house itself, on its own Wi-Fi: the door /f), beside the code it will ask for; only when the house holds the one Farida
+      const doorTx = () => { const m = /^https?:\/\/((?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.[0-9.]+:\d+)/.exec(localStorage.getItem("lanBase") || ""); return m && raw.farida_door ? `<small class="wrap">${esc(tr("لسه مفيهوش فريدة؟ افتح العنوان ده في متصفح الجهاز وهو على واي فاي البيت:"))}</small><b class="fpldoor" dir="ltr" data-noi18n>${esc(m[1])}/f</b>` : ""; };
       const codeShow = (id, code, n, t) => (codeLast = { id, code, n, t: t || Date.now() + 600000 }) && setTimeout(() => { [QA(n == null ? `.fplk[data-k="${id}"] .fplcode` : `.fplcode[data-cd="${id}"]`), n == null || id[0] === "+" ? QA("#fplpaircode") : []].flat().forEach((c) => { c.hidden = false;
         const k = (more || []).find((y) => y.id === id.replace("+", "")); if (c.id === "fplpaircode" && k) c.dataset.who = k.name || "";
         c.innerHTML = `<b dir="ltr">${esc(code.replace(/^(\d{3})(\d{3})$/, "$1 $2"))}</b><small class="wrap">${esc(tr("اكتبه في تطبيق موبايله وهو على واي فاي البيت، في خلال 10 دقايق"))}</small>${doorTx()}`; }); }, 0);

@@ -10846,7 +10846,7 @@ def farida_places_op(req):
     elif isinstance(req.get("dev"), dict): res, code = farida_devices.op(req["dev"]); diag(f"farida places: {len(farida_devices.hashes())} devices linked")   # Jan 1: {code: {who | dev, kind?, n?}} | {set: {id, n?, main?}} | {del: id}
     elif isinstance(req.get("more"), dict): res, code = farida_places.more_op(req["more"]); diag(f"farida places: {len(farida_places.more())} more of the house"); _places_kick.set()
     if res and not {"her", "more", "pic", "names", "sw", "tie", "adopt", "dev"} & set(req): _places_kick.set(); diag(f"farida places: {'one saved' if 'set' in req else 'one taken away'}, {len(farida_places.known())} kept")
-    return {"farida_places": farida_places.listed(), "farida_her": farida_places.her(), "farida_names": farida_places.names(), "farida_more": farida_places.more(runs=farida_kidapp.R), "farida_mine": farida_devices.out(farida_devices.HIM, farida_kidapp.R), "farida_soon": list(farida_kidapp.SOON), "farida_apps": farida_apps.names(), "farida_board_phones": len(farida_board._keys()), "farida_pl_pics": farida_places.pics(), **({"farida_more_code": code} if code else {}), **({"result": res} if res else {})}
+    return {"farida_places": farida_places.listed(), "farida_her": farida_places.her(), "farida_names": farida_places.names(), "farida_more": farida_places.more(runs=farida_kidapp.R), "farida_mine": farida_devices.out(farida_devices.HIM, farida_kidapp.R), "farida_door": _farida_apk_v() >= ONE_APK, "farida_soon": list(farida_kidapp.SOON), "farida_apps": farida_apps.names(), "farida_board_phones": len(farida_board._keys()), "farida_pl_pics": farida_places.pics(), **({"farida_more_code": code} if code else {}), **({"result": res} if res else {})}
 
 def _arr_pic(what, a=None):
     """the arrival card's pictures (Dec 29: what he puts in «أماكني» shows on the screens): who = whose it is (his own from there, else the one kept before), place = the place's logo, home = the home's; b"" = none"""
@@ -11047,6 +11047,8 @@ def _farida_apk_v(apk=None, info=None):
     try:
         with open(info or FARIDA_APK_INFO) as f: return int(json.load(f).get("versionCode") or 0) if os.path.exists(apk or FARIDA_APK) else 0
     except (OSError, ValueError): return 0
+
+ONE_APK = 177   # the first release whose dist/farida.apk is the one for every device: «أماكني» shows the door /f only from then (before it, /f is the tablet's own build)
 
 def _farida_tab_apk():
     """(the file, its json, its number) the home's tablet takes. Jan 1, 2027: dist/farida.apk is the one APK, the phones' too, so the way back for the tablet alone is a file of its own
@@ -11257,7 +11259,14 @@ def _gh_whole(url, tries=4):
         except OSError as e: err = e
     raise err or OSError("nothing came")
 
+_farida_apk_lk = threading.Lock()
 def _farida_apk_sync():
+    """(one fetch at a time: her own asking, the tablet's look and dist_loop all come here)"""
+    if not _farida_apk_lk.acquire(blocking=False): return _farida_apk_v()
+    try: return _farida_apk_fetch()
+    finally: _farida_apk_lk.release()
+
+def _farida_apk_fetch():
     """Her newest build from GitHub's dist/ (like Claude TV's), kept in /data for the tablet to take over the Wi-Fi.
     At most every 30 min, only while she asks; a build that didn't come whole is asked for again in 2 min (three times, then
     every 30 min). Returns the versionCode the NAS holds (0 = none)."""
@@ -15400,14 +15409,14 @@ def _usb_serial(name):
         with open(f"/sys/bus/usb/devices/{os.path.basename(name)}/serial") as fh: return fh.read().strip()
     except OSError: return ""
 
-def _farida_usb_sh(want, serial=""):
+def _farida_usb_sh(want, serial="", apk="farida.apk"):
     """The NAS runs this: a throwaway container of our image with the USB bus and the NAS's adb key waits (3 min) for the
     tablet to allow it, installs her when the tablet's build is older than `want`, then opens 5555 for the Wi-Fi. Once
     her serial is known, any other device on the USB is only named, never touched."""
     serial = serial if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", str(serial or "")) else ""   # it goes into a shell script
     return r"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
 IMG=$(docker inspect -f '{{.Config.Image}}' claude-home 2>/dev/null); [ -n "$IMG" ] || { echo "usb: no image"; exit 2; }
-D=%s; APK=; [ -f $D/farida.apk ] && APK="-v $D/farida.apk:/f.apk:ro"
+D=%s; APK=; [ -f $D/%s ] && APK="-v $D/%s:/f.apk:ro"
 docker run --rm --privileged --net=none -v /dev/bus/usb:/dev/bus/usb -v $D/android:/root/.android $APK --entrypoint= "$IMG" sh -c '
 A="adb -P 5039"; $A start-server >/dev/null 2>&1
 if ! timeout 180 $A wait-for-usb-device; then echo "usb: not allowed"; $A devices -l | tail -n +2
@@ -15424,12 +15433,12 @@ V=$($A shell dumpsys package %s | sed -n "s/.*versionCode=\([0-9]*\).*/\1/p" | h
 if [ %d -gt "${V:-0}" ] && [ -f /f.apk ]; then echo "usb: install $(timeout 240 $A install -r -g /f.apk 2>&1 | tail -1)"; for p in %s; do $A shell pm revoke %s android.permission.$p >/dev/null 2>&1; done
   V=$($A shell dumpsys package %s | sed -n "s/.*versionCode=\([0-9]*\).*/\1/p" | head -1); echo "usb: after=${V:-0}"; fi
 $A tcpip 5555 >/dev/null 2>&1 && echo "usb: tcpip ok"
-$A kill-server >/dev/null 2>&1' 2>&1""" % (FARIDA_HOST_DATA, serial, serial, FARIDA_PKG, int(want), " ".join(FARIDA_CAR_PERMS), FARIDA_PKG, FARIDA_PKG)
+$A kill-server >/dev/null 2>&1' 2>&1""" % (FARIDA_HOST_DATA, apk, apk, serial, serial, FARIDA_PKG, int(want), " ".join(FARIDA_CAR_PERMS), FARIDA_PKG, FARIDA_PKG)
 
 def _farida_usb(d, have, now):
     """The tablet on the NAS's USB: install her and open its 5555 (he only allows the NAS once on the tablet)."""
     try:
-        p = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", _farida_usb_sh(have, d.get("serial", ""))], capture_output=True, text=True,
+        p = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", _farida_usb_sh(have, d.get("serial", ""), "dist/farida-tablet.apk" if _farida_tab_apk()[0] != FARIDA_APK else "farida.apk")], capture_output=True, text=True,
                            errors="replace", timeout=480)
         out = (p.stdout or "") + (p.stderr or "")
     except Exception as e: out = f"ssh: {e}"

@@ -157,8 +157,8 @@
     el.querySelector("#kidYes").addEventListener("click", function () { try { NAT.kidLeave(); } catch (e) { } shut(); });
     el.querySelector("#kidLater").addEventListener("click", shut);
   }
-  // the app of before (Layan's, Koky's): the house has the one Farida → a card, her tap brings it, and then this app offers to go (Kid.move, Kid.bye)
-  var later = false, was = "", mt = 0;
+  // the app of before (Layan's, Koky's): the one Farida that was asked for is coming / is in → this app says how far it is, then offers to go (Kid.move, Kid.bye); it offers nothing by itself any more
+  var was = "", mt = 0;
   function move() {
     if (!NAT.kidOne || mt) return;
     var step = function () {
@@ -169,15 +169,15 @@
         card("<h1>فريدة الجديدة نزلت</h1><p>امسحي القديمة دي، وافتحي الجديدة من نفس الأيقونة</p><button id='oneBye'>امسحي القديمة</button>").querySelector("#oneBye").addEventListener("click", function () { try { NAT.kidBye(); } catch (e) { } });
         return;
       }
-      if (s === "" || (s === "new" && (later || was === s || (W.Talk && W.Talk.S && W.Talk.S.state !== "idle")))) return;
+      if (s === "new") return;   // (Jan 1, 2027: what the app of before would bring is the Farida before this one, dist/farida-phone.*, which takes no more updates: that phone moves by hand, notes/devices/one-apk-built.md)
+      if (s === "") return;
       was = s;
       if (s.charAt(0) === "%") { var b = D.getElementById("onePc"); if (b) { b.textContent = s.slice(1) + "%"; return; } card("<h1>فريدة الجديدة بتنزل</h1><p id='onePc' dir='ltr'>" + s.slice(1) + "%</p>"); return; }
       var el = card(s === "perm" ? "<h1>إذن واحد</h1><p>افتحي «السماح من هذا المصدر»، وارجعي هنا</p><button id='oneGo'>كمّلي</button><button class='no' id='kidLater'>بعدين</button>"
         : s === "ask" ? "<h1>خلاص</h1><p>دوسي «تثبيت» لما الموبايل يسأل</p><button id='oneGo'>ما سألش؟ جربي تاني</button><button class='no' id='kidLater'>بعدين</button>"
-        : s === "no" ? "<h1>ما نزلتش</h1><p>خليكي على واي فاي البيت وجربي تاني</p><button id='oneGo'>جربي تاني</button><button class='no' id='kidLater'>بعدين</button>"
-        : "<h1>فريدة الجديدة جاهزة</h1><p>حاجتك كلها محفوظة في البيت</p><button id='oneGo'>نزّليها</button><button class='no' id='kidLater'>بعدين</button>");
+        : "<h1>ما نزلتش</h1><p>خليكي على واي فاي البيت وجربي تاني</p><button id='oneGo'>جربي تاني</button><button class='no' id='kidLater'>بعدين</button>");
       el.querySelector("#oneGo").addEventListener("click", function () { was = ""; try { NAT.kidMove(); } catch (e) { } });
-      el.querySelector("#kidLater").addEventListener("click", function () { later = true; shut(); });
+      el.querySelector("#kidLater").addEventListener("click", shut);
     };
     mt = setInterval(step, 1000); step();
   }
