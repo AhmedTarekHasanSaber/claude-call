@@ -4433,7 +4433,7 @@
         const G = grpOf(), SW = G.flatMap((x) => x[1]), val = (w) => /^app:/.test(w) ? +(w in k.f ? k.f[w] : k.f.apps) || 0 : +k.f[w] || 0;
         const has = (w) => (/^app:/.test(w) ? w in k.f || "apps" in k.f : w in k.f) && !soon.includes(w), hid = (w) => !!k.dev && !has(w), B3 = k.kind === "tablet" ? ["مقفولة", "مفتوحة"] : BOARD3, nOn = SW.filter(([w]) => has(w) && val(w)).length, nAll = SW.filter(([w]) => has(w)).length, op = fOpen.has(k.id);
         return `<div class="fplsw"><button class="chip fswhead${op ? " on" : ""}" data-k="fsw">${esc(tr(k.dev ? "اللي على الجهاز ده" : "اللي في تطبيقه"))} · ${nOn}/${nAll} ${op ? "▴" : "▾"}</button>
-          ${op ? G.map(([g, ws]) => `<small class="fqh fswg">${esc(tr(g))}</small><div class="chips">${ws.filter(([w]) => !hid(w)).map(([w, t, own]) => { const v = val(w), sn = !has(w);   // (one the house doesn't have yet: «قريب»)
+          ${op ? G.filter(([, ws]) => ws.some(([w]) => !hid(w))).map(([g, ws]) => `<small class="fqh fswg">${esc(tr(g))}</small><div class="chips">${ws.filter(([w]) => !hid(w)).map(([w, t, own]) => { const v = val(w), sn = !has(w);   // (one the house doesn't have yet: «قريب»)
             return `<button class="chip${v && !sn ? " on" : ""}${sn ? " soon" : ""}" data-fs="${esc(w)}"${sn ? " disabled" : ""}${own ? " data-noi18n" : ""}>${esc(own ? t : tr(t))}${w === "board" && !sn ? " · " + esc(tr(B3[v] || B3[0])) : ""}${sn ? " · " + esc(tr("قريب")) : ""}</button>`; }).join("")}</div>`).join("") : ""}
           ${k.dev ? "" : whoHtml(k)}</div>`; };
       const whoHtml = (k) => { const who = k.pid && fppl ? (fppl.find((y) => y.id === k.pid) || {}).name : "";
