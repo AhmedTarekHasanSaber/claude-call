@@ -1238,7 +1238,7 @@ def serve_clips(outside=False):
                     if p == "/farida/hb": return self._send(200, _farida_hb())
                     if p == "/farida/people": return self._send(200, _farida_people_pk())
                     if p == "/farida/mind.json": return self._send(200, _farida_mind_view())
-                    if p == "/farida/events": _farida_now_in(qs.get("now", ""), qs.get("act", ""), qs.get("mic", ""), qs.get("app", ""), qs.get("cam", "")); return self._send(200, _farida_events(qs.get("since"), ip, qs.get("mix", ""), cams=(farida_devices.tab_f() or {"cams": 1})["cams"]))   # build 22 (never /farida/out's «she listens»)
+                    if p == "/farida/events": _farida_now_in(qs.get("now", ""), qs.get("act", ""), qs.get("mic", ""), qs.get("app", ""), qs.get("cam", ""), qs.get("g", "")); return self._send(200, _farida_events(qs.get("since"), ip, qs.get("mix", ""), cams=(farida_devices.tab_f() or {"cams": 1})["cams"]))   # build 22 (never /farida/out's «she listens»)
                     try: since = float(qs.get("since") or 0)
                     except ValueError: since = 0.0
                     return self._send(200, _farida_out(since))
@@ -1517,7 +1517,7 @@ def lan_get(path, outside=False):
         items = ntfy.kept(parts[1], since)
         if outside: items = [dict(x, m=p) for x, p in ((x, ntfy.public(x["m"])) for x in items) if p is not None]   # (the door from the internet: what only the house may read stays here too)
         return 200, {"t": time.time(), "items": items, **({"dnd": farida_dnd.until()} if parts[1] == "q" else {})}, None   # (dnd: his phone's own check of the meeting)
-    if parts and parts[0] == "kidui": return (404, {"error": "no"}, None) if outside else kid_ui.get(parts[1:], qs)   # (Dec 30: Malika's / Layan's screen from the house; never on the door from the internet)
+    if parts and parts[0] == "kidui": return (404, {"error": "no"}, None) if outside else kid_ui.get(parts[1:], qs)   # (Dec 30: the two girls' screens from the house; never on the door from the internet)
     if parts and parts[0] in ("app", "manifest.json"):
         rel = "/".join(parts)
         if rel not in _webapp_files() and rel != "app/": return 404, {"error": "no"}, None
@@ -10537,7 +10537,7 @@ def _farida_place_news(kind, place, who, at=None):
 # Dec 30 (he said: when several of the house move to or from the same place at about the same time, ONE announcement with all of
 # them and one card with all their pins, not three or four): a place's news waits PLACE_GROUP_S for others of the house at the same
 # place and kind (each one who joins waits that much more, PLACE_GROUP_MAX at most from the first), then goes out once: one alone as
-# before, several as «ليان ومليكة وصلوا البيت» with `whos` on the card. RAM only.
+# before, several as «سلمى وهدى وصلوا البيت» with `whos` on the card. RAM only.
 PLACE_GROUP_S, PLACE_GROUP_MAX = 90, 240
 _pgrp, _pgrp_lock = {}, threading.Lock()
 def _place_group(kind, place, who, it, now=None):
@@ -10929,10 +10929,11 @@ def _farida_act_done(v):
 _fnow = {"t": 0.0, "v": None}
 NOW_OLD = 90
 
-def _farida_now_in(raw, act="", mic="", app="", cam=""):
+def _farida_guest(): return bool(_fnow.get("g")) and _fnow["t"] - _fnow["g"] >= 4 and time.time() - _fnow["t"] < 30   # Jan 1: somebody who isn't of the house is in front of the tablet now (its own word, said twice: one glimpse of a face she doesn't know isn't a guest; never who)
+def _farida_now_in(raw, act="", mic="", app="", cam="", g=""):
     """app: which app of the tablet is in front (show = "app"): its id (farida_apps), or "other" for one opened without her"""
     m = re.fullmatch(r"([01]{4})-([a-z]{2,12})", str(raw or ""))
-    if m: _fnow.update(t=time.time(), v=(m.group(1), m.group(2)), mic=int(mic == "1"), cam=int(cam == "1"), app=app if m.group(2) == "app" and re.fullmatch(r"[a-z]{2,12}", str(app or "")) else "")
+    if m: _fnow.update(t=time.time(), v=(m.group(1), m.group(2)), mic=int(mic == "1"), cam=int(cam == "1"), g=(_fnow.get("g") or time.time()) if g == "1" else 0, app=app if m.group(2) == "app" and re.fullmatch(r"[a-z]{2,12}", str(app or "")) else "")
     if act: _farida_act_done(act)
 
 def _farida_now():
@@ -17325,7 +17326,7 @@ if __name__ == "__main__":
     farida_say.setup(conf=_farida_conf, heard=_say_heard, diag=diag, busy=lambda: bool(farida_meet.holds())); threading.Thread(target=farida_say.loop, daemon=True).start(); threading.Thread(target=farida_places_loop, daemon=True, name="places-voice").start()   # build 100: the stars board's sentences in her voice
     farida_news.setup(diag=diag, gem=_gem_json, wx=_news_wx, house=_news_house, shots=_news_shots, shot=_news_shot, name=lambda: _farida_conf().get("call"), busy=lambda: bool(farida_meet.holds()), model=AGENT_MODEL, phone=lambda: PHONE_APP.get("vc"), send=lambda m: ntfy.publish("q", {**WHO, **m})); threading.Thread(target=farida_news.loop, daemon=True, name="news").start()   # Dec 28: his morning bulletin
     farida_news.setup(ontv=farida_news_tv.post); farida_news_tv.setup(tv=tv, base=_clips_url, diag=diag, hold=lambda: bool(farida_meet.holds()), take=_tv_take, restore=_tv_restore, release=_tv_release, wake=_tv_news_wake, player=_tv_news_player, vol=_tv_news_vol, keep=lambda: TV_ORIGIN.get("by") == "bulletin" and TV_ORIGIN.update(t=time.time()),
-                                                                      origin=lambda: TV_ORIGIN if time.time() - TV_ORIGIN.get("t", 0) < 1800 else {}, room=_snap_dir); threading.Thread(target=farida_news_tv.loop, daemon=True, name="news-tv-draw").start()   # Dec 31
+                                                                      origin=lambda: TV_ORIGIN if time.time() - TV_ORIGIN.get("t", 0) < 1800 else {}, room=_snap_dir, guest=_farida_guest); threading.Thread(target=farida_news_tv.loop, daemon=True, name="news-tv-draw").start()   # Dec 31
     farida_board_tv.setup(tv=tv, base=_clips_url, diag=diag, busy=lambda: bool(TV_ORIGIN)); farida_say.on_kick(farida_board_tv.kick); threading.Thread(target=farida_board_tv.loop, daemon=True, name="board-tv").start()   # Dec 27: and on the TV
     threading.Thread(target=album_loop, daemon=True).start()   # Dec 22: faces from his album, at night
     threading.Thread(target=eyes_loop, daemon=True).start()   # Dec 22: the cameras' own person detector (watching only)   # Dec 20: her name heard on the NAS (faster-whisper), no tokens

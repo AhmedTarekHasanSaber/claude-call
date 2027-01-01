@@ -1,10 +1,7 @@
 name: Phone apps check
-# The phone apps built before (main) and after (this branch) and tried on an emulator. Throwaway key made here, nothing published,
+# By hand only (Actions → Phone apps check → the branch): the phone apps built before (main) and after (the branch) and tried on an emulator. Throwaway key made here, nothing published,
 # no secret read: a signed release is still built by the sessions that hold the key.
 on:
-  push:
-    branches: [claude/farida-modern-target-b000zj]
-    paths: ['android/**', 'board-phone/**', 'farida/app/**', '.github/workflows/phone-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -84,7 +81,7 @@ jobs:
           timeout 400 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emu.log; exit 1; }
       - name: Check
         timeout-minutes: 28
-        run: mkdir -p out && python3 -u android/tests/emu/check.py apks out ${{ matrix.what }}
+        run: sudo apt-get install -y -q imagemagick >/dev/null 2>&1; mkdir -p out && python3 -u android/tests/emu/check.py apks out ${{ matrix.what }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "emu-${{ matrix.what }}-${{ matrix.api }}", path: out, retention-days: 2 }

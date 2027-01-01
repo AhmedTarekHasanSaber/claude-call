@@ -128,6 +128,25 @@ class TV(unittest.TestCase):
             T.post({"tv": 1, "g": 1}); T.post({"tv": 1}); T.post({"tv": 1, "g": 1}, his=False)
         self.assertEqual(seen, [{"house": False, "cams": False, "his": False}, {}, {"house": False, "cams": False, "his": False}])
 
+    def test_a_guest_whoever_asked_and_midway(self):
+        """Jan 1: the tablet's eyes count for an order of his phone or the car too, and for a guest who comes in while it plays"""
+        here = [True]; T.setup(guest=lambda: here[0]); self.addCleanup(lambda: T.setup(guest=None)); seen = []
+        with mock.patch.object(N, "view", lambda *a, **k: seen.append(k) or {"ready": False}), mock.patch.object(N, "EVE", 25): T.order("شغل نشرة الأخبار على التلفزيون"); here[0] = False; T.order("شغل نشرة الأخبار على التلفزيون")
+        self.assertIn({"house": False, "cams": False, "his": False}, seen); self.assertEqual(seen[-1], {})
+        p = self.on_tv("house"); self.assertEqual(T._story(), "house"); n = len([c for c in self.calls if c[0] == "clipwith"]); here[0] = True; t0 = time.time()
+        while (T._st["his"] or not T._st["now"]) and time.time() - t0 < 20: self.nap(.01)
+        self.assertEqual([k for k, _ in T._st["now"][1]], ["e" * 16], "the house's part went, the news goes on"); self.assertEqual(len([c for c in self.calls if c[0] == "clipwith"]), n + 1)
+        self.assertIsNone(T.film(p[:-1] + ".mp4"), "the old film can't be opened any more"); self.assertNotIn(("restore",), self.calls); self.focus = "com.google.launcher/x"; self.over(); self.assertIn(("restore",), self.calls)
+        here[0] = False; self.calls.clear(); p = self.on_tv(); b = T._at(0)[1]; T._st["now"] = (time.time() - b[2] - .1, T._st["now"][1]); here[0] = True   # (past the house's part already: nothing is cut, and the remote doesn't go back into it)
+        with mock.patch.dict(T._st, {"line": T._st["line"]}): self.assertEqual(T.remote(p + "prev", {"pos": [str(round(b[2] * 1000) + 50)]}), {})
+        self.assertTrue(T._st["his"]); self.focus = "com.google.launcher/x"; self.over()
+
+    def test_the_tablet_says_a_guest(self):
+        import agent as A
+        with mock.patch.dict(A._fnow):
+            A._farida_now_in("0000-face", g="1"); self.assertFalse(A._farida_guest(), "one glimpse"); A._fnow["g"] -= 5; A._farida_now_in("0000-face", g="1"); self.assertTrue(A._farida_guest())
+            A._fnow["t"] -= 60; self.assertFalse(A._farida_guest(), "the tablet is silent"); A._farida_now_in("0000-face"); self.assertFalse(A._farida_guest())
+
     # Dec 31, his notes after he watched it there
     def on_tv(self, at=""):
         T.ahead(); T.post({"tv": 1, "at": at})

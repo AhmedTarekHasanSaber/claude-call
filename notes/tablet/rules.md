@@ -87,6 +87,6 @@
   whoever works on her starts with `house farida review` and `house farida tickets`: everything he tells her has a NUMBER there (Dec 28), and whoever repairs it
   sets its state (`tickets set <n> doing` / `done v<build> <how>`), so his table is always true (AGREEMENTS build 150). No photo, word or answer of hers that nobody asked for (AGREEMENTS build 149).
 
-- **جزء البيت وصور كاميرات الليل في نشرة التلفزيون لأهل البيت بس، مش الضيوف** (قراره Dec 31: «مسموحه لاهل البيت فقط مش الضيوف»). لو فيه ضيف: الأخبار بس. اتعمل لما الطلب من التابلت (صفحة 54، `tablet/news.md`).
+- **جزء البيت وصور كاميرات الليل في نشرة التلفزيون لأهل البيت بس، مش الضيوف** (قراره Dec 31: «مسموحه لاهل البيت فقط مش الضيوف»). لو فيه ضيف: الأخبار بس. اتعمل: من أي فريدة، ولو الضيف دخل في النص (صفحتين 54 و56، `tablet/news.md`).
 
 - **وشه بيفتح الكاميرات 60 ثانية بعد آخر مرة شافته، في البيت وبره** (قراره Dec 31: «٦٠ ث»)، بدل 10 ثواني في 24.83. اتعمل: صفحة 53 (1 يناير)، `KEY_MS = 60000` في `camkey.js`، واختباراته `camkey_test.js` و`camkey_ui.js` على 60.
