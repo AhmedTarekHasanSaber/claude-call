@@ -5,12 +5,18 @@
 # It downloads the newest «فريدة كار» from the repo's dist/, puts it OVER the app already on the box (same name, same key: an update),
 # removes the tablet's Farida if an earlier run put it there, gives her what she needs, turns on AutoTap (her updates install with
 # no tap) and her car hands, starts her and prints what it found. Each step says OK or FAIL; nothing secret is typed or printed.
-param([string]$Addr = "")
+# Jan 1, 2027 (he said: «نفس التطبيق الواحد يبقى لكل الأجهزة بما فيهم التلفزيون والعربية»): it puts the ONE Farida on the box now, and she
+# takes what «فريدة كار» holds there (her key with the house, his choices, the calendar's file) before that one is put to sleep, not removed.
+# «-Old» = the car's own app as before, and the way back.
+param([string]$Addr = "", [switch]$Old)
 
 $raw = "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist"
-$car = "com.claudecall.faridacar"          # «فريدة كار»: the one app on the box
+$was = "com.claudecall.faridacar"          # «فريدة كار»
+$car = if ($Old) { $was } else { "com.claudecall.farida" }   # the app that runs on the box
+$apk = if ($Old) { "farida-car" } else { "farida" }
+$first = 179                               # the first number of the one Farida that holds the car
 $cls = "com.claudecall.farida"             # her classes' own names inside it
-$tablet = "com.claudecall.farida"          # the tablet's app: never on the box
+$tablet = "com.claudecall.farida"          # with -Old: put to sleep
 $dir = Join-Path $env:TEMP "farida-car"
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
@@ -18,14 +24,15 @@ function Say($ok, $what) { if ($ok) { Write-Host "OK   $what" -ForegroundColor G
 
 # 1. the build
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-foreach ($f in @("farida-car-version.json", "farida-car.apk")) {
+foreach ($f in @("$apk-version.json", "$apk.apk")) {
     try { Invoke-WebRequest -UseBasicParsing -Uri "$raw/$f" -OutFile (Join-Path $dir $f); Say $true "downloaded $f" }
     catch { Say $false "download $f : $($_.Exception.Message)"; exit 1 }
 }
-$want = (Get-Content (Join-Path $dir "farida-car-version.json") -Raw | ConvertFrom-Json)
-$sha = (Get-FileHash (Join-Path $dir "farida-car.apk") -Algorithm SHA256).Hash.ToLower()
-Say ($sha -eq $want.sha256) "farida-car.apk is build $($want.versionCode) (sha256 checked)"
+$want = (Get-Content (Join-Path $dir "$apk-version.json") -Raw | ConvertFrom-Json)
+$sha = (Get-FileHash (Join-Path $dir "$apk.apk") -Algorithm SHA256).Hash.ToLower()
+Say ($sha -eq $want.sha256) "$apk.apk is build $($want.versionCode) (sha256 checked)"
 if ($sha -ne $want.sha256) { exit 1 }
+if (-not $Old -and $want.versionCode -lt $first) { Say $false "the one Farida on the site is $($want.versionCode): the car comes with $first. Nothing was changed."; exit 1 }
 
 # 2. the box
 if ($Addr) { adb connect $Addr | Out-Host }
@@ -45,9 +52,13 @@ function A {
 }
 
 # 3. «فريدة كار» over the app already there (an update: what it was given stays)
-$r = "$(A install -r -g (Join-Path $dir 'farida-car.apk'))"; Say ($r -match "Success") "Farida Car installed: $r"
+function Has($p) { "$(A shell pm path $p)" -match "package:" }
+function Ver($p) { $m = (A shell dumpsys package $p) | Select-String "versionCode=(\d+)" | Select-Object -First 1; if ($m) { [int]$m.Matches[0].Groups[1].Value } else { 0 } }
+if ($Old) { A shell pm enable $was | Out-Null }
+elseif ((Has $was) -and (Ver $was) -lt $first) { Say $false "Farida Car on the box is $(Ver $was): it hands over what it holds from $first on, so it updates first. Nothing was changed."; exit 1 }
+$r = "$(A install -r -g (Join-Path $dir "$apk.apk"))"; Say ($r -match "Success") "Farida installed: $r"
 if (-not ($r -match "Success")) { exit 1 }
-if ("$(A shell pm path $tablet)" -match "package:") { A uninstall $tablet | Out-Null; Say $true "the tablet's Farida taken off the box (one app only)" }
+if ($Old -and (Has $tablet)) { A shell pm disable-user --user 0 $tablet | Out-Null; Say $true "the one Farida sleeps" }
 A shell pm grant $car android.permission.WRITE_SECURE_SETTINGS; Say ($LASTEXITCODE -eq 0) "she may keep debugging on (her settings choose)"
 foreach ($p in @("RECORD_AUDIO", "CALL_PHONE", "READ_CONTACTS", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ANSWER_PHONE_CALLS", "READ_PHONE_STATE")) {
     A shell pm grant $car "android.permission.$p" 2>$null | Out-Null
@@ -61,11 +72,24 @@ Say $true "location on (home is learned on the house's Wi-Fi)"
 A shell dumpsys deviceidle whitelist +$car | Out-Null
 Say $true "battery saver leaves her alone"
 
+# 3b. what the device is: a car (she takes Farida Car's things by herself; on a box that never had her, he taps «عربية» on the screen)
+if (-not $Old) {
+    A shell am start -n "$car/$cls.Pick" --es kind car | Out-Null; $ok = $false
+    for ($i = 0; $i -lt 60; $i++) {
+        Start-Sleep 2
+        if ("$(A shell cmd package query-services --components -a android.accessibilityservice.AccessibilityService)" -match "$car/\S*CarHands") { $ok = $true; break }
+        if ($i -eq 10) { Write-Host "     Choose the car on the box's screen." -ForegroundColor Yellow }
+    }
+    Say $ok "she is the car's now"
+    if (-not $ok) { Write-Host "Farida Car stays as it was."; exit 1 }
+    if (Has $was) { A shell pm disable-user --user 0 $was | Out-Null; Say $true "Farida Car sleeps (nothing of it is deleted; -Old brings it back)" }
+}
+
 # 4. her updates with no tap: AutoTap answers Android's «Install» for her own updates only (the tablet's way, proven since Dec 19),
 #    and CarHands knows which app is in front. No device owner on the car's box: it could take the box's HOME.
 $svc = "$car/$cls.AutoTap:$car/$cls.CarHands"
 $had = "$(A shell settings get secure enabled_accessibility_services)".Trim()
-if ($had -and $had -ne "null") { foreach ($x in $had.Split(":")) { if ($x -and -not $x.StartsWith("$tablet/") -and $svc -notmatch [regex]::Escape($x)) { $svc = "$svc`:$x" } } }
+if ($had -and $had -ne "null") { foreach ($x in $had.Split(":")) { if ($x -and -not $x.StartsWith("$tablet/") -and -not $x.StartsWith("$was/") -and $svc -notmatch [regex]::Escape($x)) { $svc = "$svc`:$x" } } }
 A shell "settings put secure enabled_accessibility_services '$svc'"
 A shell settings put secure accessibility_enabled 1
 $now = "$(A shell settings get secure enabled_accessibility_services)"
@@ -75,9 +99,10 @@ Say ($now -match "AutoTap" -and $now -match "CarHands") "updates with no tap (Au
 A shell am start -n "$car/$cls.MainActivity" | Out-Null
 Start-Sleep 8
 $v = (A shell dumpsys package $car) | Select-String "versionCode=(\d+)" | Select-Object -First 1
-Say ([bool]$v) "Farida Car runs: build $(if ($v) { $v.Matches[0].Groups[1].Value })"
+Say ([bool]$v) "Farida runs: build $(if ($v) { $v.Matches[0].Groups[1].Value })"
 $k = "$(A shell settings get global adb_wifi_enabled)".Trim()
 Say ($k -eq "1") "Wireless debugging on: $k"
-Say (-not ("$(A shell pm path $tablet)" -match "package:")) "one app on the box: $car"
+$on = @(A shell pm list packages -e | Select-String "com\.claudecall\.farida" | ForEach-Object { "$_".Trim() -replace "package:", "" })
+Say ($on.Count -eq 1 -and $on[0] -eq $car) "one app on the box: $on"
 Write-Host ""
 Write-Host "Done. Copy everything above and send it to Claude."

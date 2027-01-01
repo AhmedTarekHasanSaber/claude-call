@@ -72,8 +72,12 @@ async function run(b, mode) {
   // Dec 20: her things moved from «الاتصال ومساعد البيت» to her own tab «فريدة» in the bottom menu, next to «الأجهزة»
   await p.click('.nav [data-t=settings]'); await p.waitForTimeout(500);
   await p.click('#conn'); await p.waitForTimeout(500);
-  if (await p.$('#fcall') || await p.$('#ftab') || await p.$('#fpplget')) errs.push(mode + ': her rows are still in «الاتصال ومساعد البيت»');
+  if (await p.$('.sheet #fcall, .sheet #ftab, .sheet #fpplget')) errs.push(mode + ': her rows are still in «الاتصال ومساعد البيت»');
   await p.click('#cnx'); await p.waitForTimeout(500);
+  // Jan 1, 2027 («نوحّد كل الـ setting … في حتّة واحدة … والحاجات المتكررة تتشال وكل حاجة related تبقى جنب بعض»): one settings page, in this order, each thing once
+  { const secs = await p.$$eval('.home .sec', (e) => e.map((x) => x.textContent.trim())); if (secs.join('|') !== 'الأجهزة وأصحابها|فريدة|صوت المكالمات|الموبايل ده|البيت والاتصال|المشاكل والفحص|عن التطبيق') errs.push(mode + ': the settings in order: ' + secs.join('|'));
+    const ids = ['sdevs', 'stune', 'fcall', 'fenroll', 'fname', 'voices', 'langs', 'perms', 'alw', 'conn', 'issues', 'fullcheck', 'tests', 'upd'], n = await p.evaluate((ids) => ids.map((i) => document.querySelectorAll('#' + i).length), ids);
+    if (n.some((x) => x !== 1)) errs.push(mode + ': each setting once: ' + ids.map((x, i) => x + n[i])); }
   const navOrder = await p.$$eval('.nav button', (bs) => bs.map((b) => b.dataset.t));
   if (navOrder.indexOf('farida') !== navOrder.indexOf('devs') + 1) errs.push(mode + ': «فريدة» is not next to «الأجهزة» in the menu: ' + navOrder);
   await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800); await F.open(p, 'setup');
@@ -244,13 +248,13 @@ async function run(b, mode) {
   // Dec 29 («بقى مليان حاجات كتيره قوي … الحاجات اللي فيها ستاتستيك او تقارير … تدخل في زرار واحد»): seven tiles, his order, each a page
   await F.close(p);
   { const t = await p.$$eval('#ftiles .ftile', (bs) => bs.map((b) => b.dataset.t).join(','));
-    if (t !== 'stars,play,people,places,tickets,meets,reports,setup') errs.push(mode + ': the tiles: ' + t);
+    if (t !== 'stars,play,people,places,tickets,meets,reports') errs.push(mode + ': the tiles: ' + t);
     if ((await p.$eval('#ftiles', (e) => e.dataset.arr)) !== 'ftiles') errs.push(mode + ': the tiles are not arrangeable');
     if (await p.$eval('#fhold', (e) => e.offsetParent !== null)) errs.push(mode + ': the old rows still show on the tab');
     if (mode !== 'away') {
       await F.open(p, 'reports');
       const inR = await p.$$eval('.ffolder[data-k=reports] .ffbody > [data-fc], .ffolder[data-k=reports] .ffbody > [data-fs]', (ns) => ns.map((n) => n.dataset.fc || n.dataset.fs).join(','));
-      if (inR !== 'today,meets,learn,mind') errs.push(mode + ': «التقارير» holds ' + inR);
+      if (inR !== 'today,learn,mind') errs.push(mode + ': «التقارير» holds ' + inR);
       await p.click('.sheetback button'); await p.waitForTimeout(800);
       if (!(await p.$('#farr [data-fc=today]')) || !(await p.$('#fhold [data-fs=mind]'))) errs.push(mode + ': a closed page did not give its parts back');
       await F.open(p, 'reports'); if (!(await p.$('.ffolder #ftodayopen'))) errs.push(mode + ': «التقارير» opens empty the second time');

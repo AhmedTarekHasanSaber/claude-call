@@ -202,7 +202,7 @@ def one():
     def open_(s=8): unlock(); sh(f"am start -n {F}/.MainActivity"); time.sleep(s)
     def code():   # (typed as a person does, and looked at before the button: a tap while the screen still turns goes nowhere)
         for n in range(4):
-            open_(8 + 6 * n); tap("android.widget.EditText"); tap("android.widget.EditText"); sh("input text 123456"); time.sleep(2); t = texts()
+            open_(8 + 6 * n); until(lambda: F in top() or open_(3), 40, 2); tap("android.widget.EditText"); tap("android.widget.EditText"); sh("input text 123456"); time.sleep(2); t = texts()
             if any(x in ("123456", "١٢٣٤٥٦") for x in t) and tap("اربطيني"): return True
             if n == 1: sh("input keyevent 61; input text 123456"); time.sleep(2); t = texts()   # (the field by the keyboard's Tab, where a tap doesn't reach it)
             if any(x in ("123456", "١٢٣٤٥٦") for x in t) and tap("اربطيني"): return True
@@ -264,9 +264,9 @@ def tv():
     cams = base64.b64encode(json.dumps([{"name": "Check", "url": "rtsp://10.0.2.2:8554/check"}]).encode()).decode()
     def scr(n, c, want): sh(c); time.sleep(6); shot("tv-" + n); need("the TV's screen: " + n, want in top(), top()); sh("input keyevent 4"); time.sleep(1)
     scr("cameras", f"am start -n {F}/{TV}.LiveActivity --es cams {cams}", "LiveActivity"); scr("clips", f"am start -n {F}/{TV}.ClipsActivity", "ClipsActivity"); scr("photos", f"am start -n {F}/{TV}.PhotoActivity --es nasset http://10.0.2.2:8973", "PhotoActivity")
-    scr("a clip by its address", f"am start -a android.intent.action.VIEW -d http://10.0.2.2:8973/a.mp4 -t video/mp4 -p {F}", "ClipsActivity")
+    w = sh(f"am start -W -a android.intent.action.VIEW -d http://10.0.2.2:8973/a.mp4 -t video/mp4 -p {F}"); need("the TV's screen: a clip by its address", "ClipsActivity" in w, w.strip()[-200:]); time.sleep(3)   # (no such film here: it closes by itself)
     for n in ("ArriveActivity", "BoardActivity"): say("the TV's screen: " + n, sh(f"am start -n {F}/{TV}.{n}").strip()[-120:]); time.sleep(4); shot("tv-" + n)
-    sh(f"settings put secure screensaver_enabled 1; settings put secure screensaver_components {F}/{TV}.PhotoDream; settings put secure screensaver_default_component {F}/{TV}.PhotoDream; am start -n com.android.systemui/.Somnambulator"); time.sleep(8); d = sh("dumpsys dreams"); shot("tv-dream"); need("her photos are the TV's screensaver", F in d and "PhotoDream" in d, [x.strip()[:140] for x in d.splitlines() if "claudecall" in x][:3]); sh("input keyevent 4")
+    sh(f"settings put secure screensaver_enabled 1; settings put secure screensaver_components {F}/{TV}.PhotoDream; settings put secure screensaver_default_component {F}/{TV}.PhotoDream; cmd deviceidle whitelist +{F}"); print("    the dream:", sh("am start -n com.android.systemui/.Somnambulator 2>&1").strip()[-160:]); d = until(lambda: (lambda x: x if "PhotoDream" in x.split("mCurrentDream")[-1] else "")(sh("dumpsys dreams")), 25, 3) or sh("dumpsys dreams"); print("    " + "\n    ".join(x.strip()[:150] for x in d.splitlines()[:30])); shot("tv-dream"); need("her photos are the TV's screensaver", F in d and "PhotoDream" in d, [x.strip()[:140] for x in d.splitlines() if "claudecall" in x][:3]); sh("input keyevent 4")
     need("nothing of her face runs on a TV", svc(F, ".KeepService") == "not running" and svc(F, ".TsService") == "not running"); need("no crash at all", fell() == 0, fell())
     sh(f"am start -n {F}/com.claudecall.farida.MainActivity"); time.sleep(5); need("her own screen leads to the cameras", "LiveActivity" in top(), top())
     sh(f"pm clear {F}"); sh(f"am start -n {F}/com.claudecall.farida.Tv"); t = until(lambda: any("الجهاز ده إيه" in x for x in texts()), 40, 2); shot("tv-pick"); need("a new TV asks, and its own button is lit", t and "focused=\"true\"" in sh("cat /sdcard/u.xml"), texts()[:8]); sh("input keyevent 23"); need("chosen with the remote alone", until(kd, 30), parts())

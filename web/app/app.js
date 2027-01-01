@@ -3628,7 +3628,7 @@
           <div class="ri"><b>طبعها على التابلت</b><small class="wrap">أوضاعها، صوتها وكلامها، حركاتها، وأقصى كلام في اليوم</small></div></button>
         <div class="row"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${I.people}</div>
           <div class="ri"><b>تحب تتنده بإيه</b><input id="fcall" maxlength="40" placeholder="مثلاً: يا باشا" value="${esc(FaridaTab.call())}"><small class="wrap" id="ftabst"></small>
-          <button class="chip" id="ftab" hidden>ابعتها دلوقتي</button></div></div>
+          <button class="chip" id="ftab" style="display:none">ابعتها دلوقتي</button></div></div>
         <button class="row" id="fenroll"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${P.scan}</div>
           <div class="ri"><b>عرّفها عليّا</b><small class="wrap" id="fenrollst">فريدة تحفظ وشّك إنك صاحبها (على واي فاي البيت بس)</small></div></button>
         <button class="row" id="fname"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${I.mic}</div>
@@ -3937,7 +3937,7 @@
   function bindFarida(root) {
     if (!root) return;
     const q = (id) => root.querySelector("#" + id) || document.querySelector(".fpplsheet #" + id) || document.querySelector(".ffolder #" + id), on = (id, ev, f) => { const e = q(id); if (e) e[ev] = f; };
-    const ftDraw = (l) => { const e = q("ftabst"), b = q("ftab"); if (!e) return; l = l || FaridaTab.line(); e.className = "wrap " + l.cls; e.textContent = l.txt; if (b) b.hidden = l.cls !== "warn"; };   // (they go by themselves: a button only when they couldn't)
+    const ftDraw = (l) => { const e = q("ftabst"), b = q("ftab"); if (!e) return; l = l || FaridaTab.line(); e.className = "wrap " + l.cls; e.textContent = l.txt; if (b) b.style.display = l.cls === "ok" ? "none" : ""; };   // (they go by themselves: a button only when they couldn't)
     ftDraw();
     on("fcall", "onchange", () => { localStorage.setItem("faridaCall", q("fcall").value.trim().slice(0, 40)); toast("اتحفظ ✓"); ftDraw(); });
     on("ftab", "onclick", async () => {
@@ -5397,7 +5397,7 @@
       
         ${(() => { const n = permIssues(s); return `<button class="row" id="perms"><div class="ic pro" style="--c1:${n ? "#ff9f0a" : "var(--green)"};--c2:color-mix(in srgb,${n ? "#ff9f0a" : "var(--green)"} 62%,#000)">${I.lock}</div>
           <div class="ri"><b>الصلاحيات</b><small class="${n ? "warn" : "ok"}">${n ? n + " محتاجة تظبيط · دوس هنا" : "كلها تمام"}</small></div></button>`; })()}
-        <button class="row" id="alw"><div class="ic pro" style="--c1:#1fbf62;--c2:color-mix(in srgb,#1fbf62 62%,#000)">${I.lock}</div>
+        <button class="row" id="alw"><div class="ic pro" style="--c1:#1fbf62;--c2:color-mix(in srgb,#1fbf62 62%,#000)">${P.hand}</div>
           <div class="ri"><b>الحاجات اللي قلت عليها «متسألنيش تاني»</b><small class="wrap">شيل العلامة من أي حاجة عشان يرجع يسألك عليها</small></div></button>
       
       </div>
@@ -5417,7 +5417,7 @@
           <div class="ri"><b>فحص شامل لكل حاجة</b><small id="chks">${checkAt() ? "آخر فحص " + checkAt() + " · " : ""}الـ NAS والراوتر والنت والأجهزة والكاميرات والتلفزيون والكود. بياخد كام دقيقة وبيكلمك بالنتيجة</small>
           <div class="chkbar" id="chkbar" hidden><i id="chkfill"></i></div></div></button>
         <button class="row" id="tests"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.phone}</div>
-          <div class="ri"><b>اختبارات</b><small id="e2es">مكالمة واردة تجريبية، أو اختبار كامل عن طريق السيرفر</small></div><span class="chev">‹</span></button>
+          <div class="ri"><b>اختبارات</b><small id="e2es">مكالمة واردة تجريبية، أو اختبار كامل عن طريق السيرفر</small></div></button>
       
       </div>
       <div id="fhold" hidden><div class="arrbox" id="farr"></div></div>
