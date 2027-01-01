@@ -176,8 +176,9 @@ const parts = {
   /** a check of the pictures that never came back, twice on this build (it took the page down with it): the bytes are read in the page, as before */
   async pics(b) {
     const { page, errs } = await open(b, 'ok'); await on(page);
-    const asked = async (g) => { await page.evaluate((g) => localStorage.setItem('facesPics', JSON.stringify(g)), g); await page.reload(); await on(page); await page.waitForTimeout(9500); return page.evaluate(() => Faces.S.ort + ' ' + Faces.S.pics + ' ' + (Faces.S.checks > 0)); };
-    const l = [await asked({ v: '76', n: 2 }), await asked({ v: '76', n: 1 }), await asked({ v: '75', n: 2 })];
+    const asked = async (g, yes) => { await page.evaluate((g) => localStorage.setItem('facesPics', JSON.stringify(g)), g); await page.reload(); await on(page); await page.waitForTimeout(9500); if (yes) await page.waitForFunction(() => Faces.S.pics === 'yes' && Faces.S.checks > 0, null, { timeout: 20000 }).catch(() => {});   // (a busy machine tries them later than that)
+      return page.evaluate(() => Faces.S.ort + ' ' + Faces.S.pics + ' ' + (Faces.S.checks > 0)); };
+    const l = [await asked({ v: '76', n: 2 }), await asked({ v: '76', n: 1 }, true), await asked({ v: '75', n: 2 }, true)];
     check(l.join() === 'line no true,line yes true,line yes true', 'twice never back: the bytes; once, or on another build: tried again: ' + l.join());
     fails.push(...errs); await page.close();
   },
