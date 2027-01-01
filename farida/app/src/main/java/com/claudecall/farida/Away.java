@@ -70,7 +70,7 @@ final class Away {
         start(c, Nas.prefs(c).getString("away_id", "other"));
     }
     private static void start(Context c, String w) {
-        app = c.getApplicationContext(); id = w; aliveAt = SystemClock.elapsedRealtime(); H.removeCallbacks(end); left = 0; focus(false); if (again != null) H.removeCallbacks(again);
+        app = c.getApplicationContext(); id = w; wentAt = System.currentTimeMillis(); aliveAt = SystemClock.elapsedRealtime(); H.removeCallbacks(end); left = 0; focus(false); if (again != null) H.removeCallbacks(again);
         Nas.prefs(app).edit().putString("away_id", w).apply();
         if (!"other".equals(w)) volume(app, true);
         MainActivity.page("window.onAway&&onAway(" + org.json.JSONObject.quote(w) + ")");
@@ -82,14 +82,15 @@ final class Away {
         if (SystemClock.elapsedRealtime() - nextAt > 3000) next = "";   // (the cameras closing for an app she opens now bring her up for a blink)
         if (!on()) { volume(c, false); return; }   // (also when her process fell under a film: hers comes back whatever happened)
         Door.over(c, false, null);   // (her own face is here: before the film under it has stopped)
-        if (left == 0) end.run();
+        if (left == 0) { H.removeCallbacks(end); if (plays(c) || !Front.may(c)) end.run(); else H.postDelayed(end, 800); }   // (Android says that the app under her has stopped a moment after she is in front: looked at sooner, every app would read as a little window)
     }
     private static Runnable again;   // (an app he opens in those 4 s isn't hers to come over: start() takes it back)
+    private static long wentAt;
     private static int left;   // how far it had to go: 1 the sound's focus, 2 «pause», 3 its window closed
     /** nothing plays and no little window = she is back at once; else 2.5 s at the very most */
     private static final Runnable end = new Runnable() { @Override public void run() {
         final Context c = app; if (c == null || !on()) { left = 0; return; }
-        if (left >= 3 || !(plays(c) || AutoTap.small() || Front.small(c))) {
+        if (left >= 3 || !(plays(c) || AutoTap.small() || Front.small(c, System.currentTimeMillis() - wentAt + 5000))) {
             Diag.add("in front again" + (left == 0 ? "" : left == 1 ? ": its sound stopped" : left == 2 ? ": it was paused" : ": its window was closed"));
             left = 0; id = ""; H.removeCallbacks(tick); volume(c, false); dot(false);
             H.postDelayed(() -> focus(false), 500);

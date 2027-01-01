@@ -66,7 +66,7 @@ class NoTapUpdates(unittest.TestCase):
     W = """<hierarchy><node text="" package="com.huawei.x" clickable="false" bounds="[0,0][9,9]"><node text="Smart recovery" package="com.huawei.x" clickable="false" bounds="[0,0][1,1]" /><node text="Your tablet recovered from a serious error caused by فريدة" package="com.huawei.x" clickable="false" bounds="[0,0][1,1]" /><node text="CANCEL" package="com.huawei.x" clickable="true" enabled="true" bounds="[100,200][300,260]" /><node text="UNINSTALL" package="com.huawei.x" clickable="true" enabled="true" bounds="[400,200][600,260]" /></node></hierarchy>"""
     def test_huaweis_window_about_her_is_closed_by_its_cancel(self):   # (it was AutoTap's; he said «مش عايزها تطلع تاني»; never UNINSTALL, never another window)
         f = agent._farida_over; self.assertEqual(f(self.W), (200, 230))
-        for a, b in (("فريدة", "Maps"), ("Smart recovery", "Hello"), ('text="CANCEL"', 'text="LATER"'), ('text="UNINSTALL"', 'text="Cancel"'), ("com.huawei.x", "com.android.packageinstaller"), ("com.huawei.x", agent.FARIDA_PKG)):
+        for a, b in (("فريدة", "Maps"), ("Smart recovery", "Hello"), ('text="CANCEL"', 'text="LATER"'), ('text="UNINSTALL"', 'text="Cancel"'), ('text="UNINSTALL"', 'text="Later"'), ("com.huawei.x", "com.whatsapp"), ("com.huawei.x", "com.android.packageinstaller"), ("com.huawei.x", agent.FARIDA_PKG)):
             self.assertIsNone(f(self.W.replace(a, b) if a != "Smart recovery" else self.W.replace(a, b).replace("serious error", "thing")), b)
         self.assertIsNone(f("")); done = []
         def adb(*a, t=30):

@@ -15704,12 +15704,13 @@ def _farida_autotap(sh):
 _fover = {"t": 0.0, "busy": False, "said": 0.0}
 OVER_IT = re.compile(r"(?i)smart recovery|serious error|الاسترداد الذكي|الاستعادة الذكية|خط[أا] (?:خطير|فادح|جسيم)")
 OVER_NO = re.compile(r"(?i)^(?:cancel|إلغاء|الغاء|الإلغاء)$")
+OVER_UN = re.compile(r"(?i)^(?:uninstall|إلغاء التثبيت|الغاء التثبيت|إزالة التثبيت|إزالة|حذف)$")   # (the window has this one beside it: a chat or a page with the same words hasn't)
 def _farida_over(xml):
     """uiautomator's picture of the window in front → (x, y) of its CANCEL, or None when it isn't that window"""
     import html
     n = [dict(re.findall(r'([\w-]+)="([^"]*)"', m)) for m in re.findall(r"<node\b[^>]*>", xml)]
     pk = {x.get("package", "") for x in n}; words = [html.unescape(x.get("text", "")).strip() for x in n]
-    if not n or FARIDA_PKG in pk or any("packageinstaller" in x for x in pk) or not any(OVER_IT.search(w) for w in words) or not re.search(r"(?i)فريد[ةه]|farida", " ".join(words)): return None
+    if not n or FARIDA_PKG in pk or any("packageinstaller" in x for x in pk) or not any(OVER_IT.search(w) for w in words) or not any(OVER_UN.match(w) for w in words) or not all(re.match(r"android$|com\.android\.|com\.(?:huawei|hihonor)\.", x) for x in pk) or not re.search(r"(?i)فريد[ةه]|farida", " ".join(words)): return None
     b = [x for x, w in zip(n, words) if OVER_NO.match(w) and x.get("clickable") == "true" and x.get("enabled") != "false"]
     q = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", b[0].get("bounds", "")) if len(b) == 1 else None
     return ((int(q[1]) + int(q[3])) // 2, (int(q[2]) + int(q[4])) // 2) if q else None
@@ -15717,8 +15718,10 @@ def _farida_over(xml):
 def _farida_over_look(ip):
     d = _ftab_load(); serial, state = _farida_adb(ip)
     if state != "device" or not d.get("serial") or (_farida_props(serial) or {}).get("ro.serialno") != d["serial"]: return "no adb to the tablet"
-    f = "/data/local/tmp/over.xml"; at = _farida_over(_fadb("-s", serial, "shell", f"rm -f {f}; uiautomator dump {f} >/dev/null 2>&1; cat {f}; rm -f {f}", t=25)[1])
-    if not at: return ""
+    f = "/data/local/tmp/over.xml"; see = lambda: _fadb("-s", serial, "shell", f"rm -f {f}; uiautomator dump {f} >/dev/null 2>&1; cat {f}; rm -f {f}", t=25)[1]
+    xml = see(); at = _farida_over(xml)
+    if not at: return "" if "<node" in xml else "the tablet didn't give its screen's words"
+    if _farida_over(see()) != at: return ""   # (looked at twice: pressed only where it still stands)
     _fadb("-s", serial, "shell", "input", "tap", str(at[0]), str(at[1]), t=10); return "closed"
 
 def farida_over_in(ip, now=None):

@@ -376,6 +376,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onPermissionRequest(PermissionRequest r) {
                 asks++; askAt = android.os.SystemClock.elapsedRealtime();
+                if (own()) { if (!Kid.paired(MainActivity.this)) { r.deny(); return; } pending.add(r); if (!asking) askFor(); return; }
                 if (hasAll()) { grants++; r.grant(r.getResources()); return; }
                 pending.add(r);
                 if (asking) return;   // Android's question is on screen: answered with its result
@@ -395,7 +396,7 @@ public class MainActivity extends Activity {
             Nas.prefs(this).edit().remove("tap_at").remove("tap_v").apply();
         }
         immersive();
-        if (!hasAll()) askAll();
+        if (!hasAll() && !own()) askAll();
         open(); ui.postDelayed(uiTick, 90_000);
         ui.postDelayed(upd, 30000);
         Ts.start(this);
@@ -463,6 +464,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        CarLeave.gone(this);
         if (counted) { counted = false; here = Math.max(0, here - 1); }
         ui.removeCallbacks(upd); ui.removeCallbacks(uiTick); ui.removeCallbacks(tsPoll); ui.removeCallbacks(diag); ui.removeCallbacks(diagCheck);
         ui.removeCallbacks(watchdog); ui.removeCallbacks(luxPush); ui.removeCallbacks(feedTick);
@@ -622,6 +624,20 @@ public class MainActivity extends Activity {
         pending.clear();
     }
 
+    /** a device of the one Farida that isn't the home's tablet or the car: a person's (or one nobody is linked to yet). Jan 1, 2027, 23:43, his order of a first start: «يفتح الاول، و اختار نسخه …، و بعدها QR code، و بعد كده اربطه بشخص
+     *  و علي اساسياته يبدا ياخد صلاحيات»: Android's questions come after the link, and only the one that what he opened for it needs (the page asks for her mic / her camera by his switches, kid.js) */
+    private boolean own() { return Kid.every(this) && Kid.build(this); }
+    private final java.util.Map<String, Long> askedFor = new java.util.HashMap<>();
+    private void askFor() {
+        java.util.Set<String> want = new java.util.LinkedHashSet<>(); long t = System.currentTimeMillis();
+        for (PermissionRequest p : pending) for (String res : p.getResources()) {
+            String x = PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res) ? Manifest.permission.RECORD_AUDIO : PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res) ? Manifest.permission.CAMERA : null;
+            Long was = x == null ? null : askedFor.get(x); if (x != null && !has(x) && (was == null || t - was > 10 * 60 * 1000)) { want.add(x); askedFor.put(x, t); }
+        }
+        if (want.isEmpty()) { answerPending(); return; }
+        asking = true; requestPermissions(want.toArray(new String[0]), REQ);
+    }
+
     void askAll() {
         askedAt = System.currentTimeMillis();
         if (Build.VERSION.SDK_INT >= 23) asking = true;
@@ -636,6 +652,7 @@ public class MainActivity extends Activity {
         if (g.length == 0) Diag.add("permissions: Android's question was closed by something else");
         if (g.length == 0 && Kid.every(this) && Car.on(this) && !hasAll() && carAgain++ < 3) { ui.postDelayed(() -> { if (!asking && !hasAll() && !isFinishing()) askAll(); }, 4000); return; }   // (the car's first start: the question comes back)
         if (Kid.build(this) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) try { startService(new Intent(this, KeepService.class)); } catch (Throwable ignored) { }   // (Android 14 lets her «microphone» service stand in front only once the mic is allowed: a new phone's first start came before it)
+        if (own()) { if (!pending.isEmpty()) askFor(); return; }   // (what came meanwhile: her camera while her mic was asked for)
         if (!pending.isEmpty()) answerPending();
         else if (carPlace()) { }
         else if (hasAll() && web != null) web.reload();   // the page asked before Android did: start its camera / mic again
@@ -861,6 +878,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String kidWho() { return Kid.who(MainActivity.this); }
         @JavascriptInterface public void kindAgain() { ui.post(() -> { if (!Kid.paired(MainActivity.this)) startActivity(new Intent(MainActivity.this, Pick.class).putExtra("again", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }); }   // (he chose the wrong kind: till it is linked)
         @JavascriptInterface public boolean kidPaired() { return Kid.paired(MainActivity.this); }
+        /** the same with the page going on meanwhile (a look for the house over a whole Wi-Fi can take half a minute, and a page that waits for Java hears no finger): the answer comes to FaridaKid.linked */
+        @JavascriptInterface public void kidPairGo(final String code) { new Thread(() -> { final String r = kidPair(code); page("window.FaridaKid&&FaridaKid.linked&&FaridaKid.linked(" + org.json.JSONObject.quote(r) + ")"); }, "kid-pair").start(); }
         @JavascriptInterface public String kidPair(String code) { if (!Kid.build(MainActivity.this)) return "no"; String r = Kid.pair(MainActivity.this, String.valueOf(code)); if (r.isEmpty() && Kid.tab(MainActivity.this)) { ui.post(() -> { Owner.apply(MainActivity.this); restartApp(); }); return "tablet"; } if (r.isEmpty()) Kid.start(MainActivity.this); return r; }   // (the tablet: all of her again, as it)
         @JavascriptInterface public String kidPlace() { return Kid.build(MainActivity.this) ? Kid.place(MainActivity.this) : ""; }
         @JavascriptInterface public void kidAgree() { if (Kid.build(MainActivity.this)) ui.post(() -> Kid.agree(MainActivity.this)); }

@@ -83,7 +83,10 @@ async function open(b, car, role, hour, who) {
     await p.setViewportSize({ width: 852, height: 393 }); await p.waitForTimeout(300); s = await see(); ok(s.qr && s.in && s.skip && s.share > .6, 'join: a phone on its side: ' + JSON.stringify(s)); if (OUT) await p.screenshot({ path: path.join(OUT, 'kid-join-phone.png') });
     await p.click('#joinSkip'); await p.waitForTimeout(200); s = await see(); ok(s.code && await p.isVisible('#joinAgain'), 'join: the code without it, and the way back to the QR: ' + JSON.stringify(s)); if (OUT) await p.screenshot({ path: path.join(OUT, 'kid-code-phone.png') });
     await p.click('#joinAgain'); await p.waitForTimeout(300); s = await see(); ok(s.qr, 'join: the QR again'); await p.evaluate(() => { window.__ts = '{"state":"Running"}'; }); await p.waitForTimeout(1500); s = await see(); ok(s.code && /اتوصلت/.test(s.h) && !await p.$('#joinAgain'), 'join: once it is in, the code by itself: ' + JSON.stringify(s));
-    await p.fill('#kidCode', '123456'); await p.click('#kidGo'); await p.waitForTimeout(300); ok(await p.isVisible('#kidYes'), 'join: then linked as ever'); ok(!errs.length, 'join: no errors: ' + errs.slice(0, 3)); await p.close();
+    // his order of a first start (Jan 1, 23:43): the kind, the QR, a person, and only then her leaves: nothing of the mic or the camera was asked for meanwhile; the page goes on while Java looks for the house
+    ok(await p.evaluate(() => window.__gum.length === 0 && window.__cam === 0), 'join: neither the mic nor the camera is asked for before the link'); await p.evaluate(() => { FaridaNative.kidPairGo = (c) => setTimeout(() => FaridaKid.linked(FaridaNative.kidPair(c)), 600); });
+    await p.fill('#kidCode', '999999'); await p.click('#kidGo'); await p.waitForTimeout(200); ok(await p.evaluate(() => document.querySelector('#kidGo').disabled), 'join: waiting'); await p.waitForTimeout(700); ok(/مش صح/.test(await p.textContent('#kidWhy')), 'join: a wrong code says so');
+    await p.fill('#kidCode', '123456'); await p.click('#kidGo'); await p.waitForTimeout(1000); ok(await p.isVisible('#kidYes'), 'join: then linked as ever'); ok(!errs.length, 'join: no errors: ' + errs.slice(0, 3)); await p.close();
   }
   { // Dec 30, the one Farida on anybody's phone: no name in it, her code, her place, then Android's leave for its updates; before his switches come it has no board, no clock
     const { p, errs } = await open(b, false, 'new', 14, 'phone'); await p.waitForTimeout(2500);
@@ -91,6 +94,11 @@ async function open(b, car, role, hour, who) {
     await p.evaluate(() => { FaridaNative.kidMayInstall = () => !!sessionStorage.getItem('__may'); FaridaNative.kidLeave = () => sessionStorage.setItem('__may', '1'); });
     ok(await p.evaluate(() => FaridaKid.off('board.js') && FaridaKid.off('clock') && FaridaKid.off('cameras')), 'phone: nothing that he did not open');
     ok(!errs.length, 'phone: no errors: ' + errs.slice(0, 3)); await p.close();
+  }
+  { // linked, and his switches not known yet: her mic and her eyes wait for them (the mic shut, the camera open = the camera alone is asked for)
+    const { p, errs } = await open(b, false, 'paired', 14, 'phone'); await p.waitForTimeout(3000); ok(await p.evaluate(() => window.__gum.length === 0 && window.__cam === 0), 'switches first: nothing asked for before they come');
+    await p.evaluate(() => { const g = (o) => navigator.mediaDevices.getUserMedia(o).then(() => 'on', (e) => e.name); window.__r = {}; g({ audio: true }).then((x) => { window.__r.a = x; }); g({ video: true }).then((x) => { window.__r.v = x; }); FaridaKid.reload = () => {}; FaridaKid.follow({ mic: 0, face: 1 }); }); await p.waitForTimeout(1500);
+    const r = await p.evaluate(() => [window.__r, window.__gum.length]); ok(r[0].a === 'NotAllowedError' && r[0].v === 'on' && r[1] === 0, 'switches first: then only what he opened: ' + JSON.stringify(r)); ok(!errs.length, 'switches first: no errors: ' + errs.slice(0, 3)); await p.close();
   }
   { // her app of before brings the one Farida: never offered any more (Jan 1, 2027: that file takes no more updates, the phone moves by hand); one already asked for still says how far it is, then her mic closes and it offers to go
     const { p, errs } = await open(b, false, 'paired', 14); await p.waitForTimeout(1500); ok(!await p.$('#kidLink'), 'move: nothing said while the house has none (an older app too)'); await p.close();

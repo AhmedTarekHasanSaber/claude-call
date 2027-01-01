@@ -73,10 +73,10 @@ final class Front {
     }
 
     /** a film in a little window over her face (the tablet): an app's screen that Android paused and never stopped, now that she is in front. Android 10 and up says both */
-    static boolean small(Context c) {
+    static boolean small(Context c, long since) {
         if (Build.VERSION.SDK_INT < 29 || !may(c)) return false;
         try {
-            long t = System.currentTimeMillis(); UsageEvents e = ((UsageStatsManager) c.getSystemService(Context.USAGE_STATS_SERVICE)).queryEvents(t - 6 * 3600_000L, t); UsageEvents.Event x = new UsageEvents.Event(); Map<String, Integer> m = new HashMap<>();
+            long t = System.currentTimeMillis(); UsageEvents e = ((UsageStatsManager) c.getSystemService(Context.USAGE_STATS_SERVICE)).queryEvents(Math.max(t - 6 * 3600_000L, t - since), t); UsageEvents.Event x = new UsageEvents.Event(); Map<String, Integer> m = new HashMap<>();
             while (e != null && e.hasNextEvent()) { e.getNextEvent(x); int k = x.getEventType();
                 if (k == UsageEvents.Event.DEVICE_SHUTDOWN || k == UsageEvents.Event.DEVICE_STARTUP) m.clear();
                 if (k == UsageEvents.Event.ACTIVITY_RESUMED || k == UsageEvents.Event.ACTIVITY_PAUSED || k == UsageEvents.Event.ACTIVITY_STOPPED) m.put(x.getPackageName() + "/" + x.getClassName(), k); }

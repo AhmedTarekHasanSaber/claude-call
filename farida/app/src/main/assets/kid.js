@@ -29,7 +29,7 @@
     } catch (e) { /* no memory here: closed below all the same */ }
   }
   hold("mic", ["faridaMicOff", "faridaMicAt"]); hold("spk", ["shushSince"]);
-  var again = 0, gone = false;
+  var again = 0, gone = false, born = Date.now();
   /** talk.js: each settings of hers from the house */
   // Dec 31 (he linked a girl's phone with her code, held it, and the card said good evening to HIM: «المفروض … تكلمها هيا … و النسخه تفهم انها نسختها»): whose copy this is. The
   // house says it in her settings (`me` {n, nick, g}), an older house's memory names her alone. In memory only, never kept here
@@ -97,6 +97,11 @@
     md.getUserMedia = function (c) {
       if (gone) return Promise.reject(new DOMException("the new one is here", "NotAllowedError"));
       if (c && ((c.audio && no("mic")) || (c.video && no("face")))) return Promise.reject(new DOMException("closed from his phone", "NotAllowedError"));   // (the one door both go through)
+      // Jan 1, 2027, 23:43 (his order: the kind, the QR, a person, and only then «ياخد صلاحيات»): a device nobody is linked to asks for nothing, and a new one waits for his switches first (20 s at most: a house that says none)
+      if (ONE && on && !X.f) {
+        var linked = false; try { linked = !!NAT.kidPaired(); } catch (e) { } if (!linked) return Promise.reject(new DOMException("not linked yet", "NotAllowedError"));
+        if (Date.now() - born < 20000) return new Promise(function (ok, bad) { var t = setInterval(function () { if (!X.f && Date.now() - born < 20000) return; clearInterval(t); md.getUserMedia(c).then(ok, bad); }, 300); });
+      }
       if (c && c.audio && on) {
         var a = typeof c.audio === "object" ? Object.assign({}, c.audio) : {};
         a.echoCancellation = true; a.autoGainControl = true; a.noiseSuppression = false; a.voiceIsolation = false;
@@ -159,13 +164,14 @@
     go.addEventListener("click", function () {
       var code = EN(inp.value).replace(/[^0-9]/g, ""); if (code.length < 4) { why.textContent = "اكتبي الكود كله"; return; }
       go.disabled = true; why.textContent = "ثانية…";
-      setTimeout(function () {
-        var r = "no"; try { r = String(NAT.kidPair(code)); } catch (e) { }
-        go.disabled = false;
+      function said(r) {
+        X.linked = null; go.disabled = false;
         if (r === "") { place(true); return; }
         if (r === "tablet") { card("<h1>ده تابلت البيت دلوقتي</h1><p>ثانية وهرجع</p>"); return; }   // (Jan 1: his code for it; the app begins again)
         why.textContent = r;
-      }, 30);
+      }
+      if (NAT.kidPairGo) { X.linked = function (r) { said(String(r)); }; try { NAT.kidPairGo(code); } catch (e) { said("no"); } return; }
+      setTimeout(function () { var r = "no"; try { r = String(NAT.kidPair(code)); } catch (e) { } said(r); }, 30);
     });
   }
   // her ONE yes (163's): the house knows her places, she is on her father's map

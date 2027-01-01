@@ -68,6 +68,12 @@ Say $true "her permissions given (those her build asks for)"
 A shell cmd location set-location-enabled true | Out-Null
 A shell appops set $car WRITE_SETTINGS allow | Out-Null
 A shell settings put global hidden_api_policy 1 | Out-Null
+if (-not $Old) {   # before she starts: she asks for what is missing
+    foreach ($p in @("SYSTEM_ALERT_WINDOW", "REQUEST_INSTALL_PACKAGES", "GET_USAGE_STATS")) {
+        A shell appops set $car $p allow | Out-Null
+        Say ("$(A shell appops get $car $p)" -match "allow") "leave given: $p"
+    }
+}
 Say $true "she may turn the box's hotspot on at start (only if you switch it on in her settings)"
 Say $true "location on (home is learned on the house's Wi-Fi)"
 A shell dumpsys deviceidle whitelist +$car | Out-Null
@@ -90,10 +96,7 @@ if (-not $Old) {
 #    The one Farida does it with three leaves of Android's own (Jan 1, 2027: one file for every device, and Google refuses a file with an accessibility service);
 #    «-Old» has its two services (AutoTap, CarHands) as before. No device owner on the car's box: it could take the box's HOME.
 if (-not $Old) {
-    foreach ($p in @("SYSTEM_ALERT_WINDOW", "REQUEST_INSTALL_PACKAGES", "GET_USAGE_STATS")) {
-        A shell appops set $car $p allow | Out-Null
-        Say ("$(A shell appops get $car $p)" -match "allow") "leave given: $p"
-    }
+    Say $true "her three leaves were given above, before she started"
 } else {
     $svc = "$car/$cls.AutoTap:$car/$cls.CarHands"
     $had = "$(A shell settings get secure enabled_accessibility_services)".Trim()

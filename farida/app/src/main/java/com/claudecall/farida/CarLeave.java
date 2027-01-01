@@ -39,13 +39,16 @@ final class CarLeave {
     }
 
     /** the next one not given and not put off, asked now; one at a time: the page comes back to her and the one after it follows */
-    private static AlertDialog up;
+    private static AlertDialog up; private static java.lang.ref.WeakReference<Activity> on = new java.lang.ref.WeakReference<>(null);
+    private static final java.util.Set<String> said = new java.util.HashSet<>();   // (once a start each: a box whose page has no such switch isn't asked again and again)
+    /** her screen is going (MainActivity.onDestroy): its question goes with it */
+    static void gone(Activity a) { if (on.get() == a && up != null) { try { up.dismiss(); } catch (Throwable ignored) { } up = null; } }
     static void ask(Activity a) {
-        if (!Kid.every(a) || !Car.on(a) || a.isFinishing() || a.isDestroyed() || up != null && up.isShowing()) return;
+        if (!Kid.every(a) || !Car.on(a) || a.isFinishing() || a.isDestroyed() || up != null && on.get() == a && up.isShowing()) return;
         for (final String k : ALL) {
-            if (ok(a, k) || Nas.prefs(a).getBoolean("leaveNo_" + k, false)) continue;
+            if (ok(a, k) || Nas.prefs(a).getBoolean("leaveNo_" + k, false) || !said.add(k)) continue;
             try {
-                up = new AlertDialog.Builder(a, android.R.style.Theme_Material_Dialog_Alert).setTitle(label(k)).setMessage(why(k))
+                on = new java.lang.ref.WeakReference<>(a); up = new AlertDialog.Builder(a, android.R.style.Theme_Material_Dialog_Alert).setTitle(label(k)).setMessage(why(k))
                     .setPositiveButton("افتح الإعداد", (d, w) -> { if (!open(a, k)) Nas.prefs(a).edit().putBoolean("leaveNo_" + k, true).apply(); })
                     .setNegativeButton("بعدين", (d, w) -> { Nas.prefs(a).edit().putBoolean("leaveNo_" + k, true).apply(); a.getWindow().getDecorView().postDelayed(() -> { if (MainActivity.inFront) ask(a); }, 600); }).show();
             } catch (Throwable e) { Diag.add("car: a leave wasn't asked: " + e.getClass().getSimpleName()); }
