@@ -5,7 +5,7 @@ Here: what each of them may do, as he switches it from his phone (rows «car» a
   the box itself stays too.
 · The TV takes the one Farida on his word alone (`to_one`, `house tv one`): installed beside the app of before, which hands over what it holds and is put to sleep (kept: `back` wakes it).
 farida_kinds.json (in /data, written on a change only): {"car": {n, f, at}, "tv": {n, f, at, one}}. Never a name of anybody, an address or a key in a log."""
-import json, os, re, threading, time
+import json, os, re, threading, time, zipfile
 
 FILE = "/data/farida_kinds.json"
 CAR = [("hot", 1), ("usb", 1), ("adbw", 1), ("news", 1), ("cmd", 1), ("mind", 1), ("arrive", 1)]
@@ -102,12 +102,19 @@ def _ver(tv, p):
     t = str(tv("appver", p) or "").split("\n")[-1].strip(); return int(t) if t.isdigit() else 0
 
 
+def _libs(apk):
+    """the chips the APK has libVLC for"""
+    try:
+        with zipfile.ZipFile(apk) as z: return {n.split("/")[1] for n in z.namelist() if n.startswith("lib/") and n.endswith("/libvlc.so")}
+    except (OSError, zipfile.BadZipFile): return set()
+
+
 def to_one(tv, apk, v, log=lambda s: None, sleep=time.sleep):
     """`house tv one`, his word only: the one Farida on the TV in place of Claude TV → (done, what happened). The TV has to be on. Nothing of the app of before is deleted"""
     if v < FIRST: return False, f"the one Farida the house holds is {v}; the TV's parts come with {FIRST}"
     if not str(tv("status") or "").startswith("on"): return False, "the TV is off"
     chips = str(tv("abi") or "").strip(); log(f"Farida TV: its chips: {chips or '?'}")
-    if "arm64-v8a" not in chips: return False, f"the one Farida has no library for this TV's chips ({chips or 'it did not say'}): Claude TV stays"
+    if not set(chips.replace(" ", "").split(",")) & _libs(apk): return False, f"the one Farida has no library for this TV's chips ({chips or 'it did not say'}): Claude TV stays"
     if _ver(tv, OLD) and _ver(tv, OLD) < FIRST: return False, f"Claude TV there is {_ver(tv, OLD)}: {FIRST} hands over what it holds, so it comes first"
     if _ver(tv, ONE) < v:
         out = str(tv("install", apk, t=420) or "")

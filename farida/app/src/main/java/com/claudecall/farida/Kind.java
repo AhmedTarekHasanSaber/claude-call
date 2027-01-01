@@ -53,6 +53,8 @@ final class Kind {
         if (ui == Configuration.UI_MODE_TYPE_CAR || p.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) return "car";
         return c.getResources().getConfiguration().smallestScreenWidthDp >= 600 ? "tablet" : "phone";
     }
+    /** a 32-bit device: her eyes and her Tailscale have no part for it (build.gradle), so it can only be a TV */
+    static boolean small() { return android.os.Build.SUPPORTED_ABIS.length > 0 && android.os.Build.SUPPORTED_ABIS[0].startsWith("armeabi"); }
     static boolean isTv(Context c) { return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION || c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK); }
 
     /** an app of hers of before on this device, signed as this one is */

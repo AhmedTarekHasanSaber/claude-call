@@ -48,6 +48,7 @@ public class Pick extends Activity {
         String[][] k = { { "phone", "موبايل" }, { "tablet", "تابلت" }, { "car", "عربية" }, { "tv", "تلفزيون" } };
         int[] ic = { R.drawable.ic_kind_phone, R.drawable.ic_kind_tablet, R.drawable.ic_kind_car, R.drawable.ic_kind_tv };
         for (int i = 0; i < 4; i++) {
+            if (Kind.small() && !k[i][0].equals("tv")) continue;
             final String w = k[i][0]; boolean it = w.equals(looks);
             LinearLayout c = new LinearLayout(this); c.setOrientation(wide ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL); c.setGravity(Gravity.CENTER); c.setFocusable(true); c.setClickable(true); c.setContentDescription(k[i][1]);
             c.setBackground(back(it)); c.setPadding(dp(16), dp(16), dp(16), dp(16));

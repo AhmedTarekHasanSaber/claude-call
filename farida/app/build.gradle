@@ -39,7 +39,8 @@ android {
         // Dec 30 (UiPack.java): the number of the page this APK carries; a bundle of the house is taken only above it. tools/farida_ui_pack.py runs before a release's build
         resValue 'integer', 'ui_v', String.valueOf(new groovy.json.JsonSlurper().parse(file('../../dist/farida-ui.json')).versionCode)
         resValue 'string', 'kid_who', girl ?: ''   // (Kid.who: the build says what it is, never the package's name)
-        ndk { abiFilters(*(project.findProperty('abi') ?: 'arm64-v8a').toString().split(',')) }   // (-Pabi=x86_64: the check's Android 10 emulator alone, never a release)
+        // Jan 1, 2027: the one Farida goes on the TV too, and Claude TV always carried both (many TVs run 32-bit): libVLC alone for 32-bit; such a device can be a TV only (Kind.small)
+        ndk { abiFilters(*(project.findProperty('abi') ?: (girl == 'phone' ? 'arm64-v8a,armeabi-v7a' : 'arm64-v8a')).toString().split(',')) }   // (-Pabi=x86_64: the check's Android 10 emulator alone, never a release)
     }
     signingConfigs {
         release {
@@ -57,7 +58,7 @@ android {
             signingConfig ks ? signingConfigs.release : signingConfigs.debug
         }
     }
-    packagingOptions { jniLibs { useLegacyPackaging true } }   // libVLC's .so compressed in the APK: half the download
+    packagingOptions { jniLibs { useLegacyPackaging true; excludes += 'lib/armeabi-v7a/libonnxruntime*' } }   // libVLC's .so compressed in the APK: half the download
     lint { checkReleaseBuilds false; abortOnError false }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

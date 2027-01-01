@@ -1,6 +1,6 @@
 """Jan 1, 2027 (he said «نفس التطبيق الواحد يبقى لكل الأجهزة بما فيهم التلفزيون والعربية», and the controls from his phone): the car's box and the TV among his devices, their switches held here in the
 house, and the one Farida on the TV in place of Claude TV, with the way back."""
-import json, os, stat, subprocess, sys, tempfile, unittest
+import zipfile, json, os, stat, subprocess, sys, tempfile, unittest
 from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..")); import agent as A, farida_kinds as K, farida_car as C, farida_places as P, farida_devices as D, farida_news_tv as N, farida_board_tv as B
 TV = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tv.sh")
@@ -67,7 +67,12 @@ class OneOnTheTv(Base):
             if a[0] == "install": s[K.ONE] = s.get("gives", "179"); return "Success"
             return {"status": s["on"], "abi": s["abi"], "appver": s.get(a[1], "") if a[0] == "appver" else "", "one-state": "x/com.claudecall.tv.PhotoDream" if s["opens"] else ""}.get(a[0], "")
         return go
-    def one(self, v=179, **s): return K.to_one(self.tv(**s), "/f.apk", v, sleep=lambda t: None)
+    libs = ("arm64-v8a",)
+    def apk(self):
+        p = self.d + "/f.apk"
+        with zipfile.ZipFile(p, "w") as z: [z.writestr(f"lib/{a}/libvlc.so", b"") for a in self.libs]
+        return p
+    def one(self, v=179, **s): return K.to_one(self.tv(**s), self.apk(), v, sleep=lambda t: None)
     def test_it_moves_and_comes_back(self):
         ok, why = self.one(); self.assertTrue(ok, why); self.assertEqual(K.pkg(), K.ONE); self.assertEqual(K.comp("LiveActivity"), "com.claudecall.farida/com.claudecall.tv.LiveActivity"); self.assertIn(("one-old", "sleep"), self.did)
         ok, why = K.back(self.tv()); self.assertTrue(ok); self.assertEqual(K.pkg(), K.OLD); self.assertEqual(self.did[0], ("one-old", "wake"))
@@ -75,6 +80,8 @@ class OneOnTheTv(Base):
         for v, s in ((178, {}), (179, {"on": "asleep"}), (179, {"abi": "armeabi-v7a,armeabi"}), (179, {K.OLD: "178"}), (179, {"gives": ""}), (179, {"opens": False})):
             ok, why = self.one(v, **s); self.assertFalse(ok, (v, s)); self.assertTrue(why); self.assertEqual(K.pkg(), K.OLD); self.assertNotIn(("one-old", "sleep"), self.did)
         self.assertFalse([x for x in self.one(179, **{"abi": "armeabi-v7a"}) and self.did if x[0] == "install"])
+    def test_a_tv_of_32_bit_when_the_file_has_its_part(self):
+        self.libs = ("arm64-v8a", "armeabi-v7a"); ok, why = self.one(179, abi="armeabi-v7a,armeabi"); self.assertTrue(ok, why)
     def test_the_same_screens_by_the_same_commands(self):
         adb = self.d + "/adb"; open(adb, "w").write('#!/bin/sh\n[ "$1" = "-s" ] && shift 2\ncase "$*" in connect*) echo "connected to x";; get-state) echo device;; *"dumpsys power"*) echo "mWakefulness=Awake";; *) echo "$*" >> %s/log;; esac\n' % self.d); os.chmod(adb, os.stat(adb).st_mode | stat.S_IEXEC)
         open(self.d + "/tv_ip", "w").write("10.0.0.9"); env = dict(os.environ, PATH=self.d + ":" + os.environ["PATH"], TV_DATA=self.d)

@@ -123,7 +123,7 @@
   function shut() { var el = D.getElementById("kidLink"); if (el) el.remove(); }
   // her link to the house: the code of HER row in «أماكني» (on his phone), at home on the Wi-Fi; once
   function link() {
-    var el = card('<h1>' + (ONE ? 'أهلًا' : 'أهلًا بيكي') + '</h1><p>' + (ONE ? 'الكود من موبايل طارق: «أماكني»، الصف اللي باسمك، «كود الربط»' : 'بابا يطلع لك الكود من «أماكني» على موبايله، الصف اللي باسمك، «كود الربط»') + '</p>' +
+    var el = card('<h1>' + (ONE ? 'أهلًا' : 'أهلًا بيكي') + '</h1><p>' + (ONE ? 'الكود من موبايل صاحب البيت: «الإعدادات»، «كل الأجهزة اللي عليها فريدة»، الاسم، «ضيف جهاز»' : 'بابا يطلع لك الكود من «الإعدادات» على موبايله: «كل الأجهزة اللي عليها فريدة»، اسمك، «ضيف جهاز»') + '</p>' +
       '<input id="kidCode" inputmode="numeric" maxlength="8" autocomplete="off"><button id="kidGo">اربطيني</button><div class="why" id="kidWhy"></div>' + (NAT.kindAgain ? '<button class="no" id="kindAgain">نوع الجهاز غلط؟</button>' : ''));
     var kg = el.querySelector("#kindAgain"); if (kg) kg.addEventListener("click", function () { try { NAT.kindAgain(); } catch (e) { } });
     var inp = el.querySelector("#kidCode"), why = el.querySelector("#kidWhy"), go = el.querySelector("#kidGo");

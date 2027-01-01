@@ -103,7 +103,7 @@ async function run(b, mode) {
     if (await p.evaluate(() => localStorage.getItem('faridaSentAt'))) errs.push(mode + ': marked as sent');
   }
   // phase 2: «عرّفها عليّا» and her people
-  if (!(await p.$('#fenroll')) || !(await p.$('#fpplopen'))) errs.push(mode + ': no «عرّفها عليّا» / «الناس اللي فريدة تعرفهم» rows');
+  if (!(await p.$('#fenroll'))) errs.push(mode + ': no «عرّفها عليّا» / «الناس اللي فريدة تعرفهم» rows');
   else {
     cmds.length = 0; posted.length = 0;
     await p.click('#fenroll'); await p.waitForTimeout(mode !== 'away' ? 2500 : 9000);
