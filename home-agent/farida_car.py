@@ -104,8 +104,8 @@ def conf(c):
 # ---- the car's own orders from the house (Dec 31, he said «لما اقول لاي فريده شغليلي النشره عالعربيه تشتغل بالظبط زي نشره التابلت بس علي العربيه»):
 # its own list, never the tablet's (conf.acts, as the tablet's; an id is the time in ms, so a restart of the house never goes back under the box's last one). RAM only.
 ACTS, ACT_AGE = collections.deque(maxlen=6), 90   # (an order nobody took in 90 s is gone: nothing plays later by itself)
-NEWS_ACK = {}
-STATS = collections.deque(maxlen=3000)   # the box's numbers, one line each (CarStats.java): RAM only, never on the disks   # news_on's id → (did it begin, why not), said by the box
+NEWS_ACK = {}   # news_on's id → (did it begin, why not), said by the box
+STATS = collections.deque(maxlen=3000)   # the box's numbers, one line each (CarStats.java): RAM only, never on the disks
 def act(cmd, now=None):
     now = now or time.time(); i = max(int(now), (ACTS[-1]["id"] + 1) if ACTS else 0)   # (seconds, as the tablet's: a house restart never goes back under the box's last one)
     ACTS.append({"id": i, "cmd": str(cmd), "arg": "", "t": now}); return i

@@ -22,7 +22,9 @@ final class Kid {
     static final int ASK_LOC = 41, ASK_BG = 42;
 
     /** a person's own device (a phone of the family, another one of his). Jan 1, 2027 («apk واحد لكل الاجهزه»): the one APK (`-Pphone`) is the home's tablet too, and which it is comes from the link, not from the file */
-    static boolean build(Context c) { return !who(c).isEmpty() && !tab(c); }
+    static boolean build(Context c) { return !who(c).isEmpty() && !tab(c) && !car(c); }
+    /** the tablet's app of before on his car's box, if it is still there (the house said «car» to it, build 121): it stays what it was, never somebody's phone asking for a code */
+    private static boolean car(Context c) { return every(c) && "car".equals(Nas.prefs(c).getString("role", "")); }
 
     // ---- the one APK as the home's tablet: where the house said «tablet» to this very app (the tablet that took it as an update: kept in her settings since build 122), or a code of his «اربط تابلت البيت»
     static boolean every(Context c) { return "phone".equals(who(c)); }
