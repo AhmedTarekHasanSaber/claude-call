@@ -15,12 +15,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- the NAS answers plain HTTP on the home Wi-Fi / Tailscale (its own LAN door, as the tablet's) -->
+    <!-- enableOnBackInvokedCallback false: made for Android 16, her «رجوع» (onBackPressed → the page) still comes -->
     <application
         android:label="فريدة"
         android:icon="@drawable/ic_board"
         android:roundIcon="@drawable/ic_board"
         android:usesCleartextTraffic="true"
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="false"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity

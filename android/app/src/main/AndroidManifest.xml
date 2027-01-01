@@ -38,12 +38,14 @@
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>
 
+    <!-- enableOnBackInvokedCallback false (Jan 1, 2027): an app made for Android 16 is no longer told of «رجوع» (onBackPressed) unless it says so here -->
     <application
         android:name=".App"
         android:label="فريدة"
         android:icon="@drawable/ic_launcher"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="true"
+        android:enableOnBackInvokedCallback="false"
         android:supportsRtl="true">
 
         <activity android:name=".MainActivity" android:exported="true"
