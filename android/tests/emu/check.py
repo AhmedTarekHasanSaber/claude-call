@@ -251,7 +251,7 @@ def car():
     adb("reboot"); time.sleep(10); adb("wait-for-device", t=200); until(lambda: sh("getprop sys.boot_completed").strip() == "1", 240, 3); adb("root"); time.sleep(5); adb("wait-for-device"); need("after a restart she is there", until(lambda: pid(F), 90, 3)); time.sleep(15); shot("car-restart")
     need("after a restart the app of before still stands still", svc(CAR, ".KeepService") == "not running", svc(CAR, ".KeepService"))
     adb("uninstall", F); sh(f"am start -n {CAR}/com.claudecall.farida.MainActivity"); time.sleep(20); need("the way back: without the one Farida the app of before is itself again, with her key", CAR in top() and pref(CAR, "farida", "key") == "c" * 64, top())
-    adb("uninstall", CAR); adb("install", os.path.join(APKS, "one-1002.apk"), t=400); unlock(); sh(f"am start -n {F}/.MainActivity"); pick("عربية", "car-new"); until(lambda: pref(F, "kind", "k") == "car", 30); time.sleep(12); shot("car-new-asks"); need("a new box: Android asks for the car's leave", "ermission" in top(), [top(), texts()[:4]])
+    adb("uninstall", CAR); adb("install", os.path.join(APKS, "one-1002.apk"), t=400); unlock(); sh(f"am start -n {F}/.MainActivity"); pick("عربية", "car-new"); until(lambda: pref(F, "kind", "k") == "car", 30); ok = until(lambda: "ermission" in top(), 45, 2); shot("car-new-asks"); say("what Android said", [l[6:200] for l in adb("logcat", "-d", t=60).splitlines() if "ermission" in l and ("farida" in l or "GrantPerm" in l)][-8:]); need("a new box: Android asks for the car's leave", ok, [top(), texts()[:4], given()])
 
 def tv():
     say("chips", sh("getprop ro.product.cpu.abilist").strip()); import base64, threading

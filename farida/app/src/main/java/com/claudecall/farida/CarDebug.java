@@ -62,9 +62,13 @@ final class CarDebug {
             android.content.ContentResolver r = c.getContentResolver();
             String p = c.getPackageName(), want[] = { p + "/com.claudecall.farida.CarHands", p + "/com.claudecall.farida.AutoTap" };
             String cur = Settings.Secure.getString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES); cur = cur == null ? "" : cur;
+            String was = cur;
+            if (com.claudecall.tv.Hand.ONE.equals(p) && cur.contains(Kind.CAR + "/")) {   // (Jan 1, 2027: the app of before gave all it had and stands still: its hands rest too; if it comes back it turns them on itself)
+                StringBuilder k = new StringBuilder(); for (String x : cur.split(":")) if (!x.startsWith(Kind.CAR + "/")) k.append(k.length() > 0 ? ":" : "").append(x); cur = k.toString();
+            }
             StringBuilder b = new StringBuilder(cur); boolean add = false;
             for (String w : want) if (!(":" + cur + ":").contains(":" + w + ":")) { if (b.length() > 0) b.append(':'); b.append(w); add = true; }
-            if (add) { Settings.Secure.putString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, b.toString()); Diag.add("car hands: turned on again by herself"); }
+            if (add || !was.equals(cur)) { Settings.Secure.putString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, b.toString()); Diag.add("car hands: turned on again by herself"); }
             if (Settings.Secure.getInt(r, Settings.Secure.ACCESSIBILITY_ENABLED, 0) != 1) Settings.Secure.putInt(r, Settings.Secure.ACCESSIBILITY_ENABLED, 1);
         } catch (Throwable t) { Diag.add("car hands: can't turn them on (" + t.getClass().getSimpleName() + ")"); }
     }

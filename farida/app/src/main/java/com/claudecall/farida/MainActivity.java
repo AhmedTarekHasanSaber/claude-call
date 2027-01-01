@@ -110,6 +110,7 @@ public class MainActivity extends Activity {
         a.ui.post(() -> { if (a.web != null && !a.isDestroyed()) a.web.evaluateJavascript(js, null); });
     }
     final java.util.List<PermissionRequest> pending = new java.util.ArrayList<>();
+    private int carAgain;
     long askedAt; boolean asking;   // Android was asked lately: answer the page from what it allowed instead of asking every 30 s
     final Handler ui = new Handler(Looper.getMainLooper());
     // her own updates: once at start, then hourly (the NAS first; GitHub raw dist/ when the NAS doesn't answer)
@@ -608,6 +609,8 @@ public class MainActivity extends Activity {
         if (Kid.onPermissions(this, code)) { if (web != null) web.evaluateJavascript("window.FaridaKid&&FaridaKid.placed&&FaridaKid.placed()", null); return; }
         if (code != REQ) return;
         asking = false;
+        if (g.length == 0) Diag.add("permissions: Android's question was closed by something else");
+        if (g.length == 0 && Kid.every(this) && Car.on(this) && !hasAll() && carAgain++ < 3) { ui.postDelayed(() -> { if (!asking && !hasAll() && !isFinishing()) askAll(); }, 4000); return; }   // (the car's first start: the question comes back)
         if (Kid.build(this) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) try { startService(new Intent(this, KeepService.class)); } catch (Throwable ignored) { }   // (Android 14 lets her «microphone» service stand in front only once the mic is allowed: a new phone's first start came before it)
         if (!pending.isEmpty()) answerPending();
         else if (hasAll() && web != null) web.reload();   // the page asked before Android did: start its camera / mic again
