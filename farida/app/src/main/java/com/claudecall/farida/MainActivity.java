@@ -892,6 +892,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean owner() { return Owner.is(MainActivity.this); }
         /** his car: why the house is silent, in codes («Running · same · dial-late»); "" = it answers, or nothing was tried yet */
         @JavascriptInterface public String houseWhy() { return Ts.silent; }
+        /** his car: a line to Google didn't open: where the way stops (its name, the address, the handshake), one line in the box's numbers */
+        @JavascriptInterface public void googleWhy() { CarStats.google(MainActivity.this); }
         @JavascriptInterface public String tsState() { return Ts.last; }   // the newest /state of her Tailscale (no call)
         @JavascriptInterface public int version() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }

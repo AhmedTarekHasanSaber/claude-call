@@ -52,8 +52,7 @@
     { name: "submit_answer", description: "سجّل قرار المستخدم النهائي. نادِها أول ما يبقى قراره واضح.",
       parameters: { type: "OBJECT", properties: {
         decision: { type: "STRING", enum: ["approve", "approve_always", "deny", "instructions"], description: "approve = وافق المرة دي، approve_always = وافق وقال متسألنيش تاني على ده (بس لو الاختيار ده موجود)، deny = رفض، instructions = عايز حاجة مختلفة أو شروط" },
-        answer: { type: "STRING", description: "رد المستخدم: كلامه أو ملخص دقيق لتعليماته" } },
-        required: ["decision", "answer"] } },
+        answer: { type: "STRING", description: "رد المستخدم: كلامه أو ملخص دقيق لتعليماته" } } } },   // no `required`: on the tablet's bench that word brought Google's 1011 (notes 24.86), and here the line broke just where this tool is called (Jan 1); the page fills in what is missing
     { name: "end_call", description: "اقفل المكالمة لو المستخدم طلب يقفل من غير قرار.", parameters: { type: "OBJECT", properties: {} } }
   ] }];
 

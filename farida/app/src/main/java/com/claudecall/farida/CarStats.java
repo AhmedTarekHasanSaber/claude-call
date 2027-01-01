@@ -107,6 +107,39 @@ final class CarStats {
         } catch (Throwable e) { Log.w("Farida", "car stats: ends: " + e); }
     }
 
+    private static volatile long googleAt;
+    /** a line to Google didn't open (talk.js `failed`): each step of the way by itself and how long it took, at most once a minute:
+     *  «01-01 17:19:53 google LTE real | name 40 | tcp 210 | tls 900», or where it stopped: «| tcp no 8000 SocketTimeout». No address, no key */
+    static void google(Context c) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (f == null || (googleAt > 0 && now - googleAt < 60_000)) return;
+        googleAt = now; final Context app = c.getApplicationContext();
+        Thread t = new Thread(() -> {
+            StringBuilder b = new StringBuilder(HM.format(new Date())).append(" google ").append(net(app)); String step = "name"; long t0 = android.os.SystemClock.elapsedRealtime();
+            try {
+                java.net.InetAddress a = java.net.InetAddress.getByName(GOOGLE); b.append(" | name ").append(android.os.SystemClock.elapsedRealtime() - t0);
+                step = "tcp"; t0 = android.os.SystemClock.elapsedRealtime();
+                try (java.net.Socket s = new java.net.Socket(java.net.Proxy.NO_PROXY)) {
+                    s.connect(new java.net.InetSocketAddress(a, 443), 8000); b.append(" | tcp ").append(android.os.SystemClock.elapsedRealtime() - t0);
+                    step = "tls"; t0 = android.os.SystemClock.elapsedRealtime(); s.setSoTimeout(8000);
+                    try (javax.net.ssl.SSLSocket x = (javax.net.ssl.SSLSocket) ((javax.net.ssl.SSLSocketFactory) javax.net.ssl.SSLSocketFactory.getDefault()).createSocket(s, GOOGLE, 443, true)) { x.startHandshake(); }
+                    b.append(" | tls ").append(android.os.SystemClock.elapsedRealtime() - t0);
+                }
+            } catch (Throwable e) { b.append(" | ").append(step).append(" no ").append(android.os.SystemClock.elapsedRealtime() - t0).append(' ').append(e.getClass().getSimpleName().replace("Exception", "")); }
+            add(b.toString());
+        }, "car-google");
+        t.setDaemon(true); t.start();
+    }
+    private static final String GOOGLE = "generativelanguage.googleapis.com";
+    /** the box's network now: its kind, and whether Android itself reached the internet on it («real») */
+    private static String net(Context c) {
+        try {
+            android.net.ConnectivityManager m = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            android.net.NetworkCapabilities n = m.getNetworkCapabilities(m.getActiveNetwork()); if (n == null) return "no-network";
+            return (n.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ? "wifi" : n.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) ? "sim" : "other") + (n.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? " real" : " not-real");
+        } catch (Throwable e) { return "net?"; }
+    }
+
     /** utime + stime of a process of hers (ticks), 0 when it can't be read */
     private static long ticks(int pid) {
         String s = first("/proc/" + pid + "/stat"); int k = s.lastIndexOf(')');

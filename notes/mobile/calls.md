@@ -87,6 +87,10 @@
   before his answer it still is. After noon the call's prompt says no «صباح…» (`vibe`). Test: `goodbye_drop_ui.js`.
 - Dec 31 (calls review): once he has ANSWERED a question / report call, muting no longer cancels its hang-up (9 s at most): he tapped
   «تمام», muted, and the call hung on till Google's line broke. Before his answer a mute still keeps it open. Test: `mute_after_answer_ui.js`.
+- Jan 1 (calls review): five calls in one day broke with Google's 1011, each just where `submit_answer` is called (or at the goodbye). On the tablet's bench
+  the word `required` in a tool brought that (24.86), so `submit_answer` has none now and the page fills in a missing field (his own last line).
+  Likely, not proven on the phone: read the next calls' `drops`. The second 1011 in one call goes to the next voice model. The dial tools still have `required`.
+  In the same review: «<noise>» in the transcript counted as his word and «تمام، أنا عارف» was sent for him; a noise is no word now. Test: `noise_answer_ui.js`.
 
 ## Callers' colours (he said Dec 17)
 - Each caller's icon has its own colour (`CallerHue`: the least-used of 12 hues, not red / green, kept in
