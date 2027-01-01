@@ -21,11 +21,7 @@
        "type": "STRING",
        "description": "رد المستخدم: كلامه أو ملخص دقيق لتعليماته"
       }
-     },
-     "required": [
-      "decision",
-      "answer"
-     ]
+     }
     }
    },
    {

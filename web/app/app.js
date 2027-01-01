@@ -6326,6 +6326,8 @@
           },
           onUtterance: (chunks, start) => { betterWords(chunks, start); VoiceGift.take(chunks); },
           onText: (role, t) => {
+            // Jan 1 («استهلاك النت» 14:15): the transcript of a sound that is no speech is «<noise>»; it counted as his word, and «تمام، أنا عارف» was sent for him
+            if (role !== "ai") { t = t.replace(/<\s*[a-z_ ]+\s*>/gi, ""); if (!t.trim()) return; }
             if (echoMute) { if (role === "ai") return; echoMute = false; clearTimeout(echoH); if (live) live.silenced = false; }   // he spoke: Claude may answer again
             // the ringback stops on its sound (onLevel), not on its words: the words can come seconds before the sound
             if (role === "ai" && !turnText) mark("ai text: " + t.slice(0, 50));
@@ -6452,7 +6454,11 @@
                 }
                 return "هو لسه ماردش بكلمة (ولو قلت «مع السلامة» غلط، ماتودعش دلوقتي). ماتسجلش رد مكانه: قول الكلام اللي معاك الأول بصوتك، واستنى هو يرد، وسجّل اللي هو قاله.";
               }
-              submit(a2.answer || "", a2.decision || "", "voice");
+              // the tool's fields may be missing (no `required`, see voice-core.js): his own last line, and the decision from it
+              const last = [...cap.children].filter((d) => d.classList.contains("you") && !d.classList.contains("typing")).pop();
+              const ans = String(a2.answer || "").trim() || (last ? last.textContent.trim() : "");
+              if (!ans && !a2.decision) return "الرد وصل فاضي. نادي submit_answer تاني ومعاها answer = اللي هو قاله.";
+              submit(ans, a2.decision || (q.decisions && (q.options || []).includes(ans) ? "" : classify(ans)), "voice");
               // it already answered him after his words (Dec 17: «Alright, shutting it down. Have a good day!» before the
               // tool, then the same again after «ودّعه»): nothing more to say, the call ends when its words have played
               if (live && (BYE.test(aiSinceUser) || aiSinceUser.trim().length >= 15)) {   // it already said goodbye: don't let it say it again
@@ -6521,7 +6527,8 @@
               drops.push({ at: t0 ? Math.round((Date.now() - t0) / 1000) : 0, model: localStorage.getItem("liveModel") || "", muted: !!muted, answered, code: info.code, reason: String(info.reason || "").slice(0, 120) });
               await wait(reconnects === 1 ? 1500 : 3000);   // not at once: a network blip would burn both tries
               if (state === "ended") return;
-              if (await startLive(key, true)) return;
+              // the same voice broke twice in one call (Jan 1, 1011): the next one takes over
+              if (await startLive(key, true, reconnects > 1 && info.code === 1011 && old ? old.model : undefined)) return;
               if (lastFail !== "net") reconnects = 99;
             }
             toast("Gemini مش متاح دلوقتي، هكمل بصوت الموبايل");
