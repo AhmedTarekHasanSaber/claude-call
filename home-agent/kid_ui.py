@@ -82,11 +82,10 @@ def loop(diag=print, every=600):
 
 def _phone_h(k):
     """the stored hash of the phone whose id (sha256 of that hash) is k, "" = none: the house signs the list with it"""
-    import farida_places
+    import farida_devices
     if not re.fullmatch(r"[0-9a-f]{64}", str(k or "")): return ""
-    for v in list(farida_places._more.values()):
-        h = str(v.get("h") or "")
-        if h and hmac.compare_digest(hashlib.sha256(h.encode()).hexdigest(), k): return h
+    for h in farida_devices.hashes():
+        if hmac.compare_digest(hashlib.sha256(h.encode()).hexdigest(), k): return h
     return ""
 
 def get(parts, qs=None):

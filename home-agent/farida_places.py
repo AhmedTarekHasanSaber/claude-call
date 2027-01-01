@@ -5,6 +5,7 @@ import base64, hashlib, hmac, json, math, os, re, secrets, threading, time, urll
 
 import farida_apps
 import farida_car
+import farida_devices
 import farida_map
 import farida_route
 
@@ -129,8 +130,9 @@ def her_set(on, gone=None):
 def her():   # for his page: his switch, and how long ago her phone spoke (minutes; None = never); gone = he took her slot off
     t = _st["her"]["t"]; return {"on": her_on(), "ago": int((time.time() - t) / 60) if t else None, **({"gone": True} if her_gone() else {})}
 
-def _forget(who):
-    seen_drop(who)
+def _forget(who): seen_drop(who); unheard(who)
+def unheard(who):
+    """what that phone was in the middle of saying (its last place on the map stays)"""
     with _phl:
         if who in _st: _st[who].update(_new()); _way[who].update(last=None, trail=[], far={}, near={}); _kept()
 
@@ -138,20 +140,16 @@ def _forget(who):
 # a name is in no log and not in git. That phone is let in by a code of his own page (6 digits, 10 min, 5 tries, on the home Wi-Fi) and reaches /board/fix ALONE: never the stars board, never the house.
 MORE_IDS, _more, _codes = ("k1", "k2", "k3", "k4"), {}, {}
 def _more_file(): return os.path.join(os.path.dirname(farida_car.PLACES), "farida_more.json")
+_more_bad = {"why": ""}   # (Jan 1: the file is there and can't be read, nor its copy: nobody is unlinked for it, farida_devices.sick)
 def _more_read():
-    try:
-        with open(_more_file(), encoding="utf8") as fh: d = json.load(fh)
-        _more.clear(); _more.update({k: v for k, v in d.items() if k in MORE_IDS and isinstance(v, dict) and v.get("name")})
-    except (OSError, ValueError, AttributeError): _more.clear()
-    _more_all()
+    d, why = farida_devices.get_file(_more_file()); _more_bad["why"] = why
+    if not why: _more.clear(); _more.update({k: v for k, v in d.items() if k in MORE_IDS and isinstance(v, dict) and v.get("name")})
+    farida_devices.load(); _more_all()
 def _more_all():
     WHO[2:] = [k for k in MORE_IDS if k in _more]
     for k in WHO[2:]:
         LEGS.setdefault(k, {go: tuple(k + x for x in y) for go, y in LEG.items()}); _st.setdefault(k, _new()); _way.setdefault(k, {"last": None, "path": 0.0, "trail": [], "far": {}, "near": {}})
-def _more_write():
-    fd = os.open(_more_file() + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf8") as fh: json.dump(_more, fh, ensure_ascii=False)
-    os.replace(_more_file() + ".tmp", _more_file()); _more_all()
+def _more_write(): farida_devices.put_file(_more_file(), _more); _more_all()
 # Dec 30 (his big ask: one Farida on every person's phone; what each one has is switched from «أماكني», with no APK): a row's switches and who it is of the people Farida knows.
 # "f" {switch: 0 | 1, board: 0 nothing · 1 to look · 2 to change}; the location's switch is the row's old "on"; "pid" = the person of the faces (his choice, never the owner).
 SW = ("board", "cams", "cal", "clock", "news", "meet", "mic", "spk", "face", "loc", "draw", "riddle", "joke", "story", "q20", "games",   # (these six: he asked at 23:20)
@@ -161,29 +159,33 @@ SW_DEF = {"board": 1, "cams": 0, "cal": 0, "clock": 0, "news": 0, "meet": 0, "mi
 APP = "app:"
 def _apps(f):
     d = f["apps"] if isinstance(f.get("apps"), int) else SW_DEF["apps"]; return {APP + i: int(f[APP + i]) if isinstance(f.get(APP + i), int) else d for i in farida_apps.IDS}
+def sw_out(f, loc):
+    """what is kept of the switches → all of them, each with its value"""
+    f = f if isinstance(f, dict) else {}; return {**{x: int(f[x]) if isinstance(f.get(x), int) else d for x, d in SW_DEF.items()}, **_apps(f), "apps": int(any(_apps(f).values())), "loc": loc}
+def sw_in(f, x, v):
+    """one switch turned → what is kept"""
+    f = dict(f or {}, **{x: int(v)}); return {y: z for y, z in f.items() if not y.startswith(APP)} if x == "apps" else f   # (the old one = all of them)
 def switches(k):
-    """{switch: 0 | 1 (board to 2)} of a row; {} = nobody's"""
-    v = _more.get(k)
-    if not v: return {}
-    f = v.get("f") if isinstance(v.get("f"), dict) else {}
-    return {**{x: int(f[x]) if isinstance(f.get(x), int) else d for x, d in SW_DEF.items()}, **_apps(f), "apps": int(any(_apps(f).values())), "loc": int(on(k))}
+    """{switch: 0 | 1 (board to 2)} of a person: their main device's, and what their next device begins with (each device's own: farida_devices.switches); {} = nobody's"""
+    v = _more.get(k); return sw_out(v.get("f"), int(on(k))) if v else {}
 def settled(k): return isinstance((_more.get(k) or {}).get("f"), dict)
 def as_today(k, app):
     """a phone of today said which app it is: what it has now is written on its row once (Koky's: no stars board)"""
     if k not in _more or settled(k) or app not in ("layan", "koky", "phone"): return
-    with farida_car._lock: _more[k]["f"] = {"board": 1 if app == "layan" else 0}; _more_write()
+    with farida_car._lock: _f_set(k, {"board": 1 if app == "layan" else 0}); _more_write(); farida_devices.keep()
+def _f_set(k, f):
+    _more[k]["f"] = f; farida_devices.main_f(k, f)   # (the person's row and the main device: always the same)
 def switch(o):
-    """his page: {id, k, v} → what to tell him"""
-    k, x, v = str(o.get("id") or ""), str(o.get("k") or ""), o.get("v")
-    if k not in _more: raise ValueError("الشخص ده مش موجود")
+    """his page: {id, k, v} → what to tell him; id = a person's (the main device) or one device's own"""
+    k, x, v = str(o.get("id") or ""), str(o.get("k") or ""), o.get("v"); dev = k == farida_devices.TAB or farida_devices.who(k) != ""
+    if k not in _more and not dev: raise ValueError("الشخص ده مش موجود")
     if x not in SW and not (x.startswith(APP) and x[len(APP):] in farida_apps.IDS) or isinstance(v, float) or not isinstance(v, (bool, int)) or not 0 <= int(v) <= (2 if x == "board" else 1): raise ValueError("زرار مش معروف")
+    if dev: return farida_devices.switch(k, x, int(v))
     with farida_car._lock:
+        farida_devices.well()
         if x == "loc": _more[k]["on"] = bool(v)
-        else:
-            f = dict(_more[k].get("f") or {}, **{x: int(v)})
-            if x == "apps": f = {y: z for y, z in f.items() if not y.startswith(APP)}   # (the old one = all of them)
-            _more[k]["f"] = f
-        _more_write()
+        else: _f_set(k, sw_in(_more[k].get("f"), x, v))
+        _more_write(); farida_devices.keep()
     if x == "loc" and not v: _forget(k)
     return "✓ اتفتح" if v else "✓ اتقفل"
 def tie(o, people):
@@ -192,6 +194,7 @@ def tie(o, people):
     if k not in _more: raise ValueError("الشخص ده مش موجود")
     if p and (p not in people or (people[p] or {}).get("role") == "owner"): raise ValueError("اختار حد من اللي فريدة عارفاهم")
     with farida_car._lock:
+        farida_devices.well()
         for r in _more.values():
             if p and r.get("pid") == p: r.pop("pid")   # (one person is one row)
         _more[k].pop("pid", None)
@@ -203,19 +206,18 @@ def adopt(k, h):
     if k not in _more: raise ValueError("الشخص ده مش موجود")
     if not re.fullmatch(r"[0-9a-f]{64}", str(h or "")): raise ValueError("مفيش موبايل واحد عليه لوحة النجوم")
     with farida_car._lock:
-        for r in _more.values():
-            if r.get("h") == h: r.pop("h")
-        _more[k]["h"] = h
-        if not settled(k): _more[k]["f"] = {**{x: 0 for x in SW_DEF}, "board": 2}
-        _more_write()
+        farida_devices.well()
+        if not settled(k): _f_set(k, {**{x: 0 for x in SW_DEF}, "board": 2})
+        farida_devices.let_in({"head": k}, h)
     return "✓ اتربط"
-def more(now=None):
+def more(now=None, runs=None):
     """for his page: [{id, name, g, on, linked, ago (minutes since that phone spoke; None = never)}]"""
-    now = now or time.time(); return [{"id": k, "name": _more[k]["name"], "g": int(fem(k)), "on": on(k), "linked": bool(_more[k].get("h")), "f": switches(k), "pid": _more[k].get("pid") or "", "ago": int((now - _st[k]["t"]) / 60) if _st[k]["t"] else None} for k in WHO[2:]]
+    now = now or time.time(); return [{"id": k, "name": _more[k]["name"], "g": int(fem(k)), "on": on(k), "linked": bool(_more[k].get("h")), "f": switches(k), "pid": _more[k].get("pid") or "", "devs": farida_devices.out(k, runs, now), "ago": int((now - _st[k]["t"]) / 60) if _st[k]["t"] else None} for k in WHO[2:]]
 def more_op(o, now=None):
     """his page: {set: {id?, name?, g?, on?}} | {del: id} | {code: id} → (what to tell him, the code or "")"""
     now = now or time.time()
     with farida_car._lock:
+        farida_devices.well()
         if isinstance(o.get("set"), dict):
             s = o["set"]; k = str(s.get("id") or ""); n = " ".join(re.sub(r"[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>«»\"]", " ", str(s.get("name") or "")).split())[:20]
             if k and k not in _more: raise ValueError("الشخص ده مش موجود")
@@ -231,32 +233,38 @@ def more_op(o, now=None):
         else:
             k = str(o.get("del") or o.get("code") or "")
             if k not in _more: raise ValueError("الشخص ده مش موجود")
-            if o.get("code"):
-                _codes[k] = {"c": "%06d" % secrets.randbelow(1000000), "at": now, "tries": 0}; return "", _codes[k]["c"]
-            _pic_off(k); _more.pop(k); _codes.pop(k, None); d = raw(); off = True
+            if o.get("code"): return "", code_new(k, {"head": k}, now)   # (his app of before the devices: the person's one phone, a new one in its place)
+            _pic_off(k); _more.pop(k); [_codes.pop(x) for x in list(_codes) if k in (_codes[x]["to"].get("who"), _codes[x]["to"].get("head"), farida_devices.who(_codes[x]["to"].get("dev") or ""))]; farida_devices.person_gone(k); d = raw(); off = True
             for v in d.values():
                 for no, t in LEGS[k].values(): v.pop(no, None); v.pop(t, None)
-            _more_write(); write(d)
+            _more_write(); farida_devices.keep(); write(d)
     if off: _forget(k)
     return "✓ اتمسح" if o.get("del") else "✓ اتحفظ", ""
 def _hash(key): return hashlib.sha256(str(key).encode()).hexdigest()
-def more_pair(code, key, now=None):
-    """a phone on the home Wi-Fi with a code of one of them → True: it is that one's phone now (the one before it is out) | False: not a code of theirs"""
+def code_new(k, to, now=None):
+    """six digits for ten minutes; to = what they open (farida_devices.let_in). One for each thing at a time, and no more than four waiting together"""
+    now = now or time.time(); _codes.pop(k, None)
+    for x in sorted(_codes, key=lambda x: _codes[x]["at"])[:-3]: _codes.pop(x)
+    while True:
+        c = "%06d" % secrets.randbelow(1000000)
+        if all(c != x["c"] for x in _codes.values()): break
+    _codes[k] = {"c": c, "at": now, "tries": 0, "to": to}; return c
+def more_pair(code, key, now=None, new=False):
+    """a phone on the home Wi-Fi with a code of his → the device it is from now (farida_devices), "" = not a code of his. new = the app knows it may be told that it is the home's tablet"""
     now = now or time.time(); code = re.sub(r"[^0-9]", "", str(code or "")); key = str(key or "")
-    if not re.fullmatch(r"[0-9a-f]{32,128}", key) or len(code) != 6: return False
+    if not re.fullmatch(r"[0-9a-f]{32,128}", key) or len(code) != 6 or farida_devices.sick(): return ""
     with farida_car._lock:
         for k, c in list(_codes.items()):
-            if now - c["at"] > 600 or c["tries"] >= 5 or k not in _more: _codes.pop(k); continue
+            t = c["to"]; w = t.get("who") or t.get("head") or farida_devices.who(t.get("dev"))
+            if now - c["at"] > 600 or c["tries"] >= 5 or w != farida_devices.HIM and w not in _more: _codes.pop(k); continue
             if hmac.compare_digest(c["c"].encode(), code.encode()):
-                for v in _more.values():
-                    if v.get("h") == _hash(key): v.pop("h")   # (one phone is one person)
-                _more[k]["h"] = _hash(key); _codes.pop(k); _more_write(); return True
+                if t.get("kind") == "tablet" and not new: return ""   # (an app that can't be the tablet: the code stays for the one that can)
+                _codes.pop(k); return farida_devices.let_in(t, _hash(key))   # (one phone is one person)
             c["tries"] += 1
-    return False
+    return ""
 def more_who(key):
-    """whose phone this key is, "" = nobody's"""
-    if not re.fullmatch(r"[0-9a-f]{32,128}", str(key or "")): return ""
-    h = _hash(key); return next((k for k, v in list(_more.items()) if v.get("h") and hmac.compare_digest(str(v["h"]), h)), "")
+    """whose phone this key is (a person of his page), "" = nobody's, or a device of his own"""
+    k = farida_devices.who(farida_devices.of(key)); return k if k in _more else ""
 
 # ---- the pictures he puts in «أماكني» (Dec 29: «الصور اللي برفعها للشخصيات والأماكن مش بتظهر على الشاشة»: they stayed on his phone alone). One small JPEG a person or a place, mode 600, at home only:
 # the TV and her tablet draw them on the arrival card. Never in a log, never outside. {key: the stamp of the bytes}: his phone sends whatever isn't here.
