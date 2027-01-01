@@ -1,10 +1,7 @@
 name: Phone apps check
-# The phone apps built before (main) and after (this branch) and tried on an emulator. Throwaway key made here, nothing published,
+# By hand only (Actions → Phone apps check → the branch): the phone apps built before (main) and after (the branch) and tried on an emulator. Throwaway key made here, nothing published,
 # no secret read: a signed release is still built by the sessions that hold the key.
 on:
-  push:
-    branches: [claude/farida-modern-target-b000zj]
-    paths: ['android/**', 'board-phone/**', 'farida/app/**', '.github/workflows/phone-check.yml']
   workflow_dispatch:
 permissions:
   contents: read

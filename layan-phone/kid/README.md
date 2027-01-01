@@ -7,7 +7,7 @@ own, taken whole into one package so nothing she has is lost when it updates ove
 - Package `com.claudecall.farida.kid` (no name clashes with the tablet's Nas / Ts / Updater). Copy the folder into the flavor's source set
   (e.g. `farida/app/src/layan/java/com/claudecall/farida/kid/`). Entry: `Kid.java` (its header says what the host calls).
 - SAME prefs file ("board") and key as 163: her link, her place's yes and her Tailscale survive the update. applicationId stays
-  `com.claudecall.layan`, the same signing key, targetSdk 34 (silent self-update), versionCode = the release N.
+  `com.claudecall.layan`, the same signing key, targetSdk 36 (silent self-update), versionCode = the release N.
 - The launcher entry today is the alias `.Farida`; the flavor's own launcher activity replaces it (one entry: rule 4).
 - Her place's notice opens the host activity (`Kid.onCreate` remembers it); its icon is the app's own.
 

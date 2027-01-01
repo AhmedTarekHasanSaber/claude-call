@@ -35,7 +35,7 @@ He said (through the main chat): «اعمل لي ستريك جديدة منفص�
   التابلت … متشال منها بس … الطقس والأخبار والكاميرا … زرار واحد بس اللي هو لوحة النجوم تتفرج عليه»; NO CAMERA, he said «من غير كاميرا تمام»):
   he then said «ابنيها انت على طول» and, the same hour, «عايز نفس الشكل … الديتكشن بتاع العيون … الاكسسوارز … حتى التعرف على الاشخاص … معظم
   الشخصيات … هو ليان نفسها»: so her EYES ARE THE PHONE'S FRONT CAMERA (faces, her picture in her eyes, accessories, knowing people), the house's cameras never.
-  BUILT (build 165): `farida/ -Playan` = com.claudecall.layan, targetSdk 34 for it only, a manifest generated from the tablet's without HOME / AutoTap /
+  BUILT (build 165): `farida/ -Playan` = com.claudecall.layan, targetSdk 34 for it only (36 in the code since Jan 1, 2027, no new APK for her), a manifest generated from the tablet's without HOME / AutoTap /
   CarHands / Admin / calls; Kid.java + KidNas + KidPlace (163's prefs "board": her link, her place's yes, her Tailscale «farida-layan» stay); role «kid»
   (Car.role); kid.js hides the weather and cameras chips, keeps apps + the stars board (view), her link card («أماكني» code) and her place's one yes, her
   mic with the echo canceller and without noise suppression. On her phone she never takes HOME, never opens over her lock or over another app, never
