@@ -67,7 +67,7 @@ final class Kind {
         p.edit().putLong("busy", System.currentTimeMillis()).commit(); others(c);
         try {
             String old = before(c, k);
-            if (!old.isEmpty()) bad = take(c, old);
+            if (!old.isEmpty()) for (int i = 0; i < 3; i++) { bad = take(c, old); if (bad.isEmpty()) break; try { Thread.sleep(2000); } catch (InterruptedException e) { break; } }   // (Android may end the other app's process at any moment: once more)
             if (!bad.isEmpty()) return bad;   // (the app of before goes on as it was, and this one is still nothing: never two of her with one key)
             SharedPreferences n = Nas.prefs(c);
             if (k.equals("car")) n.edit().putString("role", "car").commit();
@@ -127,7 +127,7 @@ final class Kind {
                 for (String name : put.keySet()) if (!name.equals("kind")) c.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit();
             }
             try { r.call(u, "back", null, null); } catch (Throwable ignored) { }
-            android.util.Log.w("Farida", "hand: " + e); return e.getClass().getSimpleName() + (e.getMessage() == null ? "" : " " + e.getMessage().substring(0, Math.min(60, e.getMessage().length())));
+            android.util.Log.w("Farida", "hand: " + (laid == null ? "nothing was laid, " : "taken back, ") + e, e); return e.getClass().getSimpleName() + (e.getMessage() == null ? "" : " " + e.getMessage().substring(0, Math.min(60, e.getMessage().length())));
         }
     }
     @SuppressWarnings("deprecation")
