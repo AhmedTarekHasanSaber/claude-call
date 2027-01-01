@@ -21,7 +21,7 @@
   let W = 0, H = 0, dpr = 1, hs = .25;
 
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    dpr = Math.min(window.devicePixelRatio || 1, window.FaridaCar && FaridaCar.on ? 1 : 1.5);
     W = innerWidth; H = innerHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     halo.width = Math.max(1, Math.round(W * hs)); halo.height = Math.max(1, Math.round(H * hs));
@@ -280,6 +280,7 @@
   // ---- small sounds (made here, no files): her chirps on touch, on waking, on surprise
   let ac = null;
   /** silent, or in a meeting (build 85, «متعملش اي صوت تحت اي سبب»): not a sound */
+  let acT = 0; const spare = (s) => { if (!(window.FaridaCar && FaridaCar.on)) return; clearTimeout(acT); acT = setTimeout(Face.restSound, s * 1000 + 1500); };   // 182, his car: her little sound's line stayed open to the speaker for the whole drive
   const mum = () => Face.muted || st.meet || !!(window.FaridaScreen && FaridaScreen.meet);
   function chirp(notes, vol) {
     if (mum()) return;
@@ -294,6 +295,7 @@
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol || .16, t + .015); g.gain.exponentialRampToValueAtTime(.001, t + n[2]);
         o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + n[2] + .02); t += n[2] * .8;
       }
+      spare(t - ac.currentTime);
     } catch (e) { /* no sound: fine */ }
   }
   Face.counts = { head: 0, tickle: 0, knock: 0, eye: 0, peek: 0, pinch: 0, spin: 0 };   // build 23: his touches by place (heartbeat `tch`); night 1: + eye pokes / peekaboo / two fingers / circles
@@ -313,7 +315,7 @@
       for (let t = 0, i = 0; t < sec; t += .45, i++) o.frequency.setValueAtTime(i % 2 ? 650 : 950, t0 + t);
       g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.25, t0 + .08);
       g.gain.setValueAtTime(.25, t0 + sec - .3); g.gain.linearRampToValueAtTime(0, t0 + sec);
-      o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + sec + .05);
+      o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + sec + .05); spare(sec);
     } catch (e) { /* no sound: fine */ }
   };
 
@@ -820,10 +822,19 @@
    *  it was 200 000 full frames of the same picture on a slow tablet that has a talk to write down) */
   let nap = 0; const CAR = !!(window.FaridaCar && FaridaCar.on);
   function next(now) {
+    if (CAR && !seen) { parked = true; return; }
     if (CAR) return void setTimeout(() => requestAnimationFrame(safeFrame), 34);   // (about 20 pictures a second: the box has a map, a radio and little breath)
     if (!st.meet || st.blinkAt || now < st.stirTill) return void requestAnimationFrame(safeFrame);
     nap = setTimeout(() => { nap = 0; requestAnimationFrame(safeFrame); }, Math.max(30, Math.min(20000, st.nextBlink - now)));
   }
+  /** 182, his car: «بمجرد ما مسحتها الجهاز فاق». Behind the map her page stays «visible» (her ears live in it), so her eyes were drawn all the way for nobody.
+   *  Java says when her window is on the screen; off it not one picture is drawn and nothing on the page moves, and she hears and talks as before */
+  let seen = true, parked = false;
+  Face.onGlass = (on) => {
+    if (!CAR) return; seen = !!on; document.documentElement.classList.toggle("unseen", !seen);
+    if (seen && parked) { parked = false; requestAnimationFrame(safeFrame); }
+  };
+  if (CAR) { try { if (window.FaridaNative && FaridaNative.carSeen && !FaridaNative.carSeen()) Face.onGlass(false); } catch (e) {} }
   /** something changed: she moves for the next seconds (and at once, when she was between two blinks) */
   function stir() {
     st.stirTill = performance.now() + 2600;
@@ -936,7 +947,7 @@
 
   // shaken (the tablet moved hard): dizzy
   let lastShake = 0;
-  addEventListener("devicemotion", (e) => {
+  if (!(window.FaridaCar && FaridaCar.on)) addEventListener("devicemotion", (e) => {   // (never in a car: every bump of the road was asked about, 60 times a second)
     const a = e.accelerationIncludingGravity || {}, m = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
     const now = performance.now();
     if (m > 24 && now - lastShake > 6000) { lastShake = now; Face.seen(); REACT.dizzy(); }

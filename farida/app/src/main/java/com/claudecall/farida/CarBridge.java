@@ -34,9 +34,9 @@ final class CarBridge {
                 case "app": why = openApp(a.optString("name")); break;
                 case "call": why = CarCall.call(c, a.optString("who")); break;
                 case "hangup": why = CarCall.hangUp(c); break;
-                case "screen": { String s = CarHands.screen(); if (s == null) { why = "her hands on the box are off"; break; } Diag.add("car screen read"); return r.put("ok", true).put("top", CarHands.top).put("screen", s).toString(); }
-                case "tap": why = VIDEO.matcher(CarHands.top).find() ? "a video app while he drives: never" : CarHands.tap(a.optString("text")); break;
-                case "gesture": why = CarHands.gesture(a.optString("what")); break;
+                case "screen": { CarHands.wake(c); String s = CarHands.screen(); if (s == null) { why = "her hands on the box are off"; break; } Diag.add("car screen read"); return r.put("ok", true).put("top", CarHands.front()).put("screen", s).toString(); }
+                case "tap": CarHands.wake(c); why = VIDEO.matcher(CarHands.front()).find() ? "a video app while he drives: never" : CarHands.tap(a.optString("text")); break;
+                case "gesture": CarHands.wake(c); why = CarHands.gesture(a.optString("what")); break;
                 case "where": {   // how far from home and how long, never where (the house gets only these two numbers)
                     double[] h = CarPlace.home(c); android.location.Location l = CarPlace.now(c);
                     if (h == null) { why = "home not learned yet"; break; }
