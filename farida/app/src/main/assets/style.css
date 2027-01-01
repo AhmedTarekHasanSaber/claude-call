@@ -395,8 +395,6 @@ body.asleep #conn { opacity: .35; }
 #tsqr .qr svg { display: block; width: 100%; height: 100%; }
 #tsqr p { margin: 0; font: 500 1.55vh/1.45 sans-serif; color: #cfd6dd; text-align: center; }
 body.asleep #tsqr.on { opacity: .55; }
-#tsqr.big { inset: 0; z-index: 99980; background: #06080c; justify-content: center; gap: 2.4vh; opacity: 1; } #tsqr.big .qr { width: min(64vh, 60vw); height: min(64vh, 60vw); border-radius: 2vh; } #tsqr.big p { max-width: 84vw; font: 600 3.4vh/1.5 sans-serif; color: #eef2f6; }
-#tsqr.big button { font: 700 3.4vh/1 sans-serif; padding: 1.8vh 4vh; border: 0; border-radius: 2vh; background: #1c232d; color: #cfd6de; } body.asleep #tsqr.big.on { opacity: 1; }
 /* build 14: the work-data chip is office.js's own element; in the row it looks like the others */
 #strip > #officeData { opacity: 1; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .08); }
 #strip > #officeData svg { margin: 0; order: 2; }
