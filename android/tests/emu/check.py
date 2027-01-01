@@ -268,25 +268,20 @@ def js(p, e, t=40):
     try: w = Web(p); v = w.js(e, t); w.s.close(); return v
     except Exception as x: return "? " + type(x).__name__ + " " + str(x)[:80]
 
-def mic():   # the microphone in his car (Jan 1, 2027: «ears: the mic doesn't answer» 80 times running on the box)
-    CARM = f"{CAR}/com.claudecall.farida.MainActivity"
-    for c in ("car-1001.apk",):
-        a = adb("install", "-r", "-g", os.path.join(APKS, c), t=400); say("installed " + c, a.strip()[-90:])
-    for c in (f"pm grant {CAR} android.permission.WRITE_SECURE_SETTINGS", f"appops set {CAR} WRITE_SETTINGS allow", "settings put global hidden_api_policy 1", f"dumpsys deviceidle whitelist +{CAR}", f"appops set {CAR} SYSTEM_ALERT_WINDOW allow"): sh(c)
-    prefs(CAR, "farida", {"nas": "http://10.0.2.2:8973", "home24": "10.0.2.", "key": "c" * 64}); prefs(CAR, "farida_car", {"dbgUsb": True, "dbgWifi": False, "hotspot": False})
-    Q = "JSON.stringify([Ears.state, document.visibilityState, FaridaNative.micNow(), Ears.hang.n, Ears.n, Math.round(performance.now() / 1000), FaridaCar.on])"
-    def see(tag, n, step=6):
-        for i in range(n): say(tag, [js(CAR, Q), top()[-40:]]); time.sleep(step)
-    say("webview", re.findall(r"Current WebView package[^\n]*", sh("dumpsys webviewupdate"))); sh(f"am start -n {CARM}"); time.sleep(12); see("in front, a first start", 4)
-    sh("am start -a android.settings.SETTINGS"); see("behind, its mic open", 3)
-    RAW = "(async () => { const t = performance.now(); const a = await Promise.race([navigator.mediaDevices.getUserMedia({audio: true}).then((s) => { s.getTracks().forEach((x) => x.stop()); return 'ok'; }, (e) => String(e)), new Promise((r) => setTimeout(() => r('no answer'), 15000))]); return a + ' ' + Math.round(performance.now() - t) + ' ' + document.visibilityState; })()"
-    say("behind, one more asked for", js(CAR, RAW))
-    adb("reboot"); time.sleep(10); adb("wait-for-device", t=200); until(lambda: sh("getprop sys.boot_completed").strip() == "1", 240, 2); adb("root"); time.sleep(3); adb("wait-for-device"); sh("am start -a android.settings.SETTINGS"); until(lambda: pid(CAR), 90, 2); see("after a restart", 14, 5)
-    say("dumpsys audio", "\n".join(l.strip()[:170] for l in sh("dumpsys audio").splitlines() if re.search(r"rec (start|stop|update)|src:|recording", l))[-2500:])
-    say("one more asked for, as it stands", js(CAR, RAW)); sh(f"am start -n {CARM}"); time.sleep(3); see("brought in front", 5); say("one more asked for, in front", js(CAR, RAW))
-    js(CAR, "location.reload()"); time.sleep(6); see("its page begun again in front", 4)
-    sh("am start -a android.settings.SETTINGS"); time.sleep(2); js(CAR, "location.reload()"); time.sleep(6); see("its page begun again behind", 6); sh(f"am start -n {CARM}"); time.sleep(3); see("in front again", 5)
-    print("LOG\n" + "\n".join(l[6:260] for l in adb("logcat", "-d", t=60).splitlines() if re.search(r"Farida.*(diag|mic)|cr_(Audio|media)|chromium.*(audio|media)|AudioRecord|AAudio|APM_AudioPolicy|permission.*RECORD", l))[-9000:])
+def mic():   # the microphone in his car (Jan 1, 2027: «ears: the mic doesn't answer» 80 times running on the box): the one Farida as the car; the box's own sound held still (its audio service stopped), then let go
+    put = adb("install", "-r", "-g", os.path.join(APKS, "one-1002.apk"), t=400); say("installed one-1002.apk", put.strip()[-90:]); say("webview", re.findall(r"Current WebView package[^\n]*", sh("dumpsys webviewupdate")))
+    for c in (f"pm grant {F} android.permission.WRITE_SECURE_SETTINGS", f"appops set {F} WRITE_SETTINGS allow", "settings put global hidden_api_policy 1", f"dumpsys deviceidle whitelist +{F}", f"appops set {F} SYSTEM_ALERT_WINDOW allow"): sh(c)
+    prefs(F, "farida", {"nas": "http://10.0.2.2:8973", "home24": "10.0.2.", "key": "c" * 64, "role": "car"}); prefs(F, "farida_car", {"dbgUsb": True, "dbgWifi": False, "hotspot": False}); prefs(F, "kind", {"k": "car"})
+    Q = "JSON.stringify([Ears.state, document.visibilityState, FaridaNative.micNow(), Ears.hang.n, Ears.hang.last, Ears.n, Math.round(performance.now() / 1000), FaridaCar.on])"; MAIN = f"am start -n {F}/.MainActivity"
+    def see(tag, n=1, step=6):
+        for i in range(n): say(tag, [js(F, Q), top()[-40:]]); time.sleep(step if n > 1 else 0)
+    on = lambda: js(F, "window.Ears && Ears.state === 'on' && Ears.n > 50") is True
+    sh(MAIN); need("the car hears in front", until(on, 60, 3), js(F, Q)); sh("am start -a android.settings.SETTINGS"); time.sleep(5); n0 = js(F, "Ears.n"); time.sleep(5); need("and behind another app", on() and js(F, "Ears.n") > n0, js(F, Q))
+    hal = [x.split()[0] for x in sh("ps -A -o PID,NAME").splitlines() if re.search(r"audio\S*service|hardware\.audio", x) and "audioserver" not in x]; say("the emulator's own sound", sh("ps -A -o PID,NAME | grep -i audio").split("\n"))
+    sh(f"am force-stop {F}"); time.sleep(2); sh("kill -STOP " + " ".join(hal)); sh(MAIN); time.sleep(40); see("the box's sound is held", 4, 15); st = js(F, "Ears.state"); last = js(F, "Ears.hang.last"); need("while the box's sound is held she waits with one request and says whose fault it is", st != "on" and re.match(r"stuck|err", str(last)), [st, last])
+    sh("kill -CONT " + " ".join(hal)); t0 = time.time(); ok = until(on, 150, 5); say("seconds till she hears again", round(time.time() - t0)); see("let go"); need("the box's sound is back: she hears again by herself", ok, js(F, Q))
+    js(F, "window.__old = 1; Ears.hang.ms = Ears.hang.more = 3000; Ears.rest(true); navigator.mediaDevices.getUserMedia = () => new Promise(() => {}); setTimeout(() => Ears.rest(false), 300); 1"); ok = until(lambda: js(F, "!window.__old && window.Ears && Ears.state === 'on'") is True, 90, 4); need("her page alone is stuck: it begins again and hears", ok, js(F, Q)); need("no crash at all", crashes(F) == 0, crashes(F))
+    print("LOG\n" + "\n".join(l[6:230] for l in adb("logcat", "-d", t=60).splitlines() if re.search(r"Farida\s*:.*(diag|mic)|audioserver|TimeCheck|AudioRecord", l))[-7000:])
 
 def car():
     A = sh("getprop ro.product.cpu.abilist"); say("chips", A.strip())

@@ -213,19 +213,19 @@ public class MainActivity extends Activity {
             Nas.prefs(this).edit().putInt("ctl_seq", seq).commit();
             Log.i("Farida", "control " + seq + ": " + cmd);
             if ("reload".equals(cmd) && web != null) { open(); ui.postDelayed(diag, 15_000); ui.postDelayed(watchdog, 60_000); }
-            else if ("restart".equals(cmd)) restartApp();
+            else if ("restart".equals(cmd)) restartApp("a restart asked from the NAS");
             else if ("wifi".equals(cmd)) { Wifi.tryIt(); ui.postDelayed(diag, 25_000); }
         } catch (Exception e) { Log.w("Farida", "control: " + e); }
     }
 
     /** her whole app again: this process ends and Android brings her back; an alarm looks after it 4 s later */
-    void restartApp() {
+    void restartApp(String why) {
         try {
             PendingIntent pi = PendingIntent.getActivity(this, 9, Keep.homeIntent(this), PendingIntent.FLAG_CANCEL_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
             AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
             if (am != null) am.set(AlarmManager.RTC, System.currentTimeMillis() + 4000, pi);
         } catch (Exception e) { Log.w("Farida", "restart alarm: " + e); }
-        BlackBox.why("a restart asked from the NAS");
+        BlackBox.why(why);
         // (build 72: her screen isn't finished first: Android itself starts a home whose process ended, at once)
         ui.postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 300);
     }
@@ -854,7 +854,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String kidWho() { return Kid.who(MainActivity.this); }
         @JavascriptInterface public void kindAgain() { ui.post(() -> { if (!Kid.paired(MainActivity.this)) startActivity(new Intent(MainActivity.this, Pick.class).putExtra("again", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }); }   // (he chose the wrong kind: till it is linked)
         @JavascriptInterface public boolean kidPaired() { return Kid.paired(MainActivity.this); }
-        @JavascriptInterface public String kidPair(String code) { if (!Kid.build(MainActivity.this)) return "no"; String r = Kid.pair(MainActivity.this, String.valueOf(code)); if (r.isEmpty() && Kid.tab(MainActivity.this)) { ui.post(() -> { Owner.apply(MainActivity.this); restartApp(); }); return "tablet"; } if (r.isEmpty()) Kid.start(MainActivity.this); return r; }   // (the tablet: all of her again, as it)
+        @JavascriptInterface public String kidPair(String code) { if (!Kid.build(MainActivity.this)) return "no"; String r = Kid.pair(MainActivity.this, String.valueOf(code)); if (r.isEmpty() && Kid.tab(MainActivity.this)) { ui.post(() -> { Owner.apply(MainActivity.this); restartApp("a restart asked from the NAS"); }); return "tablet"; } if (r.isEmpty()) Kid.start(MainActivity.this); return r; }   // (the tablet: all of her again, as it)
         @JavascriptInterface public String kidPlace() { return Kid.build(MainActivity.this) ? Kid.place(MainActivity.this) : ""; }
         @JavascriptInterface public void kidAgree() { if (Kid.build(MainActivity.this)) ui.post(() -> Kid.agree(MainActivity.this)); }
         @JavascriptInterface public void carSet(String j) { CarDebug.fromHouse(MainActivity.this, String.valueOf(j)); }   // Jan 1, 2027: what he chose on his phone for the box
@@ -888,6 +888,15 @@ public class MainActivity extends Activity {
             micFrontAt = t; runOnUiThread(() -> { Keep.behind = android.os.SystemClock.elapsedRealtime(); Keep.open(MainActivity.this, true); }); return true;
         }
         @JavascriptInterface public String micNow() { return MainActivity.micNow(MainActivity.this); }
+        /** his car (Jan 1, 2027: 47 min of «the mic doesn't answer»): a plain recording of Android's own, half a second of it, beside her page's request that nobody answers: is it the box's microphone,
+         *  or her page? One at a time. The word goes to window.__micTried: "ok <ms> <loudest>" | "err <where> …" | "stuck <where>" (then, if it ends after all, its own word too: the mic is back) */
+        @JavascriptInterface public boolean micTry() { return Car.on(MainActivity.this) && MicTry.go(MainActivity.this, (w) -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.__micTried&&__micTried('" + w.replaceAll("[^A-Za-z0-9 .-]", "") + "')", null); })); }
+        /** his car: the box's microphone gives sound and two new pages of hers still got none: the whole process begins again (Keep opens her). Once in half an hour */
+        @JavascriptInterface public boolean micNew() {
+            final android.content.SharedPreferences p = Nas.prefs(MainActivity.this); long now = System.currentTimeMillis();
+            if (!Car.on(MainActivity.this) || talkedWithin(60_000) || Math.abs(now - p.getLong("micNewAt", 0)) < 30 * 60_000) return false;
+            p.edit().putLong("micNewAt", now).commit(); runOnUiThread(() -> restartApp("the box's mic works and her page gets none")); return true;
+        }
         @JavascriptInterface public boolean screenOn() { return !screenOff; }
         @JavascriptInterface public boolean owner() { return Owner.is(MainActivity.this); }
         /** his car: why the house is silent, in codes («Running · same · dial-late»); "" = it answers, or nothing was tried yet */
