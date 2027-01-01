@@ -202,7 +202,9 @@ def one():
     def open_(s=8): unlock(); sh(f"am start -n {F}/.MainActivity"); time.sleep(s)
     def code():   # (typed as a person does, and looked at before the button: a tap while the screen still turns goes nowhere)
         for n in range(4):
-            open_(); tap("android.widget.EditText"); sh("input text 123456"); time.sleep(2); t = texts()
+            open_(8 + 6 * n); tap("android.widget.EditText"); tap("android.widget.EditText"); sh("input text 123456"); time.sleep(2); t = texts()
+            if any(x in ("123456", "١٢٣٤٥٦") for x in t) and tap("اربطيني"): return True
+            if n == 1: sh("input keyevent 61; input text 123456"); time.sleep(2); t = texts()   # (the field by the keyboard's Tab, where a tap doesn't reach it)
             if any(x in ("123456", "١٢٣٤٥٦") for x in t) and tap("اربطيني"): return True
             print("    the code, again:", top(), t[:6]); shot(f"one-code-{len(posts().splitlines())}-{n}"); sh(f"am force-stop {F}")
         return False
