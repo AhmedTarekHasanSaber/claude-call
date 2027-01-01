@@ -40,6 +40,8 @@ public class CarSettings extends Activity {
     }
 
     private Button hands, write;
+    /** its switch in Android's accessibility page is on (Android may still be binding it) */
+    private boolean handsOn() { String s = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES); return s != null && s.contains(getPackageName() + "/") && s.contains("CarHands"); }
     private Button ask(String t, String where, boolean mine) {
         Button k = new Button(this); k.setText(t); k.setTextSize(20);
         k.setOnClickListener(v -> { try { android.content.Intent i = new android.content.Intent(where); if (mine) i.setData(android.net.Uri.parse("package:" + getPackageName())); startActivity(i); } catch (Throwable e) { Diag.add("car settings: " + e.getClass().getSimpleName()); } });
@@ -59,7 +61,7 @@ public class CarSettings extends Activity {
         boolean u = CarDebug.isOn(this, android.provider.Settings.Global.ADB_ENABLED), w = CarDebug.isOn(this, "adb_wifi_enabled");
         int v = 0; try { v = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception ignored) { }
         boolean h = CarHotspot.on(this);
-        if (hands != null) hands.setVisibility(CarHands.bound ? android.view.View.GONE : android.view.View.VISIBLE);
+        if (hands != null) hands.setVisibility(CarHands.bound || handsOn() ? android.view.View.GONE : android.view.View.VISIBLE);
         if (write != null) write.setVisibility(android.provider.Settings.System.canWrite(this) ? android.view.View.GONE : android.view.View.VISIBLE);
         state.setText("دلوقتي: USB " + (u ? "شغال" : "مقفول") + " · Wireless " + (w ? "شغال" : "مقفول") + " · الهوت سبوت " + (h ? "شغال" : CarDebug.hotspot(this) && (!hot.isEmpty() || CarHotspot.last.startsWith("not") || CarHotspot.last.startsWith("refused")) ? "مش متاح على العلبة" : "مقفول") + (why != null && !"not in the car".equals(why) ? "\n(" + why + ")" : "") + "\nالنسخة " + v);
         state.setTextColor(why == null ? Color.rgb(120, 220, 140) : Color.rgb(240, 190, 90));
