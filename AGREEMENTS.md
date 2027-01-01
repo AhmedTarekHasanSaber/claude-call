@@ -97,6 +97,7 @@ Rules for whoever changes this project (a person or Claude):
 
 - `board/board.md`: 24.73، 24.76، 24.80
 - `car/car.md`: Build 121، Build 122، Build 125
+- `devices/mega.md`: فحص المميزات من الكود (1 يناير، بعد الضهر)
 - `family/koky.md`: Build 1
 - `mobile/farida-tab.md`: 24.7، 24.55
 - `mobile/places.md`: BUILD 147
