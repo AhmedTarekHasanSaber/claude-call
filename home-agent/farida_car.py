@@ -104,7 +104,8 @@ def conf(c):
 # ---- the car's own orders from the house (Dec 31, he said «لما اقول لاي فريده شغليلي النشره عالعربيه تشتغل بالظبط زي نشره التابلت بس علي العربيه»):
 # its own list, never the tablet's (conf.acts, as the tablet's; an id is the time in ms, so a restart of the house never goes back under the box's last one). RAM only.
 ACTS, ACT_AGE = collections.deque(maxlen=6), 90   # (an order nobody took in 90 s is gone: nothing plays later by itself)
-NEWS_ACK = {}   # news_on's id → (did it begin, why not), said by the box
+NEWS_ACK = {}
+STATS = collections.deque(maxlen=3000)   # the box's numbers, one line each (CarStats.java): RAM only, never on the disks   # news_on's id → (did it begin, why not), said by the box
 def act(cmd, now=None):
     now = now or time.time(); i = max(int(now), (ACTS[-1]["id"] + 1) if ACTS else 0)   # (seconds, as the tablet's: a house restart never goes back under the box's last one)
     ACTS.append({"id": i, "cmd": str(cmd), "arg": "", "t": now}); return i
@@ -230,6 +231,13 @@ def msg_in(obj, now=None):
         if i: NEWS_ACK[i] = (obj.get("ok") is True, re.sub(r"[^\w ]", "", str(obj.get("why") or ""))[:40])
         while len(NEWS_ACK) > 6: NEWS_ACK.pop(next(iter(NEWS_ACK)))
         return 200, {"ok": True}, "", None
+    if kind == "stats":   # Jan 1, 2027 (he said «خد انت ستاتستيك من الجهاز … انا مش عايز كل شويه صور»): the box's own numbers, kept on it while the house is away and sent when it answers. RAM only
+        lines = obj.get("lines") if isinstance(obj.get("lines"), list) else []
+        for x in lines[-400:]:
+            x = re.sub(r"[^\w .:/%+=,()-]", "", str(x or ""))[:200]
+            if x: STATS.append(x)
+        S["stats_at"] = now
+        return 200, {"ok": True, "n": len(lines)}, "", None
     if kind not in ("text", "voice", "place", "arrive", "leave", "near"): return 400, {"error": "kind: text, voice, place, arrive, leave or near"}, "", None
     text, it = _clean(obj.get("text")), {"id": uuid.uuid4().hex[:12], "t": now, "kind": kind}
     if kind == "voice":
@@ -320,6 +328,15 @@ def net(sh=None, now=None):
     l = [{"name": str(p.get("DNSName") or p.get("HostName") or "").split(".")[0][:40], "online": bool(p.get("Online")), "hand_min": ago(p.get("LastHandshake")), "seen_min": ago(p.get("LastSeen")), "made_min": ago(p.get("Created")),
           "in_kb": int(p.get("RxBytes") or 0) >> 10, "out_kb": int(p.get("TxBytes") or 0) >> 10, "expired": bool(p.get("Expired")), "direct": bool(p.get("CurAddr")), "key": short(p.get("PublicKey"))} for p in (d.get("Peer") or {}).values()]
     return json.dumps({"car": [x for x in l if x["name"].startswith("farida-car")], "farida": [x for x in l if x["name"].startswith("farida") and not x["name"].startswith("farida-car")], "others": [{k: x[k] for k in ("online", "hand_min", "key")} for x in l if not x["name"].startswith("farida")]}, ensure_ascii=False)
+
+def stats(n="", now=None):
+    """`house farida car stats [n]`: the box's last n lines (default 120), with when they last came"""
+    now = now or time.time()
+    try: k = max(1, min(3000, int(str(n).strip() or 120)))
+    except ValueError: k = 120
+    x = list(STATS)[-k:]
+    return (f"{len(STATS)} lines, the last came {int(now - S['stats_at'])} s ago" if S.get("stats_at") else "no numbers from the box yet") + ("\n" + "\n".join(x) if x else "")
+
 
 def view(now=None):
     """`house farida car`"""
