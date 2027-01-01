@@ -95,6 +95,7 @@ def phone():
         kg = re.search(r"mKeyguardShowing=(\w+)|KeyguardShowing=(\w+)|isKeyguardShowing=(\w+)", sh("dumpsys window policy; dumpsys activity activities"))
         say(f"ring {tag}", f"call screen={'yes' if t else 'NO'} screen={pw[1] if pw else '?'} lock={next((x for x in (kg.groups() if kg else ()) if x), '?')} ringing={len(pl)} {(re.search(r'usage=(\w+)', pl[0]) or [0, '?'])[1] if pl else ''} muted={bool(pl and re.search(r'muted(State|):(?!none|\[?\]?)', pl[0]))} hardening={len(re.findall('AudioHardening', au + adb('logcat', '-d')))}")
         if pl: print("   ", pl[0][:300])
+        for l in [l for l in (au + adb("logcat", "-d")).splitlines() if "AudioHardening" in l][:3]: print("    hardening:", l.strip()[:260])
         shot(f"phone-ring-{tag}"); q({"id": i, "cancel": True}); time.sleep(8); say(f"ring {tag} cancelled", f"call screen={'still' if 'CallActivity' in top() else 'gone'}"); q(); unlock()
     def kill(tag):
         home(); time.sleep(8); a = pid(P); sh(f"kill -9 {a}"); b = until(lambda: pid(P) not in ("", a) and pid(P), 40)
