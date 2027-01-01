@@ -1,7 +1,7 @@
 {
- "versionCode": 179,
+ "versionCode": 180,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "إصدار 179 مع باقي التطبيقات",
- "sha256": "0a7ad1fc64e988699b35d2c4155e49dc76e650fc3c6e6e19e38d4fa93b32c918",
- "versionName": "179"
+ "notes": "الإعدادات كلها في تاب واحد",
+ "sha256": "73751b306ced5acaea5d2de468bbc1b6c0d4184bfddf684df53ec2cd9de015e1",
+ "versionName": "180"
 }
