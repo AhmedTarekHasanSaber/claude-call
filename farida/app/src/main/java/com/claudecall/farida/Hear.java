@@ -105,7 +105,7 @@ final class Hear {
 
     private static void download(String url, File part, int idx) throws Exception {
         long have = part.exists() ? part.length() : 0;
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        HttpURLConnection c = TsWay.open(url);
         c.setConnectTimeout(20000); c.setReadTimeout(60000);
         c.setRequestProperty("X-Farida-Key", Nas.key(app));
         if (have > 0) c.setRequestProperty("Range", "bytes=" + have + "-");

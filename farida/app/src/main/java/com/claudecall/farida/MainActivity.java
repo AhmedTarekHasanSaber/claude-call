@@ -122,7 +122,7 @@ public class MainActivity extends Activity {
             final String st = Ts.state();
             runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.onTs&&onTs(" + org.json.JSONObject.quote(st) + ")", null); });
         }).start();
-        ui.postDelayed(this, "Running".equals(Ts.word()) ? 60_000 : 5_000);
+        ui.postDelayed(this, "Running".equals(Ts.word()) || Ts.works() ? 60_000 : 5_000);
     } };
 
     // ---- build 8 (Dec 20): her failures reach the NAS by themselves (Diag), the page's «I'm up» watchdog, her control

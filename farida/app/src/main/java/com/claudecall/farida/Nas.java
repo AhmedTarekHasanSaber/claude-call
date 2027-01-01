@@ -243,7 +243,7 @@ final class Nas {
         Res r = new Res();
         HttpURLConnection h = null;
         try {
-            h = (HttpURLConnection) new URL(url).openConnection();
+            h = TsWay.open(url); timeoutMs = Ts.patient(url, timeoutMs);
             h.setConnectTimeout(Math.min(timeoutMs, 4000)); h.setReadTimeout(timeoutMs);
             h.setUseCaches(false);
             if (key != null) h.setRequestProperty("X-Farida-Key", key);
@@ -282,12 +282,12 @@ final class Nas {
     /** build 85: the same with a body that isn't JSON (a piece of a meeting's sound, MeetPost) */
     static Res bytes(Context c, String path, byte[] body, String type, int timeoutMs, String method) {
         String b = base(c);
-        long end = System.currentTimeMillis() + Math.max(1000, timeoutMs);   // (after base(): a search of the Wi-Fi can take 20 s)
+        long end = System.currentTimeMillis() + Math.max(1000, Ts.patient(b, timeoutMs));   // (after base(): a search of the Wi-Fi can take 20 s)
         Res r;
         if (b.isEmpty()) { r = new Res(); r.err = "no way to the NAS"; saw(r); return r; }
         r = send(b, path, body, type, end, method, key(c));
         r.ts = viaTs(b);
-        if (r.code <= 0 && r.ts) Ts.forgetForward();
+        if (r.ts) { if (r.code <= 0) Ts.forgetForward(); else Ts.reached(); }
         // only a Wi-Fi address that couldn't be reached counts as failed here (then Tailscale for 10 min); one that took
         // the POST and was slow to answer works (a long job of the NAS's must not send her «away»)
         if (r.code == 0 && !r.sent && !r.ts && homeNow(c) && end - System.currentTimeMillis() > 2000) r = send(b, path, body, type, end, method, key(c));   // (at home: the Wi-Fi once more, never Tailscale)
@@ -321,7 +321,7 @@ final class Nas {
         java.util.TimerTask stop = null;
         try {
             int left = (int) Math.max(1000, end - System.currentTimeMillis());
-            h = (HttpURLConnection) new URL(b + "/" + path).openConnection();
+            h = TsWay.open(b + "/" + path);
             // the read timeout counts per read and starts after a connect that may itself take 4 s: the deadline is kept
             // by cutting the connection at it (else the page's own timer ran out first and never heard why)
             final HttpURLConnection hh = h;
@@ -401,7 +401,7 @@ final class Nas {
             String b2 = t;
             if (t.isEmpty()) { forget(c, b); b2 = find(c); }
             if (!b2.isEmpty() && !b2.equals(b)) { r = get(b2 + "/" + path, timeoutMs, k); r.ts = viaTs(b2); if (r.ts) { if (r.code == 0) Ts.missed(); else Ts.reached(); } }
-            else if (t.isEmpty() && Ts.running()) Ts.missed();   // Running, yet no way to the NAS through it
+            else if (t.isEmpty() && "Running".equals(Ts.word())) Ts.missed();   // Running, yet no way to the NAS through it
         }
         saw(r);
         return r;

@@ -79,7 +79,7 @@ final class CarStats {
         cpu0 = cpu; at0 = now;
         String la = first("/proc/loadavg"); if (!la.isEmpty()) b.append(" load ").append(la.split(" ")[0]);
         try { if (Build.VERSION.SDK_INT >= 29) b.append(" | heat ").append(((PowerManager) c.getSystemService(Context.POWER_SERVICE)).getCurrentThermalStatus()); } catch (Throwable ignored) { }
-        b.append(" | ts ").append(Ts.word().isEmpty() ? "-" : Ts.word());
+        b.append(" | ts ").append(Ts.word().isEmpty() ? "-" : Ts.word()).append(Ts.unread.isEmpty() ? "" : " unread " + Ts.unread).append(Ts.byHand.isEmpty() ? "" : " hand " + Ts.byHand);
         try { String[] s = first(new File(Ts.dir(c), "born").getPath()).split(" "); b.append(" age ").append((now - Long.parseLong(s[0])) / 1000).append("s n ").append(s[1]); } catch (Throwable ignored) { }   // (how long her Tailscale has lived, which start of this build)
         b.append(" | house ").append(Nas.viaAt > 0 ? (now - Nas.viaAt) / 1000 + "s " + Nas.via : "never");
         try {
