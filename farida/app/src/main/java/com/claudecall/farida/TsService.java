@@ -15,7 +15,7 @@ public class TsService extends Service {
     static final int CTL = 47229;
     static boolean up = false;   // this process already runs it (startService comes again on every poll)
 
-    @Override public IBinder onBind(Intent i) { return null; }
+    @Override public IBinder onBind(Intent i) { return new android.os.Binder(); }   // (Jan 1, 2027: the car binds to it, Ts.hold: a binder makes that binding count)
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (Keep.closedMark(this).exists()) { stopSelf(); return START_NOT_STICKY; }   // his kill switch

@@ -23,6 +23,21 @@ final class Ts {
         app = c.getApplicationContext();
         if (android.os.Build.VERSION.SDK_INT < 26) { last = "{\"state\":\"Broken\",\"err\":\"Android older than 8\"}"; return; }   // tsn.aar's minimum
         try { app.startService(new Intent(app, TsService.class)); } catch (Throwable ignored) { }
+        hold(app);
+    }
+
+    /** Jan 1, 2027 (his car: «لسه برضه مش بتسمعني», 177): the house's Tailscale saw the box's node start anew every 90 s or so (a new disco key each time)
+     *  and never one handshake: on the box, short of memory, Android kept ending the ":ts" process, a bare background service, and START_STICKY brought it
+     *  back. Bound from her own process with BIND_IMPORTANT, ":ts" counts as much as she does (her face in front = in front too), in the car only. */
+    private static volatile boolean held;
+    static void hold(Context c) {
+        if (held || !Car.build(c)) return;
+        try {
+            held = c.getApplicationContext().bindService(new Intent(c, TsService.class), new android.content.ServiceConnection() {
+                @Override public void onServiceConnected(android.content.ComponentName n, android.os.IBinder b) { }
+                @Override public void onServiceDisconnected(android.content.ComponentName n) { Diag.add("tailscale: its process ended (the box took it)"); }
+            }, Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT);
+        } catch (Throwable e) { Diag.add("tailscale: hold: " + e); }
     }
 
     static String get(String path, int ms) throws Exception {
