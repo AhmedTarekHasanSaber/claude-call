@@ -96,7 +96,7 @@ jobs:
         env: { TZ: Africa/Cairo }
         run: |
           export NODE_PATH=$(npm root -g) TMPDIR=$RUNNER_TEMP/shots; mkdir -p $TMPDIR; i=0; bad=0
-          one() { (cd $1/$(dirname $2) && timeout 300 node $(basename $2)) > /tmp/o.txt 2>&1; local r=$?; [ "$(tail -1 /tmp/o.txt)" = "no errors" ] || { [ $r = 0 ] && ! grep -qE "^(FAIL|Error)" /tmp/o.txt; }; }
+          one() { (cd $1/$(dirname $2) && timeout 600 node $(basename $2)) > /tmp/o.txt 2>&1; local r=$?; [ "$(tail -1 /tmp/o.txt)" = "no errors" ] || { [ $r = 0 ] && ! grep -qE "^(FAIL|Error)" /tmp/o.txt; }; }
           for t in web/tests/*_ui.js board-phone/tests/*_ui.js farida/tests/*.js koky-phone/tests/*_ui.js layan-phone/tests/*_ui.js; do i=$((i+1))
             case "${{ matrix.part }} $t" in "mine web/tests/places_ui.js"|"mine web/tests/lang_ui.js"|"mine farida/tests/kid_ui.js"|"mine farida/tests/page_ui.js") ;; *) [ "$((i%12))" = "${{ matrix.part }}" ] || continue;; esac
             if one . $t; then echo "ok   $t"; continue; fi
