@@ -76,7 +76,7 @@ async function open(b, car, role, hour, who) {
   }
   { // Dec 30, the one Farida on anybody's phone: no name in it, her code, her place, then Android's leave for its updates; before his switches come it has no board, no clock
     const { p, errs } = await open(b, false, 'new', 14, 'phone'); await p.waitForTimeout(2500);
-    const t = await p.textContent('#kidLink'); ok(/طارق/.test(t) && !/بابا/.test(t), 'phone: the link card is for anybody: ' + t);
+    const t = await p.textContent('#kidLink'); ok(/صاحب البيت/.test(t) && /ضيف جهاز/.test(t) && !/بابا/.test(t), 'phone: the link card is for anybody: ' + t);
     await p.evaluate(() => { FaridaNative.kidMayInstall = () => !!sessionStorage.getItem('__may'); FaridaNative.kidLeave = () => sessionStorage.setItem('__may', '1'); });
     ok(await p.evaluate(() => FaridaKid.off('board.js') && FaridaKid.off('clock') && FaridaKid.off('cameras')), 'phone: nothing that he did not open');
     ok(!errs.length, 'phone: no errors: ' + errs.slice(0, 3)); await p.close();
