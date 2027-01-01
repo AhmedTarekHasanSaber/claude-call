@@ -59,6 +59,8 @@ jobs:
         include:
           - { what: tablet, api: '29', apks: x86 }
           - { what: car, api: '33', apks: car }
+          - { what: car, api: '33', apks: car, try: 2 }   # (the hand-over from the app of before is a matter of moments: three times over)
+          - { what: car, api: '33', apks: car, try: 3 }
           - { what: tv, api: '34', apks: tv, image: 'android-tv;x86', device: tv_1080p }
           - { what: one, api: '37.2', apks: arm }
           - { what: one, api: '37.0', apks: arm }
@@ -82,7 +84,7 @@ jobs:
         run: (command -v convert || sudo apt-get install -y -q imagemagick) >/dev/null 2>&1; mkdir -p out && python3 -u android/tests/emu/check.py apks/${{ matrix.apks }} out ${{ matrix.what }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "emu-${{ matrix.what }}-${{ matrix.api }}", path: out, retention-days: 2 }
+        with: { name: "emu-${{ matrix.what }}-${{ matrix.api }}${{ matrix.try && format('-{0}', matrix.try) }}", path: out, retention-days: 2 }
   pages:
     runs-on: ubuntu-latest
     timeout-minutes: 50
