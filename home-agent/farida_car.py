@@ -316,13 +316,13 @@ def diag_in(obj, keys, mask, now=None):
 PEERS = r"""c=$(docker ps --format '{{.Names}} {{.Image}}' | awk 'tolower($0) ~ /tailscale/ {print $1; exit}'); [ -n "$c" ] && docker exec $c tailscale status --json"""
 # what Tailscale on the NAS wrote about one node since yesterday: how many lines in each hour, the last ones; and, when it is there now, whether it answers
 WIRE = r"""c=$(docker ps --format '{{.Names}} {{.Image}}' | awk 'tolower($0) ~ /tailscale/ {print $1; exit}'); [ -n "$c" ] || exit 0
-docker logs --since 30h $c 2>&1 | grep -F '[%s]' | cut -c1-170 > /dev/shm/cc-carnet; cut -c1-13 /dev/shm/cc-carnet | uniq -c | tail -30 | sed 's/^ */H /'; tail -6 /dev/shm/cc-carnet | sed 's/^/L /'; rm -f /dev/shm/cc-carnet
+docker logs --since 30h $c 2>&1 | grep -F '[%s]' | cut -c1-170 > /dev/shm/cc-carnet; cut -c1-13 /dev/shm/cc-carnet | uniq -c | tail -30 | sed 's/^ */H /'; tail -6 /dev/shm/cc-carnet | sed 's/^/L /'; tail -400 /dev/shm/cc-carnet | sed -E 's/[0-9a-f]{12,}/#/g; s/usec=[0-9]+/usec/; s/[0-9]+ms/ms/g; s/tx=[0-9a-f]+/tx/' | awk '{k=substr($0,21); if(!(k in n)){o[++m]=k; f[k]=substr($0,12,8)} n[k]++; t[k]=substr($0,12,8)} END{for(i=(m>24?m-23:1);i<=m;i++) print "K " n[o[i]] " " f[o[i]] " " t[o[i]] " " o[i]}'; rm -f /dev/shm/cc-carnet
 %s"""
 def _bare(t): return re.sub(r"\[?[0-9a-fA-F]{0,4}(?::[0-9a-fA-F]{0,4}){3,7}\]?(?::\d+)?", "<addr>", re.sub(r"\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?", "<addr>", t))
 def wire(x, sh):
     if not re.fullmatch(r"[A-Za-z0-9+/]{5}", x["key"]) or not re.fullmatch(r"[a-z0-9-]{1,40}", x["name"]): return {}
     l = sh(WIRE % (x["key"], "docker exec $c tailscale ping -c 2 --timeout 5s %s 2>&1 | head -3 | sed 's/^/P /'" % x["name"] if x["online"] else "")).splitlines()
-    return {"hours": [_bare(i[2:]) for i in l if i.startswith("H ")], "last": [_bare(i[2:]) for i in l if i.startswith("L ")], "ping": [_bare(i[2:]) for i in l if i.startswith("P ")]}
+    return {"hours": [_bare(i[2:]) for i in l if i.startswith("H ")], "last": [_bare(i[2:]) for i in l if i.startswith("L ")], "ping": [_bare(i[2:]) for i in l if i.startswith("P ")], "kinds": [_bare(i[2:]) for i in l if i.startswith("K ")]}
 
 def net(sh=None, now=None):
     """`house farida car net` (Jan 1, he said «فريده عربيه مبقتش تسمعني تماما», and the house had never seen the box): is the car's node on his tailnet, and does
