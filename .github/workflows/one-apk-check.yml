@@ -9,8 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: one-apk-check-${{ github.ref }}
-  cancel-in-progress: true
+  group: one-apk-check-${{ github.sha }}
 jobs:
   build:
     runs-on: ubuntu-latest

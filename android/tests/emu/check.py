@@ -156,6 +156,7 @@ F = "com.claudecall.farida"
 def post(**kw): json.dump({k.replace("_", "/"): v for k, v in kw.items()}, open(os.path.join(H, "post.json"), "w"))
 def homes(): return sorted(set(re.findall(r"(com\.[\w.]+/[\w.]+)", sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME"))))
 def home_is(): return next((l.strip() for l in sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").splitlines() if "/" in l), "?")
+def fell(): return crashes(F) + len(re.findall(re.escape(F), " ".join(re.findall(r">>> (\S+) <<<", adb("logcat", "-d", "-b", "crash")))))   # (a native one too)
 def owner(): m = re.search(r"Device Owner:[\s\S]{0,200}?ComponentInfo\{([^}]+)\}", sh("dumpsys device_policy")); return m[1] if m else "none"
 def given(): return sorted(set(re.findall(r"android\.permission\.(\w+): granted=true", sh(f"dumpsys package {F}"))))
 def shut_(): m = re.search(r"disabledComponents:\n((?:\s+com\.\S+\n)+)", sh(f"dumpsys package {F}")); return m[1].split() if m else []
@@ -188,7 +189,7 @@ def tablet():
     need("nothing of her is shut", not [x for x in shut_() if "Admin" in x], shut_()); need("one door on the screen of apps", len(re.findall(re.escape(F), sh(f"cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER {F}"))) <= 2, sh(f"cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER {F}").strip()[-90:])
     adb("reboot"); time.sleep(10); adb("wait-for-device", t=200); until(lambda: sh("getprop sys.boot_completed").strip() == "1", 240, 3); adb("root"); time.sleep(5); adb("wait-for-device"); need("after a restart she is there", face(90), top()); need("after a restart: still the owner", F in owner(), owner())
     update("back to the tablet's own build", "tablet-1003.apk", 1003); look("back", ".MainActivity")
-    update("forward again", "one-1004.apk", 1004); look("forward again", ".Home"); need("no crash at all", crashes(F) == 0, crashes(F))
+    update("forward again", "one-1004.apk", 1004); look("forward again", ".Home"); need("no crash at all", fell() == 0, fell())
 
 def one():
     def kid(k): return pref(F, "board", k)
@@ -202,10 +203,12 @@ def one():
     shutil.copy(os.path.join(APKS, "one-1004.apk"), os.path.join(H, "dist", "farida-phone.apk")); b = open(os.path.join(APKS, "one-1004.apk"), "rb").read(); json.dump({"versionCode": 1004, "sha256": hashlib.sha256(b).hexdigest()}, open(os.path.join(H, "dist", "farida-phone-version.json"), "w"))
     time.sleep(31); sh(f"am force-stop {F}"); open_(5); sh("input keyevent 3"); ok = until(lambda: ver(F) == 1004 or asks(), 240, 3); need("a phone's update by itself", ver(F) == 1004 and not asks(), f"on {ver(F)} {asks()}"); need("still linked after it, still no home door", kid("paired") == "true" and homes() == h0)
     need("a phone never says it can be the tablet", '"dev":0' in posts().replace(" ", ""))
-    post(_board_pair=[200, {"ok": True, "only": "place", "kind": "tablet"}]); sh(f"wm density 180; pm clear {F}"); open_(20); code(); need("a tablet's screen says it can", '"dev":1' in posts().replace(" ", "")); ok = until(lambda: pref(F, "farida", "role") == "tablet", 40, 2); need("his code «تابلت البيت» makes it the tablet", ok, kid("paired") or "not a phone's link")
-    need("the tablet's home door is open now", any(x.endswith(".Home") for x in homes()), homes()); time.sleep(20); shot("one-as-tablet"); open_(); need("she runs as the tablet", F in top(), top()); need("no crash at all", crashes(F) == 0, crashes(F))
+    post(_board_pair=[200, {"ok": True, "only": "place", "kind": "tablet"}]); sh(f"wm density 180; pm clear {F}"); [sh(f"pm grant {F} android.permission.{x}") for x in ("CAMERA", "RECORD_AUDIO", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS")]; open_(20); code(); need("a tablet's screen says it can", '"dev":1' in posts().replace(" ", "")); ok = until(lambda: pref(F, "farida", "role") == "tablet", 40, 2); need("his code «تابلت البيت» makes it the tablet", ok, kid("paired") or "not a phone's link")
+    need("the tablet's home door is open now", any(x.endswith(".Home") for x in homes()), homes()); time.sleep(20); shot("one-as-tablet"); open_(); need("she runs as the tablet", F in top(), top()); need("no crash at all", fell() == 0, fell())
 try: {"phone": phone, "board": board, "girls": girls, "tablet": tablet, "one": one}[WHAT]()
 finally:
+    if WHAT in ("tablet", "one"):   # (why she ended, every time she did, in the log itself)
+        print("CRASHES\n" + "\n".join(l[:260] for l in adb("logcat", "-d", "-b", "crash", t=60).splitlines()[:90])); print("ENDS\n" + "\n".join(l.strip()[:260] for l in sh(f"dumpsys activity exit-info {F}").splitlines() if "reason=" in l or "description=" in l)[:5000])
     open(os.path.join(OUT, "logcat.txt"), "w").write(adb("logcat", "-d", t=60)[-3_000_000:]); house.kill()
     pics(); print("\nRESULT " + WHAT); [print(f"  {k}: {v}") for k, v in R]
 if BAD: print("FAILED: " + "; ".join(BAD)); sys.exit(1)
