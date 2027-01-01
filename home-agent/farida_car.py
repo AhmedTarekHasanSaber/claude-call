@@ -303,6 +303,16 @@ def diag_in(obj, keys, mask, now=None):
     return 200, {"ok": True, "role": "car", "ctl": {"seq": 0, "cmd": ""}}, new
 
 PEERS = r"""c=$(docker ps --format '{{.Names}} {{.Image}}' | awk 'tolower($0) ~ /tailscale/ {print $1; exit}'); [ -n "$c" ] && docker exec $c tailscale status --json"""
+# what Tailscale on the NAS wrote about one node since yesterday: how many lines in each hour, the last ones; and, when it is there now, whether it answers
+WIRE = r"""c=$(docker ps --format '{{.Names}} {{.Image}}' | awk 'tolower($0) ~ /tailscale/ {print $1; exit}'); [ -n "$c" ] || exit 0
+docker logs --since 30h $c 2>&1 | grep -F '[%s]' | cut -c1-170 > /dev/shm/cc-carnet; cut -c1-13 /dev/shm/cc-carnet | uniq -c | tail -30 | sed 's/^ */H /'; tail -6 /dev/shm/cc-carnet | sed 's/^/L /'; rm -f /dev/shm/cc-carnet
+%s"""
+def _bare(t): return re.sub(r"\[?[0-9a-fA-F]{0,4}(?::[0-9a-fA-F]{0,4}){3,7}\]?(?::\d+)?", "<addr>", re.sub(r"\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?", "<addr>", t))
+def wire(x, sh):
+    if not re.fullmatch(r"[A-Za-z0-9+/]{5}", x["key"]) or not re.fullmatch(r"[a-z0-9-]{1,40}", x["name"]): return {}
+    l = sh(WIRE % (x["key"], "docker exec $c tailscale ping -c 2 --timeout 5s %s 2>&1 | head -3 | sed 's/^/P /'" % x["name"] if x["online"] else "")).splitlines()
+    return {"hours": [_bare(i[2:]) for i in l if i.startswith("H ")], "last": [_bare(i[2:]) for i in l if i.startswith("L ")], "ping": [_bare(i[2:]) for i in l if i.startswith("P ")]}
+
 def net(sh=None, now=None):
     """`house farida car net` (Jan 1, he said «فريده عربيه مبقتش تسمعني تماما», and the house had never seen the box): is the car's node on his tailnet, and does
     anything of it reach the house? Farida's own nodes only, no address: name, online, its last handshake and last sight (min ago), KB in / out, the short key as in Tailscale's log"""
@@ -319,7 +329,11 @@ def net(sh=None, now=None):
     except Exception as e: return "the house's Tailscale didn't answer: " + type(e).__name__
     l = [{"name": str(p.get("DNSName") or p.get("HostName") or "").split(".")[0][:40], "online": bool(p.get("Online")), "hand_min": ago(p.get("LastHandshake")), "seen_min": ago(p.get("LastSeen")), "made_min": ago(p.get("Created")),
           "in_kb": int(p.get("RxBytes") or 0) >> 10, "out_kb": int(p.get("TxBytes") or 0) >> 10, "expired": bool(p.get("Expired")), "direct": bool(p.get("CurAddr")), "key": short(p.get("PublicKey"))} for p in (d.get("Peer") or {}).values()]
-    return json.dumps({"car": [x for x in l if x["name"].startswith("farida-car")], "farida": [x for x in l if x["name"].startswith("farida") and not x["name"].startswith("farida-car")], "others": [{k: x[k] for k in ("online", "hand_min", "key")} for x in l if not x["name"].startswith("farida")]}, ensure_ascii=False)
+    cars = sorted((x for x in l if x["name"].startswith("farida-car")), key=lambda x: (not x["online"], x["seen_min"] or 0))
+    for x in cars[:1]:
+        try: x["wire"] = wire(x, sh)
+        except Exception as e: x["wire"] = type(e).__name__
+    return json.dumps({"car": cars, "farida": [x for x in l if x["name"].startswith("farida") and not x["name"].startswith("farida-car")], "others": [{k: x[k] for k in ("online", "hand_min", "key")} for x in l if not x["name"].startswith("farida")]}, ensure_ascii=False)
 
 def view(now=None):
     """`house farida car`"""

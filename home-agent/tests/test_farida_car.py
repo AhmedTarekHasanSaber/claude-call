@@ -497,6 +497,8 @@ class CarBulletin(unittest.TestCase):
         import base64
         k = bytes(range(32)); d = {"Peer": {"a": {"DNSName": "farida-car-1.x.ts.net.", "HostName": "farida-car", "Online": True, "LastHandshake": "2027-01-01T10:00:00Z", "LastSeen": "0001-01-01T00:00:00Z", "RxBytes": 4096, "TxBytes": 0, "CurAddr": "", "PublicKey": "nodekey:" + k.hex(), "TailscaleIPs": ["100.1.2.3"]},
                             "b": {"DNSName": "pixel.x.ts.net.", "Online": False}}}
+        sh = lambda c: json.dumps(d) if "--json" in c else "H 12 2027/01/01 09\nL 2027/01/01 09:10:00 magicsock: disco: node [AAECA] d:1 now using 41.2.3.4:41641 mtu=1\nP pong from farida-car-1 (100.1.2.3) via DERP(fra) in 90ms\n"
+        w = json.loads(car.net(sh, now=1798798200))["car"][0]["wire"]; self.assertEqual(w["hours"], ["12 2027/01/01 09"]); self.assertIn("now using <addr>", w["last"][0]); self.assertIn("via DERP(fra)", w["ping"][0]); self.assertNotIn("100.1", str(w))
         r = car.net(lambda c: json.dumps(d), now=1798798200); self.assertNotIn("100.1", r); self.assertNotIn("pixel", r); r = json.loads(r)
         self.assertEqual((r["car"][0]["name"], r["car"][0]["hand_min"], r["car"][0]["seen_min"], r["car"][0]["in_kb"], r["car"][0]["key"]), ("farida-car-1", 10, None, 4, base64.b64encode(k).decode()[:5])); self.assertEqual(len(r["others"]), 1)
         self.assertIn("didn't answer", car.net(lambda c: ""))
