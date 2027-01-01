@@ -75,6 +75,7 @@ final class Kind {
             p.edit().putString("k", k).commit(); doors(c);
         } finally { p.edit().remove("busy").commit(); }
         others(c);   // (a service of hers that Android started again meanwhile began as nothing: it begins again as what the device is)
+        new File(c.getFilesDir(), "run.txt").delete();   // (ended here on purpose: BlackBox must not count it as a fall of hers)
         return bad;
     }
 
