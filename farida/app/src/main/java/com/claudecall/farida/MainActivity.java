@@ -271,11 +271,21 @@ public class MainActivity extends Activity {
         }, "wallpaper").start();
     }
 
+    /** an app of before, its screen closed while it gave what it holds: the one Farida comes up by herself; if she couldn't take it, this one is itself again */
+    private static void after(final Context c, final int n) {
+        if (n > 100) return;
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (com.claudecall.tv.Hand.gave(c)) return;
+            if (com.claudecall.tv.Hand.quiet(c)) { after(c, n + 1); return; }
+            try { c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable ignored) { }
+        }, 4000);
+    }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         // Jan 1, 2027, the one Farida for every kind: a new device is asked what it is (Pick); a TV has no face of hers, its own screens; an app of before that gave all it had opens the one Farida
         if (Kind.ask(this) || Kind.tv(this)) { startActivity(new Intent(Intent.ACTION_MAIN).setClass(this, Pick.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish(); return; }
         if (com.claudecall.tv.Hand.gave(this)) { try { startActivity(new Intent().setClassName(com.claudecall.tv.Hand.ONE, com.claudecall.tv.Hand.ONE + ".MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable ignored) { } finish(); return; }
+        if (com.claudecall.tv.Hand.quiet(this)) { finish(); after(getApplicationContext(), 0); return; }   // (Android brought the screen of the app of before back while it is still giving: two of her with one key otherwise)
         if (getApplication() instanceof App) ((App) getApplication()).begin();
         // build 23, his kill switch (Quit.java): closed by him = only his tap on her icon (or her home screen) opens her
         // again, and that clears the mark; anything else that starts her meanwhile finds her closed and goes
