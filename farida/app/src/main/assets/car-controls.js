@@ -36,6 +36,7 @@
   C.draw = function () {
     var b = C.box; if (!b) return;
     var s = C.silent(), m = C.micOff(), v = b.querySelector(".cam"), c = !!v && C.camOff(), armed = Date.now() - C.armedAt < 3000;
+    var now = [s, m, c, armed, Date.now() - tipT > 4000, b.querySelector(".tip").textContent].join(); if (C.drawn === now) return; C.drawn = now;   // (182: the same buttons were written again every second and a half)
     b.querySelector(".snd").innerHTML = svg(s ? "speaker-slash" : "sound"); b.querySelector(".snd").classList.toggle("off", s);
     b.querySelector(".snd").setAttribute("aria-label", s ? "رجّعي الصوت" : "اسكتي");
     b.querySelector(".mic").innerHTML = svg(m ? "microphone-slash" : "mic"); b.querySelector(".mic").classList.toggle("off", m);

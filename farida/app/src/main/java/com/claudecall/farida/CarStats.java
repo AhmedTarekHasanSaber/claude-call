@@ -88,7 +88,7 @@ final class CarStats {
             if (rx0 >= 0 && rx >= rx0 && tx >= tx0) b.append(" | rx ").append((rx - rx0) >> 10).append(" tx ").append((tx - tx0) >> 10).append(" kB");
             rx0 = rx; tx0 = tx;
         } catch (Throwable ignored) { }
-        b.append(" | front ").append(BlackBox.front ? 1 : 0).append(" screen ").append(MainActivity.interactive(c) ? 1 : 0);
+        b.append(" | front ").append(BlackBox.front ? 1 : 0).append(" screen ").append(MainActivity.interactive(c) ? 1 : 0).append(" hands ").append(CarHands.bound ? 1 : 0);
         return b.toString();
     }
 

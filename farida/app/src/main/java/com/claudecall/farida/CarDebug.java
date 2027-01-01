@@ -51,30 +51,31 @@ final class CarDebug {
             android.content.ContentResolver r = c.getContentResolver();
             if (usb(c) && !isOn(c, Settings.Global.ADB_ENABLED)) Settings.Global.putInt(r, Settings.Global.ADB_ENABLED, 1);
             if (wifi(c) && !isOn(c, "adb_wifi_enabled")) Settings.Global.putInt(r, "adb_wifi_enabled", 1);
-            hands(c);
             return null;
         } catch (SecurityException e) { return "no permission"; }
         catch (Throwable t) { return "error"; }
     }
 
-    /** her hands (CarHands) and her install tap (AutoTap) on again, by herself (Dec 26: in the car «car map no: her hands on the box are off»:
-     *  the box's firmware drops them as it drops debugging). WRITE_SECURE_SETTINGS is given once by install.ps1. */
-    static void hands(Context c) {
-        if (!AutoTap.there(c)) return;   // (the plain file has no hands to turn on)
+    /** her hands (CarHands) and her install tap (AutoTap), on or off in Android's list. 182 («بمجرد ما مسحتها الجهاز فاق»): a screen service makes every
+     *  app on the box describe its screen for it, all the time, so in the car they rest: CarHands.wake turns her hands on for what he asked and a minute
+     *  after, the updater turns her tap on for an install. WRITE_SECURE_SETTINGS lets her (given once over a cable); without it they stay as he left them. */
+    static boolean hands(Context c, boolean car, boolean tap) {
         try {
-            android.content.ContentResolver r = c.getContentResolver();
-            String p = c.getPackageName(), want[] = { p + "/com.claudecall.farida.CarHands", p + "/com.claudecall.farida.AutoTap" };
-            String cur = Settings.Secure.getString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES); cur = cur == null ? "" : cur;
-            String was = cur;
-            if (com.claudecall.tv.Hand.ONE.equals(p) && Kind.CAR.equals(Kind.prefs(c).getString("from", "")) && cur.contains(Kind.CAR + "/")) {   // (Jan 1, 2027: the app of before gave all it had and stands still: its hands rest too; if it comes back it turns them on itself)
-                StringBuilder k = new StringBuilder(); for (String x : cur.split(":")) if (!x.startsWith(Kind.CAR + "/")) k.append(k.length() > 0 ? ":" : "").append(x); cur = k.toString();
-            }
-            StringBuilder b = new StringBuilder(cur); boolean add = false;
-            for (String w : want) if (!(":" + cur + ":").contains(":" + w + ":")) { if (b.length() > 0) b.append(':'); b.append(w); add = true; }
-            if (add || !was.equals(cur)) { Settings.Secure.putString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, b.toString()); Diag.add("car hands: turned on again by herself"); }
-            if (Settings.Secure.getInt(r, Settings.Secure.ACCESSIBILITY_ENABLED, 0) != 1) Settings.Secure.putInt(r, Settings.Secure.ACCESSIBILITY_ENABLED, 1);
-        } catch (Throwable t) { Diag.add("car hands: can't turn them on (" + t.getClass().getSimpleName() + ")"); }
+            android.content.ContentResolver r = c.getContentResolver(); String p = c.getPackageName() + "/com.claudecall.farida.";
+            String cur = Settings.Secure.getString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES); cur = cur == null || "null".equals(cur) ? "" : cur;
+            if (!AutoTap.there(c)) car = tap = false;   // (the one Farida has neither: only the hands of the app of before are put to rest)
+            StringBuilder b = new StringBuilder();
+            for (String x : cur.split(":")) if (!x.isEmpty() && !x.equals(p + "CarHands") && !x.equals(p + "AutoTap") && !x.startsWith(Kind.CAR + "/")) b.append(b.length() > 0 ? ":" : "").append(x);   // (and the hands of the app of before, which stands still)
+            if (car) b.append(b.length() > 0 ? ":" : "").append(p).append("CarHands");
+            if (tap) b.append(b.length() > 0 ? ":" : "").append(p).append("AutoTap");
+            if (!b.toString().equals(cur)) Settings.Secure.putString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, b.toString());
+            int on = b.length() > 0 ? 1 : 0;
+            if (Settings.Secure.getInt(r, Settings.Secure.ACCESSIBILITY_ENABLED, 0) != on) Settings.Secure.putInt(r, Settings.Secure.ACCESSIBILITY_ENABLED, on);
+            return true;
+        } catch (Throwable t) { return false; }
     }
+    /** her tap for one install; the new build's start (or ten minutes) puts it to rest */
+    static void tapFor(Context c0) { final Context c = c0.getApplicationContext(); hands(c, CarHands.bound, true); H.postDelayed(() -> hands(c, CarHands.bound, false), 10 * 60_000L); }
 
     /** a long press on her icon on the box → «الإعدادات» (her settings, also by «افتحي إعداداتك») */
     static void shortcut(Context c) {
@@ -93,6 +94,7 @@ final class CarDebug {
         String why = ensure(c);
         if (why != null) Diag.add("car debug: " + why);
         if (watching) return;
+        Diag.add("car hands: " + (hands(c, false, false) ? "resting" : "as he left them"));
         shortcut(c);
         CarArrive.start(c);
         Front.start(c);
@@ -102,7 +104,6 @@ final class CarDebug {
         try {
             c.getContentResolver().registerContentObserver(Settings.Global.getUriFor(Settings.Global.ADB_ENABLED), false, o);
             c.getContentResolver().registerContentObserver(Settings.Global.getUriFor("adb_wifi_enabled"), false, o);
-            c.getContentResolver().registerContentObserver(Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, o);
         } catch (Throwable ignored) { }
         for (long s : new long[]{10, 30, 60, 120, 300}) H.postDelayed(() -> ensure(c), s * 1000);
     }

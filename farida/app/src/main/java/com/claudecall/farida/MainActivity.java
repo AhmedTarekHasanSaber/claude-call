@@ -388,7 +388,7 @@ public class MainActivity extends Activity {
         if (!crash.isEmpty()) { Diag.add("app crashed last time: " + crash); Nas.prefs(this).edit().remove("crash").apply(); }
         Owner.apply(this); Kid.start(this);   // (Dec 30: Layan's phone: the house's word on her places, her place on if she said yes)
         Keep.woke(this, "her screen opened");   // build 72: her service and her ten minutes' bell (after his kill switch ended too)
-        AutoTap.tapState = AutoTap.keepOn(this);   // her updates confirm themselves (Huawei refused the device owner)
+        if (!Car.on(this)) AutoTap.tapState = AutoTap.keepOn(this);   // her updates confirm themselves (Huawei refused the device owner)
         long tapAt = Nas.prefs(this).getLong("tap_at", 0);
         if (tapAt > 0) {
             int tv = Nas.prefs(this).getInt("tap_v", 0);
@@ -671,14 +671,17 @@ public class MainActivity extends Activity {
     static volatile boolean covered;
     /** build 72: the screen is on and something that isn't hers covers her: he is in another app (Keep never jumps over it) */
     private boolean pageLater;
-    @Override protected void onStart() { super.onStart(); up = true; }
+    @Override protected void onStart() { super.onStart(); up = true; carSeen(true); }
+    /** his car (182): behind the map nobody sees her, and her eyes were still drawn there all the way (the page is kept «visible» for her ears): her drawing stops, nothing else of her */
+    private void carSeen(boolean on) { if (Car.on(this) && web != null) web.evaluateJavascript("window.Face&&Face.onGlass&&Face.onGlass(" + on + ")", null); }
     @Override protected void onStop() {
         super.onStop(); covered = false;
         if (one == null || one.get() == this) up = false;
+        carSeen(false);
         if (isFinishing() || isChangingConfigurations() || one == null || one.get() != this || screenOff || !interactive(this)) return;
         if (CamsActivity.live == null && !ClipActivity.busy()) { BlackBox.front(false); Away.gone(this); }
     }
-    @Override protected void onResume() { super.onResume(); inFront = true; Updater.front(this); if (Kid.build(this)) KidPlace.sync(this, true);   // (her place with «while using the app» alone: it begins again when she opens her, as the app of before did)
+    @Override protected void onResume() { super.onResume(); inFront = true; carSeen(true); Updater.front(this); if (Kid.build(this)) KidPlace.sync(this, true);   // (her place with «while using the app» alone: it begins again when she opens her, as the app of before did)
         final boolean back = Keep.behind > 0 && android.os.SystemClock.elapsedRealtime() - Keep.behind < 10_000; Keep.behind = 0;
         if (back) { touched = went = false; ui.postDelayed(() -> goBehind(0), 700); ui.postDelayed(() -> goBehind(99), 7000); } else BlackBox.front(true);
         if (Car.on(this)) Keep.service(this);   // build 133: from Android 11 on a service that was started in the dark (a start of the box) gives no microphone behind another app; asked for again while she is in front, it does
@@ -926,6 +929,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean screenOn() { return !screenOff; }
         @JavascriptInterface public boolean owner() { return Owner.is(MainActivity.this); }
         /** his car: why the house is silent, in codes («Running · same · dial-late»); "" = it answers, or nothing was tried yet */
+        /** his car: is her window on the screen at all? (a page that loads while she is behind the map) */
+        @JavascriptInterface public boolean carSeen() { return !Car.on(MainActivity.this) || up; }
         @JavascriptInterface public String houseWhy() { return Ts.silent; }
         /** his car: a line to Google didn't open: where the way stops (its name, the address, the handshake), one line in the box's numbers */
         @JavascriptInterface public void googleWhy() { CarStats.google(MainActivity.this); }

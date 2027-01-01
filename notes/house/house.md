@@ -15,7 +15,7 @@
   لو انا دخلت عملت حاجه on demand»; whasync wrote 70-200 GB a day on the NVMe with its live WhatsApp session):
   `quiet_tick` (every minute, `/data/quiet.json`) starts them at 19:00 (out of the portal's manual-off + docker start;
   whasync syncs when it starts, Tdarr finds new files), stops them at 22:00 (docker stop + into manual-off, which the
-  NAS watchdog leaves alone); one he starts from the portal outside the hours runs 3 h, then stops. Test: `QuietHours`.
+  NAS watchdog leaves alone); one he starts from the portal outside the hours runs 3 h, then stops. (اتغيّر Dec 26: اتلغت، والاختبار بقى `NoOffHours`.)
 - (اتغيّر: ‏whasync شغال على طول، والباقي 7-10، شوف بند Dec 14 تحت.)
 - Dec 14 he widened it («كل ال docker اللي بتعمل tasks تشتغل مع بعض فنفس ال ٣ سعات … سيب بس whasync شغاله علي طول لكن ال
   task اللي جواها تشتغل مره واحده فاليوم و ugreen link»): `QUIET` = Tdarr, Themerr, Posterizarr, Kopia, Kometa, ImageMaid,
@@ -23,6 +23,13 @@
   day (`whasync_once`, `/data/whasync_up_1214`); its own job once a day is the next step (house action `whasync` reads
   what sets it). UGREEN Link is UGOS's own app: never touched. Plex, Tautulli, the portal, cam-live, Tailscale, Yasmina,
   claude-home stay up. Kopia only 19-22 means the Mac / Dynabook backups must run in those hours.
+- (اتغيّر Dec 26: مواعيد 7-10 للدواكر اتلغت، شوف البند الجاي.)
+- No off hours for the containers (he cancelled them Dec 26; out of the repo Jan 2, 2027, because every agent update brought
+  them back over the NAS's own edit): `quiet_tick` and `QUIET` are gone, nothing stops, starts or puts in manual-off a
+  container because of the time of day, with or without `/data/quiet_off` and whatever an old `/data/quiet.json` says.
+  One he turns off from the portal stays off: `watch_services` reads manual-off and never restarts it nor calls; any other
+  one that is «down» / «warn» shows in «المشاكل» at any hour. Tdarr's 19:00 scan and Tdarr's / Plex's own 19-22
+  schedules stay as they are. Tests: `NoOffHours`, `ServicesWatch`.
 - whasync broken = not retrying all day (Dec 16, he asked why the NAS pulls from Google): its sync failed every 4 min
   from Dec 15 13:04 (WhatsApp Web's getContacts timed out in its Chromium) and its code retries every minute until a
   run of the day goes through, listing all the Google contacts each time (~88 MB a day on www.googleapis.com).

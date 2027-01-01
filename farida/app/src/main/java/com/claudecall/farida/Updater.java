@@ -323,7 +323,7 @@ final class Updater {
             }
             // AutoTap answers the installer's «تثبيت» only for this: her own build v, handed over just now
             prefs(c).edit().putInt("ask_v", v).putLong("ask_t", System.currentTimeMillis()).commit();
-            AutoTap.tapState = AutoTap.keepOn(c);
+            if (Car.on(c)) CarDebug.tapFor(c); else AutoTap.tapState = AutoTap.keepOn(c);
             BlackBox.why("an update to " + v);
             Intent done = new Intent(c, UpdateReceiver.class);
             int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);

@@ -17,7 +17,7 @@ import android.view.accessibility.AccessibilityEvent;
  * Google Maps on a place («أنا مروّح» = home), plays his Spotify and goes back to the map by herself, so his eyes and hands stay on the road.
  * As an accessibility service it also knows which app has the screen (`top`: over the map she is a voice only), and its binding is what
  * lets her open an app while she is behind the map (Android lets a bound accessibility service start activities from the background).
- * Only in the car (Car.on): on the tablet it watches nothing and does nothing. Enabled once over adb by farida-car/install.ps1.
+ * Only in the car (Car.on): on the tablet it watches nothing and does nothing. Resting till he asks for something of hers (wake, 182).
  */
 public class CarHands extends AccessibilityService {
     static final String MAPS = "com.google.android.apps.maps", SPOTIFY = "com.spotify.music";
@@ -37,7 +37,21 @@ public class CarHands extends AccessibilityService {
     }
     @Override public void onInterrupt() { }
     static volatile CarHands me;
-    @Override protected void onServiceConnected() { bound = true; me = this; Diag.add("car hands on"); }
+    @Override protected void onServiceConnected() { me = this; bound = true; top = Car.top = front(); }
+    /** the app in front this moment ("" = can't be read) */
+    static String front() {
+        CarHands h = me; if (!bound || h == null) return "";
+        try { android.view.accessibility.AccessibilityNodeInfo r = h.getRootInActiveWindow(); return r == null || r.getPackageName() == null ? top : r.getPackageName().toString(); } catch (Throwable t) { return top; }
+    }
+    /** 182: her hands rest (CarDebug.hands says why). What he asks wakes them, a minute after the last of it they rest again. → on now? */
+    static boolean wake(Context c0) {
+        final Context c = c0.getApplicationContext(); if (!Car.on(c) || !AutoTap.there(c)) return bound;   // (the one Farida has no hands to wake)
+        H.removeCallbacksAndMessages(REST); H.postAtTime(() -> CarDebug.hands(c, false, false), REST, SystemClock.uptimeMillis() + 60_000);
+        if (bound || !CarDebug.hands(c, true, false) || Looper.myLooper() == Looper.getMainLooper()) return bound;
+        for (int i = 0; i < 30 && !bound; i++) SystemClock.sleep(100);   // (Android binds them in a part of a second)
+        return bound;
+    }
+    private static final Object REST = new Object();
 
     // Her eyes and finger on the app in front (he said Dec 26 «هي اللي بتاخد الfull control على شاشة العربية»: he drives, she does what his
     // hands would). Only on his order, read fresh each time, nothing kept or logged; a password field is never read nor its text sent.
@@ -101,7 +115,7 @@ public class CarHands extends AccessibilityService {
 
     /** the box's own home screen, as its button: needs no hand on the screen */
     static String home(Context c) {
-        if (dark(c)) return later(c);
+        if (dark(c)) return NONE;
         try { c.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return null; } catch (Exception e) { return "didn't open"; }
     }
 
@@ -114,14 +128,12 @@ public class CarHands extends AccessibilityService {
     static boolean installed(Context c, String pkg) { return c.getPackageManager().getLaunchIntentForPackage(pkg) != null; }
 
     /** build 135: her hands are off (the box drops them at every start): on again at once. Meanwhile Android opens an app for her only with her face in front, and says nothing when it doesn't: never «it's open» then */
-    static final String LATER = "her hands on the box were off and are coming back now: he should say it again in a few seconds";
     static final String NONE = "Android doesn't let her open an app from behind another one yet: one switch in her settings on the box («اسمح لها تفتح الخرايط والأغاني») gives it. With her face in front she can";
-    private static String later(Context c) { return AutoTap.there(c) ? LATER : NONE; }
-    private static boolean dark(Context c) { if (bound) return false; CarDebug.hands(c); return !MainActivity.inFront && !android.provider.Settings.canDrawOverlays(c); }
+    static boolean dark(Context c) { return !MainActivity.inFront && !android.provider.Settings.canDrawOverlays(c) && !wake(c); }
 
     /** Google Maps driving to a place: lat,lon when known (home), else the words as he said them («مول العرب»). → null, or why not */
     static String navigate(Context c, double lat, double lon, String words) {
-        if (dark(c)) return later(c);
+        if (dark(c)) return NONE;
         if (!installed(c, MAPS)) return "Google Maps isn't on the box";
         String q = !Double.isNaN(lat) ? lat + "," + lon : Uri.encode(words == null ? "" : words.trim());
         if (q.isEmpty()) return "no place";
@@ -134,7 +146,7 @@ public class CarHands extends AccessibilityService {
 
     /** an app by its package; remembers what was in front to come back to */
     static String open(Context c, String pkg) {
-        if (dark(c)) return later(c);
+        if (dark(c)) return NONE;
         Intent i = launch(c, pkg);
         if (i == null) return "not on the box";
         String t = Front.now(c); if (!t.isEmpty() && !t.equals(pkg) && !t.equals(c.getPackageName())) before = t;
@@ -164,7 +176,8 @@ public class CarHands extends AccessibilityService {
 
     /** Spotify plays what he asked for (a song, a singer, «أغانيّ»); the map comes back by itself after a few seconds */
     static String spotify(Context c, String what) {
-        if (dark(c)) return later(c);
+        wake(c);   // (to come back to the map by herself)
+        if (dark(c)) return NONE;
         if (!installed(c, SPOTIFY)) return "Spotify isn't on the box";
         String q = what == null ? "" : what.trim();
         String t = Front.now(c); if (!t.isEmpty() && !t.equals(SPOTIFY) && !t.equals(c.getPackageName())) before = t;
