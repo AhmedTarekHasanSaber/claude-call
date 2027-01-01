@@ -5,11 +5,14 @@ def ks = System.getenv('CC_KEYSTORE')
 
 android {
     namespace 'com.claudecall'
-    compileSdk 34
+    compileSdk 36
     defaultConfig {
         applicationId 'com.claudecall'
         minSdk 26
-        targetSdk 34
+        // 36 (Jan 1, 2027): his phone is Android 17, where an app may install its own update with no question only if it is made for Android 15 (35) or
+        // newer, and that floor rises with each Android (PackageInstaller.SessionParams.setRequireUserAction). 36 should hold for Android 18 too.
+        // Not 37 yet: there the house's own Wi-Fi needs one more permission (ACCESS_LOCAL_NETWORK) and a ring from a service that started at boot is silent.
+        targetSdk 36
         versionCode vc
         versionName "${vc}"   // rule 11 (Dec 30): one number for all the apps, from tools/next_version.py
     }
