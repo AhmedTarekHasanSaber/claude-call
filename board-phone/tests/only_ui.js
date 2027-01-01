@@ -6,10 +6,10 @@ const path = require('path');
   const errs = [], b = await chromium.launch(), p = await b.newPage({ viewport: { width: 400, height: 860 } });
   p.on('pageerror', (e) => errs.push(e.message));
   await p.addInitScript(() => {
-    const kept = JSON.parse(localStorage.getItem('fake') || '{}');
+    const kept = JSON.parse(window.name || '{}');   // (the fake phone's own store: localStorage comes back empty now and then when the page is loaded again right after a write, a real phone's prefs don't)
     const S = window.__S = { paired: !!kept.paired, only: !!kept.only, code: '482913', paths: [], place: kept.paired ? 'on' : 'ask', agreed: 0, maps: [], ts: 'Running' };
     window.Nas = {
-      version: () => 13, paired: () => S.paired, setPaired: (v) => { S.paired = v; localStorage.setItem('fake', JSON.stringify({ paired: S.paired, only: S.only })); }, only: () => S.only, setOnly: (v) => { S.only = v; localStorage.setItem('fake', JSON.stringify({ paired: S.paired, only: S.only })); },
+      version: () => 13, paired: () => S.paired, setPaired: (v) => { S.paired = v; window.name = JSON.stringify({ paired: S.paired, only: S.only }); }, only: () => S.only, setOnly: (v) => { S.only = v; window.name = JSON.stringify({ paired: S.paired, only: S.only }); },
       ts: () => JSON.stringify({ state: S.ts }), place: () => S.place, upNow: () => {},
       map: () => (S.maps.length ? (S.maps[S.maps.length - 1] ? 'yes' : 'no') : ''), mapSet: (y) => { S.maps.push(y); },
       agree: () => { S.agreed++; S.place = 'on'; },
@@ -22,7 +22,7 @@ const path = require('path');
     };
   });
   const vis = (s) => p.$eval(s, (e) => !e.hidden);
-  await p.goto('file://' + path.join(__dirname, '../app/src/main/assets/index.html')); await p.evaluate(() => localStorage.removeItem('fake'));
+  await p.goto('file://' + path.join(__dirname, '../app/src/main/assets/index.html'));
   if (/لوحة النجوم/.test(await p.textContent('#pair'))) errs.push('pairing: no stars board named before it is known');
   await p.fill('#code', '482913'); await p.click('#pairgo'); await p.waitForTimeout(300);
   if (!(await p.evaluate(() => __S.only)) || !(await vis('#only')) || await vis('#board')) errs.push('only=place: kept, its one screen, no board');

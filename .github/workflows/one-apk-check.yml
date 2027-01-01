@@ -4,7 +4,7 @@ name: One Farida check
 on:
   push:
     branches: [claude/farida-one-apk-aea71b]
-    paths: ['web/**', 'farida/**', 'tv/**', 'android/tests/emu/**', '.github/workflows/one-apk-check.yml']
+    paths: ['web/**', 'farida/**', 'tv/**', 'board-phone/**', 'layan-phone/**', 'koky-phone/**', 'android/tests/emu/**', '.github/workflows/one-apk-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
