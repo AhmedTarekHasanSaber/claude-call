@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   const LINE = "امسح الكود ده من موبايلك عشان أفضل معاك برا البيت";
-  let box = null, url = "";
+  let box = null, url = "", needAt = 0;
 
   function svg(u) {
     const q = qrcode(0, "M"); q.addData(u); q.make();
@@ -39,6 +39,9 @@
     try { s = typeof raw === "string" ? JSON.parse(raw) : (raw || {}); } catch (e) { return; }
     if (s.state === "Running") { try { localStorage.setItem("tsOk", "1"); } catch (e) {} hide(); return; }
     let done = false; try { done = !!localStorage.getItem("tsOk"); } catch (e) {}
+    // Jan 1, 2027 (his car: «فريدة عربية مبقتش تسمعني تماما», the house never saw the box): out of the house her Tailscale is her only way home; signed out again
+    // (its node removed or expired) she was left deaf and silent, the QR kept away for good by the first login. In the car (no Wi-Fi of the house there) a login asked for 20 s in a row shows it again.
+    if (done && s.state === "NeedsLogin" && window.FaridaCar && FaridaCar.on) { if (!needAt) needAt = Date.now(); if (Date.now() - needAt > 20000) done = false; } else needAt = 0;
     if (done) { hide(); return; }
     if (s.state === "NeedsLogin" && typeof s.url === "string" && /^https:\/\/[^\s"<>]{6,300}$/.test(s.url)) show(s.url);
     else if (s.state === "Broken" || s.state === "Stopped") hide();   // (a passing «Starting»: a slow answer, keep it)
