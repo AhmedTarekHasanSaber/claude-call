@@ -82,8 +82,8 @@ def once(now=None, get=None):
 
 def every(now): lt = time.localtime(now); return EVERY if lt.tm_hour + lt.tm_min / 60 < RUSH else 1200   # (STALE is 25 min)
 def due(now):
-    """a working day (not Friday or Saturday), till the evening's bulletin takes the morning's place"""
-    lt = time.localtime(now); return FROM <= lt.tm_hour + lt.tm_min / 60 < TILL and lt.tm_wday not in (4, 5) and bool(_load().get("key"))
+    """every day, Friday and Saturday too (Jan 1, he said «يظهر كل يوم»: the card wasn't there on a Friday), till the evening's bulletin takes the morning's place"""
+    lt = time.localtime(now); return FROM <= lt.tm_hour + lt.tm_min / 60 < TILL and bool(_load().get("key"))
 
 def _time(n):
     """«خمسة وأربعين دقيقة», «ساعة وربع»: to the nearest five"""
