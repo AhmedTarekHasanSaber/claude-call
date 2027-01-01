@@ -3632,6 +3632,19 @@ def _tv_app_ready():
         except Exception: pass
     return ok or have > 0
 
+def _tv_one_apk():
+    """(the one Farida's file for this TV's chips, its number): the house's own, or for a 32-bit TV the same build's second file from GitHub (dist/farida-32.apk; checked by its sha256, kept where Claude TV's was)"""
+    chips = str(tv("abi") or "")
+    if "arm64-v8a" in chips or "armeabi" not in chips: return FARIDA_APK, _farida_apk_v()
+    u = f"https://raw.githubusercontent.com/{REPO}/main/dist/farida-32"; info = json.loads(urllib.request.urlopen(f"{u}-version.json?t={int(time.time())}", timeout=20).read()); v = int(info["versionCode"])
+    if not _tv32["v"] == v or not os.path.exists(TV_APK):
+        data = urllib.request.urlopen(f"{u}.apk?t={int(time.time())}", timeout=300).read()
+        if hashlib.sha256(data).hexdigest() != info["sha256"]: raise ValueError("farida-32.apk isn't whole")
+        with open(TV_APK, "wb") as f: f.write(data)
+        _tv32["v"] = v
+    return TV_APK, v
+_tv32 = {"v": 0}   # (RAM: which number of it stands in TV_APK)
+
 def _tv_one_ready():
     """the same for the one Farida on the TV (Jan 1, 2027): the file the house holds for every device (dist/farida.apk, FARIDA_APK), never a second copy"""
     want = _farida_apk_v(); have = tv("appver", TV_APP); have = int(have) if have.isdigit() else 0
@@ -3639,7 +3652,11 @@ def _tv_one_ready():
         TV_APP_TRY["seen"] = (have, want); cam_log(f"Farida TV: the one Farida {have or 'none'} on the TV, {want} in the house" + ("" if have >= want else " · installing"))
     if have >= want or not want: return have > 0
     if TV_APP_TRY["want"] == want and time.time() - TV_APP_TRY["t"] < 6 * 3600: return have > 0
-    TV_APP_TRY.update(t=time.time(), want=want); out = tv("install", FARIDA_APK, t=420); v = tv("appver", TV_APP); ok = v.isdigit() and int(v) >= want
+    TV_APP_TRY.update(t=time.time(), want=want)
+    try: apk, want = _tv_one_apk()
+    except Exception as e: cam_log(f"Farida TV: its file didn't come: {str(e)[:120]}"); return have > 0
+    if have >= want: return have > 0
+    out = tv("install", apk, t=420); v = tv("appver", TV_APP); ok = v.isdigit() and int(v) >= want
     cam_log(f"Farida TV: {want} installed" if ok else f"Farida TV: install failed ({have or 'none'} there): {out[-160:]}")
     if ok:
         try: _photos_tv_assert(force_base=True)
@@ -3651,7 +3668,11 @@ def _tv_one(what):
     global TV_APP
     if what in ("one", "back"):
         if live["p"] or live.get("app") or TV_ORIGIN or clip_busy.locked(): return "something of ours is on the TV now: in a while"
-        ok, why = farida_kinds.to_one(tv, FARIDA_APK, _farida_apk_v(), _farida_kinds_from(), cam_log) if what == "one" else farida_kinds.back(tv)
+        if what == "one":
+            try: apk, v = _tv_one_apk() if str(tv("status") or "").startswith("on") else (FARIDA_APK, _farida_apk_v())
+            except Exception as e: cam_log(f"Farida TV: its file didn't come: {str(e)[:120]}"); return "no file for this TV's chips yet"
+            ok, why = farida_kinds.to_one(tv, apk, v, _farida_kinds_from(), cam_log)
+        else: ok, why = farida_kinds.back(tv)
         TV_APP = farida_kinds.pkg(); cam_log("Farida TV: " + why)
         if ok: TV_APP_TRY.update(t=0, want=0); _photos_tv["need_base"] = True; _photos_tv_assert(force_base=True)
         return why

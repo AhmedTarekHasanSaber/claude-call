@@ -92,6 +92,18 @@ class OneOnTheTv(Base):
         self.assertFalse([x for x in self.one(179, **{"abi": "armeabi-v7a"}) and self.did if x[0] == "install"])
     def test_a_tv_of_32_bit_when_the_file_has_its_part(self):
         self.libs = ("arm64-v8a", "armeabi-v7a"); ok, why = self.one(179, abi="armeabi-v7a,armeabi"); self.assertTrue(ok, why)
+    def test_the_file_for_the_tvs_own_chips(self):
+        import hashlib, io
+        apk = b"PK32"; info = {"versionCode": 180, "sha256": hashlib.sha256(apk).hexdigest()}; asked = []; chips = ["arm64-v8a,armeabi-v7a"]; f = self.d + "/tv.apk"; self.addCleanup(A._tv32.update, v=0)
+        def get(u, timeout=0): asked.append(u); return io.BytesIO(json.dumps(info).encode() if ".json" in u else apk)
+        with mock.patch.object(A, "tv", side_effect=lambda *a, **k: chips[0]), mock.patch.object(A.urllib.request, "urlopen", side_effect=get), mock.patch.object(A, "TV_APK", f):
+            for c in ("arm64-v8a,armeabi-v7a", "", "no device"): chips[0] = c; self.assertEqual(A._tv_one_apk()[0], A.FARIDA_APK)
+            self.assertEqual(asked, []); chips[0] = "armeabi-v7a,armeabi"; self.assertEqual(A._tv_one_apk(), (f, 180))
+            with open(f, "rb") as h: self.assertEqual(h.read(), apk)
+            n = len(asked); self.assertEqual(A._tv_one_apk(), (f, 180)); self.assertEqual(len(asked), n + 1)   # (the number alone is asked again, the file isn't)
+            info.update(versionCode=181, sha256="0" * 64)
+            with self.assertRaises(ValueError): A._tv_one_apk()
+            self.assertEqual(A._tv32["v"], 180)
     def test_the_same_screens_by_the_same_commands(self):
         adb = self.d + "/adb"; open(adb, "w").write('#!/bin/sh\n[ "$1" = "-s" ] && shift 2\ncase "$*" in connect*) echo "connected to x";; get-state) echo device;; *"dumpsys power"*) echo "mWakefulness=Awake";; *) echo "$*" >> %s/log;; esac\n' % self.d); os.chmod(adb, os.stat(adb).st_mode | stat.S_IEXEC)
         open(self.d + "/tv_ip", "w").write("10.0.0.9"); env = dict(os.environ, PATH=self.d + ":" + os.environ["PATH"], TV_DATA=self.d)
