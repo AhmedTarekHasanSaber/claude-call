@@ -14,8 +14,8 @@ sign() { "$T/apksigner" verify --print-certs "$1" 2>/dev/null | grep -m1 "SHA-25
 [ -n "$(sign "$A")" ] && [ "$(sign "$A")" = "$(sign "dist/farida.apk")" ] || { echo "another signature: her phone would refuse it"; exit 1; }
 [ "$(du -m "$A" | cut -f1)" -le 88 ] || { echo "$(du -m "$A" | cut -f1) MB: too near GitHub's 100 MB for one file, nothing was put in dist/ (what grew? unzip -lv)"; exit 1; }
 M=$(mktemp -d); cp "$A" "$M/$F.apk"   # (nothing goes into dist/ till every file of this number is built and checked)
-# a 32-bit TV's file of the same build (notes/devices/mega.md): only once it is needed (`TV32=1` the first time, then while it is there)
-if [ "$W" = phone ] && { [ -n "$TV32" ] || [ -f dist/farida-32.apk ]; }; then
+# a 32-bit TV's file of the same build (notes/devices/mega.md): his TV is one: armeabi-v7a, `house farida tv`, Jan 1, 2027; `TV32=0` leaves it out
+if [ "$W" = phone ] && [ "$TV32" != 0 ]; then
   android/gradlew -q -p farida assembleRelease -PversionCode="$N" -Pphone -Pabi=armeabi-v7a
   [ "$(sign "$A")" = "$(sign dist/farida.apk)" ] && cp "$A" "$M/farida-32.apk" || { echo "farida-32: another signature"; exit 1; }
 fi
