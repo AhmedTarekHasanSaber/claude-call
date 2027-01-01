@@ -1,5 +1,5 @@
 {
- "_": "Malika's screen, served by the house (home-agent/kid_ui.py); the APK's assets are the fallback. A new file of the page goes here too.",
+ "_": "Koky's screen, served by the house (home-agent/kid_ui.py); the APK's assets are the fallback. A new file of the page goes here too.",
  "min": 165,
  "files": {
   "index.html": {

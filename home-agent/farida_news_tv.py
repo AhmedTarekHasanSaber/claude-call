@@ -19,12 +19,15 @@ LOOK = {"hello": ("صباح الخير", "ffd28a"), "eve": ("مساء الخير
         "usd": ("الدولار", "8fd3a6"), "ai": ("ذكاء اصطناعي", "62dcd6"), "aisec": ("اختراقات الذكاء الاصطناعي", "ff9d8a"), "ea": ("Enterprise Architecture", "e3b77c"), "tech": ("تكنولوجيا", "74bfe0"), "sec": ("اختراقات وأمان", "ffa3cf"), "bye": ("فريدة", "ffd28a")}
 HOW = {"ok": ("طبيعي", "66d99a"), "fast": ("أسرع من الطبيعي", "66d99a"), "slow": ("أبطأ من الطبيعي", "ffb648"), "bad": ("زحمة جامدة", "ff7b6b")}
 WAY = {"up": ("طالع", "ffb648"), "down": ("نازل", "66d99a"), "flat": ("ثابت", "a9c7ff"), "mixed": ("مش واضح", "a9c7ff")}
-_h = {"hold": None, "tv": None, "base": None, "diag": None, "take": None, "restore": None, "release": None, "player": None, "wake": None, "origin": None, "room": None, "vol": None, "keep": None}
+_h = {"hold": None, "tv": None, "base": None, "diag": None, "take": None, "restore": None, "release": None, "player": None, "wake": None, "origin": None, "room": None, "vol": None, "keep": None, "guest": None}
 _st = {"key": "", "till": 0.0, "on": False, "stop": False, "why": "", "now": None, "bad": {}, "line": [], "his": True, "end": 0.0, "cut": None, "more": None, "films": {}}
 _draw = threading.Lock(); _go = threading.Lock(); _more = threading.Lock()
 
 def setup(**k): _h.update(k)
 def _diag(t): _h["diag"] and _h["diag"]("farida news tv: " + t)
+# he said Dec 31 «مسموحه لاهل البيت فقط مش الضيوف»: what a guest doesn't see or hear: the house's part with the night's prints, his road, the hello by his name
+def _guest(): return bool(_h["guest"] and _h["guest"]())   # (the tablet's eyes, said every few seconds: whoever asked, his phone and the car too)
+def _hid(x): return bool(x.get("priv")) or x["k"] in ("hello", "eve", "road")
 def folder():
     d = os.path.join(_h["room"]() if _h["room"] else "/ring", "newstv"); os.makedirs(d, mode=0o700, exist_ok=True); return d
 
@@ -186,6 +189,7 @@ def remote(p, q):
     try: pos = max(0, int(float((q.get("pos") or ["0"])[0])))
     except (ValueError, OverflowError): pos = 0
     i, b = _at(pos); x = l[i][0]; t = time.time(); _st["end"] = t + b[-1] + 900; _st["till"] = _st["end"] + 900
+    if a == "prev" and i and _hid(l[i - 1][0]) and _guest(): return {}   # (not back into the house's part while a guest is there)
     if a in ("prev", "next", "back"):
         _st["more"] = None
         if a != "back": i = max(0, i - 1) if a == "prev" else i + 1; pos = round(b[i] * 1000) if i < len(l) else max(0, round(b[-1] * 1000) - 300)
@@ -223,6 +227,7 @@ def _chapter1(j, wait):
 def start(at="", his=True, again=False):
     """he said it: from the story `at` (its id or kind) on, else from the beginning → (ok, why)"""
     if _h["hold"] and _h["hold"](): return False, "meeting"
+    if his and _guest(): his = False; _diag("a guest in front: the news alone")
     l = _items(his)
     if not l: return False, "not ready"
     if _st["on"]: return (False, "stopping") if _st["stop"] else (True, "on")
@@ -254,6 +259,12 @@ def _story():
         t -= s
     return "-"
 
+def _join(fs):
+    """the stories' films → now.mp4"""
+    d = folder(); lst = os.path.join(d, "now.txt")
+    with open(lst, "w") as f: f.write("".join(f"file '{x}'\n" for x, _ in fs))
+    return not _run(["-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart", os.path.join(d, "now.mp4")]).returncode
+
 def _mine(): return (_h["origin"]() or {}).get("by") == "bulletin"
 
 def _play(l, i):
@@ -266,21 +277,29 @@ def _play(l, i):
             with _draw: f = make(l[j], j, len(l), True)
             if f: fs.append((f, l[j]))
         if not fs: out = "nothing drawn: " + _st["why"]; return
-        d = folder(); lst = os.path.join(d, "now.txt")
+        d = folder()
         if _free(d) < SPARE: out = "no room"; return
-        with open(lst, "w") as f: f.write("".join(f"file '{x}'\n" for x, _ in fs))
-        r = _run(["-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart", os.path.join(d, "now.mp4")])
-        if r.returncode: out = "the film didn't join"; return
+        if not _join(fs): out = "the film didn't join"; return
         th.join(WAKE)
         if woke[0] is None or woke[0]: out = woke[0] or "the TV wouldn't wake"; return
         if _st["stop"]: out = "stopped"; return
         if not _mine(): took = False; _st["cut"] = (first, time.time(), _st["his"]); out = "a camera's event took the TV"; return   # (while it was drawn or woken)
+        if _st["his"] and _guest():   # (he came in while it was drawn or woken)
+            fs = [y for y in fs if not _hid(y[1])]; _st["his"] = False; _diag("a guest came in: the news alone")
+            if not fs or not _join(fs): out = "a guest came in"; return
         sec = _dur(os.path.join(d, "now.mp4")); _st.update(key=uuid.uuid4().hex, till=time.time() + sec + 1800, end=time.time() + sec + 900, line=[(x, _dur(f)) for f, x in fs]); pk = _h["player"]()
         tv("clipwith", pk, f"{_h['base']()}/newstv/{_st['key']}.mp4"); t0, up, quiet = time.time(), 0, 0
         while time.time() < _st["end"]:   # (he may pause it with the remote, or ask for more of a story)
             time.sleep(3)
             if _st["stop"]: tv("close", pk); out = "stopped"; return
             if not _mine(): took = False; _st["cut"] = (_story() if up else first, time.time(), _st["his"]); out = "a camera's event took the TV"; return
+            if _st["his"] and up and not _st["more"] and _guest():   # (a guest came in: what is the house's own goes at once, the news goes on)
+                at = _story(); k = next((j for j, y in enumerate(fs) if (y[1].get("id") or y[1]["k"]) == at), 0)
+                if any(_hid(y[1]) for y in fs[k:]):
+                    fs = [y for y in fs[k:] if not _hid(y[1])]; _st.update(his=False, now=None); _diag("a guest came in: the news alone"); tv("close", pk)
+                    if not fs or not _join(fs): out = "a guest came in"; return
+                    sec = _dur(os.path.join(d, "now.mp4")); _st.update(key=uuid.uuid4().hex, till=time.time() + sec + 1800, end=time.time() + sec + 900, line=[(x, _dur(f)) for f, x in fs])
+                    tv("clipwith", pk, f"{_h['base']()}/newstv/{_st['key']}.mp4"); t0, up, quiet = time.time(), 0, 0; continue
             _h["keep"](); f = tv("focus"); now = f.split("/")[0]
             if now == pk and ("claudecall" not in pk or "ClipsActivity" in f):   # (Farida TV itself may be what was under it)
                 if not up: up = time.time(); _st["now"] = (up, [(x.get("id") or x["k"], s) for x, s in _st["line"]]); _h["vol"](VOL)   # (his own is noted first)
@@ -343,7 +362,7 @@ def post(obj, his=True):
     if obj.get("tv") == "?": return {"ok": True, "on": _st["on"], "up": bool(_st["now"]), "why": _st["why"]}
     if obj.get("tv"):   # (g: a guest is in front of the tablet: the news alone, without the house's part and the night's prints; he said Dec 31 «مسموحه لاهل البيت فقط مش الضيوف»)
         guest = bool(obj.get("g")); ok, why = start(re.sub(r"[^\w-]", "", str(obj.get("at") or ""))[:40], his and not guest)
-        if ok and guest: _diag("a guest in front: the news alone")
+        if ok and guest: _diag("a guest in front of the tablet that asked: the news alone")
         return {"ok": ok, "why": why}
     at = stop(); return {"ok": True, "was": bool(at), "at": at}
 
