@@ -556,7 +556,7 @@ BYE_EVE = ["ودي كانت أهم أخبار النهارده. لو خبر من
 HI_EVE = ["مساء الخير{}! دي أهم حاجات حصلت في مصر النهارده.", "مساء الفل{}! يلا أقولك البلد كان فيها إيه النهارده.", "مساء النور{}! جمعتلك أهم أخبار مصر النهارده، وشوية من بره."]
 
 
-# the way to work right now (Dec 31, farida_road.py): asked again every 9 min of a working morning, kept in RAM only; what is on is the last one whose words are recorded, never one older than STALE
+# the way to work right now (Dec 31, farida_road.py): asked again every 9 min of the morning (every day since Jan 1), kept in RAM only; what is on is the last one whose words are recorded, never one older than STALE
 _road = {"on": None, "t": 0.0, "n": 0, "day": ""}
 def _road_now(d, now=None):
     w, now = _road["on"], now or time.time(); return w if w and not d.get("ed") and d.get("day") == time.strftime("%F", time.localtime(now)) and 0 <= now - w["card"]["t"] < farida_road.STALE else None
