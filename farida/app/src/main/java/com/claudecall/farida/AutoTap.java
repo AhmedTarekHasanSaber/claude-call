@@ -305,6 +305,13 @@ public class AutoTap extends AccessibilityService {
 
     @Override public void onInterrupt() { }
 
+    /** this file holds her hands (dist/farida-hands.apk: the tablet's and the car's; the plain one, which a phone's browser brings, has neither, build.gradle `hands`) */
+    private static int has = -1;
+    static boolean there(Context c) {
+        if (has < 0) try { c.getPackageManager().getServiceInfo(new android.content.ComponentName(c, AutoTap.class), PackageManager.MATCH_DISABLED_COMPONENTS); has = 1; } catch (PackageManager.NameNotFoundException e) { has = 0; } catch (Throwable t) { return true; }
+        return has == 1;
+    }
+
     // ---- kept on (the NAS turns it on over adb; with WRITE_SECURE_SETTINGS she puts it back herself)
 
     static boolean listed(Context c, String cur) {
@@ -332,6 +339,7 @@ public class AutoTap extends AccessibilityService {
      *  over adb) | err. Android drops it from the list when the app is force-stopped (house farida restart, am start -S),
      *  so this runs at every start. */
     static String keepOn(Context c) {
+        if (!there(c)) return "none";   // (not in this file)
         try {
             ContentResolver r = c.getContentResolver();
             String cur = Settings.Secure.getString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);

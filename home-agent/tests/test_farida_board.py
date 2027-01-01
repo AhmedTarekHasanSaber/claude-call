@@ -99,7 +99,7 @@ class OtherPhone(unittest.TestCase):
 
     def test_agent_routes(self):
         src = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
-        self.assertIn('if p == "/board/pair":\n        if _via_of(ip) != "lan"', src)                    # the code from the home Wi-Fi only
+        self.assertIn('if _via_of(ip) != "lan" and not obj.get("kid")', src)                    # the board's own code from the home Wi-Fi only
         self.assertIn('if not outside and self.path.split("?")[0] in ("/board/pair", "/board/op", "/board/fix")', src)   # never the outside door
         self.assertIn("farida_board.other(", src)
         # Dec 28: her place, only after the key, «her» fixed by the house (never from the body), no diag, no point answered

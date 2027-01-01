@@ -70,7 +70,7 @@ class DistMirror(unittest.TestCase):
         self.assertTrue(agent.farida_places_op({})["farida_door"]); self.assertEqual(agent._farida_tab_apk(), (a, j, 177)); self.assertIn("farida-phone.apk", agent.DIST_APPS.values())   # (the app of before is still given, as it was)
 
     def test_the_tablet_alone_can_go_back(self):
-        a, j = self.one(177); self.v["versionCode"] = 178; agent.dist_sync_once()
+        a, j = self.one(177); self.v["versionCode"] = 178; agent.dist_sync_once(); os.remove(os.path.join(agent.DIST_DIR, "farida-hands.apk"))   # (a house with no file with her hands yet, as on that day)
         self.assertEqual(agent._farida_tab_apk()[2], 178); self.assertTrue(agent._farida_tab_apk()[0].endswith("farida-tablet.apk")); self.assertEqual(agent.dist_file("farida.apk")[0], a)   # the phones stay on the one APK
         sent = []; run = lambda a, **k: sent.append(a[-1]) or mock.Mock(stdout="", stderr="")   # by the NAS's cable too: the file is the one whose number is asked for
         with mock.patch.object(agent.subprocess, "run", run): agent._farida_usb({}, 178, 0)
@@ -78,6 +78,27 @@ class DistMirror(unittest.TestCase):
         self.one(179)
         with mock.patch.object(agent.subprocess, "run", run): agent._farida_usb({}, 179, 0)
         self.assertIn("$D/farida.apk:/f.apk:ro", sent[1]); self.assertEqual(agent._farida_tab_apk()[2], 179)   # forward again: the next number
+
+    def test_the_tablet_keeps_the_file_with_her_hands(self):   # Jan 1, 2027, 22:40: Play Protect refused the one APK on a phone for its accessibility services: the plain file has none, the tablet goes on with the other
+        a, j = self.one(182); json.dump({**json.load(open(j)), "light": True}, open(j, "w")); self.assertEqual(agent._farida_tab_apk()[2], 0)   # the plain one is known to be plain and the other isn't here yet: nothing, never the plain one
+        os.makedirs(agent.DIST_DIR, exist_ok=True)
+        for n, v in (("farida-hands", 182), ("farida-tablet", 170)): open(os.path.join(agent.DIST_DIR, n + ".apk"), "wb").write(b"PK" + n.encode()); json.dump({"versionCode": v}, open(os.path.join(agent.DIST_DIR, n + "-version.json"), "w"))
+        f = agent._farida_tab_apk(); self.assertEqual((os.path.basename(f[0]), f[2]), ("farida-hands.apk", 182)); self.assertEqual(agent.dist_file("farida.apk")[0], a); self.assertEqual(os.path.basename(agent.dist_file("farida-hands.apk")[0]), "farida-hands.apk")
+        sent = []
+        with mock.patch.object(agent.subprocess, "run", lambda a, **k: sent.append(a[-1]) or mock.Mock(stdout="", stderr="")): agent._farida_usb({}, 182, 0)
+        self.assertIn("$D/dist/farida-hands.apk:/f.apk:ro", sent[0])
+        json.dump({"versionCode": 190}, open(os.path.join(agent.DIST_DIR, "farida-tablet-version.json"), "w")); self.assertEqual(os.path.basename(agent._farida_tab_apk()[0]), "farida-tablet.apk")   # (his way back still wins by its number)
+
+    def test_a_phone_takes_the_file(self):
+        """what Play Protect refuses in an app that comes from a browser (developers.google.com, «Play Protect warnings»): reading SMS, a notification listener, an accessibility service, open or shut. The published files a phone takes have none, from 182"""
+        import zipfile
+        R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "dist"); WORDS = ("android.accessibilityservice.AccessibilityService", "BIND_ACCESSIBILITY_SERVICE", "android.service.notification.NotificationListenerService", "BIND_NOTIFICATION_LISTENER_SERVICE", "android.permission.READ_SMS", "android.permission.RECEIVE_SMS")
+        def has(f): b = zipfile.ZipFile(os.path.join(R, f)).read("AndroidManifest.xml"); return [w for w in WORDS if w.encode() in b or w.encode("utf-16-le") in b]
+        v = lambda f: json.load(open(os.path.join(R, f))).get("versionCode", 0)
+        self.assertTrue(has("farida-car.apk"))   # (the way of looking sees one)
+        for f in ("farida.apk", "farida-32.apk"):
+            if v(f.replace(".apk", "-version.json")) > 181: self.assertEqual(has(f), [], f)
+        self.assertEqual(has("layan.apk"), [])
 
     def test_no_way_back_up_there_says_nothing(self):
         said = []; real = agent.urllib.request.urlopen

@@ -340,7 +340,7 @@
   //      page at a time, so a second one only stands in line: ONE is asked; no answer in 8 s and the app records by itself (MicFeed.java) and her page makes the microphone out of it. Remembered for this
   //      WebView: the next start doesn't wait the 8 s. The page's own answer, whenever it comes first, is the one that counts. The box's own sound gives none = looked at again every minute till it does
   const MEM = "farida_mic_own", WV = (/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1] || "?";
-  const Hang = { ms: 8000, more: 15000, min: 60000, n: 0, last: "", was: "", own: false, got: 0, feeding: null,
+  const Hang = { ms: 8000, more: 15000, min: 60000, n: 0, last: "", was: "", own: false, got: 0, feeding: null, fedAt: 0,
     mem(v) { try { if (v === undefined) return localStorage.getItem(MEM) === WV; if (v) localStorage.setItem(MEM, WV); else localStorage.removeItem(MEM); } catch (e) {} return false; },
     /** Android's own recording as a stream like any other; its track's stop() ends the recording */
     stream() {
@@ -356,7 +356,7 @@
       return d.stream;
     },
     feed() {
-      if (Hang.feeding) return Hang.feeding; const f = Hang.feeding = new Promise((ok, no) => {
+      if (Hang.feeding && Date.now() - Hang.fedAt < 2 * Hang.more) return Hang.feeding; Hang.fedAt = Date.now(); const f = Hang.feeding = new Promise((ok, no) => {
         window.__micWord = (w) => { w = Hang.last = String(w); const k = w.replace(/\d+/g, "#"); if (k !== Hang.was) { Hang.was = k; say("the box's own mic: " + w); } if (/^err/.test(w)) no(new Error(w)); };
         window.__micPcm = (b) => { const s = Hang.stream(); ok(s); return window.__micPcm(b); };
         let y = false; try { y = !!(FaridaNative.micFeed && FaridaNative.micFeed(true)); } catch (e) {} if (!y) no(new Error("no way"));

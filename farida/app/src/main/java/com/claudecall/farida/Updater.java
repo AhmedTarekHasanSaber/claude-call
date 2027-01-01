@@ -38,7 +38,10 @@ final class Updater {
     static SharedPreferences prefs(Context c) { return Nas.prefs(c); }
     /** an app of hers with its own builds (dist/<own>-version.json + dist/<own>.apk), null = the tablet's (the NAS's home.json carries them):
      *  the car's box, and Layan's phone (Dec 30, Kid) */
-    static String own(Context c) { return Car.build(c) ? "farida-car" : !Kid.build(c) && !(Kid.every(c) && Car.on(c)) ? null : Kid.every(c) ? "farida" : Kid.who(c); }   // (Jan 1: the one APK is one file, dist/farida.apk, for the tablet and for every phone; dist/farida-phone.* stays as it was, for a phone still on the app of before)
+    static String own(Context c) { return Car.build(c) ? "farida-car" : !Kid.build(c) && !(Kid.every(c) && Car.on(c)) ? null : Kid.every(c) ? one(c) : Kid.who(c); }   // (Jan 1: the one APK is one file, dist/farida.apk, for the tablet and for every phone; dist/farida-phone.* stays as it was, for a phone still on the app of before)
+
+    /** the one Farida is two files of the same build: the plain one, and the one with her hands (AutoTap.there). Each device goes on with the one it has; only the laptop's cable or the house (its tablet) puts the other */
+    static String one(Context c) { return Kid.every(c) && AutoTap.there(c) ? "farida-hands" : "farida"; }
 
     /** a build handed to the installer lately (and not refused since): never downloaded again for 6 h */
     static boolean handedLately(Context c, int v) {
@@ -172,7 +175,7 @@ final class Updater {
                 }
                 if (Kid.build(app) && !Diag.localNet(app)) { lookV = -3; return; }   // (Layan's phone: her ~80 MB never over mobile data; on a Wi-Fi)
                 if (txt == null) {
-                    HttpURLConnection h = (HttpURLConnection) new URL(RAW + (car ? own(app) + "-version.json?t=" : "farida-version.json?t=") + System.currentTimeMillis() / 60000).openConnection();
+                    HttpURLConnection h = (HttpURLConnection) new URL(RAW + (car ? own(app) : one(app)) + "-version.json?t=" + System.currentTimeMillis() / 60000).openConnection();
                     h.setConnectTimeout(10000); h.setReadTimeout(20000); h.setUseCaches(false);
                     if (h.getResponseCode() != 200) { h.disconnect(); lookV = -1; return; }
                     java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
@@ -184,7 +187,7 @@ final class Updater {
                 int v = j.optInt("versionCode", 0);
                 String sha = j.optString("sha256", "").toLowerCase(); lookV = v;
                 if (v <= mine(app) || v == badGit || handedLately(app, v) || refusedLately(app, v) || !claim()) return;
-                try { fetchAndInstall(app, v, src + (car ? own(app) + ".apk" : "farida.apk"), sha, false); }
+                try { fetchAndInstall(app, v, src + (car ? own(app) : one(app)) + ".apk", sha, false); }
                 catch (Exception e) {
                     state = "git: " + e.getMessage();
                     Log.w(TAG, "update " + v + " from GitHub: " + e); Diag.add("update " + v + " from GitHub: " + e.getMessage());

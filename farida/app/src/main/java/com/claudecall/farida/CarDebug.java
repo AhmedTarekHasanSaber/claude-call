@@ -60,6 +60,7 @@ final class CarDebug {
     /** her hands (CarHands) and her install tap (AutoTap) on again, by herself (Dec 26: in the car «car map no: her hands on the box are off»:
      *  the box's firmware drops them as it drops debugging). WRITE_SECURE_SETTINGS is given once by install.ps1. */
     static void hands(Context c) {
+        if (!AutoTap.there(c)) return;   // (the plain file has no hands to turn on)
         try {
             android.content.ContentResolver r = c.getContentResolver();
             String p = c.getPackageName(), want[] = { p + "/com.claudecall.farida.CarHands", p + "/com.claudecall.farida.AutoTap" };

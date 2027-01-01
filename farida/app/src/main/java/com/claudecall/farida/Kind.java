@@ -86,7 +86,7 @@ final class Kind {
         if (!Kid.every(c)) return;
         PackageManager p = c.getPackageManager(); String k = of(c);
         for (String n : TVS) door(p, new ComponentName(c.getPackageName(), TV + "." + n), k.equals("tv"));
-        door(p, new ComponentName(c, CarHands.class), k.equals("car")); door(p, new ComponentName(c, CarSettings.class), k.equals("car"));
+        if (AutoTap.there(c)) door(p, new ComponentName(c, CarHands.class), k.equals("car")); door(p, new ComponentName(c, CarSettings.class), k.equals("car"));
     }
     private static void door(PackageManager p, ComponentName n, boolean open) {
         int st = open ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;

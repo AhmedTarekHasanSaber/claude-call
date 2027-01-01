@@ -109,11 +109,13 @@ public class CarHands extends AccessibilityService {
 
     /** build 135: her hands are off (the box drops them at every start): on again at once. Meanwhile Android opens an app for her only with her face in front, and says nothing when it doesn't: never «it's open» then */
     static final String LATER = "her hands on the box were off and are coming back now: he should say it again in a few seconds";
+    static final String NONE = "her hands aren't on this box yet (the laptop puts them on once): behind another app Android doesn't let her open anything. With her face in front she can";
+    private static String later(Context c) { return AutoTap.there(c) ? LATER : NONE; }
     private static boolean dark(Context c) { if (bound) return false; CarDebug.hands(c); return !MainActivity.inFront && !android.provider.Settings.canDrawOverlays(c); }
 
     /** Google Maps driving to a place: lat,lon when known (home), else the words as he said them («مول العرب»). → null, or why not */
     static String navigate(Context c, double lat, double lon, String words) {
-        if (dark(c)) return LATER;
+        if (dark(c)) return later(c);
         if (!installed(c, MAPS)) return "Google Maps isn't on the box";
         String q = !Double.isNaN(lat) ? lat + "," + lon : Uri.encode(words == null ? "" : words.trim());
         if (q.isEmpty()) return "no place";
@@ -126,7 +128,7 @@ public class CarHands extends AccessibilityService {
 
     /** an app by its package; remembers what was in front to come back to */
     static String open(Context c, String pkg) {
-        if (dark(c)) return LATER;
+        if (dark(c)) return later(c);
         Intent i = launch(c, pkg);
         if (i == null) return "not on the box";
         String t = top; if (!t.isEmpty() && !t.equals(pkg) && !t.equals(c.getPackageName())) before = t;
@@ -154,7 +156,7 @@ public class CarHands extends AccessibilityService {
 
     /** Spotify plays what he asked for (a song, a singer, «أغانيّ»); the map comes back by itself after a few seconds */
     static String spotify(Context c, String what) {
-        if (dark(c)) return LATER;
+        if (dark(c)) return later(c);
         if (!installed(c, SPOTIFY)) return "Spotify isn't on the box";
         String q = what == null ? "" : what.trim();
         String t = top; if (!t.isEmpty() && !t.equals(SPOTIFY) && !t.equals(c.getPackageName())) before = t;

@@ -666,7 +666,7 @@ public class MainActivity extends Activity {
         if (back) { touched = went = false; ui.postDelayed(() -> goBehind(0), 700); ui.postDelayed(() -> goBehind(99), 7000); } else BlackBox.front(true);
         if (Car.on(this)) Keep.service(this);   // build 133: from Android 11 on a service that was started in the dark (a start of the box) gives no microphone behind another app; asked for again while she is in front, it does
         // (his car: she came back by herself, the map comes back over her)
-        fullBright(); Away.back(this); if (pageLater) { pageLater = false; recreate(); return; } if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
+        fullBright(); Away.back(this); if (pageLater) { pageLater = false; recreate(); return; } if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); if (Car.on(this)) ui.postDelayed(() -> { if (inFront && !isFinishing()) overAsk(); }, 3000); }
     /** build 134, his car: she goes behind the map once her microphone is open (a request made in the dark is never answered), 6 s at most; never when he touched her meanwhile: he wants her */
     private volatile boolean touched, went;
     @Override public void onUserInteraction() { super.onUserInteraction(); touched = true; touchAt = android.os.SystemClock.elapsedRealtime(); }

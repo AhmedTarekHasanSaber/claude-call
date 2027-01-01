@@ -31,8 +31,8 @@ jobs:
         if: steps.c.outputs.cache-hit != 'true'
         run: |
           set -o pipefail; mkdir -p out/arm out/x86 out/car out/tv out/tv32; git fetch -q --depth 1 origin main && git worktree add -q ../before FETCH_HEAD
-          b() { (cd $1 && chmod +x android/gradlew && ./android/gradlew -p farida assembleRelease -PversionCode=$2 $4 $5 --console=plain 2>&1 | grep -vE "^(Download|$)" | tail -25); cp $1/farida/app/build/outputs/apk/release/app-release.apk out/$3-$2.apk; }
-          b ../before 1000 x86/tablet -Pback -Pabi=x86_64; b ../before 1003 x86/tablet -Pback -Pabi=x86_64; b ../before 1001 x86/was -Pphone -Pabi=x86_64; b ../before 1000 car/car -Pcar -Pabi=x86_64; for v in 1002 1004; do b . $v x86/one -Pphone -Pabi=x86_64; b . $v arm/one -Pphone; done; b . 1002 x86/now -Pback -Pabi=x86_64; b . 1002 tv32/one -Pphone -Pabi=armeabi-v7a; unzip -l out/tv32/one-1002.apk | grep "lib/" ; unzip -l out/tv32/one-1002.apk | grep -q "lib/armeabi-v7a/libvlc.so"; [ "$(du -m out/arm/one-1002.apk | cut -f1)" -le 88 ]; b . 1002 arm/layan -Playan
+          b() { (cd $1 && chmod +x android/gradlew && ./android/gradlew -p farida assembleRelease -PversionCode=$2 $4 $5 $6 --console=plain 2>&1 | grep -vE "^(Download|$)" | tail -25); cp $1/farida/app/build/outputs/apk/release/app-release.apk out/$3-$2.apk; }
+          b ../before 1000 x86/tablet -Pback -Pabi=x86_64; b ../before 1003 x86/tablet -Pback -Pabi=x86_64; b ../before 1001 x86/was -Pphone -Pabi=x86_64; b ../before 1000 car/car -Pcar -Pabi=x86_64; for v in 1002 1004; do b . $v x86/one -Pphone -Pabi=x86_64 -Phands; b . $v arm/one -Pphone; done; b . 1002 car/plain -Pphone -Pabi=x86_64; b . 1002 x86/now -Pback -Pabi=x86_64; b . 1002 tv32/one -Pphone -Pabi=armeabi-v7a; unzip -l out/tv32/one-1002.apk | grep "lib/" ; unzip -l out/tv32/one-1002.apk | grep -q "lib/armeabi-v7a/libvlc.so"; [ "$(du -m out/arm/one-1002.apk | cut -f1)" -le 88 ]; b . 1002 arm/layan -Playan
           b . 1001 car/car -Pcar -Pabi=x86_64; cp out/x86/one-1002.apk out/car/; b . 1002 tv/one -Pphone -Pabi=x86; sed -i "s/abiFilters 'armeabi-v7a', 'arm64-v8a'/abiFilters 'x86'/" tv/app/build.gradle; grep -q "abiFilters 'x86'" tv/app/build.gradle
           ./android/gradlew -p tv assembleRelease -PversionCode=1001 --console=plain 2>&1 | tail -5; cp tv/app/build/outputs/apk/release/app-release.apk out/tv/oldtv-1001.apk; cp tv/app/build.gradle ../before/tv/app/build.gradle; git checkout -q tv/app/build.gradle
           (cd ../before && ./android/gradlew -p tv assembleRelease -PversionCode=1000 --console=plain 2>&1 | tail -5); cp ../before/tv/app/build/outputs/apk/release/app-release.apk out/tv/oldtv-1000.apk; ls -la out/*
@@ -42,11 +42,15 @@ jobs:
           bad=0; python3 -I - "$M" <<'P' || bad=1
           import re, sys
           M = sys.argv[1]; bad = 0
-          for w in ("com.claudecall.farida.CarHands", "com.claudecall.farida.CarSettings", *("com.claudecall.tv." + x for x in "LiveActivity ClipsActivity PhotoDream ArriveActivity BoardActivity PhotoActivity".split())):
+          for w in ("com.claudecall.farida.CarSettings", *("com.claudecall.tv." + x for x in "LiveActivity ClipsActivity PhotoDream ArriveActivity BoardActivity PhotoActivity".split())):
               b = next((e for e in re.split(r"(?=\bE: )", M) if re.match(r"E: (activity|service) ", e) and '"' + w + '"' in e), ""); ok = re.search(r"enabled\([^)]*\)=(false|\(type 0x12\)0x0)", b); print("ok  " if ok else "FAIL", w, "is in it and shut till it is chosen"); bad |= not ok
           sys.exit(bad)
           P
-          for w in CALL_PHONE READ_CONTACTS ANSWER_PHONE_CALLS WRITE_SETTINGS LEANBACK_LAUNCHER com.claudecall.farida.Pick com.claudecall.farida.Home com.claudecall.farida.Admin com.claudecall.farida.AutoTap CHANGE_WIFI_STATE; do grep -q "$w" <<< "$M" || { echo "FAIL no $w"; bad=1; }; done; ls -la $A; exit $bad
+          for w in CALL_PHONE READ_CONTACTS ANSWER_PHONE_CALLS WRITE_SETTINGS LEANBACK_LAUNCHER com.claudecall.farida.Pick com.claudecall.farida.Home com.claudecall.farida.Admin CHANGE_WIFI_STATE; do grep -q "$w" <<< "$M" || { echo "FAIL no $w"; bad=1; }; done
+          # Jan 1, 2027, 22:40: Play Protect refused the one APK on a family phone. What it refuses in an app from a browser is in no file that a phone or a TV takes; the tablet's and the car's file (-Phands) has her two hands
+          R="AccessibilityService|ACCESSIBILITY_SERVICE|NotificationListener|NOTIFICATION_LISTENER|READ_SMS|RECEIVE_SMS"
+          for f in out/arm/one-1002.apk out/arm/one-1004.apk out/car/plain-1002.apk out/tv/one-1002.apk out/tv32/one-1002.apk; do X=$($T/aapt2 dump xmltree --file AndroidManifest.xml $f); if grep -qE "$R" <<< "$X"; then echo "FAIL a phone would refuse $f"; grep -E "$R" <<< "$X" | head -5; bad=1; else echo "ok   nothing in $f that Play Protect refuses"; fi; done
+          X=$($T/aapt2 dump xmltree --file AndroidManifest.xml out/x86/one-1002.apk); [ "$(grep -cE "farida.(AutoTap|CarHands)" <<< "$X")" = 2 ] && echo "ok   her two hands are in the tablet's and the car's file" || { echo "FAIL her hands aren't in the other file"; bad=1; }; ls -la $A; exit $bad
       - uses: actions/upload-artifact@v4
         with: { name: apks, path: out, retention-days: 2 }
   emulator:

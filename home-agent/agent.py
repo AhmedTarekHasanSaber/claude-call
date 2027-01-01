@@ -11103,7 +11103,7 @@ def _fprob_now(now):
     if not _ears["ok"] and "deaf" not in out: out["ears"] = ("ear", "ودنها اللي على الـ NAS واقفة", "لسه سامعة اسمها من التابلت نفسه، والخدمة بتقوم لوحدها.", False, "ودنها رجعت تشتغل.", FPROB_HOLD)
     mem = num(str(dev.get("mem") or "").split("/")[0])
     if mem is not None and mem < 200: out["memory"] = ("memory", "ذاكرة التابلت قربت تتملي", "ممكن أندرويد يقفلها، ولو حصل بترجع لوحدها في ثواني.", False, "الذاكرة فضيت.", FPROB_HOLD)
-    nv = _farida_apk_v()
+    nv = _farida_tab_apk()[2]
     if v and nv > v: out["update"] = ("update", "نسخة جديدة مستنية", f"النسخة {nv} جاهزة، وهتنزل لوحدها أول ما التابلت يفضى.", False, "نزلت النسخة الجديدة.", 2700)
     if _fprob["wifi"] and str(dev.get("wf") or "").startswith(("off", "opening")) and now - _fprob["wifi"] < 24 * 3600: out["wifi"] = ("net", "الواي فاي مقفول ومش بيتفتح", "بتحاول تفتحه والتابلت مش راضي. افتحه من إعدادات التابلت.", True, "الواي فاي اتفتح.", 0)
     if _fprob["camf"] and now - _fprob["camf"] < 24 * 3600: out["cams"] = ("camera", "الكاميرات ماطلعتش على شاشتها", "حصلت حركة قدام كاميرا وشاشتها ماعرضتهاش. اتسجل عشان يتصلّح.", False, "الكاميرات طلعت على شاشتها.", 0)
@@ -11128,9 +11128,15 @@ def _farida_kinds_from():
 
 def _farida_tab_apk():
     """(the file, its json, its number) the home's tablet takes. Jan 1, 2027: dist/farida.apk is the one APK, the phones' too, so the way back for the tablet alone is a file of its own
-    (dist/farida-tablet.apk: its build of before, made for Android 9, under a higher number): while that number is the higher one the tablet takes it, and no phone ever does"""
-    a, j = (os.path.join(DIST_DIR, x) for x in ("farida-tablet.apk", "farida-tablet-version.json")); v, b = _farida_apk_v(), _farida_apk_v(a, j)
-    return (a, j, b) if b > v else (FARIDA_APK, FARIDA_APK_INFO, v)
+    (dist/farida-tablet.apk: its build of before, made for Android 9, under a higher number): while that number is the higher one the tablet takes it, and no phone ever does.
+    Jan 1, 22:40: Google's Play Protect refuses an app with an accessibility service when it comes from a browser, so from 182 dist/farida.apk has none («light» in its json), and the tablet, which has AutoTap, goes on
+    with dist/farida-hands.apk, the same build with it: never the plain one once the house knows that it is plain"""
+    at = lambda n: [os.path.join(DIST_DIR, n + x) for x in (".apk", "-version.json")]
+    (a, j), (ha, hj) = at("farida-tablet"), at("farida-hands"); v, b, h = _farida_apk_v(), _farida_apk_v(a, j), _farida_apk_v(ha, hj)
+    try:
+        with open(FARIDA_APK_INFO) as f: light = bool(json.load(f).get("light"))
+    except (OSError, ValueError, AttributeError): light = False
+    return (a, j, b) if b > max(v, h) else (ha, hj, h) if light or h and h >= v else (FARIDA_APK, FARIDA_APK_INFO, v)
 
 def _fprob_cams(sn):
     """her heartbeat's counters of the cameras' events (f failed; l m v s shown live / split / as a clip / as a picture): a failure stays open until the cameras show again"""
@@ -11365,7 +11371,7 @@ def _farida_apk_fetch():
         _farida_sync["bad"] = 0
         with open(FARIDA_APK + ".tmp", "wb") as f: f.write(data)
         os.replace(FARIDA_APK + ".tmp", FARIDA_APK)
-        json.dump({"versionCode": want, "at": time.strftime("%F %T"), "size": len(data), "sha256": got, "kinds": int(vj.get("kinds") or 0)}, open(FARIDA_APK_INFO, "w"))
+        json.dump({"versionCode": want, "at": time.strftime("%F %T"), "size": len(data), "sha256": got, "kinds": int(vj.get("kinds") or 0), **({"light": 1} if vj.get("light") else {})}, open(FARIDA_APK_INFO, "w"))
         cam_log(f"farida: build {want} ready on the NAS for the tablet ({len(data) // 1048576} MB)")
         return want
     except Exception as e:
@@ -11377,8 +11383,8 @@ def _farida_apk_fetch():
 DIST_DIR = "/data/dist"
 DIST_APPS = {"version.json": "claude-call.apk", "board-version.json": "board.apk", "layan-version.json": "layan.apk",
              "koky-version.json": "koky.apk", "farida-phone-version.json": "farida-phone.apk", "farida-car-version.json": "farida-car.apk",
-             "farida-ui.json": "farida-ui.zip", "farida-tablet-version.json": "farida-tablet.apk"}   # (the tablet has /farida/app.apk, the TV its own push; farida-ui = her screen without an APK, Dec 30)
-DIST_MAY = {"farida-tablet-version.json"}   # (Jan 1: there only when the tablet had to go back, _farida_tab_apk: most of the time GitHub has none)
+             "farida-ui.json": "farida-ui.zip", "farida-tablet-version.json": "farida-tablet.apk", "farida-hands-version.json": "farida-hands.apk"}   # (the tablet has /farida/app.apk, the TV its own push; farida-ui = her screen without an APK, Dec 30)
+DIST_MAY = {"farida-tablet-version.json", "farida-hands-version.json"}   # (Jan 1: there only when the tablet had to go back, _farida_tab_apk: most of the time GitHub has none)
 
 # Dec 30: the girls' small apps up to 165 (Koky's) / 164 (Layan's) stop at 40 MB in silence, and their next app is ~75 MB: such a phone is given the small
 # app that can take it (the bridge) first, and the big one once it says it has that. A phone that never said its build (not linked yet) is offered the two in
@@ -11766,12 +11772,13 @@ def _board_post(p, ip, key, obj, build="", app=""):
     """POST /board/pair {code, key} (the home Wi-Fi only: the code he shows on his phone) · /board/op {op, …} (the same ops as his, the board's own only).
     Diag lines carry counts only, never her name or a reason."""
     if p == "/board/pair":
-        if _via_of(ip) != "lan": return 403, {"error": "من واي فاي البيت بس"}
+        # Jan 1, 2027 (he asked, a new phone away from the house's Wi-Fi: «عشان يشتغل حتي لو بره البيت»): over his own tailnet too, as the car (a device joins it only by HIS sign-in on his phone), with the same code of ten minutes. Never the outside door (do_POST)
         if farida_devices.sick(): return 503, {"error": "البيت مش قادر يربط دلوقتي، جرّب بعد شوية"}
         dev = farida_places.more_pair(obj.get("code"), obj.get("key"), new=obj.get("dev") == 1)
         if dev:
             farida_places.as_today(farida_places.more_who(obj.get("key")), app); diag(f"farida places: a device of the house let in: {farida_devices.who(dev) or 'him'} {dev}, {len(farida_devices.hashes())} linked")
-            return 200, {"ok": True, "only": "place", **({"kind": "tablet"} if dev == farida_devices.TAB else {} if farida_devices.says_place(dev) else {"place": 0})}   # (place 0: another one of that person's says where they are)
+            return 200, {"ok": True, "only": "place", **({"lan": _clips_url()} if _via_of(ip) == "ts" and _clips_url() else {}), **({"kind": "tablet"} if dev == farida_devices.TAB else {} if farida_devices.says_place(dev) else {"place": 0})}   # (place 0: another one of that person's says where they are)
+        if _via_of(ip) != "lan" and not obj.get("kid"): return 403, {"error": "من واي فاي البيت بس"}   # (the board's own phones: as it was)
         if obj.get("kid"): _board_no(ip, "pairing"); return 403, {"error": "ده مش كود «أماكني»: طارق يطلع الكود من صفّها في «أماكني»"}   # (a young one's app: never let in to change the board)
         try: farida_board.pair(obj.get("code"), obj.get("key"))
         except ValueError as e: _board_no(ip, "pairing"); return 403, {"error": str(e)}
@@ -15531,7 +15538,7 @@ $A kill-server >/dev/null 2>&1' 2>&1""" % (FARIDA_HOST_DATA, apk, apk, serial, s
 def _farida_usb(d, have, now):
     """The tablet on the NAS's USB: install her and open its 5555 (he only allows the NAS once on the tablet)."""
     try:
-        p = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", _farida_usb_sh(have, d.get("serial", ""), "dist/farida-tablet.apk" if _farida_tab_apk()[0] != FARIDA_APK else "farida.apk")], capture_output=True, text=True,
+        p = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", _farida_usb_sh(have, d.get("serial", ""), "farida.apk" if _farida_tab_apk()[0] == FARIDA_APK else "dist/" + os.path.basename(_farida_tab_apk()[0]))], capture_output=True, text=True,
                            errors="replace", timeout=480)
         out = (p.stdout or "") + (p.stderr or "")
     except Exception as e: out = f"ssh: {e}"

@@ -111,6 +111,8 @@
     "#kidLink .bx{width:84vw;width:min(84vw,120vh);text-align:center}#kidLink h1{font-size:6vh;margin:0 0 2vh}#kidLink p{margin:0 0 3vh;color:#aeb8c4;font-size:3.6vh}" +
     "#kidLink input{direction:ltr;width:60%;font:700 7vh/1.2 Manrope,system-ui,sans-serif;text-align:center;letter-spacing:1.4vh;background:#11161e;color:#fff;border:1px solid #2a3442;border-radius:2.4vh;padding:1.6vh}" +
     "#kidLink button{display:block;margin:3vh auto 0;min-width:40%;font:700 4.4vh/1 Manrope,system-ui,sans-serif;padding:2.2vh 4vh;border:0;border-radius:2.4vh;background:#3b82f6;color:#fff}" +
+    "#kidLink .jn{display:flex;align-items:center;justify-content:center;gap:4vw}#kidLink .bx.wd{width:94vw}#kidLink .jn .qr{flex:none;width:min(74vh,46vw);height:min(74vh,46vw);background:#fff;border-radius:2.4vh;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#06080c;font-size:3.4vh;padding:0 1vh;box-sizing:border-box}#kidLink .jn .qr.in{padding:0}#kidLink .jn .qr svg{display:block;width:100%;height:100%}#kidLink .jn .tx{flex:1;min-width:0}" +
+    "@media (orientation:portrait){#kidLink .jn{flex-direction:column;gap:3vh}#kidLink .jn .qr{width:min(80vw,52vh);height:min(80vw,52vh)}#kidLink .jn .tx{flex:none;max-width:88vw}#kidLink h1{font-size:4vh}#kidLink p,#kidLink .why,#kidLink button{font-size:2.5vh}#kidLink input{font-size:5vh;width:80%}}" +
     "#kidLink button.no{background:#1c232d;color:#cfd6de}#kidLink .why{min-height:5vh;margin-top:2vh;color:#f5a524;font-size:3.4vh}";
   (D.head || D.documentElement).appendChild(css);
   if (!on) return;   // (the rest is a person's own device: its link, its place, its updates)
@@ -121,11 +123,37 @@
     el.innerHTML = '<div class="bx">' + html + "</div>"; return el;
   }
   function shut() { var el = D.getElementById("kidLink"); if (el) el.remove(); }
-  // her link to the house: the code of HER row in «أماكني» (on his phone), at home on the Wi-Fi; once
-  function link() {
-    var el = card('<h1>' + (ONE ? 'أهلًا' : 'أهلًا بيكي') + '</h1><p>' + (ONE ? 'الكود من موبايل صاحب البيت: «الإعدادات»، «كل الأجهزة اللي عليها فريدة»، الاسم، «ضيف جهاز»' : 'بابا يطلع لك الكود من «الإعدادات» على موبايله: «كل الأجهزة اللي عليها فريدة»، اسمك، «ضيف جهاز»') + '</p>' +
-      '<input id="kidCode" inputmode="numeric" maxlength="8" autocomplete="off"><button id="kidGo">اربطيني</button><div class="why" id="kidWhy"></div>' + (NAT.kindAgain ? '<button class="no" id="kindAgain">نوع الجهاز غلط؟</button>' : ''));
+  // Jan 1, 2027, 22:44 (he tried a new phone and it said «مش لاقية البيت»; he asked: «المفروض يطلع QR code كبير الاول يربطه ب tailscale عشان يشتغل حتي لو بره البيت»): the one Farida, before the code: a big QR of her
+  // own Tailscale's login page, scanned with his phone. Once she is in, the code by itself, and the house is found from anywhere. On the home's Wi-Fi the code works without it too: one button
+  var jt = 0;
+  function ts() { try { var s = JSON.parse(NAT.tsState()); return s && typeof s === "object" ? s : {}; } catch (e) { return {}; } }
+  function join() {
+    var el = card('<div class="jn"><div class="qr" id="joinQr">لحظة…</div><div class="tx"><h1>امسح الكود ده بموبايلك</h1><p>افتح الكاميرا على موبايل صاحب البيت، وجّهها على المربع، وسجّل دخول بحساب Tailscale بتاعك. بعدها فريدة توصل للبيت من أي مكان</p>' +
+      '<div class="why" id="joinWhy">بجهّز الكود…</div><button class="no" id="joinSkip">الجهاز على واي فاي البيت؟ كمّل من غيره</button></div></div>'); el.firstChild.className = "bx wd";
+    var was = "", t0 = Date.now(), q = el.querySelector("#joinQr"), why = el.querySelector("#joinWhy");
+    function say(t) { if (why.textContent !== t) why.textContent = t; }
+    function end() { clearInterval(jt); jt = 0; }
+    el.querySelector("#joinSkip").addEventListener("click", function () { end(); link(); });
+    end(); jt = setInterval(step, 1000); step();
+    function step() {
+      if (!D.getElementById("joinQr")) { end(); return; }
+      var s = ts(), u = String(s.url || "");
+      if (s.state === "Running") { end(); try { localStorage.setItem("tsOk", "1"); } catch (e) { /* asked again at the next start */ } link(true); return; }
+      if (s.state === "NeedsLogin" && /^https:\/\/[^\s"<>]{6,300}$/.test(u) && W.TsLogin && TsLogin.svg) {
+        if (u !== was) { try { q.innerHTML = TsLogin.svg(u); q.className = "qr in"; was = u; } catch (e) { return; } }
+        say("مستنية تمسحه وتسجّل دخول…"); return;
+      }
+      if (s.state === "NeedsMachineAuth") { say("اتسجّل، ومستنية موافقتك عليه في Tailscale"); return; }
+      if (was && s.state !== "Broken") { say("لحظة، بيدخل…"); return; }
+      if (s.state === "Broken" || Date.now() - t0 > 40000) { q.textContent = "الكود ماطلعش"; q.className = "qr"; say(s.state === "Broken" ? "Tailscale مش شغال على الجهاز ده. كمّل بالكود على واي فاي البيت" : "الكود محتاج نت: اتأكد إن الجهاز عليه واي فاي أو بيانات"); }
+    }
+  }
+  // her link to the house: the code of HER row in «أماكني» (on his phone); once. in_ = she has just joined his tailnet
+  function link(in_) {
+    var el = card('<h1>' + (in_ ? 'اتوصلت بـ Tailscale، فاضل الكود' : ONE ? 'أهلًا' : 'أهلًا بيكي') + '</h1><p>' + (ONE ? 'الكود من موبايل صاحب البيت: «الإعدادات»، «كل الأجهزة اللي عليها فريدة»، الاسم، «ضيف جهاز»' : 'بابا يطلع لك الكود من «الإعدادات» على موبايله: «كل الأجهزة اللي عليها فريدة»، اسمك، «ضيف جهاز»') + '</p>' +
+      '<input id="kidCode" inputmode="numeric" maxlength="8" autocomplete="off"><button id="kidGo">اربطيني</button><div class="why" id="kidWhy"></div>' + (ONE && !in_ && ts().state !== "Running" ? '<button class="no" id="joinAgain">الجهاز برا البيت؟ اربطه بـ Tailscale الأول</button>' : '') + (NAT.kindAgain ? '<button class="no" id="kindAgain">نوع الجهاز غلط؟</button>' : ''));
     var kg = el.querySelector("#kindAgain"); if (kg) kg.addEventListener("click", function () { try { NAT.kindAgain(); } catch (e) { } });
+    var ja = el.querySelector("#joinAgain"); if (ja) ja.addEventListener("click", join);
     var inp = el.querySelector("#kidCode"), why = el.querySelector("#kidWhy"), go = el.querySelector("#kidGo");
     inp.addEventListener("input", function () { inp.value = AR(EN(inp.value).replace(/[^0-9]/g, "")); });
     go.addEventListener("click", function () {
@@ -190,7 +218,7 @@
   }
   function begin() {
     var paired = false; try { paired = !!NAT.kidPaired(); } catch (e) { }
-    if (!paired) link(); else place(false);
+    if (!paired) { if (ONE && NAT.tsState && ts().state !== "Running") join(); else link(ONE && ts().state === "Running"); } else place(false);
   }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", begin); else begin();
 })();

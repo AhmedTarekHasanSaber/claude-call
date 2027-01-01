@@ -32,7 +32,7 @@ public class CarSettings extends Activity {
         Button back = new Button(this); back.setText("رجوع"); back.setTextSize(20); back.setOnClickListener(v -> finish());
         l.addView(back);
         if (Kid.every(this)) {   // (set up with no cable: the two switches only his finger can turn; each button goes once its switch is on)
-            hands = ask("شغّل إيد فريدة: الخرايط والأغاني", android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS, false); l.addView(hands);
+            hands = AutoTap.there(this) ? ask("شغّل إيد فريدة: الخرايط والأغاني", android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS, false) : ask("اسمح لها تفتح الخرايط والأغاني", android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true); l.addView(hands);
             write = ask("اسمح لها تفتح الهوت سبوت", android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, true); l.addView(write);
         }
         if (Kid.every(this)) { Button k = new Button(this); k.setText("نوع الجهاز غلط؟"); k.setTextSize(16); k.setOnClickListener(v -> { startActivity(new android.content.Intent(this, Pick.class).putExtra("again", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); finish(); }); l.addView(k); }
@@ -61,7 +61,7 @@ public class CarSettings extends Activity {
         boolean u = CarDebug.isOn(this, android.provider.Settings.Global.ADB_ENABLED), w = CarDebug.isOn(this, "adb_wifi_enabled");
         int v = 0; try { v = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception ignored) { }
         boolean h = CarHotspot.on(this);
-        if (hands != null) hands.setVisibility(CarHands.bound || handsOn() ? android.view.View.GONE : android.view.View.VISIBLE);
+        if (hands != null) hands.setVisibility(CarHands.bound || (AutoTap.there(this) ? handsOn() : android.provider.Settings.canDrawOverlays(this)) ? android.view.View.GONE : android.view.View.VISIBLE);
         if (write != null) write.setVisibility(android.provider.Settings.System.canWrite(this) ? android.view.View.GONE : android.view.View.VISIBLE);
         state.setText("دلوقتي: USB " + (u ? "شغال" : "مقفول") + " · Wireless " + (w ? "شغال" : "مقفول") + " · الهوت سبوت " + (h ? "شغال" : CarDebug.hotspot(this) && (!hot.isEmpty() || CarHotspot.last.startsWith("not") || CarHotspot.last.startsWith("refused")) ? "مش متاح على العلبة" : "مقفول") + (why != null && !"not in the car".equals(why) ? "\n(" + why + ")" : "") + "\nالنسخة " + v);
         state.setTextColor(why == null ? Color.rgb(120, 220, 140) : Color.rgb(240, 190, 90));

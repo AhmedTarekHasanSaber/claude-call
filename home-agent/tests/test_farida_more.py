@@ -20,7 +20,7 @@ class More(unittest.TestCase):
         self.add("هدى"); self.add("كريم", 0); self.add("مريم"); self.assertRaises(ValueError, self.add, "حد كمان"); self.assertRaises(ValueError, P.more_op, {"set": {"id": "k9", "name": "س"}}); self.assertRaises(ValueError, P.more_op, {"set": {"name": " "}})
     def test_her_phone_reaches_its_place_alone(self):
         k = self.add(); o = A.farida_places_op({"more": {"code": k}}); code = o["farida_more_code"]; post = lambda p, x, key=KEY: A._board_post(p, "10.0.0.9", key, x)
-        with mock.patch.object(A, "_via_of", return_value="ts"): self.assertEqual(post("/board/pair", {"code": code, "key": KEY})[0], 403)   # (the home Wi-Fi only)
+        with mock.patch.object(A, "_via_of", return_value="ts"): self.assertEqual(post("/board/pair", {"code": "000000" if code != "000000" else "111111", "key": KEY})[0], 403)   # (away: a wrong code is a wrong code)
         with mock.patch.object(A, "_via_of", return_value="lan"):
             self.assertEqual(post("/board/pair", {"code": "000000" if code != "000000" else "111111", "key": KEY})[0], 403); self.assertEqual(post("/board/pair", {"code": code, "key": KEY}), (200, {"ok": True, "only": "place"})); self.assertEqual(post("/board/pair", {"code": code, "key": "cd" * 20})[0], 403)   # (once)
             for x in ({"op": "farida_board"}, {"op": "farida_board_add", "k": "star"}): self.assertEqual(post("/board/op", x)[0], 403)

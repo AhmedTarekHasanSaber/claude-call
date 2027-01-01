@@ -140,7 +140,9 @@ class Several(Base):
         for _ in range(5): self.assertEqual(P.more_pair(next(x for x in ("000000", "111111", "222222") if x not in (a, b)), K5), "")
         self.assertEqual((P.more_pair(a, K5), P.more_pair(b, K5)), ("", "")); new(who="k1"); new(who="k2"); new(who="k3"); new(who="him"); new(dev=D.of(K1)); self.assertLessEqual(len(P._codes), 4)
         for c in ({"who": "k9"}, {"dev": "d000000"}, {"who": "k1", "kind": "tablet"}, {"dev": "tab"}): self.assertRaises(ValueError, D.op, {"code": c})
-        self.via = "ts"; self.assertEqual(self.post("/board/pair", {"code": new(who="k1"), "key": K5})[0], 403)   # (at home only, as ever)
+        self.via = "ts"   # Jan 1, 2027, 22:44 («عشان يشتغل حتي لو بره البيت»): a new device over his own tailnet too, with the same code, and it is told where the house is on its own Wi-Fi
+        with mock.patch.object(A, "_clips_url", lambda: "http://10.0.0.2:8973"): r = self.post("/board/pair", {"code": new(who="k1"), "key": K5}); self.assertEqual((r[0], r[1].get("lan")), (200, "http://10.0.0.2:8973")); self.assertTrue(D.of(K5))
+        with mock.patch.object(A.farida_board, "pair", side_effect=AssertionError("the board's phones pair at home alone")): self.assertEqual(self.post("/board/pair", {"code": "123456", "key": "ab" * 20})[0], 403)
         self.via = "lan"; n = 0
         with self.assertRaises(ValueError):
             for n in range(9): self.add("k2", "%064x" % n)
