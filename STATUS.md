@@ -102,7 +102,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   Checked 13:05: memory 4.7 / 4.9 MB a minute, the camera checks pass, `cam_range.sh` cuts from Volume 1, HDDs 0 KB.
   NVMe writes (Dec 13, docker block I/O a day): ollama ~350 GB (his; it shouldn't write), whasync 70-200, Tdarr 40,
   Themerr 23, claude-home ~20, Kopia / Tailscale / Plex ~10; the small system SSD (nvme2n1, 120 GB) ~60 GB a day, mostly
-  swap (7.7 GB RAM, ~4 GB swapped). whasync / Tdarr / Themerr now 19-22 only (`quiet_tick`, see AGREEMENTS).
+  swap (7.7 GB RAM, ~4 GB swapped). The containers' 19-22 hours were cancelled Dec 26 (`notes/house/house.md`).
   NVMe health (Dec 14 00:16, house `disk` reads the drives' own SMART log through a throwaway root container of our
   image: UGOS has no smartctl and no sudo): system nvme2 (128 GB) life used 2 %, 4.5 TB written in 744 h (avg 145 GB a
   day, the ollama / swap time) but now ~5-25 MB / 30 s; nvme0/1 (2 TB, RAID 1) 0 %, no errors. Swap: zram first (4 x

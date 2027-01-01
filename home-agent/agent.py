@@ -394,9 +394,6 @@ def problems_autofix():
         time.sleep(300)
 
 _svc_restart, _svc_fixed = {}, {}
-def quiet_ids():   # the portal's ids of the QUIET containers: off outside 19-22 on purpose
-    return set(QUIET) | {c.replace("-", "") for c in QUIET}
-
 def watch_services():
     """Calls you (topic «أعطال») when a service stays down after the watchdog had its chance."""
     down, called = {}, {}
@@ -404,15 +401,21 @@ def watch_services():
         try:
             st = json.loads(urllib.request.urlopen(f"{DASH}/api/status", timeout=20).read().decode())
             cfg = {s["id"]: s for s in json.loads(urllib.request.urlopen(f"{DASH}/api/config", timeout=20).read().decode())["services"]}
+            off = False   # the portal's manual-off list, read once a round and only when something isn't ok
             for sid, r in (st.get("results") or {}).items():
                 # «warn» = the container is up but its page doesn't answer (Dec 15 Plex, never said): a problem too
-                if not r or r.get("level") not in ("down", "warn") or (r.get("level") == "warn" and sid in quiet_ids()):
+                bad = bool(r) and r.get("level") in ("down", "warn"); container = ""
+                if bad:
+                    container = r.get("container") or cfg.get(sid, {}).get("container", "")
+                    if container:   # one he turned off from the portal stays off: never restarted, no problem, no call
+                        if off is False: off = _quiet_manual_off()
+                        bad = off is None or container not in off   # the NAS didn't answer: still shown, only never restarted blind
+                if not bad:
                     if down.pop(sid, None) is not None or ("svc:" + sid) in _prob_load():
                         problem_ok("svc:" + sid, *(_svc_fixed.pop(sid, ("",)) ))
                     continue
                 down[sid] = down.get(sid, 0) + 1
-                container = r.get("container") or cfg.get(sid, {}).get("container", "")
-                if down[sid] == 2 and container and time.time() - _svc_restart.get(sid, 0) > 2 * 3600:   # 10 min: restart it once
+                if down[sid] == 2 and container and off is not None and time.time() - _svc_restart.get(sid, 0) > 2 * 3600:   # 10 min: restart it once
                     _svc_restart[sid] = time.time()
                     out = _quiet_sh(f"docker restart -t 30 {container} >/dev/null 2>&1 && echo restarted") or "FAIL"
                     how = f"عملت restart للـ container ({container}) لما {r.get('text', '') or 'صفحته ماكانتش بترد'}"
@@ -2873,14 +2876,8 @@ def tdarr_scan_once(now=None):
     except Exception as e:
         print("tdarr scan:", e, flush=True); return False
 
-# He asked Dec 13 for whasync / Tdarr / Themerr, then Dec 14: every container that does a job works together 19-22, not all
-# day: Tdarr, Themerr, Posterizarr, Kopia, Kometa, ImageMaid, Plex Auto Languages. whasync stays up all day (its own job
-# runs once a day, `whasync_once`); UGREEN Link is UGOS's own app, never touched.
-QUIET = ("tdarr", "themerr", "posterizarr", "kopia", "kometa", "imagemaid", "plex-auto-languages")
-QUIET_NAMES = "Tdarr, Themerr, Posterizarr, Kopia, Kometa, ImageMaid, Plex Auto Languages"
-QUIET_HOURS = (19, 22)
-QUIET_ON_DEMAND = 3 * 3600   # one he started himself outside the hours is stopped after this
-QUIET_FILE = "/data/quiet.json"
+# The 19-22 hours of the containers (Dec 13-14) are gone: he cancelled them Dec 26. Nothing here stops or starts a container
+# because of the time of day; one he turns off from the portal stays off. Tdarr's and Plex's own schedules are theirs.
 MANUAL_OFF = "/volume1/docker/portal/state/manual-off"   # the portal's «turned off on purpose»: the NAS watchdog leaves these
 
 def _quiet_sh(cmd):
@@ -2894,63 +2891,15 @@ def _quiet_running(sh=_quiet_sh):
     return names or None
 
 def _quiet_manual_off(sh=_quiet_sh):
-    try: return set((sh(f"cat {MANUAL_OFF} 2>/dev/null; echo .") or "").split()) - {"."}
+    """What he turned off from the portal, or None when the NAS couldn't be asked (the «.» always comes back)."""
+    try: names = set((sh(f"cat {MANUAL_OFF} 2>/dev/null; echo .") or "").split())
     except Exception: return None
+    return names - {"."} if "." in names else None
 
 def _quiet_set(c, on, sh=_quiet_sh):
     """Like the portal's own switch: start = out of manual-off + docker start; stop = docker stop + into manual-off."""
     if on: sh(f"sed -i '/^{c}$/d' {MANUAL_OFF}; docker start {c}")
     else: sh(f"docker stop -t 60 {c}; grep -qx {c} {MANUAL_OFF} || echo {c} >> {MANUAL_OFF}")
-
-def quiet_tick(now=None, sh=_quiet_sh):
-    """Once a minute: the QUIET containers run 19:00-22:00 together (Tdarr finds new files at 19:00), are stopped after; one he starts from the portal outside the hours runs QUIET_ON_DEMAND, then stops.
-    Returns what it did, for the tests."""
-    now = now or time.time(); lt = time.localtime(now); today = time.strftime("%F", lt)
-    try: st = json.load(open(QUIET_FILE))
-    except (OSError, ValueError): st = {}
-    did = []
-    if st.get("set") != list(QUIET):   # the list changed (Dec 14): put every one where its hours say, now
-        st.pop("started", None); st.pop("stopped", None); st["set"] = list(QUIET)
-    if QUIET_HOURS[0] <= lt.tm_hour < QUIET_HOURS[1]:
-        if st.get("started") != today:
-            for c in QUIET: _quiet_set(c, True, sh); did.append(("start", c))
-            st.update(started=today, od={})
-            cam_log(f"{QUIET_NAMES} on for their hours (19-22)")
-    else:
-        period = today if lt.tm_hour >= QUIET_HOURS[1] else time.strftime("%F", time.localtime(now - 86400))
-        if st.get("stopped") != period:
-            for c in QUIET: _quiet_set(c, False, sh); did.append(("stop", c))
-            st.update(stopped=period, od={}); st.pop("confirmed", None); st.pop("retries", None)
-            cam_log(f"{QUIET_NAMES} off till 19:00 (the disks rest; the portal starts one when he wants)")
-        elif st.get("confirmed") != period:
-            # the stop is done only when they are seen down and in manual-off (Dec 14 22:00 the NAS didn't answer: they all
-            # ran on, nothing went into manual-off, the portal's watchdog kept them, and at 00:16 they read as «he started them»)
-            up, off = _quiet_running(sh), _quiet_manual_off(sh)
-            if up is not None and off is not None:
-                left = [c for c in QUIET if c in up or c not in off]
-                if not left:
-                    st["confirmed"] = period; did.append(("confirmed", ""))
-                else:
-                    for c in left: _quiet_set(c, False, sh); did.append(("stop", c))
-                    st["retries"] = st.get("retries", 0) + 1
-                    if st["retries"] in (1, 10): cam_log(f"the 22:00 stop hadn't taken for {', '.join(left)}: stopped them again")
-        else:
-            up = _quiet_running(sh); od = st.setdefault("od", {}); off = None
-            for c in QUIET:
-                if not up or c not in up: od.pop(c, None); continue
-                if c not in od:
-                    if off is None: off = _quiet_manual_off(sh) or set()
-                    if c in off:   # still marked off: not his portal switch (it takes it out of manual-off): back off now
-                        _quiet_set(c, False, sh); did.append(("stop", c))
-                        cam_log(f"{c}: up outside its hours but not started by him (still in manual-off): off again"); continue
-                    # Dec 13 whasync was up at 23:09 after the 22:02 stop: say it, with who started it when
-                    cam_log(f"{c}: he started it outside its hours (since {(sh(chr(34).join(['docker inspect -f ', '{{.State.StartedAt}}', ' ' + c])) or '?').strip()[:19]}): off again in {QUIET_ON_DEMAND // 3600} h")
-                first = od.setdefault(c, now)
-                if now - first >= QUIET_ON_DEMAND:
-                    _quiet_set(c, False, sh); od.pop(c, None); did.append(("stop", c))
-                    cam_log(f"{c}: he started it {int((now - first) // 3600)} h ago: off again till 19:00")
-    with open(QUIET_FILE, "w") as f: json.dump(st, f)
-    return did
 
 WHASYNC_UP_DONE = "/data/whasync_up_1214"
 WHASYNC_PROBE = r"""c=whasync; echo "== image / command"; docker inspect -f '{{.Config.Image}} | entry {{json .Config.Entrypoint}} cmd {{json .Config.Cmd}} | restart {{.HostConfig.RestartPolicy.Name}}' $c
@@ -3031,8 +2980,6 @@ def whasync_guard_loop():
 
 def tdarr_loop():
     while True:
-        try: quiet_tick()
-        except Exception as e: print("quiet:", e, flush=True)
         tdarr_scan_once()
         time.sleep(60)
 

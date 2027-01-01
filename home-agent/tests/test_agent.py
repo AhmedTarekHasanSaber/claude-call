@@ -1046,74 +1046,77 @@ class RecordingsOnVolume1(Base):
         finally: agent.FACE_SCRIPT, agent.RANGE_SCRIPT, agent.CAM_FILE, agent.SURV_GLOB_DONE, agent.cam_log = real
 
 
-class QuietHours(Base):
-    """He asked Dec 13 (whasync, Tdarr, Themerr), then Dec 14: every container that does a job works together 19-22, else
-    only when he starts one himself; whasync stays up all day."""
-    @staticmethod
-    def fake_nas(up, off, dead=None):
-        """A NAS that answers like the real one: claude-home always runs, the portal's manual-off file, start / stop."""
-        cmds = []
+class NoOffHours(Base):
+    """He cancelled the containers' 19-22 hours (Dec 26): the time of day never stops, starts or marks one off."""
+    NAMES = ("tdarr", "themerr", "posterizarr", "kopia", "kometa", "imagemaid", "plex-auto-languages")
+
+    def minute(self, now, sh):
+        """One minute of the loop that held the hours, at the clock time `now`."""
+        class Done(Exception): pass
+        clock = mock.Mock(wraps=time); clock.time.return_value = now; clock.sleep.side_effect = Done
+        clock.localtime.side_effect = lambda t=None: time.localtime(now if t is None else t)
+        scans = []
+        tick = getattr(agent, "quiet_tick", None)   # the old code bound the real ssh as its default
+        with mock.patch.object(agent, "time", clock), mock.patch.object(agent, "_quiet_sh", sh), \
+                mock.patch.object(agent, "cam_log", lambda *a: None), mock.patch.object(agent, "tdarr_scan_once", lambda *a: scans.append(1)), \
+                mock.patch.object(agent, "quiet_tick", lambda: tick(now, sh) if tick else None, create=True):
+            with self.assertRaises(Done): agent.tdarr_loop()
+        self.assertEqual(scans, [1])   # Tdarr's once-a-day scan is still asked
+
+    def test_no_hour_touches_a_container(self):
+        day = time.mktime((2026, 12, 27, 0, 0, 0, 0, 0, -1)); f = os.path.join(self.d, "quiet.json")
+        olds = (None, {}, {"set": list(self.NAMES), "started": "2026-12-26", "stopped": "2026-12-26", "confirmed": "2026-12-26", "od": {"kopia": day - 86400}},
+                {"set": ["tdarr"], "stopped": "2026-12-25", "retries": 3})
+        for old in olds:
+            with self.subTest(old=old), mock.patch.object(agent, "QUIET_FILE", f, create=True):
+                if os.path.exists(f): os.remove(f)
+                if old is not None: json.dump(old, open(f, "w"))
+                up, off, cmds = set(self.NAMES) - {"kometa"}, {"kometa"}, []   # he turned kometa off himself
+                def sh(cmd):
+                    cmds.append(cmd)
+                    if cmd.startswith("docker ps"): return "\n".join(sorted(up | {"claude-home"}))
+                    return "\n".join(sorted(off)) + "\n." if cmd.startswith("cat ") else ""
+                for h in (0.5, 3, 7, 13, 16.9, 18.9, 19.02, 21.9, 22.01, 22.1, 23.5, 25.5): self.minute(day + h * 3600, sh)
+                self.assertEqual([c for c in cmds if re.search(r"docker (stop|start|restart)|>>|sed -i", c)], [])
+
+
+class ServicesWatch(Base):
+    """A service that is really broken shows at any hour (no «off outside 19-22 on purpose»); one he turned off from the portal is left alone."""
+    def rounds(self, level, off, n=2, sid="plexautolanguages", container="plex-auto-languages"):
+        class Done(Exception): pass
+        cmds, probs, left = [], [], [n]
         def sh(cmd):
             cmds.append(cmd)
-            if dead and dead[0]: return ""   # ssh failed
-            m = re.match(r"sed -i '/\^(\S+)\$/d' \S+; docker start (\S+)", cmd)
-            if m: off.discard(m[1]); up.add(m[2]); return m[2]
-            m = re.match(r"docker stop -t 60 (\S+);", cmd)
-            if m: up.discard(m[1]); off.add(m[1]); return m[1]
-            if cmd.startswith("docker ps"): return "\n".join(sorted(up | {"claude-home"}))
-            if cmd.startswith("cat "): return "\n".join(sorted(off)) + "\n."
-            return ""
-        return sh, cmds
+            return off if cmd.startswith("cat ") else "restarted"
+        def page(url, timeout=0):
+            d = {"services": [{"id": sid, "name": sid, "container": container}]} if url.endswith("/config") else {"results": {sid: {"level": level, "text": "x"}}}
+            return mock.Mock(read=lambda: json.dumps(d).encode())
+        def sleep(s):
+            left[0] -= 1
+            if not left[0]: raise Done
+        clock = mock.Mock(wraps=time); clock.sleep.side_effect = sleep
+        manual = lambda f=agent._quiet_manual_off: f(sh)
+        with mock.patch.object(agent, "time", clock), mock.patch.object(agent.urllib.request, "urlopen", page), mock.patch.object(agent, "_quiet_sh", sh), \
+                mock.patch.object(agent, "_quiet_manual_off", manual), mock.patch.object(agent, "problem", lambda k, *a: probs.append(k)), \
+                mock.patch.object(agent, "problem_ok", lambda *a, **k: None), mock.patch.object(agent, "_prob_load", lambda: {}), \
+                mock.patch.object(agent, "cam_log", lambda *a: None), mock.patch.object(agent, "diag", lambda *a, **k: None), \
+                mock.patch.object(agent, "_mutes", lambda: {}), mock.patch.object(agent.ntfy, "publish", lambda *a, **k: probs.append("call")), \
+                mock.patch.dict(agent._svc_restart, clear=True), mock.patch.dict(agent._svc_fixed, clear=True):
+            with self.assertRaises(Done): agent.watch_services()
+        return [c for c in cmds if c.startswith("docker")], probs
 
-    def test_day(self):
-        agent.QUIET_FILE = os.path.join(self.d, "q"); real = agent.cam_log; agent.cam_log = lambda *a: None
-        up, off = set(agent.QUIET), set(); sh, cmds = self.fake_nas(up, off); n = len(agent.QUIET)
-        try:
-            self.assertNotIn("whasync", agent.QUIET)
-            for c in ("tdarr", "kopia", "kometa", "imagemaid", "posterizarr", "plex-auto-languages"): self.assertIn(c, agent.QUIET)
-            day = time.mktime((2026, 12, 13, 0, 0, 0, 0, 0, -1)); h = lambda x: day + x * 3600
-            self.assertEqual([a for a, _ in agent.quiet_tick(h(13.3), sh)], ["stop"] * n)      # first look at midday: off now
-            self.assertTrue(any("manual-off" in c and "echo kopia" in c for c in cmds))
-            self.assertEqual(agent.quiet_tick(h(13.4), sh), [("confirmed", "")])              # seen down and in manual-off
-            self.assertEqual(agent.quiet_tick(h(13.5), sh), [])
-            up.add("kopia"); off.discard("kopia")                                              # he started it from the portal
-            self.assertEqual(agent.quiet_tick(h(14), sh), [])
-            self.assertEqual(agent.quiet_tick(h(16.9), sh), [])
-            self.assertEqual(agent.quiet_tick(h(17.1), sh), [("stop", "kopia")])            # 3 h later
-            self.assertEqual([a for a, _ in agent.quiet_tick(h(19.02), sh)], ["start"] * n)
-            self.assertTrue(any(c.startswith("sed -i '/^tdarr$/d'") and "docker start tdarr" in c for c in cmds))
-            self.assertEqual(agent.quiet_tick(h(21.9), sh), [])
-            self.assertEqual([a for a, _ in agent.quiet_tick(h(22.01), sh)], ["stop"] * n)
-            self.assertEqual(agent.quiet_tick(h(22.03), sh), [("confirmed", "")])
-            self.assertEqual(agent.quiet_tick(h(24 + 3), sh), [])                              # the same night
-            self.assertEqual([a for a, _ in agent.quiet_tick(h(24 + 19.5), sh)], ["start"] * n)
-        finally: agent.cam_log = real
+    def test_a_broken_one_shows(self):
+        for level in ("warn", "down"):
+            cmds, probs = self.rounds(level, "kometa\n.")
+            self.assertEqual(len(cmds), 1); self.assertIn("docker restart -t 30 plex-auto-languages", cmds[0])
+            self.assertEqual(probs, ["svc:plexautolanguages"])
 
-    def test_a_stop_that_didnt_take_is_done_again(self):
-        """Dec 14 22:00 the NAS didn't answer: they all ran on and at 00:16 read as «he started them» for 3 h."""
-        agent.QUIET_FILE = os.path.join(self.d, "q3"); real = agent.cam_log; agent.cam_log = lambda *a: None
-        up, off, dead = set(agent.QUIET), set(), [True]; sh, cmds = self.fake_nas(up, off, dead); n = len(agent.QUIET)
-        day = time.mktime((2026, 12, 14, 0, 0, 0, 0, 0, -1)); h = lambda x: day + x * 3600
-        json.dump({"set": list(agent.QUIET), "started": "2026-12-14", "od": {}}, open(agent.QUIET_FILE, "w"))
-        try:
-            self.assertEqual([a for a, _ in agent.quiet_tick(h(22.01), sh)], ["stop"] * n)   # sent, but nothing answered
-            self.assertEqual(agent.quiet_tick(h(22.05), sh), [])                              # can't tell: wait
-            self.assertEqual(up, set(agent.QUIET))
-            dead[0] = False
-            self.assertEqual([a for a, _ in agent.quiet_tick(h(24.27), sh)], ["stop"] * n)   # back: stopped now, not «his»
-            self.assertFalse(up & set(agent.QUIET))
-            self.assertEqual(agent.quiet_tick(h(24.3), sh), [("confirmed", "")])
-            up.add("tdarr")                                                                    # up again, still in manual-off: not him
-            self.assertEqual(agent.quiet_tick(h(24.5), sh), [("stop", "tdarr")])
-        finally: agent.cam_log = real
+    def test_his_off_stays_off(self):
+        for level in ("warn", "down"): self.assertEqual(self.rounds(level, "plex-auto-languages\n.", 6), ([], []))
 
-    def test_a_new_list_acts_at_once(self):   # Dec 14 the list grew in the middle of a quiet day: the new ones stop now
-        agent.QUIET_FILE = os.path.join(self.d, "q2"); real = agent.cam_log; agent.cam_log = lambda *a: None
-        day = time.mktime((2026, 12, 14, 0, 0, 0, 0, 0, -1))
-        json.dump({"stopped": "2026-12-13", "od": {}}, open(agent.QUIET_FILE, "w"))   # stopped already, old list
-        sh, _ = self.fake_nas(set(agent.QUIET), set())
-        try: self.assertEqual(len(agent.quiet_tick(day + 7 * 3600, sh)), len(agent.QUIET))
-        finally: agent.cam_log = real
+    def test_no_answer_shows_but_never_restarts(self):
+        cmds, probs = self.rounds("down", "", 6)
+        self.assertEqual(cmds, []); self.assertIn("svc:plexautolanguages", probs); self.assertIn("call", probs)
 
 
 class TdarrOnceADay(Base):
