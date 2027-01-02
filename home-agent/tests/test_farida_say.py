@@ -36,7 +36,7 @@ class Say(unittest.TestCase):
         self.d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.d, True)
         B.PATH = os.path.join(self.d, "b.json"); B._mem["s"] = None; Y.DIR = os.path.join(self.d, "say"); self.lines, self.heard = [], lambda text: text
         self.conf = {"key": "K", "voice": "Kore"}; self.last = ""
-        Y._st.update(have=None, tries={}, made=0, bad=0, why="", day="", n=0, ms=0, ltries={}, lmade=0, lbad=0); Y.setup(conf=lambda: self.conf, heard=lambda pcm: self.heard(self.last), diag=self.lines.append)
+        Y._st.update(have=None, tries={}, made=0, bad=0, why="", day="", n=0, ms=0, ltries={}, lmade=0, lbad=0, rest=(0, 0.0), fg=0.0); Y.setup(conf=lambda: self.conf, heard=lambda pcm: self.heard(self.last), diag=self.lines.append)
         if not shutil.which("ffmpeg"): self.skipTest("no ffmpeg here")
 
     def google(self, sec=None):
@@ -119,10 +119,15 @@ class Say(unittest.TestCase):
         self.heard = lambda t: None; self.run_all(self.google(), 2000); self.assertIn("s", Y.view(B.get())["items"][0])   # her ears at home aren't up: its length is enough
 
     def test_the_limit_of_google_and_no_key(self):
-        B.add("star", "ساعدت ماما في المطبخ"); g = Google(lambda a: "closed"); self.assertEqual(self.run_all(g), 75); self.assertEqual(len(g.asks), 1)   # not three times in a row
+        B.add("star", "ساعدت ماما في المطبخ"); g = Google(lambda a: "closed"); self.assertEqual(self.run_all(g), 600); self.assertEqual(len(g.asks), 1)   # not three times in a row
         self.assertIn("later", Y._st["why"]); self.assertEqual(g.open, 0)
+        B.add("star", "نامت بدري النهارده"); self.assertEqual(Y.once(g, 1100), 500); self.assertEqual(len(g.asks), 1, "another sentence doesn't ask either (Jan 2: 20 refused in 6 minutes)")
+        self.assertEqual(Y.once(g, 1700), 1200); self.assertEqual(len(g.asks), 2)
+        import time; Y._st.update(rest=(1, time.time() + 500), ptries={}); self.assertEqual(Y.phrases(["مريم وصلت"], g, gap=1), 1); self.assertEqual(len(g.asks), 2, "nobody waits for it")
+        self.assertEqual(Y.phrases(["مريم وصلت"], g), 1); self.assertEqual(len(g.asks), 3, "a card that waits is asked for once")
+        B.delete(B.get()["items"][-1]["id"]); Y._st.update(rest=(0, 0.0), tries={}, fg=1095.0); self.assertEqual(Y.once(g, 1100), 55, "the news' voice is being made"); Y._st["fg"] = 0.0
         def dead(): raise OSError("https://host/?key=K")
-        self.assertEqual(self.run_all(dead, 1100), 300); self.assertNotIn("key=", " ".join(self.lines)); self.assertNotIn("key", Y._st["why"])
+        self.assertEqual(self.run_all(dead, 1100), 75); self.assertNotIn("key=", " ".join(self.lines)); self.assertNotIn("key", Y._st["why"])
         self.conf = {"key": "", "voice": "Kore"}; n = Y._st["bad"]; self.assertIsNone(Y.once(g, 5000)); self.assertEqual(Y._st["bad"], n)
         self.conf = {"key": "K", "voice": "Kore"}; Y._st.update(n=Y.DAY_MAX, day=__import__("time").strftime("%F", __import__("time").localtime(9000))); self.assertEqual(Y.once(self.google(), 9000), 3600)
 

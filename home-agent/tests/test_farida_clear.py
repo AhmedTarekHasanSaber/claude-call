@@ -22,8 +22,13 @@ class Clear(unittest.TestCase):
         a, b, c = (x["f"] for x in C.measure([SHARP, BLUR, DARK], self.eyes)); self.assertGreater(a, 3 * b); self.assertGreater(c, 2 * b)
         self.assertEqual(C.measure([b"\xff\xd8\xffnone"], self.eyes), [{"s": 0.0, "w": 0, "f": 0.0}]); self.assertIsNone(C.measure([SHARP], lambda j: None))
 
+    def test_a_face_that_fills_its_picture(self):   # missed as it is, found with a border round it
+        n = []; eyes = lambda js: n.append(len(js)) or [[{"s": .9, "w": 110, "b": [136, 136, 110, 110], "e": []}] if len(n) == 2 and i == 0 else [] for i, j in enumerate(js)]
+        a, b = C.measure([SHARP, BLUR], eyes); self.assertEqual((a["s"], a["w"], b["s"], n), (.9, 110, 0.0, [2, 2])); self.assertGreater(a["f"], 5)
+        self.assertIsNone(C.measure([SHARP], lambda js: [[]] if not n.append(0) and len(n) == 3 else None))   # the eyes went away in the middle: not «no face»
+
     def test_his_line(self):   # «تسيب لكل شخص أحسن صور عنده نسبه التعرف فيها عالوجه فوق ال ٥٠% على الأقل، عشان محدش يفضل من غير صور»
-        m = {"s": .8, "w": 100, "f": 10}; l = {**C.LINE, "s": .9}; self.assertFalse(C.bad(m, 51, l)); self.assertTrue(C.bad(m, 50, l)); self.assertTrue(C.bad({**m, "s": 0}, 99, l)); self.assertFalse(C.bad({**m, "s": .95}, 20, l))
+        m = {"s": .8, "w": 100, "f": 10}; l = {**C.LINE, "s": .9}; self.assertFalse(C.bad(m, 51, l)); self.assertTrue(C.bad(m, 50, l)); self.assertFalse(C.bad({**m, "s": 0}, 99, l)); self.assertTrue(C.bad({**m, "s": 0}, 50, C.LINE)); self.assertFalse(C.bad({**m, "s": .95}, 20, l))
         C.seen.update(a=m, b=m, c=m); self.assertEqual(C.worst(["a", "b", "c"], {"a": 10, "b": 40, "c": 0}, l), ["a", "c"])
 
     def test_the_best_one_stays_and_the_rest_never_come_back(self):
@@ -34,7 +39,13 @@ class Clear(unittest.TestCase):
             self.assertEqual(agent.farida_clear_run(True), 0); self.assertEqual(len(C.seen), 5)   # (only measured: no line yet)
             f = (C.seen["lgood1"]["f"] + C.seen["lblur1"]["f"]) / 2
             self.assertIn("go 2", agent._farida_clear_cmd("try s=.8 f=%s" % f)); self.assertEqual(C.line()["on"], 0)
-            C.keep({**C.LINE, "on": 1, "s": .8, "f": f}); C.seen.clear(); self.assertEqual(agent.farida_clear_run(), 3)
+            C.keep({**C.LINE, "on": 1, "s": .8, "f": f}); C.seen.clear(); self.assertEqual(agent.farida_clear_run(), 0); self.assertEqual(len(agent._farida_people()[0]["lk"]), 3); C.seen.clear()   # (not before the big first look)
+            with mock.patch.object(C.farida_name, "_ssh", lambda *a, **k: (1, b"")): self.assertEqual(agent.farida_clear_run(True), 0); self.assertEqual(len(agent._farida_people()[0]["lk"]), 3); C.seen.clear()   # the HDDs say no: nothing goes
+            sent = []
+            with mock.patch.object(C.farida_name, "_ssh", lambda c, b=b"", **k: sent.append((c, b)) or (0, str(len(b)).encode())): self.assertEqual(agent.farida_clear_run(True), 3)
+            import io, json, tarfile
+            tf = tarfile.open(fileobj=io.BytesIO(sent[0][1])); self.assertEqual(sorted(tf.getnames()), ["lblur1.jpg", "lnone1.jpg", "lnone2.jpg", "who.json"]); self.assertEqual([x["e"] for x in json.load(tf.extractfile("who.json"))], [e[1], e[2], e[1]]); self.assertEqual(C.line()["first"], 1)
+            gone = []; ssh = lambda c, b=b"", **k: gone.append(c) or (0, b""); t = C.line()["held"]; self.assertFalse(C.empty(ssh, t + 6 * 86400)); self.assertEqual(gone, []); self.assertTrue(C.empty(ssh, t + 8 * 86400)); self.assertIn("farida-name/cleared", gone[0]); self.assertFalse(C.empty(ssh, t + 9 * 86400))
         a, b, c = agent._farida_people(); self.assertEqual((a["lk"], a["emb"], sorted(a["drop"])), (["lgood1"], e[:1], ["lblur1", "lnone1"])); self.assertEqual(b["lk"], ["lblur2"]); self.assertEqual(c["lk"], ["lwait1"])   # nobody is left with none
         self.assertEqual(sorted(os.listdir(agent.FARIDA_PICS)), ["lblur2.jpg", "lgood1.jpg"])
         with mock.patch.object(agent.cam_eyes, "look_faces", lambda *a, **k: None): self.put("lwait1", SHARP); self.assertEqual(agent.farida_clear_run(), 0); self.assertNotIn("lwait1", C.seen)   # the eyes are away: at the next look

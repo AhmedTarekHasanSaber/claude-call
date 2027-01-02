@@ -79,6 +79,14 @@ class DistMirror(unittest.TestCase):
         with mock.patch.object(agent.subprocess, "run", run): agent._farida_usb({}, 179, 0)
         self.assertIn("$D/farida.apk:/f.apk:ro", sent[1]); self.assertEqual(agent._farida_tab_apk()[2], 179)   # forward again: the next number
 
+    def test_the_tablet_alone_stays(self):   # Jan 2, 2027: the others go to 183, the tablet waits for his word on 182
+        a, j = self.one(182); self.v.update(versionCode=182, hold=1); agent.dist_sync_once(); f = agent._farida_tab_apk(); self.assertEqual(f[2], 182); self.assertTrue(f[0].endswith("farida-tablet.apk"))
+        self.one(183); self.assertEqual(agent._farida_tab_apk(), f); self.assertEqual(agent._farida_apk_v(), 183); self.assertEqual(json.load(open(agent.dist_file("farida-version.json")[0]))["versionCode"], 183)   # everybody else
+        gets = []; real = agent._gh_whole
+        with mock.patch.object(agent, "_gh_whole", lambda *x, **k: gets.append(x) or real(*x, **k)):
+            self.v["hold"] = 0; agent.dist_sync_once(); self.assertEqual(agent._farida_tab_apk()[2], 183); self.assertFalse(gets)   # let go: one word, no file again
+            self.v["hold"] = 1; agent.dist_sync_once(); self.assertEqual(agent._farida_tab_apk(), f); self.assertFalse(gets)
+
     def test_a_phone_takes_the_file(self):
         """what Play Protect refuses in an app that comes from a browser (developers.google.com, «Play Protect warnings»): reading SMS, a notification listener, an accessibility service, open or shut. The published files a phone takes have none, from 183"""
         import zipfile
@@ -103,6 +111,23 @@ class DistMirror(unittest.TestCase):
         fp, ct = agent.dist_file("farida-ui.zip")
         self.assertEqual(ct, "application/zip"); self.assertEqual(open(fp, "rb").read(), self.apk)
         self.assertTrue(agent.dist_file("farida-ui.json")[1].startswith("application/json"))
+
+
+class TomTomBackup(unittest.TestCase):
+    """Jan 2: TomTom's key for the one backup file of his keys: at the home door only, once, gone in 90 s"""
+    def test_only_at_home_and_not_kept(self):
+        import ntfy, farida_road as R
+        KEY = "Zq9" * 10; told = []
+        def ask(**k):
+            ntfy.OUTBOX["st"].clear(); agent.devices({"id": "b1", "kind": "devices", "command": json.dumps({"op": "farida_road", "backup": 1}), **k}); return [x["m"] for x in ntfy.kept("st", 0)]
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(R, "FILE", d + "/r.json"), mock.patch.object(agent, "diag", lambda *a, **k: told.append(str(a))), mock.patch.object(agent.threading, "Timer") as T:
+            with unittest.mock.patch.object(R, "op", lambda q: {"key": True, "way": {"say": "x"}}):   # (one's way on the map: the same door, gone as soon)
+                go = lambda **k: (agent.devices({"id": "w1", "kind": "devices", "command": json.dumps({"op": "farida_road", "map": "him"}), **k}), [x[1] for x in ntfy.OUTBOX["st"]][-1])[1]
+                w = go(_lan=True, _door="in"); self.assertEqual(w["farida_road"]["way"], {"say": "x"}); self.assertIsNone(ntfy.public(w)); self.assertEqual(T.call_args[0][2][1], "farida_road_way"); self.assertEqual(go(_lan=True, _door="out")["error"], "home door only"); ntfy.drop_key("st", "farida_road_way"); self.assertNotIn("'way'", str(ntfy.OUTBOX["st"]))
+            R._save({"key": KEY}); m = ask(_lan=True, _door="in"); self.assertEqual(m[-1]["farida_road"], {"key_text": KEY}); self.assertIsNone(ntfy.public(m[-1]))
+            self.assertEqual(T.call_args[0], (90, ntfy.drop_key, ("st", "farida_road_key", 80))); ntfy.drop_key("st", "farida_road_key"); self.assertNotIn(KEY, str(ntfy.kept("st", 0)))
+            for k in ({}, {"_lan": True, "_door": "out"}, {"_lan": True, "_door": "in", "_farida": True}): self.assertNotIn(KEY, str(ask(**k)))
+            self.assertNotIn(KEY, str(R.op({})) + R.cmd() + str(told)); R._save({}); self.assertEqual(ask(_lan=True, _door="in")[-1]["farida_road"], {"key_text": ""})
 
 
 class UiPack(unittest.TestCase):

@@ -5,11 +5,12 @@ Each kept picture is looked at again in the house, by the same YuNet her tablet 
 face (`s`), how wide (`w`, of the picture's 192 px), how sharp it is inside the face (`f`: 0 flat .. ), and how many of the person's other pictures it agrees with (`pct`,
 farida_looks.py). Under the line = the look goes, picture and numbers, and never comes back (`drop`). The best one of a person always stays.
 Everything in RAM; the line in /data/farida_clear.json. Numbers and counts only in logs, never a name or a picture."""
-import json, math, os, subprocess, threading, time
+import io, json, math, os, subprocess, tarfile, threading, time
+import farida_name   # its folder on the HDDs (/volume2)
 
 PATH = "/data/farida_clear.json"
-LINE = {"on": 0, "pct": 50, "s": 0.0, "w": 0, "f": 0.0}   # over pct % = stays («أحسن صور عنده نسبه التعرف فيها عالوجه فوق ال ٥٠%»); under it, it goes when its s / w / f is under these
-N = 64
+LINE = {"on": 0, "pct": 50, "s": 0.0, "w": 0, "f": 0.0, "first": 0, "held": 0}   # first = the big first look is done, held = when pictures were last put aside on the HDDs; over pct % = stays («أحسن صور عنده نسبه التعرف فيها عالوجه فوق ال ٥٠%»); under it, it goes when its s / w / f is under these
+N, DAYS = 64, 7
 seen = {}              # look key -> {s, w, f}
 S = {"busy": "", "last": "", "gone": 0, "start": time.time()}
 
@@ -44,10 +45,22 @@ def gray(jpg, box, run=subprocess.run):
     return r.stdout if r.returncode == 0 and len(r.stdout) == N * N else None
 
 
-def measure(jpgs, eyes, g=gray):
+def room(jpg, run=subprocess.run):
+    """the same picture with a grey border round it: a face that fills its picture, or is cut by its edge, is often missed without one (Jan 2: 29 of those she knows him best by)"""
+    r = run(["nice", "-n", "15", "ffmpeg", "-v", "error", "-i", "pipe:0", "-vf", "pad=iw*2:ih*2:iw/2:ih/2:gray", "-frames:v", "1", "-q:v", "2", "-f", "image2pipe", "-c:v", "mjpeg", "-"], input=jpg, capture_output=True, timeout=20)
+    return r.stdout if r.returncode == 0 and r.stdout[:2] == b"\xff\xd8" else None
+
+
+def measure(jpgs, eyes, g=gray, room=room):
     """[{s, w, f} | None (could not be measured)] or None when the eyes don't answer"""
     got = eyes(jpgs)
     if got is None or len(got) != len(jpgs): return None
+    jpgs, got = list(jpgs), list(got); no = [i for i, ff in enumerate(got) if not [x for x in ff or [] if isinstance(x, dict) and x.get("b")]]
+    wide = [(i, r) for i in no if (r := room(jpgs[i]))]
+    if wide:
+        again = eyes([r for _, r in wide])
+        if again is None or len(again) != len(wide): return None
+        for (i, r), ff in zip(wide, again): jpgs[i], got[i] = r, ff
     out = []
     for j, ff in zip(jpgs, got):
         ff = [x for x in ff or [] if isinstance(x, dict) and x.get("b")]
@@ -59,8 +72,30 @@ def measure(jpgs, eyes, g=gray):
 
 def bad(m, pct, l):
     """is this picture under the line"""
-    if not m["s"]: return True   # no face is found in it at all
-    return not (pct or 0) > l["pct"] and (m["s"] < l["s"] or m["w"] < l["w"] or m["f"] < l["f"])
+    if (pct or 0) > l["pct"]: return False   # his word: what she knows the person by, over 50%, stays whatever it looks like
+    return not m["s"] or (   # (no face is found in it at all)
+        m["s"] < l["s"] or m["w"] < l["w"] or m["f"] < l["f"])
+
+
+def aside(files, ssh=None, now=None):
+    """[(name, bytes)] -> one file on the HDDs, for 7 days, before they go (the big first look: if it took one it shouldn't have, it can be put back by hand). False = not kept: then nothing goes"""
+    bio = io.BytesIO(); now = int(now or time.time())
+    with tarfile.open(fileobj=bio, mode="w") as tf:
+        for n, b in files: ti = tarfile.TarInfo(n); ti.size = len(b); ti.mode = 0o600; ti.mtime = now; tf.addfile(ti, io.BytesIO(b))
+    b = bio.getvalue(); D = farida_name.HDD_DIR + "/cleared"
+    try: rc, out = (ssh or farida_name._ssh)(f"{farida_name.ready_cmd()} && umask 077 && mkdir -p {D} && cat > {D}/{now}.tar && wc -c < {D}/{now}.tar", b, timeout=120)
+    except Exception: return False
+    return rc == 0 and out.decode("utf-8", "replace").split()[-1:] == [str(len(b))]
+
+
+def empty(ssh=None, now=None):
+    """what was put aside more than 7 days ago goes for good; the HDDs are asked only then"""
+    l = line(); now = now or time.time()
+    if not l["held"] or now - l["held"] < DAYS * 86400 + 3600: return False
+    try: rc, _ = (ssh or farida_name._ssh)(f"rm -rf {farida_name.HDD_DIR}/cleared && [ ! -e {farida_name.HDD_DIR}/cleared ]", b"", timeout=60)
+    except Exception: return False
+    if rc == 0: keep({**line(), "held": 0})
+    return rc == 0
 
 
 def worst(keys, pct, l):
@@ -77,7 +112,7 @@ def _q(l): l = sorted(l); return "/".join(f"{l[min(len(l) - 1, int(q * len(l)))]
 
 def report(people, pcts, l=None):
     """numbers only: how the pictures spread, and how many would go at the line"""
-    l = l or line(); out = [f"line {json.dumps(l)} · measured {len(seen)} · gone {S['gone']} · {S['busy'] or 'idle'} {S['last']}"]; rows = []
+    l = l or line(); out = [f"line {json.dumps(l)} · measured {len(seen)} · gone {S['gone']} · {S['busy'] or 'idle'} {S['last']} {S.get('some', '')}"]; rows = []
     for i, p in enumerate(people):
         ks = p.get("lk") or []; pc = pcts(p["id"]); m = [(seen[k], pc.get(k)) for k in ks if seen.get(k)]; rows += m
         out.append(f"{i} {str(p.get('role'))[:3]} {len(ks)} looks, {len(m)} measured, no face {sum(x['s'] == 0 for x, _ in m)}, go {len(worst(ks, pc, l))}: s {_q([x['s'] for x, _ in m])} f {_q([x['f'] for x, _ in m])}")
