@@ -52,7 +52,7 @@
     const want = { width: 640, height: 480, frameRate: 15 };
     let s = null;
     try { s = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: { exact: "user" } }, want), audio: false }); }
-    catch (e) { s = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: "user" }, want), audio: false }); }
+    catch (e) { if (behind()) throw e; s = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: "user" }, want), audio: false }); }
     if (facing(s) !== "back") return s;
     sense.backRefused++;
     const all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
@@ -66,6 +66,9 @@
   }
   sense.backRefused = 0; sense.facing = "-";
   sense._front = frontStream; sense._facing = facing;   // for the tests
+  // Jan 2, 2027: on a person's phone, out of sight (the home button, another app, the screen off) = no camera, and it isn't asked for there. Android refuses it to an app that isn't in front, and the engine of
+  // Android 14's pages (113) falls at that refusal, her whole app with it (twice on the test phone, each time 14 s after the home button: the camera Android had taken away was asked for again at once)
+  const behind = () => !!(document.hidden && window.FaridaKid && FaridaKid.on);
   const under = window.FaridaScreen && (FaridaScreen.away || FaridaScreen.meet);   // (her page loaded again under another app, or in a meeting: not even opened)
   // Dec 31 (he said «عايزك تضيف لي فوق مع الزراير … واحد كمان للاكسسنج بتاع الكاميرا، بحيث لو قفلته فريده ما تقدرش تشوف الكاميرا»): her camera closed by hand (car-controls.js, his phone's cam_off):
   // really closed, not only unused; kept over a restart; nothing opens it again but the button or his phone
@@ -80,7 +83,7 @@
     sense.shutBy = by || "a tap";
     return true;
   };
-  let looking = 0, resting = !!under, opening = false, againT = 0; if (under) sense.cam = "rest";
+  let looking = 0, cover = !!under, resting = cover || behind(), opening = false, againT = 0; if (resting) sense.cam = "rest";
   async function startCamera() {
     if (window.FaridaKid && FaridaKid.no && FaridaKid.no("face")) { sense.cam = "closed"; return; }   // Dec 30: his switch for this phone
     if (shut) { sense.cam = "shut"; return; }
@@ -98,11 +101,13 @@
   }
   /** build 84: another app is in front of her: the camera is closed for real (Plex and the others get the tablet to themselves), and open again when she is back */
   sense.backAt = 0; if (window.FaridaScreen && FaridaScreen.app) FaridaScreen.app((id) => sense.rest(!!id));
-  sense.rest = (on) => {
-    if (sense.cam === "car") return; on = !!on; if (on === resting) return; resting = on;
+  sense.rest = (on) => { cover = !!on; settle(); };
+  document.addEventListener("visibilitychange", () => settle());
+  function settle() {
+    const on = cover || behind(); if (sense.cam === "car" || on === resting) return; resting = on;
     if (on) { clearTimeout(againT); const s = video.srcObject; video.srcObject = null; if (s) stop(s); prev = null; sense.motion = sense.near = 0; if (!opening) sense.cam = shut ? "shut" : "rest"; }
     else { sense.backAt = Date.now(); calmSince = performance.now(); if (!opening) { sense.cam = "off"; startCamera(); } }
-  };
+  }
 
   /** build 133 (Dec 26, 21:35: the screen came on after half an hour and her picture was black, so his face was nobody's): the camera is closed and opened again, once in 20 s at most */
   sense.again = () => {
