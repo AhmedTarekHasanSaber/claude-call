@@ -3761,6 +3761,8 @@
     : x.pct == null ? "" : `<i class="fppct ${pctCls(+x.pct)}">${Math.round(+x.pct)}%</i>`;
   const pctLine = (x) => !x || !("pct" in x) ? "" : (x.pct == null ? tr("مفيش صور تانية يتقاس عليها") : tr("فريدة بتعرفه من الصورة دي") + " " + Math.round(+x.pct) + "%")
     + (x.like ? " · " + tr("شبه") + " " + x.like + " " + tr("أكتر: غالبا تتنقل له") : "");
+  // Jan 2 (he said «الاسماء اللي تحت في قسم انقلها لازم تبقي مترتبه: اول اسم الادمن … بعده اسماء اهل البيت بعدهم بقيه الاسماء»): the owner, the family, the rest, «غير معروف» last
+  const rk = (x) => x.role === "owner" ? 0 : x.role === "family" ? 1 : x.unk ? 3 : 2;
   function picsSheet(p, people) {
     const nm = p.unk ? tr("غير معروف") : p.name || "";
     const m = document.createElement("div");
@@ -3786,7 +3788,7 @@
         <div class="fpstrip" dir="ltr">${pics.map((x) => `<div class="fpslide">${JPG.test(x.img || "") ? `<img alt="" src="data:image/jpeg;base64,${x.img}">` : `<span>${esc(tr("من غير صورة"))}</span>`}</div>`).join("")}</div>
         <small class="wrap" id="fpbw"></small>
         <div class="fpbtns"><button class="opt fpmove" id="fpbmove">${I.people} انقلها لـ…</button><button class="opt fpdel" id="fpbdel">${P.trash} امسحها</button></div>
-        <div class="fpto" hidden><small class="wrap">دي صورة مين؟</small><div class="chips">${(people || []).filter((x) => x.id !== p.id).map((x) =>
+        <div class="fpto" hidden><small class="wrap">دي صورة مين؟</small><div class="chips">${(people || []).filter((x) => x.id !== p.id).map((x, i) => [x, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map(([x]) => x).map((x) =>
           `<button class="chip" data-to="${esc(x.id)}"${x.unk ? "" : " data-noi18n"} dir="auto">${esc(x.unk ? tr("غير معروف") : x.name || "")}</button>`).join("")}</div></div></div></div>`;
       document.body.appendChild(v);
       const strip = v.querySelector(".fpstrip");
