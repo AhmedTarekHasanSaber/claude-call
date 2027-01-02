@@ -66,14 +66,14 @@ final class DevStats {
         String la = first("/proc/loadavg"); try { o.put("load", Double.parseDouble(la.split(" ")[0])); } catch (Throwable e) { o.put("load", "?"); }
         try { o.put("heat", Build.VERSION.SDK_INT >= 29 ? (Object) ((PowerManager) c.getSystemService(Context.POWER_SERVICE)).getCurrentThermalStatus() : "?"); } catch (Throwable e) { o.put("heat", "?"); }
         try { o.put("disk_free_mb", new StatFs(c.getFilesDir().getPath()).getAvailableBytes() >> 20); } catch (Throwable e) { o.put("disk_free_mb", "?"); }
-        // the battery (the number that matters most on his phone): %, charging, and the current in mA (minus = draining)
+        // the battery (the number that matters most on his phone): %, charging, and its heat in °C
         try {
             Intent bi = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             int lv = bi == null ? -1 : bi.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), sc = bi == null ? -1 : bi.getIntExtra(BatteryManager.EXTRA_SCALE, -1), st = bi == null ? -1 : bi.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
             o.put("bat", lv >= 0 && sc > 0 ? (Object) Math.round(lv * 100f / sc) : "?").put("chg", st < 0 ? "?" : (Object) (st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL ? 1 : 0));
         } catch (Throwable e) { o.put("bat", "?").put("chg", "?"); }
-        try { int ua = ((BatteryManager) c.getSystemService(Context.BATTERY_SERVICE)).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW); o.put("bat_c", ua == Integer.MIN_VALUE || ua == 0 ? "?" : (Object) (Math.abs(ua) > 20000 ? ua / 1000 : ua)); }
-        catch (Throwable e) { o.put("bat_c", "?"); }
+        try { Intent bt = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); int tt = bt == null ? Integer.MIN_VALUE : bt.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
+              o.put("bat_c", tt == Integer.MIN_VALUE || tt <= 0 ? "?" : (Object) (tt / 10.0)); } catch (Throwable e) { o.put("bat_c", "?"); }   // the battery's heat, °C
         // her own processes: memory (PSS MB) and processor time (a counter that grows, ms; the house subtracts)
         try {
             List<ActivityManager.RunningAppProcessInfo> ps = am.getRunningAppProcesses();
