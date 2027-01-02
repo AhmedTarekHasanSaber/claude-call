@@ -40,6 +40,8 @@ BUILD 146, HIS MORNING BRIEF AND THE NEWS (Dec 28, he said «انا عايز ف�
   «الأشخاص» ليه سطر في «أماكني» ومكان بيختاره هو، وفي النشرة «وطريق <الاسم> لمشواره / لمشوارها» وكارت (لحد 6 على الشاشة والتلفزيون). من غير مكان مختار = ولا سؤال. سؤال واحد لـTomTom لكل شخص في المرة، نقطتين بس من
   غير اسم ولا رقم شخص، والبيت نفسه مابيطلعش زي الأول. يعني مكان الشخص المضاف بيتبعت لـTomTom كنقطة لما هو يختاره. لو الشخص اتمسح مكانه بيتمسح (`farida_road.sync`)، واللي ياخد نفس الخانة بيبدأ من غير مكان.
   اختبارات: `test_everyone_he_added`، `news_ui.js` R.
+- **علامة على المكان = طريقه في نشرة الصبح (Jan 2: «عايز check mark … اعلم عليها لو عايز المسافه من البيت للمكان ده تظهر الصبح فنشره الاخبار ولا لا»).** المفتاح في «أماكني»، والبيت بيقول «والطريق للنادي حوالي …»
+  في كارت تاني بعد كارت الناس. لحد 6 أماكن ولحد 90 كيلو. شغله مابيتكررش. مكان متختار لشخص ومتعلّم عليه = سؤال واحد. بحد أقصى 600 سؤال في اليوم (حسابه المجاني 20 ألف في الشهر). اختبار `test_his_ticked_places`.
 - **The bulletin on the TV, only when he says so (Dec 31, he said: on the tablet by default so the house isn't disturbed, and «شغّليها على التلفزيون», before it or in the middle of it, opens it on the TV for the whole
   house, the night's prints too; page 42, `home-agent/farida_news_tv.py`)**: the house draws every story as a short film ahead (her recorded voice, the picture, the words, her eyes), in RAM only, and plays them as one in
   the clips' player from the story she was at; the tablet goes quiet. A TV that is off is woken and put back, what was on it goes on after; the volume is 20 and his own comes back; the cameras come first. «كفاية» ends
