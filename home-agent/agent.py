@@ -12826,12 +12826,24 @@ def farida_clear_run(every=False):
                 if x: C.seen[k] = x; new.add(k)
         else: C.S["last"] = f"{len(new)} new"
         l = C.line()
-        if l["on"] and new:
-            C.S["busy"] = "clearing"; ppl = _farida_people()
+        if l["on"] and new and (every or l["first"]):   # (till the big first look is done, the small ones only measure)
+            C.S["busy"] = "clearing"; ppl = _farida_people(); go = []
             for p in ppl:
                 if not (new & set(p.get("lk") or [])): continue
                 pc = {k: v["pct"] for k, v in farida_looks.scores(p["id"], ppl).items()}
-                n += _farida_pics_out(p["id"], C.worst(p["lk"], pc, l))
+                if ks := C.worst(p["lk"], pc, l): go.append((p, ks, pc))
+            if every and go:   # Jan 2: the big look puts them aside on the HDDs first, for 7 days
+                fs = []
+                for p, ks, pc in go:
+                    for k in ks:
+                        try:
+                            with open(_pic_path(k), "rb") as fh: fs.append((k + ".jpg", fh.read()))
+                        except OSError: pass
+                fs.append(("who.json", json.dumps([{"id": p["id"], "k": k, "e": e, **C.seen[k], "pct": pc.get(k)} for p, ks, pc in go for k, e in zip(p["lk"], p.get("emb") or []) if k in ks]).encode()))
+                if not C.aside(fs): C.S["last"] = "not kept on the HDDs: nothing went"; diag("farida pictures: the HDDs didn't take them, nothing removed"); return 0
+                C.keep({**C.line(), "held": int(time.time())}); C.S["some"] = "some that went (pct s f): " + " ".join(f"{pc.get(k)}/{C.seen[k]['s']:g}/{C.seen[k]['f']:g}" for p, ks, pc in go for k in ks[:2])
+            for p, ks, pc in go: n += _farida_pics_out(p["id"], ks)
+            if every: C.keep({**C.line(), "first": 1})
             C.S["gone"] += n
             if n: diag(f"farida pictures: {n} without a clear face removed")
         live = {k for p in ppl for k in p.get("lk") or []}
@@ -12844,6 +12856,7 @@ def farida_clear_loop():
         time.sleep(300)
         try:
             if farida_clear.line()["on"]: farida_clear_run()
+            if farida_clear.empty(): diag("farida pictures: what was put aside 7 days ago is gone")
         except Exception as e: diag("farida pictures: the clear-face look failed: " + type(e).__name__)
 
 def _farida_clear_cmd(a):
