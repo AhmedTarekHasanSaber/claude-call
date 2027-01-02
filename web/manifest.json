@@ -1,8 +1,9 @@
 {
-  "version": 433,
+  "version": 434,
   "files": [
     "app/app.js",
     "app/config.json",
+    "app/corner.js",
     "app/en.js",
     "app/i18n.js",
     "app/img/icon.svg",

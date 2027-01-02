@@ -35,7 +35,7 @@ const tap = async (page, r) => page.touchscreen.tap((r[0] + r[2]) / 2, (r[1] + r
   { // A: where it is, what a touch does
     const { ctx, page, errs } = await open(b); let g = await box(page);
     check(g.b && g.a && g.w && g.c && g.c[1] >= g.w[3] - 1 && g.w[1] >= g.b[3] && Math.abs(g.a[3] - g.b[3]) < 1 && g.a[2] < g.b[0], 'A: the clock, the weather over it, the board and the apps in one row over them (Jan 2, as the TV): ' + JSON.stringify(g));
-    check(g.b && Math.abs(g.b[2] - g.c[2]) < 1 && g.b[2] <= 1280 && g.b[3] - g.b[1] >= 44 && g.b[2] - g.b[0] >= 80 && g.op === 1, 'A: at the right edge like them, big enough for a small finger: ' + JSON.stringify(g.b));
+    check(g.b && Math.abs(g.b[2] - g.c[2]) < 5 && g.b[2] <= 1280 && g.b[3] - g.b[1] >= 44 && g.b[2] - g.b[0] >= 80 && g.op === 1, 'A: at the right edge like them, big enough for a small finger (its picture, not its touch, is in line with the time): ' + JSON.stringify(g.b));
     const mid = (g.b[1] + g.b[3]) / 2, l = g.s[0][1] - g.b[0], r = g.b[2] - g.s[1][2]; check(g.s.length === 2 && g.s.every((x) => Math.abs(x[0] - mid) < 1.2) && Math.abs(l - r) < 1.5 && g.s[0][3] === 'rgb(255, 201, 64)' && g.s[1][3] === 'rgb(255, 138, 122)', 'A: a gold star and an X like the board\'s, in its middle: ' + JSON.stringify(g.s) + ' ' + [l, r]);
     await page.screenshot({ path: path.join(SHOT, 'farida-board-icon.png') });
     const talks = await page.evaluate(() => { window.__o = 0; const f = Talk.open; Talk.open = function () { window.__o++; return f.apply(this, arguments); }; return Talk.S.state; });
