@@ -44,10 +44,22 @@ def gray(jpg, box, run=subprocess.run):
     return r.stdout if r.returncode == 0 and len(r.stdout) == N * N else None
 
 
-def measure(jpgs, eyes, g=gray):
+def room(jpg, run=subprocess.run):
+    """the same picture with a grey border round it: a face that fills its picture, or is cut by its edge, is often missed without one (Jan 2: 29 of those she knows him best by)"""
+    r = run(["nice", "-n", "15", "ffmpeg", "-v", "error", "-i", "pipe:0", "-vf", "pad=iw*2:ih*2:iw/2:ih/2:gray", "-frames:v", "1", "-q:v", "2", "-f", "image2pipe", "-c:v", "mjpeg", "-"], input=jpg, capture_output=True, timeout=20)
+    return r.stdout if r.returncode == 0 and r.stdout[:2] == b"\xff\xd8" else None
+
+
+def measure(jpgs, eyes, g=gray, room=room):
     """[{s, w, f} | None (could not be measured)] or None when the eyes don't answer"""
     got = eyes(jpgs)
     if got is None or len(got) != len(jpgs): return None
+    jpgs, got = list(jpgs), list(got); no = [i for i, ff in enumerate(got) if not [x for x in ff or [] if isinstance(x, dict) and x.get("b")]]
+    wide = [(i, r) for i in no if (r := room(jpgs[i]))]
+    if wide:
+        again = eyes([r for _, r in wide])
+        if again is None or len(again) != len(wide): return None
+        for (i, r), ff in zip(wide, again): jpgs[i], got[i] = r, ff
     out = []
     for j, ff in zip(jpgs, got):
         ff = [x for x in ff or [] if isinstance(x, dict) and x.get("b")]
@@ -59,8 +71,9 @@ def measure(jpgs, eyes, g=gray):
 
 def bad(m, pct, l):
     """is this picture under the line"""
-    if not m["s"]: return True   # no face is found in it at all
-    return not (pct or 0) > l["pct"] and (m["s"] < l["s"] or m["w"] < l["w"] or m["f"] < l["f"])
+    if (pct or 0) > l["pct"]: return False   # his word: what she knows the person by, over 50%, stays whatever it looks like
+    return not m["s"] or (   # (no face is found in it at all)
+        m["s"] < l["s"] or m["w"] < l["w"] or m["f"] < l["f"])
 
 
 def worst(keys, pct, l):

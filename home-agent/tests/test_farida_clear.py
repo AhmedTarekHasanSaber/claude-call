@@ -22,8 +22,13 @@ class Clear(unittest.TestCase):
         a, b, c = (x["f"] for x in C.measure([SHARP, BLUR, DARK], self.eyes)); self.assertGreater(a, 3 * b); self.assertGreater(c, 2 * b)
         self.assertEqual(C.measure([b"\xff\xd8\xffnone"], self.eyes), [{"s": 0.0, "w": 0, "f": 0.0}]); self.assertIsNone(C.measure([SHARP], lambda j: None))
 
+    def test_a_face_that_fills_its_picture(self):   # missed as it is, found with a border round it
+        n = []; eyes = lambda js: n.append(len(js)) or [[{"s": .9, "w": 110, "b": [136, 136, 110, 110], "e": []}] if len(n) == 2 and i == 0 else [] for i, j in enumerate(js)]
+        a, b = C.measure([SHARP, BLUR], eyes); self.assertEqual((a["s"], a["w"], b["s"], n), (.9, 110, 0.0, [2, 2])); self.assertGreater(a["f"], 5)
+        self.assertIsNone(C.measure([SHARP], lambda js: [[]] if not n.append(0) and len(n) == 3 else None))   # the eyes went away in the middle: not «no face»
+
     def test_his_line(self):   # «تسيب لكل شخص أحسن صور عنده نسبه التعرف فيها عالوجه فوق ال ٥٠% على الأقل، عشان محدش يفضل من غير صور»
-        m = {"s": .8, "w": 100, "f": 10}; l = {**C.LINE, "s": .9}; self.assertFalse(C.bad(m, 51, l)); self.assertTrue(C.bad(m, 50, l)); self.assertTrue(C.bad({**m, "s": 0}, 99, l)); self.assertFalse(C.bad({**m, "s": .95}, 20, l))
+        m = {"s": .8, "w": 100, "f": 10}; l = {**C.LINE, "s": .9}; self.assertFalse(C.bad(m, 51, l)); self.assertTrue(C.bad(m, 50, l)); self.assertFalse(C.bad({**m, "s": 0}, 99, l)); self.assertTrue(C.bad({**m, "s": 0}, 50, C.LINE)); self.assertFalse(C.bad({**m, "s": .95}, 20, l))
         C.seen.update(a=m, b=m, c=m); self.assertEqual(C.worst(["a", "b", "c"], {"a": 10, "b": 40, "c": 0}, l), ["a", "c"])
 
     def test_the_best_one_stays_and_the_rest_never_come_back(self):
