@@ -62,9 +62,31 @@ public class LiveActivity extends Activity {
         int delay = 0;   // ms of extra caching so a camera ahead of the others waits for them (same moment on every tile)
         final Runnable retry = () -> open(now);
         final Runnable stuck = () -> { if (!seen) again("no picture in 12 s"); };
+        // (Jan 2) he filmed the grid with the tiles seconds apart (Car Cam 1 five seconds behind Car Cam 2, the same camera):
+        // a tile that stalls, or decodes slower than real time, never catches up by itself. Its own clock is watched: the
+        // wall time since its first picture minus the stream time it played; past 1.2 s behind, it opens again at the live edge.
+        long t0, pt0, lastCatch; int catches;   // (3 at most a view: a decoder always too slow isn't reopened for ever)
+        final Runnable drift = new Runnable() { @Override public void run() {
+            h.removeCallbacks(this);
+            if (p == null || !seen) return;
+            h.postDelayed(this, 3000);
+            long now = android.os.SystemClock.elapsedRealtime(), pt = p.getTime();
+            if (pt <= 0) return;
+            if (pt0 <= 0) { t0 = now; pt0 = pt; return; }
+            long behind = (now - t0) - (pt - pt0);
+            int act = driftAct(behind, now - lastCatch, catches);
+            if (act == 2) { catches++; Log.w(TAG, "catch up " + name + ": still " + behind + " ms behind after 3 tries, left as it is"); }
+            if (act == 1) {
+                lastCatch = now; catches++;
+                Log.i(TAG, "catch up " + name + ": " + behind + " ms behind the live edge" + (hw ? "" : " (software decoding)"));
+                seen = false; open(now());   // (a second of «بيوصل» on that tile, then live)
+            }
+        } };
+        String now() { return now; }
 
+        long openAt;   // (Jan 2) when it was opened: the time to its first picture is logged, to tell a slow start from a stall
         void open(String url) {
-            now = url;
+            now = url; openAt = android.os.SystemClock.elapsedRealtime();
             release();
             p = new MediaPlayer(vlc);
             p.attachViews(video, null, false, false);
@@ -92,7 +114,9 @@ public class LiveActivity extends Activity {
                     case MediaPlayer.Event.Vout:
                         if (ev.getVoutCount() > 0 && !seen) {
                             seen = true; fails = 0; status.setVisibility(View.GONE); h.removeCallbacks(stuck);
-                            Log.i(TAG, "picture " + name + (url.equals(hi) && !hi.equals(lo) ? " (full)" : ""));
+                            t0 = 0; pt0 = 0; h.removeCallbacks(drift); h.postDelayed(drift, 4000);
+                            Log.i(TAG, "picture " + name + (url.equals(hi) && !hi.equals(lo) ? " (full)" : "") + " after "
+                                    + (android.os.SystemClock.elapsedRealtime() - openAt) + " ms (wait " + delay + ", " + (hw ? "hw" : "sw") + ")");
                         }
                         break;
                     case MediaPlayer.Event.Playing:
@@ -128,7 +152,7 @@ public class LiveActivity extends Activity {
         }
 
         void release() {
-            h.removeCallbacks(retry); h.removeCallbacks(stuck);
+            h.removeCallbacks(retry); h.removeCallbacks(stuck); h.removeCallbacks(drift);
             if (p != null) { MediaPlayer o = p; p = null; o.setEventListener(null); o.stop(); o.detachViews(); o.release(); }
         }
     }
@@ -414,6 +438,12 @@ public class LiveActivity extends Activity {
         }
         sound();
         t.box.requestFocus();
+    }
+
+    /** 1 = open the tile again at the live edge, 2 = give up (said once), 0 = nothing. */
+    static int driftAct(long behind, long sinceLast, int catches) {
+        if (behind <= 1200 || sinceLast <= 15000) return 0;
+        return catches < 3 ? 1 : catches == 3 ? 2 : 0;
     }
 
     int focused() { for (int k = 0; k < tiles.size(); k++) if (tiles.get(k).box.hasFocus()) return k; return -1; }

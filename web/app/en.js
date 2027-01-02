@@ -1284,6 +1284,7 @@ I18N.add({
 "بجيب الجديد…": "Getting what's new…",
 "بجيب الخريطة…": "Getting the map…",
 "بجيب السجل من الـ NAS…": "Getting the log from the NAS…",
+"بجيب الطريق… أول مرة ممكن تاخد نص دقيقة": "Getting the way… the first time can take half a minute",
 "بجيب القايمة من الـ NAS…": "Getting the list from the NAS…",
 "بجيب القايمة…": "Getting the list…",
 "بجيب اللي فاكراه عنه…": "Getting what she remembers about him…",

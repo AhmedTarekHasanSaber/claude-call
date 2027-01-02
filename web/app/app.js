@@ -3545,13 +3545,13 @@
       const obj = { id, kind: "devices", command: JSON.stringify(cmd) }; obj.ts = Date.now(); obj.sig = await Home.sign(id, obj.ts, obj.command);
       await Lan.req("/cc/in/cmd", obj, 4000); Lan.sent[id] = 1;
     },
-    async lan(cmd, off) {
+    async lan(cmd, off, wait) {
       if (!(await this.home())) throw new Error(off || this.OFF);
       const id = "c-dev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), since = Math.floor(Date.now() / 1000) - 2;
       const obj = { id, kind: "devices", command: JSON.stringify(cmd) };
       obj.ts = Date.now(); obj.sig = await Home.sign(id, obj.ts, obj.command);
       await Lan.req("/cc/in/cmd", obj, 8000); Lan.sent[id] = 1;
-      const b = await Lan.waitSt(id, since, 25000);
+      const b = await Lan.waitSt(id, since, wait || 25000);
       if (b.error) throw new Error(b.error);
       return b;
     },
@@ -4303,7 +4303,7 @@
       // Jan 2 (he said «اي شخص يتم اضافته ف الاشخاص يبقي ليه مكان هنا … عايز الاشخاص dynamic مش static»): a row for everyone in «الأشخاص»
       // (the house sends them in d.people: {id, name}; an older house = him and her as before), each with the place he goes to every day
       // his way to each one's trip on the house's own map, with what is wrong on it and a better way when there is one (the house draws it: farida_road {map: id})
-      const roadMap = async (who) => { let b; try { b = await FaridaTab.lan({ op: "farida_road", map: who }, FaridaTab.PPL_OFF); } catch (e) { toast(FI.arErr(e.message, "مش لاقي الـ NAS")); return; }
+      const roadMap = async (who) => { let b; try { toast(tr("بجيب الطريق… أول مرة ممكن تاخد نص دقيقة")); b = await FaridaTab.lan({ op: "farida_road", map: who }, FaridaTab.PPL_OFF, 50000); } catch (e) { toast(FI.arErr(e.message, "مش لاقي الـ NAS")); return; }
         const w = (b.farida_road || {}).way; if (!w || !w.map) { toast(b.result || tr("الطريق لسه مش جاهز: جرّب بعد شوية")); return; }
         const v = document.createElement("div"); v.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show fmapbig fmaptry"><div class="pmsay"><b dir="auto" data-noi18n>${esc(w.say || "")}</b></div>
           <div class="fplmap" id="frmap"></div><button class="opt ghost" data-x="1">${esc(tr("رجوع"))}</button></div>`;
