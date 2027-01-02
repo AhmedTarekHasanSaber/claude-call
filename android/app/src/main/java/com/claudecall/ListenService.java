@@ -346,7 +346,7 @@ public class ListenService extends Service {
     // The house without internet: while ntfy can't be reached, the NAS's calls are read from its own server on the
     // home Wi-Fi every 5 s (it keeps what it sent, /cc/out/q), so the house still rings.
     private final java.util.Set<String> lanSeen = new java.util.HashSet<>();
-    private int lanMiss; private long lanSince;
+    private int lanMiss; private volatile long lanSince;
     /** Inside the house nothing goes out (he asked, Dec 12): every 5 s the NAS is asked on the Wi-Fi for its calls
      *  (/cc/out/q). While it answers, the NAS keeps the calls (and the answers to his taps, and its heartbeat) off ntfy
      *  (ntfy.LOCAL_FIRST on the NAS) and sends them out only when the phone didn't take them (away, app killed). */
@@ -357,9 +357,9 @@ public class ListenService extends Service {
             if (Prefs.lanBase(this).isEmpty() && !Prefs.homeSecret(this).isEmpty()
                     && System.currentTimeMillis() - lastFind > 5 * 60_000) { lastFind = System.currentTimeMillis(); Lan.find(this, 8973); }
             org.json.JSONArray items = Lan.out(this, "q", since - 60);
-            if (items == null) { lanUp = false; lanSince = 0; if (++lanMiss >= 3) Ts.wake(this, "the house's Wi-Fi silent"); continue; }   // (left the house: Tailscale wakes)
-            lanUp = true; lanSeenAt = System.currentTimeMillis(); lanMiss = 0;
-            if (lanSince == 0) lanSince = lanSeenAt; else if (lanSeenAt - lanSince > 60_000) Ts.sleepAtHome(this);   // (home a minute: Tailscale sleeps, his rule 1)
+            if (items == null) { lanUp = false; lanSince = 0; if (++lanMiss == 3 || lanMiss % 12 == 0) Ts.wake(this, "the house's Wi-Fi silent"); continue; }   // (left the house: Tailscale wakes)
+            lanUp = true; lanMiss = 0; boolean inHome = Lan.atHome(this);   // (an answer through Tailscale away is not «home»: the calls are still read, Tailscale stays)
+            if (inHome) { lanSeenAt = System.currentTimeMillis(); if (lanSince == 0) lanSince = lanSeenAt; else if (lanSeenAt - lanSince > 60_000) Ts.sleepAtHome(this); } else lanSince = 0;   // (home a minute: Tailscale sleeps, his rule 1)
             Updater.checkAsync(this, false); WebSync.syncThrottled(this);   // (both throttled: at home ntfy is closed, so they are woken here)
             if (Lan.atHome(this)) try { HttpURLConnection h = current; if (h != null) h.disconnect(); } catch (Exception ignored) { }   // home: close ntfy (the loop waits)
             status = Prefs.t("على واي فاي البيت · بكلّم الـ NAS جوّه ✅", "On the home Wi-Fi · talking to the NAS inside ✅");
@@ -402,7 +402,6 @@ public class ListenService extends Service {
                 boolean changed = last != null && !n.equals(last);
                 last = n; lanSince = 0;
                 if (!changed) return;
-                Ts.asleep = false;   // (a new network: restart below starts it unless this one is home)
                 Lan.lanBadUntil = 0;
                 new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> Ts.restart(app, "network changed", 30_000), 4000);
             }

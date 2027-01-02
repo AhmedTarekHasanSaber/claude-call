@@ -28,19 +28,25 @@ public class Ts {
     // once the house has answered on its LAN door for a minute, the «:ts» process is ended; it starts again by itself when the
     // phone leaves (a new network, or the LAN door silent for 15 s)
     static volatile boolean asleep;
-    static void startIfAway(Context c) { if (Lan.homeSure(c)) { app = c.getApplicationContext(); return; } asleep = false; start(c); }
+    private static volatile long sleptAt;
+    static void startIfAway(Context c) { if (Lan.homeSure(c)) { sleepAtHome(c); return; } asleep = false; start(c); }
+    /** home (the LAN door answered in the last minute on the house Wi-Fi): the «:ts» process ends, whatever started it (at most a minute apart) */
     static void sleepAtHome(Context c) {
-        if (asleep || !Lan.homeSure(c)) return;
-        asleep = true; badSince = 0;
+        if (c == null || !Lan.homeSure(c)) return;
+        app = c.getApplicationContext(); asleep = true; badSince = 0;
+        long now = System.currentTimeMillis(); if (now - sleptAt < 60_000) return; sleptAt = now;
+        boolean had = false;
         try {
             android.app.ActivityManager am = c.getSystemService(android.app.ActivityManager.class);
             for (android.app.ActivityManager.RunningAppProcessInfo p : am.getRunningAppProcesses())
-                if (p.processName != null && p.processName.endsWith(":ts")) android.os.Process.killProcess(p.pid);
+                if (p.processName != null && p.processName.endsWith(":ts")) { android.os.Process.killProcess(p.pid); had = true; }
             c.stopService(new Intent(c, TsService.class));
         } catch (Throwable ignored) { }
-        lastRestart = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date()) + " asleep at home";
+        new File(dir(c), "early_deaths").delete();   // (ended on purpose, not one of its own early deaths)
+        if (had) lastRestart = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(now)) + " asleep at home";
     }
-    static void wake(Context c, String why) { if (!asleep) return; asleep = false; lastRestart = why; start(c); }
+    /** the house's Wi-Fi went silent: away = start it (safe to repeat) */
+    static void wake(Context c, String why) { if (c == null || Lan.homeSure(c)) return; if (asleep) lastRestart = why; asleep = false; sleptAt = 0; start(c); }
 
     /** He tapped «جرّب تاني»: forget the crash and start it again. */
     static void retry(Context c) {
@@ -103,7 +109,8 @@ public class Ts {
     /** Ends the ":ts" process and starts it again (at most every `gapMs`). */
     static void restart(Context c, String why, long gapMs) {
         long now = System.currentTimeMillis();
-        if (c == null || now - restartAt < gapMs) return;
+        if (c == null) return;
+        if (now - restartAt < gapMs) { if (asleep) { final Context a0 = c.getApplicationContext(); new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> startIfAway(a0), 1500); } return; }
         restartAt = now; badSince = 0;
         final Context a = c.getApplicationContext(); app = a;
         try {

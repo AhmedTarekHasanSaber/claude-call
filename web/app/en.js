@@ -2741,6 +2741,7 @@ I18N.add({
 "نازل {} سم/ث": "Down {} cm/s",
 "ناس تانية من البيت": "Other people of the house",
 "نامي": "Sleep",
+"نايم وانت على واي فاي البيت (البرنامج بيكلّم البيت جوّه)، وبيصحى لوحده أول ما تخرج": "Asleep while you are on the home Wi-Fi (the app talks to the house inside); it wakes by itself as soon as you leave",
 "نايمة": "Asleep",
 "نت مالوش لازمة": "Pointless internet",
 "نجمة": "Star",

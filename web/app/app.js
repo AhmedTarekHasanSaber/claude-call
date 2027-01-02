@@ -5278,6 +5278,7 @@
         st.className = "wrap " + (t.state === "Running" ? "ok" : t.state === "NeedsLogin" ? "warn" : "");
         st.textContent = t.state === "Running" ? "متوصّل ✓ البرنامج بيكلّم البيت من أي حتة لوحده" + (t.name ? " · " + t.name.split(".")[0] : "")
           : t.state === "NeedsLogin" ? (t.url ? "دوس هنا وسجّل دخول بحساب Tailscale بتاعك مرة واحدة" : "بيجهّز صفحة الدخول…")
+          : t.state === "Asleep" ? "نايم وانت على واي فاي البيت (البرنامج بيكلّم البيت جوّه)، وبيصحى لوحده أول ما تخرج"
           : t.state === "Broken" ? "وقف (برنامج Tailscale العادي هو اللي شغال دلوقتي). دوس تجرّب تاني · صوّر ده لـ Claude: " + String(t.err || "").slice(0, 300) : "بيبدأ…";
         // Dec 29 (his rule 2: linking is by a QR, like the other Farida apps): the login page as a QR to scan from a device already signed in
         const qr = q("tsqr"); if (qr) { const u = t.state === "NeedsLogin" && /^https:\/\//.test(t.url || "") ? t.url : "";
