@@ -87,6 +87,10 @@ and ship the fix yourself without waiting to be asked.
 The ntfy channel, the Gemini key, the home secret, and the keystore password.
 
 ## Projects and threads (he said Dec 20: «تعمل تحت مشروع فريده thread لكل مشروع … اللي يحتاج حاجه من مشروع التاني يقراها ميبوظهاش»)
+- **THE MAIN CHAT IS THE PROJECT MANAGER (he said Jan 2, 2027: «act as a project manager to manage all details between farida conversation & coordinate between them only & give instruction needed for each one & ask for latest changes to be aware whats going on on each conversation»).**
+  - The core conversations: **Farida Admin** (his phone's app), **Farida Others** (every other device), **Farida TV**. The rest report through them or straight to the main chat.
+  - The main chat coordinates only: it asks each one for its latest, gives each its next step, settles who touches which file, the order, the numbers and the release times, and tells him one summary. It doesn't do their work itself.
+  - Each conversation sends the main chat a line when it takes a new ask of his, when it finishes one, and before it touches a shared file (`home-agent/`, `web/`, `CLAUDE.md`, `web/manifest.json`).
 - His main chat stays one; each project's work and context run in its own thread (a Claude session titled
   «فريدة · <project>», created from the main chat and briefed there). A thread reads only its project's section of
   STATUS.md / AGREEMENTS.md and its files; it may READ another project's files, never change them; a change another
