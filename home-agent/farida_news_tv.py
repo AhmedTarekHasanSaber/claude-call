@@ -179,6 +179,7 @@ def ahead():
 def film(p):
     """GET /newstv/<key>.mp4 → the file, for the TV alone"""
     m = re.fullmatch(r"/newstv/([0-9a-f]{32})\.mp4", p); f = m and time.time() < _st["till"] and ("now.mp4" if m[1] == _st["key"] else _st["films"].get(m[1]))
+    _st["hits"] = _st.get("hits", 0) + 1
     if f == "now.mp4": _st["got"] = time.time()   # (the TV's player asked for it: it is up, whatever the focus says)
     return os.path.join(folder(), f) if f else None
 
@@ -298,7 +299,7 @@ def _play(l, i):
             fs = [y for y in fs if not _hid(y[1])]; _st["his"] = False; _diag("a guest came in: the news alone")
             if not fs or not _join(fs): out = "a guest came in"; return
         sec = _dur(os.path.join(d, "now.mp4")); _st.update(got=0.0, key=uuid.uuid4().hex, till=time.time() + sec + 1800, end=time.time() + sec + 900, line=[(x, _dur(f)) for f, x in fs]); pk = _h["player"]()
-        tv("clipwith", pk, f"{_h['base']()}/newstv/{_st['key']}.mp4"); t0, up, quiet = time.time(), 0, 0
+        _st["hits"] = 0; sent = tv("clipwith", pk, f"{_h['base']()}/newstv/{_st['key']}.mp4"); t0, up, quiet, again = time.time(), 0, 0, False
         while time.time() < _st["end"]:   # (he may pause it with the remote, or ask for more of a story)
             time.sleep(3)
             if _st["stop"]: tv("close", pk); out = "stopped"; return
@@ -319,9 +320,16 @@ def _play(l, i):
                 quiet = 0; continue
             if not now: continue   # (the TV didn't answer this once)
             quiet += 1
-            if not up and time.time() - t0 < 30: continue
+            if not up and time.time() - t0 < (30 if again else 15): continue
             if quiet < 2: continue
-            if not up: out = f"no player came up (focus {f[:70]}, top {top[:70] or '-'}, the film {'asked' if _st.get('got') else 'not asked'})"; return
+            if not up:   # Jan 2, 2027: INFO twice and nothing on the TV, and nobody knew why: what was there is said, and it is sent once more to an app begun anew
+                said = [x.split("ClaudeTV", 1)[-1].lstrip("(): 0123456789")[:70] for x in str(tv("tvlog", "8") or "").splitlines()]
+                _diag(re.sub(r"https?://\S+|[0-9a-f]{32}", "*", f"not on the TV{' again' if again else ''}: on it {now}, plays {tv('playing') or '-'}, on top {tv('top') or '-'}, am start: {str(sent).split(' · ', 1)[-1][:160] if ' · ' in str(sent) else 'ok' if str(sent).startswith('playing') else 'nothing said'}, the film asked for {_st['hits']} times; the app said: " + " | ".join(said)))
+                if again: out = "no player came up"; return
+                again = True; tv("close", pk); time.sleep(2)
+                if _st["stop"]: out = "stopped"; return
+                if not _mine(): took = False; _st["cut"] = (first, time.time(), _st["his"]); out = "a camera's event took the TV"; return
+                _st["hits"] = 0; _st["got"] = 0.0; sent = tv("clipwith", pk, f"{_h['base']()}/newstv/{_st['key']}.mp4"); t0, quiet = time.time(), 0; continue
             whole = time.time() - (_st["now"] or (up,))[0] >= sec - 12; out = "to its end" if whole else "he closed it"
             if "launcher" not in now.lower() and now not in (pk, ((_h["origin"]() or {}).get("before") or "").split("/")[0]): took = False; _h["release"]("the bulletin"); out += ", he opened something else"
             return

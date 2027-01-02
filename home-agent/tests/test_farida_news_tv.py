@@ -53,6 +53,19 @@ class TV(unittest.TestCase):
         self.assertNotIn(("restore",), self.calls, "not while the TV is still waking"); gate.set(); self.assertIn("stopped", self.over()); self.assertIn(("restore",), self.calls); self.assertFalse([c for c in self.calls if c[0] == "clipwith"])
         gate.clear(); self.calls.clear(); T.post({"tv": 1}); self.nap(.3); self.org["by"] = "live view"; gate.set(); self.assertIn("camera", self.over()); self.assertFalse([c for c in self.calls if c[0] in ("clipwith", "restore", "vol")]); self.assertIn("camera", T.post({"tv": "?"})["why"])
 
+    def test_a_player_that_didnt_come_up(self):   # Jan 2, 2027: the remote's INFO key, twice, and nothing on the TV
+        real, n, now = T._h["tv"], [0], time.time
+        def tv(*a):
+            if a[0] == "clipwith": n[0] += 1; self.url = a[2]; self.calls.append(a); return "playing in vlc: http://nas:1/x · Warning: Activity not started" if n[0] <= lost else real(*a)
+            return "01-02 10:33:20.1 I/ClaudeTV( 991): clip error: " + "a" * 32 + ".mp4 http://nas:1/x" if a[0] == "tvlog" else real(*a)
+        k = [0.0]; T.ahead(); T.setup(tv=tv)
+        with mock.patch.object(T.time, "time", lambda: now() + k[0]), mock.patch.object(T.time, "sleep", lambda s: (k.__setitem__(0, k[0] + s), self.nap(.01))):
+            lost = 1; T.post({"tv": 1}); t = now()
+            while not T._st["now"] and T._st["on"] and now() - t < 30: self.nap(.01)
+            self.assertTrue(T._st["now"], "the second time it came"); self.assertEqual(n[0], 2); self.assertIn(("close", "vlc"), self.calls); self.focus = "com.google.launcher/x"; self.over()
+            lost, n[0] = 9, 0; self.log.clear(); self.focus = "com.google.launcher/x"; T.post({"tv": 1}); self.assertIn("no player", self.over()); self.assertEqual(n[0], 2)
+        self.assertIn("on it com.google.launcher", self.log[0]); self.assertIn("asked for 0 times", self.log[0]); self.assertIn("am start: Warning: Activity not started,", self.log[0]); self.assertIn("clip error: *.mp4 *", self.log[0]); self.assertNotIn("http", " ".join(self.log)); self.assertIn(("restore",), self.calls)
+
     def test_to_its_end_and_back_as_it_was(self):
         T.ahead(); self.assertEqual(T.post({"tv": 1, "at": "house"}), {"ok": True, "why": ""})
         while not T._st["now"] and T._st["on"]: self.nap(.01)
