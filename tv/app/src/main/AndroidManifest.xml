@@ -53,10 +53,6 @@
             android:taskAffinity="com.claudecall.tv.photos" android:screenOrientation="landscape"
             android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation" />
-        <!-- Jan 2, 2027: «بجهّز النشرة» with its percentage and bar while the house gathers the bulletin (LoadActivity) -->
-        <activity android:name=".LoadActivity" android:exported="true" android:launchMode="singleTask"
-            android:taskAffinity="com.claudecall.tv.clips" android:excludeFromRecents="true" android:noHistory="true"
-            android:screenOrientation="landscape" />
         <!-- Jan 2, 2027: the remote's INFO key starts his bulletin on the TV (Keys.java); the house turns it on over adb -->
         <service android:name=".Keys" android:exported="true" android:label="فريدة"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
