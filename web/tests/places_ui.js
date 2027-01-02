@@ -39,7 +39,7 @@ const roads = [], RD = { key: false, news: [], to: { him: 'w1', her: '' }, place
       const o = JSON.parse(body); if (sig(o.id, o.ts, o.command) !== o.sig) return [403, '{}']; cmds.push(o);
       const last = o, lc = JSON.parse(o.command);
       let m = { id: last && last.id, kind: 'devices', state: { problems: [] } };
-      if (lc.op === 'farida_road') { roads.push(lc); if ('key' in lc) RD.key = !!lc.key; if (lc.to) Object.assign(RD.to, lc.to); if (lc.news) for (const [k, v] of Object.entries(lc.news)) RD.news = v ? [...new Set([...RD.news, k])] : RD.news.filter((x) => x !== k);
+      if (lc.op === 'farida_road') { roads.push(lc); if ('key' in lc) RD.key = !!lc.key; if (lc.to) Object.assign(RD.to, lc.to); if (lc.say && RD.people) for (const [k, v] of Object.entries(lc.say)) RD.people.find((x) => x.id === k).on = !!v; if (lc.order && RD.people) RD.people.sort((a, b) => lc.order.indexOf(a.id) - lc.order.indexOf(b.id)); if (lc.map) RD.way = { say: 'فيه حادثة على الدائري، خد المحور أسرع بربع ساعة', map: { w: 800, h: 600, areas: [], roads: [], names: [] }, home: [240, 360], places: [], people: [{ who: lc.map, at: [600, 200], way: [600, 200, 240, 360], home: false }] }; if (lc.news) for (const [k, v] of Object.entries(lc.news)) RD.news = v ? [...new Set([...RD.news, k])] : RD.news.filter((x) => x !== k);
         m = { id: last.id, kind: 'devices', farida_road: RD, ...(lc.try ? { result: 'من البيت لشغلك 25 دقيقة، الطريق زحمة شوية' } : lc.news ? { result: '⚠️ المكان ده بعيد عن البيت' } : {}) }; outs.push({ t: now, m }); return [200, '{"ok":true}']; }
       if (lc.op === 'farida_places') { places.push(lc);
         if (lc.set && !lc.set.id) pl.push({ id: 'pz', name: lc.set.name, have: true, on: true, own: false, in: 'بابا وصل ' + lc.set.name, out: 'بابا مشي من ' + lc.set.name });
@@ -192,14 +192,7 @@ const roads = [], RD = { key: false, news: [], to: { him: 'w1', her: '' }, place
   if (!lp().set || lp().set.arrive_text !== '') errs.push('back to automatic: ' + JSON.stringify(lp()));
   await p.fill('.fplrow[data-id=work] input[data-t=link]', 'https://maps.app.goo.gl/w0rk'); await p.click('.fplrow[data-id=work] [data-a=link]'); await p.waitForTimeout(1500);
   if (!lp().set || lp().set.id !== 'work' || lp().set.link !== 'https://maps.app.goo.gl/w0rk') errs.push('link per place: ' + JSON.stringify(lp()));
-  // Jan 2 «عايز check mark … تظهر الصبح فنشره الاخبار ولا لا»: per place (not the home) a switch for its way in the morning bulletin, sent to the house
-  await p.waitForTimeout(1200);
-  if (await p.$('.fplrow[data-id=home] [data-news]')) errs.push('the home has a bulletin switch');
-  { const nb = await p.$('.fplrow[data-id=work] [data-news]'); if (!nb) errs.push('no bulletin switch on a place');
-    else { await p.evaluate(() => { const b = document.querySelector('.fplrow[data-id=work] [data-news]'); b.disabled = false; b.click(); }); await p.waitForTimeout(1500);
-      const q = roads.filter((x) => x.news).pop(); if (!q || q.news.work !== 1) errs.push('bulletin switch not sent: ' + JSON.stringify(q));
-      if (!await p.$('.fplrow[data-id=work] [data-news].on')) errs.push('bulletin switch not on after the answer');
-      if (!/بعيد عن البيت/.test(await p.evaluate(() => [...document.querySelectorAll('.toast, #toast')].map((e) => e.textContent).join(' ')))) errs.push('the house\'s answer to the bulletin switch not shown'); } }
+  if (await p.$('[data-news]')) errs.push('a bulletin switch on a place (it is per person now)');
   await openRows();
   await p.click('.fplrow[data-id=p1ab] [data-a=here]'); await p.waitForTimeout(4500);
   if (!lp().set || lp().set.id !== 'p1ab' || lp().set.la !== 30.0987654 || lp().set.name) errs.push('here per place: ' + JSON.stringify(lp()));
@@ -384,13 +377,9 @@ const roads = [], RD = { key: false, news: [], to: { him: 'w1', her: '' }, place
   await openPl();
   { const has = await p.$('#fplroad'); if (!has) errs.push('no TomTom card');
     else { const t0 = await p.$eval('#fplroad', (e) => e.textContent);
-      if (!/لسه مفيش مفتاح/.test(t0) || !/مشوار بابا/.test(t0) || /شغلي|شغل /.test(t0) || await p.$('#fplroad [data-rw=her]')) errs.push('road card: ' + t0);
-      await p.evaluate(() => { document.querySelector('#fprkey').value = 'SECRETKEY123'; document.querySelector('#fprsave').click(); }); await p.waitForTimeout(1500);
-      const rk = roads[roads.length - 1] || {};
-      if (rk.key !== 'SECRETKEY123') errs.push('key not sent: ' + JSON.stringify(rk));
-      if (await p.$eval('#fprkey', (e) => e.value)) errs.push('key field not cleared');
-      if (await p.evaluate(() => JSON.stringify(localStorage).includes('SECRETKEY123'))) errs.push('the key kept on the phone');
-      if (!/المفتاح محفوظ في البيت/.test(await p.$eval('#fplroad', (e) => e.textContent))) errs.push('key saved not shown');
+      if (!/لسه مفيش مفتاح TomTom/.test(t0) || !/مشوار بابا/.test(t0) || /شغلي|شغل /.test(t0) || await p.$('#fplroad [data-rw=her]')) errs.push('road card: ' + t0);
+      if (await p.$('#fprkey, #fprsave') || !/الإعدادات/.test(t0)) errs.push('the TomTom key is still on the road card (it lives in the settings now)'); RD.key = true; await p.evaluate(() => document.querySelector('#fplroad [data-rw=him]').dispatchEvent(new Event('change'))); await p.waitForTimeout(1500);
+      if (!/مفتاح TomTom محفوظ/.test(await p.$eval('#fplroad', (e) => e.textContent))) errs.push('key saved not shown on the road card');
       // Jan 2 «عايز الاشخاص dynamic مش static» + «شيل شغل ماما، وشغلي خليها زي الباقيين … مشوار <اسمه>»: whoever is in «الأشخاص» gets a row
       // («مشوار» and the name, his too), «her» never; a place still set for «her» is taken off once
       RD.people = [{ id: 'him', name: 'الأدمن' }, { id: 'her', name: 'ماما' }, { id: 'k2', name: 'نورة' }]; RD.to.her = 'w1';
@@ -398,6 +387,15 @@ const roads = [], RD = { key: false, news: [], to: { him: 'w1', her: '' }, place
       { const t = await p.$eval('#fplroad', (e) => e.textContent); if (!/مشوار الأدمن/.test(t) || await p.$('#fplroad [data-rw=her]')) errs.push('road rows: ' + t.slice(0, 200)); }
       if (!roads.some((x) => x.to && x.to.her === '')) errs.push('her old place not taken off');
       if (!await p.$('#fplroad [data-rw=k2]') || !/مشوار نورة/.test(await p.$eval('#fplroad', (e) => e.textContent))) errs.push('an added person has no road row');
+      // Jan 2 «checkbox … جنب كل اسم … نشره او لا» + «ارتب الاسامي فعرض النشره» + «خريطه تظهر الطريق مع كل اسم»: a check per name, «↑», and the map
+      RD.people.forEach((x) => { x.on = true; }); RD.maps = 1; await p.evaluate(() => document.querySelector('#fplroad [data-rw=k2]').dispatchEvent(new Event('change'))); await p.waitForTimeout(1500);
+      if ((await p.$$('#fplroad [data-rsay]')).length !== 2 || await p.$('#fplroad [data-rup=him]') || !await p.$('#fplroad [data-rup=k2]')) errs.push('no check / order per name');
+      await p.click('#fplroad [data-rsay=k2]'); await p.waitForTimeout(1500);
+      if (((roads[roads.length - 1].say) || {}).k2 !== 0 || !await p.$('#fplroad .fprpick.off [data-rsay=k2]:not(.on)')) errs.push('the check not sent / shown: ' + JSON.stringify(roads[roads.length - 1]));
+      await p.click('#fplroad [data-rup=k2]'); await p.waitForTimeout(1500);
+      if (JSON.stringify(roads[roads.length - 1].order) !== '["k2","him"]' || (await p.$$eval('#fplroad [data-rw]', (e) => e.map((x) => x.dataset.rw).join())) !== 'k2,him') errs.push('order: ' + JSON.stringify(roads[roads.length - 1]));
+      await p.click('#fplroad [data-rmap=him]'); await p.waitForTimeout(2000);
+      if (!await p.$('.fmaptry #frmap .pmap') || !/حادثة/.test(await p.textContent('.fmaptry'))) errs.push('no map of the way'); await p.evaluate(() => document.querySelector('.fmaptry [data-x]').click());
       await p.evaluate(() => { const x = document.querySelector('#fplroad [data-rw=k2]'); x.value = 'w2'; x.dispatchEvent(new Event('change')); }); await p.waitForTimeout(1500);
       if ((roads[roads.length - 1].to || {}).k2 !== 'w2') errs.push('the added person\'s place not sent: ' + JSON.stringify(roads[roads.length - 1]));
       await p.evaluate(() => document.querySelector('#fprtry').click()); await p.waitForTimeout(1500);

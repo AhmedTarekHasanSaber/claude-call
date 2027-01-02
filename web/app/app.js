@@ -4302,6 +4302,13 @@
       // in the morning bulletin. His key goes to the house only (the home door / Tailscale, never ntfy), is never kept on the phone, and the field is cleared after
       // Jan 2 (he said «اي شخص يتم اضافته ف الاشخاص يبقي ليه مكان هنا … عايز الاشخاص dynamic مش static»): a row for everyone in «الأشخاص»
       // (the house sends them in d.people: {id, name}; an older house = him and her as before), each with the place he goes to every day
+      // his way to each one's trip on the house's own map, with what is wrong on it and a better way when there is one (the house draws it: farida_road {map: id})
+      const roadMap = async (who) => { let b; try { b = await FaridaTab.lan({ op: "farida_road", map: who }, FaridaTab.PPL_OFF); } catch (e) { toast(FI.arErr(e.message, "مش لاقي الـ NAS")); return; }
+        const w = (b.farida_road || {}).way; if (!w || !w.map) { toast(b.result || tr("الطريق لسه مش جاهز: جرّب بعد شوية")); return; }
+        const v = document.createElement("div"); v.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show fmapbig fmaptry"><div class="pmsay"><b dir="auto" data-noi18n>${esc(w.say || "")}</b></div>
+          <div class="fplmap" id="frmap"></div><button class="opt ghost" data-x="1">${esc(tr("رجوع"))}</button></div>`;
+        document.body.appendChild(v); v.querySelector(".sheet-bg").onclick = v.querySelector("[data-x]").onclick = () => v.remove();
+        const c = v.querySelector("#frmap"); c.innerHTML = PlaceMap.html(w, {}, ""); requestAnimationFrame(() => PlaceMap.paint(c, w, {})); };
       let roadD = null;   // (the house's last answer: which places go in the morning bulletin, d.news = [place id])
       const road = async (o, said) => {
         const c = m.querySelector("#fplroad"); if (!c) return;
@@ -4310,12 +4317,15 @@
         catch (e) { c.innerHTML = `<small class="wrap warn">${esc(FI.arErr(e.message, "مش لاقي الـ NAS"))}</small><div class="fbadd"><button class="opt" id="fprtt">${esc(tr("افتح موقع TomTom"))}</button><button class="opt" id="fpragain">${esc(tr("جرّب تاني"))}</button></div>`;
           c.querySelector("#fprtt").onclick = () => Native.openUrl("https://my.tomtom.com"); c.querySelector("#fpragain").onclick = () => road(); if (roadD) setTimeout(() => { if (ps && ps.isConnected) draw(); }, 0); return FI.arErr(e.message, "مش لاقي الـ NAS"); }
         const pl = Array.isArray(d.places) ? d.places : [], to = d.to || {}; roadD = d; setTimeout(() => { if (ps && ps.isConnected) draw(); }, 0);
-        const pick = (w, t) => `<label class="fprpick"><small>${esc(t)}</small><select data-rw="${w}"><option value="">${esc(tr("ولا مكان"))}</option>${pl.map((x) => `<option value="${esc(x.id)}"${String(to[w] || "") === String(x.id) ? " selected" : ""} data-noi18n>${esc(x.name || x.id)}</option>`).join("")}</select></label>`;
-        c.innerHTML = `<small class="wrap ${d.key ? "ok" : ""}">${esc(tr(d.key ? "✓ المفتاح محفوظ في البيت" : "لسه مفيش مفتاح: اعمل أكونت ببلاش على TomTom وهات المفتاح منه"))}</small>
-          <div class="fbadd"><button class="opt" id="fprtt">${esc(tr("افتح موقع TomTom"))}</button></div>
-          <div class="fbin"><input id="fprkey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="${esc(tr("المفتاح"))}"></div>
-          <div class="fbadd"><button class="opt" id="fprsave">${esc(tr("حفظ"))}</button>${d.key ? `<button class="opt" id="fprdel">${esc(tr("امسح المفتاح"))}</button>` : ""}</div>
-          ${(Array.isArray(d.people) && d.people.length ? d.people.filter((x) => x && x.id && x.id !== "her") : [{ id: "him" }]).map((x) => pick(x.id, tr("مشوار") + " " + (x.name || nameOf(x.id)))).join("")}
+        // Jan 2 (he said «لسه ال checkbox مظهرش جنب كل اسم عشان يسمح بنشره او لا فنشره الاخبار» and «عايز اعرف ارتب الاسامي فعرض النشره … اخلي هبه تاني اسم»):
+        // beside each name a check (said in the morning bulletin or not) and «↑» to move it up; the house keeps the order and reads them in it
+        // (shown once the house sends each person's «on»; an older house: the place only). A map of each one's way: once the house sends «maps»
+        const ppl = Array.isArray(d.people) && d.people.length ? d.people.filter((x) => x && x.id && x.id !== "her") : [{ id: "him" }], ctl = ppl.some((x) => "on" in x);
+        const pick = (w, t, i) => { const x = ppl.find((y) => y.id === w) || {};
+          return `<div class="fprpick${ctl && x.on === false ? " off" : ""}">${ctl ? `<button class="fprchk${x.on !== false ? " on" : ""}" data-rsay="${esc(w)}" aria-pressed="${x.on !== false}" aria-label="${esc(tr("في النشرة"))}">${I.check}</button>` : ""}<small>${esc(t)}</small>
+            ${ctl && i > 0 ? `<button class="fprup" data-rup="${esc(w)}" aria-label="${esc(tr("طلّعه فوق"))}">↑</button>` : ctl ? `<span class="fprup"></span>` : ""}${d.maps ? `<button class="fprmap" data-rmap="${esc(w)}" aria-label="${esc(tr("الطريق على الخريطة"))}">${P.pin}</button>` : ""}<select data-rw="${w}"><option value="">${esc(tr("ولا مكان"))}</option>${pl.map((x) => `<option value="${esc(x.id)}"${String(to[w] || "") === String(x.id) ? " selected" : ""} data-noi18n>${esc(x.name || x.id)}</option>`).join("")}</select></div>`; };
+        c.innerHTML = `<small class="wrap ${d.key ? "ok" : "warn"}">${esc(tr(d.key ? "✓ مفتاح TomTom محفوظ في البيت" : "لسه مفيش مفتاح TomTom: حطه من الإعدادات ← الاتصال ← مفاتيح الـ API"))}</small>
+          ${ctl ? `<small class="wrap fhst">${esc(tr("علّم على اللي يتقال في نشرة الصبح، و«↑» يطلّعه في الترتيب"))}</small>` : ""}${ppl.map((x, i) => pick(x.id, tr("مشوار") + " " + (x.name || nameOf(x.id)), i)).join("")}
           ${d.key ? `<div class="fbadd"><button class="opt" id="fprtry">${esc(tr("جرّب دلوقتي"))}</button></div>` : ""}
           ${d.today ? `<small class="wrap" dir="auto" data-noi18n>${esc(String(d.today))}</small>` : ""}${said ? `<small class="wrap fprsaid" dir="auto" data-noi18n>${esc(String(said))}</small>` : ""}`;
         // Jan 2 (he said «شيل شغل ماما، وشغلي خليها زي الباقيين و بنفس الطريقه مشوار <اسمه>»): no «her» row (she is a person in «الأشخاص» like the rest),
@@ -4323,11 +4333,11 @@
         if (to.her && !(o && o.to && "her" in o.to)) setTimeout(() => road({ to: { her: "" } }), 0);
         const busy = (b) => c.querySelectorAll("button,select,input").forEach((x) => { x.disabled = b; });
         const go = async (q) => { busy(true); await road(q); };
-        c.querySelector("#fprtt").onclick = () => Native.openUrl("https://my.tomtom.com");
-        c.querySelector("#fprsave").onclick = () => { const i = c.querySelector("#fprkey"), k = i.value.trim(); i.value = ""; if (k) go({ key: k }); };
-        const dl = c.querySelector("#fprdel"); if (dl) dl.onclick = () => { if (confirm(tr("أمسح مفتاح TomTom من البيت؟"))) go({ key: "" }); };
         const tt = c.querySelector("#fprtry"); if (tt) tt.onclick = () => go({ try: 1 });
         c.querySelectorAll("[data-rw]").forEach((x) => { x.onchange = () => go({ to: { [x.dataset.rw]: x.value } }); });
+        c.querySelectorAll("[data-rsay]").forEach((x) => { x.onclick = () => go({ say: { [x.dataset.rsay]: x.classList.contains("on") ? 0 : 1 } }); });
+        c.querySelectorAll("[data-rup]").forEach((x) => { x.onclick = () => { const ids = ppl.map((y) => y.id), i = ids.indexOf(x.dataset.rup); if (i > 0) { [ids[i - 1], ids[i]] = [ids[i], ids[i - 1]]; go({ order: ids }); } }; });
+        c.querySelectorAll("[data-rmap]").forEach((x) => { x.onclick = () => roadMap(x.dataset.rmap); });
         return said || "";
       };
       if (!to) setTimeout(() => road(), 50);
@@ -4558,7 +4568,6 @@
           <div class="ri"><b${x.own ? "" : " data-noi18n"} dir="auto">${esc(x.name || "")}</b>
           <small class="wrap ${x.have ? "" : "warn"}">${esc(tr(x.have ? "مكانه محفوظ في البيت" : "لسه مالوش مكان: حط لينكه تحت"))}</small>
           <div class="chips"><button class="chip" data-a="name">${esc(tr("غيّر اسمه"))}</button>${x.own ? "" : `<button class="chip" data-a="del">${esc(tr("امسحه"))}</button>`}</div></div></div>
-          ${x.id !== "home" && roadD && Array.isArray(roadD.news) ? `<div class="fplleg fplnews"><button class="sw ${roadD.news.includes(x.id) ? "on" : ""}" data-news="${esc(x.id)}"${x.have ? "" : " disabled"} aria-label="${esc(tr("الطريق ليه في نشرة الصبح"))}"></button><b>${esc(tr("الطريق ليه في نشرة الصبح"))}</b></div>` : ""}
           <div class="fplwho fplme"><small class="fqh">${face("me")}${esc(tr("موبايلي"))}</small>${leg(x, "arrive", "أبلّغ لما أوصل")}${leg(x, "leave", "أبلّغ لما أمشي")}${tests(x, "him")}</div>
           ${her && !her.gone ? `<div class="fplwho fplherlegs"><small class="fqh">${face("her")}<span data-noi18n>${esc(nameOf("her"))}</span></small>${leg(Object.assign({ have: x.have }, x.her || {}), "arrive", "أبلّغ لما توصل", "her_")}${leg(Object.assign({ have: x.have }, x.her || {}), "leave", "أبلّغ لما تمشي", "her_")}${tests(x, "her")}</div>` : ""}
           ${(more || []).filter((k) => k.on).map((k) => { const o = Object.assign({ have: x.have }, (x.more || {})[k.id] || {}), f = +k.g === 1;
@@ -4574,8 +4583,6 @@
             const o = r.classList.toggle("open"); hd.setAttribute("aria-expanded", o); if (o) plOpenIds.add(x.id); else plOpenIds.delete(x.id); };
           r.querySelectorAll("[data-a]").forEach((b) => { b.onclick = () => act(x, b.dataset.a, b, r); });
           r.querySelectorAll("[data-test]").forEach((b) => { b.onclick = () => tryIt(x, b); });
-          // Jan 2 (he said «عايز check mark … لو عايز تلمشافه من البيت للمكان ده تظهر الصبح فنشره الاخبار ولا لا»): per place, the way from the home in the morning bulletin
-          r.querySelectorAll("[data-news]").forEach((b) => { b.onclick = async () => { b.disabled = true; b.classList.toggle("on"); const r = await road({ news: { [x.id]: b.classList.contains("on") ? 1 : 0 } }); if (r) toast(String(r)); }; });   // (the house's answer or its refusal: «6 بالكتير», «بعيد»)
           r.querySelectorAll("input[data-t]").forEach((t) => { if (!/^((her|k[1-4])_)?(arrive|leave)$/.test(t.dataset.t)) return; t.onchange = () => {
             const k = t.dataset.t, hk = k.replace(/^(her|k[1-4])_/, ""), w = k === hk ? "" : k.split("_")[0], v = t.value.trim().slice(0, 120);
             if (v === (side(!w ? x : w === "her" ? (x.her || {}) : ((x.more || {})[w] || {}), hk).text || "")) return;
@@ -5153,6 +5160,69 @@
     poll = setInterval(tick, 2500);
     call({ act: "state" });
   }
+  const KeyBak = (() => {
+    const TAG = "FARIDA-KEYS-1:", ITER = 600000, enc = new TextEncoder(), can = () => !!(window.crypto && crypto.subtle);
+    const b64 = (u) => btoa(String.fromCharCode(...new Uint8Array(u))), unb64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+    const kdf = async (pw, salt, it) => crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: it || ITER, hash: "SHA-256" }, await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveKey"]), { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    const seal = async (obj, pw) => { const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+      const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await kdf(pw, salt), enc.encode(JSON.stringify(obj))); return TAG + b64(enc.encode(JSON.stringify({ n: ITER, s: b64(salt), i: b64(iv), c: b64(c) }))); };
+    const open = async (text, pw) => { const t = String(text || "").trim(), at = t.indexOf(TAG); if (at < 0) throw new Error("ده مش ملف مفاتيح فريدة");
+      let o, iv, salt, c, n; try { o = JSON.parse(new TextDecoder().decode(unb64(t.slice(at + TAG.length).split(/\s/)[0]))); iv = unb64(o.i); salt = unb64(o.s); c = unb64(o.c); n = +o.n || 250000;
+        if (iv.length !== 12 || salt.length < 16 || !(n >= 100000 && n <= 5000000)) throw 0; } catch (e) { throw new Error(tr("الملف ناقص أو بايظ: انسخه كله")); }
+      let k; try { k = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, await kdf(pw, salt, n), c))); } catch (e) { throw new Error(tr("كلمة السر غلط")); }
+      if (!k || typeof k !== "object" || Array.isArray(k) || k.v !== 1) throw new Error(tr("الملف ده من نسخة مش معروفة")); return k; };
+    const road = (o) => FaridaTab.lan(Object.assign({ op: "farida_road" }, o), FaridaTab.PPL_OFF);
+    const wire = (m, q, on) => {
+      const st = q("ttst"), del = q("ttdel"), box = q("kbox");
+      const ttShow = (d, said) => { if (!st) return; st.className = "wrap " + (d && d.key ? "ok" : ""); st.textContent = said || tr(d && d.key ? "✓ المفتاح محفوظ في البيت" : "لسه مفيش مفتاح: اعمل أكونت ببلاش على TomTom وهات المفتاح منه"); if (del) del.hidden = !(d && d.key); };
+      const ttAsk = async (o) => { try { const b = await road(o || {}); ttShow(b.farida_road || {}, b.result); return b; } catch (e) { if (st) { st.className = "wrap warn"; st.textContent = FI.arErr(e.message, "مش لاقي الـ NAS"); } throw e; } };
+      ttAsk().catch(() => {});
+      on("ttopen", "onclick", () => native.openUrl("https://my.tomtom.com"));
+      on("ttk", "onchange", () => { const i = q("ttk"), k = i.value.trim(); i.value = ""; if (k) ttAsk({ key: k }).catch(() => {}); });
+      on("ttdel", "onclick", () => { if (confirm(tr("أمسح مفتاح TomTom من البيت؟"))) ttAsk({ key: "" }).catch(() => {}); });
+      const pwBox = (title, paste) => { box.hidden = false;
+        box.innerHTML = `<small class="wrap">${esc(tr(title))}</small>${paste ? `<div class="fbin"><textarea id="kin" rows="3" dir="ltr" autocomplete="off" spellcheck="false" placeholder="${esc(tr("الصق الملف هنا"))}"></textarea></div>` : ""}
+          <div class="fbin"><input id="kpw" type="password" autocomplete="new-password" dir="ltr" placeholder="${esc(tr("كلمة السر (10 حروف على الأقل)"))}"></div>
+          <div class="fbadd"><button class="opt" id="kgo">${esc(tr(paste ? "رجّعهم" : "اعمل الملف"))}</button><button class="opt ghost" id="kno">${esc(tr("رجوع"))}</button></div><small class="wrap" id="kst"></small>`;
+        box.querySelector("#kno").onclick = () => { box.hidden = true; box.innerHTML = ""; };
+        return { go: box.querySelector("#kgo"), pw: () => box.querySelector("#kpw").value, txt: () => (box.querySelector("#kin") || {}).value || "", say: (t, c) => { const e = box.querySelector("#kst"); e.className = "wrap " + (c || ""); e.textContent = t; } };
+      };
+      if (!can()) [q("kbak"), q("kres")].forEach((e) => { if (e) { e.disabled = true; const sm = e.querySelector("small"); if (sm) sm.textContent = tr("بيشتغل من جوه تطبيق فريدة بس، مش من المتصفح"); } });
+      on("kbak", "onclick", () => { if (!can()) return; const b = pwBox("الملف هيبقى فيه: السيرفر، القناة، مفتاح البيت، مفتاح Gemini، ومفتاح TomTom. من غير كلمة السر محدش يقدر يفتحه، ولو نسيتها مفيش طريقة ترجّعه.", false);
+        b.go.onclick = async () => { const pw = b.pw(); if (pw.length < 10) return b.say(tr("كلمة السر لازم 10 حروف على الأقل"), "warn");
+          b.go.disabled = true; b.say(tr("بجهّز الملف…"));
+          let s0 = {}; try { s0 = JSON.parse(native.getState()); } catch (e) {}
+          const keys = { v: 1, at: Date.now(), server: s0.server || "", channel: s0.channel || "", home: Home.secret(), gemini: native.getGeminiKey() || "" };
+          try { const r = await road({ backup: 1 }); const k = (r.farida_road || {}).key_text; if (typeof k === "string" && k) keys.tomtom = k; } catch (e) {}
+          try { const t = await seal(keys, pw); if (native.intent(JSON.stringify({ action: "SEND", text: t })) === false) throw new Error("share");
+            box.querySelector("#kpw").value = "";
+            b.say(tr(keys.tomtom ? "✓ الملف جاهز: احفظه في مكان أمين (Drive أو الملفات)" : "✓ الملف جاهز: احفظه في مكان أمين. مفتاح TomTom مش فيه لسه (البيت لسه ما بيدّيهوش)"), "ok"); }
+          catch (e) { b.say(tr("معرفتش أعمل الملف"), "warn"); } finally { b.go.disabled = false; } }; });
+      on("kres", "onclick", () => { if (!can()) return; const b = pwBox("الصق النص اللي في ملف المفاتيح، واكتب كلمة السر بتاعته. هقولك اللي فيه قبل ما أغيّر حاجة.", true);
+        b.go.onclick = async () => { b.go.disabled = true; b.say(tr("بفتح الملف…"));
+          try { const k = await open(b.txt(), b.pw()); box.querySelector("#kpw").value = "";
+            let s0 = {}; try { s0 = JSON.parse(native.getState()); } catch (e) {}
+            // (only what is there and looks right; a server must be https, a channel like ours, a home key hex)
+            const srv = typeof k.server === "string" && /^https:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(k.server) ? k.server : "", ch = typeof k.channel === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(k.channel) ? k.channel : "";
+            const home = typeof k.home === "string" && /^[0-9a-f]{32,128}$/i.test(k.home) ? k.home.toLowerCase() : "", gem = typeof k.gemini === "string" && /^[\x21-\x7e]{20,120}$/.test(k.gemini) ? k.gemini : "";
+            const ttk = typeof k.tomtom === "string" && /^[A-Za-z0-9]{16,80}$/.test(k.tomtom) ? k.tomtom : "";
+            const what = [srv && srv !== s0.server ? tr("السيرفر") + " " + new URL(srv).host : "", ch && ch !== s0.channel ? tr("القناة") : "", home && home !== Home.secret() ? tr("مفتاح البيت") : "", gem && gem !== native.getGeminiKey() ? "Gemini" : "", ttk ? "TomTom" : ""].filter(Boolean);
+            if (!what.length) { b.say(tr("المفاتيح اللي في الملف هي نفس اللي عندك"), "ok"); return; }
+            if (!confirm(tr("الملف ده من") + " " + new Date(+k.at || 0).toLocaleDateString(LOC()) + ". " + tr("هغيّر:") + " " + what.join("، ") + ". " + tr("أكمّل؟"))) { b.say(""); return; }
+            const done = [];
+            if (ttk) { try { await ttAsk({ key: ttk }); done.push("TomTom"); } catch (e) {} }   // (with the home key of now, before it may change)
+            if (gem && gem !== native.getGeminiKey()) { native.setGeminiKey(gem); done.push("Gemini"); }
+            if ((srv && srv !== s0.server) || (ch && ch !== s0.channel)) { native.saveSettings(srv || s0.server || "", ch || s0.channel || ""); done.push(tr("الاتصال")); }
+            if (home && home !== Home.secret()) { const old = Home.secret(); localStorage.setItem("homeSecret", home); Home.secret();
+              try { await road({}); done.push(tr("مفتاح البيت")); }   // (the house must take the file's home key; if not, the old one stays)
+              catch (e) { localStorage.setItem("homeSecret", old); Home.secret(); b.say(tr("البيت رفض مفتاح البيت اللي في الملف (غالبا قديم)، فسبت مفتاحك زي ما هو.") + (done.length ? " " + tr("رجعوا:") + " " + done.join("، ") : ""), "warn"); refill(); return; } }
+            b.say(done.length ? "✓ " + tr("رجعوا:") + " " + done.join("، ") : tr("مفيش حاجة اتغيّرت"), done.length ? "ok" : "warn"); if (done.length) toast(tr("المفاتيح رجعت ✓")); refill(); }
+          catch (e) { b.say(e.message, "warn"); } finally { b.go.disabled = false; } }; });
+      const refill = () => { let s1 = {}; try { s1 = JSON.parse(native.getState()); } catch (e) {} const v = { srv: s1.server, ch: s1.channel, gk: native.getGeminiKey(), hsec: Home.secret() };
+        Object.entries(v).forEach(([id, x]) => { const e = q(id); if (e && x != null) e.value = x; }); };
+    };
+    return { wire, seal, open };
+  })();
   function connSheet() {   // server, channel, house key and the copy buttons, in one sheet
     let s = {}; try { s = JSON.parse(native.getState()); } catch (e) {}
     const m = document.createElement("div");
@@ -5168,11 +5238,19 @@
           <div class="ri"><b>القناة (سرية)</b><small>دوس عليها عشان تبان</small><input id="ch" class="secret" type="password" autocomplete="off" value="${esc(s.channel || "")}"></div></div>
         <button class="row" id="copy"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${I.copy}</div>
           <div class="ri"><b>انسخ إعدادات الكمبيوتر</b><small>للـ hook والسكريبت</small></div></button></div>
-      <div class="sec">صوت المكالمات (Gemini)</div><div class="card">
+      <div class="sec">مفاتيح الـ API</div><div class="card">
         <div class="row"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${I.key}</div>
           <div class="ri"><b>مفتاح Gemini</b><input id="gk" class="secret" type="password" placeholder="الصق المفتاح هنا" value="${esc(native.getGeminiKey())}"><small id="gkst" class="wrap"></small></div></div>
         <button class="row" id="getkey"><div class="ic pro" style="--c1:var(--blue);--c2:color-mix(in srgb,var(--blue) 62%,#000)">${I.spark}</div>
-          <div class="ri"><b>هات مفتاح مجاني</b><small>aistudio.google.com</small></div></button></div>
+          <div class="ri"><b>هات مفتاح مجاني</b><small>aistudio.google.com</small></div></button>
+        <div class="row"><div class="ic pro" style="--c1:#e0763f;--c2:color-mix(in srgb,#e0763f 62%,#000)">${I.key}</div>
+          <div class="ri"><b>مفتاح TomTom (زحمة الطريق)</b><small class="wrap" id="ttst">بسأل البيت…</small><input id="ttk" class="secret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="الصق المفتاح هنا (بيتحفظ في البيت بس)">
+          <div class="chips"><button class="chip" id="ttopen">افتح موقع TomTom</button><button class="chip" id="ttdel" hidden>امسحه من البيت</button></div></div></div>
+        <button class="row" id="kbak"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.lock}</div>
+          <div class="ri"><b>نسخة احتياطية للمفاتيح</b><small class="wrap">كل المفاتيح في ملف واحد متشفّر بكلمة سر انت بتختارها</small></div></button>
+        <button class="row" id="kres"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.key}</div>
+          <div class="ri"><b>رجّع المفاتيح من نسخة</b><small class="wrap">الصق الملف وكلمة السر بتاعته</small></div></button>
+        <div class="kbox" id="kbox" hidden></div></div>
       <div class="sec">مساعد البيت</div><div class="card">
         <button class="row" id="hcopy"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.home}</div>
           <div class="ri"><b>انسخ إعدادات الـ NAS</b><small class="wrap">فيها مفتاح البيت السري: حطها في docker-compose على الـ NAS بس</small></div></button>
@@ -5232,6 +5310,10 @@
     on("gk", "onchange", () => { native.setGeminiKey(q("gk").value.trim()); toast("اتحفظ ✓"); tryKey(); });
     tryKey();
     on("getkey", "onclick", () => native.openUrl("https://aistudio.google.com/app/apikey"));
+    // Jan 2 (he said «مفتاح tomtom انقله فال اعدادات هوا واي مفتاح api و ضيف زرار backup restore لكل المفاتيح فملف واحد»):
+    // the TomTom key lives here now (sent to the house only, never kept on the phone); the backup is ONE text file, AES-GCM with a key made from
+    // a password he types here (PBKDF2, 250k), shared through Android's share sheet (Drive, Files…); the restore takes it back pasted, with the same password
+    KeyBak.wire(m, q, on);
     on("copy", "onclick", () => { saveConn(); native.copy(`export CLAUDE_CALL_SERVER=${q("srv").value}\nexport CLAUDE_CALL_CHANNEL=${q("ch").value}`); toast("اتنسخ ✓"); });
     on("hcopy", "onclick", () => { saveConn(); native.copy(`CLAUDE_CALL_SERVER=${q("srv").value}\nCLAUDE_CALL_CHANNEL=${q("ch").value}\nCLAUDE_CALL_HOME_SECRET=${Home.secret()}`); toast("اتنسخ ✓ ابعته للـ NAS بس"); });
     on("hsec", "onchange", () => {
