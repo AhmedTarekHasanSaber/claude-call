@@ -445,6 +445,11 @@ class FaridaCar(unittest.TestCase):
         pc = P.find("https://maps.app.goo.gl/abc", step=lambda u: "https://www.google.com/maps/place/9G8F%2B6X+%D8%A7+Street,+City/data=!4m2!3m1!1s0x1:0x2")
         self.assertEqual(pc, P.plus("9G8F+6X")); self.assertEqual(tuple(round(v, 4) for v in P.plus("8FVC9G8F+6X")), (47.3656, 8.5249)); self.assertEqual(tuple(round(v, 4) for v in P.plus("9G8F+6X", (47.4, 8.6))), (47.3656, 8.5249))
         self.assertEqual(tuple(round(v, 4) for v in P.plus("8F+6X", (47.37, 8.52))), (47.3656, 8.5249)); self.assertIsNone(P.plus("9G8+6X")); self.assertIsNone(P.find("https://www.google.com/maps/place/Some+Cafe/data=!4m2", step=lambda u: ""))
+        # Jan 2 (a place of his ~3520 km away): «@lat,lon» alone is where Google's map looked, taken only near the home
+        with mock.patch.object(P, "point", return_value=(30.05, 31.24)):
+            self.assertIsNone(P.find("https://maps.app.goo.gl/abc", step=lambda u: "https://www.google.com/maps/place/Some+School/@52.5200,13.4050,12z/data=!4m2"))
+            self.assertEqual(P.find("https://maps.app.goo.gl/abc", step=lambda u: "https://www.google.com/maps/place/Some+School/@30.1012,31.3034,17z/data=!4m2"), (30.1012, 31.3034))
+            self.assertEqual(P.find("https://www.google.com/maps/place/X/@30.1012,31.3034,17z/data=!3d52.5200!4d13.4050"), (52.52, 13.405))
 
     def test_her_voice_goes_to_the_tv_with_the_map(self):
         self._pl(); calls = []; tv = lambda *a, **k: calls.append(a) or ("24" if a[0] == "appver" else "on" if a[0] == "status" else "arrive shown"); snd = {"b": None}

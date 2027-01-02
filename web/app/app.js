@@ -977,7 +977,7 @@
     const house = () => House.refresh().then(() => { const c = $("#housecard"); if (c && tab === "home" && !Arrange.editing()) { const t = document.createElement("div"); t.innerHTML = houseCard(); c.replaceWith(t.querySelector("#housecard")); bindHouse(); }
       const nw = $("#nightwrap"); if (nw && tab === "home") { const html = nightCard(); if (nw.innerHTML !== html) nw.innerHTML = html; } });
     if (tab === "home") house();
-    refresh(); homeTimer = setInterval(() => { refresh(); if (++n % 40 === 0) house(); }, 1500);
+    refresh(); homeTimer = setInterval(() => { if (document.hidden) return; refresh(); if (++n % 40 === 0) house(); }, 1500);   // (Jan 2: the app behind ate the battery: nothing while hidden)
     // put the page back once everything drawn now is in place (bindHome / refresh fill parts of it)
     if (keep) { const h = app.querySelector(".home"); h.scrollTop = keep.y;
       const a = keep.id && document.getElementById(keep.id); if (a && h.contains(a)) h.scrollTop += a.getBoundingClientRect().top - keep.top;
@@ -4328,7 +4328,7 @@
         c.innerHTML = `<small class="wrap ${d.key ? "ok" : "warn"}">${esc(tr(d.key ? "✓ مفتاح TomTom محفوظ في البيت" : "لسه مفيش مفتاح TomTom: حطه من الإعدادات ← الاتصال ← مفاتيح الـ API"))}</small>
           ${ctl ? `<small class="wrap fhst">${esc(tr("علّم على اللي يتقال في نشرة الصبح، و«↑» يطلّعه في الترتيب"))}</small>` : ""}${ppl.map((x, i) => pick(x.id, tr("مشوار") + " " + (x.name || nameOf(x.id)), i)).join("")}
           ${d.key ? `<div class="fbadd"><button class="opt" id="fprtry">${esc(tr("جرّب دلوقتي"))}</button></div>` : ""}
-          ${d.today ? `<small class="wrap" dir="auto" data-noi18n>${esc(String(d.today))}</small>` : ""}${said ? `<small class="wrap fprsaid" dir="auto" data-noi18n>${esc(String(said))}</small>` : ""}`;
+          ${typeof d.today === "string" && d.today.trim() ? `<small class="wrap" dir="auto" data-noi18n>${esc(d.today)}</small>` : ""}${said ? `<small class="wrap fprsaid" dir="auto" data-noi18n>${esc(String(said))}</small>` : ""}`;
         // Jan 2 (he said «شيل شغل ماما، وشغلي خليها زي الباقيين و بنفس الطريقه مشوار <اسمه>»): no «her» row (she is a person in «الأشخاص» like the rest),
         // his row is «مشوار» and his name like everybody's; a place still chosen for «her» is taken off once, so the bulletin stops saying it
         if (to.her && !(o && o.to && "her" in o.to)) setTimeout(() => road({ to: { her: "" } }), 0);

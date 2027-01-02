@@ -383,7 +383,7 @@ const roads = [], RD = { key: false, news: [], to: { him: 'w1', her: '' }, place
         if (!/^لسه ما وصلتش للعربية: الخرايط · المايك$/.test(await tx(car + '[data-wait]')) || !(await p.$(car + '[data-wait].warn'))) errs.push('on its way: ' + await tx(car + '[data-wait]'));
         await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-car-wait.png') });
         D.wait = []; const n0 = places.length; await p.waitForTimeout(11500); if (!/^العربية خدت اختياراتك ✓$/.test(await tx(car + '[data-wait]')) || places.length <= n0) errs.push('the page asks again and says it was taken: ' + await tx(car + '[data-wait]'));
-        const n1 = places.length; await p.waitForTimeout(11500); if (places.length !== n1) errs.push('it goes on asking with nothing on its way');
+        const n1 = places.length; await p.waitForTimeout(11500); if (places.slice(n1).some((x) => !x.where))   /* (the map's picture asks once for itself: no asking again) */ errs.push('it goes on asking with nothing on its way');
         D.old = 1; D.wait = ['sound']; D.said = '✓ لقت النسخة 184، وبتنزّلها'; await p.click(car + '[data-dk="car:update"]'); await p.waitForTimeout(1200); if (JSON.stringify(lp().dev) !== '{"car":"update"}' || !/لقت النسخة 184/.test(await tx(car)) || !/محتاجة تحديث عشان تاخد: صوتها/.test(await tx(car + '[data-wait]'))) errs.push('update now: ' + JSON.stringify(lp()) + await tx(car));
         D.old = 0; D.wait = []; D.now = 't'; D.said = '✓ بقت ورا'; await p.click(car + '[data-dk="car:behind"]'); await p.waitForTimeout(1200); if (JSON.stringify(lp().dev) !== '{"car":"behind"}' || !/بتتكلم دلوقتي/.test(await tx(car))) errs.push('behind: ' + JSON.stringify(lp()));
         await p.evaluate(() => document.querySelector('[data-dev=car]').scrollIntoView({ block: 'start' })); await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-car-row.png') }); }
@@ -429,6 +429,7 @@ const roads = [], RD = { key: false, news: [], to: { him: 'w1', her: '' }, place
       if ((await p.$$('#fplroad [data-rsay]')).length !== 2 || await p.$('#fplroad [data-rup=him]') || !await p.$('#fplroad [data-rup=k2]')) errs.push('no check / order per name');
       await p.click('#fplroad [data-rsay=k2]'); await p.waitForTimeout(1500);
       if (((roads[roads.length - 1].say) || {}).k2 !== 0 || !await p.$('#fplroad .fprpick.off [data-rsay=k2]:not(.on)')) errs.push('the check not sent / shown: ' + JSON.stringify(roads[roads.length - 1]));
+      await (await p.$('#fplroad')).screenshot({ path: require('os').tmpdir() + '/cc-road.png' });
       await p.click('#fplroad [data-rup=k2]'); await p.waitForTimeout(1500);
       if (JSON.stringify(roads[roads.length - 1].order) !== '["k2","him"]' || (await p.$$eval('#fplroad [data-rw]', (e) => e.map((x) => x.dataset.rw).join())) !== 'k2,him') errs.push('order: ' + JSON.stringify(roads[roads.length - 1]));
       await p.click('#fplroad [data-rmap=him]'); await p.waitForTimeout(2000);
