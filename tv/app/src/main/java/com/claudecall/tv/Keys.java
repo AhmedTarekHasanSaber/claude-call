@@ -67,7 +67,8 @@ public class Keys extends AccessibilityService {
             Process.setThreadPriority(Process.THREAD_PRIORITY_LOWEST);
             while (true) {
                 try { Thread.sleep(300_000); } catch (InterruptedException e) { return; }
-                TvStats.sample(this); TvStats.send(this);
+                try { TvStats.sample(this); TvStats.send(this); }
+                catch (Throwable t) { Log.w(TAG, "stats: " + t); }   // (never the key's or a screen's trouble)
             }
         }, "tv-stats");
         stats.start();
