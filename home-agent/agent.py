@@ -10467,9 +10467,12 @@ def _tv_news_wake():
         return ""
     if "TV is on" not in tv("on", t=100): return "the TV wouldn't wake"
     tv("key", "KEYCODE_WAKEUP"); time.sleep(8); return ""
-def _tv_news_vol(v):
+def _tv_news_vol(v, now=None):
+    """the TV's volume for the bulletin: never under what it stood at (Jan 2, he said «الصوت واطي جدا»); at night his first number (10) at most, in «do not disturb» it isn't touched; his own back after"""
     _tv_vol0()   # (a TV we woke says its own only once on)
-    try: v = max(v, int(TV_ORIGIN.get("vol0") or 0))   # (Jan 2, he said «الصوت واطي جدا»: never under what it stood at)
+    if dnd_now(): return
+    if not 8 <= time.localtime(now).tm_hour < 22: v = min(v, 10)
+    try: v = max(v, int(TV_ORIGIN.get("vol0") or 0))
     except ValueError: pass
     with _tv_vol_lock: tv("vol", str(v))
 def _tv_news_resume():

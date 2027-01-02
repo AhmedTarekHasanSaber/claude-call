@@ -178,7 +178,7 @@ class HomeTablet(Base):
     def test_the_tablet_is_his_first_device_with_nothing_done(self):
         self.put({"key": H(K5)}, self.tab); self.before(); l = A.farida_places_op({})["farida_mine"]; self.assertEqual([(x["id"], x["kind"]) for x in l], [("tab", "tablet")]); self.assertEqual(A._farida_role(K5, "1"), "tablet"); self.assertEqual(D.of(K5), "")
         A.farida_places_op({"dev": {"set": {"id": "tab", "n": "الصالة"}}}); self.assertEqual(A.farida_places_op({})["farida_mine"][0]["n"], "الصالة"); P._more_read(); self.assertEqual(D.out("him")[0]["n"], "الصالة"); self.assertEqual(self.get(self.tab), {"key": H(K5)})
-        self.assertRaises(ValueError, D.op, {"del": "tab"}); self.assertEqual({v for x, v in D.switches("tab").items() if x != "loc"}, {1}); self.assertIsNone(D.tab_f())
+        self.assertRaises(ValueError, D.op, {"del": "tab"}); self.assertEqual({v for x, v in D.switches("tab").items() if x not in ("loc", "study")}, {1}); self.assertEqual(D.switches("tab")["study"], 0, "shut everywhere till he opens it"); self.assertIsNone(D.tab_f())
     def test_what_he_shuts_of_the_tablet(self):
         self.put({"key": H(K5)}, self.tab); self.before(); g = lambda p: A._farida_gate(p, "1", K5); ps = ("/farida/cams.json", "/farida/still", "/farida/event.mp4", "/farida/hear", "/farida/people", "/farida/meet", "/farida/news", "/farida/board", "/farida/conf.json", "/farida/cmd", "/farida/events")
         self.assertEqual([p for p in ps if g(p)], []); turn = lambda x, v: A.farida_places_op({"sw": {"id": "tab", "k": x, "v": v}})

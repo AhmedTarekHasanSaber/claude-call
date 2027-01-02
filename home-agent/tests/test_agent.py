@@ -1511,6 +1511,16 @@ class DeviceNames(Base):
         self.assertIn("القرار بقى Reserve IP", agent.house_mcp("fields", self.MAC, name=json.dumps({"decision": "Reserve IP"}), by="sheet"))   # from the sheet (its options stay)
         agent._router_names_check({}); agent._router_names_check({self.MAC: "Layan-Tablet"})   # an entry with fields and no name doesn't break the router check
 
+
+class NewsVolume(unittest.TestCase):
+    def test_louder_by_day_his_own_in_dnd(self):   # Jan 2: «الصوت واطي جدا»
+        import time as t
+        at = lambda h: t.mktime((2027, 1, 2, h, 0, 0, 0, 0, -1)); said = []
+        with mock.patch.object(agent, "_tv_vol0", lambda: None), mock.patch.object(agent, "tv", lambda *a: said.append(a[1]) or ""), mock.patch.dict(agent.TV_ORIGIN, {"vol0": "4"}):
+            with mock.patch.object(agent, "dnd_now", lambda: False):
+                agent._tv_news_vol(15, at(12)); agent._tv_news_vol(15, at(23)); agent.TV_ORIGIN["vol0"] = "22"; agent._tv_news_vol(15, at(12)); self.assertEqual(said, ["15", "10", "22"])
+            with mock.patch.object(agent, "dnd_now", lambda: True): agent._tv_news_vol(15, at(12)); self.assertEqual(len(said), 3)
+
 if __name__ == "__main__":
     unittest.main()
 
