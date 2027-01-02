@@ -38,12 +38,29 @@ class Road(unittest.TestCase):
         with mock.patch.dict(farida_places._more, M, clear=True):
             o = R.op({"to": {"k2": "pabcd", "k3": "work"}}); self.assertEqual([p["id"] for p in o["people"]], ["him", "her", "k2", "k3"]); self.assertEqual([p["name"] for p in o["people"]][1:], ["مريم", "سلمى", "كريم"]); self.assertEqual(o["to"]["k2"], "pabcd")
             self.assertRaises(ValueError, R.op, {"to": {"k1": "work"}}); d = R._load(); d["key"] = KEY; R._save(d); asked = []
-            r = R.once(NOW, lambda u: asked.append(u) or tom()); self.assertEqual([x["who"] for x in r["l"]], ["him", "k2", "k3"]); self.assertEqual(len(asked), 3); self.assertFalse(any(n in u for u in asked for n in ("سلمى", "كريم", "k2")))
+            r = R.once(NOW, lambda u: asked.append(u) or tom()); self.assertEqual([x["who"] for x in r["l"]], ["him", "k2", "k3"]); self.assertEqual(len(asked), 2); self.assertFalse(any(n in u for u in asked for n in ("سلمى", "كريم", "k2")))
             t = R.say(r); self.assertIn("وطريق سلمى لمشوارها حوالي", t); self.assertIn("وطريق كريم لمشواره حوالي", t); self.assertEqual([x["n"] for x in R.card(r)["l"]], ["شغلك", "مشوار سلمى", "مشوار كريم"])
             farida_places._more.pop("k2"); self.assertNotIn("سلمى", R.say(r)); self.assertEqual(len(R.card(r)["l"]), 2)
             with mock.patch.dict(farida_places._more_bad, {"why": "broken"}): R.sync()
             self.assertIn("k2", R._load()["to"]); R.sync(); self.assertNotIn("k2", R._load()["to"]); self.assertEqual(R._load()["key"], KEY)
             farida_places._more["k2"] = {"name": "هنا"}; self.assertNotIn("k2", R.op({})["to"])   # (the next one with the same id begins with no place)
+
+    def test_his_ticked_places(self):   # Jan 2: «اعلم عليها لو عايز المسافه من البيت للمكان ده تظهر الصبح فنشره الاخبار»
+        R._save({"key": KEY}); N_ = {"work": "الشغل", "pabcd": "النادي", "home": "البيت", "pffff": "نادي الصيد"}
+        with mock.patch.object(farida_places, "listed", lambda: [{"id": k, "name": N_.get(k, k), "have": True} for k in P]), mock.patch.dict(P, {"pffff": (30.0444, 31.3357)}), mock.patch.object(R, "_ask", lambda *a: tom()):
+            self.assertEqual(R.op({})["news"], []); self.assertEqual(R.op({"news": {"pabcd": 1, "work": 1, "pffff": 1}})["news"], ["work", "pabcd", "pffff"])
+            for bad in ("home", "nowhere"): self.assertRaises(ValueError, R.op, {"news": {bad: 1}})
+            R.op({"to": {"her": "pabcd"}}); n0 = R._st["n"]; r = R.once(NOW); self.assertEqual([(x["who"], x.get("place")) for x in r["l"]], [("him", None), ("her", None), ("", "pabcd"), ("", "pffff")]); self.assertEqual(R._st["n"] if R._st["day"] == "2026-12-27" else 0, 3)   # (one place = one question)
+            a, b = R.two(r); self.assertEqual(R.say(b).split(" حوالي")[0], "الطريق للنادي دلوقتي"); self.assertIn("والطريق لنادي الصيد حوالي", R.say(b)); self.assertEqual([x["n"] for x in R.card(b)["l"]], ["النادي", "نادي الصيد"]); self.assertNotIn("النادي", R.say(a)); self.assertNotRegex(json.dumps(R.card(b)), "pabcd|30\\.0")
+            d = {"day": "2026-12-27", "items": [], "hello": "صباح الخير.", "done": 1}
+            with mock.patch.object(N, "DIR", self.d.name), mock.patch.object(N, "_voice", lambda: ("k", "Aoede")), mock.patch.object(N, "_diag", lambda t: None), mock.patch.object(N, "record", lambda t, c=None: b"Ogg"):
+                N._road_step(NOW)
+                with mock.patch.object(N.time, "time", lambda: NOW + 60): self.assertEqual([x["id"] for x in N.rows(d)], ["hello", "road", "road2"])
+            del P["pabcd"]; self.assertEqual(len(R.two(r)[1]["l"]), 1); self.assertEqual(R.op({"news": {"work": 0}})["news"], ["pffff"]); P["pabcd"] = (30.1444, 31.2357)
+            for i in range(7): P["q%d" % i] = (30.05, 31.3)
+            self.assertRaises(ValueError, R.op, {"news": {"q%d" % i: 1 for i in range(7)}}); P.update(far=(31.2, 29.9)); self.assertIn("كيلو", R.op({"news": {"far": 1}})["result"])
+            [P.pop(k) for k in list(P) if k[0] == "q" or k == "far"]
+        self.assertEqual([R._for(n) for n in ("الليدو", "المول", "جيم")], ["لليدو", "للمول", "لجيم"])
 
     def test_the_key_is_told_to_nobody(self):
         with mock.patch.object(R, "_ask", side_effect=OSError("https://x/?key=" + KEY)): o = R.op({"key": KEY, "to": {"her": "pabcd"}})
