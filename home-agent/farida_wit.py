@@ -45,32 +45,32 @@ HIS = [
     ("لما حد ميفهمهاش", "هي الشغلانة خدت هوا ولا إيه"),
 ]
 
-# (line, when). Short quotes only. Clean for children: nothing rude, no politics, no religion jokes.
+# (line, when; in Egyptian, he reads them on his phone). Short quotes only. Clean for children: nothing rude, no politics, no religion jokes.
 BANK = [
-    ("أنا عندي شعرة، ساعة تروح وساعة تيجي", "you forgot or mixed something up and they caught you"),
-    ("أحلى من الشرف مفيش", "somebody did the honest or the right thing"),
-    ("لا تراجع ولا استسلام", "cheering a child on in a game or a hard homework"),
-    ("إحنا اللي دهنّا الهوا دوكو", "bragging, joking, about something you did well"),
-    ("بلد بتاعة شهادات صحيح", "somebody shows off a grade, a certificate or a title"),
-    ("العلبة دي فيها إيه؟ فيها فيل", "they ask you to guess what is inside something"),
-    ("الصراحة راحة", "you are about to say an honest opinion they asked for"),
-    ("يا مثبت العقل والدين", "something really surprising was said"),
-    ("كله في الجون", "something went perfectly right"),
-    ("ده إنت حكايتك حكاية", "somebody tells a long funny story about themselves"),
-    ("يا حلاوة يا ولاد", "good news, a win, a star on the board"),
-    ("الدنيا ربيع والجو بديع", "a lovely day, or they say they are in a good mood"),
-    ("أنا مش عارفني، أنا تهت مني", "you are playfully confused by two people talking at once"),
-    ("يا واد يا تقيل", "somebody acts cool or shows off, said with a smile"),
-    ("زي ما بقولك كده", "they doubt a true fact you just told them"),
-    ("مفيش فايدة", "the same playful trick is tried on you again and again, said laughing"),
-    ("اللي يحب النبي يزق", "everybody is asked to help with something together"),
-    ("إنت فين والحب فين", "somebody is far from getting a riddle, said kindly"),
-    ("سمعني سلام", "somebody did a small thing and waits to be praised"),
-    ("كده رضا", "they ask if you are happy with what they did, and you are"),
-    ("ماشي يا عم الحاج", "the owner or a grown-up gives you a firm order, said lightly"),
-    ("يا خبر بفلوس، بكرة يبقى ببلاش", "somebody will not tell you a secret now"),
-    ("القرد في عين أمه غزال", "a child proudly shows a funny drawing, said lovingly"),
-    ("هو فيه إيه؟", "everybody talks at once and you are lost, said laughing"),
+    ("أنا عندي شعرة، ساعة تروح وساعة تيجي", "لما تنسى حاجة أو تلخبط ويمسكوها"),
+    ("أحلى من الشرف مفيش", "لما حد يعمل الصح أو يقول الحق"),
+    ("لا تراجع ولا استسلام", "وهي بتشجع طفل في لعبة أو واجب صعب"),
+    ("إحنا اللي دهنّا الهوا دوكو", "وهي بتتفاخر بهزار بحاجة عملتها حلو"),
+    ("بلد بتاعة شهادات صحيح", "لما حد يتباهى بدرجة أو شهادة أو لقب"),
+    ("العلبة دي فيها إيه؟ فيها فيل", "لما يطلبوا منها تخمّن حاجة جواها إيه"),
+    ("الصراحة راحة", "قبل ما تقول رأيها بصراحة لما يسألوها"),
+    ("يا مثبت العقل والدين", "لما يتقال حاجة غريبة ومفاجئة بجد"),
+    ("كله في الجون", "لما حاجة تظبط مية مية"),
+    ("ده إنت حكايتك حكاية", "لما حد يحكي حكاية طويلة تضحك عن نفسه"),
+    ("يا حلاوة يا ولاد", "خبر حلو، مكسب، أو نجمة على اللوحة"),
+    ("الدنيا ربيع والجو بديع", "يوم حلو، أو حد بيقول إنه مبسوط"),
+    ("أنا مش عارفني، أنا تهت مني", "لما اتنين يكلموها مع بعض وتتلخبط بهزار"),
+    ("يا واد يا تقيل", "لما حد يعمل فيها جامد أو يتباهى، بابتسامة"),
+    ("زي ما بقولك كده", "لما يشكّوا في معلومة صح قالتها"),
+    ("مفيش فايدة", "لما نفس المقلب يتعمل فيها تاني وتالت، وهي بتضحك"),
+    ("اللي يحب النبي يزق", "لما الكل مطلوب منه يساعد في حاجة مع بعض"),
+    ("إنت فين والحب فين", "لما حد يبقى بعيد خالص عن حل الفزورة، بحنية"),
+    ("سمعني سلام", "لما حد يعمل حاجة صغيرة ومستني يتشكر"),
+    ("كده رضا", "لما يسألوها مبسوطة من اللي عملوه، وهي مبسوطة"),
+    ("ماشي يا عم الحاج", "لما حد كبير يديها أمر جامد، بخفة"),
+    ("يا خبر بفلوس، بكرة يبقى ببلاش", "لما حد ميرضاش يقولها سر دلوقتي"),
+    ("القرد في عين أمه غزال", "لما طفل يوريها رسمة تضحك وهو فخور بيها، بحب"),
+    ("هو فيه إيه؟", "لما الكل يتكلم مع بعض وهي تايهة، وهي بتضحك"),
 ]
 
 LEARNED_N, LINE_MAX, DAY_N, HIS_N = 60, 70, 6, 40
@@ -116,15 +116,17 @@ def learn(store, add=(), drop=(), day=""):
 
 
 def _all(store):
-    """every reply she has: [{"t", "w", "by": his | learned | book}], his first, without what he removed"""
+    """every reply she has: [{"t", "w", "by": his | learned | book}], his first, without what he removed. A line he wrote again
+    himself is shown once, as his (never beside the seed it came from)."""
     store = store or {}; off = _off(store); out = []
+    kept = {_key(x.get("t")) for x in store.get("wit") or []}
     for w, t in HIS:
-        if _key(t) not in off: out.append({"t": t, "w": w, "by": "his"})
+        if _key(t) not in off and _key(t) not in kept: out.append({"t": t, "w": w, "by": "his"})
     for x in store.get("wit") or []:
         if x.get("t"): out.append({"t": x["t"], "w": x.get("w") or "", "by": "his" if x.get("by") == "his" else "learned"})
     out.sort(key=lambda x: x["by"] != "his")
     for q, w in BANK:
-        if _key(q) not in off: out.append({"t": q, "w": w, "by": "book"})
+        if _key(q) not in off and _key(q) not in kept: out.append({"t": q, "w": w, "by": "book"})
     return out
 
 
@@ -135,33 +137,35 @@ def phone_view(store):
 
 def edit(store, op, t="", w="", old=""):
     """his phone only: add {t, w} · set {old, t, w} (old = the line as it was) · del {old}. A line of his is kept as he wrote it
-    (only trimmed); one he removes never comes back by itself. Returns (ok, words for him)."""
+    (only trimmed); one he removes never comes back by itself. Everything is checked BEFORE anything changes: a refused edit
+    leaves her replies as they were. Returns (ok, words for him)."""
     cur = store.setdefault("wit", []); off = store.setdefault("wit_off", [])
     tidy = lambda v, n: re.sub(r"\s+", " ", str(v or "")).strip()[:n]
     t, w, old = tidy(t, 120), tidy(w, 120), tidy(old, 120)
-    if op in ("set", "del"):
-        k = _key(old)
-        if not k or k not in {_key(x["t"]) for x in _all(store)}: return False, "مش لاقية الرد ده"
-        cur[:] = [x for x in cur if _key(x.get("t")) != k]
-        if k not in off: off.append(k)
-        del off[:-300]
-        if op == "del": return True, "✓ فريدة نسيت الرد ده"
+    if op not in ("add", "set", "del"): return False, "?"
+    now = _all(store); k, ko = _key(t), _key(old)
+    if op in ("set", "del") and (not ko or ko not in {_key(x["t"]) for x in now}): return False, "مش لاقية الرد ده"
     if op in ("add", "set"):
         if not t: return False, "اكتب الرد الأول"
-        k = _key(t)
-        if op == "add" and k in {_key(x["t"]) for x in _all(store)}: return False, "الرد ده عندها أصلاً"
-        if sum(1 for x in _all(store) if x["by"] == "his") >= HIS_N: return False, "كفاية كده، امسح رد قديم الأول"
-        if k in off: off.remove(k)
-        cur[:] = [x for x in cur if _key(x.get("t")) != k]
-        cur.insert(0, {"t": t, "w": w, "by": "his"})
-        return True, "✓ فريدة حفظت الرد"
-    return False, "?"
+        if not k: return False, "اكتب الرد بالكلام"   # only signs or faces: it could never be found again
+        others = {_key(x["t"]) for x in now} - ({ko} if op == "set" else set())
+        if k in others: return False, "الرد ده عندها أصلاً"
+        mine = sum(1 for x in now if x["by"] == "his" and not (op == "set" and _key(x["t"]) == ko))
+        if mine >= HIS_N: return False, "كفاية كده، امسح رد قديم الأول"
+    if op in ("set", "del"):
+        cur[:] = [x for x in cur if _key(x.get("t")) != ko]
+        if ko not in off: off.append(ko)
+        del off[:-300]
+        if op == "del": return True, "✓ فريدة نسيت الرد ده"
+    cur[:] = [x for x in cur if _key(x.get("t")) != k]
+    cur.insert(0, {"t": t, "w": w, "by": "his"})
+    return True, "✓ فريدة حفظت الرد"
 
 
 def today(day, learned=(), n=DAY_N, off=()):
     """the few film lines she carries today: the two newest she learnt first, then other ones of the book each day (the same all
     day, so every device has the same ones; a line comes back only after the whole book went round)"""
-    same = "the same kind of moment it was first said in"
+    same = "في نفس نوع الموقف اللي اتقالت فيه"
     learned = [x for x in learned or () if x.get("t") and x.get("by") != "his"]
     out = [(x["t"], x.get("w") or same) for x in learned[-2:][::-1]]
     pool = [p for p in BANK if _key(p[0]) not in off] + [(x["t"], x.get("w") or same) for x in learned[:-2]]
@@ -201,7 +205,7 @@ def note(v):
 ASK = """12. wit (Dec 31, he said «تتعلم ايفيهات … يوميا عشان فريده شخصيتها تطور مع اللي بيكلمها»): wit.add: at most 2 short funny
    Egyptian lines worth keeping for her own later use, ONLY from these talks: a famous film or play line or a قفشة a person said
    to her, or a joke line of hers that clearly made them laugh. Each {"t": the line itself (at most 10 words, no name in it),
-   "w": in English, the kind of moment it fits}. Never something rude, hurtful, about religion or politics, and never an insult
+   "w": in Egyptian Arabic, the kind of moment it fits, e.g. «لما حد يكسب في لعبة»}. Never something rude, hurtful, about religion or politics, and never an insult
    somebody threw at her. wit.drop: kept lines that fell flat or annoyed somebody (copy their exact text). And in people[].bond
    say what kind of joke this person laughs at and which one they are tired of, so she jokes with each one their own way."""
 SCHEMA = {"type": "OBJECT", "properties": {

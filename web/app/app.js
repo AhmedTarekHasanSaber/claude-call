@@ -131,6 +131,7 @@
     nas: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208,40H48A16,16,0,0,0,32,56v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V56A16,16,0,0,0,208,40ZM180,92a12,12,0,1,1,12-12A12,12,0,0,1,180,92Z"/><path d="M208,136H48a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V152A16,16,0,0,0,208,136Zm-28,52a12,12,0,1,1,12-12A12,12,0,0,1,180,188Z"/></svg>',
     phone: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M176,16H80A24,24,0,0,0,56,40V216a24,24,0,0,0,24,24h96a24,24,0,0,0,24-24V40A24,24,0,0,0,176,16ZM80,32h96a8,8,0,0,1,8,8v8H72V40A8,8,0,0,1,80,32Zm96,192H80a8,8,0,0,1-8-8v-8H184v8A8,8,0,0,1,176,224Z"/></svg>',
     scan: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,40V76a8,8,0,0,1-16,0V48H180a8,8,0,0,1,0-16h36A8,8,0,0,1,224,40Zm-8,132a8,8,0,0,0-8,8v28H180a8,8,0,0,0,0,16h36a8,8,0,0,0,8-8V180A8,8,0,0,0,216,172ZM76,208H48V180a8,8,0,0,0-16,0v36a8,8,0,0,0,8,8H76a8,8,0,0,0,0-16ZM40,84a8,8,0,0,0,8-8V48H76a8,8,0,0,0,0-16H40a8,8,0,0,0-8,8V76A8,8,0,0,0,40,84Zm88,116a72,72,0,1,1,72-72A72.08,72.08,0,0,1,128,200Zm-24-72a12,12,0,1,0-12-12A12,12,0,0,0,104,128Zm54,18.71a8,8,0,0,0-11.29-.71c-3.81,3.37-12,6-18.71,6s-14.9-2.63-18.71-6a8,8,0,1,0-10.58,12c7.83,6.91,20.35,10,29.29,10s21.46-3.09,29.29-10A8,8,0,0,0,158,146.71ZM164,116a12,12,0,1,0-12,12A12,12,0,0,0,164,116Z"/></svg>',   // Phosphor scan-smiley (fill)
+    pencil: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM192,108,148,64l24-24,44,44Z"/></svg>',
     trash: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM112,168a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm0-120H96V40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8Z"/></svg>',   // Phosphor trash (fill)
     tablet: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M192,24H64A24,24,0,0,0,40,48V208a24,24,0,0,0,24,24H192a24,24,0,0,0,24-24V48A24,24,0,0,0,192,24ZM64,40H192a8,8,0,0,1,8,8v8H56V48A8,8,0,0,1,64,40ZM192,216H64a8,8,0,0,1-8-8v-8H200v8A8,8,0,0,1,192,216Z"/></svg>',
     laptop: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M232,168h-8V72a24,24,0,0,0-24-24H56A24,24,0,0,0,32,72v96H24a8,8,0,0,0-8,8v16a24,24,0,0,0,24,24H216a24,24,0,0,0,24-24V176A8,8,0,0,0,232,168ZM112,72h32a8,8,0,0,1,0,16H112a8,8,0,0,1,0-16ZM224,192a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8v-8H224Z"/></svg>',
@@ -3585,6 +3586,9 @@
     async picDel(id, k) { const b = await this.lan({ op: "farida_pic_del", id, k, lite: 1 }, this.PPL_OFF); return [b.result || "✓ فريدة شالت الصورة دي", b.farida_pics || {}]; },
     async mind() { return (await this.lan({ op: "farida_mind" }, this.PPL_OFF)).farida_mind || {}; },
     async mindDel(what, fact) { const b = await this.lan({ op: "farida_mind_del", what, fact }, this.PPL_OFF); return [b.result || "✓ فريدة نسيت دي", b.farida_mind || {}]; },
+    // Dec 31 (he said «اعملي زرار في اعدادات فريده بالردود اللي بتتعلمها بحيث ممكن اضيف او امسح او اعدل فيهم», «سميه شخصيه فريدة»): her replies, his to edit (the home Wi-Fi only)
+    async wit() { return (await this.lan({ op: "farida_wit" }, this.PPL_OFF)).farida_wit || {}; },
+    async witEdit(o) { const b = await this.lan(Object.assign({ op: "farida_wit_edit" }, o), this.PPL_OFF); return [b.result || "✓", b.farida_wit || {}]; },
     // Dec 21 (he asked: «عايز تحكمات اكتر … و insights اكتر علي farida tablet»): her state and today's numbers, her settings
     // (farida_tune) and one-shot commands (farida_act), the home Wi-Fi only like the rest of hers
     async insights() { return (await this.lan({ op: "farida_insights" }, this.PPL_OFF)).farida_insights || {}; },
@@ -5454,6 +5458,7 @@
       ${group("farida", "فريدة", [
         setTile("stune", "#6d5ce8", P.tablet, "طبعها على التابلت", "صوتها وكلامها وحركاتها"),
         setTile("sme", "#e0559b", P.scan, "تعرفك إنت", meSub(), { sid: "smest" }),
+        setTile("swit", "#f39b26", I.spark, "شخصية فريدة", "ردودها وقفشاتها: ضيف وعدّل وامسح"),
         setTile("fname", "#d0568f", I.mic, "علّمها اسمها", "قوله بصوتك عشان تصحى عليه أسرع"),
         setTile("sboard", "#f2b230", svg(BOARD_STAR), "لوحة النجوم", "الاسم اللي عليها، والموبايلات التانية")])}
       ${group("calls", "المكالمات", [
@@ -5483,6 +5488,30 @@
     const m = document.createElement("div");
     m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet ${cls || ""}"><div><h3>${title}</h3>${html}</div></div>`;
     document.body.appendChild(m); return m;
+  }
+  // Dec 31: «شخصية فريدة»: every reply she has (his own, what she learnt from the talks, the film lines), each with when it is said;
+  // he adds one, edits one (the pencil fills the two boxes) or removes one (it never comes back by itself). The house keeps them for all her devices.
+  function witSheet() {
+    const m = setPage("شخصية فريدة", `<small class="rhint">الردود والقفشات اللي فريدة بتقولها. ضيف رد جديد، أو عدّل وامسح في اللي موجود</small>
+      <div class="card fwform"><input id="fww" maxlength="120" placeholder="إمتى تقوله؟ مثلاً: لما حد يقول «آه» بس"><input id="fwt" maxlength="120" placeholder="الرد اللي تقوله">
+        <div class="fwbtns"><button class="opt" id="fwadd">ضيف الرد</button><button class="opt ghost" id="fwno" hidden>إلغاء</button></div><small class="wrap" id="fwst"></small></div>
+      <div class="card fcard" id="fwlist"><small class="wrap fhst">بجيب ردودها من البيت…</small></div>`, "fwit");
+    const g = (id) => m.querySelector("#" + id), st = g("fwst"); let old = "", busy = false;
+    const say = (t, c) => { st.className = "wrap " + (c || ""); st.textContent = t ? tr(t) : ""; };
+    const mode = (x) => { old = x ? x.t : ""; g("fww").value = x ? x.w : ""; g("fwt").value = x ? x.t : ""; g("fwadd").textContent = tr(x ? "احفظ التعديل" : "ضيف الرد"); g("fwno").hidden = !x; if (x) { g("fwt").focus(); m.querySelector(".sheet").scrollTop = 0; } };
+    const SEC = [["his", "ردودك إنت"], ["learned", "اتعلمتها من كلامكم"], ["book", "إفيهات أفلام (بتاخد كام واحد كل يوم)"]];
+    const draw = (d) => { const l = d.wit || [], box = g("fwlist");
+      box.innerHTML = l.length ? SEC.map(([k, title]) => { const x = l.filter((i) => i.by === k); return !x.length ? "" : `<div class="fmsec">${esc(tr(title))}</div>` + x.map((i) =>
+        `<div class="fmline fwline"><span data-noi18n dir="auto">${i.w ? `<b>${esc(i.w)}</b> ← ` : ""}${esc(i.t)}</span><button class="opt small fwed" data-t="${esc(i.t)}" data-w="${esc(i.w || "")}" aria-label="عدّل الرد ده">${P.pencil}</button><button class="opt small fwdel" data-t="${esc(i.t)}" aria-label="امسح الرد ده">${P.trash}</button></div>`).join(""); }).join("")
+        : `<small class="wrap fhst">لسه مفيش ردود</small>`;
+      box.querySelectorAll(".fwed").forEach((b) => { b.onclick = () => mode({ t: b.dataset.t, w: b.dataset.w }); });
+      box.querySelectorAll(".fwdel").forEach((b) => { b.onclick = () => send({ do: "del", old: b.dataset.t }); }); };
+    const send = async (o) => { if (busy) return; busy = true; say("ثانية…");
+      try { const [msg, d] = await FaridaTab.witEdit(o); toast(msg); say(""); draw(d); if (o.do !== "del" || o.old === old) mode(null); }
+      catch (e) { say(e.message, "warn"); } finally { busy = false; } };
+    g("fwadd").onclick = () => { const t = g("fwt").value.trim(), w = g("fww").value.trim(); if (!t) { say("اكتب الرد الأول", "warn"); g("fwt").focus(); return; } send(old ? { do: "set", old, t, w } : { do: "add", t, w }); };
+    g("fwno").onclick = () => { mode(null); say(""); };
+    FaridaTab.wit().then(draw).catch((e) => { g("fwlist").innerHTML = `<small class="wrap fhst warn">${esc(e.message)}</small>`; });
   }
   function voiceSheet() {
     const cur = curVoice(), m = setPage("صوت المكالمات", `<small class="rhint">دوس على أي صوت عشان تسمعه، واللي تسيبه منوّر هو اللي هيكلمك</small>
@@ -5670,7 +5699,7 @@
       $("#sw").classList.toggle("on", v);
       $("#sw").previousElementSibling.querySelector("small").textContent = v ? "شغال" : "مقفول";
     });
-    on("svoice", "onclick", voiceSheet); on("slang", "onclick", langSheet); on("scallers", "onclick", callersSheet); on("sair", "onclick", airSheet);
+    on("swit", "onclick", witSheet); on("svoice", "onclick", voiceSheet); on("slang", "onclick", langSheet); on("scallers", "onclick", callersSheet); on("sair", "onclick", airSheet);
     on("scams", "onclick", camSetSheet); on("snet", "onclick", netSetSheet); on("stags", "onclick", () => devicesSheet("tags")); on("slg", "onclick", lgSetMenu);
     on("perms", "onclick", () => permsSheet());
     on("conn", "onclick", () => connSheet());

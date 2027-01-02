@@ -1241,3 +1241,9 @@ html.light .setchips .chip.on,html.light .camset .chip.on{color:#fff}html.light 
 .fplsw .chips{gap:6px}.fplsw .chips .chip,.fplk.hd > .row .chips .chip{padding:6px 11px;font-size:13px;min-height:0;line-height:1.3}
 .fplsw .fswg{margin:6px 2px 0;font-size:12px}
 .fplroad .fprsaid{white-space:pre-line}
+
+/* «شخصية فريدة» (Dec 31): her replies, his to add, edit and remove */
+.fwit .fwform{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:14px;overflow:hidden}.fwit [hidden]{display:none!important}
+.fwit .fwform input{width:100%;min-width:0;max-width:100%;margin:0;box-sizing:border-box;padding:12px 14px;border-radius:14px;border:1px solid rgba(var(--fg),.14);background:rgba(var(--fg),.06);color:inherit;font:inherit;font-size:15px}
+.fwit .fwbtns{display:flex;gap:10px;min-width:0}.fwit .fwbtns .opt{flex:1;margin:0;width:auto;min-width:0}.fwit .fwbtns .opt.ghost{background:transparent;opacity:.75;flex:0 0 auto}
+.fwit .fwline b{opacity:.6;font-weight:600}.fwit .fmsec{padding:10px 14px 2px}.fwit .fwline .opt.small{display:flex;align-items:center}.fwit .fwline .ph{width:18px;height:18px}

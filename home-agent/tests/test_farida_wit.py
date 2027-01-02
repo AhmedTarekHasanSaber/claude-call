@@ -26,6 +26,20 @@ class FaridaWit(unittest.TestCase):
         self.assertEqual(W.learn(s, drop=["على قلبي زي العسل"])["drop"], 0)   # nor take a line of his
         self.assertFalse(W.edit(s, "del", old="مش موجود")[0])
 
+    def test_an_edit_never_doubles_a_line_and_a_refused_one_changes_nothing(self):
+        ts = lambda s: [x["t"] for x in W.phone_view(s)["wit"]]
+        s = {}; self.assertTrue(W.edit(s, "set", "ازغط بط", "لما حد يقول وات", old="ازغط بط")[0])   # only its «when» changed
+        self.assertEqual(ts(s).count("ازغط بط"), 1); self.assertIn({"t": "ازغط بط", "w": "لما حد يقول وات", "by": "his"}, W.phone_view(s)["wit"])
+        s = {}; W.edit(s, "del", old="ازغط بط"); self.assertTrue(W.edit(s, "add", "ازغط بط")[0]); self.assertEqual(ts(s).count("ازغط بط"), 1)
+        s = {}; self.assertFalse(W.edit(s, "set", "شيبسي وكاراتيه", old="كلبظ بجنيه")[0]); self.assertEqual(ts(s).count("كلبظ بجنيه"), 1); self.assertEqual(ts(s).count("شيبسي وكاراتيه"), 1)
+        s = {}
+        for i in range(W.HIS_N): W.edit(s, "add", "رد " + "ن" * (i + 1))
+        n = len([x for x in W.phone_view(s)["wit"] if x["by"] == "his"]); self.assertEqual(n, W.HIS_N)
+        before = ts(s); self.assertFalse(W.edit(s, "set", "كله في الجون يا معلم", old="كله في الجون")[0]); self.assertEqual(ts(s), before)   # full: the film line stays
+        self.assertFalse(W.edit(s, "set", "", old="كله في الجون")[0]); self.assertEqual(ts(s), before)
+        self.assertTrue(W.edit(s, "set", "رد متعدل", old="رد ن")[0])   # one of his own for another: still room
+        s = {}; self.assertFalse(W.edit(s, "add", "😂😂")[0]); self.assertFalse(W.edit(s, "bad", "x")[0])
+
     def test_the_book_is_short_clean_lines_each_with_its_moment(self):
         self.assertGreaterEqual(len(W.BANK), 20)
         self.assertEqual(len({W._key(q) for q, _ in W.BANK}), len(W.BANK))
