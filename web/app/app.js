@@ -4294,6 +4294,8 @@
       let list = [];
       // Dec 31 (he said yes to TomTom with his own free account, «اعملي دمج لتوم توم … وابعتلي لينك اعمل عليه أكونت»): the way home → his work and home → hers
       // in the morning bulletin. His key goes to the house only (the home door / Tailscale, never ntfy), is never kept on the phone, and the field is cleared after
+      // Jan 2 (he said «اي شخص يتم اضافته ف الاشخاص يبقي ليه مكان هنا … عايز الاشخاص dynamic مش static»): a row for everyone in «الأشخاص»
+      // (the house sends them in d.people: {id, name}; an older house = him and her as before), each with the place he goes to every day
       const road = async (o, said) => {
         const c = m.querySelector("#fplroad"); if (!c) return;
         let d;
@@ -4306,7 +4308,7 @@
           <div class="fbadd"><button class="opt" id="fprtt">${esc(tr("افتح موقع TomTom"))}</button></div>
           <div class="fbin"><input id="fprkey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="${esc(tr("المفتاح"))}"></div>
           <div class="fbadd"><button class="opt" id="fprsave">${esc(tr("حفظ"))}</button>${d.key ? `<button class="opt" id="fprdel">${esc(tr("امسح المفتاح"))}</button>` : ""}</div>
-          ${pick("him", tr("شغلي"))}${pick("her", tr("شغل") + " " + nameOf("her"))}
+          ${(Array.isArray(d.people) && d.people.length ? d.people.filter((x) => x && x.id) : [{ id: "him" }, { id: "her" }]).map((x) => x.id === "him" ? pick("him", tr("شغلي")) : pick(x.id, tr(x.id === "her" ? "شغل" : "مشوار") + " " + (x.name || nameOf(x.id)))).join("")}
           ${d.key ? `<div class="fbadd"><button class="opt" id="fprtry">${esc(tr("جرّب دلوقتي"))}</button></div>` : ""}
           ${d.today ? `<small class="wrap" dir="auto" data-noi18n>${esc(String(d.today))}</small>` : ""}${said ? `<small class="wrap fprsaid" dir="auto" data-noi18n>${esc(String(said))}</small>` : ""}`;
         const busy = (b) => c.querySelectorAll("button,select,input").forEach((x) => { x.disabled = b; });

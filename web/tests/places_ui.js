@@ -380,6 +380,13 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
       if (!/المفتاح محفوظ في البيت/.test(await p.$eval('#fplroad', (e) => e.textContent))) errs.push('key saved not shown');
       await p.evaluate(() => { const x = document.querySelector('#fplroad [data-rw=her]'); x.value = 'w2'; x.dispatchEvent(new Event('change')); }); await p.waitForTimeout(1500);
       if (!(roads[roads.length - 1].to || {}).her) errs.push('her work not sent: ' + JSON.stringify(roads[roads.length - 1]));
+      // Jan 2 «عايز الاشخاص dynamic مش static»: whoever is in «الأشخاص» gets a row (the house sends them), and the choice goes with their id
+      await p.evaluate(() => document.querySelector('#fprtry').click()); await p.waitForTimeout(300);
+      RD.people = [{ id: 'him', name: 'بابا' }, { id: 'her', name: 'ماما' }, { id: 'k2', name: 'نورة' }];
+      await p.evaluate(() => { const x = document.querySelector('#fplroad [data-rw=her]'); x.dispatchEvent(new Event('change')); }); await p.waitForTimeout(1500);
+      if (!await p.$('#fplroad [data-rw=k2]') || !/مشوار نورة/.test(await p.$eval('#fplroad', (e) => e.textContent))) errs.push('an added person has no road row');
+      await p.evaluate(() => { const x = document.querySelector('#fplroad [data-rw=k2]'); x.value = 'w2'; x.dispatchEvent(new Event('change')); }); await p.waitForTimeout(1500);
+      if ((roads[roads.length - 1].to || {}).k2 !== 'w2') errs.push('the added person\'s place not sent: ' + JSON.stringify(roads[roads.length - 1]));
       await p.evaluate(() => document.querySelector('#fprtry').click()); await p.waitForTimeout(1500);
       if (!/25 دقيقة/.test(await p.$eval('#fplroad', (e) => e.textContent))) errs.push('try result not shown'); } }
   console.log(errs.join('\n') || 'no errors'); await b.close();

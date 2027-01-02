@@ -2475,6 +2475,7 @@ I18N.add({
 "مشكلة": "problem",
 "مشكلة في البيت": "A problem at home",
 "مشكلة في المايك/الصوت": "Mic/audio problem",
+"مشوار": "Daily trip:",
 "مشي": "Left",
 "مشي من": "Left",
 "مشيت": "Left",
