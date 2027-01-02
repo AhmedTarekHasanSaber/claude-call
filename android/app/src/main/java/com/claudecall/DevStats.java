@@ -45,7 +45,7 @@ final class DevStats {
             int n = 0;
             while (true) {
                 try { Thread.sleep(n == 0 ? 60_000 : EVERY); } catch (InterruptedException e) { return; }
-                try { add(line(app).toString()); } catch (Throwable e) { Log.w("CC", "stats: " + e.getClass().getSimpleName()); }
+                try { if (!stopped(app)) add(line(app).toString()); } catch (Throwable e) { Log.w("CC", "stats: " + e.getClass().getSimpleName()); }
                 n++; try { send(app); } catch (Throwable e) { Log.w("CC", "stats send: " + e.getClass().getSimpleName()); }
             }
         }, "dev-stats");
@@ -116,6 +116,8 @@ final class DevStats {
         return a;
     }
 
+    private static boolean stopped(Context c) { return c.getSharedPreferences("cc", Context.MODE_PRIVATE).getBoolean("stats_stop", false); }
+
     private static long ticks(int pid) {
         String s = first("/proc/" + pid + "/stat"); int k = s.lastIndexOf(')');
         if (k < 0) return 0;
@@ -157,7 +159,8 @@ final class DevStats {
         if (secret.isEmpty()) return;
         String base = (ListenService.lanUp || home) && !lan.isEmpty() ? lan : !home && !ts.isEmpty() ? Ts.base(ts) : "";
         if (base.isEmpty()) return;
-        List<String> a = read(); if (a.isEmpty()) return;
+        List<String> a = read(); boolean st = stopped(c);
+        if (st) a = new ArrayList<>(); else if (a.isEmpty()) return;   // (stopped by the house: an empty ask an hour apart, to hear when it goes on)
         int k = Math.min(BATCH, a.size());
         JSONArray ls = new JSONArray(); for (int i = 0; i < k; i++) try { ls.put(new JSONObject(a.get(i))); } catch (Throwable ignored) { }
         String text = new JSONObject().put("op", "dev_stats").put("lines", ls).toString();
@@ -165,7 +168,20 @@ final class DevStats {
         JSONObject o = new JSONObject().put("id", id).put("kind", "devices").put("command", text).put("ts", t).put("sig", Lan.sign(secret, id, t, text));
         String[] r = Lan.fetch1(base + "/cc/in/cmd", o.toString(), 8000);
         sentAt = now;
-        if (!"200".equals(r[0])) return;   // (the house took the signed command; its «ok» comes on its answer channel)
+        if (!"200".equals(r[0])) return;
+        // the house's answer (on its «st» channel, home door only): «stop» true = drop what waits and stop measuring till it says false
+        if (base.equals(lan)) try {
+            for (int w = 0; w < 6; w++) {
+                Thread.sleep(2000); JSONArray it = Lan.out(c, "st", now / 1000.0 - 60); if (it == null) break;
+                JSONObject m = null; for (int i = 0; i < it.length(); i++) { JSONObject x = it.optJSONObject(i), y = x == null ? null : x.optJSONObject("m"); if (y != null && id.equals(y.optString("id"))) m = y; }
+                if (m == null) continue;
+                boolean stop = m.optBoolean("stop", false) || (m.optJSONObject("result") != null && m.optJSONObject("result").optBoolean("stop", false));
+                c.getSharedPreferences("cc", Context.MODE_PRIVATE).edit().putBoolean("stats_stop", stop).apply();
+                if (stop) { synchronized (DevStats.class) { write(new ArrayList<>()); count = 0; } return; }
+                break;
+            }
+        } catch (Throwable ignored) { }
+        if (st) return;   // (the house took the signed command; its «ok» comes on its answer channel)
         synchronized (DevStats.class) { List<String> cur = read(); List<String> rest = cur.size() >= k ? new ArrayList<>(cur.subList(k, cur.size())) : new ArrayList<>(); write(rest); count = rest.size(); }
     }
 }
