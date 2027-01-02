@@ -15,7 +15,7 @@ class Road(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.TemporaryDirectory(); self.p = [mock.patch.object(R, "FILE", self.d.name + "/r.json"), mock.patch.object(farida_places, "point", P.get), mock.patch.object(farida_places, "known", lambda: P), mock.patch.object(farida_places, "names", lambda: {"him": "", "her": "مريم"}),
             mock.patch.object(farida_places, "listed", lambda: [{"id": k, "name": k, "have": True} for k in P]), mock.patch.object(R.farida_route, "way", way)]
-        [p.start() for p in self.p]; R._st.update(day="", n=0, why="", last={}); R._seen["k"] = None; N._road.update(on=None, t=0.0, n=0, day="")
+        [p.start() for p in self.p]; R._st.update(day="", n=0, why="", last={}, ways={}, new=False, plain=False); R._seen["k"] = None; N._road.update(on=None, t=0.0, n=0, day="")
     def tearDown(self): [p.stop() for p in self.p]; N._road.update(on=None, t=0.0); self.d.cleanup()
 
     def test_the_home_never_goes_out(self):
@@ -45,22 +45,41 @@ class Road(unittest.TestCase):
             self.assertIn("k2", R._load()["to"]); R.sync(); self.assertNotIn("k2", R._load()["to"]); self.assertEqual(R._load()["key"], KEY)
             farida_places._more["k2"] = {"name": "هنا"}; self.assertNotIn("k2", R.op({})["to"])   # (the next one with the same id begins with no place)
 
-    def test_his_ticked_places(self):   # Jan 2: «اعلم عليها لو عايز المسافه من البيت للمكان ده تظهر الصبح فنشره الاخبار»
-        R._save({"key": KEY}); N_ = {"work": "الشغل", "pabcd": "النادي", "home": "البيت", "pffff": "نادي الصيد"}
-        with mock.patch.object(farida_places, "listed", lambda: [{"id": k, "name": N_.get(k, k), "have": True} for k in P]), mock.patch.dict(P, {"pffff": (30.0444, 31.3357)}), mock.patch.object(R, "_ask", lambda *a: tom()):
-            self.assertEqual(R.op({})["news"], []); self.assertEqual(R.op({"news": {"pabcd": 1, "work": 1, "pffff": 1}})["news"], ["work", "pabcd", "pffff"])
-            for bad in ("home", "nowhere"): self.assertRaises(ValueError, R.op, {"news": {bad: 1}})
-            R.op({"to": {"her": "pabcd"}}); n0 = R._st["n"]; r = R.once(NOW); self.assertEqual([(x["who"], x.get("place")) for x in r["l"]], [("him", None), ("her", None), ("", "pabcd"), ("", "pffff")]); self.assertEqual(R._st["n"] if R._st["day"] == "2026-12-27" else 0, 3)   # (one place = one question)
-            a, b = R.two(r); self.assertEqual(R.say(b).split(" حوالي")[0], "الطريق للنادي دلوقتي"); self.assertIn("والطريق لنادي الصيد حوالي", R.say(b)); self.assertEqual([x["n"] for x in R.card(b)["l"]], ["النادي", "نادي الصيد"]); self.assertNotIn("النادي", R.say(a)); self.assertNotRegex(json.dumps(R.card(b)), "pabcd|30\\.0")
-            d = {"day": "2026-12-27", "items": [], "hello": "صباح الخير.", "done": 1}
-            with mock.patch.object(N, "DIR", self.d.name), mock.patch.object(N, "_voice", lambda: ("k", "Aoede")), mock.patch.object(N, "_diag", lambda t: None), mock.patch.object(N, "record", lambda t, c=None: b"Ogg"):
-                N._road_step(NOW)
-                with mock.patch.object(N.time, "time", lambda: NOW + 60): self.assertEqual([x["id"] for x in N.rows(d)], ["hello", "road", "road2"])
-            del P["pabcd"]; self.assertEqual(len(R.two(r)[1]["l"]), 1); self.assertEqual(R.op({"news": {"work": 0}})["news"], ["pffff"]); P["pabcd"] = (30.1444, 31.2357)
-            for i in range(7): P["q%d" % i] = (30.05, 31.3)
-            self.assertRaises(ValueError, R.op, {"news": {"q%d" % i: 1 for i in range(7)}}); P.update(far=(31.2, 29.9)); self.assertIn("كيلو", R.op({"news": {"far": 1}})["result"])
-            [P.pop(k) for k in list(P) if k[0] == "q" or k == "far"]
-        self.assertEqual([R._for(n) for n in ("الليدو", "المول", "جيم")], ["لليدو", "للمول", "لجيم"])
+    def test_a_check_and_an_order(self):   # Jan 2: «checkbox … جنب كل اسم», «ارتب الاسامي … اخلي هبه تاني اسم بدل الاخير»
+        M = {"k1": {"name": "سلمى", "g": 1, "gset": 1}, "k2": {"name": "كريم", "g": 0, "gset": 1}}
+        with mock.patch.dict(farida_places._more, M, clear=True):
+            o = R.op({"to": {"her": "pabcd", "k1": "pabcd", "k2": "work"}}); self.assertTrue(all(p["on"] for p in o["people"])); d = R._load(); d["key"] = KEY; R._save(d); R.changed()
+            o = R.op({"order": ["k2", "her"]}); self.assertEqual([p["id"] for p in o["people"]], ["k2", "her", "him", "k1"]); self.assertTrue(R.changed()); self.assertFalse(R.changed())
+            o = R.op({"say": {"her": 0}}); self.assertEqual([p["id"] for p in o["people"] if not p["on"]], ["her"]); self.assertEqual(R.op({"say": {"k1": 1}})["people"][1]["on"], False)
+            n = []; r = R.once(NOW, lambda u: n.append(u) or tom()); self.assertEqual([x["who"] for x in r["l"]], ["k2", "him", "k1"]); self.assertEqual(len(n), 2); t = R.say(r)
+            self.assertTrue(t.startswith("طريق كريم لمشواره دلوقتي")); self.assertIn("والطريق لشغلك حوالي", t); self.assertNotIn("مريم", t); self.assertEqual([x["who"] for x in R.card(r)["l"]], ["k2", "him", "k1"])
+            R.op({"say": {"him": 0}, "order": ["k1", "k2"]}); self.assertEqual([x["who"] for x in R.card(r)["l"]], ["k1", "k2"])
+            for bad in ({"order": ["k4"]}, {"say": {"zz": 1}}, {"map": "k4"}): self.assertRaises(ValueError, R.op, bad)
+            farida_places._more.pop("k1"); R.sync(); self.assertNotIn("k1", json.dumps(R._load())); R.op({"say": {"him": 0, "her": 0, "k2": 0}}); self.assertIsNone(R.once(NOW, lambda u: self.fail("nobody is told, nobody is asked")))
+            self.assertIsNotNone(R.once(NOW, lambda u: tom(), "k2"), "the map is there for a name that isn't told too")
+
+    def two(self, a=(40, 38), b=(60, 30)):
+        leg = lambda off: [{"points": [{"latitude": 30.0444 + off * (i % 20 != 0), "longitude": 31.25 + .186 * i / 20} for i in range(21)]}]; g = lambda l: {"instructions": [{"routeOffsetInMeters": m, "street": n} for m, n in l]}
+        x, y = tom(*a)["routes"][0], tom(*b, sec=[{"sectionType": "TRAFFIC", "simpleCategory": "JAM", "tec": {"causes": [{"mainCauseCode": 2}]}}])["routes"][0]
+        return {"routes": [dict(x, legs=leg(.02), guidance=g([(0, "شارع النيل"), (900, "محور التجربة"), (9000, "Ring Road"), (20000, "")])), dict(y, legs=leg(-.01), guidance=g([(0, "شارع النيل"), (9000, "")]))]}
+    def test_another_way_is_advised(self):
+        x = R.read(self.two()); self.assertEqual((x["min"], x["usual"], x["why"], x["alt"]), (60, 30, "accident", {"min": 40, "via": "محور التجربة"})); t = R.say({"t": NOW, "l": [{"who": "him", **x, "lv": R.level(x)}]})
+        self.assertIn("بسبب حادثة", t); self.assertIn("فيه طريق تاني أسرع بحوالي تلت ساعة" if "تلت" in R._time(20) else "فيه طريق تاني أسرع بحوالي عشرين دقيقة", t); self.assertIn("من محور التجربة.", t); self.assertNotIn("Ring", t)
+        x = R.read(self.two((40, 30), (45, 38))); self.assertEqual((x["min"], "alt" in x), (40, False)); self.assertEqual(R.read(self.two((40, None), (60, 30)))["min"], 40)
+
+    def test_one_way_on_the_map(self):   # «عايز خريطه تظهر الطريق مع كل اسم»
+        R._save({"key": KEY, "to": {"her": ""}}); n = []; seen = []
+        def many(pts, H, w, h): seen.append(pts); return {"map": {"w": w, "h": h}, "on": lambda p: [1, 2], "dots": lambda l: [c for q in l for c in q]}
+        with mock.patch.object(farida_map, "many", many), mock.patch.object(farida_map, "have", lambda: True), mock.patch.object(R, "_ask", lambda *a: n.append(a) or self.two()):
+            o = R.op({"map": "him"}); v = o["way"]; self.assertEqual(o["maps"], 1); self.assertEqual((v["home"], v["places"], v["people"][0]["who"], v["people"][0]["at"]), ([1, 2], [{"id": "work", "at": [1, 2]}], "him", [1, 2])); self.assertIn("طريق تاني", v["say"]); self.assertGreater(len(v["people"][0]["way"]), 8)
+            self.assertAlmostEqual(seen[0][0][0], P["home"][0], 3); self.assertAlmostEqual(seen[0][-1][1], P["work"][1], 3); R.op({"map": "him"}); self.assertEqual(len(n), 1, "a fresh way isn't asked again")
+            o = R.op({"map": "her"}); self.assertNotIn("way", o); self.assertIn("المكان", o["result"]); self.assertNotIn("way", R.op({})); self.assertNotRegex(R.cmd(), r"30\.\d|31\.\d"); self.assertNotIn("work", json.dumps(R._st["last"]))
+        import urllib.error; u = []
+        def old(x):
+            u.append(x)
+            if "maxAlt" in x: raise urllib.error.HTTPError("x", 400, "", {}, None)
+            return tom()
+        self.addCleanup(R._st.update, plain=False); R._st["ways"].clear(); self.assertEqual(R.once(NOW, old)["l"][0]["min"], 48); self.assertEqual(len(u), 2); R.once(NOW, old); self.assertEqual(len(u), 3)
 
     def test_the_key_is_told_to_nobody(self):
         with mock.patch.object(R, "_ask", side_effect=OSError("https://x/?key=" + KEY)): o = R.op({"key": KEY, "to": {"her": "pabcd"}})

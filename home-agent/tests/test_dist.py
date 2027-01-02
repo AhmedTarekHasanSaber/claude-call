@@ -121,6 +121,9 @@ class TomTomBackup(unittest.TestCase):
         def ask(**k):
             ntfy.OUTBOX["st"].clear(); agent.devices({"id": "b1", "kind": "devices", "command": json.dumps({"op": "farida_road", "backup": 1}), **k}); return [x["m"] for x in ntfy.kept("st", 0)]
         with tempfile.TemporaryDirectory() as d, mock.patch.object(R, "FILE", d + "/r.json"), mock.patch.object(agent, "diag", lambda *a, **k: told.append(str(a))), mock.patch.object(agent.threading, "Timer") as T:
+            with unittest.mock.patch.object(R, "op", lambda q: {"key": True, "way": {"say": "x"}}):   # (one's way on the map: the same door, gone as soon)
+                go = lambda **k: (agent.devices({"id": "w1", "kind": "devices", "command": json.dumps({"op": "farida_road", "map": "him"}), **k}), [x[1] for x in ntfy.OUTBOX["st"]][-1])[1]
+                w = go(_lan=True, _door="in"); self.assertEqual(w["farida_road"]["way"], {"say": "x"}); self.assertIsNone(ntfy.public(w)); self.assertEqual(T.call_args[0][2][1], "farida_road_way"); self.assertEqual(go(_lan=True, _door="out")["error"], "home door only"); ntfy.drop_key("st", "farida_road_way"); self.assertNotIn("'way'", str(ntfy.OUTBOX["st"]))
             R._save({"key": KEY}); m = ask(_lan=True, _door="in"); self.assertEqual(m[-1]["farida_road"], {"key_text": KEY}); self.assertIsNone(ntfy.public(m[-1]))
             self.assertEqual(T.call_args[0], (90, ntfy.drop_key, ("st", "farida_road_key", 80))); ntfy.drop_key("st", "farida_road_key"); self.assertNotIn(KEY, str(ntfy.kept("st", 0)))
             for k in ({}, {"_lan": True, "_door": "out"}, {"_lan": True, "_door": "in", "_farida": True}): self.assertNotIn(KEY, str(ask(**k)))

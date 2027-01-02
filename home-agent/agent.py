@@ -16833,7 +16833,10 @@ def devices(msg, out=None):
             if req.get("backup"):   # Jan 2 «زرار backup restore لكل المفاتيح فملف واحد»: the key itself, once, for the file his phone seals with his password; gone from here in 90 s
                 ntfy.keep_only("st", "farida_road_key", {"id": rid, "kind": "devices", "farida_road_key": 1, "farida_road": {"key_text": farida_news.farida_road.key_text()}})
                 t = threading.Timer(90, ntfy.drop_key, ("st", "farida_road_key", 80)); t.daemon = True; t.start(); diag("farida road: the key went to his phone's backup file"); return
-            try: ntfy.keep("st", {"id": rid, "kind": "devices", "farida_road": farida_news.farida_road.op(req)}); return
+            try:
+                o = farida_news.farida_road.op(req)
+                if o.get("way"): ntfy.keep_only("st", "farida_road_way", {"id": rid, "kind": "devices", "farida_road_way": 1, "farida_road": o}); t = threading.Timer(90, ntfy.drop_key, ("st", "farida_road_way", 80)); t.daemon = True; t.start(); return   # (a map of a way is never kept)
+                ntfy.keep("st", {"id": rid, "kind": "devices", "farida_road": o, **({"result": o["result"]} if req.get("map") and o.get("result") else {})}); return
             except ValueError as e: ntfy.keep("st", {"id": rid, "kind": "devices", "error": str(e)}); return
         if op == "farida_place_test":   # Dec 29: {place, kind: near | arrive | leave, who: him | her}
             if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out":

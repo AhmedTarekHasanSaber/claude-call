@@ -28,6 +28,7 @@ def public(payload):
     if "farida_meet" in payload or "farida_meets" in payload: return None
     if "farida_tickets" in payload or ("where" in payload and payload.get("kind") == "devices"): return None   # Dec 28: what he asks to have put right in فريدة, and where he is: his phone asks at home / over Tailscale
     if "farida_road_key" in payload: return None   # Jan 2: TomTom's key for his backup file: at home / over Tailscale only
+    if "farida_road_way" in payload: return None   # Jan 2: one's way on the map: his phone, at home / over Tailscale only
     if "farida_where" in payload: return None   # Dec 29: the map with him and her on it: his phone, at home / over Tailscale only
     if "farida_board" in payload: return None   # Dec 24: the stars board (a child's name and the reasons) stays in the house
     i = payload.get("farida_insights")
