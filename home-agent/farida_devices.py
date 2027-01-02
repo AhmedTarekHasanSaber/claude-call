@@ -25,18 +25,32 @@ def _via_read():
     if _via["read"]: return
     _via["read"] = True
     for i, v in (get_file(_via_file())[0] or {}).items():
-        if isinstance(v, dict): VIA.setdefault(i, {k: t for k, t in v.items() if k in ("lan", "ts") and isinstance(t, (int, float))})
+        if isinstance(v, dict): VIA.setdefault(i, {k: t for k, t in v.items() if k in ("lan", "ts", "ask") and isinstance(t, (int, float)) or k == "ip" and isinstance(t, str)})
 def via_keep():
     try: VIA and put_file(_via_file(), {i: dict(v) for i, v in list(VIA.items())})
     except (OSError, ValueError, RuntimeError): pass
-def heard(i, how, now=None):
+def heard(i, how, now=None, ip=""):
     """a linked device spoke to the house over its Wi-Fi ("lan") or over Tailscale ("ts")"""
     _via_read(); v = VIA.setdefault(i, {}); new = how == "ts" and "ts" not in v; v[how] = now or time.time()
+    if ip and v.get("ip") != ip: v["ip"] = ip; new = new or bool(v.get("ask"))
     if new: via_keep()
+def asks(i, on):
+    """Android puts its own question on this phone's screen for every new build (its number below 31, or it said so): kept"""
+    _via_read(); v = VIA.setdefault(i, {})
+    on = int(bool(on))
+    if v.get("ask") != on: v["ask"] = on; via_keep()
+def let(i, now=None):
+    """he is beside it and wants it now: half an hour in which the house says there is a new build"""
+    if i not in _d: return "no such device"
+    _via["let"] = {**_via.get("let", {}), i: (now or time.time()) + 1800}; return f"{i}: a new build is told to it for 30 minutes: tap its version number"
+def quiet(ip, now=None):
+    """the phone at this address is told there is nothing new (Jan 2; his rule: no question of Android's on the children's phones): "" = no such phone. One that never said how its Android is waits for its own report, a few minutes"""
+    _via_read(); i = next((i for i, v in list(VIA.items()) if ip and v.get("ip") == ip and v.get("ask", 1) and i in _d and i != TAB), "")
+    return "" if i and _via.get("let", {}).get(i, 0) > (now or time.time()) else i
 def _ago(s): return f"{s / 60:.0f} min" if s < 5400 else f"{s / 3600:.0f} h" if s < 172800 else f"{s / 86400:.0f} days"
 def via_say(i, now=None):
     _via_read(); v = VIA.get(i) or {}; now = now or time.time()
-    return "" if not v else f", now by {'Tailscale' if v.get('ts', 0) > v.get('lan', 0) else 'the home Wi-Fi'}, over Tailscale: " + (f"{_ago(now - v['ts'])} ago" if v.get("ts") else "never yet")
+    return "" if not v else f", now by {'Tailscale' if v.get('ts', 0) > v.get('lan', 0) else 'the home Wi-Fi'}, over Tailscale: " + (f"{_ago(now - v['ts'])} ago" if v.get("ts") else "never yet") + (", new builds HELD (Android asks): «farida devices let " + i + "»" if v.get("ask") else "")
 
 
 def put_file(f, d):

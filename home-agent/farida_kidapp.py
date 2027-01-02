@@ -173,6 +173,14 @@ def diag_in(obj, now=None, row=""):
     return 200, {"ok": True, "kept": n}
 
 
+def asks(obj):
+    """does this phone's Android ask for every new build of hers? True / False, None = it doesn't say"""
+    d = obj.get("dev") if isinstance(obj, dict) and isinstance(obj.get("dev"), dict) else obj if isinstance(obj, dict) else {}
+    k, u = str(d.get("sdk") or ""), str(d.get("upd") or "")
+    if k.isdigit() and 0 < int(k) < 31 or str(d.get("src") or "").endswith(".asks") or u.startswith("asks:"): return True
+    return False if k.isdigit() else None
+
+
 def pid(row, more, names, kids, same):
     """who of the people she knows this phone's owner is: his own choice on the row, else (as before) the young one of the same name; "" = nobody"""
     import farida_pal

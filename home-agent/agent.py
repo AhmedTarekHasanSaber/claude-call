@@ -1106,6 +1106,7 @@ def serve_clips(outside=False):
                 if p.startswith("/dist/") and not outside:   # Dec 29 rule 1: the apps take their updates from the house at home
                     df = dist_file(p[len("/dist/"):])
                     if not df: return self._send(404, {"error": "no such file"})
+                    if p == "/dist/farida-version.json" and (who := farida_devices.quiet(self.client_address[0])): return self._send(200, {"versionCode": farida_kidapp.of(who).get("v") or 1, "sha256": "", "size": 0, "notes": ""})   # Jan 2: a phone whose Android asks for every build: nothing new, till he says
                     if df[0].endswith(".json"): return self._send(200, open(df[0], "rb").read(), df[1])
                     return self._send_file_range(df[0], df[1])
                 if p in ("/f", "/f/", "/farida.apk"):   # her app for a browser on the tablet (the first install without a cable)
@@ -1141,7 +1142,7 @@ def serve_clips(outside=False):
             qs = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
             kid = farida_kidapp.who(self.headers.get("X-Farida-Key", ""))
             if kid:   # Dec 30: a young one's own Farida (farida_kid.py): hers alone, whatever is asked
-                farida_devices.heard(kid, _via_of(ip)); f = farida_devices.switches(kid); no = farida_kidapp.gate(p, f=f, lan=_via_of(ip) == "lan")
+                farida_devices.heard(kid, _via_of(ip), ip=ip); f = farida_devices.switches(kid); no = farida_kidapp.gate(p, f=f, lan=_via_of(ip) == "lan")
                 if no: return self._send(*no)
                 try:
                     if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
@@ -1397,14 +1398,14 @@ def serve_clips(outside=False):
             kidh = False
             if farida_kidapp.is_kid(self.headers.get("X-Farida-Key", "")):   # Dec 30: Layan's own Farida: filed under her, never the tablet's
                 key = self.headers.get("X-Farida-Key", "")
-                row = farida_kidapp.who(key); no = farida_kidapp.gate(p, f=farida_devices.switches(row), lan=_via_of(ip) == "lan", post=True)   # (her phone reads the people, never writes them)
+                row = farida_kidapp.who(key); farida_devices.heard(row, _via_of(ip), ip=ip); no = farida_kidapp.gate(p, f=farida_devices.switches(row), lan=_via_of(ip) == "lan", post=True)   # (her phone reads the people, never writes them)
                 if no: return self._send(*no)
                 if p == "/farida/board":   # Dec 30: the phone he gave the stars board's control to: the board's own ops, as from his page
                     try: out = farida_board.other(obj if isinstance(obj, dict) else {})
                     except ValueError as e: return self._send(400, {"error": str(e)})
                     farida_say.kick(); diag(f"farida phone: the stars board · {farida_board.counts()}"); return self._send(200, out)
                 if p == "/farida/diag":
-                    r = farida_kidapp.diag_in(obj, row=row); t = farida_kidapp.of(row).pop("told", None)
+                    r = farida_kidapp.diag_in(obj, row=row); a = farida_kidapp.asks(obj); a is None or farida_devices.asks(row, a); t = farida_kidapp.of(row).pop("told", None)
                     if t: diag(f"farida phone {farida_devices.who(row)} {row}: {t}")   # Dec 30: what her phone runs and where its update stands, on a change only
                     return self._send(*r)
                 if p in ("/farida/talk", "/farida/mind"):
@@ -8741,7 +8742,7 @@ def watch_updates():
     time.sleep(300); busy_since = time.time()
     while True:
         try:
-            if (JOBS[0] or clip_busy.locked()) and time.time() - busy_since < 1200:   # a job or clips on the TV: look again in a minute
+            if (JOBS[0] or clip_busy.locked() or farida_news_tv.state()["on"]) and time.time() - busy_since < 1200:   # a job or clips on the TV: look again in a minute
                 time.sleep(60); continue                     # (Dec 12: camera fixes kept every slot busy and a router fix
             busy_since = time.time()                         # waited 40 min: after 20 min busy the update goes anyway)
             force = bool(JOBS[0])
@@ -13341,6 +13342,7 @@ def farida_cmd(what):
     if what == "fetch":   # Dec 23: her newest build from GitHub to the NAS now, not at the next half hour
         _farida_sync.update(t=0.0, bad=0); t0 = time.time()
         return f"the NAS holds build {_farida_apk_sync()} ({time.time() - t0:.0f} s)"
+    if what.startswith("devices let "): return farida_devices.let(what[12:].strip())
     if what == "devices": return farida_devices.view(farida_kidapp.R)   # Jan 1: whose devices are linked, in ids and numbers
     if what in ("phone", "phone usb"):   # Dec 31: a person's Xiaomi phone on the NAS's cable: only when asked
         try:
