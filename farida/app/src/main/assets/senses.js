@@ -66,8 +66,7 @@
   }
   sense.backRefused = 0; sense.facing = "-";
   sense._front = frontStream; sense._facing = facing;   // for the tests
-  // Jan 2, 2027: on a person's phone, out of sight (the home button, another app, the screen off) = no camera, and it isn't asked for there. Android refuses it to an app that isn't in front, and the engine of
-  // Android 14's pages (113) falls at that refusal, her whole app with it (twice on the test phone, each time 14 s after the home button: the camera Android had taken away was asked for again at once)
+  // Jan 2, 2027: on a person's phone, out of sight (the home button, another app, the screen off) = the camera is closed, and not asked for till she is in sight again (why: kid.js, the one door)
   const behind = () => !!(document.hidden && window.FaridaKid && FaridaKid.on);
   const under = window.FaridaScreen && (FaridaScreen.away || FaridaScreen.meet);   // (her page loaded again under another app, or in a meeting: not even opened)
   // Dec 31 (he said «عايزك تضيف لي فوق مع الزراير … واحد كمان للاكسسنج بتاع الكاميرا، بحيث لو قفلته فريده ما تقدرش تشوف الكاميرا»): her camera closed by hand (car-controls.js, his phone's cam_off):

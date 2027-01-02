@@ -9,7 +9,7 @@ try:
     post(_board_pair=[200, {"ok": True, "only": "place", "lan": "http://10.0.2.2:8973"}], _board_fix=[200, {"ok": True, "on": False}]); [sh(f"pm grant {F} android.permission.{x}") for x in ("CAMERA", "RECORD_AUDIO", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS")]
     prefs(F, "board", {"paired": False, "nas": "http://10.0.2.2:8973"}); code(); say("linked", until(lambda: pref(F, "board", "paired") == "true", 60, 2)); time.sleep(25); falls = refused = opened = 0
     for n in range(rounds):
-        sh(f"am force-stop {F}"); adb("logcat", "-c"); adb("logcat", "-b", "crash", "-c"); open_(8 + n % 4); p = pid(F); sh("input keyevent 3"); time.sleep(32); L = log(); c = log("crash"); q = pid(F)
+        sh(f"am force-stop {F}; rm -rf /data/data/{F}/app_webview"); adb("logcat", "-c"); adb("logcat", "-b", "crash", "-c"); open_(8 + n % 4); p = pid(F); sh("input keyevent 3"); time.sleep(32); L = log(); c = log("crash"); q = pid(F)
         r = L.count("openCamera: \n") or len(re.findall(r"CameraAccessException: CAMERA_DISABLED", L)); m = re.findall(r"F libc +: (.*)", c); m = [x for x in m if "tsnet" not in x]; o = len(re.findall(r"connect call \(PID \d+ \"com\.claudecall\.farida\"", L)) or len(re.findall(r"CameraService.*claudecall\.farida", L)); falls += bool(m); refused += r
         print(f"  round {n + 1}: refused behind another app {r}, camera lines {o}, process {p} -> {q}", "| FELL: " + m[0][:110] if m else "", flush=True)
     say("rounds", rounds); say("refused", refused); say("FELL", falls)

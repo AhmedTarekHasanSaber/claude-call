@@ -114,6 +114,9 @@
         var linked = false; try { linked = !!NAT.kidPaired(); } catch (e) { } if (!linked) return Promise.reject(new DOMException("not linked yet", "NotAllowedError"));
         if (Date.now() - born < 20000) return new Promise(function (ok, bad) { var t = setInterval(function () { if (!X.f && Date.now() - born < 20000) return; clearInterval(t); md.getUserMedia(c).then(ok, bad); }, 300); });
       }
+      // Jan 2, 2027: her camera is never asked for out of sight (the home button, another app, the screen off): Android refuses it there, and the engine of Android 14's pages (113) falls at that refusal, her whole
+      // app with it (one time in two on the test phone: a first start left within those 20 s, and the camera asked for only then). senses.js asks again when she is in sight
+      if (c && c.video && on && D.hidden) return Promise.reject(new DOMException("out of sight", "NotAllowedError"));
       if (c && c.audio && on) {
         var a = typeof c.audio === "object" ? Object.assign({}, c.audio) : {};
         a.echoCancellation = true; a.autoGainControl = true; a.noiseSuppression = false; a.voiceIsolation = false;
