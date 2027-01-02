@@ -79,6 +79,14 @@ class DistMirror(unittest.TestCase):
         with mock.patch.object(agent.subprocess, "run", run): agent._farida_usb({}, 179, 0)
         self.assertIn("$D/farida.apk:/f.apk:ro", sent[1]); self.assertEqual(agent._farida_tab_apk()[2], 179)   # forward again: the next number
 
+    def test_the_tablet_alone_stays(self):   # Jan 2, 2027: the others go to 183, the tablet waits for his word on 182
+        a, j = self.one(182); self.v.update(versionCode=182, hold=1); agent.dist_sync_once(); f = agent._farida_tab_apk(); self.assertEqual(f[2], 182); self.assertTrue(f[0].endswith("farida-tablet.apk"))
+        self.one(183); self.assertEqual(agent._farida_tab_apk(), f); self.assertEqual(agent._farida_apk_v(), 183); self.assertEqual(json.load(open(agent.dist_file("farida-version.json")[0]))["versionCode"], 183)   # everybody else
+        gets = []; real = agent._gh_whole
+        with mock.patch.object(agent, "_gh_whole", lambda *x, **k: gets.append(x) or real(*x, **k)):
+            self.v["hold"] = 0; agent.dist_sync_once(); self.assertEqual(agent._farida_tab_apk()[2], 183); self.assertFalse(gets)   # let go: one word, no file again
+            self.v["hold"] = 1; agent.dist_sync_once(); self.assertEqual(agent._farida_tab_apk(), f); self.assertFalse(gets)
+
     def test_a_phone_takes_the_file(self):
         """what Play Protect refuses in an app that comes from a browser (developers.google.com, «Play Protect warnings»): reading SMS, a notification listener, an accessibility service, open or shut. The published files a phone takes have none, from 183"""
         import zipfile

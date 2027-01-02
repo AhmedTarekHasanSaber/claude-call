@@ -11083,9 +11083,10 @@ def _farida_kinds_from():
 
 def _farida_tab_apk():
     """(the file, its json, its number) the home's tablet takes. Jan 1, 2027: dist/farida.apk is the one APK, the phones' too, so the way back for the tablet alone is a file of its own
-    (dist/farida-tablet.apk: its build of before, made for Android 9, under a higher number): while that number is the higher one the tablet takes it, and no phone ever does"""
+    (dist/farida-tablet.apk: its build of before, made for Android 9, under a higher number): while that number is the higher one the tablet takes it, and no phone ever does.
+    Jan 2, 2027: "hold": 1 in that json = the tablet stays on that very file (a copy of the one APK of its number) while every other device goes on; "hold": 0 lets it go"""
     a, j = (os.path.join(DIST_DIR, x) for x in ("farida-tablet.apk", "farida-tablet-version.json")); v, b = _farida_apk_v(), _farida_apk_v(a, j)
-    return (a, j, b) if b > v else (FARIDA_APK, FARIDA_APK_INFO, v)
+    return (a, j, b) if b > v or b and _dist_held("farida-tablet-version.json").get("hold") else (FARIDA_APK, FARIDA_APK_INFO, v)
 
 def _fprob_cams(sn):
     """her heartbeat's counters of the cameras' events (f failed; l m v s shown live / split / as a clip / as a picture): a failure stays open until the cameras show again"""
@@ -11390,7 +11391,11 @@ def dist_sync_once():
             want = json.loads(urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/main/dist/{vj}?t={int(time.time())}", timeout=20).read())
             held = _dist_held(vj); n, h = int(want.get("versionCode") or 0), int(held.get("versionCode") or 0)
             again = n == h and want.get("sha256") and want["sha256"] != held.get("sha256")   # (Dec 30: a build made again under its own number before anybody took it)
-            if n <= h and not again and os.path.exists(os.path.join(DIST_DIR, apk)): continue
+            if n <= h and not again and os.path.exists(os.path.join(DIST_DIR, apk)):
+                if n == h and bool(want.get("hold")) != bool(held.get("hold")):   # (the tablet's hold, on or off: the word alone, the file is here)
+                    with open(os.path.join(DIST_DIR, vj + ".tmp"), "w") as f: json.dump(want, f, ensure_ascii=False)
+                    os.replace(os.path.join(DIST_DIR, vj + ".tmp"), os.path.join(DIST_DIR, vj)); diag(f"dist {apk}: the tablet " + (f"stays on {n}" if want.get("hold") else "goes on with the others"))
+                continue
             data = _gh_whole(f"https://raw.githubusercontent.com/{REPO}/main/dist/{apk}?t={int(time.time())}")
             if not data.startswith(b"PK"): raise ValueError("not an apk")
             sha = str(want.get("sha256") or "").lower()
@@ -15826,7 +15831,7 @@ def farida_tablet_tick(now=None, asked=False):
 def _farida_tick(now, asked=False):
     d = _ftab_load(); before = json.dumps(d, sort_keys=True)
     have = _farida_apk_sync(); tab = _farida_tab_apk()
-    if tab[2] > (have or 0): have = tab[2]
+    have = tab[2] or have   # (the tablet's own number: on its way back a higher one, held a lower one)
     if farida_meet.busy(now): return 300   # build 85: she is in a meeting: a build put on the tablet from here would end her app, and the writing with it (her own updates wait for its end too)
     want = have if have and have != d.get("bad_v") else 0   # a build that didn't take isn't tried again (a newer one is)
     try: nv = _net_view()
