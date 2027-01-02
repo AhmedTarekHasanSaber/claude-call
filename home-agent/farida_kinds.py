@@ -4,8 +4,9 @@ Here: what each of them may do, as he switches it from his phone (rows «car» a
 · The car's three switches at its start (hotspot, USB and wireless debugging) go to the box with its settings, with the time he moved them: the box follows a newer word only, so what he chooses on
   the box itself stays too.
 · The TV takes the one Farida on his word alone (`to_one`, `house tv one`): installed beside the app of before, which hands over what it holds and is put to sleep (kept: `back` wakes it).
-farida_kinds.json (in /data, written on a change only): {"car": {n, f, at}, "tv": {n, f, at, one}}. Never a name of anybody, an address or a key in a log."""
-import json, os, re, threading, time, zipfile
+· The TV is linked as every device (Jan 2, 2027): his code «اربط التلفزيون» typed on it; its key (the hash) is kept here. The house goes on knowing its TV by its address too, as ever.
+farida_kinds.json (in /data, written on a change only): {"car": {n, f, at}, "tv": {n, f, at, one, key}}. Never a name of anybody, an address or a key in a log."""
+import hashlib, hmac, json, os, re, threading, time, zipfile
 
 FILE = "/data/farida_kinds.json"
 CAR = [("hot", 1), ("usb", 1), ("adbw", 1), ("news", 1), ("cmd", 1), ("mind", 1), ("arrive", 1)]
@@ -76,7 +77,7 @@ def _stands():
 def rows(car=None, tv=None, now=None, can=False):
     """for his page: [{id, kind, n, f, ago, v}] of the car (when one was let in) and the TV (when the house has one); car = (when it spoke last, its build), tv = the same"""
     now = now or time.time()
-    def r(k, s): return {"id": k, "kind": k, "n": str(row(k).get("n") or ""), "main": False, "f": {**switches(k), **(_stands() if k == "car" else {})}, "ago": int((now - s[0]) / 60) if s[0] else None, "v": int(s[1] or 0), **({"one": int(one()), "can": int(can)} if k == "tv" else {}), **({"said": SAID[k]} if SAID.get(k) else {})}
+    def r(k, s): return {"id": k, "kind": k, "n": str(row(k).get("n") or ""), "main": False, "f": {**switches(k), **(_stands() if k == "car" else {})}, "ago": int((now - s[0]) / 60) if s[0] else None, "v": int(s[1] or 0), **({"one": int(one()), "can": int(can), "in": int(tv_in())} if k == "tv" else {}), **({"said": SAID[k]} if SAID.get(k) else {})}
     return ([r("car", car)] if car else []) + ([r("tv", tv)] if tv else [])
 
 
@@ -108,6 +109,24 @@ def tv_shut(args):
     x = TV_CMDS.get(c, "")
     if c in ("clipwith", "clip"): u = str(args[-1]); x = "news" if "/newstv/" in u else "" if ":32400/" in u else "cams"   # (a film of his own is his)
     return x if x and not may("tv", x) else ""
+
+
+# its link: what the code gives is the TV's own asking (/live.json, /clips.json, /tv/app.json) from whatever address the router gives it. What the house does TO the TV (opens a screen, installs, the
+# screensaver) goes over adb to its address, and no code gives that
+def _hash(key): return hashlib.sha256(key.encode()).hexdigest() if re.fullmatch(r"[0-9a-f]{32,128}", str(key or "")) else ""
+def tv_in(): return bool(row("tv").get("key"))
+def is_tv(key):
+    h, k = _hash(key), str(row("tv").get("key") or ""); return bool(h and k and hmac.compare_digest(k.encode(), h.encode()))
+def tv_let(h):
+    """his code was typed on the TV (farida_devices.let_in): this key is the TV's from now, the one before it isn't. False = it couldn't be written"""
+    with _lock:
+        r = _load().setdefault("tv", {}); was = r.get("key"); r["key"] = h
+        try: _save()
+        except OSError: r.pop("key") if was is None else r.update(key=was); return False
+    return True
+def tv_forget():
+    """his «فك الربط»: the key alone; its switches, its name and which app is on it stay"""
+    with _lock: _load().get("tv", {}).pop("key", None); _save()
 
 
 def one(): return bool(row("tv").get("one"))

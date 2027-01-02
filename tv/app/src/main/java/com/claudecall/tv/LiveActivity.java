@@ -185,45 +185,44 @@ public class LiveActivity extends Activity {
                     break;
                 }
             }
-            build(arr);
-            if (cams == null) fresh(sp, js);
+            why = "";
+            if (cams != null) build(arr); else fresh(sp, arr);
         } catch (Exception e) {
             Log.e(TAG, "bad camera list: " + e.getClass().getSimpleName());
-            build(new JSONArray());
-            if (cams == null) fresh(sp, "[]");
+            if (cams != null) build(new JSONArray()); else fresh(sp, new JSONArray());
         }
     }
 
     /** Dec 27 (TV 29): opened from the TV's own menu it showed the cameras of the last live view the house sent (4 of 5:
-     *  Husky, added since, was missing). Now it asks the NAS for every camera at once and shows the new list if it differs. */
-    void fresh(SharedPreferences sp, String had) {
-        String nas = sp.getString("nas", null);
-        if (nas == null || !nas.startsWith("http")) return;
+     *  Husky, added since, was missing). Now it asks the NAS for every camera at once and shows the new list if it differs.
+     *  Jan 2, 2027: the house is asked first and the list it had waits for the answer (a home Wi-Fi's moment): what he shut on
+     *  the TV from his phone isn't shown from an old list. The house away: the old list, as before. */
+    void fresh(SharedPreferences sp, JSONArray had) {
         final int gen = ++freshGen;
+        if (!sp.getString("nas", "").startsWith("http")) { build(had); return; }
         new Thread(() -> {
-            try {
-                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(nas + "/live.json").openConnection();
-                c.setConnectTimeout(2500); c.setReadTimeout(4000);
-                if (c.getResponseCode() != 200) { Log.i(TAG, "fresh list: " + c.getResponseCode()); return; }
-                java.io.InputStream in = c.getInputStream(); java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-                byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) bo.write(buf, 0, n); in.close();
-                String js = bo.toString("UTF-8");
-                JSONArray arr = new JSONArray(js);
-                if (arr.length() == 0) return;
-                sp.edit().putString("cams", js).apply();   // its lag / volume kept fresh too
-                if (names(arr).equals(names(new JSONArray(had)))) return;   // the same cameras and links: the tiles stay as they are
-                new Handler(Looper.getMainLooper()).post(() -> { if (gen == freshGen && !isFinishing()) { Log.i(TAG, "fresh list: " + arr.length() + " camera(s)"); build(arr); } });
+            House.Res r = House.get(this, "/live.json", 2500, 4000); String no = House.no(r); JSONArray arr = had;
+            if (r.code == 200) try {
+                JSONArray got = new JSONArray(r.text);
+                if (got.length() > 0) { arr = got; sp.edit().putString("cams", r.text).apply(); }
             } catch (Exception e) { Log.i(TAG, "fresh list: " + e.getClass().getSimpleName()); }
+            if (no.equals("gone")) House.gone(this); else if (no.equals("cams")) sp.edit().putString("cams", "[]").apply();
+            final JSONArray l = no.isEmpty() ? arr : new JSONArray();
+            Log.i(TAG, "fresh list: " + r.code + (no.isEmpty() ? "" : " " + no) + ", " + l.length() + " camera(s)");
+            h.post(() -> { if (gen == freshGen && !isFinishing() && !stopped) { why = no; build(l); } });
         }).start();
+    }
+    String why = "";   // why the screen has no camera: "cams" = shut from his phone, "gone" = the TV's link was undone, "" = none came yet
+    boolean stopped;
+    /** the house's word every few seconds (Upd): he moved the cameras' switch of the TV while this is on the screen */
+    void house(JSONObject j) {
+        boolean open = j.optInt("cams", 1) == 1;
+        if (open != why.equals("cams")) return;
+        Log.i(TAG, "the cameras were " + (open ? "opened" : "shut") + " from his phone");
+        fresh(getSharedPreferences("tv", MODE_PRIVATE), new JSONArray());
     }
 
     int freshGen = 0;
-
-    static String names(JSONArray a) {
-        StringBuilder b = new StringBuilder();
-        for (int k = 0; k < a.length(); k++) { JSONObject o = a.optJSONObject(k); if (o != null) b.append(o.optString("n")).append(' ').append(o.optString("lo")).append('|'); }
-        return b.toString();
-    }
 
     void build(JSONArray a) {
         for (Tile t : tiles) t.release();
@@ -300,7 +299,7 @@ public class LiveActivity extends Activity {
         FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         cl.bottomMargin = 20;
         root.addView(bar, cl);
-        h.removeCallbacks(blink); h.post(blink);
+        h.removeCallbacks(blink); if (tiles.isEmpty()) bar.setVisibility(View.GONE); else h.post(blink);   // (no camera: nothing is live)
         // «الكليبات» on the screen itself (he said Dec 17 «مش بعرف بالريموت اجيب الشاشه اللي فيها list الكليبات»: his
         // remote has no MENU / INFO key): bottom right, ⬇ from the lowest cameras reaches it, OK opens the clips
         clipsBtn = text("الكليبات  ▸", 22, true);
@@ -314,7 +313,19 @@ public class LiveActivity extends Activity {
         FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.RIGHT);
         bl.bottomMargin = 20; bl.rightMargin = 24;
         root.addView(clipsBtn, bl);
-        empty = text("مفيش كاميرات لسه: افتح البث الحي من تطبيق فريدة", 28, false);
+        // «الإصدار N» (Jan 2, 2027, his rule for every app): bottom left, ⬅ from «الكليبات» reaches it, OK looks for a newer one at once
+        verBtn = text("الإصدار " + Upd.mine(this), 18, false);
+        verBtn.setFocusable(true); verBtn.setClickable(true);
+        verBtn.setBackground(round(0x99000000, 0)); verBtn.setPadding(22, 10, 22, 10);
+        verBtn.setOnFocusChangeListener((v, f) -> {
+            v.setBackground(round(f ? 0xF2FFFFFF : 0x99000000, 0));
+            ((TextView) v).setTextColor(f ? Color.BLACK : Color.WHITE); ((TextView) v).setShadowLayer(f ? 0 : 4, 0, 1, Color.BLACK);
+        });
+        verBtn.setOnClickListener(v -> upd.look());
+        FrameLayout.LayoutParams vl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.LEFT);
+        vl.bottomMargin = 20; vl.leftMargin = 24;
+        root.addView(verBtn, vl);
+        empty = text(why.equals("cams") ? "الكاميرات مقفولة على التلفزيون من الموبايل" : why.equals("gone") ? "التلفزيون اتفك ربطه من الموبايل: افتح فريدة تاني واكتب كود جديد" : "مفيش كاميرات لسه: افتح البث الحي من تطبيق فريدة", 28, false);
         empty.setVisibility(tiles.isEmpty() ? View.VISIBLE : View.GONE);
         root.addView(empty, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         StringBuilder names = new StringBuilder();
@@ -325,7 +336,9 @@ public class LiveActivity extends Activity {
         if (!tiles.isEmpty()) tiles.get(0).box.requestFocus(); else clipsBtn.requestFocus();
     }
 
-    TextView clipsBtn; int lastTile;
+    TextView clipsBtn, verBtn; int lastTile;
+    final Upd upd = new Upd(this, () -> empty != null && tiles.isEmpty(), this::house);   // (cameras on the screen: nothing comes over them by itself)
+    @Override public boolean dispatchKeyEvent(KeyEvent e) { return upd.key(e) || super.dispatchKeyEvent(e); }
     final List<View> spare = new ArrayList<>();   // the empty boxes that fill the grid's last row
 
     void openClips(String how) {
@@ -430,16 +443,8 @@ public class LiveActivity extends Activity {
         if (nas == null || !nas.startsWith("http")) return;
         asking = true;
         new Thread(() -> {
-            String who = null;
-            try {
-                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(nas + "/live/speaker").openConnection();
-                c.setConnectTimeout(1500); c.setReadTimeout(1500);
-                if (c.getResponseCode() == 200) {
-                    java.io.InputStream in = c.getInputStream(); java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-                    byte[] buf = new byte[1024]; int n; while ((n = in.read(buf)) > 0) bo.write(buf, 0, n); in.close();
-                    who = new JSONObject(bo.toString("UTF-8")).optString("cam", "");
-                }
-            } catch (Exception e) { /* the NAS away: the old way (the remote's pick) */ }
+            String who = null; House.Res r = House.get(LiveActivity.this, "/live/speaker", 1500, 1500);
+            try { if (r.code == 200) who = new JSONObject(r.text).optString("cam", ""); } catch (Exception e) { /* the NAS away: the old way (the remote's pick) */ }
             final String w = who;
             h.post(() -> {
                 asking = false;
@@ -472,8 +477,15 @@ public class LiveActivity extends Activity {
             openClips("key " + code);
             return true;
         }
-        if (clipsBtn != null && clipsBtn.hasFocus()) {   // from the button: ⬆ / ⬅ back to the camera it came from
-            if ((code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_LEFT) && !tiles.isEmpty()) {
+        if (verBtn != null && verBtn.hasFocus()) {   // her number: ⬆ the camera it came from, ➡ the clips, OK looks for a newer build
+            if (code == KeyEvent.KEYCODE_DPAD_UP && !tiles.isEmpty()) { tiles.get(Math.min(lastTile, tiles.size() - 1)).box.requestFocus(); return true; }
+            if (code == KeyEvent.KEYCODE_DPAD_RIGHT) { clipsBtn.requestFocus(); return true; }
+            if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) { if (e.getRepeatCount() == 0) upd.look(); return true; }
+            if (code >= KeyEvent.KEYCODE_DPAD_UP && code <= KeyEvent.KEYCODE_DPAD_RIGHT) return true;
+        }
+        if (clipsBtn != null && clipsBtn.hasFocus()) {   // from the button: ⬆ back to the camera it came from, ⬅ her number
+            if (code == KeyEvent.KEYCODE_DPAD_LEFT && verBtn != null) { verBtn.requestFocus(); return true; }
+            if (code == KeyEvent.KEYCODE_DPAD_UP && !tiles.isEmpty()) {
                 tiles.get(Math.min(lastTile, tiles.size() - 1)).box.requestFocus(); return true;
             }
             if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
@@ -498,10 +510,12 @@ public class LiveActivity extends Activity {
         super.onBackPressed();
     }
 
-    @Override protected void onResume() { super.onResume(); hideBars(); h.post(ask); }
+    @Override protected void onResume() { super.onResume(); hideBars(); h.post(ask); upd.resume(); }
+    @Override protected void onPause() { super.onPause(); upd.pause(); }
+    @Override protected void onStart() { super.onStart(); stopped = false; }
 
     @Override protected void onStop() {   // off the screen = nothing pulls the cameras
-        super.onStop();
+        super.onStop(); stopped = true;
         h.removeCallbacks(ask);
         for (Tile t : tiles) t.release();
         if (!isFinishing()) { Log.i(TAG, "left the screen"); finish(); }

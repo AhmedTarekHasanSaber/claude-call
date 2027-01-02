@@ -185,6 +185,10 @@ def let_in(t, h, app=""):
         if h == _tab["get"]() or not P.farida_car.let(h): return ""   # (never the home's tablet; written first: a full disk takes no phone off its person)
         if i: _drop(i); _save()
         return "car"
+    if t.get("kind") == "tv":
+        if h == _tab["get"]() or not farida_kinds.tv_let(h): return ""
+        if i: _drop(i); _save()
+        return "tv"
     k = t.get("head") or t.get("who") or who(t.get("dev")); to = t.get("dev") or (head(k) if t.get("head") else "")
     if i and (i == to or not to and who(i) == k): _save(); return i   # (it is that one already)
     if i: _drop(i)
@@ -214,10 +218,12 @@ def op(o):
     """his page: {set: {id, n?, main?}} | {del: id} | {code: {who} | {dev}, kind?} → (what to tell him, the code or "")"""
     P = _places(); words = lambda s: " ".join(re.sub(r"[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>«»\"]", " ", str(s or "")).split())[:24]
     if o.get("del") == "car": farida_kinds.forget_car(); return "✓ العربية اتفك ربطها", ""   # (before the lock: it takes it itself)
+    if o.get("del") == "tv": farida_kinds.tv_forget(); return "✓ التلفزيون اتفك ربطه" + ("، والبيت لسه عارفه من عنوانه" if os.path.exists("/data/tv_ip") else ""), ""
     with _places().farida_car._lock:
         well()
         if isinstance(o.get("code"), dict):
             if o["code"].get("kind") == "car": return "car", P.code_new("+car", {"who": HIM, "kind": "car"})   # (agent.py opens the car's place too: a box whose app knows no code is let in by it. Jan 2, 2027: the code, as every device)
+            if o["code"].get("kind") == "tv": return "", P.code_new("+tv", {"who": HIM, "kind": "tv"})
             c = o["code"]; i, k, kind = str(c.get("dev") or ""), str(c.get("who") or ""), "tablet" if c.get("kind") == "tablet" else "phone"
             if i:
                 if i not in _d or i == TAB: raise ValueError("الجهاز ده مش موجود")

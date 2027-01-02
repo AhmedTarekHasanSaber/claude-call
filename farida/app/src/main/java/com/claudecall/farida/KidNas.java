@@ -40,7 +40,7 @@ final class KidNas {
 
     static Res call(Context c, String method, String path, String body) {
         String lan = prefs(c).getString("nas", ""), raw = prefs(c).getString("ts", ""), pre = local24();
-        if (raw.isEmpty()) raw = Nas.tsOwn(c);   // (Jan 1, 2027: a device that was never at home knows the address her APK came with)
+        if (Kind.tv(c)) raw = ""; else if (raw.isEmpty()) raw = Nas.tsOwn(c);   // (Jan 1, 2027: a device that was never at home knows the address her APK came with)
         if (lan.isEmpty() && pre != null && !prefs(c).getBoolean("paired", false)) lan = find(c);   // (being linked on a Wi-Fi: the house is looked for there first, his rule «at home never through Tailscale»)
         if (pre == null || !lan.startsWith("http://" + pre)) lan = "";   // the home Wi-Fi door only on the same /24 it was found on
         // his rule (Dec 30): on the house Wi-Fi the LAN door alone, never Tailscale; Tailscale only on mobile data or another Wi-Fi

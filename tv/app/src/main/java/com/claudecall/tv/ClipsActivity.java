@@ -202,22 +202,22 @@ public class ClipsActivity extends Activity {
             msg.setVisibility(View.VISIBLE); panel.setVisibility(View.GONE);
             return;
         }
-        final String base = nas;
         new Thread(() -> {
-            String js = null;
-            try {
-                HttpURLConnection c = (HttpURLConnection) new URL(base + "/clips.json").openConnection();
-                c.setConnectTimeout(5000); c.setReadTimeout(8000);
-                try (InputStream in = c.getInputStream()) {
-                    ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] buf = new byte[8192]; int k;
-                    while ((k = in.read(buf)) > 0) o.write(buf, 0, k);
-                    js = o.toString("UTF-8");
-                } finally { c.disconnect(); }
-            } catch (Exception e) { Log.w(TAG, "clips list: " + e.getClass().getSimpleName()); }
-            final String got = js;
-            h.post(() -> { shown(got); h.postDelayed(refresh, 60000); });
+            House.Res r = House.get(this, "/clips.json", 5000, 8000);
+            if (r.code != 200) Log.w(TAG, "clips list: " + r.code);
+            final String got = r.code == 200 ? r.text : null; final boolean no = House.no(r).equals("cams");
+            h.post(() -> { if (isFinishing() || isDestroyed()) return; if (no) shut(); else shown(got); h.removeCallbacks(refresh); h.postDelayed(refresh, no ? 15000 : 60000); });
         }).start();
     }
+
+    /** Jan 2, 2027: he shut the cameras on the TV from his phone: no list, and a camera's clip that plays from it stops */
+    void shut() {
+        if (viewMode) return;
+        clips.clear(); line.clear(); if (playing != null) next();
+        build(null); msg.setText("الكاميرات وكليباتها مقفولة على التلفزيون من الموبايل"); msg.setVisibility(View.VISIBLE);
+    }
+
+    final Upd upd = new Upd(this, () -> !viewMode && playing == null, null);   // (a clip, a film or his bulletin on the screen: nothing comes over it)
 
     void shown(String js) {
         if (viewMode) return;
@@ -470,7 +470,7 @@ public class ClipsActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
-        int code = e.getKeyCode();
+        int code = e.getKeyCode(); if (upd.key(e)) return true;
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE || code == KeyEvent.KEYCODE_MUTE) {
             if (e.getAction() == KeyEvent.ACTION_DOWN) volumeKey(code);
             return true;
@@ -614,7 +614,8 @@ public class ClipsActivity extends Activity {
         super.onBackPressed();
     }
 
-    @Override protected void onResume() { super.onResume(); hideBars(); }
+    @Override protected void onResume() { super.onResume(); hideBars(); upd.resume(); }
+    @Override protected void onPause() { super.onPause(); upd.pause(); }
 
     @Override protected void onStop() {   // off the screen = nothing streams
         super.onStop();

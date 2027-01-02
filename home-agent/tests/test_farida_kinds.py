@@ -88,6 +88,24 @@ class Car(Base):
         code = D.op({"code": {"who": "him", "kind": "car"}})[1]
         with mock.patch.object(C.os, "replace", side_effect=OSError("full")): self.assertEqual(post(code, "car", k="cd" * 32)[0], 403)
         self.assertTrue(C.is_car(key)); self.assertTrue(D.of("cd" * 32))   # (a disk that is full: the car stays the car, the phone its person's)
+    def test_the_tvs_code(self):
+        # Jan 2, 2027: the TV the same way as the car: «اربط التلفزيون» under his name, typed on it, on the home Wi-Fi; no phone and no car can use it, and it can use none of theirs
+        key, post = "ab" * 32, lambda c, kind, ip="10.0.0.9", k="ab" * 32: A._board_post("/board/pair", ip, k, {"code": c, "key": k, "kid": 1, "kind": kind})
+        new = lambda **k: D.op({"code": {"who": "him", **k}})[1]
+        w, code = D.op({"code": {"who": "him", "kind": "tv"}}); self.assertEqual(w, ""); self.assertRegex(code, r"^\d{6}$"); mine, car = new(), new(kind="car")
+        for kind in ("phone", "car", "", None, ["tv"]): self.assertEqual(post(code, kind, k="cd" * 32)[0], 403, kind)
+        for c in (mine, car, "000000"): s, r = post(c, "tv"); self.assertEqual(s, 403); self.assertNotIn("أماكني", r["error"])
+        s, r = post(code, "tv", "100.70.0.3"); self.assertEqual(s, 403); self.assertIn("واي فاي البيت", r["error"]); self.assertFalse(K.tv_in()); self.assertFalse(C.paired())
+        self.assertEqual(post(code, "tv"), (200, {"ok": True, "only": "tv", "kind": "tv"})); self.assertTrue(K.is_tv(key)); self.assertFalse(D.of(key)); self.assertFalse(C.is_car(key))
+        with open(K.FILE) as fh: self.assertNotIn(key, fh.read())
+        self.assertEqual(post(code, "tv", k="ef" * 32)[0], 403); self.assertTrue(K.is_tv(key))   # (once)
+        self.assertEqual(post(mine, "phone", k="cd" * 32)[0], 200)
+        with mock.patch.dict(D._tab, {"get": lambda: P._hash("12" * 32)}): self.assertEqual(post(new(kind="tv"), "tv", k="12" * 32)[0], 403); self.assertTrue(K.is_tv(key))   # (the home's tablet is never the TV)
+        code = new(kind="tv")
+        with mock.patch.object(K.os, "replace", side_effect=OSError("full")): self.assertEqual(post(code, "tv", k="cd" * 32)[0], 403)
+        self.assertTrue(K.is_tv(key)); self.assertTrue(D.of("cd" * 32))
+        K.switch("tv", "news", 0); K._load()["tv"]["one"] = 1; self.assertEqual([(x["id"], x["in"]) for x in A._farida_things()], [("tv", 1)])
+        self.assertTrue(D.op({"del": "tv"})[0].startswith("✓")); self.assertFalse(K.is_tv(key)); self.assertFalse(K.may("tv", "news")); self.assertTrue(K.one())   # (its link alone)
     def test_his_phone_opens_the_cars_place_and_it_shows_once_it_is_in(self):
         self.assertEqual(A._farida_things() if not os.path.exists("/data/tv_ip") else [], [])
         with mock.patch.object(A, "_farida_tab_key", return_value=""):
@@ -96,6 +114,115 @@ class Car(Base):
         self.assertTrue(C.open_now()); self.assertTrue(C.take("ab" * 32, True)); C.seen("lan", v=179); K.name("car", "x")
         r = K.rows(car=(C.S["t"], C.S["v"])); self.assertEqual([(x["id"], x["kind"], x["v"], x["ago"], x["n"]) for x in r], [("car", "car", 179, 0, "x")])
         self.assertEqual(D.op({"set": {"id": "tv", "n": "الصالة"}})[1], ""); self.assertEqual(K.rows(tv=(0, 178))[0]["n"], "الصالة")
+
+
+class AtTheDoor(Base):
+    """Jan 2, 2027: what the TV itself asks the house for"""
+    IP = "10.0.0.9"
+    def setUp(self):
+        super().setUp(); A.TV_UPD.update(got=0, all=0, look="", at=0.0, free=False, want=0); A.TV_UPD["in"] = False; A._tv_seen["ip"] = ""
+        p = mock.patch.object(A, "_tv_ip", side_effect=lambda: self.IP); p.start(); self.addCleanup(p.stop); self.addCleanup(A.TV_UPD.update, at=0.0, look="", want=0); self.addCleanup(A._tv_seen.update, ip="")
+    def door(self):
+        """the house's own door on this machine → get(path, key)"""
+        import http.server, threading, urllib.request, urllib.error
+        box = []; real = http.server.ThreadingHTTPServer
+        def one(at, h): box.append(real(("127.0.0.1", 0), h)); return box[0]
+        for o, n, v in ((A, "CLIPS", self.d), (A, "_clips_list", lambda: [{"name": "a.mp4", "t": 1}]), (A, "live_cams_now", lambda ip="": [{"n": "Cam1", "lo": "rtsp://x"}]), (A, "speaker_now", lambda: {"cam": ""}), (A, "_portal_cams", lambda: [])):
+            p = mock.patch.object(o, n, v); p.start(); self.addCleanup(p.stop)
+        with mock.patch.object(http.server, "ThreadingHTTPServer", one):
+            threading.Thread(target=A.serve_clips, daemon=True).start()
+            while not box: time.sleep(.01)
+        self.addCleanup(box[0].shutdown)
+        def get(path, key=""):
+            q = urllib.request.Request(f"http://127.0.0.1:{box[0].server_address[1]}{path}", headers={"X-Farida-Key": key} if key else {})
+            try:
+                with urllib.request.urlopen(q, timeout=5) as r: return r.status, json.loads(r.read())
+            except urllib.error.HTTPError as e:
+                with e: return e.code, json.loads(e.read())
+        return get
+    def test_the_cameras_he_shut_are_refused_to_the_tvs_own_menu(self):
+        self.IP = "127.0.0.1"; get = self.door()
+        for p in ("/live.json", "/clips.json", "/live/speaker", "/cams.json"): self.assertEqual(get(p)[0], 200, p)
+        P.switch({"id": "tv", "k": "cams", "v": 0})
+        for p in ("/live.json", "/clips.json", "/clips.json?x=1", "/live/speaker", "/cams.json", "/cam/Cam1.jpg", "/tv2/cams.json"): self.assertEqual(get(p), (403, {"error": "shut", "shut": "cams"}), p)
+        self.assertEqual(get("/tv/app.json?free=1")[1]["cams"], 0)   # (the screen that is on hears of it too)
+        self.IP = "10.0.0.9"; self.assertEqual(get("/clips.json")[0], 200)   # (another screen of the house asks: its own list)
+        P.switch({"id": "tv", "k": "cams", "v": 1}); self.IP = "127.0.0.1"; self.assertEqual(get("/live.json")[0], 200)
+    def test_the_key_his_code_let_in_is_the_tv_from_any_address(self):
+        get = self.door(); key = "ab" * 32
+        self.assertEqual(get("/live.json"), (403, {"error": "the TV only"})); self.assertEqual(get("/live.json", key), (403, {"error": "the TV only", "gone": 1})); self.assertEqual(get("/tv/app.json")[0], 403)
+        self.assertTrue(K.tv_let(K._hash(key)))
+        for p in ("/live.json", "/live/speaker", "/tv/app.json"): self.assertEqual(get(p, key)[0], 200, p)
+        K.switch("tv", "cams", 0); self.assertEqual(get("/live.json", key)[0], 403); self.assertEqual(get("/clips.json")[0], 403)   # (and without its key, from where it asked last)
+        K.tv_forget(); K.switch("tv", "cams", 1); self.assertEqual(get("/live.json", key)[1].get("gone"), 1)
+    def test_a_list_kept_from_before_opens_nothing_through_the_relay(self):
+        import socket, threading
+        up = socket.socket(); up.bind(("127.0.0.1", 0)); up.listen(4); self.addCleanup(up.close); port = up.getsockname()[1]
+        def serve():
+            while True:
+                try: c, _ = up.accept()
+                except OSError: return
+                c.sendall(b"hello"); c.close()
+        threading.Thread(target=serve, daemon=True).start(); self.IP = "127.0.0.1"
+        with mock.patch.dict(A.RELAYS, clear=True):
+            at = A._relay("127.0.0.1", port); self.addCleanup(A.RELAYS[port][0].close)
+            def hear():
+                with socket.create_connection(("127.0.0.1", at), timeout=5) as s:
+                    try: return s.recv(9)
+                    except OSError: return b""
+            self.assertEqual(hear(), b"hello"); K.switch("tv", "cams", 0); self.assertEqual(hear(), b""); self.IP = "10.0.0.9"; self.assertEqual(hear(), b"hello")   # (the tablet's cameras go on)
+    def look(self, **s):
+        """his press on the number; the TV has 182, GitHub has s["new"] → what was done on the TV"""
+        import hashlib, io
+        apk = b"PK" + b"1" * 400_000; s = {"have": "182", "new": 183, "focus": "com.google.android.tvlauncher/.Home", "gives": True, "net": True, **s}; did = []; seen = []
+        class R(io.BytesIO): headers = {"Content-Length": str(len(apk))}
+        def get(u, timeout=0):
+            if not s["net"]: raise OSError("no net")
+            return io.BytesIO(json.dumps({"versionCode": s["new"], "sha256": hashlib.sha256(apk).hexdigest()}).encode()) if ".json" in u else R(apk)
+        def tv(*a, **k):
+            did.append(a)
+            if a[0] == "install":
+                seen.append(A._tv_upd({"free": "1"})["st"])
+                if s["gives"]: s["have"] = str(s["new"])
+            return {"abi": "armeabi-v7a,armeabi", "appver": s["have"], "status": "on", "focus": s["focus"]}.get(a[0], "")
+        K._load()["tv"] = {"one": 1}; A.TV_APP_TRY.update(t=0 if s.get("auto") else time.time(), want=s["new"]); self.addCleanup(A.TV_APP_TRY.update, t=0, want=0); self.addCleanup(A.TV_APP_TRY.pop, "seen", None); self.addCleanup(A._tv32.update, v=0); A._tv32["v"] = 0
+        with mock.patch.object(A, "tv", tv), mock.patch.object(A.urllib.request, "urlopen", side_effect=get), mock.patch.object(A, "TV32_APK", self.d + "/tv.apk"), mock.patch.object(A, "TV_APP", K.ONE), mock.patch.object(A, "_photos_tv_assert"), mock.patch.object(A, "_farida_apk_v", return_value=s["new"]):
+            if s.get("auto"): A._tv_app_ready()
+            else:
+                self.assertIn(A._tv_upd({"free": "0", "look": "1"})["look"], ("go", "no", "mine")); t = time.time() + 20
+                while A.TV_UPD["look"] == "go" and time.time() < t: time.sleep(.01)
+        self.seen = seen; return [a for a in did if a[0] in ("install", "app")]
+    def test_a_press_on_her_number(self):
+        did = self.look(); self.assertEqual([a[0] for a in did], ["install", "app"]); self.assertEqual(A.TV_UPD["look"], "mine"); self.assertEqual(self.seen, ["in"])   # (at once, whatever the six hours say; her screen again after it)
+        self.assertEqual(self.look(have="183"), []); self.assertEqual(A.TV_UPD["look"], "mine")
+        self.assertEqual(self.look(net=False), []); self.assertEqual(A.TV_UPD["look"], "no")
+        self.assertEqual([a[0] for a in self.look(gives=False)], ["install"]); self.assertEqual(A.TV_UPD["look"], "bad")
+        self.assertEqual([a[0] for a in self.look(focus="com.plexapp.android/.Main")], ["install"])   # (he opened a film meanwhile: nothing comes over it)
+    def test_by_itself_never_over_cameras_or_a_clip(self):
+        go = lambda: [a[0] for a in self.look(auto=1)]; was = lambda ago, free: A.TV_UPD.update(at=time.time() - ago, free=free)
+        was(3, False); self.assertEqual(go(), []); self.assertEqual(A.TV_APP_TRY["t"], 0)   # (looked at again at the next round, not in six hours)
+        was(3, True); self.assertEqual(go(), ["install", "app"])
+        was(60, False); self.assertEqual(go(), ["install"])   # (her screen left long ago: put on behind, and nothing opens)
+    def test_the_bytes_are_counted_and_a_short_file_is_refused(self):
+        import io
+        class R(io.BytesIO): headers = {"Content-Length": "600000"}
+        st = []
+        class S(R):
+            def read(self, n=-1): st.append(A._tv_upd({"free": "1"})["st"]); return super().read(n)
+        with mock.patch.object(A.urllib.request, "urlopen", return_value=S(b"1" * 600_000)): self.assertEqual(len(A._tv_get("x", 1)), 600_000)
+        self.assertEqual(st, ["0/600000", "262144/600000", "524288/600000", "600000/600000"]); self.assertEqual(A._tv_upd({})["st"], "")
+        with mock.patch.object(A.urllib.request, "urlopen", return_value=R(b"1" * 9)), self.assertRaises(ValueError): A._tv_get("x", 1)
+    def test_the_tvs_screen_says_what_every_app_says(self):
+        """«ال updates نفس الشكل و القواعد»: upd.js's words are the TV's"""
+        import re
+        r = os.path.join(os.path.dirname(__file__), "..", "..")
+        with open(r + "/farida/app/src/main/assets/upd.js", encoding="utf-8") as fh: js = re.sub(r"^\s*//.*$", "", fh.read(), flags=re.M)
+        with open(r + "/tv/app/src/main/java/com/claudecall/tv/Upd.java", encoding="utf-8") as fh: java = fh.read()
+        with open(r + "/farida/app/src/main/assets/app.js", encoding="utf-8") as fh: app = fh.read()
+        said = [w for w in re.findall(r'"([^"\n]*[\u0600-\u06ff][^"\n]*)"', js)]; self.assertGreater(len(said), 9)
+        for w in said: self.assertIn('"' + w + '"', java)
+        for w in ("بدوّر على نسخة جديدة…", "لقيت النسخة ", "، بتنزل وهرجع على طول", "دي آخر نسخة ✓", "البيت مش بيرد دلوقتي، هجرّب تاني"): self.assertIn(w, java); self.assertIn(w, app)
+        with open(r + "/tv/app/src/main/java/com/claudecall/tv/LiveActivity.java", encoding="utf-8") as fh: self.assertIn('text("الإصدار " + Upd.mine(this)', fh.read())
 
 
 class OneOnTheTv(Base):
