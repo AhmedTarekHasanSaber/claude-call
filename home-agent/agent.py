@@ -28,6 +28,7 @@ import farida_places   # Dec 28: his places by name: what is said when he arrive
 import farida_map   # Dec 26: the house's own map of Egypt and his pin, for «بابا وصل البيت» (farida-tablet)
 import farida_car   # Dec 26: her app in his car, a second device with a key and a role of its own (asked for by farida-car)
 import farida_bday   # Dec 26: the birthdays of the people she knows: who is how old, whose day is near (farida-tablet)
+import device_stats   # Jan 2, 2027: every app says how the device it runs on is (farida-tablet)
 import farida_news_tv   # Dec 31: the same bulletin on the TV, when he says so (farida-tablet)
 import farida_news   # Dec 28: his morning bulletin, made at night in her voice (farida-tablet)
 import farida_prints   # Dec 31: one clear picture of each night event of the cameras, for the bulletin (farida-tablet)
@@ -1470,6 +1471,15 @@ def serve_clips(outside=False):
                 qs = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
                 _tv_hub.start(); _tv_hub.set_view(qs.get("v", "grid"), qs.get("cam", ""))
                 return self._send(200, {"ok": True})
+            if not outside and self.path.split("?")[0] in ("/farida/stats", "/board/stats", "/tv/stats"):   # Jan 2: the numbers of the device an app runs on (device_stats.py), by the device's own key
+                try: n = int(self.headers.get("Content-Length") or 0)
+                except ValueError: n = -1
+                if n < 0 or n > 512 * 1024: return self._send(413, {"error": "too big"})
+                raw = self.rfile.read(n); w = _stats_who(self.path.split("?")[0], self.client_address[0], self.headers)
+                if not w: return self._send(403, {"error": "not paired"})
+                try: obj = json.loads(raw or b"{}")
+                except (ValueError, RecursionError): return self._send(400, {"error": "not json"})
+                return self._send(*device_stats.take(w[0], w[1], obj))
             if not outside and self.path.startswith("/farida/"): return self._farida_post(self.path.split("?")[0])
             if not outside and self.path.split("?")[0] in farida_pal.MAX:
                 p = self.path.split("?")[0]
@@ -11559,6 +11569,26 @@ def _farida_tab_set(h):
     diag("farida: another tablet took the home tablet's place, by his code")
 farida_devices._tab.update(get=lambda: _farida_tab_key(), set=lambda h: _farida_tab_set(h))
 
+def _stats_who(p, ip, h):
+    """whose numbers these are → (the device's short name, its kind), None = a key the house doesn't know (never a first pairing from here)"""
+    if p == "/tv/stats":
+        try: t = open("/data/tv_ip").read().strip()
+        except OSError: t = ""
+        return ("tv", "tv") if t and ip == t else None
+    if p == "/board/stats":
+        k = h.get("X-Board-Key", ""); i = farida_devices.of(k)
+        if i: return (farida_devices.who(i) + "-" + i, "board")
+        return ("board-" + farida_board._hash(k)[:4], "board") if farida_board.key_ok(k) else None
+    k = h.get("X-Farida-Key", ""); i = farida_devices.of(k)
+    if farida_car.is_car(k): return ("car", "car")
+    if i and i != farida_devices.TAB: return (farida_devices.who(i) + "-" + i, "phone")
+    return ("tablet", "tablet") if k and _farida_paired(k, ip, first=False) else None
+
+def _stats_keep(day, data, days):
+    """a day's lines on the HDDs, what is older than `days` gone → (rc, out)"""
+    d = farida_name.HDD_DIR + "/devstats"
+    return farida_name._ssh(f"{farida_name.ready_cmd()} && mkdir -p {d} && cat > {d}/{day}.jsonl && find {d} -name '*.jsonl' -mtime +{int(days)} -delete", data, timeout=120)
+
 def _farida_role(key, ip):
     """whose key this is: "tablet" | "car" | "other" (somebody else's while a tablet is paired) | "" (no key said, or no tablet paired yet: as before)"""
     try:
@@ -13161,6 +13191,7 @@ def farida_cmd(what):
     if what in ("car", "car forget"): return farida_car.forget() if what == "car forget" else farida_car.view()
     if what == "genie" or what.startswith("genie "): return farida_genie.cmd(what[6:])   # Dec 29: «الجنية فريدة»: counts; "genie get id|article|name;;…" = these pictures now; "genie del <name>"
     if what == "road" or what.startswith("road "): return farida_news.farida_road.cmd(what[5:])   # Dec 31: the way to work now
+    if what == "stats" or what.startswith("stats "): return device_stats.cmd(what[6:])   # Jan 2: every device's numbers and its verdict (only looking)
     if what == "news tv": return farida_news_tv.cmd()   # (only looking: never put on the TV from here)
     if what == "news" or what.startswith("news "): return farida_news.cmd(what[5:])   # Dec 28: the morning bulletin: how far it is; "news make", "news heads"
     if what == "faces album":   # Dec 28: would the album's faces name the looks her own camera took: numbers only
@@ -16832,6 +16863,9 @@ def devices(msg, out=None):
                 ntfy.keep_only("st", "farida_where", {"id": rid, "kind": "devices", "farida_where": a}); t = threading.Timer(90, ntfy.drop_key, ("st", "farida_where", 80)); t.daemon = True; t.start(); return
             try: ntfy.keep("st", {"id": rid, "kind": "devices", **farida_places_op(req)}); return
             except ValueError as e: ntfy.keep("st", {"id": rid, "kind": "devices", "error": str(e)}); return
+        if op == "dev_stats":   # Jan 2: his own app's numbers of his phone (notes/devices/stats.md): signed like every order, at the home door
+            if not msg.get("_lan") or msg.get("_farida"): ntfy.keep("st", {"id": rid, "kind": "devices", "error": "home door only"}); return
+            code, b = device_stats.take("admin", "admin", req); ntfy.keep("st", {"id": rid, "kind": "devices", **({"result": "ok", "n": b["n"]} if code == 200 else {"error": b["error"]})}); return
         if op == "farida_road":   # Dec 31: TomTom's key and whose work is where, from his app (home Wi-Fi / Tailscale only; never ntfy; the key is in no answer but the one below)
             if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out": ntfy.keep("st", {"id": rid, "kind": "devices", "error": "home door only"}); return
             if req.get("backup"):   # Jan 2 «زرار backup restore لكل المفاتيح فملف واحد»: the key itself, once, for the file his phone seals with his password; gone from here in 90 s
@@ -17565,6 +17599,7 @@ if __name__ == "__main__":
     threading.Thread(target=farida_meet.loop, daemon=True).start()   # build 85: the meetings' pieces to words, their summaries
     farida_say.setup(conf=_farida_conf, heard=_say_heard, diag=diag, busy=lambda: bool(farida_meet.holds()), think=_board_think); threading.Thread(target=farida_say.loop, daemon=True).start(); threading.Thread(target=farida_places_loop, daemon=True, name="places-voice").start()   # build 100: the stars board's sentences in her voice
     farida_news.setup(diag=diag, gem=_gem_json, wx=_news_wx, house=_news_house, shots=_news_shots, shot=_news_shot, name=lambda: _farida_conf().get("call"), busy=lambda: bool(farida_meet.holds()), model=AGENT_MODEL, phone=lambda: PHONE_APP.get("vc"), send=lambda m: ntfy.publish("q", {**WHO, **m})); threading.Thread(target=farida_news.loop, daemon=True, name="news").start()   # Dec 28: his morning bulletin
+    device_stats.setup(dir=_snap_dir, ssh=_stats_keep, diag=diag); threading.Thread(target=device_stats.loop, daemon=True, name="device-stats").start()
     farida_news.setup(ontv=farida_news_tv.post); farida_news_tv.setup(tv=tv, base=_clips_url, diag=diag, hold=lambda: bool(farida_meet.holds()), take=_tv_take, restore=_tv_restore, release=_tv_release, wake=_tv_news_wake, player=_tv_news_player, vol=_tv_news_vol, keep=lambda: TV_ORIGIN.get("by") == "bulletin" and TV_ORIGIN.update(t=time.time()),
                                                                       origin=lambda: TV_ORIGIN if time.time() - TV_ORIGIN.get("t", 0) < 1800 else {}, room=_snap_dir, guest=_farida_guest); threading.Thread(target=farida_news_tv.loop, daemon=True, name="news-tv-draw").start()   # Dec 31
     farida_board_tv.setup(tv=tv, base=_clips_url, diag=diag, busy=lambda: bool(TV_ORIGIN)); farida_say.on_kick(farida_board_tv.kick); threading.Thread(target=farida_board_tv.loop, daemon=True, name="board-tv").start()   # Dec 27: and on the TV
