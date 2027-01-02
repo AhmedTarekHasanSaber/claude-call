@@ -12,7 +12,7 @@ def line(i, **k):
 class Stats(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp(); self.log, self.hdd = [], []
-        for x in (D.L, D.AT, D.VERS): x.clear()
+        for x in (D.L, D.AT, D.VERS, D._cnt): x.clear()
         D._st.update(read=False, night="")
         D.setup(dir=lambda: self.d, file=self.d + "/vers.json", ssh=lambda day, b, n: (self.hdd.append((day, b, n)), (0, b""))[1], diag=self.log.append)
 
@@ -53,6 +53,12 @@ class Stats(unittest.TestCase):
             b = json.dumps({"lines": [dict(line(1), t=int(time.time()) - 60)]}).encode()
             self.assertEqual([post("good", b), post("bad", b), post("good", b"x")], [200, 403, 400]); self.assertEqual(len(D.L["k1-ab"]), 1)
         self.assertIsNone(agent._stats_who("/farida/stats", "127.0.0.1", {"X-Farida-Key": "f" * 64}), "never a first pairing from here")
+
+    def test_too_much_or_broken_never_stops_it(self):
+        self.assertEqual(D.take("a", "phone", {"lines": [line(1, x="y" * 9000), line(2, ends=[[1], {"t": "x", "why": {}}], opens={"a": 1}, home=[1], v=1e300)]}, NOW), (200, {"ok": True, "n": 1}))
+        with mock.patch.object(D, "clean", side_effect=ValueError): self.assertEqual(D.take("a", "phone", {"lines": [line(3)]}, NOW)[0], 400)
+        for i in range(9): D.take("b", "phone", {"lines": [line(1)] * 300}, NOW)
+        self.assertEqual(D.take("b", "phone", {"lines": [line(1)] * 300}, NOW)[0], 200); self.assertEqual(D.take("b", "phone", {"lines": [line(1)]}, NOW)[0], 429); self.assertEqual(D.take("b", "phone", {"lines": [line(1)]}, NOW + 86400)[0], 200)
 
     def test_only_looking(self):
         for w in ("stats", "stats tablet", "stats k1-ab12 50"): self.assertTrue(mcp_server.LOOK_FARIDA.fullmatch(w))

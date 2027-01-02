@@ -10,10 +10,11 @@ NUM = {"t", "v", "sdk", "cores", "front", "scr", "up_s", "ram_free_mb", "ram_mb"
 WORD = {"home": ("wifi", "ts", "other", "none")}
 KINDS = ("phone", "tablet", "car", "tv", "admin", "board")
 WHY = ("crash", "anr", "lowmem", "hand", "self", "killed", "update", "other")
-DAY, KEEP, MOST, DAYS = 86400, 1500, 300, 14   # (1500 lines: a day of the car's, one a minute)
+DAY, KEEP, MOST, DAYS, A_DAY, LONG = 86400, 1500, 300, 14, 3000, 4096   # (1500 lines: a day of the car's, one a minute)
 L, AT, VERS = {}, {}, {}   # {device: its lines}, {device: when it last sent}, {device: {build: {...}}}
 _h = {"dir": lambda: "/tmp", "file": "/data/device_stats.json", "ssh": None, "diag": None, "name": lambda d: d}
-_lock = threading.RLock(); _st = {"read": False, "night": "", "said": {}}
+_lock = threading.RLock(); _cnt = {}   # {device: [the day, how many lines it sent in it]}
+_st = {"read": False, "night": "", "said": {}}
 
 def setup(**k): _h.update(k)
 def _ram(): return os.path.join(_h["dir"](), "devstats.jsonl")
@@ -44,10 +45,21 @@ def clean(x, kind, now):
     o["kind"] = kind; return o
 
 def take(dev, kind, obj, now=None):
+    """the door: whatever comes, the agent goes on"""
+    try: return _take(dev, kind, obj, now)
+    except Exception as e:
+        if _h["diag"]: _h["diag"](f"device numbers: {dev}: a batch that could not be read ({type(e).__name__})")
+        return 400, {"error": "not read"}
+
+def _take(dev, kind, obj, now=None):
     """{"lines": [line, …]} of a device the door knows → (code, body). 200 = kept: the app may drop them"""
     now = now or time.time(); ls = obj.get("lines") if isinstance(obj, dict) else None
     if not isinstance(ls, list): return 400, {"error": "lines"}
     if len(ls) > MOST: return 413, {"error": f"at most {MOST} lines"}
+    day = int(now // DAY); c = _cnt.setdefault(dev, [day, 0])
+    if c[0] != day: c[:] = [day, 0]
+    if c[1] + len(ls) > A_DAY: return 429, {"error": f"at most {A_DAY} lines a day"}
+    c[1] += len(ls); ls = [x for x in ls if isinstance(x, dict) and len(json.dumps(x)) <= LONG]
     _load(now); new = [y for y in (clean(x, kind if kind in KINDS else "phone", now) for x in ls) if y]
     with _lock:
         q = L.setdefault(dev, collections.deque(maxlen=KEEP)); had = {x["t"] for x in q}; new = [x for x in new if x["t"] not in had and not had.add(x["t"])]   # (the same batch again, its answer lost on the way: once)

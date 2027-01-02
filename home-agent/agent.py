@@ -16864,7 +16864,7 @@ def devices(msg, out=None):
                 ntfy.keep_only("st", "farida_where", {"id": rid, "kind": "devices", "farida_where": a}); t = threading.Timer(90, ntfy.drop_key, ("st", "farida_where", 80)); t.daemon = True; t.start(); return
             try: ntfy.keep("st", {"id": rid, "kind": "devices", **farida_places_op(req)}); return
             except ValueError as e: ntfy.keep("st", {"id": rid, "kind": "devices", "error": str(e)}); return
-        if op == "dev_stats":   # Jan 2: his own app's numbers of his phone (notes/devices/stats.md): signed like every order, at the home door
+        if op in ("dev_stats", "device_stats"):   # Jan 2: his own app's numbers of his phone (notes/devices/stats.md): signed like every order, at the home door
             if not msg.get("_lan") or msg.get("_farida"): ntfy.keep("st", {"id": rid, "kind": "devices", "error": "home door only"}); return
             code, b = device_stats.take("admin", "admin", req); ntfy.keep("st", {"id": rid, "kind": "devices", **({"result": "ok", "n": b["n"]} if code == 200 else {"error": b["error"]})}); return
         if op == "farida_road":   # Dec 31: TomTom's key and whose work is where, from his app (home Wi-Fi / Tailscale only; never ntfy; the key is in no answer but the one below)
