@@ -127,4 +127,11 @@ class Road(unittest.TestCase):
             with mock.patch.object(N.time, "time", lambda: NOW + 3600): self.assertNotIn("road", [x["k"] for x in N.rows(d)])   # (an old one isn't told)
         self.assertNotIn(KEY, " ".join(said))
 
+    def test_after_the_bulletins_hours_too(self):   # Jan 2, he said «الخريطه مش بتظهر»: at 13:54 the ways had stopped with the bulletin's making, at one o'clock
+        R._save({"key": KEY}); at = lambda h: NOW - (NOW + 7200) % 86400 + h * 3600; ran = []
+        with mock.patch.object(N, "DIR", self.d.name), mock.patch.object(N, "_phone", lambda: None), mock.patch.object(N, "_voice", lambda: ("k", "Aoede")), mock.patch.object(N, "_road_step", lambda t, c=None: ran.append(t)), mock.patch.dict(N._st, {"force": False, "busy": "", "shoot": False}):
+            import time as T; day = T.strftime("%F", T.localtime(at(14))); N._keep({"day": day, "items": [], "done": 1}); h = T.localtime(at(14)).tm_hour
+            self.assertEqual(N.once(at(14)), 120); self.assertEqual(len(ran), 1, h); N.once(at(20)); self.assertEqual(len(ran), 1)
+            N._keep({"day": day, "ed": "eve", "items": [], "done": 1}); N.once(at(15)); self.assertEqual(len(ran), 1)
+
 if __name__ == "__main__": unittest.main()

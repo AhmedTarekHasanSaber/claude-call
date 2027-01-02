@@ -812,7 +812,13 @@ def once(now=None, connect=None, get=None):
     """→ seconds till the next step"""
     _phone(); now = now or time.time(); lt = time.localtime(now); h = lt.tm_hour + lt.tm_min / 60; today = time.strftime("%F", lt); d = _load()
     eve = h >= 14; a, b = (EVE, EVE_END) if eve else (START, END); tag = today + ("e" if eve else "")
-    if not _st["force"] and not _st["busy"] and not _st.get("shoot") and not a <= h < b: return 900 if not (START - .5 < h < START or EVE - .5 < h < EVE) else 120
+    if not _st["force"] and not _st["busy"] and not _st.get("shoot") and not a <= h < b:
+        if d.get("day") == today and not d.get("ed") and farida_road.due(now):   # (Jan 2, he said «الخريطه مش بتظهر»: the ways stopped with the bulletin's own hours, at one o'clock; they go on till farida_road.TILL)
+            try:
+                if not (_h["busy"] and _h["busy"]()) and _voice()[0]: _road_step(now, connect)
+            except Exception as e: _diag("the way to work: " + type(e).__name__)
+            return 120
+        return 900 if not (START - .5 < h < START or EVE - .5 < h < EVE) else 120
     if _st["nday"] != tag: _st.update(nday=tag, n=0, tries={}, pics={})
     if not _voice()[0]: _st["why"] = "no key"; return 1800
     try:

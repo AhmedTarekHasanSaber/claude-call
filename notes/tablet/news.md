@@ -72,3 +72,5 @@ BUILD 146, HIS MORNING BRIEF AND THE NEWS (Dec 28, he said «انا عايز ف�
   - `farida_roadmap.py`، `farida_road.py`، `farida_news_tv.py`. الاختبارات: `test_farida_road.py`، `test_farida_news_tv.py`، و`news_ui.js` جزء R. **لسه ما اتسمعش ولا اتشافش على تلفزيونه.**
 
 والبيت ما بيحدّثش نفسه والنشرة شغالة على التلفزيون (رفعة 13:47 قطعتها يوم 2 يناير الساعة 13:53): بيستنى لحد 20 دقيقة (`watch_updates`).
+
+الطريق والخريطة بيتحسبوا لحد 6 بالليل، مش لحد 1 الضهر بس (كان ده سبب «الخريطه مش بتظهر» بعد الضهر، 2 يناير؛ اختبار `test_after_the_bulletins_hours_too`).
