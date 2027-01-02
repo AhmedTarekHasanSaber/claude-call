@@ -32,7 +32,7 @@ class Base(unittest.TestCase):
         self.said = []; p = mock.patch.object(A, "diag", side_effect=self.said.append); p.start(); self.addCleanup(p.stop)
         self.via = "lan"; p = mock.patch.object(A, "_via_of", side_effect=lambda ip: self.via); p.start(); self.addCleanup(p.stop)
         self.addCleanup(self.d.cleanup); self.addCleanup(lambda: (P._more.clear(), D._d.clear(), P._more_all(), P._more_bad.update(why=""), D._st.update({"sick": "", "try": 0.0})))
-        P._codes.clear(); D.SEEN.clear(); K.R.clear(); P._seen.clear(); D._st.update({"sick": "", "try": 0.0}); B._mem["s"] = None; self.addCleanup(lambda: B._mem.update(s=None)); P._more_read()
+        P._codes.clear(); D.SEEN.clear(); D.VIA.clear(); D._via["read"] = False; K.R.clear(); P._seen.clear(); D._st.update({"sick": "", "try": 0.0}); B._mem["s"] = None; self.addCleanup(lambda: B._mem.update(s=None)); P._more_read()
         P.write({"home": {"p": "10.000000,20.000000"}, "work": {"p": "10.200000,20.000000"}})
     def put(self, d, f=None):
         with open(f or self.more, "w", encoding="utf8") as fh: fh.write(d if isinstance(d, str) else json.dumps(d, ensure_ascii=False))
@@ -48,6 +48,10 @@ class Base(unittest.TestCase):
 
 
 class ForwardAndBack(Base):
+    def test_where_each_spoke_from_lives_through_a_restart(self):   # Jan 2: does every phone reach the house from outside?
+        self.before(); i = D.of(K1); D.heard(i, "lan", NOW := 1_800_000_000); self.assertIn("now by the home Wi-Fi, over Tailscale: never yet", D.view(now=NOW))
+        D.heard(i, "ts", NOW + 1); D.heard(i, "lan", NOW + 60); self.assertEqual(os.stat(self.d.name + "/farida_via.json").st_mode & 0o777, 0o600)   # (written at once the first time)
+        D.VIA.clear(); D._via["read"] = False; self.assertIn("now by Tailscale, over Tailscale: 2 h ago", D.view(now=NOW + 7200)); self.assertNotIn("10.", D.via_say(i))
     def test_every_phone_of_before_is_known_and_its_file_untouched(self):
         self.before(); raw = open(self.more, "rb").read()
         self.assertEqual([P.more_who(k) for k in (K1, K2, K3)], ["k1", "k2", ""]); self.assertEqual(open(self.more, "rb").read(), raw)   # (reading it changes nothing of it)

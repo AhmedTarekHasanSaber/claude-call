@@ -1141,7 +1141,7 @@ def serve_clips(outside=False):
             qs = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
             kid = farida_kidapp.who(self.headers.get("X-Farida-Key", ""))
             if kid:   # Dec 30: a young one's own Farida (farida_kid.py): hers alone, whatever is asked
-                f = farida_devices.switches(kid); no = farida_kidapp.gate(p, f=f, lan=_via_of(ip) == "lan")
+                farida_devices.heard(kid, _via_of(ip)); f = farida_devices.switches(kid); no = farida_kidapp.gate(p, f=f, lan=_via_of(ip) == "lan")
                 if no: return self._send(*no)
                 try:
                     if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
@@ -17730,6 +17730,7 @@ if __name__ == "__main__":
     threading.Thread(target=farida_meet.loop, daemon=True).start()   # build 85: the meetings' pieces to words, their summaries
     farida_say.setup(conf=_farida_conf, heard=_say_heard, diag=diag, busy=lambda: bool(farida_meet.holds()) or _farida_in_talk(), think=_board_think); threading.Thread(target=farida_say.loop, daemon=True).start(); threading.Thread(target=farida_places_loop, daemon=True, name="places-voice").start()   # build 100: the stars board's sentences in her voice
     farida_news.setup(diag=diag, gem=_gem_json, wx=_news_wx, house=_news_house, shots=_news_shots, shot=_news_shot, name=lambda: _farida_conf().get("call"), busy=lambda: bool(farida_meet.holds()), model=AGENT_MODEL, phone=lambda: PHONE_APP.get("vc"), send=lambda m: ntfy.publish("q", {**WHO, **m})); threading.Thread(target=farida_news.loop, daemon=True, name="news").start()   # Dec 28: his morning bulletin
+    import atexit as _ae4; _ae4.register(farida_devices.via_keep)
     device_stats.setup(dir=_snap_dir, ssh=_stats_keep, diag=diag); threading.Thread(target=device_stats.loop, daemon=True, name="device-stats").start()
     farida_news.setup(ontv=farida_news_tv.post); farida_news_tv.setup(tv=tv, base=_clips_url, diag=diag, hold=lambda: bool(farida_meet.holds()), take=_tv_take, restore=_tv_restore, release=_tv_release, wake=_tv_news_wake, player=_tv_news_player, vol=_tv_news_vol, keep=lambda: TV_ORIGIN.get("by") == "bulletin" and TV_ORIGIN.update(t=time.time()),
                                                                       origin=lambda: TV_ORIGIN if time.time() - TV_ORIGIN.get("t", 0) < 1800 else {}, room=_snap_dir, guest=_farida_guest); threading.Thread(target=farida_news_tv.loop, daemon=True, name="news-tv-draw").start()   # Dec 31

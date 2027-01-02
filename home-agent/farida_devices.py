@@ -11,6 +11,7 @@ import farida_board, farida_kinds, farida_upd
 HIM, TAB, MAX, MAX_ONE = "him", "tab", 16, 6
 _d, _st, _said = {}, {"sick": "", "try": 0.0}, {}
 SEEN = {}   # {id: when it spoke last}: RAM
+VIA, _via = {}, {"read": False}   # {id: {"lan": when, "ts": when}}: where it spoke to the house from (Jan 2, he asked that every phone takes its updates away from home too): RAM, written when one is first heard over Tailscale and on the way out
 _rl = threading.RLock()
 _tab = {"get": lambda: "", "set": lambda h: None, "run": lambda: (0, "")}   # the tablet's key (agent.py: farida.json); run = its build and its updater's last word
 
@@ -19,6 +20,25 @@ def file(): return os.path.join(os.path.dirname(_places()._more_file()), "farida
 
 
 # ---- a small file that is never lost: written whole, on the disk before it takes the old one's place, and a copy beside it
+def _via_file(): return os.path.join(os.path.dirname(file()), "farida_via.json")
+def _via_read():
+    if _via["read"]: return
+    _via["read"] = True
+    for i, v in (get_file(_via_file())[0] or {}).items():
+        if isinstance(v, dict): VIA.setdefault(i, {k: t for k, t in v.items() if k in ("lan", "ts") and isinstance(t, (int, float))})
+def via_keep():
+    try: VIA and put_file(_via_file(), {i: dict(v) for i, v in list(VIA.items())})
+    except (OSError, ValueError, RuntimeError): pass
+def heard(i, how, now=None):
+    """a linked device spoke to the house over its Wi-Fi ("lan") or over Tailscale ("ts")"""
+    _via_read(); v = VIA.setdefault(i, {}); new = how == "ts" and "ts" not in v; v[how] = now or time.time()
+    if new: via_keep()
+def _ago(s): return f"{s / 60:.0f} min" if s < 5400 else f"{s / 3600:.0f} h" if s < 172800 else f"{s / 86400:.0f} days"
+def via_say(i, now=None):
+    _via_read(); v = VIA.get(i) or {}; now = now or time.time()
+    return "" if not v else f", now by {'Tailscale' if v.get('ts', 0) > v.get('lan', 0) else 'the home Wi-Fi'}, over Tailscale: " + (f"{_ago(now - v['ts'])} ago" if v.get("ts") else "never yet")
+
+
 def put_file(f, d):
     for x in (f, f + ".bak"):
         fd = os.open(x + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -202,7 +222,7 @@ def let_in(t, h, app=""):
 
 
 def _drop(i):
-    v = _d.pop(i, None) or {}; SEEN.pop(i, None); l = mine(v["who"]) if v.get("main") else []
+    v = _d.pop(i, None) or {}; SEEN.pop(i, None); VIA.pop(i, None); l = mine(v["who"]) if v.get("main") else []
     if l: _d[l[0]].update(main=1, f=dict(_d[l[0]].get("f") or _places().SW_DEF))   # (the next one says the place from now)
 
 
@@ -262,5 +282,5 @@ def view(runs=None, now=None):
     """`house farida devices`: what is linked, in ids and numbers (never a name or a key)"""
     now = now or time.time(); runs = runs or {}; l = [f"devices: {len(hashes())} linked" + (" + the home's tablet" if _tab["get"]() else "") + (f"; THE FILE CAN'T BE READ: {sick()}" if sick() else "")]
     for k in [HIM, *_places().WHO[2:]]:
-        for i in mine(k): l.append(f"{k} {i}{' (says the place)' if says_place(i) else ''}: " + (f"{(now - SEEN[i]) / 60:.0f} min ago" if SEEN.get(i) else "silent since the house came up") + (f", {runs[i]['st']}" if (runs.get(i) or {}).get("st") else "") + ", shut: " + (" ".join(x for x, v in switches(i).items() if not v and not x.startswith("app:") and x != "loc") or "nothing"))
+        for i in mine(k): l.append(f"{k} {i}{' (says the place)' if says_place(i) else ''}: " + (f"{(now - SEEN[i]) / 60:.0f} min ago" if SEEN.get(i) else "silent since the house came up") + via_say(i, now) + (f", {runs[i]['st']}" if (runs.get(i) or {}).get("st") else "") + ", shut: " + (" ".join(x for x, v in switches(i).items() if not v and not x.startswith("app:") and x != "loc") or "nothing"))
     return "\n".join(l)
