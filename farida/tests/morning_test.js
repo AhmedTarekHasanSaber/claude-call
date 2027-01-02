@@ -221,7 +221,7 @@ const noErr = (pg, what) => eq(pg.P.errors, [], what + ": plug errors");
     ok(el && /صباح الفل يا يوسف/.test(el.textContent), "05:00: «صباح الفل يا يوسف» on the card: " + (el && el.textContent.slice(0, 40)));
     ok(el && /السبت ١٩ ديسمبر، ١٠ رجب/.test(el.textContent), "05:00: the weekday, the date and the Hijri date: " + (el && el.textContent));
     ok(el && /١٢°/.test(el.textContent) && /شوية سحاب/.test(el.textContent) && /البس تقيل/.test(el.textContent), "05:00: the weather with its advice");
-    eq(JSON.parse(pg.ls.getItem("morning")), { said: "2026-12-19", card: "2026-12-19", talk: "" }, "05:00: storage keeps day keys only");
+    { const o = JSON.parse(pg.ls.getItem("morning")); eq([o.said, o.card, o.talk, typeof o.n, Object.keys(o).length], ["2026-12-19", "2026-12-19", "", "number", 6], "05:00: storage keeps day keys, and which line: no name"); }
     P.hideScreen();
     ok(el && !/يوسف/.test(el.textContent), "the card hidden: his name left the page");
     ok(!M.running && !M.busy(), "the card hidden: the moment is over");
@@ -414,6 +414,7 @@ const noErr = (pg, what) => eq(pg.P.errors, [], what + ": plug errors");
     const seen = [];
     for (let i = 0; i < 40; i++) { pg.set(2027, 1, 1 + i, 9, 0); const d = new Date(pg.clock.t); if (d.getDay() !== 5) seen.push(M.facts().cheer); }
     eq(new Set(seen).size, seen.length, "no warm line twice in 40 days");
+    { const a = [], F = []; pg.set(2027, 1, 2, 9, 0); for (let i = 0; i < 40; i++) { M.cheerNext(); a.push(M.facts().cheer); } eq(new Set(a).size, 40, "forty cards, forty lines"); pg.set(2027, 1, 8, 9, 0); for (let i = 0; i < 3; i++) { M.cheerNext(); F.push(M.facts().cheer); } ok(F[0] === "جمعة مباركة" && F[1] !== F[0] && F[2] !== F[1], "Friday: its own first, then another each time: " + F.join()); pg.ctx.localStorage.removeItem && pg.ctx.localStorage.removeItem("morning"); }
     pg.set(2026, 12, 20, 4, 0);
     eq(M.facts().cheer, (() => { pg.set(2026, 12, 19, 12, 0); return M.facts().cheer; })(), "before 05:00 the line is the day before's");
     // prayer.js (any of its shapes), timers.js, talk.js minutes

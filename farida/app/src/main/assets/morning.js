@@ -38,7 +38,7 @@
   var HIJRI = ["محرم", "صفر", "ربيع الأول", "ربيع التاني", "جمادى الأولى", "جمادى التانية", "رجب", "شعبان", "رمضان", "شوال",
     "ذو القعدة", "ذو الحجة"];
   var PRAYER = { fajr: "الفجر", sunrise: "الشروق", dhuhr: "الضهر", asr: "العصر", maghrib: "المغرب", isha: "العشا" };
-  // one warm line a day, in order: no line comes back before 40 days (Friday is «جمعة مباركة»)
+  // one warm line each time the card comes (Jan 2, 2027, he: «الدعاء ده عايزه كل مرة مع أي فتح وقفل يختلف»), in order: none comes back before the 40 are through (a Friday's first is «جمعة مباركة»)
   var LINES = [
     "النهارده يومك، يلا بينا", "ربنا يجعله يوم حلو عليك", "خطوة صغيرة النهارده تفرق كتير", "ابدأ بالأهم والباقي هيمشي",
     "إنت قدها وقدود", "ابتسم، اليوم لسه في أوله", "يوم جديد وفرصة جديدة", "اشرب مية كتير النهارده",
@@ -97,15 +97,16 @@
     return x.getFullYear() + "-" + pad2(x.getMonth() + 1) + "-" + pad2(x.getDate());
   }
   function dayOk(v) { return typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v) ? v : ""; }
-  var mem = { said: "", card: "", talk: "" };
+  var mem = { said: "", card: "", talk: "", n: null, fri: "", hers: 0 };
+  function clean(o) { return { said: dayOk(o.said), card: dayOk(o.card), talk: dayOk(o.talk), n: typeof o.n === "number" && o.n >= 0 && isFinite(o.n) ? Math.floor(o.n) % LINES.length : null, fri: dayOk(o.fri), hers: o.hers ? 1 : 0 }; }   // n = the line of the last card, hers = a person's phone that knows it is theirs
   function load() {
     var o = null;
     try { var raw = W.localStorage ? W.localStorage.getItem(KEY) : null; o = raw ? JSON.parse(raw) : null; } catch (e) { o = null; }
     if (!o || typeof o !== "object") o = mem;
-    return { said: dayOk(o.said), card: dayOk(o.card), talk: dayOk(o.talk) };
+    return clean(o);
   }
   function save(o) {
-    mem = { said: dayOk(o.said), card: dayOk(o.card), talk: dayOk(o.talk) };
+    mem = clean(o);
     try { if (W.localStorage) W.localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* memory only */ }
   }
 
@@ -346,6 +347,18 @@
   function daysSince1970(t) { return Math.floor(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 86400000); }
 
   /** everything the card says at time t (pure: no DOM, no storage). The name comes only as an argument. */
+  /** the line of the card that is up, or of the last one; next = another card comes: the one after it */
+  function cheer(t, next) {
+    var st = load(), k = dayKey(t), fri = t.getDay() === 5 && t.getHours() >= DAY_START;
+    if (next) {
+      if (fri && st.fri !== k) { st.fri = k; save(st); friUp = true; return "جمعة مباركة"; }
+      friUp = false; st.n = st.n == null ? dayLine(t) : (st.n + 1) % LINES.length; save(st);
+    }
+    if (friUp || (fri && st.fri !== k)) return "جمعة مباركة";
+    return LINES[st.n == null ? dayLine(t) : st.n];
+  }
+  function dayLine(t) { return ((daysSince1970(new Date(t.getTime() - (t.getHours() < DAY_START ? 86400000 : 0))) % LINES.length) + LINES.length) % LINES.length; }   // (no card yet: the day's own)
+  var friUp = false;
   function facts(t, who) {
     t = t || now();
     var h = t.getHours(), eve = h >= EVENING || h < DAY_START, hello = eve ? "مساء الفل" : "صباح الفل", out = {};
@@ -376,7 +389,7 @@
     }
     var ml = minutesLeft();
     out.minutes = ml ? { left: ml.left, of: ml.of, text: ml.left > 0 ? "فاضل " + mins(ml.left) + " كلام النهارده" : "دقايق الكلام خلصت النهارده" } : null;
-    out.cheer = t.getDay() === 5 ? "جمعة مباركة" : LINES[((daysSince1970(new Date(t.getTime() - (h < DAY_START ? 86400000 : 0))) % LINES.length) + LINES.length) % LINES.length];
+    out.cheer = cheer(t);
     return out;
   }
 
@@ -616,7 +629,7 @@
     return r;
   }
   function fill() {
-    var d = doc(), t = now(), f = facts(t, callName()), box = rowsEl, rows = [];
+    var d = doc(), t = now(), box = rowsEl, rows = [], f; cheer(t, true); f = facts(t, callName());
     titleEl.textContent = f.title;
     el.classList.toggle("eve", f.variant === "evening");
     while (box.firstChild) box.removeChild(box.firstChild);
@@ -646,7 +659,7 @@
     try { n = fill(); } catch (e) { report(e, "morning fill"); }
     void el.offsetWidth;   // the rows come in one by one, from the start
     el.classList.add("go");
-    st.card = dayKey(t); save(st);   // seen today (by voice too)
+    st = load(); st.card = dayKey(t); save(st);   // seen today (by voice too); read again: the card's line was kept meanwhile
     if (run) { run.shown = true; clearRun(run); }
     M.shows++;
     if (!run) P.emit("morning", { on: true });
@@ -737,6 +750,24 @@
     P.screen("morning", { el: el, from: [0, -0.85], hold: CARD_MS, label: "ملخص الصبح", onShow: onShow, onHide: onHide });
   }
 
+  // ---------------------------------------------------------------- a person's phone: the card each time she is opened (Jan 2, 2027, he chose it on the phone: «مع كل فتحة»)
+  // opened = the page began, or she is in sight again after 2 s or more out of it (the home button, another app, the screen off); coming back from the cameras isn't one. Something of hers that is on
+  // (a talk, a game, a countdown that rings) goes first: the card waits for it 12 s and then lets it be. The day's first one is still her whole morning moment when she sees a face in time
+  var openT = null, outAt = 0, AGAIN_MS = 2000, OPEN_MS = 12000;
+  function camsUp() { try { return !!(W.FaridaNative && W.FaridaNative.camsUp && W.FaridaNative.camsUp()); } catch (e) { return false; } }
+  function went() { clearTimeout(openT); if (!outAt) outAt = camsUp() ? -1 : Date.now(); }
+  function came(first) {
+    var was = outAt; outAt = 0; if (!person()) return;
+    if (!first && (was <= 0 || Date.now() - was < AGAIN_MS)) return;
+    clearTimeout(openT); var t0 = Date.now(), wait = Math.round((load().card === dayKey(now()) ? 1200 : 6000) * pace());
+    openT = setTimeout(function go() {
+      if (run || !P || P.stub || P.shown() === "morning") return;
+      var d = doc(), b = (d && d.getElementById("kidLink")) || !callName() ? "not hers yet" : blocked();
+      if (!b) { note("opened: the card"); M.show(); return; }
+      if (Date.now() - t0 < OPEN_MS + wait && b !== "hidden") openT = setTimeout(go, 700); else note("opened: no card: " + b);
+    }, wait);
+  }
+
   // ---------------------------------------------------------------- the part
   var M = W.FaridaMorning = {
     v: 1,
@@ -747,6 +778,7 @@
     dayKey: dayKey,
     facts: function (t) { return facts(t || now(), ""); },   // without the name (tests, other parts)
     speech: speech,
+    cheerNext: function () { return cheer(now(), true); },   // (tests)
     blocked: blocked,
     due: due,
     busy: busy,
@@ -782,12 +814,13 @@
     P.on("pause", function () { paused = true; if (run && !run.shown) abort("paused"); });
     P.on("resume", function () { paused = false; soon("resume"); });
     var d0 = doc();
-    if (d0 && typeof d0.addEventListener === "function") d0.addEventListener("visibilitychange", function () { if (d0.hidden && run && !run.shown) abort("hidden"); });
+    if (d0 && typeof d0.addEventListener === "function") d0.addEventListener("visibilitychange", function () { if (d0.hidden && run && !run.shown) abort("hidden"); if (d0.hidden) went(); else came(); });
+    if (W.FaridaScreen && W.FaridaScreen.on) W.FaridaScreen.on(function (on) { if (!on) went(); else came(); });
     P.context("morning", function () {
       var t = now(), h = t.getHours();
       if (h < DAY_START || h >= DAY_END) return "";
       return load().talk !== dayKey(t) ? "ده أول كلام بينكم النهارده" : "";
     }, 70);
-    P.ui(function () { try { build(); } catch (e) { report(e, "morning build"); } });
+    P.ui(function () { try { build(); came(true); } catch (e) { report(e, "morning build"); } });
   } catch (e) { report(e, "morning"); }
 })();

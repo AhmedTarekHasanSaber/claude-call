@@ -146,6 +146,14 @@ async function open(b, car, role, hour, who) {
       await p.evaluate(() => { FaridaMorning.pace = .2; window.__s = setInterval(() => FaridaPlug.emit('seen', { who: 'owner', name: 'طارق', pid: 'p0' }), 400); });
       await p.waitForFunction(() => FaridaPlug.shown() === 'morning', null, { timeout: 25000 }).catch(() => ok(false, 'hers: the card came'));
       const t = await p.evaluate(() => { clearInterval(window.__s); const e = document.getElementById('screen-morning'); return e ? e.textContent : ''; }); ok(t.includes(m ? 'يا سوسو' : 'يا سلمى') && !t.includes('طارق'), 'hers: the card says her name, never his: ' + t.slice(0, 60));
+      if (m) { // Jan 2, 2027, he («مع كل فتحة»): each time she is opened the card is there, with another line; a blink out of sight or the cameras over her are no opening
+        const see = (h) => p.evaluate((h) => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, h), line = () => p.evaluate(() => document.querySelector('#screen-morning .cheer').textContent), up = (n) => p.waitForFunction((n) => FaridaPlug.shown() === 'morning' && FaridaMorning.shows > n, n, { timeout: 9000 }).then(() => true, () => false);
+        const off = async (ms, cams) => { await p.evaluate((c) => { FaridaPlug.hideScreen(); FaridaNative.camsUp = () => (c ? 'his' : ''); }, cams); await p.waitForTimeout(1500); const n = await p.evaluate(() => FaridaMorning.shows); await see(true); await p.waitForTimeout(ms); await see(false); return n; };
+        const L = [await line()]; for (let i = 0; i < 4; i++) { ok(await up(await off(2400)), 'open: the card again ' + i + ': ' + await p.evaluate(() => FaridaMorning.log.slice(-2).join())); L.push(await line()); } ok(new Set(L).size === 5, 'open: another line each time: ' + L.join(' | '));
+        let n = await off(500); ok(!await up(n), 'open: a blink is no opening'); n = await off(2400, true); ok(!await up(n), 'open: back from the cameras is no opening'); await p.evaluate(() => { FaridaNative.camsUp = () => ''; });
+        await p.evaluate(() => { Talk.S.state = 'open'; }); n = await off(2400); ok(!await up(n), 'open: not over a talk'); await p.evaluate(() => { Talk.S.state = 'idle'; }); ok(await up(n), 'open: after it');
+        const was = await line(); await p.evaluate(() => { clearInterval(window.__s); FaridaPlug.hideScreen(); }); await p.reload(); ok(await p.waitForFunction(() => window.FaridaPlug && FaridaPlug.shown && FaridaPlug.shown() === 'morning', null, { timeout: 45000 }).then(() => true, () => false), 'open: a start of the app too, with no face seen'); ok(await line() !== was, 'open: and another line: ' + await line());
+      }
       if (OUT && m) await p.screenshot({ path: path.join(OUT, 'kid-hers.png') }); ok(!errs.length, 'hers: no errors: ' + errs.slice(0, 3)); await p.close();
     }
   }
