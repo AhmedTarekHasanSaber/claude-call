@@ -53,6 +53,7 @@ class ForwardAndBack(Base):
         self.assertEqual([K.asks({"dev": x}) for x in ({"sdk": "30", "src": "1"}, {"sdk": "34", "src": "1.asks"}, {"sdk": 34, "upd": "asks: this Android wants its question"}, {"sdk": "34", "src": "1"}, {})], [True, True, True, False, None])
         self.assertEqual(D.quiet("127.0.0.5"), i); D.asks(j, False); D.asks(i, True); self.assertEqual((D.quiet("127.0.0.5"), D.quiet("127.0.0.6"), D.quiet("127.0.0.7"), D.quiet("")), (i, "", "", ""))
         D.VIA.clear(); D._via["read"] = False; self.assertEqual(D.quiet("127.0.0.5"), i); self.assertIn("HELD", D.view()); self.assertNotIn("127.0.0", D.view())   # (a restart keeps it)
+        with mock.patch.object(__import__("farida_kidapp"), "of", return_value={"v": 185}): self.assertEqual(D.quiet("127.0.0.5"), "")   # (it holds the question itself from 185 on)
         D.let(i, T); self.addCleanup(D._via.pop, "let", None); self.assertEqual((D.quiet("127.0.0.5", T + 60), D.quiet("127.0.0.5", T + 1801)), ("", i)); D.asks(i, False); self.assertEqual(D.quiet("127.0.0.5", T + 9999), "")
     def test_where_each_spoke_from_lives_through_a_restart(self):   # Jan 2: does every phone reach the house from outside?
         self.before(); i = D.of(K1); D.heard(i, "lan", NOW := 1_800_000_000); self.assertIn("now by the home Wi-Fi, over Tailscale: never yet", D.view(now=NOW))

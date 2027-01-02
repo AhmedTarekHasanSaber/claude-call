@@ -72,6 +72,7 @@ jobs:
           - { what: one, api: '37.2', apks: arm }
           - { what: one, api: '37.0', apks: arm }
           - { what: one, api: '34', apks: arm }
+          - { what: away, api: '30', apks: arm }   # (Android 11: it asks for every build)
           - { what: away, api: '34', apks: arm }   # (out of the house: mobile data, another Wi-Fi)
     steps:
       - uses: actions/checkout@v5
