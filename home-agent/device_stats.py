@@ -12,11 +12,16 @@ KINDS = ("phone", "tablet", "car", "tv", "admin", "board")
 WHY = ("crash", "anr", "lowmem", "hand", "self", "killed", "update", "other")
 DAY, KEEP, MOST, DAYS, A_DAY, LONG = 86400, 1500, 300, 14, 3000, 4096   # (1500 lines: a day of the car's, one a minute)
 L, AT, VERS = {}, {}, {}   # {device: its lines}, {device: when it last sent}, {device: {build: {...}}}
-_h = {"dir": lambda: "/tmp", "file": "/data/device_stats.json", "ssh": None, "diag": None, "name": lambda d: d}
+_h = {"stop": "/data/devstats_stop", "dir": lambda: "/tmp", "file": "/data/device_stats.json", "ssh": None, "diag": None, "name": lambda d: d}
 _lock = threading.RLock(); _cnt = {}   # {device: [the day, how many lines it sent in it]}
 _st = {"read": False, "night": "", "said": {}}
 
 def setup(**k): _h.update(k)
+def _stopped():
+    """the devices / kinds told to send no numbers (`house farida stats stop|go <device|kind|all>`)"""
+    try:
+        with open(_h["stop"]) as f: return set(f.read().split())
+    except OSError: return set()
 def _ram(): return os.path.join(_h["dir"](), "devstats.jsonl")
 def _n(x): return x if isinstance(x, (int, float)) and not isinstance(x, bool) and abs(x) < 1e13 and x == x else None
 
@@ -56,6 +61,7 @@ def _take(dev, kind, obj, now=None):
     now = now or time.time(); ls = obj.get("lines") if isinstance(obj, dict) else None
     if not isinstance(ls, list): return 400, {"error": "lines"}
     if len(ls) > MOST: return 413, {"error": f"at most {MOST} lines"}
+    if _stopped() & {dev, kind, "all"}: return 200, {"ok": True, "n": 0, "stop": True}   # (the app drops what it has and asks again with an empty batch once an hour)
     day = int(now // DAY); c = _cnt.setdefault(dev, [day, 0])
     if c[0] != day: c[:] = [day, 0]
     if c[1] + len(ls) > A_DAY: return 429, {"error": f"at most {A_DAY} lines a day"}
@@ -71,7 +77,7 @@ def _take(dev, kind, obj, now=None):
         except OSError: pass
     bad = [e["why"] for x in new for e in x.get("ends", []) if e["why"] in ("crash", "anr")]
     if bad and _h["diag"]: _h["diag"](f"device numbers: {dev}: it ended by itself {len(bad)} times ({', '.join(sorted(set(bad)))}), build {new[-1].get('v', '?')}")
-    return 200, {"ok": True, "n": len(new)}
+    return 200, {"ok": True, "n": len(new), "stop": False}
 
 def _load(now=None):
     with _lock:
@@ -141,6 +147,11 @@ def row(dev, now=None):
 def cmd(a=""):
     """`house farida stats [device [n]]`: only looking"""
     _load(); a = a.split()
+    if len(a) == 2 and a[0] in ("stop", "go"):
+        s = _stopped(); s.add(a[1]) if a[0] == "stop" else s.discard(a[1])
+        if a == ["go", "all"]: s = set()
+        with open(_h["stop"], "w") as f: f.write(" ".join(sorted(s)))
+        return "no numbers from: " + (" ".join(sorted(s)) or "nobody is stopped")
     with _lock:
         if not a: return "\n".join(row(d) for d in sorted(L)) or "no device has sent its numbers yet"
         if a[0] not in L: return "no such device: " + (", ".join(sorted(L)) or "none yet")
