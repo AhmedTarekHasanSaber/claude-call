@@ -70,6 +70,7 @@ Rules for whoever changes this project (a person or Claude):
 - موبايلات العيلة (بإيده، واحد واحد) ← `devices/one-apk-built.md`
 - اللي المحاكي ما يقولوش ← `devices/one-apk-built.md`
 - السطر الواحد (أرقام وبس) ← `devices/stats.md`
+- شكل الطلب بالظبط ← `devices/stats.md`
 - القواعد ← `devices/stats.md`
 - البيت ← `devices/stats.md`
 - مين يعمل إيه ← `devices/stats.md`

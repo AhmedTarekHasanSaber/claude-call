@@ -108,7 +108,7 @@ class Road(unittest.TestCase):
                 self.assertEqual([x["k"] for x in N.rows(d)], ["hello", "road", "house"]); self.assertEqual([x["k"] for x in N.rows(dict(d, ed="eve"))], ["eve", "house"])
                 N._keep(d); [N._save(N.key(p) + ".ogg", b"Ogg") for r in N.rows(d) for p in N.parts(r["say"])]
                 with mock.patch.object(N.time, "strftime", lambda f, *a: "2026-12-27"):
-                    self.assertEqual(next(x for x in N.view()["items"] if x["k"] == "road")["road"]["l"][0]["min"], 48); self.assertNotIn("road", [x["k"] for x in N.view(his=False, house=False)["items"]])   # (his alone: never on a person's phone)
+                    self.assertEqual(next(x for x in N.view()["items"] if x["k"] == "road")["road"]["l"][0]["min"], 48); self.assertNotIn("road", [x["k"] for x in N.view(his=False, house=False)["items"]]); self.assertIn("road", [x["k"] for x in N.view(his=False, home=True)["items"]]); self.assertNotIn("hello", [x["k"] for x in N.view(his=False, home=True)["items"]])   # (away: his alone; a person of the house at home has the ways, Jan 2: never on a person's phone)
             with mock.patch.object(N.time, "time", lambda: NOW + 3600): self.assertNotIn("road", [x["k"] for x in N.rows(d)])   # (an old one isn't told)
         self.assertNotIn(KEY, " ".join(said))
 
