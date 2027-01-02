@@ -31,8 +31,8 @@ class TV(unittest.TestCase):
         self.nap = T.time.sleep; p = mock.patch.object(T.time, "sleep", lambda s: self.nap(min(s, .05))); p.start(); self.addCleanup(p.stop)
 
     def over(self, t=60):
-        end = time.time() + t
-        while T._st["on"] and time.time() < end: self.nap(.05)
+        end = time.monotonic() + t   # (real seconds: a test that runs the clock ahead would end this wait at once)
+        while T._st["on"] and time.monotonic() < end: self.nap(.05)
         self.assertFalse(T._st["on"]); return self.log[-1]
 
     def test_drawn_ahead_and_swept(self):

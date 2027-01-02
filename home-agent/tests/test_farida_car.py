@@ -160,7 +160,7 @@ class FaridaCar(unittest.TestCase):
 
     def test_its_settings_and_the_houses_reports(self):
         self.let_in(); agent._farida_conf_write({"key": f2.GEMINI, "voice": "Kore", "call": "x", "v": 3, "forget": ["p1"], "enroll": 1})
-        c = self.ask("/farida/conf.json")[1]; self.assertEqual((c["key"], c["role"], c["v"]), (f2.GEMINI, "car", 3)); self.assertLessEqual(set(c), set(car.CONF) | {"role", "name"})
+        c = self.ask("/farida/conf.json")[1]; self.assertEqual((c["key"], c["role"], c["v"]), (f2.GEMINI, "car", 3)); self.assertLessEqual(set(c), set(car.CONF) | {"role", "name", "box"})
         agent._farida_out_add("answer", "an answer of the tablet"); agent._fout["polled"] = 0.0
         with mock.patch.object(agent, "_report_flush"):
             agent.report("too early", "s"); self.assertEqual(self.ask("/farida/out?since=0")[1], [])   # (nobody in the car listened)

@@ -22,6 +22,15 @@
   var carNew = false; try { carNew = car && !!NAT.carNew && !!NAT.carNew(); } catch (e) { /* an older build */ }   // (Jan 2, 2027: a box he has just made a car: the same first start as every device, the QR and the code)
   if (car && !carNew) return;
   X.carNew = carNew;
+  // Jan 2, 2027 (he said «كل خصائصهم ووظايفهم يتم التحكم فيها من الموبايل الرئيسي بعد ربطهم»): his «حدّث دلوقتي» from this phone's row: the same look as a tap on her number. What came of it goes back with the next
+  // ask for her settings (?did=<the order>.<word>), ten minutes long: a page or a build that begins again meanwhile still says it
+  var DK = "kidDid";
+  X.his = function (id, meet) {
+    function did(w) { try { localStorage.setItem(DK, JSON.stringify({ w: id + "." + w, t: Date.now() })); } catch (e) { /* the row says «no word» */ } }
+    if (!on || !(+id > 0) || !(W.FaridaUI && W.FaridaUI.checkUpdate)) return false; if (meet) { did("meet"); return true; }
+    W.FaridaUI.checkUpdate().then(function (w) { did(w || "again"); }, function () { did("none"); }); return true;
+  };
+  X.q = function () { var o = null; if (!on) return ""; try { o = JSON.parse(localStorage.getItem(DK) || "null"); if (o && !(Math.abs(Date.now() - o.t) < 600000)) { localStorage.removeItem(DK); o = null; } } catch (e) { /* nothing to say */ } return o && /^\d+\.[a-z0-9]+$/.test(o.w) ? "?did=" + o.w : ""; };
   /** a switch of his that closes one of hers: the page's own memory of «closed» / «silent» is set before those parts read it, and taken away when he opens it again (never her own closing of it) */
   function hold(k, keys) {
     try {
@@ -105,6 +114,9 @@
         var linked = false; try { linked = !!NAT.kidPaired(); } catch (e) { } if (!linked) return Promise.reject(new DOMException("not linked yet", "NotAllowedError"));
         if (Date.now() - born < 20000) return new Promise(function (ok, bad) { var t = setInterval(function () { if (!X.f && Date.now() - born < 20000) return; clearInterval(t); md.getUserMedia(c).then(ok, bad); }, 300); });
       }
+      // Jan 2, 2027: her camera is never asked for out of sight (the home button, another app, the screen off): Android refuses it there, and the engine of Android 14's pages (113) falls at that refusal, her whole
+      // app with it (one time in two on the test phone: a first start left within those 20 s, and the camera asked for only then). senses.js asks again when she is in sight
+      if (c && c.video && on && D.hidden) return Promise.reject(new DOMException("out of sight", "NotAllowedError"));
       if (c && c.audio && on) {
         var a = typeof c.audio === "object" ? Object.assign({}, c.audio) : {};
         a.echoCancellation = true; a.autoGainControl = true; a.noiseSuppression = false; a.voiceIsolation = false;

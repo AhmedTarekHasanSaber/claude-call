@@ -527,9 +527,9 @@
       let st = ""; try { st = String(NAT.updateNow(0)); } catch (e) { /* below */ }
       for (let i = 0; st === "look" && i < 30; i++) { await new Promise((ok) => setTimeout(ok, 1000)); try { const x = String(NAT.updateNow(-1)); if (!/^v-2/.test(x)) st = x; } catch (e) { st = ""; } }
       const v = +(/^v(-?\d+)/.exec(st) || [])[1];
-      if (st !== "busy" && !(v > VER) && await newerPage()) { toast("لقيت تحديث، هرجع على طول"); updAt = 0; return; }
+      if (st !== "busy" && !(v > VER) && await newerPage()) { toast("لقيت تحديث، هرجع على طول"); updAt = 0; return "page"; }
       toast(st === "busy" || v > VER ? (v > VER ? "لقيت النسخة " + v + "، بتنزل وهرجع على طول" : "النسخة الجديدة بتنزل دلوقتي") : v > 0 ? "دي آخر نسخة ✓" : v === -3 ? "التحديث بينزل على الواي فاي بس" : "البيت مش بيرد دلوقتي، هجرّب تاني");
-      updAt = 0; return;
+      updAt = 0; return v > VER ? "v" + v : st === "busy" ? "busy" : v > 0 ? "last" : v === -3 ? "wifi" : "none";   // (Jan 2, 2027: what his order from the row of the car or the phone hears: car.js, kid.js `his`)
     }
     for (let i = 0; i < 4; i++) {
       let h = null;

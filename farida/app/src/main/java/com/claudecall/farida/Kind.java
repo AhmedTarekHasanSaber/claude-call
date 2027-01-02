@@ -46,6 +46,12 @@ final class Kind {
      *  app of before gave (its key is the house's already) and a box the house ever answered as its car are in */
     static boolean carNew(Context c) { return Kid.every(c) && Car.on(c) && !Nas.prefs(c).getBoolean("carIn", false) && !CAR.equals(prefs(c).getString("from", "")); }
     static boolean tv(Context c) { return Kid.every(c) && "tv".equals(picked(c)); }
+    /** the same order on a TV (no QR: Tailscale has no part for its chip, and it never leaves the house): one that became a TV by his finger and has no code of his yet. What came from the app of before, and a
+     *  TV the house itself put her on or ever opened its cameras on, are in */
+    static boolean tvNew(Context c) {
+        if (!tv(c)) return false; String m = Mark.get(c, "tvin"); if (m != null) return !m.equals("1");   // ("" = its link was undone from his phone: House.gone)
+        return !TV.equals(prefs(c).getString("from", "")) && !c.getSharedPreferences("tv", Context.MODE_PRIVATE).contains("cams");
+    }
     /** her first start on a new device: «الجهاز ده إيه؟» */
     static boolean ask(Context c) { return of(c).isEmpty(); }
     /** nothing of hers may run now: a TV, an app of before that gave all it had to the one Farida, or the moment of choosing itself */
@@ -65,7 +71,9 @@ final class Kind {
 
     /** an app of hers of before on this device, signed as this one is */
     static boolean here(Context c, String pkg) { try { return !pkg.equals(c.getPackageName()) && c.getPackageManager().checkSignatures(c.getPackageName(), pkg) == PackageManager.SIGNATURE_MATCH; } catch (Exception e) { return false; } }
-    static String before(Context c, String k) { String p = k.equals("car") ? CAR : k.equals("tv") ? TV : ""; return !p.isEmpty() && here(c, p) ? p : ""; }
+    static String before(Context c, String k) { String p = k.equals("car") ? CAR : k.equals("tv") ? TV : ""; return !p.isEmpty() && here(c, p) && awake(c, p) ? p : ""; }
+    /** an app of before that is put to sleep gives nothing and runs nothing: as if it weren't there (Jan 2, 2027, on the emulator: a TV whose old app slept couldn't be made a TV again) */
+    private static boolean awake(Context c, String p) { try { return c.getPackageManager().getApplicationInfo(p, 0).enabled; } catch (Exception e) { return false; } }
 
     /** his choice, from the picker's own process (her other processes are ended first: they start again as what the device is now). → "" or what went wrong with the old app's things */
     static String choose(Context c, String k) {

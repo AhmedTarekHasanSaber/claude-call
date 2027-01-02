@@ -21,6 +21,7 @@ import farida_apps   # Dec 23: Plex and the other apps her tablet installs by it
 import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
 import farida_pal   # Dec 29: Farida on a young one's own phone
 import farida_devices   # Jan 1: each person's devices, his own among them (farida-tablet)
+import farida_upd   # Jan 2, 2027: «حدّث دلوقتي» for the persons' phones, and why an update didn't go on (every device's row)
 import farida_phone_usb   # Dec 31: a person's Xiaomi phone on the NAS's cable, once, only when asked (farida-tablet)
 import kid_ui   # Dec 30: the young ones' apps' screens from the house, not a new APK (farida-koky / farida-layan)
 import farida_kidapp   # Dec 30: Layan's own Farida as role «kid» (the tablet's app built -Playan)
@@ -1033,19 +1034,19 @@ def serve_clips(outside=False):
             self.send_response(204); self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT"); self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Farida-Key"); self.end_headers()
         def do_GET(self):
+            if not outside and _tv_refused(self.path.split("?")[0], self.client_address[0], self.headers.get("X-Farida-Key", "")): return self._send(403, {"error": "shut", "shut": "cams"})   # Jan 2, 2027: his switch of the TV, for what the TV's own menu asks too
+            if self.path.split("?")[0] == "/tv/app.json" and not outside:   # Jan 2, 2027: her number on the TV's screen, and her new build on its way (Upd.java)
+                if not _tv_asks(self.client_address[0], self.headers.get("X-Farida-Key", "")): return self._send(403, _tv_not(self.headers.get("X-Farida-Key", "")))
+                return self._send(200, _tv_upd(dict(urllib.parse.parse_qsl(self.path.partition("?")[2]))))
             if self.path.split("?")[0] == "/clips.json" and not outside:   # Claude TV's clips screen (v8): the same list as the phone's
                 try: return self._send(200, {"clips": [{k: c.get(k) for k in ("name", "t", "dur", "cams", "night", "mix")} for c in _clips_list()]})
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
             if self.path.split("?")[0] == "/live/speaker" and not outside:   # Dec 30: which camera's sound Claude TV plays (the TV only)
-                try: tvip = open("/data/tv_ip").read().strip()
-                except OSError: tvip = ""
-                if not tvip or self.client_address[0] != tvip: return self._send(403, {"error": "the TV only"})
+                if not _tv_asks(self.client_address[0], self.headers.get("X-Farida-Key", "")): return self._send(403, {"error": "the TV only"})
                 return self._send(200, speaker_now(), cache="no-store")
             if self.path.split("?")[0] == "/live.json" and not outside:   # Claude TV's live view opened from its own menu (TV 29)
-                try: tvip = open("/data/tv_ip").read().strip()
-                except OSError: tvip = ""
-                if not tvip or self.client_address[0] != tvip: return self._send(403, {"error": "the TV only"})
-                try: return self._send(200, live_cams_now(), cache="no-store")
+                if not _tv_asks(self.client_address[0], self.headers.get("X-Farida-Key", "")): return self._send(403, _tv_not(self.headers.get("X-Farida-Key", "")))
+                try: return self._send(200, live_cams_now(self.client_address[0]), cache="no-store")
                 except Exception as e: return self._send(500, {"error": type(e).__name__})
             if not outside:   # the LG TV portal and its camera snapshots: on the LAN only, never the outside door
                 p = self.path.split("?")[0]
@@ -1149,7 +1150,7 @@ def serve_clips(outside=False):
                     if p == "/farida/home.json": return self._send(200, farida_kidapp.home())
                     if p == "/farida/conf.json":
                         row, nm, vw = farida_devices.person(kid, _farida_call()), _mind_people_names(), _farida_mind_view()
-                        return self._send(200, farida_kidapp.conf(_farida_conf_out(), f if farida_devices.settled(kid) else None, farida_meet.conf() if f.get("meet") else None, farida_kidapp.me(row, nm, vw, farida_kidapp.pid(kid, row, nm, vw["kids"], farida_board._same))))
+                        return self._send(200, {**farida_kidapp.conf(_farida_conf_out(), f if farida_devices.settled(kid) else None, farida_meet.conf() if f.get("meet") else None, farida_kidapp.me(row, nm, vw, farida_kidapp.pid(kid, row, nm, vw["kids"], farida_board._same))), **farida_upd.conf(kid, qs.get("did"))})
                     if p == "/farida/hb": return self._send(200, {"t": time.time(), "role": "kid"})
                     bs = re.fullmatch(r"/farida/board/([0-9a-f]{16})\.ogg", p)
                     if bs: snd = farida_say.sound(bs.group(1)); return self._send(200, snd, "audio/ogg") if snd else self._send(404, {"error": "not ready"})
@@ -1246,7 +1247,7 @@ def serve_clips(outside=False):
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))   # (camera links can carry a password; conf = his Gemini key)
                 if no: return self._send(*no)
                 if p in ("/farida/conf.json", "/farida/out", "/farida/mind.json") and farida_car.is_car(self.headers.get("X-Farida-Key", "")):   # (what the tablet's page asks marks «she listens», her buttons done …: not from the car)
-                    try: return self._send(200, farida_car.conf(_farida_conf_out()) if p == "/farida/conf.json" else farida_car.mind(_farida_mind_view(), _mind_people_names()) if p == "/farida/mind.json" else farida_car.out(qs.get("since")))
+                    try: return self._send(200, farida_car.conf(_farida_conf_out(), qs.get("cw")) if p == "/farida/conf.json" else farida_car.mind(_farida_mind_view(), _mind_people_names()) if p == "/farida/mind.json" else farida_car.out(qs.get("since")))
                     except Exception as e: return self._send(500, {"error": str(e)[:200]})
                 try:
                     if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
@@ -3569,68 +3570,143 @@ def _tv_restore(what):
     cam_log(f"after the {what}: " + tv("back-to", o["before"], *(["play"] if o["playing"] else [])))
     if o["playing"]: _film_check(o["playing"], o["at0"])
 
-def _tv_app_ready():
+# ---- the TV at the house's door (Jan 2, 2027): who asks, what he shut, and her new build on its way
+_tv_seen = {"ip": ""}   # (RAM: where the TV his code let in asked from last; only to refuse it, never to let in)
+def _tv_ip():
+    try:
+        with open("/data/tv_ip") as f: return f.read().strip()
+    except OSError: return ""
+def _tv_asks(ip, key=""):
+    """is it the house's TV that asks: by its address, as ever, or by the key his code let in («اربط التلفزيون»)"""
+    if farida_kinds.is_tv(key) and _via_of(ip) == "lan": _tv_seen["ip"] = ip; return True
+    t = _tv_ip(); return bool(t and ip == t)
+def _tv_not(key):
+    """the word for one that isn't: a key that was let go (or never in) is told so, and its app asks for a code again"""
+    return {"error": "the TV only", **({"gone": 1} if re.fullmatch(r"[0-9a-f]{32,128}", str(key or "")) else {})}
+def _tv_there(ip): return bool(ip) and ip in (_tv_ip(), _tv_seen["ip"])
+TV_CAM_PATHS = ("/clips.json", "/live.json", "/live/speaker", "/cams.json", "/tv2/cams.json", "/tv2/frame.jpg", "/tv2/stream.mjpg")
+def _tv_refused(path, ip, key=""):
+    """the cameras are shut on the TV from his phone, and it is the TV that asks for them (its own menu, its browser)"""
+    return not farida_kinds.may("tv", "cams") and (path in TV_CAM_PATHS or path.startswith("/cam/")) and (_tv_asks(ip, key) or _tv_there(ip))
+
+TV_UPD = {"got": 0, "all": 0, "in": False, "want": 0, "look": "", "at": 0.0, "free": False, "have": 0, "why": ""}   # (RAM) her new build for the TV, and when her screen there asked last; have = the one on it, why = what stopped the last try (farida_upd.WHY)
+def _tv_get(u, t):
+    """the TV's file, counted as it comes: the bar on her screen there"""
+    r = urllib.request.urlopen(u, timeout=t); h = getattr(r, "headers", None); n = int((h.get("Content-Length") if h else 0) or 0); out = []
+    try:
+        TV_UPD.update(got=0, all=n)
+        for b in iter(lambda: r.read(1 << 18), b""): out.append(b); TV_UPD["got"] += len(b)
+    finally: TV_UPD["all"] = 0; r.close()
+    b = b"".join(out)
+    if n and len(b) != n: raise ValueError(f"only {len(b)} of {n} came")
+    return b
+def _tv_front(now=None): return (now or time.time()) - TV_UPD["at"] < 12   # (her screen asks every 4 s while it is in front)
+def _tv_busy(): return _tv_front() and not TV_UPD["free"]   # (cameras or a clip on it: putting her on would close them)
+def _tv_put(apk):
+    """her new build on the TV; she was in front → her screen again, never over what he opened meanwhile, never a TV that sleeps"""
+    was = _tv_front(); TV_UPD["in"] = True
+    try: return tv("install", apk, t=420), was
+    finally: TV_UPD["in"] = False
+def _tv_again():
+    if tv("status").startswith("on") and "launcher" in tv("focus").lower(): tv("app", TV_APP)
+def _tv_upd(qs):
+    """GET /tv/app.json?free=0|1[&look=1] → {"st": "" | "bytes here/of all" | "in", "v": the newest number, "look": "" | "go" | "mine" | "no" | "bad"}; free = nothing plays on her screen; look = he pressed her number"""
+    TV_UPD.update(at=time.time(), free=qs.get("free") == "1")
+    if qs.get("look") == "1" and TV_UPD["look"] != "go": TV_UPD["look"] = "go"; threading.Thread(target=_tv_look, daemon=True, name="tv-look").start()
+    return {"st": "in" if TV_UPD["in"] else f"{min(TV_UPD['got'], TV_UPD['all'])}/{TV_UPD['all']}" if TV_UPD["all"] else "", "v": TV_UPD["want"], "look": TV_UPD["look"], "cams": int(farida_kinds.may("tv", "cams"))}
+def _tv_look():
+    """his press on her number: the newest one now, as in every app of hers"""
+    diag("Farida TV: he pressed her number: looking for a new build now"); end = "no"
+    try: end = "mine" if _tv_app_ready(his=True) and 1 < TV_UPD["want"] <= int(tv("appver", TV_APP) or 0) else "bad" if TV_UPD["want"] > 1 else "no"
+    except Exception as e: cam_log(f"Farida TV: his look failed: {type(e).__name__}: {str(e)[:120]}")
+    finally: TV_UPD["look"] = end
+
+_tv_app_lk = threading.Lock()
+def _tv_app_ready(his=False):
+    """(one at a time: his press waits for the one that is on its way; a live view doesn't)"""
+    if not _tv_app_lk.acquire(blocking=bool(his)): v = tv("appver", TV_APP); return v.isdigit() and int(v) > 0
+    try: return _tv_one_ready(his) if farida_kinds.one() else _tv_old_ready(his)
+    finally: _tv_app_lk.release()
+
+def _tv_old_ready(his=False):
     """Claude TV on the TV at the version in dist/tv-version.json: installed over adb from GitHub's copy when missing
     or older (once per 6 h when that fails). True = it can show the cameras."""
-    if farida_kinds.one(): return _tv_one_ready()
     try:
         want = int(json.loads(urllib.request.urlopen(
             f"https://raw.githubusercontent.com/{REPO}/main/dist/tv-version.json?t={int(time.time())}", timeout=20).read())["versionCode"])
     except Exception: want = 1   # no internet: whatever is installed will do
+    TV_UPD["want"] = want
     have = tv("appver", TV_APP)
-    have = int(have) if have.isdigit() else 0
+    have = TV_UPD["have"] = int(have) if have.isdigit() else 0
     if (have, want) != TV_APP_TRY.get("seen"):   # Dec 27 «اتأكد ان النسخه الجديده نزلت»: what it found, once per change
         TV_APP_TRY["seen"] = (have, want)
         try: cam_log(f"Farida TV: {have or 'none'} on the TV, {want} on GitHub" + ("" if have >= want else " · installing"))   # the log file too: a -diag post can be lost
         except Exception: pass
     if have >= want: return True
-    if TV_APP_TRY["want"] == want and time.time() - TV_APP_TRY["t"] < 6 * 3600: return have > 0
+    if not his and (_tv_busy() or TV_APP_TRY["want"] == want and time.time() - TV_APP_TRY["t"] < 6 * 3600): return have > 0   # (busy: looked at again in half an hour)
     TV_APP_TRY.update(t=time.time(), want=want)
     try:
-        data = urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/main/dist/claude-tv.apk?t={int(time.time())}", timeout=120).read()
+        data = _tv_get(f"https://raw.githubusercontent.com/{REPO}/main/dist/claude-tv.apk?t={int(time.time())}", 120)
         if not data.startswith(b"PK"): raise ValueError("not an apk")
         with open(TV_APK, "wb") as f: f.write(data)
     except Exception as e:
-        cam_log(f"Claude TV: couldn't download it: {str(e)[:120]}"); return have > 0
-    out = tv("install", TV_APK, t=300)
+        TV_UPD["why"] = farida_upd.failed(e); cam_log(f"Claude TV: couldn't download it: {str(e)[:120]}"); return have > 0
+    out, was = _tv_put(TV_APK)
     v = tv("appver", TV_APP)
-    ok = v.isdigit() and int(v) >= want
+    ok = v.isdigit() and int(v) >= want; TV_UPD.update(**({"have": int(v)} if ok else {}), why="" if ok else farida_upd.failed(out))
     cam_log(f"Claude TV {want} installed on the TV" if ok else f"Claude TV: install failed ({have or 'none'} there): {out[-160:]}")
     if ok:
         try: _photos_tv_assert(force_base=True)   # a fresh build may carry the photo screensaver: set it up while the TV is awake
         except Exception: pass
+        if was and his is True: _tv_again()   # (by itself, or from his phone: the TV stays where it is, never the cameras by themselves)
     return ok or have > 0
+
+def _tv32_info():
+    """(where the 32-bit TV's file is, what dist says of it); ("", None) for a TV that takes the house's own"""
+    chips = str(tv("abi") or "")
+    if "arm" not in chips: raise ValueError("the TV didn't say its chips (off?)")
+    if "arm64-v8a" in chips or "armeabi" not in chips: return "", None
+    u = f"https://raw.githubusercontent.com/{REPO}/main/dist/farida-32"; return u, json.loads(urllib.request.urlopen(f"{u}-version.json?t={int(time.time())}", timeout=20).read())
+
+def _tv_one_newest():
+    """his press: the newest number of this TV's own file, asked of GitHub now (0 = it didn't answer)"""
+    try: info = _tv32_info()[1]
+    except Exception as e: cam_log(f"Farida TV: no number for its file: {str(e)[:120]}"); return 0
+    if info: return int(info["versionCode"])
+    b = _farida_sync.get("bad", 0); _farida_sync["t"] = 0.0; v = _farida_apk_sync(); return v if _farida_sync.get("bad", 0) <= b else 0
 
 def _tv_one_apk():
     """(the one Farida's file for this TV's chips, its number): the house's own, or for a 32-bit TV the same build's second file from GitHub (dist/farida-32.apk; checked by its sha256)"""
-    chips = str(tv("abi") or "")
-    if "arm" not in chips: raise ValueError("the TV didn't say its chips (off?)")
-    if "arm64-v8a" in chips or "armeabi" not in chips: return FARIDA_APK, _farida_apk_v()
-    u = f"https://raw.githubusercontent.com/{REPO}/main/dist/farida-32"; info = json.loads(urllib.request.urlopen(f"{u}-version.json?t={int(time.time())}", timeout=20).read()); v = int(info["versionCode"])
+    u, info = _tv32_info()
+    if not info: return FARIDA_APK, _farida_apk_v()
+    v = int(info["versionCode"])
     if not _tv32["v"] == v or not os.path.exists(TV32_APK):
-        data = urllib.request.urlopen(f"{u}.apk?t={int(time.time())}", timeout=300).read()
+        data = _tv_get(f"{u}.apk?t={int(time.time())}", 300)
         if hashlib.sha256(data).hexdigest() != info["sha256"]: raise ValueError("farida-32.apk isn't whole")
         with open(TV32_APK, "wb") as f: f.write(data)
         _tv32["v"] = v
     return TV32_APK, v
 _tv32, TV32_APK = {"v": 0}, "/data/farida-32.apk"   # (RAM: which number of it stands there)
 
-def _tv_one_ready():
+def _tv_one_ready(his=False):
     """the same for the one Farida on the TV (Jan 1, 2027): the file the house holds for every device (dist/farida.apk, FARIDA_APK), never a second copy"""
-    want = _farida_apk_v(); have = tv("appver", TV_APP); have = int(have) if have.isdigit() else 0
+    want = _tv_one_newest() if his else _farida_apk_v(); have = tv("appver", TV_APP); have = TV_UPD["have"] = int(have) if have.isdigit() else 0; TV_UPD["want"] = want
     if (have, want) != TV_APP_TRY.get("seen"):
         TV_APP_TRY["seen"] = (have, want); cam_log(f"Farida TV: the one Farida {have or 'none'} on the TV, {want} in the house" + ("" if have >= want else " · installing"))
     if have >= want or not want: return have > 0
-    if TV_APP_TRY["want"] == want and time.time() - TV_APP_TRY["t"] < 6 * 3600: return have > 0
+    if not his and (_tv_busy() or TV_APP_TRY["want"] == want and time.time() - TV_APP_TRY["t"] < 6 * 3600): return have > 0   # (busy: looked at again in half an hour)
     TV_APP_TRY.update(t=time.time(), want=want)
     try: apk, want = _tv_one_apk()
-    except Exception as e: TV_APP_TRY.update(t=time.time() - 5.5 * 3600); cam_log(f"Farida TV: its file didn't come: {str(e)[:120]}"); return have > 0   # (asked again in half an hour)
+    except Exception as e: TV_UPD["why"] = farida_upd.failed(e); TV_APP_TRY.update(t=time.time() - 5.5 * 3600); cam_log(f"Farida TV: its file didn't come: {str(e)[:120]}"); return have > 0   # (asked again in half an hour)
+    TV_UPD["want"] = want
     if have >= want: return have > 0
-    out = tv("install", apk, t=420); v = tv("appver", TV_APP); ok = v.isdigit() and int(v) >= want
+    if not his and _tv_busy(): TV_APP_TRY.update(t=0, want=0); return have > 0   # (he opened the cameras while it came: the file stays here)
+    out, was = _tv_put(apk); v = tv("appver", TV_APP); ok = v.isdigit() and int(v) >= want; TV_UPD.update(**({"have": int(v)} if ok else {}), why="" if ok else farida_upd.failed(out))
     cam_log(f"Farida TV: {want} installed" if ok else f"Farida TV: install failed ({have or 'none'} there): {out[-160:]}")
     if ok:
         try: _photos_tv_assert(force_base=True)
         except Exception: pass
+        if was and his is True: _tv_again()   # (by itself, or from his phone: the TV stays where it is, never the cameras by themselves)
     return ok or have > 0
 
 def _tv_one(what):
@@ -3653,14 +3729,31 @@ def _tv_one_his(what):
     """his tap on the TV's row in «الأجهزة»: minutes of work, so it goes on by itself and the row says how it ended (farida_kinds.SAID)"""
     if what == "one" and not _farida_kinds_from(): raise ValueError("النسخة اللي فيها التلفزيون لسه ما نزلتش البيت")
     if not _tv_one_run.acquire(blocking=False): raise ValueError("بيتعمل دلوقتي")
-    farida_kinds.SAID["tv"] = "بنزّلها على التلفزيون دلوقتي…" if what == "one" else "برجّع القديم دلوقتي…"
+    farida_kinds.say("tv", "بنزّلها على التلفزيون دلوقتي…" if what == "one" else "برجّع القديم دلوقتي…")
     def go():
         was = farida_kinds.one()
         try: why = _tv_one(what)
         except Exception as e: why = type(e).__name__; cam_log("Farida TV: " + str(e)[:150])
         finally: _tv_one_run.release()
-        ok = farida_kinds.one() == (what == "one"); farida_kinds.SAID["tv"] = ("✓ فريدة الواحدة بقت على التلفزيون" if what == "one" else "✓ رجع القديم") if ok else farida_kinds.in_his_words(why)
+        ok = farida_kinds.one() == (what == "one"); farida_kinds.say("tv", ("✓ فريدة الواحدة بقت على التلفزيون" if what == "one" else "✓ رجع القديم") if ok else farida_kinds.in_his_words(why))
     threading.Thread(target=go, daemon=True, name="tv-one").start(); return "✓ بدأت"
+
+_tv_upd_run = {"on": False}
+def _tv_upd_his():
+    """his «حدّث دلوقتي» on the TV's row (Jan 2, 2027): the same look as his press on her number there. Only a TV that is on, never one woken for it; what plays there gives way to his press, and nothing opens after it (the cameras never come by themselves)"""
+    if not _tv_ip(): raise ValueError("البيت لسه مايعرفش عنوان التلفزيون ده")
+    if not _tv_one_run.acquire(blocking=False): raise ValueError("بيتعمل دلوقتي")
+    farida_kinds.say("tv", "بدوّر على نسخة جديدة للتلفزيون…"); _tv_upd_run["on"] = True; diag("Farida TV: from his phone: update")
+    def go():
+        end = farida_upd.came("none")
+        try:
+            if not tv("status").startswith("on"): end = "التلفزيون مقفول دلوقتي، والبيت بيحدّثه لوحده بعد ما يتفتح"
+            else:
+                h = tv("appver", TV_APP); had = int(h) if h.isdigit() else 0; TV_UPD["want"] = 0; _tv_app_ready(his="phone"); want, have = TV_UPD["want"], TV_UPD["have"]
+                if want > 1: end = farida_upd.came("last") if had >= want else f"✓ بقى عليه النسخة {have}" if have >= want else "ما اكتملش: اللي على التلفزيون زي ما هو"
+        except Exception as e: cam_log(f"Farida TV: his update failed: {type(e).__name__}: {str(e)[:120]}")
+        finally: _tv_upd_run["on"] = False; farida_kinds.say("tv", end); _tv_one_run.release()
+    threading.Thread(target=go, daemon=True, name="tv-upd").start(); return "✓ بدأت"
 
 def _portal_cams_names():
     try: return [n for n in (json.load(open(RTSP_FILE, encoding="utf-8")) or {})]
@@ -3702,8 +3795,9 @@ def _relay(lan, port):
                 except OSError: pass
     def accept():
         while True:
-            try: c, _ = srv.accept()
+            try: c, who = srv.accept()
             except OSError: return
+            if not farida_kinds.may("tv", "cams") and _tv_there(who[0]): c.close(); continue   # Jan 2, 2027: shut on the TV: the list it kept from before opens nothing either
             try: up = socket.create_connection(("127.0.0.1", port), timeout=5); up.settimeout(None)
             except OSError: c.close(); continue
             for a, b in ((c, up), (up, c)): threading.Thread(target=pump, args=(a, b), daemon=True).start()
@@ -3986,7 +4080,7 @@ def speaker_now():
         threading.Thread(target=_speak_loop, daemon=True, name="speak-loop").start()
     return {"cam": SPEAK["cam"], "on": bool(SPEAK["lv"])}
 
-def live_cams_now():
+def live_cams_now(ip=""):
     """Dec 27 he opened the live view from the TV's own menu and saw 4 of 5 (Husky missing): Claude TV showed the list the
     house sent at the last live view. Now it asks for this one each time (`/live.json`, the TV's own address only: the
     links carry the cameras' codes): every camera that is on, never a list from before."""
@@ -3995,7 +4089,7 @@ def live_cams_now():
     except (OSError, ValueError): urls = {}
     try: labels = {c.get("name"): c.get("label") for c in json.load(open(CAM_FILE, encoding="utf-8")).get("cameras") or [] if not c.get("off")}
     except (OSError, ValueError): labels = {}
-    return _live_cams(urls, labels)
+    return _live_cams(urls, labels, None if not ip or _tv_ip() else lan_ip(ip))   # (a TV his code let in, in a house that was never told a TV's address)
 
 def _live_app(urls, labels):
     """He asked Dec 13 «اشوف البث حي علي التلفزيون من الكاميرات باقل letency و فشاشات مقسومه … لو الموضوع مستدعي تبني
@@ -10882,10 +10976,13 @@ def farida_places_op(req):
     elif isinstance(req.get("adopt"), str):   # the stars board's phone (paired before «أماكني») is this row's
         l = {x.get("h") for x in farida_board._keys()}; res = farida_places.adopt(req["adopt"], l.pop() if len(l) == 1 else "")
     elif isinstance(req.get("dev"), dict) and req["dev"].get("tv") in ("one", "back"): res = _tv_one_his(req["dev"]["tv"])   # Jan 1, 2027: his own tap on the TV's row
+    elif isinstance(req.get("dev"), dict) and req["dev"].get("tv") == "update": res = _tv_upd_his()   # Jan 2, 2027
+    elif isinstance(req.get("dev"), dict) and req["dev"].get("upd"): res = farida_upd.his(str(req["dev"]["upd"]), look=_farida_look); diag("farida phone: from his phone: update")   # Jan 2, 2027: «حدّث دلوقتي» on a phone's row
+    elif isinstance(req.get("dev"), dict) and req["dev"].get("car"): res = _farida_car_his(req["dev"]["car"])   # Jan 2, 2027: his tap on the car's row: «حدّث دلوقتي», «خليها ورا»
     elif isinstance(req.get("dev"), dict): res, code = farida_devices.op(req["dev"]); res = _farida_car_open() if res == "car" else res; diag(f"farida places: {len(farida_devices.hashes())} devices linked")   # Jan 1: {code: {who | dev, kind?, n?}} | {set: {id, n?, main?}} | {del: id}
     elif isinstance(req.get("more"), dict): res, code = farida_places.more_op(req["more"]); diag(f"farida places: {len(farida_places.more())} more of the house"); _places_kick.set()
     if res and not {"her", "more", "pic", "names", "sw", "tie", "adopt", "dev"} & set(req): _places_kick.set(); diag(f"farida places: {'one saved' if 'set' in req else 'one taken away'}, {len(farida_places.known())} kept")
-    return {"farida_places": farida_places.listed(), "farida_her": farida_places.her(), "farida_names": farida_places.names(), "farida_more": farida_places.more(runs=farida_kidapp.R), "farida_mine": farida_devices.out(farida_devices.HIM, farida_kidapp.R) + _farida_things(), "farida_door": _farida_apk_v() >= ONE_APK, "farida_kinds": 1, "farida_soon": list(farida_kidapp.SOON), "farida_apps": farida_apps.names(), "farida_board_phones": len(farida_board._keys()), "farida_pl_pics": farida_places.pics(), **({"farida_more_code": code} if code else {}), **({"result": res} if res else {})}
+    return {"farida_places": farida_places.listed(), "farida_her": farida_places.her(), "farida_names": farida_places.names(), "farida_more": farida_places.more(runs=farida_kidapp.R), "farida_mine": farida_devices.out(farida_devices.HIM, farida_kidapp.R) + _farida_things(), "farida_door": _farida_apk_v() >= ONE_APK, "farida_kinds": 2, "farida_soon": list(farida_kidapp.SOON), "farida_apps": farida_apps.names(), "farida_board_phones": len(farida_board._keys()), "farida_pl_pics": farida_places.pics(), **({"farida_more_code": code} if code else {}), **({"result": res} if res else {})}
 
 def _arr_pic(what, a=None):
     """the arrival card's pictures (Dec 29: what he puts in «أماكني» shows on the screens): who = whose it is (his own from there, else the one kept before), place = the place's logo, home = the home's; b"" = none"""
@@ -11608,15 +11705,31 @@ def _farida_car_open():
     if not _farida_tab_key(): raise ValueError("اربط تابلت البيت الأول")
     farida_car.arm(); diag("farida car: its place is open for ten minutes, from his phone"); return "مكان العربية مفتوح 10 دقايق: افتح فريدة على شاشتها، اختار «عربية»، واكتب الكود ده عليها"
 
+def _farida_look():
+    """(GitHub now, not in 30 min, as his tap on the tablet's build number: the car's box and the phones take it from the house)"""
+    if time.time() - _farida_sync["asked"] > 60: _farida_sync.update(t=0.0, asked=time.time())
+    try:
+        if _farida_apk_lk.acquire(timeout=300): _farida_apk_lk.release()   # (one that is coming down already is waited for: two rows pressed one after the other)
+        _farida_apk_sync()
+    except Exception as e: diag("farida: the house's look for her new build: " + type(e).__name__)
+
+def _farida_car_his(cmd):
+    res = farida_car.his(cmd, first=_farida_look if cmd == "update" else None); diag(f"farida car: from his phone: {cmd}"); return res
+
 def _farida_things():
     """his car's box and the TV, as rows among his devices (Jan 1, 2027)"""
-    return farida_kinds.rows(car=(farida_car.S["t"], farida_car.S["v"]) if farida_car.paired() else None, tv=(0, (TV_APP_TRY.get("seen") or (0,))[0]) if os.path.exists("/data/tv_ip") else None, can=bool(_farida_kinds_from()))
+    d = farida_car.S["dev"]; why = {"car": farida_upd.why(farida_car.S["v"], d.get("upd"), d.get("src")), "tv": farida_upd.WHY.get(TV_UPD["why"], "") if 0 < TV_UPD["have"] < TV_UPD["want"] and not _tv_upd_run["on"] else ""}
+    l = farida_kinds.rows(car=(farida_car.S["t"], farida_car.S["v"]) if farida_car.paired() else None, tv=(0, TV_UPD["have"] or (TV_APP_TRY.get("seen") or (0,))[0]) if os.path.exists("/data/tv_ip") or farida_kinds.tv_in() else None, can=bool(_farida_kinds_from()), tv_upd=bool(_tv_ip()), why=why)
+    for x in l:
+        if x["id"] == "tv" and _tv_upd_run["on"] and (TV_UPD["all"] or TV_UPD["in"]): x["said"] = farida_upd.came(f"v{TV_UPD['want']}") + "…"
+    return l
+farida_upd.st["new"] = lambda: _farida_apk_v(); farida_devices._tab["run"] = lambda: (_fdiag["dev"].get("v"), _fdiag["dev"].get("upd")) if str(_fdiag["dev"].get("v") or "").isdigit() else (0, "")
 
 def _farida_home_car(ip, who, qs):
     """home.json for the car (and for a Farida nobody let in: the weather, as ever, and no place in the tablet's state)"""
     v = int(qs["v"]) if str(qs.get("v", "")).isdigit() else 0
     if who == "car":
-        farida_kinds.BOX["cs"] = str(qs.get("cs") or "")[:24]
+        farida_kinds.box(cs=qs.get("cs") or "")
         gone = farida_car.seen(_via_of(ip), v=v, ts=re.sub(r"[^A-Za-z]", "", str(qs.get("ts") or ""))[:16], **({"tk": _farida_pairs(qs["tk"], _FARIDA_TK)} if qs.get("tk") else {}))
         if gone: diag(f"farida car: a word from her after {gone} min of silence (over {_via_of(ip)}, build {v})")
         threading.Thread(target=_farida_apk_sync, daemon=True).start()
@@ -11763,11 +11876,14 @@ def _board_post(p, ip, key, obj, build="", app=""):
     if p == "/board/pair":
         # Jan 1, 2027 (he asked, a new phone away from the house's Wi-Fi: «عشان يشتغل حتي لو بره البيت»): over his own tailnet too, as the car (a device joins it only by HIS sign-in on his phone), with the same code of ten minutes. Never the outside door (do_POST)
         if farida_devices.sick(): return 503, {"error": "البيت مش قادر يربط دلوقتي، جرّب بعد شوية"}
-        dev = farida_places.more_pair(obj.get("code"), obj.get("key"), new=obj.get("dev") == 1, car=obj.get("kind") == "car")
+        if obj.get("kind") == "tv" and _via_of(ip) != "lan": return 403, {"error": "التلفزيون بيتربط من واي فاي البيت بس"}   # (before the code is looked at: it stays)
+        dev = farida_places.more_pair(obj.get("code"), obj.get("key"), new=obj.get("dev") == 1, kind=obj.get("kind"))
+        if dev == "tv": diag("farida tv: let in by his code"); return 200, {"ok": True, "only": "tv", "kind": "tv"}   # Jan 2, 2027
         if dev == "car": diag(f"farida car: let in by his code (over {_via_of(ip)})"); return 200, {"ok": True, "only": "car", "kind": "car", **({"lan": _clips_url()} if _via_of(ip) == "ts" and _clips_url() else {})}
         if dev:
             farida_places.as_today(farida_places.more_who(obj.get("key")), app); diag(f"farida places: a device of the house let in: {farida_devices.who(dev) or 'him'} {dev}, {len(farida_devices.hashes())} linked")
             return 200, {"ok": True, "only": "place", **({"lan": _clips_url()} if _via_of(ip) == "ts" and _clips_url() else {}), **({"kind": "tablet"} if dev == farida_devices.TAB else {} if farida_devices.says_place(dev) else {"place": 0})}   # (place 0: another one of that person's says where they are)
+        if obj.get("kind") == "tv": return 403, {"error": "الكود مش مظبوط أو عدّى وقته"}
         if _via_of(ip) != "lan" and not obj.get("kid"): return 403, {"error": "الكود مش مظبوط أو عدّى وقته"}   # (a phone over his tailnet; the board's own phones stay the home Wi-Fi's alone)
         if obj.get("kid"): _board_no(ip, "pairing"); return 403, {"error": "ده مش كود «أماكني»: طارق يطلع الكود من صفّها في «أماكني»"}   # (a young one's app: never let in to change the board)
         try: farida_board.pair(obj.get("code"), obj.get("key"))

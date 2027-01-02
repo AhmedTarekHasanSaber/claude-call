@@ -1,18 +1,18 @@
 """Every device of hers and whose it is (he asked Jan 1: «نسخه تانيه تنزل علي بقيه الاجهزه و تربطها باصحابها . حتي الادمن نفسه … ممكن يكون عنده اكتر من جهاز فاكتر من مكان … و كذلك بقيه افراد العائله», and «التحكم
 فامكانيتها من جهاز ال admin»). A person of «أماكني» (farida_places._more, k1 … k4) or he himself ("him") has any number of devices; each one has its own key, name and switches.
-farida_devices.json (mode 600, beside the places): {"v": 1, "d": {id: {who, n, h: the key's hash, f: its switches, at, main?}}}, and "tab" = the home's tablet, whose key stays where it always was (farida.json).
+farida_devices.json (mode 600, beside the places): {"v": 1, "d": {id: {who, n, h: the key's hash, f: its switches, at, main?, look? (his «حدّث دلوقتي» on its way: farida_upd)}}}, and "tab" = the home's tablet, whose key stays where it always was (farida.json).
 · THE MAIN device of a person is the one that says where that person is, and the only one the older house knew: its key and its switches stay written in the person's own row («h», «f» of farida_more.json) too, so a
   house gone back to its older code still knows every phone it knew, and what that older code changed there is taken up here (`_settle`). Nothing linked is ever thrown out by either way.
 · A file that can't be read is never an empty one: its copy (.bak) is used; neither readable = `sick()`: «later» (503) to a key nobody knows, never «not paired» (a phone takes a 403 of /board/fix as its own unlinking).
 Never a name or a key in a log or in `view()`."""
 import json, os, re, secrets, threading, time
-import farida_board, farida_kinds
+import farida_board, farida_kinds, farida_upd
 
 HIM, TAB, MAX, MAX_ONE = "him", "tab", 16, 6
 _d, _st, _said = {}, {"sick": "", "try": 0.0}, {}
 SEEN = {}   # {id: when it spoke last}: RAM
 _rl = threading.RLock()
-_tab = {"get": lambda: "", "set": lambda h: None}   # the tablet's key (agent.py: farida.json)
+_tab = {"get": lambda: "", "set": lambda h: None, "run": lambda: (0, "")}   # the tablet's key (agent.py: farida.json); run = its build and its updater's last word
 
 
 def file(): return os.path.join(os.path.dirname(_places()._more_file()), "farida_devices.json")
@@ -185,6 +185,10 @@ def let_in(t, h, app=""):
         if h == _tab["get"]() or not P.farida_car.let(h): return ""   # (never the home's tablet; written first: a full disk takes no phone off its person)
         if i: _drop(i); _save()
         return "car"
+    if t.get("kind") == "tv":
+        if h == _tab["get"]() or not farida_kinds.tv_let(h): return ""
+        if i: _drop(i); _save()
+        return "tv"
     k = t.get("head") or t.get("who") or who(t.get("dev")); to = t.get("dev") or (head(k) if t.get("head") else "")
     if i and (i == to or not to and who(i) == k): _save(); return i   # (it is that one already)
     if i: _drop(i)
@@ -214,10 +218,12 @@ def op(o):
     """his page: {set: {id, n?, main?}} | {del: id} | {code: {who} | {dev}, kind?} → (what to tell him, the code or "")"""
     P = _places(); words = lambda s: " ".join(re.sub(r"[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>«»\"]", " ", str(s or "")).split())[:24]
     if o.get("del") == "car": farida_kinds.forget_car(); return "✓ العربية اتفك ربطها", ""   # (before the lock: it takes it itself)
+    if o.get("del") == "tv": farida_kinds.tv_forget(); return "✓ التلفزيون اتفك ربطه" + ("، والبيت لسه عارفه من عنوانه" if os.path.exists("/data/tv_ip") else ""), ""
     with _places().farida_car._lock:
         well()
         if isinstance(o.get("code"), dict):
             if o["code"].get("kind") == "car": return "car", P.code_new("+car", {"who": HIM, "kind": "car"})   # (agent.py opens the car's place too: a box whose app knows no code is let in by it. Jan 2, 2027: the code, as every device)
+            if o["code"].get("kind") == "tv": return "", P.code_new("+tv", {"who": HIM, "kind": "tv"})
             c = o["code"]; i, k, kind = str(c.get("dev") or ""), str(c.get("who") or ""), "tablet" if c.get("kind") == "tablet" else "phone"
             if i:
                 if i not in _d or i == TAB: raise ValueError("الجهاز ده مش موجود")
@@ -248,7 +254,7 @@ def op(o):
 def out(k, runs=None, now=None):
     """for his page: the devices of one person [{id, kind, n, main, f, ago (minutes), v (the build it runs)}]; his own begin with the home's tablet"""
     now = now or time.time(); runs = runs or {}
-    row = lambda i: {"id": i, "kind": "tablet" if i == TAB else "phone", "n": str((_d.get(i) or {}).get("n") or ""), "main": bool((_d.get(i) or {}).get("main")), "f": switches(i) if i != TAB else {x: v for x, v in switches(i).items() if x not in ("loc", "cal")}, "ago": int((now - SEEN[i]) / 60) if SEEN.get(i) else None, "v": int((runs.get(i) or {}).get("v") or 0)}
+    row = lambda i: {"id": i, "kind": "tablet" if i == TAB else "phone", "n": str((_d.get(i) or {}).get("n") or ""), "main": bool((_d.get(i) or {}).get("main")), "f": switches(i) if i != TAB else {x: v for x, v in switches(i).items() if x not in ("loc", "cal")}, "ago": int((now - SEEN[i]) / 60) if SEEN.get(i) else None, "v": int((runs.get(i) or {}).get("v") or 0), **(farida_upd.row(i, runs.get(i), now) if i != TAB else {"why": w} if (w := farida_upd.why(*_tab["run"]())) else {})}
     return ([row(TAB)] if k == HIM and _tab["get"]() else []) + [row(i) for i in mine(k)]
 
 
