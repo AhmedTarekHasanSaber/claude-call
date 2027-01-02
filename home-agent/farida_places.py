@@ -331,6 +331,35 @@ def _next(u):
         with e: return str(e.headers.get("Location") or "") if e.code in (301, 302, 303, 307, 308) else ""
     except (OSError, ValueError): return ""
 
+# Jan 2 (his school link came back «مافيهوش مكان واضح»): Google's share link now often goes to /maps/place/<plus code> <address>/data=…
+# with no number in it. A plus code is a point by itself (Open Location Code); a short one («5J45+4VV») is read near the home. Here, offline.
+_OLC = "23456789CFGHJMPQRVWX"
+_PLUS = re.compile(r"(?:^|/place/|[\s,])([%s]{2,8}\+[%s]{0,3})(?=$|[\s,/])" % (_OLC, _OLC), re.I)
+def _olc_full(c):
+    """a full plus code → its centre"""
+    c = c.upper().replace("+", "").rstrip("0")[:10]; la = lo = 0.0; r = 20.0
+    for i in range(0, len(c), 2):
+        la += _OLC.index(c[i]) * r
+        if i + 1 < len(c): lo += _OLC.index(c[i + 1]) * r
+        if i + 2 < len(c): r /= 20
+    return la - 90 + r / 2, lo - 180 + r / 2
+def plus(code, near=None):
+    """«8FVC9G8F+6X» or «9G8F+6X» (near a point: the home's, else Cairo) → (lat, lon) or None"""
+    c = str(code or "").upper().strip(); n = c.find("+")
+    if n < 2 or n > 8 or n % 2 or any(x not in _OLC for x in c.replace("+", "")): return None
+    if n == 8: return _olc_full(c)
+    rla, rlo = near or point("home") or (30.0444, 31.2357); pad = 8 - n; res = 20.0 ** (2 - pad / 2)
+    # (the standard «nearest»: the reference's own first digits, then the one cell nearest to it)
+    ref = ""; la, lo = rla + 90, rlo + 180; r = 20.0
+    for _ in range(4):
+        a, b = int(la // r), int(lo // r); ref += _OLC[min(a, 19)] + _OLC[min(b, 19)]; la -= a * r; lo -= b * r; r /= 20
+    la, lo = _olc_full(ref[:pad] + c)
+    if la - rla > res / 2: la -= res
+    elif rla - la > res / 2: la += res
+    if lo - rlo > res / 2: lo -= res
+    elif rlo - lo > res / 2: lo += res
+    return (la, lo) if -90 <= la <= 90 and -180 <= lo <= 180 else None
+
 def find(text, step=None):
     """→ (lat, lon) or None"""
     t = str(text or "").strip()[:2000]; m = re.search(r"https?://\S+", t); u = m[0] if m else t
@@ -343,6 +372,8 @@ def find(text, step=None):
             g = r.search(d)
             if g:
                 la, lo = float(g[1]), float(g[2]); return (la, lo) if -90 <= la <= 90 and -180 <= lo <= 180 else None
+        g = _PLUS.search(urllib.parse.unquote(urllib.parse.urlsplit(u).path.replace("+", " ")) if m else t)   # (in a path «+» is a space, «%2B» the code's own)
+        if g and plus(g[1]): return plus(g[1])
         if not m: return None
         u = (step or _next)(u)
         if not u: return None

@@ -4296,13 +4296,14 @@
       // in the morning bulletin. His key goes to the house only (the home door / Tailscale, never ntfy), is never kept on the phone, and the field is cleared after
       // Jan 2 (he said «اي شخص يتم اضافته ف الاشخاص يبقي ليه مكان هنا … عايز الاشخاص dynamic مش static»): a row for everyone in «الأشخاص»
       // (the house sends them in d.people: {id, name}; an older house = him and her as before), each with the place he goes to every day
+      let roadD = null;   // (the house's last answer: which places go in the morning bulletin, d.news = [place id])
       const road = async (o, said) => {
         const c = m.querySelector("#fplroad"); if (!c) return;
         let d;
         try { const b = await FaridaTab.lan(Object.assign({ op: "farida_road" }, o || {}), FaridaTab.PPL_OFF); d = b.farida_road || {}; if (b.result) said = b.result; }
         catch (e) { c.innerHTML = `<small class="wrap warn">${esc(FI.arErr(e.message, "مش لاقي الـ NAS"))}</small><div class="fbadd"><button class="opt" id="fprtt">${esc(tr("افتح موقع TomTom"))}</button><button class="opt" id="fpragain">${esc(tr("جرّب تاني"))}</button></div>`;
           c.querySelector("#fprtt").onclick = () => Native.openUrl("https://my.tomtom.com"); c.querySelector("#fpragain").onclick = () => road(); return; }
-        const pl = Array.isArray(d.places) ? d.places : [], to = d.to || {};
+        const pl = Array.isArray(d.places) ? d.places : [], to = d.to || {}; roadD = d; setTimeout(() => { if (ps && ps.isConnected) draw(); }, 0);
         const pick = (w, t) => `<label class="fprpick"><small>${esc(t)}</small><select data-rw="${w}"><option value="">${esc(tr("ولا مكان"))}</option>${pl.map((x) => `<option value="${esc(x.id)}"${String(to[w] || "") === String(x.id) ? " selected" : ""} data-noi18n>${esc(x.name || x.id)}</option>`).join("")}</select></label>`;
         c.innerHTML = `<small class="wrap ${d.key ? "ok" : ""}">${esc(tr(d.key ? "✓ المفتاح محفوظ في البيت" : "لسه مفيش مفتاح: اعمل أكونت ببلاش على TomTom وهات المفتاح منه"))}</small>
           <div class="fbadd"><button class="opt" id="fprtt">${esc(tr("افتح موقع TomTom"))}</button></div>
@@ -4545,6 +4546,7 @@
           <div class="ri"><b${x.own ? "" : " data-noi18n"} dir="auto">${esc(x.name || "")}</b>
           <small class="wrap ${x.have ? "" : "warn"}">${esc(tr(x.have ? "مكانه محفوظ في البيت" : "لسه مالوش مكان: حط لينكه تحت"))}</small>
           <div class="chips"><button class="chip" data-a="name">${esc(tr("غيّر اسمه"))}</button>${x.own ? "" : `<button class="chip" data-a="del">${esc(tr("امسحه"))}</button>`}</div></div></div>
+          ${x.id !== "home" && roadD && Array.isArray(roadD.news) ? `<div class="fplleg fplnews"><button class="sw ${roadD.news.includes(x.id) ? "on" : ""}" data-news="${esc(x.id)}"${x.have ? "" : " disabled"} aria-label="${esc(tr("الطريق ليه في نشرة الصبح"))}"></button><b>${esc(tr("الطريق ليه في نشرة الصبح"))}</b></div>` : ""}
           <div class="fplwho fplme"><small class="fqh">${face("me")}${esc(tr("موبايلي"))}</small>${leg(x, "arrive", "أبلّغ لما أوصل")}${leg(x, "leave", "أبلّغ لما أمشي")}${tests(x, "him")}</div>
           ${her && !her.gone ? `<div class="fplwho fplherlegs"><small class="fqh">${face("her")}<span data-noi18n>${esc(nameOf("her"))}</span></small>${leg(Object.assign({ have: x.have }, x.her || {}), "arrive", "أبلّغ لما توصل", "her_")}${leg(Object.assign({ have: x.have }, x.her || {}), "leave", "أبلّغ لما تمشي", "her_")}${tests(x, "her")}</div>` : ""}
           ${(more || []).filter((k) => k.on).map((k) => { const o = Object.assign({ have: x.have }, (x.more || {})[k.id] || {}), f = +k.g === 1;
@@ -4556,6 +4558,8 @@
         box.querySelectorAll(".fplrow").forEach((r) => { const x = list.find((y) => y.id === r.dataset.id); if (!x) return;
           r.querySelectorAll("[data-a]").forEach((b) => { b.onclick = () => act(x, b.dataset.a, b, r); });
           r.querySelectorAll("[data-test]").forEach((b) => { b.onclick = () => tryIt(x, b); });
+          // Jan 2 (he said «عايز check mark … لو عايز تلمشافه من البيت للمكان ده تظهر الصبح فنشره الاخبار ولا لا»): per place, the way from the home in the morning bulletin
+          r.querySelectorAll("[data-news]").forEach((b) => { b.onclick = () => { b.disabled = true; b.classList.toggle("on"); road({ news: { [x.id]: b.classList.contains("on") ? 1 : 0 } }); }; });
           r.querySelectorAll("input[data-t]").forEach((t) => { if (!/^((her|k[1-4])_)?(arrive|leave)$/.test(t.dataset.t)) return; t.onchange = () => {
             const k = t.dataset.t, hk = k.replace(/^(her|k[1-4])_/, ""), w = k === hk ? "" : k.split("_")[0], v = t.value.trim().slice(0, 120);
             if (v === (side(!w ? x : w === "her" ? (x.her || {}) : ((x.more || {})[w] || {}), hk).text || "")) return;

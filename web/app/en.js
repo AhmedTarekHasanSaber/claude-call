@@ -911,6 +911,7 @@ I18N.add({
 "الصورة اتحطت": "Photo set",
 "الصورة دي مش بتفتح": "This photo won't open",
 "الصورة ظهرت ({}) بعد ما أعدت تشغيل الكليب": "The picture appeared ({}) after I restarted the clip",
+"الطريق ليه في نشرة الصبح": "Its road in the morning bulletin",
 "الطلب أخد وقت طويل أكتر من ربع ساعة ووقفته.": "The request took more than 15 min, so I stopped it.",
 "الطلب ده اتبعت قبل كده": "This request was already sent",
 "الطلبات اللي اتبعتت خلاص (ماتبعتهاش تاني وماتقولش «بعته» عليها تاني)": "Requests already sent (don't send them again and don't say “Sent it” about them again)",
