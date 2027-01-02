@@ -36,6 +36,10 @@ BUILD 146, HIS MORNING BRIEF AND THE NEWS (Dec 28, he said «انا عايز ف�
   on the NAS alone (mode 600), in no answer, log or git; whose work is where is kept there too, never in git. Asked every 9 min of a working morning (5:00-10:30, not Friday / Saturday); older than 25 min is
   not told; never on a person's phone. Tests: `test_farida_road.py`, `news_ui.js` part R.
 - (اتغيّر Jan 1: كارت الطريق للشغل بيظهر **كل يوم**، الجمعة والسبت كمان. قالها بالتليفون بعد ما ماشافوش في نشرة الجمعة: «يظهر كل يوم، ومتسألنيش تاني». «not Friday / Saturday» فوق قديمة. `farida_road.due`، اختبار `test_every_day_till_the_evening`. اتجرّب حي نفس اليوم: طريقه طلع بدقايقه والطبيعي. لسه: مكان شغل المدام المختار في تطبيقه بعيد آلاف الكيلومترات (نقطة غلط)، فطريقها مش بيظهر لحد ما يتصلّح من تطبيقه.)
+- **الطريق لكل شخص مضاف (Jan 2، قال لمحادثة الموبايل: «اي شخص يتم اضافته ف الاشخاص يبقي ليه مكان هنا … يتحط قدامه مكان بيروحه باستمرار عشان يبعت بيه تقرير. يعني عايز الاشخاص dynamic مش static»).** كل واحد في
+  «الأشخاص» ليه سطر في «أماكني» ومكان بيختاره هو، وفي النشرة «وطريق <الاسم> لمشواره / لمشوارها» وكارت (لحد 6 على الشاشة والتلفزيون). من غير مكان مختار = ولا سؤال. سؤال واحد لـTomTom لكل شخص في المرة، نقطتين بس من
+  غير اسم ولا رقم شخص، والبيت نفسه مابيطلعش زي الأول. يعني مكان الشخص المضاف بيتبعت لـTomTom كنقطة لما هو يختاره. لو الشخص اتمسح مكانه بيتمسح (`farida_road.sync`)، واللي ياخد نفس الخانة بيبدأ من غير مكان.
+  اختبارات: `test_everyone_he_added`، `news_ui.js` R.
 - **The bulletin on the TV, only when he says so (Dec 31, he said: on the tablet by default so the house isn't disturbed, and «شغّليها على التلفزيون», before it or in the middle of it, opens it on the TV for the whole
   house, the night's prints too; page 42, `home-agent/farida_news_tv.py`)**: the house draws every story as a short film ahead (her recorded voice, the picture, the words, her eyes), in RAM only, and plays them as one in
   the clips' player from the story she was at; the tablet goes quiet. A TV that is off is woken and put back, what was on it goes on after; the volume is 20 and his own comes back; the cameras come first. «كفاية» ends

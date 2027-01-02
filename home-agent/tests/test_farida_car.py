@@ -441,6 +441,10 @@ class FaridaCar(unittest.TestCase):
         agent.farida_places_op({"del": x["id"]}); self.assertEqual(P.conf()[x["id"]]["p"], ""); self.assertEqual(len(P.listed()), 3)
         for bad in ({"name": "س"}, {"link": "https://maps.app.goo.gl/x"}, {"name": "س", "link": "https://evil.com/@12.1234,23.1234"}, {"name": "س", "link": "http://www.google.com/maps/@12.1234,23.1234"}, {"id": "pzzzz", "name": "س"}): self.assertRaises(ValueError, P.save, bad, step=lambda u: "")
         self.assertEqual(P.find("https://maps.app.goo.gl/abc?g_st=a", step=lambda u: "https://maps.google.com/?q=12.345678,23.456789&z=1"), (12.345678, 23.456789)); self.assertIsNone(P.find("https://maps.app.goo.gl/abc", step=lambda u: "https://10.0.0.1/?q=12.345678,23.456789"))
+        # Jan 2: Google's share link going to /maps/place/<plus code> <address>/data=… with no number (his school): the plus code is the point, a short one read near the home
+        pc = P.find("https://maps.app.goo.gl/abc", step=lambda u: "https://www.google.com/maps/place/9G8F%2B6X+%D8%A7+Street,+City/data=!4m2!3m1!1s0x1:0x2")
+        self.assertEqual(pc, P.plus("9G8F+6X")); self.assertEqual(tuple(round(v, 4) for v in P.plus("8FVC9G8F+6X")), (47.3656, 8.5249)); self.assertEqual(tuple(round(v, 4) for v in P.plus("9G8F+6X", (47.4, 8.6))), (47.3656, 8.5249))
+        self.assertEqual(tuple(round(v, 4) for v in P.plus("8F+6X", (47.37, 8.52))), (47.3656, 8.5249)); self.assertIsNone(P.plus("9G8+6X")); self.assertIsNone(P.find("https://www.google.com/maps/place/Some+Cafe/data=!4m2", step=lambda u: ""))
 
     def test_her_voice_goes_to_the_tv_with_the_map(self):
         self._pl(); calls = []; tv = lambda *a, **k: calls.append(a) or ("24" if a[0] == "appver" else "on" if a[0] == "status" else "arrive shown"); snd = {"b": None}

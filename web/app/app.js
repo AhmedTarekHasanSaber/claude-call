@@ -3761,6 +3761,8 @@
     : x.pct == null ? "" : `<i class="fppct ${pctCls(+x.pct)}">${Math.round(+x.pct)}%</i>`;
   const pctLine = (x) => !x || !("pct" in x) ? "" : (x.pct == null ? tr("مفيش صور تانية يتقاس عليها") : tr("فريدة بتعرفه من الصورة دي") + " " + Math.round(+x.pct) + "%")
     + (x.like ? " · " + tr("شبه") + " " + x.like + " " + tr("أكتر: غالبا تتنقل له") : "");
+  // Jan 2 (he said «الاسماء اللي تحت في قسم انقلها لازم تبقي مترتبه: اول اسم الادمن … بعده اسماء اهل البيت بعدهم بقيه الاسماء»): the owner, the family, the rest, «غير معروف» last
+  const rk = (x) => x.role === "owner" ? 0 : x.role === "family" ? 1 : x.unk ? 3 : 2;
   function picsSheet(p, people) {
     const nm = p.unk ? tr("غير معروف") : p.name || "";
     const m = document.createElement("div");
@@ -3786,7 +3788,7 @@
         <div class="fpstrip" dir="ltr">${pics.map((x) => `<div class="fpslide">${JPG.test(x.img || "") ? `<img alt="" src="data:image/jpeg;base64,${x.img}">` : `<span>${esc(tr("من غير صورة"))}</span>`}</div>`).join("")}</div>
         <small class="wrap" id="fpbw"></small>
         <div class="fpbtns"><button class="opt fpmove" id="fpbmove">${I.people} انقلها لـ…</button><button class="opt fpdel" id="fpbdel">${P.trash} امسحها</button></div>
-        <div class="fpto" hidden><small class="wrap">دي صورة مين؟</small><div class="chips">${(people || []).filter((x) => x.id !== p.id).map((x) =>
+        <div class="fpto" hidden><small class="wrap">دي صورة مين؟</small><div class="chips">${(people || []).filter((x) => x.id !== p.id).map((x, i) => [x, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map(([x]) => x).map((x) =>
           `<button class="chip" data-to="${esc(x.id)}"${x.unk ? "" : " data-noi18n"} dir="auto">${esc(x.unk ? tr("غير معروف") : x.name || "")}</button>`).join("")}</div></div></div></div>`;
       document.body.appendChild(v);
       const strip = v.querySelector(".fpstrip");
@@ -4294,19 +4296,22 @@
       let list = [];
       // Dec 31 (he said yes to TomTom with his own free account, «اعملي دمج لتوم توم … وابعتلي لينك اعمل عليه أكونت»): the way home → his work and home → hers
       // in the morning bulletin. His key goes to the house only (the home door / Tailscale, never ntfy), is never kept on the phone, and the field is cleared after
+      // Jan 2 (he said «اي شخص يتم اضافته ف الاشخاص يبقي ليه مكان هنا … عايز الاشخاص dynamic مش static»): a row for everyone in «الأشخاص»
+      // (the house sends them in d.people: {id, name}; an older house = him and her as before), each with the place he goes to every day
+      let roadD = null;   // (the house's last answer: which places go in the morning bulletin, d.news = [place id])
       const road = async (o, said) => {
         const c = m.querySelector("#fplroad"); if (!c) return;
         let d;
         try { const b = await FaridaTab.lan(Object.assign({ op: "farida_road" }, o || {}), FaridaTab.PPL_OFF); d = b.farida_road || {}; if (b.result) said = b.result; }
         catch (e) { c.innerHTML = `<small class="wrap warn">${esc(FI.arErr(e.message, "مش لاقي الـ NAS"))}</small><div class="fbadd"><button class="opt" id="fprtt">${esc(tr("افتح موقع TomTom"))}</button><button class="opt" id="fpragain">${esc(tr("جرّب تاني"))}</button></div>`;
-          c.querySelector("#fprtt").onclick = () => Native.openUrl("https://my.tomtom.com"); c.querySelector("#fpragain").onclick = () => road(); return; }
-        const pl = Array.isArray(d.places) ? d.places : [], to = d.to || {};
+          c.querySelector("#fprtt").onclick = () => Native.openUrl("https://my.tomtom.com"); c.querySelector("#fpragain").onclick = () => road(); if (roadD) setTimeout(() => { if (ps && ps.isConnected) draw(); }, 0); return FI.arErr(e.message, "مش لاقي الـ NAS"); }
+        const pl = Array.isArray(d.places) ? d.places : [], to = d.to || {}; roadD = d; setTimeout(() => { if (ps && ps.isConnected) draw(); }, 0);
         const pick = (w, t) => `<label class="fprpick"><small>${esc(t)}</small><select data-rw="${w}"><option value="">${esc(tr("ولا مكان"))}</option>${pl.map((x) => `<option value="${esc(x.id)}"${String(to[w] || "") === String(x.id) ? " selected" : ""} data-noi18n>${esc(x.name || x.id)}</option>`).join("")}</select></label>`;
         c.innerHTML = `<small class="wrap ${d.key ? "ok" : ""}">${esc(tr(d.key ? "✓ المفتاح محفوظ في البيت" : "لسه مفيش مفتاح: اعمل أكونت ببلاش على TomTom وهات المفتاح منه"))}</small>
           <div class="fbadd"><button class="opt" id="fprtt">${esc(tr("افتح موقع TomTom"))}</button></div>
           <div class="fbin"><input id="fprkey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="${esc(tr("المفتاح"))}"></div>
           <div class="fbadd"><button class="opt" id="fprsave">${esc(tr("حفظ"))}</button>${d.key ? `<button class="opt" id="fprdel">${esc(tr("امسح المفتاح"))}</button>` : ""}</div>
-          ${pick("him", tr("شغلي"))}${pick("her", tr("شغل") + " " + nameOf("her"))}
+          ${(Array.isArray(d.people) && d.people.length ? d.people.filter((x) => x && x.id) : [{ id: "him" }, { id: "her" }]).map((x) => x.id === "him" ? pick("him", tr("شغلي")) : pick(x.id, tr(x.id === "her" ? "شغل" : "مشوار") + " " + (x.name || nameOf(x.id)))).join("")}
           ${d.key ? `<div class="fbadd"><button class="opt" id="fprtry">${esc(tr("جرّب دلوقتي"))}</button></div>` : ""}
           ${d.today ? `<small class="wrap" dir="auto" data-noi18n>${esc(String(d.today))}</small>` : ""}${said ? `<small class="wrap fprsaid" dir="auto" data-noi18n>${esc(String(said))}</small>` : ""}`;
         const busy = (b) => c.querySelectorAll("button,select,input").forEach((x) => { x.disabled = b; });
@@ -4316,6 +4321,7 @@
         const dl = c.querySelector("#fprdel"); if (dl) dl.onclick = () => { if (confirm(tr("أمسح مفتاح TomTom من البيت؟"))) go({ key: "" }); };
         const tt = c.querySelector("#fprtry"); if (tt) tt.onclick = () => go({ try: 1 });
         c.querySelectorAll("[data-rw]").forEach((x) => { x.onchange = () => go({ to: { [x.dataset.rw]: x.value } }); });
+        return said || "";
       };
       if (!to) setTimeout(() => road(), 50);
       // Dec 30 (he said «عايزك تنظم لي لوحة اماكني … زرار يبقى فيه الشخصيات كلها وتبقى ليها نفس السيتنجز … وزرار تاني للاماكن … وحط لي فيها
@@ -4553,6 +4559,7 @@
           <div class="ri"><b${x.own ? "" : " data-noi18n"} dir="auto">${esc(x.name || "")}</b>
           <small class="wrap ${x.have ? "" : "warn"}">${esc(tr(x.have ? "مكانه محفوظ في البيت" : "لسه مالوش مكان: حط لينكه تحت"))}</small>
           <div class="chips"><button class="chip" data-a="name">${esc(tr("غيّر اسمه"))}</button>${x.own ? "" : `<button class="chip" data-a="del">${esc(tr("امسحه"))}</button>`}</div></div></div>
+          ${x.id !== "home" && roadD && Array.isArray(roadD.news) ? `<div class="fplleg fplnews"><button class="sw ${roadD.news.includes(x.id) ? "on" : ""}" data-news="${esc(x.id)}"${x.have ? "" : " disabled"} aria-label="${esc(tr("الطريق ليه في نشرة الصبح"))}"></button><b>${esc(tr("الطريق ليه في نشرة الصبح"))}</b></div>` : ""}
           <div class="fplwho fplme"><small class="fqh">${face("me")}${esc(tr("موبايلي"))}</small>${leg(x, "arrive", "أبلّغ لما أوصل")}${leg(x, "leave", "أبلّغ لما أمشي")}${tests(x, "him")}</div>
           ${her && !her.gone ? `<div class="fplwho fplherlegs"><small class="fqh">${face("her")}<span data-noi18n>${esc(nameOf("her"))}</span></small>${leg(Object.assign({ have: x.have }, x.her || {}), "arrive", "أبلّغ لما توصل", "her_")}${leg(Object.assign({ have: x.have }, x.her || {}), "leave", "أبلّغ لما تمشي", "her_")}${tests(x, "her")}</div>` : ""}
           ${(more || []).filter((k) => k.on).map((k) => { const o = Object.assign({ have: x.have }, (x.more || {})[k.id] || {}), f = +k.g === 1;
@@ -4564,6 +4571,8 @@
         box.querySelectorAll(".fplrow").forEach((r) => { const x = list.find((y) => y.id === r.dataset.id); if (!x) return;
           r.querySelectorAll("[data-a]").forEach((b) => { b.onclick = () => act(x, b.dataset.a, b, r); });
           r.querySelectorAll("[data-test]").forEach((b) => { b.onclick = () => tryIt(x, b); });
+          // Jan 2 (he said «عايز check mark … لو عايز تلمشافه من البيت للمكان ده تظهر الصبح فنشره الاخبار ولا لا»): per place, the way from the home in the morning bulletin
+          r.querySelectorAll("[data-news]").forEach((b) => { b.onclick = async () => { b.disabled = true; b.classList.toggle("on"); const r = await road({ news: { [x.id]: b.classList.contains("on") ? 1 : 0 } }); if (r) toast(String(r)); }; });   // (the house's answer or its refusal: «6 بالكتير», «بعيد»)
           r.querySelectorAll("input[data-t]").forEach((t) => { if (!/^((her|k[1-4])_)?(arrive|leave)$/.test(t.dataset.t)) return; t.onchange = () => {
             const k = t.dataset.t, hk = k.replace(/^(her|k[1-4])_/, ""), w = k === hk ? "" : k.split("_")[0], v = t.value.trim().slice(0, 120);
             if (v === (side(!w ? x : w === "her" ? (x.her || {}) : ((x.more || {})[w] || {}), hk).text || "")) return;

@@ -75,6 +75,12 @@ const press = (page, n) => page.evaluate((n) => { document.querySelector('#scree
         check(/48/.test(g.t[0]) && /زحمة جامدة/.test(g.t[0]) && /35 · حادثة/.test(g.t[0]) && /طبيعي/.test(g.t[1]) && g.ok && !g.bad, 'two ways, with words: ' + JSON.stringify(g)); if (SHOT) await page.screenshot({ path: path.join(SHOT, 'news-road.png') }); }
       errs.push(...E); await ctx.close();
     }
+    // Jan 2: everyone he added has a way: six of them fit
+    const six = road(t - 300); six.road.l = [0, 1, 2, 3, 4, 5].map((i) => ({ who: ['him', 'her', 'k1', 'k2', 'k3', 'k4'][i], n: ['شغلك', 'شغل مريم', 'مشوار سلمى', 'مشوار كريم', 'مشوار ياسين عبد الرحمن', 'مشوار هنا'][i], min: 30 + i * 17, usual: 30, km: 9, why: 'accident', lv: ['ok', 'bad', 'slow', 'fast', 'bad', 'ok'][i] }));
+    const { page, errs: E, ctx } = await open(b, { sec: 3, items: [ITEMS[0], six, ...ITEMS.slice(2)] }); await comes(page); check(await k(page, 'hello', 15000), 'begins'); await press(page, 'next'); await k(page, 'road'); await page.waitForTimeout(1200);
+    await until(page, () => [...document.querySelectorAll('#screen-news .npic.on, #screen-news .ntext')].every((e) => e.getAnimations().every((a) => a.playState === 'finished')), 5000);
+    const m = await page.evaluate(() => { const r = [...document.querySelectorAll('#screen-news .npic.on .road')], q = r.map((x) => x.getBoundingClientRect()), n = document.querySelector('#screen-news .ntext').getBoundingClientRect(); return { n: r.length, ok: q.every((x, i) => x.top >= 20 && x.bottom <= 780 && x.right <= n.left && (!i || x.top > q[i - 1].bottom)), bad: r.some((x) => x.scrollWidth > x.clientWidth + 1) }; });
+    check(m.n === 6 && m.ok && !m.bad, 'six people, all on the screen: ' + JSON.stringify(m)); if (SHOT) await page.screenshot({ path: path.join(SHOT, 'news-road6.png') }); errs.push(...E); await ctx.close();
   }
   async function B() {
     const { page, errs: E, ctx } = await open(b, { sec: 5 }); await comes(page); check(await k(page, 'hello', 15000), 'begins');

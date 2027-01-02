@@ -563,6 +563,7 @@ def _road_now(d, now=None):
 
 
 def _road_step(now, connect=None):
+    farida_road.sync()
     if now - _road["t"] < farida_road.every(now) or not farida_road.due(now): return
     _road["t"] = now; day = time.strftime("%F", time.localtime(now))
     if _road["day"] != day: _road.update(day=day, n=0)
@@ -571,7 +572,7 @@ def _road_step(now, connect=None):
     t = farida_road.say(r)
     for p in parts(t):
         if _has(key(p) + ".ogg"): continue
-        if _road["n"] >= 40: return
+        if _road["n"] >= 90: return   # (a sentence each; up to six people since Jan 2)
         _road["n"] += 1
         try: b = record(p, connect)
         except farida_say.Later: b = b""

@@ -95,6 +95,15 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   await p.click('#fpbmove'); await p.waitForTimeout(300);
   const tos = await p.$$eval('.fpto .chip', (cs) => cs.map((c) => c.dataset.to));
   if (tos.join() !== 'p2') errs.push('move offers: ' + tos);
+  // Jan 2 «اول اسم الادمن … بعده اسماء اهل البيت بعدهم بقيه الاسماء»: the owner, the family, the rest, «غير معروف» last, whatever order the house sends
+  { const picks = (ch) => ch.map((c) => c.dataset.to).join();
+    const P0 = people.slice(); people.push({ id: 'u1', unk: 1, pics: 1, notes: 0 }, { id: 'f2', name: 'عيلة تانية', role: 'family', pics: 1, notes: 0 }, { id: 'o1', name: 'الأدمن', role: 'owner', pics: 1, notes: 0 });
+    await p.evaluate(() => document.querySelectorAll('.fpbig, .fpics').forEach((e) => e.parentElement.remove())); await p.click('#fpplst').catch(() => {}); await p.waitForTimeout(1500);
+    await p.click('#fppl .fpface[data-fid=p2]'); await p.waitForSelector('.fpics .fpth', { timeout: 20000 }).catch(() => {});
+    await p.click('.fpics .fpth[data-i="0"]'); await p.waitForTimeout(700); await p.click('#fpbmove'); await p.waitForTimeout(300);
+    const o = await p.$$eval('.fpbig .fpto .chip', picks); if (o !== 'o1,p1,f2,u1') errs.push('move names order: ' + o);
+    await p.evaluate(() => document.querySelectorAll('.fpbig, .fpics').forEach((e) => e.parentElement.remove())); people.length = 0; people.push(...P0); await p.click('#fpplst').catch(() => {}); await p.waitForTimeout(1500);
+    await p.click('#fppl .fpface[data-fid=p1]'); await p.waitForSelector('.fpics .fpth', { timeout: 20000 }).catch(() => {}); await p.click('.fpics .fpth[data-i="1"]'); await p.waitForTimeout(700); await p.click('#fpbmove'); await p.waitForTimeout(300); }
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-move.png') });
   await p.click('.fpto .chip[data-to=p2]'); await p.waitForTimeout(1500);
   if (last().op !== 'farida_pic_move' || last().id !== 'p1' || last().k !== 'm2' || last().to !== 'p2') errs.push('move: ' + JSON.stringify(last()));
