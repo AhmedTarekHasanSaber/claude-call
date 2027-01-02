@@ -633,6 +633,7 @@
     live._playPcm = (pcm) => {   // where each piece is in her answer, so its end can still be kept from the speaker (tail.js)
       const a = live.ans, at = live.outMs || 0, n = live.sources.length; live.outMs = at + pcm.length / 24;
       if (a && a.cutAt != null && !a.pass) { const k = Math.round((a.cutAt - at) * 24); if (k <= 0) return; if (k < pcm.length) pcm = pcm.slice(0, k); }
+      if (!at && !n && live.nextTime && live.outCtx.currentTime > live.nextTime) live.nextTime = 0;   // the first piece of another answer, a second after the last one ended, is no hole in her sound (Dec 31: 38 of 42 «holes» of an evening were this; each made her wait .15 s longer before every sound, up to a second, and the next talk began with it)
       const g0 = live.gaps || 0, end = live.nextTime; pcm0(pcm);
       if ((live.gaps || 0) > g0) { const ms = Math.max(0, Math.round((live.outCtx.currentTime - end) * 1000)); let by = ""; try { const n = performance.now(); by = Busy.near(n - Math.max(ms, 400) - 900, n); } catch (e) {} tl("hole-" + ms + (by ? "." + by : "")); }   // build 153: her sound ran dry here, how long, and what held the page then (nothing named = the line)
       if (live.recs && live.sources.length > n) live.recs.push({ s: live.sources[live.sources.length - 1], at, from: live.nextTime - pcm.length / 24000, to: live.nextTime });

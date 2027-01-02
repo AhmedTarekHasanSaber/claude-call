@@ -185,6 +185,21 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
     check(S.tracks[0].pid === p.id, 'twice ≥ .40: named');
   }
 
+  // page 53 (Dec 31: 126 of 276 passes ended without one clear look): a small face gets its name too, and nothing else comes of it
+  {
+    const u = randU(), v = randU(), him = owner([u]), kid = { id: 'k-1', name: 'Y', role: 'family', emb: [C.round4(v)], seen_at: 1, met_at: 1, notes: [] };
+    const small = (emb) => { T += 600; F.process([{ x: 100, y: 80, w: 30, h: 34, score: .78, clear: false, emb }], T); return S.tracks[0]; };
+    const fresh = () => { reset([him, kid]); S.ownerSeenAt = 0; S.scores.length = 0; };
+    fresh(); let t = small(at(v, .62)); check(t.pid === 'k-1' && t.greeted === true, 'page 53: a small face that is surely one of ours: named at its first look, and the hello goes its way: ' + t.pid + ' ' + t.greeted);
+    check(kid.emb.length === 1 && t.embs.length === 0 && !S.scores.length, 'page 53: nothing is learned from a small look');
+    fresh(); t = small(at(v, .45)); check(!t.pid, 'page 53: once at .45: no name (a near face would have one)'); t = small(at(v, .44)); check(t.pid === 'k-1', 'page 53: the same one twice at .42 or more: named');
+    fresh(); small(at(v, .45)); t = small(at(u, .45)); check(!t.pid, 'page 53: two looks at two people: no name');
+    fresh(); for (let i = 0; i < 12; i++) t = small(randU()); check(!t.pid && !t.unknownN && !t.farN && !t.policed && !t.shot && t.embs.length === 0 && S.people.length === 2, 'page 53: somebody far off she doesn\'t know: no question, no picture, nobody kept');
+    fresh(); t = small(at(u, .7)); check(t.pid === 'own-1' && !S.ownerSeenAt && !t.everOwner && t.sc === 0 && t.cmpAt === undefined && t.cmpM === undefined, 'page 53: his own small face: a name, and no proof of him (the cameras\' key, the voices, the games wait for a clear look)');
+    T += 600; F.process([{ x: 100, y: 80, w: 60, h: 64, score: .95, clear: true, emb: at(u, .7) }], T); t = S.tracks[0]; check(t.pid === 'own-1' && t.sc > .6 && t.cmpAt && S.ownerSeenAt === T, 'page 53: he comes nearer: the clear look proves it, as before');
+    fresh(); small(at(v, .62)); for (let i = 0; i < 3; i++) { T += 600; F.process([{ x: 100, y: 80, w: 60, h: 64, score: .95, clear: true, emb: randU() }], T); } check(!S.tracks[0].pid, 'page 53: a clear look that says otherwise takes the name away');
+  }
+
   // e. the NAS backup: ≤ 24 looks a person (Dec 22, was 12), no use counts
   {
     const looks = Array.from({ length: 24 }, randU), p = owner(looks);
@@ -210,8 +225,20 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
     let old = 0, far = 0, own = 0, named = 0; for (let i = 0; i < 300; i++) { const m = C.match(look(face()), P); old += m.score < .3; far += !m.close; const w = P[i % 5], k = C.match(look(w.c), P); own += k.close; named += k.person === w && k.score >= .42 && k.mid >= C.SURE_MID; }
     check(old < 60 && far > 270 && own > 290 && named > 285, 'a new face among many looks: under .30 ' + old + ', far ' + far + '; the house near ' + own + ', named ' + named + ' of 300');
     check(C.due([{ pid: 'a', embAt: 1000, offN: 1 }], 1500, 5000) && !C.due([{ pid: 'a', embAt: 1000, offN: 0 }], 1500, 5000), 'one look far from the name it bears: looked at again at once');
+    { let wrong = 0, right = 0; const sure = (m) => !!m.person && m.mine && m.mid >= C.TWICE_MID && m.score >= .5, blur = (c) => mix(c, v(), .66);   // page 53: a small look is a poorer one
+      for (let i = 0; i < 2000; i++) wrong += sure(C.match(blur(face()), P)); for (let i = 0; i < 500; i++) { const w = P[i % 5], m = C.match(blur(w.c), P); right += sure(m) && m.person === w; }
+      check(wrong <= 4 && right > 250, 'page 53: the line for a small face: ' + wrong + ' of 2000 strangers get a name of ours at one look, ' + right + ' of 500 looks at ours do'); }
     const g = mk('g', 4, { unk: 1 }), h = { id: 'h', unk: 1, emb: Array.from({ length: 6 }, () => look(P[0].c)) }; check(!P.some((p) => C.onePerson(g, p)), 'a guest just kept is joined to nobody'); check(C.onePerson(h, P[0]) && !P.slice(1).some((p) => C.onePerson(h, p)), 'his own face kept without a name is joined to him alone');
     check(C.match(look(g.c), P.concat(g)).person === g, 'and is known the next time'); const p = P[4], m0 = C.middle(p); p.emb.push(look(p.c)); check(C.middle(p) !== m0 && C.middle(p) === C.middle(p), 'the middle follows their looks'); }
+  { // page 53: which faces her worker compares: the clear ones first; a small one only when the page asks (`far`)
+    const vm = require('vm'), lm = (x, w) => [x + w * .3, 30, x + w * .7, 30, x + w * .5, 40, x + w * .35, 50, x + w * .65, 50], up = (f) => ({ x: f.x / 2, y: f.y / 2, w: f.w / 2, h: f.h / 2, score: f.score, lm: f.lm.map((q) => q / 2) });
+    const F3 = [{ x: 0, y: 0, w: 90, h: 90, score: .77, lm: lm(0, 90) }, { x: 200, y: 0, w: 50, h: 50, score: .9, lm: lm(200, 50) }, { x: 300, y: 0, w: 30, h: 30, score: .78, lm: lm(300, 30) }, { x: 400, y: 0, w: 24, h: 24, score: .9, lm: lm(400, 24) }];
+    const core = Object.assign({}, C, { detectInput: () => ({ data: 0, ph: 1, pw: 1 }), decode: () => F3.map(up), align: () => 0, embedInput: () => 0, unit: () => [1] });
+    const sb = { FacesCore: core, performance, console, setTimeout, clearTimeout, Uint8ClampedArray, ort: { Tensor: function () {} } }; sb.self = sb; vm.createContext(sb);
+    vm.runInContext(fs.readFileSync(path.join(A, 'faces-worker.js'), 'utf8').replace(/\}\)\(\);\s*$/, ';det = { run: async () => ({}) }; rec = { run: async () => ({ fc1: { data: 0 } }) }; self.__check = check; })();'), sb);
+    const go = async (m) => (await sb.__check(Object.assign({ small: new ArrayBuffer(4), full: new ArrayBuffer(4), fw: 640, fh: 480, sw: 320, sh: 240 }, m))).faces.map((f) => (f.emb ? 1 : 0)).join('');
+    check(await go({ embed: 4 }) === '0100', 'the worker: only the clear face: ' + await go({ embed: 4 }));
+    check(await go({ embed: 4, far: true }) === '1110' && await go({ embed: 1, far: true }) === '0100' && await go({ embed: 0, far: true }) === '0000', 'page 53: asked for small ones too: from 28 dots up, the clear one first: ' + await go({ embed: 4, far: true })); }
   const ort = require(path.join(A, 'vendor', 'ort.wasm.min.js'));
   ort.env.wasm.numThreads = 1; ort.env.logLevel = 'error'; ort.env.wasm.wasmPaths = path.join(A, 'vendor') + path.sep;
   const det = await ort.InferenceSession.create(fs.readFileSync(path.join(A, 'vendor', 'yunet.onnx')));

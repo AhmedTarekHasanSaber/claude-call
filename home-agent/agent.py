@@ -10142,7 +10142,7 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "liv",   # Dec 24 (living-hand.js): drawings that woke . touches . lines given back . renamed by her . frames a second . 1/10 ms a step . slow
                "sfx",   # Dec 24 (sfx.js): her sound effects: sounds . moves heard . moves kept quiet and why most . too late . their echo in her ears (dB over the room) . her speaker's delay (ms)
                "gam",   # build 83: her games today: begun . right . wrong . hints . the last one
-               "pal", "pas", "mov", "sng",   # Dec 23 (build 78+): children she called . who answered . who didn't . held back; faces that passed; her moves; her songs
+               "pal", "pas", "pab", "mov", "sng",   # Dec 23 (build 78+): children she called . who answered . who didn't . held back; faces that passed; pab (page 53): those too short or not clear: quick . small . turned away; her moves; her songs
                "snl",   # Dec 23: the last event she showed live: cameras with a picture . of how many . seconds up . ms to the first picture
                "app",   # Dec 23 (build 84): the tablet's other apps: opened . by voice . ready . on the list
                "shu",   # Dec 23: her silence: times on . off . drummings on her screen that changed nothing . minutes . people told

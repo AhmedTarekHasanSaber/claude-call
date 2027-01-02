@@ -507,7 +507,8 @@
       best.box = { x: f.x, y: f.y, w: f.w, h: f.h }; best.last = now;
       if (f.lm) { best.lm = f.lm; best.lmAt = now; if (!S.lastFace || f.w >= S.lastFace.w * .6 || now - S.lastFace.at > 2000) S.lastFace = { lm: f.lm, w: f.w, at: now }; }
       best.clear = f.clear != null ? !!f.clear : (f.lm ? C.clear(f, 40) : true);
-      if (f.emb) identify(best, f.emb, now);
+      best.maxW = Math.max(best.maxW || 0, f.w || 0);
+      if (f.emb) best.clear ? identify(best, f.emb, now) : farLook(best, f.emb, now);
       if (f.lm && subs.face.length) { const p = best.pid && byId(best.pid); emit("face", { tid: best.tid, lm: f.lm, clear: best.clear, pid: best.pid, owner: !!(p && p.role === "owner"), now }); }   // smile.js
     }
     for (const t of S.tracks.slice()) if (now - t.last > TRACK_LOST) gone(t, now);
@@ -580,6 +581,19 @@
     }
     C.noted(t, m, emb, was0, t.pid && byId(t.pid));   // (its best since it bears this name, and this look's own score: faces-core.js)
   }
+  /** page 53 (Dec 31: 126 of the day's 276 passes ended without one clear look): a small face, two metres and more away, is compared too. It only gives a name to one who has none yet, and by a harder
+   *  line than a near one (.5 and near their middle, or twice running at .42): nothing is learned from it, nobody is «new» by it, it takes no name away, and it proves nothing to the cameras' key,
+   *  the voices or the games (sc 0, no cmpAt, no ownerSeenAt): those wait for a clear look, as before */
+  function farLook(t, emb, now) {
+    t.embAt = t.farAt = now; t.farTry = (t.farTry || 0) + 1; S.embeds++; if (t.pid) return;
+    const m = C.match(emb, S.people), p = m.person, twice = p && t.farCand === p.id; t.farCand = p ? p.id : null;
+    if (!p || p.unk || !m.mine || m.mid < C.TWICE_MID || !(m.score >= .5 || (twice && m.score >= .42))) return;
+    t.pid = p.id; t.top = m.score; t.sc = 0; t.unknownN = 0; t.offN = 0; S.farNamed = (S.farNamed || 0) + 1;
+    if (window.EyeMirror && EyeMirror.found) EyeMirror.found();
+    seen(t, p, now, true);
+  }
+  /** are the small faces worth a comparison now? Six tries a face, then one every 4 s (a film's faces on a TV behind him) */
+  const farDue = (now) => !S.tracks.length || S.tracks.some((t) => !t.pid && !t.clear && ((t.farTry || 0) < 6 || now - (t.farAt || 0) > 4000));
   function seen(t, p, now, fresh) {
     const prev = (p.seen_at || 0) * 1000;
     p.seen_at = Math.floor(now / 1000);
@@ -590,7 +604,7 @@
     S.tracks = S.tracks.filter((x) => x !== t); emit("gone", t.tid);
     if (passerOk(t, now)) { t.gone = true; newFace(t, now, true); }
     if (!t.pid && !t.snapped && t.last - t.first >= 900) { const w = S.nw || (S.nw = [0, 0, 0]); w[t.embs.length < 2 ? 0 : !farOff(t, 2) ? 1 : 2]++; }   // build 127: who stayed and was not kept: no clear look . near somebody she knows . another reason
-    if (window.FaridaPlug && t.last - t.first > 0) FaridaPlug.emit("passed", { pid: t.pid || "", ms: t.last - t.first, n: t.embs.length });   // counted (pals.js): are those who pass known in time?
+    if (window.FaridaPlug && t.last - t.first > 0) FaridaPlug.emit("passed", { pid: t.pid || "", ms: t.last - t.first, n: t.embs.length, w: Math.round(t.maxW || 0) });   // counted (pals.js): are those who pass known in time?
     const p = t.pid && byId(t.pid);
     if (p) { p.seen_at = Math.floor(t.last / 1000); save(p); }
     // build 23 (Dec 20 «تزعل لما يمشي»): he was with her ≥ 20 s and walked away: a sad look if he's still gone 4 s later
@@ -981,7 +995,7 @@
     try {
       const need = enrolling || asked || C.due(S.tracks, now, keen());
       const gapE = S.tracks.some((t) => !t.pid) ? 550 : 900;   // 24.8: a face she doesn't know yet: looks more often
-      const r = await look(v, v.videoWidth, v.videoHeight, need && now - S.lastEmbed > gapE ? (enrolling ? 1 : asked ? 4 : 2) : 0);   // (a look asked for, the cameras' key: up to four faces, he may stand behind two children)
+      const r = await look(v, v.videoWidth, v.videoHeight, need && now - S.lastEmbed > gapE ? (enrolling ? 1 : asked ? 4 : 2) : 0, !enrolling && farDue(now));   // (a look asked for, the cameras' key: up to four faces, he may stand behind two children)
       process(r.faces, Date.now());
     } catch (e) { log("check: " + e.message); S.err = String(e.message || e).slice(0, 120); S.checkErrs = (S.checkErrs || 0) + 1; }
     finally { S.busy = false; S.shotAt = 0; }
@@ -1014,19 +1028,19 @@
     try { localStorage.removeItem(PK); } catch (e) {}
   }
   /** one picture through the models: faces in its (≤ 640 px) coordinates, with the numbers of up to `embed` clear ones */
-  async function look(src, w, h, embed) {
+  async function look(src, w, h, embed, far) {
     const fw = Math.min(640, w), fh = Math.round(fw * h / w);
     S.fw = fw; S.fh = fh;
     const sw = Math.min(320, fw), sh = Math.round(sw * fh / fw);
     const bm = await frameBm(src);
-    if (bm) return looked(await ask({ op: "check", bm, fw, fh, sw, sh, embed }, [bm]));
+    if (bm) return looked(await ask({ op: "check", bm, fw, fh, sw, sh, embed, far }, [bm]));
     const t0 = performance.now();
     if (big.width !== fw || big.height !== fh) { big.width = fw; big.height = fh; small.width = sw; small.height = sh; }
     bctx.drawImage(src, 0, 0, fw, fh); sctx.drawImage(src, 0, 0, sw, sh);
     const full = bctx.getImageData(0, 0, fw, fh).data.buffer, sm = sctx.getImageData(0, 0, sw, sh).data.buffer;
     took("read", performance.now() - t0);
     if (src === (window.Senses && Senses.video)) { if (S.pics === "?") picsSoon(); else if (S.pics === "now") picsOk(src, full.slice(0), fw, fh); }
-    return looked(await ask({ op: "check", full, small: sm, fw, fh, sw, sh, embed }, [full, sm]));
+    return looked(await ask({ op: "check", full, small: sm, fw, fh, sw, sh, embed, far }, [full, sm]));
   }
   function looked(r) {
     S.checks++; S.ms = r.ms; if (r.ms.embeds) S.lastEmbed = Date.now(); if (r.faces && r.faces.length) S.lastDet = Date.now();

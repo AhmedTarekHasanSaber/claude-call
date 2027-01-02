@@ -437,6 +437,11 @@ it("a cough or a door while she talks: her voice is softer for a moment and neve
   const s = W.say("", 700, -22, { flat: 1 }); await W.run(1100); ok(W.aloudNow() && W.S.soft && W.S.live.outGain.gain.value < .5, "softer, not silent"); await W.run(2600); ok(W.aloudNow() && !W.S.paused && W.S.live.outGain.gain.value === 1, "and as loud as before"); same([W.G.turns.length, W.S.cuts], [1, 0], "nothing was asked, nothing of hers cut"); await W.run(9000);
   const l = W.aloud().last, all = W.heardAloud.reduce((a, x) => a + (x.t1 - x.t0 - (x.held || 0)), 0); ok(Math.abs(all - 10000) < 250, "all of her 10 s were heard: " + Math.round(all)); void s; void l;
 }, ["words"]);
+it("page 53: an answer that begins a second after the last one ended is no hole in her sound: she doesn't wait longer before the next ones; a late piece in the middle of one still is", async () => {
+  const W = await home(); W.G.answer = () => ({ words: "تسعة", ms: 500, sec: 1 }); const s = call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.until(() => W.aloud(s.to).n > 0, 9000); const L = W.S.live, c0 = L.cushion, one = () => L._playPcm(new Int16Array(4800).fill(900));
+  await W.until(() => !W.aloudNow(), 9000); for (let i = 0; i < 4; i++) { await W.run(700); L.ans = null; L.ansOver = false; L.outMs = 0; one(); one(); await W.until(() => !W.aloudNow() && L.remainingMs <= 0, 4000); }
+  same([L.gaps || 0, L.cushion], [0, c0], "four answers in a row, no hole"); await W.run(300); one(); same([L.gaps, W.S.tl.filter((x) => / hole-/.test(x)).length], [1, 1], "a piece that came late in the middle of one is");
+}, ["words"]);
 it("page 53: words said over her: she is softer at once and stops when the first of them is written; her tune can bring the old way back", async () => {
   for (const old of [false, true]) {
     const W = await home(old ? { conf: { tune: { soften: false } } } : {}); W.G.answer = (q) => (/حكاية/.test(q) ? STORY : { words: "تسعة", ms: 700, sec: 1 }); const s = call(W, "فريدة احكيلي حكاية", 1500, -30, { sure: true }); await W.until(() => W.aloud(s.to).n > 0, 9000); await W.run(2500);

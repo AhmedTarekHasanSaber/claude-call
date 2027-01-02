@@ -101,7 +101,8 @@ function house(store) {
   // kept over a restart
   { const H = house(); await H.pass("ma", "مريم"); H.end(true); const H2 = house(H.store); H2.t = H.t + 2 * MIN; await H2.pass("ma", "مريم"); ok(!H2.hello.length, "her app came back: still 10 min after the chat"); H2.t += 9 * MIN; await H2.pass("ma", "مريم"); ok(H2.hello.length === 1, "then she calls"); ok(!/مريم/.test(JSON.stringify(H.store)), "no name is kept in her memory of calls"); }
   { const H = house(); H.says = false; await H.pass("ma", "مريم"); ok(H.P.hb() === "0.0.0.1", "her voice couldn't: not counted as a call: " + H.P.hb()); H.says = true; await H.run(20000); H.see("ma", "مريم"); await H.run(1500); ok(H.hello.length === 2, "tried again soon"); ok(!H.err, "no errors inside"); }
-  { const H = house(); H.emit("passed", { pid: "ma", ms: 2000, n: 3 }); H.emit("passed", { pid: "", ms: 300, n: 0 }); H.emit("passed", { pid: "", ms: 2000, n: 4 }); ok(H.P.passes() === "3.1.0.1.1", "passes counted: " + H.P.passes()); }
+  { const H = house(); H.emit("passed", { pid: "ma", ms: 2000, n: 3 }); H.emit("passed", { pid: "", ms: 300, n: 0 }); H.emit("passed", { pid: "", ms: 2000, n: 4 }); ok(H.P.passes() === "3.1.0.1.1", "passes counted: " + H.P.passes());
+    H.emit("passed", { pid: "", ms: 2000, n: 0, w: 30 }); H.emit("passed", { pid: "", ms: 3000, n: 0, w: 70 }); H.emit("passed", { pid: "", ms: 900, n: 0, w: 35 }); ok(H.P.passes() === "6.1.0.4.1" && H.P.brief && H.P.brief() === "1.2.1", "page 53: the ones she couldn't tell, by why: quick . small . turned away: " + (H.P.brief && H.P.brief())); }
   for (const b of bad) console.log(" - " + b);
   console.log(bad.length ? bad.length + " of " + n + " failed" : "no errors (" + n + " checks)"); process.exit(bad.length ? 1 : 0);
 })();

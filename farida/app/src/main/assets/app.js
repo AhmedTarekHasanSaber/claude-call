@@ -130,7 +130,7 @@
     more("ck", () => window.FaridaCamKey ? FaridaCamKey.hb() : null);   // build 105 (camkey.js): the cameras' key: holds now . times lit . opened . touches refused . by voice refused . by voice let . fresh looks
     more("sn", () => window.FaridaSeen ? FaridaSeen.hb() : null);   // build 22 (seen.js): the cameras' events got / stills / videos / failed / cards
     more("wdr", () => window.FaridaWardrobe ? FaridaWardrobe.hb() : null);   // build 128 (wardrobe.js): what she wears . why . changes . home / work / out
-    more("pal", () => window.FaridaPals ? FaridaPals.hb() : null); more("pas", () => window.FaridaPals ? FaridaPals.passes() : null);   // build 78 (pals.js): her calls to the children . answered . not answered . held back; faces that passed . known . children . too short . not known
+    more("pal", () => window.FaridaPals ? FaridaPals.hb() : null); more("pas", () => window.FaridaPals ? FaridaPals.passes() : null); more("pab", () => window.FaridaPals && FaridaPals.brief ? FaridaPals.brief() : null);   // build 78 (pals.js): her calls to the children . answered . not answered . held back; faces that passed . known . children . too short . not known
     more("mov", () => { const T = window.Talk && Talk.S; return T ? [T.movesN || 0, T.topics || 0, T.tales || 0, T.kidShapes || 0].join(".") : null; });   // build 78: her moves (moves.js) asked for . spoken of . in her own stories . by herself in a child's talk (82)
     more("sng", () => window.FaridaSongs && FaridaSongs.hb ? FaridaSongs.hb() : "0.0");   // her songs: sung . asked for (none yet)
     more("nws", () => window.FaridaNews ? FaridaNews.hb() : null);   // build 146 (news.js): bulletins begun . heard whole . waits . sounds that failed . parts ready . on
