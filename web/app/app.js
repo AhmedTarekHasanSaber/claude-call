@@ -4451,6 +4451,8 @@
       const FGRP = [["على الشاشة", [["clock", "الساعة"], ["cal", "النتيجة"], ["news", "نشرة الأخبار"], ["cams", "الكاميرات (العرض والأحداث)"], ["board", "التحكم في لوحة النجوم"], ["pray", "مواعيد الصلاة"], ["dress", "اللبس والأكسسوارات"], ["apps", "البرامج (Plex وغيره)"]]],
         ["تسمع وتتكلم وتشوف", [["mic", "المايك"], ["spk", "السماعات"], ["face", "الكاميرا (تعرف اللي قدامها)"], ["photo", "التصوير"]]],
         ["اللعب والحكايات", [["draw", "الرسم عالشاشة"], ["riddle", "الفوازير"], ["joke", "النكت"], ["quip", "الإفيهات والقفشات"], ["story", "الحواديت"], ["count", "العد التنازلي"], ["q20", "لعبة الـ ٢٠ سؤال والنجمة"], ["games", "بقية الألعاب"], ["song", "الأغاني"], ["sfx", "المؤثرات الصوتية"]]],
+        // Jan 2 (he said «عايز تعمل لمليكه mode للمذاكره … ابقي اعمل زرار لل mode ده يبقي مسموح لاي شخص او لا من الاعدادات»): notes/devices/study.md
+        ["المذاكرة", [["study", "وضع المذاكرة"]]],
         ["الشغل", [["meet", "الاجتماعات"]]]];
       // Jan 1, 2027 («ياخد الصلاحيات من الـ control panel من جهاز الـ admin»): the car's box and the TV have their own; the house holds them (farida_kinds.py)
       const KGRP = { car: [["مع كل تشغيل للعربية", [["hot", "الهوت سبوت يفتح"], ["usb", "USB debugging"], ["adbw", "Wireless debugging"]]], ["فريدة في العربية", [["cmd", "أوامر البيت"], ["mind", "ذاكرتها"], ["news", "نشرة الأخبار"], ["arrive", "تبلّغ بالوصول"], ["maps", "الخرايط"], ["music", "الأغاني"], ["calls", "المكالمات"]]], ["بتسمع وبتتكلم", [["mic", "المايك"], ["sound", "صوتها"]]]],
@@ -4463,7 +4465,7 @@
         .concat([["البرامج", ap.map((a) => ["app:" + a.id, a.name, 1])]]); };
       const swHtml = (k) => { if (!k.f || typeof k.f !== "object") return ""; const soon = Array.isArray(raw.farida_soon) ? raw.farida_soon : [];
         const G = KGRP[k.kind] || grpOf(), B1 = !!KGRP[k.kind], SW = G.flatMap((x) => x[1]), val = (w) => /^app:/.test(w) ? +(w in k.f ? k.f[w] : k.f.apps) || 0 : +k.f[w] || 0;
-        const has = (w) => (/^app:/.test(w) ? w in k.f || "apps" in k.f : w in k.f) && !soon.includes(w), hid = (w) => !!k.dev && !has(w), B3 = k.kind === "tablet" ? ["مقفولة", "مفتوحة"] : BOARD3, nOn = SW.filter(([w]) => has(w) && val(w)).length, nAll = SW.filter(([w]) => has(w)).length, op = fOpen.has(k.id);
+        const has = (w) => (/^app:/.test(w) ? w in k.f || "apps" in k.f : w in k.f) && !soon.includes(w), hid = (w) => (!!k.dev || w === "study") && !has(w), B3 = k.kind === "tablet" ? ["مقفولة", "مفتوحة"] : BOARD3, nOn = SW.filter(([w]) => has(w) && val(w)).length, nAll = SW.filter(([w]) => has(w)).length, op = fOpen.has(k.id);
         return `<div class="fplsw"><button class="chip fswhead${op ? " on" : ""}" data-k="fsw">${esc(tr(k.dev ? "اللي على الجهاز ده" : "اللي في تطبيقه"))} · ${nOn}/${nAll} ${op ? "▴" : "▾"}</button>
           ${op ? G.filter(([, ws]) => ws.some(([w]) => !hid(w))).map(([g, ws]) => `<small class="fqh fswg">${esc(tr(g))}</small><div class="chips">${ws.filter(([w]) => !hid(w)).map(([w, t, own]) => { const v = val(w), sn = !has(w);   // (one the house doesn't have yet: «قريب»)
             return `<button class="chip${v && !sn ? " on" : ""}${sn ? " soon" : ""}" data-fs="${esc(w)}"${sn ? " disabled" : ""}${own ? " data-noi18n" : ""}>${esc(own ? t : tr(t))}${w === "board" && !sn && !B1 ? " · " + esc(tr(B3[v] || B3[0])) : ""}${sn ? " · " + esc(tr("قريب")) : ""}</button>`; }).join("")}</div>`).join("") : ""}
