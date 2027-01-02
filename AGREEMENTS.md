@@ -63,6 +63,7 @@ Rules for whoever changes this project (a person or Claude):
 - خطوات النزول (هو قال «نزّلها» 1 يناير 16:10) ← `devices/mega.md`
 - نقل موبايل هبة (من `board-phone` للواحدة) ← `devices/mega.md`
 - لسه ← `devices/mega.md`
+- الكاميرا ما تتطلبش وهي ورا (2 يناير، 7 الصبح) ← `devices/mega.md`
 - البيت: كل جهاز لوحده ← `devices/one-apk-built.md`
 - التطبيق: `-Pphone` هو الواحد ← `devices/one-apk-built.md`
 - للي هيوقّع النسخة (اقرا ده قبل أي بناء) ← `devices/one-apk-built.md`
