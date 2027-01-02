@@ -10,7 +10,7 @@ jobs:
   again:
     runs-on: ubuntu-latest
     timeout-minutes: 35
-    strategy: { fail-fast: false, matrix: { run: ['53249847477'], try: [1, 2] } }
+    strategy: { fail-fast: false, matrix: { run: ['53239138546', '53249847477'] } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
@@ -23,4 +23,4 @@ jobs:
           mkdir -p ~/.android; [ -f ~/.android/adbkey ] || $ANDROID_HOME/platform-tools/adb keygen ~/.android/adbkey; $ANDROID_HOME/platform-tools/adb pubkey ~/.android/adbkey > ~/.android/adbkey.pub
           nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 -partition-size 6000 > emu.log 2>&1 &
           timeout 400 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emu.log; exit 1; }
-      - run: (command -v convert || sudo apt-get install -y -q imagemagick) >/dev/null 2>&1; mkdir -p o; python3 -u tools/fall/again.py out/arm o one-1002.apk 14
+      - run: (command -v convert || sudo apt-get install -y -q imagemagick) >/dev/null 2>&1; mkdir -p o; python3 -u tools/fall/again.py out/arm o one-1002.apk 3
