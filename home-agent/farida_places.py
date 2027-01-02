@@ -361,6 +361,12 @@ def plus(code, near=None):
     elif rlo - lo > res / 2: lo += res
     return (la, lo) if -90 <= la <= 90 and -180 <= lo <= 180 else None
 
+FAR_KM = 90
+def _km(a, b):
+    import math
+    la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    return 6371 * 2 * math.asin(math.sqrt(math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2))
+
 def find(text, step=None):
     """→ (lat, lon) or None"""
     t = str(text or "").strip()[:2000]; m = re.search(r"https?://\S+", t); u = m[0] if m else t
@@ -369,10 +375,15 @@ def find(text, step=None):
         if m:
             x = urllib.parse.urlsplit(u); h = (x.hostname or "").lower()
             if x.scheme != "https" or not (h in SHORT or _google(h)): return None
-        for r in _IN:
+        for i, r in enumerate(_IN):
             g = r.search(d)
             if g:
-                la, lo = float(g[1]), float(g[2]); return (la, lo) if -90 <= la <= 90 and -180 <= lo <= 180 else None
+                la, lo = float(g[1]), float(g[2])
+                if not (-90 <= la <= 90 and -180 <= lo <= 180): return None
+                # Jan 2 (a place of his came out ~3520 km away): «@lat,lon» alone is where Google's map was looking (by the house's internet
+                # address, the VPN's), not the place; taken only near the home, else the link is asked for again
+                if r.pattern.startswith("@") and _km((la, lo), point("home") or (30.0444, 31.2357)) > FAR_KM: return None
+                return (la, lo)
         g = _PLUS.search(urllib.parse.unquote(urllib.parse.urlsplit(u).path.replace("+", " ")) if m else t)   # (in a path «+» is a space, «%2B» the code's own)
         if g and plus(g[1]): return plus(g[1])
         if not m: return None

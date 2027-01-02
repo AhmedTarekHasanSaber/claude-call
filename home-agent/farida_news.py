@@ -551,6 +551,23 @@ def key(t): return hashlib.sha256(("news1|" + farida_say.MODEL + "|" + _voice()[
 def _has(n): return os.path.exists(_path(n))
 
 
+def _sound(v):
+    """Jan 2, he said «الصوت اتكتم وباظ» on every device: each part's first recording, when it was made, what it is, how loud and how much of it is above 3 kHz (a dull one has little there); her voice's name. Numbers only, read once when asked"""
+    out = []
+    for x in v["items"]:
+        f = _path(x["s"][0] + ".ogg") if x.get("s") else ""
+        if not f or not os.path.exists(f): continue
+        r = {"k": x["k"], "made": time.strftime("%H:%M", time.localtime(os.path.getmtime(f))), "kb": os.path.getsize(f) // 1024}
+        try:
+            for name, af in (("db", "volumedetect"), ("hi", "highpass=f=3000,volumedetect")):
+                e = subprocess.run(["nice", "-n", "15", "ffmpeg", "-hide_banner", "-nostats", "-i", f, "-vn", "-af", af, "-f", "null", "-"], capture_output=True, timeout=30).stderr.decode("utf-8", "replace")
+                m = re.search(r"mean_volume: (-?[\d.]+)", e); r[name] = float(m.group(1)) if m else None
+                if name == "db": a = re.search(r"Audio: (\w+)[^,]*, (\d+) Hz", e); r["is"] = " ".join(a.groups()) if a else "?"
+        except Exception as e: r["err"] = type(e).__name__
+        out.append(r)
+    return {"voice": _voice()[1], "model": farida_say.MODEL[-24:], "parts": out}
+
+
 BYE_EVE = ["ودي كانت أهم أخبار النهارده. لو خبر منهم عايز حكايته كاملة، دوس المزيد أو اسألني. ليلتك سعيدة!", "كده إنت عارف البلد فيها إيه النهارده. لو حابب تفاصيل أي خبر، ناديني. تصبح على خير وقت ما تنام!",
            "خلصت نشرة المسا. أي خبر شغلك، اسألني عنه أحكيلك أكتر. مساءك جميل!"]
 HI_EVE = ["مساء الخير{}! دي أهم حاجات حصلت في مصر النهارده.", "مساء الفل{}! يلا أقولك البلد كان فيها إيه النهارده.", "مساء النور{}! جمعتلك أهم أخبار مصر النهارده، وشوية من بره."]
@@ -890,6 +907,7 @@ def cmd(what=""):
         _st.update(shoot=True, shotw=0); _st["wake"].set(); return "the night's camera events are looked at now (house farida news)"
     if what == "make": _st.update(force=True, busy="", wait=0.0); _st["wake"].set(); return "she writes it now; ready in about 10 minutes (house farida news)"
     v, d = view(), _load()
+    if what == "sound": return json.dumps(_sound(v))
     if what == "heads": return "\n".join(f"[{x['k']}] {x['h']} · {x['src']}{' · picture' if x['pic'] else ''}\n   {x['say']}" for x in v["items"] if x["k"] in CATS or x["k"] in ("bye", "usd")) or "nothing yet"
     return json.dumps({"day": d.get("day"), "by": d.get("by"), "ready": v["ready"], "parts": f"{len(v['items'])}/{len(rows(d))}", "pictures": sum(1 for x in v["items"] if x["pic"]), "minutes": round(_length(v), 1), "recordings": _st["n"], "sites": _st["feeds"],
                        "busy": _st["busy"], "last": _st["why"], "last picture": _st.get("picw", ""), "tries": sorted(_st["pics"].values()), "told": bool(d.get("told")), "house": bool(d.get("house")), "edition": "evening" if d.get("ed") else "morning", "events": len(d.get("shots") or {}), "prints": len(prints(d)), "dollar": (d.get("usd") or {}).get("p"), "kinds": {k: sum(1 for x in d.get("items") or [] if x["k"] == k) for k in CATS}}, ensure_ascii=False)
