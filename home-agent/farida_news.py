@@ -596,7 +596,7 @@ def _road_step(now, connect=None):
         except farida_say.Later: b = b""
         if not b: _road["t"] = now - farida_road.every(now) + 120; return   # (the one before stays while it is fresh)
         _save(key(p) + ".ogg", b)
-    first = _road["on"] is None; _road["on"] = {"h": farida_road.head(r), "say": t, "card": farida_road.card(r)}
+    first = _road["on"] is None; _road["on"] = {"h": farida_road.head(r), "say": t, "card": farida_road.card(r, True)}
     if first: _diag(f"the way to work: {len(r['l'])} ways, ready")
 
 
@@ -643,10 +643,16 @@ def is_print(name):
     return any(v and str(name) == v[0] + ".jpg" for v in (_load().get("shots") or {}).values())
 
 
+def is_way(name):
+    """a way's map (the home is on it): the home Wi-Fi only"""
+    return str(name)[:-4] in farida_road._st["pics"]
+
+
 def blob(name):
     """GET /farida/news/<key>.ogg | <id>.jpg → (bytes, type) or None"""
     m = re.fullmatch(r"([0-9a-f]{16})\.(ogg|jpg)", str(name or ""))
     if not m: return None
+    if m.group(2) == "jpg" and m.group(1) in farida_road._st["pics"]: return farida_road._st["pics"][m.group(1)], "image/jpeg"   # (a way's map, Jan 2: in RAM)
     try:
         with open(_path(name), "rb") as f: return f.read(), "audio/ogg" if m.group(2) == "ogg" else "image/jpeg"
     except OSError: return None

@@ -1213,7 +1213,7 @@ def serve_clips(outside=False):
                 if p == "/farida/news.json": return self._send(200, farida_news.view(qs.get("told", ""), cams=_via_of(ip) == "lan" and not farida_car.is_car(self.headers.get("X-Farida-Key", "")), priv=not farida_car.is_car(self.headers.get("X-Farida-Key", ""))))
                 if re.fullmatch(r"/farida/news/[0-9a-f]{16}\.more", p):   # build 156, «المزيد»: the whole story from the other papers, begun by his finger
                     v = farida_news.farida_newsmore.view(p[13:29]); return self._send(200, v) if v else self._send(404, {"error": "not today's"})
-                b = farida_news.blob(p[13:]) if _via_of(ip) == "lan" and not kid or not farida_news.is_print(p[13:]) else None; return self._send(200, *b) if b else self._send(404, {"error": "not ready"})
+                b = farida_news.blob(p[13:]) if (_via_of(ip) == "lan" if farida_news.is_way(p[13:]) else _via_of(ip) == "lan" and not kid or not farida_news.is_print(p[13:])) else None; return self._send(200, *b) if b else self._send(404, {"error": "not ready"})
             if p == "/farida/tickets.json":   # build 150: the table of what he told her to have put right (the paired tablet)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
@@ -10469,6 +10469,8 @@ def _tv_news_wake():
     tv("key", "KEYCODE_WAKEUP"); time.sleep(8); return ""
 def _tv_news_vol(v):
     _tv_vol0()   # (a TV we woke says its own only once on)
+    try: v = max(v, int(TV_ORIGIN.get("vol0") or 0))   # (Jan 2, he said «الصوت واطي جدا»: never under what it stood at)
+    except ValueError: pass
     with _tv_vol_lock: tv("vol", str(v))
 def _tv_news_resume():
     """at start: a restart in the middle of the bulletin (its film was in RAM): the TV back as it was before it"""

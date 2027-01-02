@@ -8,6 +8,8 @@ import hashlib, json, os, re, shutil, subprocess, threading, time, uuid
 
 import farida_font
 import farida_kinds
+import farida_road
+import farida_roadmap
 import farida_news as N
 import farida_newsmore as M
 
@@ -15,7 +17,8 @@ W, H, FPS, PIC = 1920, 1080, 25, 1180   # the picture's part, on the left; the w
 ROOM, SPARE = 45 << 20, 150 << 20   # its most of the RAM (the cameras' seconds take 600 of the 700 MB there at most), and what stays free for them: under that its films go
 WAKE = 150                  # seconds: a TV that wakes slowly
 PAGE = 7.0                  # seconds each six of the night's prints stay (Dec 31, he said «الصور … بتتقلب بسرعه. حاول تاخد كام ثانيه زياده»)
-VOL = 10                    # the TV's volume while it reads (his number, Dec 31: «و الصوت يبقي علي ١٠»), his own back after
+LOUD = -14.5                # LUFS of the film (Jan 2, he said «الصوت واطي جدا»: it was -18.6)
+VOL = 15                    # the TV's volume while it reads, or what it stood at when that is more, his own back after (Dec 31, his number: «و الصوت يبقي علي ١٠»; Jan 2, at 10 he said «الصوت واطي جدا»)
 LOOK = {"hello": ("صباح الخير", "ffd28a"), "eve": ("مساء الخير", "b9b3ff"), "house": ("البيت", "a9c7ff"), "road": ("الطريق", "7fd0ff"), "eg": ("مصر", "7cc4ff"), "world": ("العالم", "97a4ff"), "money": ("اقتصاد", "c9a6ff"),
         "usd": ("الدولار", "8fd3a6"), "ai": ("ذكاء اصطناعي", "62dcd6"), "aisec": ("اختراقات الذكاء الاصطناعي", "ff9d8a"), "ea": ("Enterprise Architecture", "e3b77c"), "tech": ("تكنولوجيا", "74bfe0"), "sec": ("اختراقات وأمان", "ffa3cf"), "bye": ("فريدة", "ffd28a")}
 HOW = {"ok": ("طبيعي", "66d99a"), "fast": ("أسرع من الطبيعي", "66d99a"), "slow": ("أبطأ من الطبيعي", "ffb648"), "bad": ("زحمة جامدة", "ff7b6b")}
@@ -67,7 +70,16 @@ def ass(x, i, n, sec, pages=()):
             top = [(px(a), py(b)) for a, b in l]; road = "m " + " l ".join(f"{round(a)} {round(b - 5)}" for a, b in top) + " l " + " l ".join(f"{round(a)} {round(b + 5)}" for a, b in reversed(top))
             draw(wc, "m " + " l ".join(f"{round(a)} {round(b)}" for a, b in top) + " l 1070 930 l 110 930", "\\fad(500,0)", alpha="D8"); draw(wc, road, f"\\clip(0,0,100,{H})\\t(200,1300,\\clip(0,0,1120,{H}))"); a, b = top[-1]; draw(wc, _box(a - 15, b - 15, 30, 30, 15), "\\fad(900,0)")
             say("S", "\\an7\\pos(110,955)", f"من {-round(l[0][0])} يوم: {l[0][1]:.2f}"); say("S", "\\an9\\pos(1070,955)", f"النهارده: {u['p']:.2f}")
-    if x.get("road"):
+    if x.get("road") and _ways(x, sec):   # (Jan 2, he said «الخريطه مش بتظهر»: each one's way on the map while she tells it)
+        for a, b, q in _ways(x, sec):
+            w, wc = HOW.get(q["lv"], ("", "a9c7ff")); f = "\\fad(300,0)"; cc = f"\\1c{_c(wc)[:2] + _c(wc)[4:]}"; no = x["road"].get("no") or []; y = 800
+            draw("ffffff", _box(60, y, 1060, 210, 40), f, a, b, alpha="EC"); say("N", f"\\an5\\pos(230,{y + 90})\\fs150{f}", str(q["min"]), a, b); say("S", f"\\an5\\pos(230,{y + 176})\\fs40{f}", "دقيقة", a, b)
+            say("K", f"\\an9\\pos(1080,{y + 20})\\fs54\\1c&HDFCFC6&{f}", _t(q["n"]), a, b); w and say("T", f"\\an9\\pos(1080,{y + 84})\\fs58{cc}{f}", w, a, b)
+            late = {"accident": "حادثة على الطريق", "closed": "جزء من الطريق مقفول", "works": "شغل في الطريق"}.get(q.get("why"), "") if q["lv"] in ("slow", "bad") else ""
+            z = q.get("alt"); t = f"طريق أسرع: {z['min']} دقيقة" + (f" من {_t(z['via'])}" if z.get("via") else "") if z else " · ".join(v for v in (q.get("usual") and f"الطبيعي {q['usual']} دقيقة", late) if v)
+            t and say("S", f"\\an9\\pos(1080,{y + 154})\\fs40{f}" + ("\\1c&H9AD966&" if z else ""), t, a, b)
+            if no: say("S", "\\an9\\pos(1110,1024)\\fs32\\1c&H48B6FF&", "، ".join(_t(v["n"]) + ": " + _t(v["t"]) for v in no[:1]) + (f" (و{len(no) - 1} كمان)" if len(no) > 1 else ""), a, b)
+    elif x.get("road"):
         l = x["road"]["l"][:6]; many = len(l) > 3; hh, gap = (150, 20) if many else (330, 50); y = (H - len(l) * hh - (len(l) - 1) * gap) / 2 + 20
         for q in l:
             w, wc = HOW.get(q["lv"], ("", "a9c7ff"))
@@ -89,6 +101,14 @@ def ass(x, i, n, sec, pages=()):
         st("K", "Tajawal", 50, col, -1), st("T", "Tajawal", 74, "ffffff", -1), st("S", "Tajawal Medium", 38, "93a0b8"), st("N", "Tajawal", 260, "ffffff", -1), st("P", "Tajawal", 34, "2b2f38", -1), st("D", "Tajawal", 40, "ffffff"), "",
         "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text", *L, ""])
 
+def _ways(x, sec):
+    """whose way is on the screen from when till when, by how long her words on each are → [(from, to, his line)]; [] = nobody has a map: the minutes alone, all together"""
+    l = (x.get("road") or {}).get("l", [])[:6]
+    if not any(q.get("m") for q in l): return []
+    al, t, out = sum(q.get("c") or 1 for q in l), 0.0, []
+    for q in l: d = sec * (q.get("c") or 1) / al; out.append((t, t + d, q)); t += d
+    return out[:-1] + [(out[-1][0], sec + 1, out[-1][2])]
+
 LEAN = (-3.2, 2.4, -1.4, 3.0, -2.2, 1.6)
 def _pages(l, sec):
     """the night's prints on the picture's part, six at a time → [(from, to, [{id, cx, cy, w, r, d, at}])]"""
@@ -105,9 +125,17 @@ def _run(args, t=240): return subprocess.run(["nice", "-n", "15", "ffmpeg", "-hi
 def _dur(f):
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], capture_output=True, text=True, timeout=30); return float(r.stdout.strip() or 0)
 
+CLEAR = "highpass=f=70,acompressor=threshold=-20dB:ratio=4:attack=.5:release=60:detection=peak,equalizer=f=3200:t=q:w=1:g=2.5,"
+def _louder(snd):
+    """her voice brought to LOUD: measured first, so every story is as loud as the next; the peaks held, never cut"""
+    try:
+        a = [y for f in snd for y in ("-i", f)]; r = subprocess.run(["nice", "-n", "15", "ffmpeg", "-hide_banner", "-nostats", *a, "-filter_complex", "".join(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo[x{i}];" for i in range(len(snd))) + "".join(f"[x{i}]" for i in range(len(snd))) + f"concat=n={len(snd)}:v=0:a=1,{CLEAR}ebur128[o]", "-map", "[o]", "-f", "null", "-"], capture_output=True, timeout=120).stderr.decode("utf-8", "replace")
+        g = min(18.0, max(-6.0, LOUD + .8 - float(re.findall(r"\bI:\s+(-?[\d.]+) LUFS", r)[-1]))); return f"{CLEAR}volume={g:.1f}dB,alimiter=limit=0.84:attack=4:release=60:level=false,"
+    except Exception: return ""   # (not measured: as it is)
+
 def sig(x):
     """a story, by all that is seen and heard in it"""
-    return hashlib.sha256(json.dumps(["8", x.get("kind"), x["k"], x["h"], x.get("src"), x["s"], x.get("pic"), x.get("usd"), (x.get("road") or {}).get("l"), x.get("prints")], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
+    return hashlib.sha256(json.dumps(["9", x.get("kind"), x["k"], x["h"], x.get("src"), x["s"], x.get("pic"), x.get("usd"), (x.get("road") or {}).get("l"), (x.get("road") or {}).get("no"), x.get("prints")], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
 def name(x, i, n): return f"{sig(x)}-{i}-{n}.ts"   # (and its place in the bar at the top)
 
 def _size(d): return sum(os.path.getsize(os.path.join(d, f)) for f in os.listdir(d) if f.endswith(".ts"))
@@ -139,6 +167,13 @@ def make(x, i, n, quick=False):
             c = LOOK.get(x["k"], LOOK["world"])[1]; p = os.path.join(tmp, "g.png"); R, G, B = (int(c[j:j + 2], 16) for j in (0, 2, 4))
             if _run(["-f", "lavfi", "-i", f"color=c=black:s={PIC}x{H}:r=1", "-frames:v", "1", "-vf", f"format=rgba,geq=r={R}:g={G}:b={B}:a='105*pow(max(0,1-hypot(X-500,Y-560)/620),1.6)'", p], 60).returncode == 0:
                 args += ["-loop", "1", "-framerate", str(FPS), "-t", f"{sec:.2f}", "-i", p]; v.append(f"[{last}][{k}:v]overlay=0:0[v{k}]"); last = f"v{k}"; k += 1
+        for a, b, q in _ways(x, sec):
+            p = os.path.join(tmp, "m%d.jpg" % k); j = farida_road._st["pics"].get(q.get("m"))
+            if not j: continue
+            with open(p, "wb") as f: f.write(j)
+            mw, mh = farida_roadmap.W, farida_roadmap.H; o = p[:-3] + "png"
+            if not still(p, f"format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='255*min(1,min(({mw}-X)/150,min((Y+30)/110,({mh}-Y)/120)))'", o): continue
+            args += ["-loop", "1", "-framerate", str(FPS), "-t", f"{sec:.2f}", "-i", o]; v.append(f"[{k}:v]fade=t=in:st={a:.2f}:d=0.42:alpha=1[p{k}];[{last}][p{k}]overlay=0:0:enable='between(t,{a:.2f},{b:.2f})'[v{k}]"); last = f"v{k}"; k += 1
         for a, b, l in pages:
             for q in l:
                 w = q["w"]; bd = round(w * .055); p = os.path.join(tmp, q["id"] + ".png"); iw, ih = w - 2 * bd, round(w * .82); hh = round(w * 1.08); an = q["r"] * 3.14159 / 180
@@ -148,7 +183,7 @@ def make(x, i, n, quick=False):
         a0 = k
         for f in snd: args += ["-i", f]; k += 1
         v.append(f"[{last}]ass='{tmp}/t.ass':fontsdir='{fonts}':shaping=complex,format=yuv420p[v]")
-        v += [f"[{a0 + j}:a]aresample=48000,aformat=channel_layouts=stereo,apad=pad_dur={gap if j < len(snd) - 1 else 0}[a{j}]" for j in range(len(snd))]; v.append("".join(f"[a{j}]" for j in range(len(snd))) + f"concat=n={len(snd)}:v=0:a=1,apad=whole_dur={sec:.2f}[a]")
+        v += [f"[{a0 + j}:a]aresample=48000,aformat=channel_layouts=stereo,apad=pad_dur={gap if j < len(snd) - 1 else 0}[a{j}]" for j in range(len(snd))]; v.append("".join(f"[a{j}]" for j in range(len(snd))) + f"concat=n={len(snd)}:v=0:a=1,{_louder(snd)}apad=whole_dur={sec:.2f}[a]")
         r = _run(["-threads", "2", *args, "-filter_complex", ";".join(v), "-map", "[v]", "-map", "[a]", "-t", f"{sec:.2f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-g", str(FPS * 2), "-r", str(FPS), "-threads", "2", "-c:a", "aac", "-b:a", "128k", "-f", "mpegts", tmp + "/o.ts"], 300)
         if r.returncode: _st["why"] = "drawing: " + re.sub(r"/\S+", "", r.stderr.decode("utf-8", "replace"))[-90:].replace("\n", " "); return ""
         os.replace(tmp + "/o.ts", out); _st["bad"].pop(me, None)

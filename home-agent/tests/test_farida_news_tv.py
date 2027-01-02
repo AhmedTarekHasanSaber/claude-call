@@ -43,6 +43,15 @@ class TV(unittest.TestCase):
         g = T.make(L[2], 1, 2, True); self.assertEqual(g, f[2], "he is waiting: the same story from another place in the bar"); h = T.make(L[2], 1, 2); self.assertNotEqual(h, f[2]); self.assertFalse(os.path.exists(f[2]))
         with mock.patch.object(T, "SPARE", 1 << 60): self.assertEqual(T.ahead(), 0); self.assertFalse([x for x in os.listdir(T.folder()) if x.endswith(".ts")], "the cameras need the room")
 
+    def test_the_way_on_the_map_and_louder(self):   # Jan 2: «الخريطه مش بتظهر», «الصوت واطي جدا»
+        j = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=green:s=1180x800:d=1", "-frames:v", "1", "-f", "mjpeg", "-"], capture_output=True).stdout; q = lambda n, **k: {"who": "him", "n": n, "min": 40, "usual": 30, "km": 9, "why": "accident", "lv": "slow", **k}
+        x = {"k": "road", "h": "الطريق", "s": [A, C], "pic": "", "src": "TomTom", "road": {"t": 1, "l": [q("شغلك", m="1" * 16, c=30, alt={"min": 20, "via": "المحور"}), q("مشوار سلمى", m="", c=10)], "no": [{"n": "مشوار هنا", "t": "المكان المختار بعيد"}]}}
+        w = T._ways(x, 8); self.assertEqual([(a, b) for a, b, _ in w], [(0, 6), (6, 9)]); t = T.ass(x, 0, 3, 8); [self.assertIn(y, t) for y in ("طريق أسرع: 20 دقيقة من المحور", "مشوار سلمى", "مشوار هنا: المكان المختار بعيد", "حادثة")]
+        with mock.patch.dict(T.farida_road._st["pics"], {"1" * 16: j}): f = T.make(x, 0, 3); self.assertTrue(f, T._st["why"])
+        p = subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-frames:v", "1", "-vf", "select=gte(n\\,20),crop=20:20:500:300,scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout; self.assertGreater(p[1], p[0] + 60, "the map is there")
+        y = dict(x, road={"t": 1, "l": [q("شغلك", m=""), q("مشوار سلمى")]}); self.assertEqual(T._ways(y, 8), []); self.assertNotEqual(T.sig(x), T.sig(dict(x, road=dict(x["road"], no=[])))); self.assertTrue(T.make(y, 0, 3), T._st["why"])
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-i", f, "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr; import re; self.assertAlmostEqual(float(re.findall(r"I:\s+(\S+) LUFS", r)[-1]), T.LOUD, delta=1.6); self.assertLess(float(re.findall(r"Peak:\s+(\S+)", r)[-1]), -.8)
+
     def test_a_story_that_fails_isnt_tried_for_ever(self):
         with mock.patch.object(T, "_run", side_effect=OSError) as r:
             for _ in range(5): T.ahead()
@@ -87,7 +96,7 @@ class TV(unittest.TestCase):
         self.focus = "com.google.launcher/x"; self.over(); self.assertIn(("restore",), self.calls); t0 = time.time()
         while os.path.exists(os.path.join(T.folder(), "now.mp4")) and time.time() - t0 < 5: time.sleep(.02)   # (thrown away a moment after the TV is put back)
         self.assertIsNone(T.film(p)); self.assertFalse(os.path.exists(os.path.join(T.folder(), "now.mp4")))
-        self.assertIn(("vol", 10), self.calls)
+        self.assertIn(("vol", T.VOL), self.calls)
 
     def test_a_player_the_focus_doesnt_show(self):   # Jan 2: the INFO key's bulletin was called «no player came up» while the TV played it, and the remote got no answer
         real = T._h["tv"]; url = []

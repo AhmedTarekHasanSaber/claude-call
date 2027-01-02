@@ -152,7 +152,7 @@ def settled(i): return isinstance((_d.get(i) or {}).get("f"), dict) or i == TAB
 def switches(i):
     """{switch: 0 | 1 (board to 2)} of one device; {} = nobody's. The tablet has all it ever had till he shuts one"""
     P = _places()
-    if i == TAB: f = (_d.get(TAB) or {}).get("f") or {}; return P.sw_out({**{x: 1 for x in P.SW_DEF}, **f}, 0)
+    if i == TAB: f = (_d.get(TAB) or {}).get("f") or {}; return P.sw_out({**{x: int(x != "study") for x in P.SW_DEF}, **f}, 0)   # (study: shut everywhere till he opens it, Jan 2)
     v = _d.get(i)
     return P.sw_out(v.get("f"), int(says_place(i) and P.on(v["who"]))) if v else {}
 

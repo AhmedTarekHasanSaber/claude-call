@@ -15,7 +15,7 @@ class Road(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.TemporaryDirectory(); self.p = [mock.patch.object(R, "FILE", self.d.name + "/r.json"), mock.patch.object(farida_places, "point", P.get), mock.patch.object(farida_places, "known", lambda: P), mock.patch.object(farida_places, "names", lambda: {"him": "", "her": "مريم"}),
             mock.patch.object(farida_places, "listed", lambda: [{"id": k, "name": k, "have": True} for k in P]), mock.patch.object(R.farida_route, "way", way)]
-        [p.start() for p in self.p]; R._st.update(day="", n=0, why="", last={}, ways={}, new=False, plain=False); R._seen["k"] = None; N._road.update(on=None, t=0.0, n=0, day="")
+        [p.start() for p in self.p]; R._st.update(day="", n=0, why="", last={}, ways={}, new=False, plain=False, geo={}, pics={}, miss={}); R._seen["k"] = None; N._road.update(on=None, t=0.0, n=0, day="")
     def tearDown(self): [p.stop() for p in self.p]; N._road.update(on=None, t=0.0); self.d.cleanup()
 
     def test_the_home_never_goes_out(self):
@@ -80,6 +80,21 @@ class Road(unittest.TestCase):
             if "maxAlt" in x: raise urllib.error.HTTPError("x", 400, "", {}, None)
             return tom()
         self.addCleanup(R._st.update, plain=False); R._st["ways"].clear(); self.assertEqual(R.once(NOW, old)["l"][0]["min"], 48); self.assertEqual(len(u), 2); R.once(NOW, old); self.assertEqual(len(u), 3)
+
+    def test_each_ones_map_in_the_bulletin(self):   # Jan 2, of the TV: «الخريطه مش بتظهر», «انا معلم عليها و مظهرتش»
+        R._save({"key": KEY, "to": {"k1": "pfar"}, "order": ["k1", "him"]}); o = self.two(); o["routes"][1]["sections"][0].update(magnitudeOfDelay=3, startPointIndex=3, endPointIndex=9); drawn = []
+        def many(pts, H, w, h): return {"map": {"w": w, "h": h, "areas": [], "roads": [[4, "", [0, 0, 50, 50, 90, 20]]], "names": []}, "on": lambda p: [(p[1] - 31.2) * 3000, (30.2 - p[0]) * 3000], "dots": None}
+        with mock.patch.dict(P, pfar=(50.0, 10.0)), mock.patch.dict(farida_places._more, {"k1": {"name": "سلمى"}}), mock.patch.object(farida_map, "many", many), mock.patch.object(R, "_ask", lambda *a: o):
+            r = R.once(NOW); g = R._st["geo"]["work"]; self.assertEqual(len(g["bad"][0]), 7); self.assertTrue(g["alt"]); self.assertEqual(g["his"][0], P["home"])
+            with mock.patch.object(R.farida_roadmap, "jpg", lambda v, lv, n: drawn.append((v, lv, n)) or b"\xff\xd8x"): c = R.card(r, True); R.card(r, True)
+            self.assertEqual(len(drawn), 1, "the same way isn't drawn twice"); self.assertEqual(drawn[0][1:], ("bad", "شغلك")); x = c["l"][0]; self.assertIn(x["m"], R._st["pics"]); self.assertEqual(x["alt"]["via"], "محور التجربة"); self.assertGreater(x["c"], 50)
+            self.assertEqual(len(c["no"]), 1); self.assertIn("راجعه", c["no"][0]["t"]); self.assertNotRegex(json.dumps(c), r"30\.\d|31\.\d|pfar"); self.assertIn("بعيد", next(y for y in R.people() if y["id"] == "k1")["why"]); self.assertNotIn("why", R.people()[1])
+            self.assertEqual(N.blob(x["m"] + ".jpg"), (b"\xff\xd8x", "image/jpeg")); self.assertTrue(N.is_way(x["m"] + ".jpg")); self.assertFalse(N.is_way("a" * 16 + ".jpg"))
+            R.op({"say": {"k1": 0}}); self.assertNotIn("no", R.card(r)); self.assertNotIn("why", next(y for y in R.people() if y["id"] == "k1"))
+            import shutil
+            if shutil.which("ffmpeg"): self.assertEqual(R.farida_roadmap.jpg(drawn[0][0], "bad", "شغلك")[:2], b"\xff\xd8")
+            R._st["pics"].clear()
+            with mock.patch.object(R.farida_roadmap, "jpg", lambda *a: b""): self.assertEqual(R.card(r, True)["l"][0]["m"], "")
 
     def test_the_key_is_told_to_nobody(self):
         with mock.patch.object(R, "_ask", side_effect=OSError("https://x/?key=" + KEY)): o = R.op({"key": KEY, "to": {"her": "pabcd"}})

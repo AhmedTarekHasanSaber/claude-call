@@ -6,10 +6,11 @@
 · His key is on the NAS alone (mode 600), given in his own app at home; it is in no answer, no log, no error (an address of theirs carries it: never printed).
 · Each name has a check («عشان يسمح بنشره او لا فنشره الاخبار»), its place in the line («ارتب الاسامي فعرض النشره») and its way on the house's own map («خريطه تظهر الطريق مع كل اسم»), Jan 2.
 · «Normal» = what the same way takes at this hour of this day by TomTom's own history."""
-import json, math, os, threading, time, urllib.error, urllib.request
+import hashlib, json, math, os, threading, time, urllib.error, urllib.request
 
 import farida_map
 import farida_places
+import farida_roadmap
 import farida_route
 
 FILE = os.environ.get("FARIDA_ROAD", "/data/farida_road.json")   # {key, to: {who: place}, order: [who], off: [who]}
@@ -19,7 +20,7 @@ FROM, RUSH, TILL = 5.0, 10.5, 18.0   # (Dec 31, he watched the bulletin in the a
 URL = "https://api.tomtom.com/routing/1/calculateRoute/%.4f,%.4f:%.4f,%.4f/json?traffic=true&computeTravelTimeFor=all&sectionType=traffic&travelMode=car&routeType=fastest&key=%s"
 MORE = "&maxAlternatives=1&instructionsType=text&language=ar"   # a second way, and the streets' names of both (one question all the same)
 _lock = threading.Lock()
-_st = {"day": "", "n": 0, "why": "", "last": {}, "ways": {}, "new": False, "plain": False}   # ways: {place: (when, the answer, its points)}, in RAM alone
+_st = {"day": "", "n": 0, "why": "", "last": {}, "ways": {}, "new": False, "plain": False, "geo": {}, "pics": {}}   # geo: {place: {"his", "alt", "bad"}} and pics: {id: a way's picture}, in RAM alone as well; ways: {place: (when, the answer, its points)}, in RAM alone
 
 def _load():
     try:
@@ -37,7 +38,8 @@ def _to(d=None): d = _load() if d is None else d; return {"him": "work", **{k: v
 _name = lambda who: farida_places.who_name(who)
 def people():
     """Jan 2, he said «عايز الاشخاص dynamic مش static»: whoever he adds to his persons has a way here too"""
-    d = _load(); off = _off(d); return [{"id": k, "name": _name(k), "on": k not in off} for k in _ids(d)]
+    d = _load(); off = _off(d); m = _st.get("miss") or {}; w = lambda k: "" if k not in m or k in off else f"مكان {_name(k) or 'شغلك'} بعيد أوي عن البيت، ابعت اللينك تاني" if "km away" in m[k] else "الطريق لسه مش جاهز"
+    return [{"id": k, "name": _name(k), "on": k not in off, **({"why": w(k)} if w(k) else {})} for k in _ids(d)]   # (why: ticked, and no way to show)
 def _whose(who): return "لشغلك" if who == "him" else "لشغل " + _name(who) if who == "her" else "لمشوار " + _name(who)
 _seen = {"k": None}
 def sync():
@@ -89,8 +91,14 @@ def read(o, extra=0.0):
     a usual day, so when that is their second, it is the one told, and the first is the other way worth taking"""
     l = o["routes"][:2]; x = [_one(r, extra) for r in l]
     if len(x) < 2 or not (x[0]["usual"] and x[1]["usual"] and x[1]["usual"] <= x[0]["usual"] - 2 and x[1]["min"] - x[0]["min"] >= max(5, .1 * x[1]["min"])): return x[0]
-    a, b = _streets(l[0]), _streets(l[1]); new = {k: v for k, v in a.items() if k not in b and v >= 800}
+    a, b = _streets(l[0]), _streets(l[1]); x[1]["second"] = 1; new = {k: v for k, v in a.items() if k not in b and v >= 800}
     return {**x[1], "alt": {"min": x[0]["min"], "via": max(new, key=new.get) if new else ""}}
+
+def _geo(o, x, s):
+    """the lines of his way, of the one worth taking when there is one, and where it stands still (TomTom's delays from «moderate» up)"""
+    pts = lambda r: [(float(p["latitude"]), float(p["longitude"])) for g in r.get("legs") or [] for p in g.get("points") or []]; l = o["routes"]; r = l[1 if x.get("second") else 0]; w = pts(r)
+    bad = [w[a:b + 1] for z in r.get("sections") or [] if z.get("sectionType") == "TRAFFIC" and (z.get("magnitudeOfDelay") or 0) >= 2 for a, b in [(z.get("startPointIndex") or 0, z.get("endPointIndex") or 0)] if b > a]
+    return {"his": list(s) + w, "alt": list(s) + pts(l[0]) if x.get("second") else None, "bad": [b for b in bad if len(b) > 1][:20]}
 
 def level(x):
     """"" not known | fast | ok | slow | bad"""
@@ -122,7 +130,9 @@ def once(now=None, get=None, only=None):
         seen[k] = {**x, "lv": level(x)}; out.append({**seen[k], "who": who})
         try: _st["ways"][k] = (now, seen[k], s[2] + [(float(p["latitude"]), float(p["longitude"])) for g in o["routes"][0].get("legs") or [] for p in g.get("points") or []], b)
         except (KeyError, TypeError, ValueError): _st["ways"].pop(k, None)
-    for k in [k for k, v in _st["ways"].items() if now - v[0] > STALE]: del _st["ways"][k]
+        try: _st["geo"][k] = _geo(o, x, s[2])
+        except (KeyError, TypeError, ValueError, AttributeError): _st["geo"].pop(k, None)
+    for k in [k for k, v in _st["ways"].items() if now - v[0] > STALE]: del _st["ways"][k]; _st["geo"].pop(k, None)
     if out and not only: _st.update(why="", last={"t": int(now), "l": out})
     return {"t": int(now), "l": out} if out else None
 
@@ -152,9 +162,34 @@ def say(r, l=None):
     return " ".join(out)
 def head(r):
     w = {x["lv"] for x in _here(r)}; return "الطريق زحمة أكتر من الطبيعي" if "bad" in w else "الطريق أبطأ من الطبيعي" if "slow" in w else "الطريق دلوقتي" if w == {""} else "الطريق طبيعي"
-def card(r):
-    """for the screen: no place, no point"""
-    return {"t": r["t"], "l": [{k: x[k] for k in ("who", "min", "usual", "km", "why", "lv")} | {"n": "شغلك" if x["who"] == "him" else _whose(x["who"])[1:]} for x in _here(r)]}
+def _picture(x):
+    """his way on the house's map → the picture's id, or "" (no map here yet, a place off it): the bulletin goes on without"""
+    try:
+        d = _load(); k = _to(d).get(x["who"]); g = _st["geo"].get(k); H, b = farida_places.point("home"), farida_places.point(k) if k else None
+        if not g or not H or not b: return ""
+        ends = lambda l: [H, *l, b]; l = [ends(g["his"]), ends(g["alt"]) if g["alt"] else []]; v = farida_map.many(l[0] + l[1], H, farida_roadmap.W, farida_roadmap.H)
+        if not v: return ""
+        def line(q): q = [p for p in map(v["on"], q) if p]; return farida_route._thin(q, .8) if len(q) > 2 else q
+        o = {"map": v["map"], "home": v["on"](H), "at": v["on"](b), "way": line(l[0]), "alt": line(l[1]) if l[1] else None, "bad": [line(q) for q in g["bad"]]}
+        if not o["home"] or not o["at"]: return ""
+        n = "شغلك" if x["who"] == "him" else _name(x["who"]); i = hashlib.sha256(json.dumps([{**o, "map": 0}, x["lv"], n]).encode()).hexdigest()[:16]
+        if i not in _st["pics"]:
+            j = farida_roadmap.jpg(o, x["lv"], n)
+            if not j: return ""
+            _st["pics"][i] = j
+            while len(_st["pics"]) > 14: del _st["pics"][next(iter(_st["pics"]))]   # (a bulletin that is on may still ask for the ones before)
+        return i
+    except Exception as e: _st["pic_why"] = type(e).__name__; return ""
+def _gone(r):
+    """whoever he ticked and has no way to show: said on the card, never just left out (Jan 2: «انا معلم عليها و مظهرتش»)"""
+    m, d = _st.get("miss") or {}, _load(); got = {x["who"] for x in r["l"]}; off = _off(d)
+    return [{"n": _whose(w)[1:], "t": "المكان المختار بعيد عن البيت، راجعه في «أماكني»" if "km away" in m[w] else "الطريق لسه مش جاهز"} for w in _ids(d) if w in m and w not in off and w not in got]
+def card(r, pics=False):
+    """for the screen: no place, no point; pics = with each one's map (m, in RAM) and how long his words are (c)"""
+    l = _here(r); out = [{k: x[k] for k in ("who", "min", "usual", "km", "why", "lv")} | {"n": "شغلك" if x["who"] == "him" else _whose(x["who"])[1:]} | ({"alt": x["alt"]} if x.get("alt") and x["lv"] in ("slow", "bad") else {}) for x in l]
+    if pics:
+        for x, y in zip(l, out): y.update(m=_picture(x), c=len(say(None, [x])))
+    g = _gone(r); return {"t": r["t"], "l": out, **({"no": g} if g else {})}
 
 def changed():
     """he moved a name or its check: the bulletin makes its card again at once"""
@@ -221,4 +256,4 @@ def cmd(what=""):
         try: op({"to": {w[0]: "" if w[1] == "-" else w[1]}})
         except ValueError: return "no such place"
     if w == ["try"]: once()
-    d = _load(); return json.dumps({"key": bool(d.get("key")), "to": {k: bool(farida_places.point(v)) if v else False for k, v in _to(d).items()}, "order": _ids(d), "off": _off(d), "ways": len(_st["ways"]), "plain": _st["plain"], "asked today": _st["n"], "why": _st["why"], "missing": _st.get("miss") or {}, "last": [{k: x[k] for k in ("who", "min", "usual", "why", "lv")} for x in (_st["last"].get("l") or [])]})
+    d = _load(); return json.dumps({"key": bool(d.get("key")), "to": {k: bool(farida_places.point(v)) if v else False for k, v in _to(d).items()}, "order": _ids(d), "off": _off(d), "ways": len(_st["ways"]), "plain": _st["plain"], "asked today": _st["n"], "why": _st["why"], "missing": _st.get("miss") or {}, "maps drawn": len(_st["pics"]), **({"no map": _st["pic_why"]} if _st.get("pic_why") else {}), "last": [{k: x[k] for k in ("who", "min", "usual", "why", "lv")} for x in (_st["last"].get("l") or [])]})
