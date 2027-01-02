@@ -42,9 +42,14 @@ public class TvStats {
     static volatile String screen = "";   // (the screen in front, as Keys sees it: package/class)
 
     // ---- the screens the house asks for ----
-    static synchronized void opening(Object screen) { pending.put(screen, SystemClock.elapsedRealtime()); }
+    // (its own small lock, never the one of the sampling: a screen opening is never kept waiting by the numbers)
+    static final Object OPENS = new Object();
 
-    static synchronized void opened(Object screen, boolean ok) {
+    static void opening(Object screen) { synchronized (OPENS) { pending.put(screen, SystemClock.elapsedRealtime()); } }
+
+    static void opened(Object screen, boolean ok) { synchronized (OPENS) { opened0(screen, ok); } }
+
+    static void opened0(Object screen, boolean ok) {
         Long t0 = pending.remove(screen);
         if (t0 == null) return;
         try {
@@ -55,7 +60,9 @@ public class TvStats {
         } catch (Exception ignored) { }
     }
 
-    static synchronized JSONArray takeOpens() {
+    static JSONArray takeOpens() { synchronized (OPENS) { return takeOpens0(); } }
+
+    static JSONArray takeOpens0() {
         JSONArray a = new JSONArray();
         for (int i = 0; i < opens.length(); i++) a.put(opens.opt(i));
         while (opens.length() > 0) opens.remove(0);
@@ -141,7 +148,11 @@ public class TvStats {
     }
 
     // ---- kept, then sent ----
+    /** the house can stop them with no APK: its answer to /tv/stats says {"stop": true}; once an hour it is asked again */
+    static boolean off(Context c) { return c.getSharedPreferences("stats", Context.MODE_PRIVATE).getBoolean("off", false); }
+
     static synchronized void sample(Context c) {
+        if (off(c)) return;
         try {
             SharedPreferences sp = c.getSharedPreferences("stats", Context.MODE_PRIVATE);
             JSONArray kept = new JSONArray(sp.getString("lines", "[]"));
@@ -161,14 +172,27 @@ public class TvStats {
         synchronized (TvStats.class) {
             try { kept = new JSONArray(sp.getString("lines", "[]")); } catch (Exception e) { kept = new JSONArray(); }
         }
-        if (kept.length() == 0) return;
+        boolean off = sp.getBoolean("off", false);
+        if (off) {   // (stopped by the house: only an empty ask, once an hour, to hear whether it may start again)
+            if (System.currentTimeMillis() - sp.getLong("off_asked", 0) < 3_600_000) return;
+            sp.edit().putLong("off_asked", System.currentTimeMillis()).apply(); kept = new JSONArray();
+        } else if (kept.length() == 0) return;
         try {
             HttpURLConnection h = (HttpURLConnection) new URL(nas + "/tv/stats").openConnection();
             h.setConnectTimeout(4000); h.setReadTimeout(8000); h.setDoOutput(true); h.setRequestMethod("POST");
             h.setRequestProperty("Content-Type", "application/json");
             byte[] body = new JSONObject().put("lines", kept).toString().getBytes("UTF-8");
             try (OutputStream out = h.getOutputStream()) { out.write(body); }
-            int r = h.getResponseCode(); h.disconnect();
+            int r = h.getResponseCode(); String said = "";
+            if (r == 200) try (java.io.InputStream in = h.getInputStream()) {
+                java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] b = new byte[1024]; int n;
+                while ((n = in.read(b)) > 0 && o.size() < 8192) o.write(b, 0, n); said = o.toString("UTF-8");
+            } catch (Exception ignored) { }
+            h.disconnect();
+            boolean stop = false;
+            try { stop = new JSONObject(said).optBoolean("stop", false); } catch (Exception ignored) { }
+            if (r == 200 && stop != off) { sp.edit().putBoolean("off", stop).apply(); Log.i(TAG, "stats: the house says " + (stop ? "stop" : "go on")); }
+            if (stop) { sp.edit().putString("lines", "[]").apply(); return; }
             if (r == 200) synchronized (TvStats.class) {   // (the house kept them: only the ones sent go)
                 JSONArray now = new JSONArray(sp.getString("lines", "[]")), left = new JSONArray();
                 for (int i = kept.length(); i < now.length(); i++) left.put(now.get(i));

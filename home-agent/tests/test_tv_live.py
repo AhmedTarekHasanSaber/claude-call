@@ -214,4 +214,6 @@ class TvNumbers(unittest.TestCase):
         k = open(os.path.join(os.path.dirname(__file__), "..", "..", "tv", "app", "src", "main", "java", "com", "claudecall", "tv", "TvStats.java")).read()
         for f in ("cores", "cpu_ms", "ram_free_mb", "her_mb", "opens", "ends", "a11y_ev"): self.assertIn(f'"{f}"', k)
         self.assertIn('"/tv/stats"', k); self.assertIn("if (r == 200)", k)
+        self.assertIn('optBoolean("stop", false)', k)   # the house stops them, no APK
+        self.assertIn("synchronized (OPENS)", k)   # a screen opening never waits for the sampling
         for bad in ("getSSID", "getLastKnownLocation", "getInstalledPackages", "getMacAddress"): self.assertNotIn(bad, k)
