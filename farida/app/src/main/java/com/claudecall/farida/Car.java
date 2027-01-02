@@ -49,7 +49,7 @@ final class Car {
     }
 
     /** a script of the page that the car does without? (what is under vendor/ and the workers' own files are never asked for by the page's parts that are out) */
-    static boolean out(Context c, String path) { return path.endsWith(".js") && !path.startsWith("vendor/") && !KEEP.contains(path) && on(c); }
+    static boolean out(Context c, String path) { return path.endsWith(".js") && !path.startsWith("vendor/") && !KEEP.contains(path) && on(c) && !(path.equals("kid.js") && Kind.carNew(c)); }   // (kid.js there holds a new box's first start alone: the QR and his code)
 
     /** a box with no camera at all, or the car's: the camera is never asked for */
     static boolean blind(Context c) { return on(c) || !c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY); }

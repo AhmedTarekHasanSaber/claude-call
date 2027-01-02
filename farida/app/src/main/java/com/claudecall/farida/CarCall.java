@@ -47,7 +47,7 @@ final class CarCall {
 
     /** → null, or why not */
     static String call(Context c, String who) {
-        if (CarHands.dark(c)) return "her hands on the box are off";
+        if (CarHands.dark(c)) return CarHands.NONE;
         String d = who == null ? "" : digits(who).replaceAll("[^0-9+]", "");
         String num = d.length() >= 6 ? d : find(c, who);
         if (num == null) return "no one called that in the box's contacts";

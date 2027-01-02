@@ -40,6 +40,11 @@
   // shows, tap it, back / home / scroll. For what has no tool of its own; read first, then tap the words that are there.
   // Build 133: held till he says yes to this thread himself (what the screen shows goes to Google with it): HANDS = true opens it, with carhands.xml and voice-tablet.js
   var HANDS = true;   // his own yes here, Dec 26, 23:15 («افتح قراية الشاشة»), told that the words on the screen go to Google
+  // Jan 1, 2027, 23:20 («هوا ملف واحد»): the one Farida has no hand on the box's screen (Google refuses a file with such a service): there she is offered only «home», which needs none, and never promises a tap
+  var PLAIN = false; try { PLAIN = act({ "do": "hands" }).why === "plain"; } catch (e) { } if (PLAIN) HANDS = false;
+  if (PLAIN) TOOLS.push([{ name: "car_touch", description: "The car's own home screen (الشاشة الرئيسية), as its button. Nothing else on the box's screen can be read, tapped, scrolled or gone back from by you: when he asks for that, say in one short line that here it is his own finger.",
+      parameters: { type: "OBJECT", properties: { do: S(["home"]) } } },
+    function () { return said(act({ "do": "gesture", what: "home" }), "done"); }]);
   if (HANDS) TOOLS.push(
     [{ name: "car_screen", description: "Read what the app in front on the car's screen shows now: its words, and [in brackets] what can be tapped. Use it before car_tap, when he asks for something on the screen that no other car tool does («دوسي على …»، «اختاري …»، «في الإشعار ده إيه»).",
        parameters: { type: "OBJECT", properties: {} } },
@@ -64,7 +69,7 @@
     REC.on = true;
     setTimeout(function () {
       try { if (W.Talk && Talk.close) Talk.close("his voice message"); } catch (e) {}
-      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (st) {
+      (W.Ears && Ears.take ? Ears.take({ echoCancellation: true, noiseSuppression: true }) : navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })).then(function (st) {
         var mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
         var mr = new MediaRecorder(st, { mimeType: mime, audioBitsPerSecond: 32000 }), parts = [], t0 = Date.now(), heard = 0, quiet = 0;
         var ac = new (W.AudioContext || W.webkitAudioContext)(), an = ac.createAnalyser(), buf = new Uint8Array(512); ac.createMediaStreamSource(st).connect(an);

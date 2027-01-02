@@ -46,7 +46,7 @@ const L = A.lists;
 
 // ================= not the same again and again; asked for by name; asked for twice
 {
-  const cat = D.find((d) => d[0] === "cat")[1], got = []; for (let i = 0; i < 6; i++) { const b = fresh("cat", cat); got.push(A.plan(b, { on: 1, by: 0, boxes: X.boxes(b) }).on.map((q) => q.k).join("")); } ok(new Set(got).size >= 4, "another thing each time: " + got);
+  const cat = D.find((d) => d[0] === "cat")[1], got = []; for (let i = 0; i < 6; i++) { const b = fresh("cat", cat); got.push(A.plan(b, { on: 1, by: 0, boxes: X.boxes(b) }).on.map((q) => q.k).join("")); } ok(new Set(got).size >= 4, "another thing each time: " + got); ok(got.every((k, i) => !i || k !== got[i - 1]), "never the one of just now: " + got);
   const b = fresh("cat", cat), a = A.plan(b, { names: ["hat"], boxes: X.boxes(b) }), c = A.plan(b, { names: ["hat"], boxes: X.boxes(b) }), d = A.plan(b, { names: ["sun", "glasses"], boxes: X.boxes(b) }); ok(a.on.length === 1 && a.on[0].k === "hat" && !a.by.length, "a hat when a hat is asked for"); ok(!c.on.length && !c.by.length, "not two hats"); ok(d.on.length === 1 && d.by.length === 1 && d.by[0].k === "sun", "glasses on it, a sun beside it: " + d.on.map((q) => q.k) + " + " + d.by.map((q) => q.k));
   const e = fresh("cat", cat), f = A.plan(e, { names: ["star"], beside: true, boxes: X.boxes(e) }); ok(!f.on.length && f.by.length === 1, "«جنبها»: beside it, not on it"); const g = A.plan(null, { names: ["cat"], boxes: [], ground: Z.floor }); ok(g.by.length === 1 && g.by[0].id === "cat", "a cat on an empty screen"); ok(!A.plan(null, { names: ["hat"], boxes: [] }).on.length, "no hat in the air");
 }

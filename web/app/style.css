@@ -262,7 +262,7 @@ input[type=time]{background:var(--card2,#2c2c2e);color:var(--text);border:0;bord
 small.wrap,.air small{white-space:normal;overflow:visible;text-overflow:clip}
 .sheet .chip{background:rgba(var(--fg),.12)!important}
 /* Dec 30 (he said «الزراير ديت … مش بتنور»): the choice lit inside a page too (Farida's settings in .ffolder; devsheet keeps its green) */
-.sheet .fcard .chip.on,.sheet .ftune .chip.on{background:var(--accent)!important;color:var(--text)}
+.sheet .fcard .chip.on,.sheet .ftune .chip.on,.sheet .setchips .chip.on,.camset .camchips .chip.on,.camset .camvol .chip.on{background:var(--accent)!important;color:var(--text)}
 .sheet small.wrap,.home small.wrap{white-space:normal!important}
 .rec .who{font-size:15px;margin-bottom:3px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .rec .who b{font-weight:600}
@@ -1139,6 +1139,27 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .ftile b{font-size:16px;line-height:1.3}.ftile small{color:var(--sub);font-size:12.5px;line-height:1.35}
 .ftile:active{transform:scale(.97)}
 .ftile:last-child:nth-child(odd){grid-column:1/-1;min-height:0}
+/* Jan 1, 2027 («كل الإعدادات فشكل زراير كويسه»): the settings' groups of tiles; an odd count gives the first one the whole row, its icon beside its words */
+.stiles{margin:0 0 6px}
+.stile{position:relative;min-height:124px;min-width:0;border-radius:24px;padding:16px 14px;gap:10px}
+.stile .stx{display:flex;flex-direction:column;gap:3px;min-width:0;width:100%}
+.stile b{font-weight:600;overflow-wrap:break-word}.stile small{font-size:13px;line-height:1.45;overflow-wrap:break-word}
+.stile small.ok{color:var(--ok)}.stile small.warn{color:var(--warn);font-weight:600}.stile small.bad{color:var(--bad);font-weight:600}
+.stile.need{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--warn) 45%,transparent)}.stile.need.bad{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--bad) 55%,transparent)}
+.stile.gold b{color:#f3c55a}html.light .stile.gold b{color:#9a6b00}
+.stile .chkbar{width:100%}
+.stile:last-child:nth-child(odd){grid-column:auto;min-height:124px}
+.stile:first-child:nth-last-child(odd){grid-column:1/-1;min-height:84px;flex-direction:row;align-items:center;gap:14px}
+.stile:first-child:nth-last-child(odd) .ic{width:46px;height:46px;border-radius:14px}
+html.light .ftile{box-shadow:0 1px 2px rgba(60,20,30,.05),0 6px 22px -10px rgba(60,20,30,.18)}
+html.light .stile.need{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--warn) 55%,transparent),0 6px 22px -10px rgba(60,20,30,.18)}html.light .stile.need.bad{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--bad) 60%,transparent),0 6px 22px -10px rgba(60,20,30,.18)}
+.setchips{padding:16px!important;margin:0!important;gap:10px}.setchips .chip{min-height:44px;padding:10px 18px}
+.fplonly .fplmap .pmap{height:min(68vh,560px)}   /* «هما فين دلوقتي»: the map alone */
+#nsarr .ri small{white-space:normal}
+html.light .setchips .chip.on,html.light .camset .chip.on{color:#fff}html.light .camset .hmvh b{color:var(--text)}
+.camset .camchips{padding:0 14px 12px;margin:0}
+.setcallers .topics .chip.on{background:color-mix(in srgb,var(--accent) 16%,transparent)!important}
+.fboard [hidden]{display:none!important}
 .ffolder .ffbody>[data-fs]>.sec:first-child,.ffolder .ffbody>[data-fc]>.sec:first-child{margin-top:6px}
 /* Dec 29: each internet line's role (the router's failover pair) and the swap sheet */
 .lnrole{font-style:normal;font-size:.82em;font-weight:700;padding:1px 8px;border-radius:10px;margin-inline-start:2px}
@@ -1210,10 +1231,10 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fplmore .fplk.hd.open > .row{display:flex}.fplmore .fplk.hd > .row > :first-child,.fplmore .fplk.hd > .row .ri > b{display:none}
 .fplmore .fplk.hd > .row [data-k=pic]{display:none}
 .fplroad{padding:12px 14px}.fplroad > small{display:block;margin:2px 2px 8px}
-.updscr{position:fixed;inset:0;z-index:99999;background:#0b0d0e;display:flex;align-items:center;justify-content:center;text-align:center;color:#fff}
-.updscr .ubx{width:min(86vw,420px)}.updscr h1{font-size:24px;margin:0 0 10px;font-weight:800}.updscr .upc{font-size:44px;font-weight:800;margin:0 0 14px}
-.updscr .ubar{height:10px;border-radius:6px;background:#23282b;overflow:hidden}.updscr .ubar i{display:block;height:100%;width:0;background:#fff;border-radius:6px;transition:width .42s cubic-bezier(.22,1,.36,1)}
-.updscr small{display:block;margin-top:10px;color:#b9c1c6;font-size:15px}
+.updscr{position:fixed;inset:0;z-index:99999;background:#06080c;display:flex;align-items:center;justify-content:center;text-align:center;color:#eef2f6}
+.updscr .ubx{width:84vw;max-width:110vmin}.updscr h1{font-size:6.4vmin;line-height:1.4;margin:0;font-weight:600}.updscr .upc{font-size:13vmin;line-height:1.1;font-weight:800;margin:1vmin 0 3vmin}
+.updscr .ubar{height:2.2vmin;border-radius:2vmin;background:rgba(255,255,255,.14);overflow:hidden}.updscr .ubar i{display:block;height:100%;width:100%;background:#3cf2e8;border-radius:2vmin;transform-origin:100% 50%;transform:scaleX(0);transition:transform 1s linear}
+.updscr .urow{display:flex;justify-content:space-between;gap:4vmin;margin:2.4vmin 0 0;color:#aeb8c4;font-size:4.2vmin;line-height:1.4;font-weight:500}.updscr.in .ubar,.updscr.in .upc{display:none}.updscr.in .urow{justify-content:center}html[dir=ltr] .updscr .ubar i{transform-origin:0 50%}
 .fplmore .pmrow .fplg{flex:none;width:28px;height:28px;border-radius:9px;border:0;padding:5px;margin-inline-start:-6px;align-self:flex-end;display:grid;place-items:center;color:#fff;background:#3e91ff}
 .fplmore .pmrow .fplg.girl{background:#e0559b}.fplmore .pmrow .fplg svg{width:18px;height:18px}
 .fplnm{display:flex;gap:8px;align-items:center;margin:0 8px 6px 12px}.fplnm[hidden]{display:none}.fplnm .fbin{flex:1;margin:0}

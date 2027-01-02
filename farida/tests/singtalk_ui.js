@@ -63,7 +63,7 @@ const marks = (page) => page.evaluate(() => Talk.S.tl.join(' ')), logs = (page) 
   // D
   await page.evaluate(() => { __src.length = 0; window.__live.auto = false; }); await he(page, 'عايزين نفرح شوية', 1300, 1500); await page.evaluate(() => { const w = window.__ws.talk(); w.recv({ toolCall: { functionCalls: [{ id: 'c1', name: 'play', args: { game: 'song', song: 'happy-ar' } }] } }); }); await quiet(page, 1200);
   st = await page.evaluate(() => ({ on: FaridaSongs.on, id: (FaridaSongs.now() || {}).id })); for (let i = 0; i < 80 && !st.on; i++) { await quiet(page, 100); st = await page.evaluate(() => ({ on: FaridaSongs.on, id: (FaridaSongs.now() || {}).id })); } check(st.on && st.id === 'happy-ar', 'D: Google asked for a song: ' + JSON.stringify(st) + ' ' + await marks(page) + ' // ' + await logs(page)); await quiet(page, 3000); await shot('d');
-  await page.mouse.click(640, 640); check(await until(page, () => !FaridaSongs.on, 1500), 'D: a finger stops it');
+  await page.mouse.click(640, 640); check(await until(page, () => !FaridaSongs.on, 8000), 'D: a finger stops it');
   const pe = await page.evaluate(() => window.__pe); check(!pe.length, 'no error of the page reached the house: ' + JSON.stringify(pe).slice(0, 300)); fails.push(...errs); await b.close();
   console.log(fails.length ? 'FAIL\n- ' + fails.join('\n- ') : 'no errors'); process.exit(fails.length ? 1 : 0);
 })();

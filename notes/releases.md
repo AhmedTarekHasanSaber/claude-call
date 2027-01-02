@@ -16,7 +16,7 @@
   for ships without asking him again (still gathered with what is waiting); only our own ideas are asked first (rule 7).
 - (اتغيّر: «كل كام يوم» قديمة، دلوقتي نسخة كل ساعة لو فيه جديد نيتف، شوف «HOURLY releases» تحت.)
 
-- **(Jan 1, 2027: «apk واحد لكل الاجهزه»)** `dist/farida.apk` = فريدة الواحدة (`farida/ship-kid.sh phone N`)، للتابلت ولكل موبايل. `farida-phone` و`layan` و`koky` واقفين على 176 بقصد، وما يتبنوش تاني. التفاصيل والرجوع: `devices/one-apk-built.md`.
+- **(Jan 1, 2027: «apk واحد لكل الاجهزه»)** `dist/farida.apk` = فريدة الواحدة (`farida/ship-kid.sh phone N`)، للتابلت ولكل موبايل. `farida-phone` و`layan` و`koky` واقفين على 176 بقصد، وما يتبنوش تاني. التفاصيل والرجوع: `devices/one-apk-built.md`. **من 182** تلات ملفات لنفس الرقم (قراره 1 يناير 23:20): `farida.apk` (كل موبايل والتابلت والعربية) و`farida-32.apk` (التلفزيون) من السكريبت ده، و`claude-call.apk` لموبايله. ولا واحد من أول اتنين فيه accessibility أو سماع إشعارات. للتجربة من غير نشر: `OUT=<فولدر> farida/ship-kid.sh phone N`. التفاصيل: `devices/mega.md`.
 
 (قاعدة 8 من قواعد كل التطبيقات في CLAUDE.md. «rule N» في الملف ده = القواعد دي.)
 

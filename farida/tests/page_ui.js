@@ -114,7 +114,7 @@ const ONLY = process.argv[2] || '';
     return { on: !!e && e.classList.contains('on') && getComputedStyle(e).opacity > .9, url: TsLogin.url, line: e ? e.querySelector('p').textContent : '',
       cells: e ? (e.querySelector('path').getAttribute('d').match(/M/g) || []).length : 0, inside: !!r && r.right <= innerWidth && r.bottom <= innerHeight && r.width < innerWidth / 4 }; });
   check(q1.on && q1.url === LOGIN && q1.cells > 150 && q1.inside, 'NeedsLogin shows a small QR of the login page: ' + JSON.stringify(q1));
-  check(q1.line === 'امسح الكود ده من موبايلك عشان أفضل معاك برا البيت', 'the QR says what to do: ' + q1.line);
+  check(q1.line === 'امسح الكود ده بموبايلك، وسجّل دخول بحساب Tailscale بتاعك', 'the QR says what to do: ' + q1.line);
   check(await tq.page.evaluate(() => { const q = qrcode(0, 'M'); q.addData('https://login.tailscale.com/a/1a2b3c4d5e6f7'); q.make();
     const n = q.getModuleCount(); let k = 0; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) k += q.isDark(r, c);
     return (document.querySelector('#tsqr path').getAttribute('d').match(/M/g) || []).length === k; }), 'the QR drawn is the login page\'s');

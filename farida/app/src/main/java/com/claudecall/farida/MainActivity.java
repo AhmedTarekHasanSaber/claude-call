@@ -271,11 +271,21 @@ public class MainActivity extends Activity {
         }, "wallpaper").start();
     }
 
+    /** an app of before, its screen closed while it gave what it holds: the one Farida comes up by herself; if she couldn't take it, this one is itself again */
+    private static void after(final Context c, final int n) {
+        if (n > 100) return;
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (com.claudecall.tv.Hand.gave(c)) return;
+            if (com.claudecall.tv.Hand.quiet(c)) { after(c, n + 1); return; }
+            try { c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable ignored) { }
+        }, 4000);
+    }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         // Jan 1, 2027, the one Farida for every kind: a new device is asked what it is (Pick); a TV has no face of hers, its own screens; an app of before that gave all it had opens the one Farida
         if (Kind.ask(this) || Kind.tv(this)) { startActivity(new Intent(Intent.ACTION_MAIN).setClass(this, Pick.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish(); return; }
         if (com.claudecall.tv.Hand.gave(this)) { try { startActivity(new Intent().setClassName(com.claudecall.tv.Hand.ONE, com.claudecall.tv.Hand.ONE + ".MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable ignored) { } finish(); return; }
+        if (com.claudecall.tv.Hand.quiet(this)) { finish(); after(getApplicationContext(), 0); return; }   // (Android brought the screen of the app of before back while it is still giving: two of her with one key otherwise)
         if (getApplication() instanceof App) ((App) getApplication()).begin();
         // build 23, his kill switch (Quit.java): closed by him = only his tap on her icon (or her home screen) opens her
         // again, and that clears the mark; anything else that starts her meanwhile finds her closed and goes
@@ -365,7 +375,10 @@ public class MainActivity extends Activity {
                 return super.onConsoleMessage(m);
             }
             @Override public void onPermissionRequest(PermissionRequest r) {
-                if (hasAll()) { r.grant(r.getResources()); return; }
+                asks++; askAt = android.os.SystemClock.elapsedRealtime();
+                if (own()) { if (!Kid.paired(MainActivity.this)) { r.deny(); return; } pending.add(r); if (!asking) askFor(); return; }
+                if (Kind.carNew(MainActivity.this)) { r.deny(); return; }   // (a box nobody has linked yet asks for nothing)
+                if (hasAll()) { grants++; r.grant(r.getResources()); return; }
                 pending.add(r);
                 if (asking) return;   // Android's question is on screen: answered with its result
                 if (System.currentTimeMillis() - askedAt < 10 * 60 * 1000) answerPending(); else askAll();
@@ -384,7 +397,7 @@ public class MainActivity extends Activity {
             Nas.prefs(this).edit().remove("tap_at").remove("tap_v").apply();
         }
         immersive();
-        if (!hasAll()) askAll();
+        if (!hasAll() && !own() && !Kind.carNew(this)) askAll();
         open(); ui.postDelayed(uiTick, 90_000);
         ui.postDelayed(upd, 30000);
         Ts.start(this);
@@ -452,6 +465,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        CarLeave.gone(this);
         if (counted) { counted = false; here = Math.max(0, here - 1); }
         ui.removeCallbacks(upd); ui.removeCallbacks(uiTick); ui.removeCallbacks(tsPoll); ui.removeCallbacks(diag); ui.removeCallbacks(diagCheck);
         ui.removeCallbacks(watchdog); ui.removeCallbacks(luxPush); ui.removeCallbacks(feedTick);
@@ -468,6 +482,11 @@ public class MainActivity extends Activity {
     static boolean talkedWithin(long ms) { return talking || System.currentTimeMillis() - talkEnd < ms; }
     /** build 133: the microphone as Android sees it: each recording that runs now (source, the input's type, sN = Android gives it silence), the mode, muted, and the box's inputs. Numbers only */
     static String micNow(Context c) {
+        String s = micSeen(c); return Car.on(c) ? s + " ask." + asks + "." + grants + "." + (askAt == 0 ? "no" : String.valueOf((android.os.SystemClock.elapsedRealtime() - askAt) / 1000)) : s;
+    }
+    /** … and in his car where her page's own requests stand (Jan 1, 2027): how many reached the app, how many it said yes to at once, seconds since the last one */
+    private static volatile int asks, grants; private static volatile long askAt;
+    private static String micSeen(Context c) {
         try {
             AudioManager am = (AudioManager) c.getSystemService(AUDIO_SERVICE); if (am == null || Build.VERSION.SDK_INT < 24) return "-";
             StringBuilder b = new StringBuilder("m" + am.getMode() + (c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED ? "" : " noperm") + (am.isMicrophoneMute() ? " muted" : "") + (inFront ? " front" : " behind"));
@@ -606,6 +625,20 @@ public class MainActivity extends Activity {
         pending.clear();
     }
 
+    /** a device of the one Farida that isn't the home's tablet or the car: a person's (or one nobody is linked to yet). Jan 1, 2027, 23:43, his order of a first start: «يفتح الاول، و اختار نسخه …، و بعدها QR code، و بعد كده اربطه بشخص
+     *  و علي اساسياته يبدا ياخد صلاحيات»: Android's questions come after the link, and only the one that what he opened for it needs (the page asks for her mic / her camera by his switches, kid.js) */
+    private boolean own() { return Kid.every(this) && Kid.build(this); }
+    private final java.util.Map<String, Long> askedFor = new java.util.HashMap<>();
+    private void askFor() {
+        java.util.Set<String> want = new java.util.LinkedHashSet<>(); long t = System.currentTimeMillis();
+        for (PermissionRequest p : pending) for (String res : p.getResources()) {
+            String x = PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res) ? Manifest.permission.RECORD_AUDIO : PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res) ? Manifest.permission.CAMERA : null;
+            Long was = x == null ? null : askedFor.get(x); if (x != null && !has(x) && (was == null || t - was > 10 * 60 * 1000)) { want.add(x); askedFor.put(x, t); }
+        }
+        if (want.isEmpty()) { answerPending(); return; }
+        asking = true; requestPermissions(want.toArray(new String[0]), REQ);
+    }
+
     void askAll() {
         askedAt = System.currentTimeMillis();
         if (Build.VERSION.SDK_INT >= 23) asking = true;
@@ -620,6 +653,7 @@ public class MainActivity extends Activity {
         if (g.length == 0) Diag.add("permissions: Android's question was closed by something else");
         if (g.length == 0 && Kid.every(this) && Car.on(this) && !hasAll() && carAgain++ < 3) { ui.postDelayed(() -> { if (!asking && !hasAll() && !isFinishing()) askAll(); }, 4000); return; }   // (the car's first start: the question comes back)
         if (Kid.build(this) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) try { startService(new Intent(this, KeepService.class)); } catch (Throwable ignored) { }   // (Android 14 lets her «microphone» service stand in front only once the mic is allowed: a new phone's first start came before it)
+        if (own()) { if (!pending.isEmpty()) askFor(); return; }   // (what came meanwhile: her camera while her mic was asked for)
         if (!pending.isEmpty()) answerPending();
         else if (carPlace()) { }
         else if (hasAll() && web != null) web.reload();   // the page asked before Android did: start its camera / mic again
@@ -632,7 +666,8 @@ public class MainActivity extends Activity {
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
-    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); covered = !f && up; if (f) immersive(); else if (up) AutoTap.covered(); }
+    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); covered = !f && up; if (f && web != null && Car.on(this) && !web.hasFocus()) web.requestFocus();   // (Jan 1, 2027: the box's WebView, 101, keeps a page's request for the microphone till the page itself has the focus: no touch since the start = never)
+        if (f) immersive(); else if (up) { AutoTap.covered(); Front.covered(this); } }
     /** her face is up and a window that isn't hers has the focus over it (build 149: AutoTap looks whether it's Huawei's warning) */
     static volatile boolean covered;
     /** build 72: the screen is on and something that isn't hers covers her: he is in another app (Keep never jumps over it) */
@@ -652,7 +687,7 @@ public class MainActivity extends Activity {
         if (back) { touched = went = false; ui.postDelayed(() -> goBehind(0), 700); ui.postDelayed(() -> goBehind(99), 7000); } else BlackBox.front(true);
         if (Car.on(this)) Keep.service(this);   // build 133: from Android 11 on a service that was started in the dark (a start of the box) gives no microphone behind another app; asked for again while she is in front, it does
         // (his car: she came back by herself, the map comes back over her)
-        fullBright(); Away.back(this); if (pageLater) { pageLater = false; recreate(); return; } if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
+        if (!AutoTap.there(this) && Car.tablet(this)) ui.postDelayed(() -> { if (inFront && !hasWindowFocus()) { covered = true; Front.covered(this); } }, 4000); fullBright(); Away.back(this); if (pageLater) { pageLater = false; recreate(); return; } if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); if (Car.on(this)) ui.postDelayed(() -> { if (inFront && hasAll()) CarLeave.ask(this); }, 3000); }
     /** build 134, his car: she goes behind the map once her microphone is open (a request made in the dark is never answered), 6 s at most; never when he touched her meanwhile: he wants her */
     private volatile boolean touched, went;
     @Override public void onUserInteraction() { super.onUserInteraction(); touched = true; touchAt = android.os.SystemClock.elapsedRealtime(); }
@@ -847,7 +882,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String kidWho() { return Kid.who(MainActivity.this); }
         @JavascriptInterface public void kindAgain() { ui.post(() -> { if (!Kid.paired(MainActivity.this)) startActivity(new Intent(MainActivity.this, Pick.class).putExtra("again", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }); }   // (he chose the wrong kind: till it is linked)
         @JavascriptInterface public boolean kidPaired() { return Kid.paired(MainActivity.this); }
-        @JavascriptInterface public String kidPair(String code) { if (!Kid.build(MainActivity.this)) return "no"; String r = Kid.pair(MainActivity.this, String.valueOf(code)); if (r.isEmpty() && Kid.tab(MainActivity.this)) { ui.post(() -> { Owner.apply(MainActivity.this); restartApp(); }); return "tablet"; } if (r.isEmpty()) Kid.start(MainActivity.this); return r; }   // (the tablet: all of her again, as it)
+        /** the same with the page going on meanwhile (a look for the house over a whole Wi-Fi can take half a minute, and a page that waits for Java hears no finger): the answer comes to FaridaKid.linked */
+        @JavascriptInterface public void kidPairGo(final String code) { new Thread(() -> { final String r = kidPair(code); page("window.FaridaKid&&FaridaKid.linked&&FaridaKid.linked(" + org.json.JSONObject.quote(r) + ")"); }, "kid-pair").start(); }
+        @JavascriptInterface public String kidPair(String code) { if (!Kid.build(MainActivity.this) && !Kind.carNew(MainActivity.this)) return "no"; String r = Kid.pair(MainActivity.this, String.valueOf(code)); if (r.isEmpty() && Kid.tab(MainActivity.this)) { ui.post(() -> { Owner.apply(MainActivity.this); restartApp(); }); return "tablet"; } if (r.isEmpty()) { if (Car.on(MainActivity.this)) carIn(); else Kid.start(MainActivity.this); } return r; }   // (the tablet: all of her again, as it)
+        /** his car's box: is it still to be linked? / the house let it in (by his code, or by the place he opened on his phone): her leaves are asked for from now, one at a time */
+        @JavascriptInterface public boolean carNew() { return Kind.carNew(MainActivity.this); }
+        @JavascriptInterface public void carIn() { final MainActivity a = MainActivity.this; if (!Car.on(a)) return; Nas.prefs(a).edit().putBoolean("carIn", true).commit(); ui.postDelayed(() -> { if (isFinishing() || isDestroyed()) return; if (!hasAll()) askAll(); else CarLeave.ask(a); }, 1500); }
         @JavascriptInterface public String kidPlace() { return Kid.build(MainActivity.this) ? Kid.place(MainActivity.this) : ""; }
         @JavascriptInterface public void kidAgree() { if (Kid.build(MainActivity.this)) ui.post(() -> Kid.agree(MainActivity.this)); }
         @JavascriptInterface public void carSet(String j) { CarDebug.fromHouse(MainActivity.this, String.valueOf(j)); }   // Jan 1, 2027: what he chose on his phone for the box
@@ -881,6 +921,15 @@ public class MainActivity extends Activity {
             micFrontAt = t; runOnUiThread(() -> { Keep.behind = android.os.SystemClock.elapsedRealtime(); Keep.open(MainActivity.this, true); }); return true;
         }
         @JavascriptInterface public String micNow() { return MainActivity.micNow(MainActivity.this); }
+        /** his car (Jan 1, 2027: 47 min of «the mic doesn't answer»): the microphone recorded by the app itself (MicFeed), for the page whose own request nobody answers: window.__micPcm(base64) ten times a
+         *  second (it gives 1 while it is wanted), window.__micWord("ok <ms>" | "err <where> …" | "stuck <where>") */
+        @JavascriptInterface public boolean micFeed(boolean on) {
+            if (!Car.on(MainActivity.this)) return false; if (!on) { MicFeed.stop(); return true; }
+            return MicFeed.go(getApplicationContext(), new MicFeed.Out() {
+                @Override public void pcm(String b, MicFeed.Took took) { runOnUiThread(() -> { if (web == null || isDestroyed()) { took.is(false); return; } web.evaluateJavascript("window.__micPcm?window.__micPcm('" + b + "'):0", (r) -> took.is("1".equals(r))); }); }
+                @Override public void word(String w) { runOnUiThread(() -> { if (web != null && !isDestroyed()) web.evaluateJavascript("window.__micWord&&window.__micWord('" + w.replaceAll("[^A-Za-z0-9 .-]", "") + "')", null); }); }
+            });
+        }
         @JavascriptInterface public boolean screenOn() { return !screenOff; }
         @JavascriptInterface public boolean owner() { return Owner.is(MainActivity.this); }
         /** his car: why the house is silent, in codes («Running · same · dial-late»); "" = it answers, or nothing was tried yet */

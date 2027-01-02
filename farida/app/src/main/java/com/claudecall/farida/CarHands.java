@@ -45,7 +45,7 @@ public class CarHands extends AccessibilityService {
     }
     /** 182: her hands rest (CarDebug.hands says why). What he asks wakes them, a minute after the last of it they rest again. → on now? */
     static boolean wake(Context c0) {
-        final Context c = c0.getApplicationContext(); if (!Car.on(c)) return bound;
+        final Context c = c0.getApplicationContext(); if (!Car.on(c) || !AutoTap.there(c)) return bound;   // (the one Farida has no hands to wake)
         H.removeCallbacksAndMessages(REST); H.postAtTime(() -> CarDebug.hands(c, false, false), REST, SystemClock.uptimeMillis() + 60_000);
         if (bound || !CarDebug.hands(c, true, false) || Looper.myLooper() == Looper.getMainLooper()) return bound;
         for (int i = 0; i < 30 && !bound; i++) SystemClock.sleep(100);   // (Android binds them in a part of a second)
@@ -95,7 +95,7 @@ public class CarHands extends AccessibilityService {
     private static String c0(Context c) { return c.getPackageName(); }   // (her own settings too)
     /** back, home or a scroll, as his finger would */
     static String gesture(String what) {
-        CarHands h = me; if (!bound || h == null) return "her hands on the box are off";
+        CarHands h = me; if (!bound || h == null) return "her hands on the box are off";   // (the one Farida has none: home() below is all of it there)
         switch (what == null ? "" : what) {
             case "back": return h.performGlobalAction(GLOBAL_ACTION_BACK) ? null : "no";
             case "home": return h.performGlobalAction(GLOBAL_ACTION_HOME) ? null : "no";
@@ -113,6 +113,12 @@ public class CarHands extends AccessibilityService {
     @Override public boolean onUnbind(Intent i) { bound = false; top = Car.top = ""; return super.onUnbind(i); }
     @Override public void onDestroy() { bound = false; me = null; top = Car.top = ""; super.onDestroy(); }
 
+    /** the box's own home screen, as its button: needs no hand on the screen */
+    static String home(Context c) {
+        if (dark(c)) return NONE;
+        try { c.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return null; } catch (Exception e) { return "didn't open"; }
+    }
+
     private static Intent launch(Context c, String pkg) {
         Intent i = c.getPackageManager().getLaunchIntentForPackage(pkg);
         if (i != null) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
@@ -122,12 +128,12 @@ public class CarHands extends AccessibilityService {
     static boolean installed(Context c, String pkg) { return c.getPackageManager().getLaunchIntentForPackage(pkg) != null; }
 
     /** build 135: her hands are off (the box drops them at every start): on again at once. Meanwhile Android opens an app for her only with her face in front, and says nothing when it doesn't: never «it's open» then */
-    static final String LATER = "Android doesn't let her open an app from behind the map yet: once, in her settings on the box, the button «اسمح لها تفتح الخرايط وهي ورا»";
+    static final String NONE = "Android doesn't let her open an app from behind another one yet: one switch in her settings on the box («اسمح لها تفتح الخرايط والأغاني») gives it. With her face in front she can";
     static boolean dark(Context c) { return !MainActivity.inFront && !android.provider.Settings.canDrawOverlays(c) && !wake(c); }
 
     /** Google Maps driving to a place: lat,lon when known (home), else the words as he said them («مول العرب»). → null, or why not */
     static String navigate(Context c, double lat, double lon, String words) {
-        if (dark(c)) return LATER;
+        if (dark(c)) return NONE;
         if (!installed(c, MAPS)) return "Google Maps isn't on the box";
         String q = !Double.isNaN(lat) ? lat + "," + lon : Uri.encode(words == null ? "" : words.trim());
         if (q.isEmpty()) return "no place";
@@ -140,10 +146,10 @@ public class CarHands extends AccessibilityService {
 
     /** an app by its package; remembers what was in front to come back to */
     static String open(Context c, String pkg) {
-        if (dark(c)) return LATER;
+        if (dark(c)) return NONE;
         Intent i = launch(c, pkg);
         if (i == null) return "not on the box";
-        String t = top; if (!t.isEmpty() && !t.equals(pkg) && !t.equals(c.getPackageName())) before = t;
+        String t = Front.now(c); if (!t.isEmpty() && !t.equals(pkg) && !t.equals(c.getPackageName())) before = t;
         try { c.startActivity(i); return null; } catch (Exception e) { return "didn't open"; }
     }
 
@@ -151,7 +157,9 @@ public class CarHands extends AccessibilityService {
     static void back(final Context c, long ms, final String from) {
         final String to = before;
         if (to.isEmpty()) return;
-        H.postDelayed(() -> { if (!from.equals(top)) return; Intent i = launch(c, to); if (i != null) try { c.startActivity(i); } catch (Exception ignored) { } }, ms);
+        H.postDelayed(() -> { boolean knows = bound || Front.may(c);   // (not known what is in front: never over a call, all the same)
+            if (knows ? !from.equals(Front.now(c)) : !android.provider.Settings.canDrawOverlays(c) || ((AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).getMode() != AudioManager.MODE_NORMAL) return;
+            Intent i = launch(c, to); if (i != null) try { c.startActivity(i); } catch (Exception ignored) { } }, ms);
     }
 
     /** play / pause / next / previous on whatever plays (Spotify), without opening anything */
@@ -169,10 +177,10 @@ public class CarHands extends AccessibilityService {
     /** Spotify plays what he asked for (a song, a singer, «أغانيّ»); the map comes back by itself after a few seconds */
     static String spotify(Context c, String what) {
         wake(c);   // (to come back to the map by herself)
-        if (dark(c)) return LATER;
+        if (dark(c)) return NONE;
         if (!installed(c, SPOTIFY)) return "Spotify isn't on the box";
         String q = what == null ? "" : what.trim();
-        String t = top; if (!t.isEmpty() && !t.equals(SPOTIFY) && !t.equals(c.getPackageName())) before = t;
+        String t = Front.now(c); if (!t.isEmpty() && !t.equals(SPOTIFY) && !t.equals(c.getPackageName())) before = t;
         try {
             boolean mine = q.isEmpty() || q.matches("(?i).*(my songs|liked|أغاني[يّ]|بتاعتي|المفضل|اللي بحبها).*");
             Intent i = new Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH);

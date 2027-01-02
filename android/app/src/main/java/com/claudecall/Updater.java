@@ -53,9 +53,9 @@ public class Updater {
                 Prefs.setLastUpdateCheck(c, System.currentTimeMillis() - (v != null || !home ? 0 : 50 * 60_000L));   // (the house didn't answer: asked again in 10 min)
                 if (v == null && home) { if (manual) toast(ctx, Prefs.t("البيت مش بيرد دلوقتي، هجرّب تاني", "The house isn't answering now, I'll try again")); return; }
                 if (v == null) { v = json(VERSION_URL + "?t=" + System.currentTimeMillis(), 20000); from = WebSync.RAW + "dist/"; }
-                if (v.getLong("versionCode") <= currentVersion(c)) { if (manual) toast(ctx, Prefs.t("عندك آخر نسخة ✅", "You have the latest version ✅")); return; }
+                if (v.getLong("versionCode") <= currentVersion(c)) { if (manual) toast(ctx, Prefs.t("دي آخر نسخة ✓", "This is the latest version ✓")); return; }
                 if (ListenService.callActive || !ListenService.queue.isEmpty()) return;   // never during a call
-                if (manual) toast(ctx, Prefs.t("بنزّل النسخة الجديدة…", "Downloading the new version…"));
+                if (manual) toast(ctx, Prefs.t("لقيت النسخة " + v.getLong("versionCode") + "، بتنزل وهرجع على طول", "Found version " + v.getLong("versionCode") + ", it comes down and I'll be right back"));
                 upCode = v.optLong("versionCode");
                 String sha = v.optString("sha256", "");
                 File apk;

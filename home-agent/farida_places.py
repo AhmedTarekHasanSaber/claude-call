@@ -251,7 +251,7 @@ def code_new(k, to, now=None):
         c = "%06d" % secrets.randbelow(1000000)
         if all(c != x["c"] for x in _codes.values()): break
     _codes[k] = {"c": c, "at": now, "tries": 0, "to": to}; return c
-def more_pair(code, key, now=None, new=False):
+def more_pair(code, key, now=None, new=False, car=False):
     """a phone on the home Wi-Fi with a code of his → the device it is from now (farida_devices), "" = not a code of his. new = the app knows it may be told that it is the home's tablet"""
     now = now or time.time(); code = re.sub(r"[^0-9]", "", str(code or "")); key = str(key or "")
     if not re.fullmatch(r"[0-9a-f]{32,128}", key) or len(code) != 6 or farida_devices.sick(): return ""
@@ -260,6 +260,7 @@ def more_pair(code, key, now=None, new=False):
             t = c["to"]; w = t.get("who") or t.get("head") or farida_devices.who(t.get("dev"))
             if now - c["at"] > 600 or c["tries"] >= 5 or w != farida_devices.HIM and w not in _more: _codes.pop(k); continue
             if hmac.compare_digest(c["c"].encode(), code.encode()):
+                if (t.get("kind") == "car") != bool(car): return ""   # (the car's code on a phone, or a person's on his car's box: it stays for the right one)
                 if t.get("kind") == "tablet" and not new: return ""   # (an app that can't be the tablet: the code stays for the one that can)
                 _codes.pop(k); return farida_devices.let_in(t, _hash(key))   # (one phone is one person)
             c["tries"] += 1

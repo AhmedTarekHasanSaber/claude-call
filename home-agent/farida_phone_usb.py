@@ -45,7 +45,8 @@ echo "usb: background=$(w cmd appops set $P RUN_ANY_IN_BACKGROUND allow)"
 echo "usb: autostart=$(w cmd appops set $P 10008 allow)"
 echo "usb: secure=$(w pm grant $P android.permission.WRITE_SECURE_SETTINGS)"
 C=$(sh_ settings get secure enabled_accessibility_services); G='null'
-if [ "$(printf '%s\n' "$C" | wc -l)" != 1 ] || ! printf '%s\n' "$C" | grep -qxE 'null|([A-Za-z0-9_.$]+/[A-Za-z0-9_.$]+:?)*'; then echo "usb: tap=no: the list wasn't read"
+I=$(sh_ "dumpsys package $P"); if printf '%s' "$I" | grep -q versionCode= && ! printf '%s' "$I" | grep -q AutoTap; then echo "usb: tap=none in this build (from 182): Android asks, one tap for each update, when she is opened"
+elif [ "$(printf '%s\n' "$C" | wc -l)" != 1 ] || ! printf '%s\n' "$C" | grep -qxE 'null|([A-Za-z0-9_.$]+/[A-Za-z0-9_.$]+:?)*'; then echo "usb: tap=no: the list wasn't read"
 else
   case ":$C:" in *":$T:"*) ;; *) [ "$C" = null ] && C=; C="${C%:}"; sh_ "settings put secure enabled_accessibility_services '${C:+$C:}$T'" | cut -c1-90;; esac
   sh_ settings put secure accessibility_enabled 1 | cut -c1-90

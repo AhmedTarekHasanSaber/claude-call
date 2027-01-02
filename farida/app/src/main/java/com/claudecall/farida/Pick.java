@@ -54,18 +54,18 @@ public class Pick extends Activity {
             final String w = k[i][0]; boolean it = w.equals(looks);
             LinearLayout c = new LinearLayout(this); c.setOrientation(wide ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL); c.setGravity(Gravity.CENTER); c.setFocusable(true); c.setClickable(true); c.setContentDescription(k[i][1]);
             c.setBackground(back(it)); c.setPadding(dp(16), dp(16), dp(16), dp(16));
-            ImageView im = new ImageView(this); im.setImageResource(ic[i]); im.setImageTintList(ColorStateList.valueOf(it ? Color.rgb(94, 234, 255) : Color.rgb(200, 214, 226))); c.addView(im, new LinearLayout.LayoutParams(dp(wide ? 64 : 40), dp(wide ? 64 : 40)));
+            ImageView im = new ImageView(this); im.setImageResource(ic[i]); im.setImageTintList(ColorStateList.valueOf(it ? Color.rgb(60, 242, 232) : Color.rgb(200, 214, 226))); c.addView(im, new LinearLayout.LayoutParams(dp(wide ? 64 : 40), dp(wide ? 64 : 40)));
             TextView n = new TextView(this); n.setText(k[i][1]); n.setTextSize(22); n.setTextColor(Color.WHITE); n.setGravity(Gravity.CENTER); n.setPadding(dp(14), dp(wide ? 12 : 0), dp(14), 0); c.addView(n);
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(wide ? dp(150) : Math.min(dp(320), getResources().getDisplayMetrics().widthPixels - dp(64)), ViewGroup.LayoutParams.WRAP_CONTENT); p.setMargins(dp(8), dp(8), dp(8), dp(8)); row.addView(c, p);
             c.setOnClickListener(v -> take(w)); if (it) first = c;
         }
-        ScrollView s = new ScrollView(this); s.setFillViewport(true); s.setBackgroundColor(Color.rgb(8, 10, 14)); s.setFitsSystemWindows(true); s.addView(all); setContentView(s);
+        ScrollView s = new ScrollView(this); s.setFillViewport(true); s.setBackgroundColor(Color.rgb(6, 8, 12)); s.setFitsSystemWindows(true); s.addView(all); setContentView(s);
         if (first != null) first.requestFocus();
     }
     private StateListDrawable back(boolean it) {
         StateListDrawable s = new StateListDrawable();
-        s.addState(new int[] { android.R.attr.state_pressed }, box(Color.rgb(30, 66, 82), Color.rgb(94, 234, 255), 3));
-        s.addState(new int[] { android.R.attr.state_focused }, box(Color.rgb(24, 48, 62), Color.rgb(94, 234, 255), 3));
+        s.addState(new int[] { android.R.attr.state_pressed }, box(Color.rgb(30, 66, 82), Color.rgb(60, 242, 232), 3));
+        s.addState(new int[] { android.R.attr.state_focused }, box(Color.rgb(24, 48, 62), Color.rgb(60, 242, 232), 3));
         s.addState(new int[0], box(Color.rgb(20, 25, 33), it ? Color.rgb(54, 128, 146) : Color.rgb(44, 54, 66), it ? 2 : 1));
         return s;
     }

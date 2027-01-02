@@ -1371,7 +1371,7 @@ def serve_clips(outside=False):
                 code, body, say, it = farida_car.msg_in(obj)
                 if it: farida_car_msg_out(it)
                 return self._send(code, body)
-            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/genie", "/farida/pic", "/farida/name", "/farida/heard", "/farida/selftest", "/farida/voice", "/farida/star", "/farida/report", "/farida/news"): return self._send(404, {"error": "no"})
+            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/genie", "/farida/pic", "/farida/name", "/farida/heard", "/farida/selftest", "/farida/voice", "/farida/star", "/farida/report", "/farida/news", "/farida/over"): return self._send(404, {"error": "no"})
             if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 64 * 1024 if p == "/farida/pic" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p in ("/farida/hear", "/farida/name", "/farida/voice")
                              else 160 * 1024 if p == "/farida/talk" else 64 * 1024 if p in ("/farida/heard", "/farida/selftest") else 16 * 1024): return self._send(413, {"error": "too big"})
             raw = self.rfile.read(n) if n else b""
@@ -1417,6 +1417,7 @@ def serve_clips(outside=False):
                 if no: diag(f"farida car: an order {'waits for his yes' if no[0] == 409 else 'refused'}"); return self._send(*no)
                 if p == "/farida/cmd": obj = {"id": obj.get("id"), "text": obj.get("text"), "said": obj.get("said"), "sure": obj.get("sure") is True, "_car": True}
             elif isinstance(obj, dict): obj.pop("_car", None)
+            if p == "/farida/over": return self._send(*((403, {"error": "the tablet's, at home"}) if car or kidh or farida_kidapp.is_kid(self.headers.get("X-Farida-Key", "")) or _via_of(ip) != "lan" else farida_over_in(ip)))
             if car and p == "/farida/hear" and isinstance(obj, dict): obj.pop("keep", None); obj.pop("who", None); obj["_car"] = True   # (what is heard around her there isn't kept: only her talks)
             if car and p == "/farida/talk" and isinstance(obj, dict): obj = {**{k: obj.get(k) for k in ("lines", "mins", "log", "t0")}, "_car": True}   # Dec 29 (he said «فريده العربيه ليها full access . read and write»)
             if p == "/farida/news" and isinstance(obj, dict) and "tv" in obj and (car or _via_of(ip) != "lan"): return self._send(403, {"error": "at home only"})   # Dec 31
@@ -3582,6 +3583,7 @@ def _tv_app_ready():
 def _tv_one_apk():
     """(the one Farida's file for this TV's chips, its number): the house's own, or for a 32-bit TV the same build's second file from GitHub (dist/farida-32.apk; checked by its sha256)"""
     chips = str(tv("abi") or "")
+    if "arm" not in chips: raise ValueError("the TV didn't say its chips (off?)")
     if "arm64-v8a" in chips or "armeabi" not in chips: return FARIDA_APK, _farida_apk_v()
     u = f"https://raw.githubusercontent.com/{REPO}/main/dist/farida-32"; info = json.loads(urllib.request.urlopen(f"{u}-version.json?t={int(time.time())}", timeout=20).read()); v = int(info["versionCode"])
     if not _tv32["v"] == v or not os.path.exists(TV32_APK):
@@ -3601,7 +3603,7 @@ def _tv_one_ready():
     if TV_APP_TRY["want"] == want and time.time() - TV_APP_TRY["t"] < 6 * 3600: return have > 0
     TV_APP_TRY.update(t=time.time(), want=want)
     try: apk, want = _tv_one_apk()
-    except Exception as e: cam_log(f"Farida TV: its file didn't come: {str(e)[:120]}"); return have > 0
+    except Exception as e: TV_APP_TRY.update(t=time.time() - 5.5 * 3600); cam_log(f"Farida TV: its file didn't come: {str(e)[:120]}"); return have > 0   # (asked again in half an hour)
     if have >= want: return have > 0
     out = tv("install", apk, t=420); v = tv("appver", TV_APP); ok = v.isdigit() and int(v) >= want
     cam_log(f"Farida TV: {want} installed" if ok else f"Farida TV: install failed ({have or 'none'} there): {out[-160:]}")
@@ -11049,7 +11051,7 @@ def _fprob_now(now):
     if not _ears["ok"] and "deaf" not in out: out["ears"] = ("ear", "ودنها اللي على الـ NAS واقفة", "لسه سامعة اسمها من التابلت نفسه، والخدمة بتقوم لوحدها.", False, "ودنها رجعت تشتغل.", FPROB_HOLD)
     mem = num(str(dev.get("mem") or "").split("/")[0])
     if mem is not None and mem < 200: out["memory"] = ("memory", "ذاكرة التابلت قربت تتملي", "ممكن أندرويد يقفلها، ولو حصل بترجع لوحدها في ثواني.", False, "الذاكرة فضيت.", FPROB_HOLD)
-    nv = _farida_apk_v()
+    nv = _farida_tab_apk()[2]
     if v and nv > v: out["update"] = ("update", "نسخة جديدة مستنية", f"النسخة {nv} جاهزة، وهتنزل لوحدها أول ما التابلت يفضى.", False, "نزلت النسخة الجديدة.", 2700)
     if _fprob["wifi"] and str(dev.get("wf") or "").startswith(("off", "opening")) and now - _fprob["wifi"] < 24 * 3600: out["wifi"] = ("net", "الواي فاي مقفول ومش بيتفتح", "بتحاول تفتحه والتابلت مش راضي. افتحه من إعدادات التابلت.", True, "الواي فاي اتفتح.", 0)
     if _fprob["camf"] and now - _fprob["camf"] < 24 * 3600: out["cams"] = ("camera", "الكاميرات ماطلعتش على شاشتها", "حصلت حركة قدام كاميرا وشاشتها ماعرضتهاش. اتسجل عشان يتصلّح.", False, "الكاميرات طلعت على شاشتها.", 0)
@@ -11557,7 +11559,7 @@ def _farida_role(key, ip):
 def _farida_car_open():
     """«ضيف جهاز» → the car (Jan 1, 2027): its place is open for ten minutes, the same as `house farida pair car`; on the box: «عربية», and it is in (the house's Wi-Fi, or his tailnet by his own sign-in)"""
     if not _farida_tab_key(): raise ValueError("اربط تابلت البيت الأول")
-    farida_car.arm(); diag("farida car: its place is open for ten minutes, from his phone"); return "مكان العربية مفتوح 10 دقايق: نزّل فريدة على شاشتها واختار «عربية»"
+    farida_car.arm(); diag("farida car: its place is open for ten minutes, from his phone"); return "مكان العربية مفتوح 10 دقايق: افتح فريدة على شاشتها، اختار «عربية»، واكتب الكود ده عليها"
 
 def _farida_things():
     """his car's box and the TV, as rows among his devices (Jan 1, 2027)"""
@@ -11712,12 +11714,14 @@ def _board_post(p, ip, key, obj, build="", app=""):
     """POST /board/pair {code, key} (the home Wi-Fi only: the code he shows on his phone) · /board/op {op, …} (the same ops as his, the board's own only).
     Diag lines carry counts only, never her name or a reason."""
     if p == "/board/pair":
-        if _via_of(ip) != "lan": return 403, {"error": "من واي فاي البيت بس"}
+        # Jan 1, 2027 (he asked, a new phone away from the house's Wi-Fi: «عشان يشتغل حتي لو بره البيت»): over his own tailnet too, as the car (a device joins it only by HIS sign-in on his phone), with the same code of ten minutes. Never the outside door (do_POST)
         if farida_devices.sick(): return 503, {"error": "البيت مش قادر يربط دلوقتي، جرّب بعد شوية"}
-        dev = farida_places.more_pair(obj.get("code"), obj.get("key"), new=obj.get("dev") == 1)
+        dev = farida_places.more_pair(obj.get("code"), obj.get("key"), new=obj.get("dev") == 1, car=obj.get("kind") == "car")
+        if dev == "car": diag(f"farida car: let in by his code (over {_via_of(ip)})"); return 200, {"ok": True, "only": "car", "kind": "car", **({"lan": _clips_url()} if _via_of(ip) == "ts" and _clips_url() else {})}
         if dev:
             farida_places.as_today(farida_places.more_who(obj.get("key")), app); diag(f"farida places: a device of the house let in: {farida_devices.who(dev) or 'him'} {dev}, {len(farida_devices.hashes())} linked")
-            return 200, {"ok": True, "only": "place", **({"kind": "tablet"} if dev == farida_devices.TAB else {} if farida_devices.says_place(dev) else {"place": 0})}   # (place 0: another one of that person's says where they are)
+            return 200, {"ok": True, "only": "place", **({"lan": _clips_url()} if _via_of(ip) == "ts" and _clips_url() else {}), **({"kind": "tablet"} if dev == farida_devices.TAB else {} if farida_devices.says_place(dev) else {"place": 0})}   # (place 0: another one of that person's says where they are)
+        if _via_of(ip) != "lan" and not obj.get("kid"): return 403, {"error": "الكود مش مظبوط أو عدّى وقته"}   # (a phone over his tailnet; the board's own phones stay the home Wi-Fi's alone)
         if obj.get("kid"): _board_no(ip, "pairing"); return 403, {"error": "ده مش كود «أماكني»: طارق يطلع الكود من صفّها في «أماكني»"}   # (a young one's app: never let in to change the board)
         try: farida_board.pair(obj.get("code"), obj.get("key"))
         except ValueError as e: _board_no(ip, "pairing"); return 403, {"error": str(e)}
@@ -15621,6 +15625,8 @@ FARIDA_AUTOTAP = f"{FARIDA_PKG}/{FARIDA_PKG}.AutoTap"   # her accessibility serv
 def _farida_autotap(sh):
     """Turn her AutoTap on in the tablet's accessibility settings, keeping every service already there. → on | already |
     what Android said. The list is read back, so «on» means the tablet really has it."""
+    about = sh("dumpsys", "package", FARIDA_PKG)   # (Jan 1, 2027: from 182 the one Farida has no such service, Google refuses a file with one: the tablet's owner updates with no question, and the rest is done another way)
+    if "versionCode=" in about and "AutoTap" not in about: return "not in this build"
     names = lambda raw: [x for x in raw.strip().split(":") if x and x not in ("null", "ok") and "/" in x]
     mine = lambda x: x.lower() in (FARIDA_AUTOTAP.lower(), f"{FARIDA_PKG}/.autotap")
     # only a real answer is read as the list: «null», nothing («ok» from the take-over's sh) or names; a timeout, a
@@ -15641,6 +15647,43 @@ def _farida_autotap(sh):
     if not ok(after) or not any(mine(x) for x in names(after)): return "no: the tablet didn't keep it"
     return "already" if was else "on"
 
+# Jan 1, 2027: Huawei's «Smart recovery … a serious error caused by فريدة … UNINSTALL» (he said Dec 28 «مش عايزها تطلع تاني») was closed by her own AutoTap; the one file has no such hand, so she says that something
+# is over her face and the house looks over adb. ONLY that window (its words AND her name in it), ONLY by its one CANCEL; anything else is left as it is and not read into a log.
+_fover = {"t": 0.0, "busy": False, "said": 0.0}
+OVER_IT = re.compile(r"(?i)smart recovery|serious error|الاسترداد الذكي|الاستعادة الذكية|خط[أا] (?:خطير|فادح|جسيم)")
+OVER_NO = re.compile(r"(?i)^(?:cancel|إلغاء|الغاء|الإلغاء)$")
+OVER_UN = re.compile(r"(?i)^(?:uninstall|إلغاء التثبيت|الغاء التثبيت|إزالة التثبيت|إزالة|حذف)$")   # (the window has this one beside it: a chat or a page with the same words hasn't)
+def _farida_over(xml):
+    """uiautomator's picture of the window in front → (x, y) of its CANCEL, or None when it isn't that window"""
+    import html
+    n = [dict(re.findall(r'([\w-]+)="([^"]*)"', m)) for m in re.findall(r"<node\b[^>]*>", xml)]
+    pk = {x.get("package", "") for x in n}; words = [html.unescape(x.get("text", "")).strip() for x in n]
+    if not n or FARIDA_PKG in pk or any("packageinstaller" in x for x in pk) or not any(OVER_IT.search(w) for w in words) or not any(OVER_UN.match(w) for w in words) or not all(re.match(r"android$|com\.android\.|com\.(?:huawei|hihonor)\.", x) for x in pk) or not re.search(r"(?i)فريد[ةه]|farida", " ".join(words)): return None
+    b = [x for x, w in zip(n, words) if OVER_NO.match(w) and x.get("clickable") == "true" and x.get("enabled") != "false"]
+    q = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", b[0].get("bounds", "")) if len(b) == 1 else None
+    return ((int(q[1]) + int(q[3])) // 2, (int(q[2]) + int(q[4])) // 2) if q else None
+
+def _farida_over_look(ip):
+    d = _ftab_load(); serial, state = _farida_adb(ip)
+    if state != "device" or not d.get("serial") or (_farida_props(serial) or {}).get("ro.serialno") != d["serial"]: return "no adb to the tablet"
+    f = "/data/local/tmp/over.xml"; see = lambda: _fadb("-s", serial, "shell", f"rm -f {f}; uiautomator dump {f} >/dev/null 2>&1; cat {f}; rm -f {f}", t=25)[1]
+    xml = see(); at = _farida_over(xml)
+    if not at: return "" if "<node" in xml else "the tablet didn't give its screen's words"
+    if _farida_over(see()) != at: return ""   # (looked at twice: pressed only where it still stands)
+    _fadb("-s", serial, "shell", "input", "tap", str(at[0]), str(at[1]), t=10); return "closed"
+
+def farida_over_in(ip, now=None):
+    now = now or time.time()
+    if _fover["busy"] or now - _fover["t"] < 5: return 200, {"ok": True}
+    _fover.update(t=now, busy=True)
+    def go():
+        try:
+            r = _farida_over_look(ip)
+            if r == "closed" or r and time.time() - _fover["said"] > 6 * 3600: _fover["said"] = time.time(); diag("farida tablet: " + ("Huawei's «smart recovery» window about her was closed by its CANCEL" if r == "closed" else f"something is over her face: {r}"))
+        except Exception as e: diag(f"farida tablet: the window over her: {type(e).__name__}")
+        finally: _fover["busy"] = False
+    threading.Thread(target=go, daemon=True).start(); return 200, {"ok": True}
+
 def _farida_take_over(serial, d):
     """She runs on the tablet: give her the rest of it, once per build (Android's answers kept short)."""
     sh = lambda *a: (_fadb("-s", serial, "shell", *a, t=30)[1] or "ok")
@@ -15656,6 +15699,7 @@ def _farida_take_over(serial, d):
           # AutoTap on, and AutoTap answers the installer's «تثبيت» for her own pending update only (build 9+)
           "source": sh("cmd", "appops", "set", FARIDA_PKG, "REQUEST_INSTALL_PACKAGES", "allow")[-80:],
           "overlay": sh("cmd", "appops", "set", FARIDA_PKG, "SYSTEM_ALERT_WINDOW", "allow")[-80:],
+          "usage": sh("cmd", "appops", "set", FARIDA_PKG, "GET_USAGE_STATS", "allow")[-80:],   # (Front.java: a film left in a little window over her)
           "secure": sh("pm", "grant", FARIDA_PKG, "android.permission.WRITE_SECURE_SETTINGS")[-80:]}
     st["autotap"] = _farida_autotap(sh)
     # the device owner: «خد full access علي الجهاز»; Android allows it only with no account on the tablet. Asked with each

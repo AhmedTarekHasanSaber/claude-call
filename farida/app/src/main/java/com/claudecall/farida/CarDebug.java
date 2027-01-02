@@ -63,6 +63,7 @@ final class CarDebug {
         try {
             android.content.ContentResolver r = c.getContentResolver(); String p = c.getPackageName() + "/com.claudecall.farida.";
             String cur = Settings.Secure.getString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES); cur = cur == null || "null".equals(cur) ? "" : cur;
+            if (!AutoTap.there(c)) car = tap = false;   // (the one Farida has neither: only the hands of the app of before are put to rest)
             StringBuilder b = new StringBuilder();
             for (String x : cur.split(":")) if (!x.isEmpty() && !x.equals(p + "CarHands") && !x.equals(p + "AutoTap") && !x.startsWith(Kind.CAR + "/")) b.append(b.length() > 0 ? ":" : "").append(x);   // (and the hands of the app of before, which stands still)
             if (car) b.append(b.length() > 0 ? ":" : "").append(p).append("CarHands");
@@ -96,6 +97,7 @@ final class CarDebug {
         Diag.add("car hands: " + (hands(c, false, false) ? "resting" : "as he left them"));
         shortcut(c);
         CarArrive.start(c);
+        Front.start(c);
         if (hotspot(c)) { H.postDelayed(() -> { String w = CarHotspot.start(c); if (w != null) Diag.add("car hotspot: " + w); }, 15_000); }   // after the box's radio is up
         watching = true;
         ContentObserver o = new ContentObserver(H) { @Override public void onChange(boolean self) { ensure(c); } };

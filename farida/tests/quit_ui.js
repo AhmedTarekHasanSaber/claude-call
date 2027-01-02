@@ -85,6 +85,8 @@ async function open(b, nas, query) {
     navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error('denied'), { name: 'NotAllowedError' }));
   });
   await page.goto('https://farida.app/index.html' + (query || '?noears&nohear&day'));
+  // a fixed day clock (10:30, ticking), as in build9_ui: run at a prayer time, its card opens over her face and moves the number below the ✕
+  await page.waitForFunction(() => window.FaridaPlug); await page.evaluate(() => { const t0 = Date.now(), base = new Date(2026, 11, 20, 10, 30).getTime(); FaridaPlug.clock = () => new Date(base + Date.now() - t0); FaridaPlug.closeCard(); });
   return { page, errs };
 }
 
@@ -155,7 +157,7 @@ async function hold(page, ms, at) { const v = at || await ver(page); await page.
     check(hj.some((u) => /[?&]upd=1\b/.test(u)), 'the NAS is asked to look now (upd=1): ' + hj.join(' '));
     // the NAS has nothing newer (app 1): after its tries she says she is on the newest
     await p3.waitForTimeout(46000);
-    check(/أنا على أحدث نسخة/.test(await p3.evaluate(() => document.getElementById('toast').textContent)) && await p3.evaluate(() => window.__upd.length === 0), 'nothing newer: «أنا على أحدث نسخة»');
+    check(/دي آخر نسخة ✓/.test(await p3.evaluate(() => document.getElementById('toast').textContent)) && await p3.evaluate(() => window.__upd.length === 0), 'nothing newer: «أنا على أحدث نسخة»');
     // a newer build on the NAS: taken at once
     await p3.route('https://farida.app/nas/farida/home.json*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ t: Date.now() / 1000, app: 999 }) }));
     await p3.mouse.click(v3.cx, v3.cy); await p3.waitForTimeout(1500);

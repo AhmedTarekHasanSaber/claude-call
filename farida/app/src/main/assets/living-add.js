@@ -300,11 +300,12 @@
     // what was asked for, where it goes best (a star, a heart: on it when there is room)
     for (const k of asked.slice(0, 4)) { if (!(o.beside && BY[k]) && ON[k] && put(k, true)) continue; const q = BY[k] ? k : A.also[k]; if (q) beside(q); }
     if (asked.length) return finish(out, c);   // (none of it had a place: she says so, nothing else is put there instead)
-    const fresh = (l, p) => { if (p && o.here) l = l.filter((k) => !o.here.includes(BY[k].id) && !o.here.includes(BY[k].id2)); const a = l.filter((k) => !seen.includes(p + k)); return order(a.length > 1 ? a : l); };
+    const ago = (l, p) => { const at = (k) => seen.lastIndexOf(p + k), old = shuffle(l).sort((x, y) => at(x) - at(y)), m = Math.ceil(l.length / 2); return order(old.slice(0, m)).concat(order(old.slice(m))); };   // (all of a short list lately: the longest ago first, never the one of just now)
+    const fresh = (l, p) => { if (p && o.here) l = l.filter((k) => !o.here.includes(BY[k].id) && !o.here.includes(BY[k].id2)); const a = l.filter((k) => !seen.includes(p + k)); return a.length > 1 ? order(a) : ago(l, p); };
     for (const k of fresh(f.on, "")) { if (out.on.length >= (o.on === undefined ? 2 : o.on)) break; put(k); }
     if (out.on.length) { let l = 1e9, r2 = -1e9, t = 1e9, b2 = -1e9; for (const g of out.on) for (const q of g.lines) for (const p of q.p) { l = min(l, p[0]); r2 = max(r2, p[0]); t = min(t, p[1]); b2 = max(b2, p[1]); } boxes.push({ l, r: r2, t, b: b2, x: (l + r2) / 2, y: (t + b2) / 2 }); }
     for (const k of fresh(f.by, "by:")) { if (out.by.length >= (o.by === undefined ? 1 : o.by)) break; beside(k); }
-    if (!out.on.length && !out.by.length) for (const k of shuffle(f.on).concat(shuffle(ANY.by))) if (put(k) || beside(k)) break;
+    if (!out.on.length && !out.by.length) for (const k of ago(f.on, "").concat(shuffle(ANY.by))) if (put(k) || beside(k)) break;
     return finish(out, c);
   };
   function finish(out, c) { for (const q of out.on) seen.push(q.k); for (const q of out.by) seen.push("by:" + q.k); while (seen.length > 7) seen.shift(); A.S.on += out.on.length; A.S.by += out.by.length; if (!out.on.length && !out.by.length) A.S.none++; A.S.last = out.on.map((q) => q.k).concat(out.by.map((q) => "+" + q.k)).join(" "); out.c = c; return out; }

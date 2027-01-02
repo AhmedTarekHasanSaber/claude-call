@@ -19,7 +19,9 @@
   if (f) { OFF = on ? ["weather"] : []; if (no("cams")) OFF.push("cameras"); if (no("clock")) OFF.push("clock"); if (no("board")) OFF.push("board.js"); if (f.apps === 0 && f.games === 0) OFF.push("apps"); if (f.pray === 0) OFF.push("prayer"); }
   function tell() { try { if (f && NAT.kidF) NAT.kidF(JSON.stringify(f)); } catch (e) { /* an older build */ } }
   var X = W.FaridaKid = { on: on, who: who, f: f, off: function (x) { return OFF.indexOf(x) >= 0; }, no: function (k) { return no(k); }, placed: function () { } };
-  if (car) return;
+  var carNew = false; try { carNew = car && !!NAT.carNew && !!NAT.carNew(); } catch (e) { /* an older build */ }   // (Jan 2, 2027: a box he has just made a car: the same first start as every device, the QR and the code)
+  if (car && !carNew) return;
+  X.carNew = carNew;
   /** a switch of his that closes one of hers: the page's own memory of «closed» / «silent» is set before those parts read it, and taken away when he opens it again (never her own closing of it) */
   function hold(k, keys) {
     try {
@@ -29,7 +31,7 @@
     } catch (e) { /* no memory here: closed below all the same */ }
   }
   hold("mic", ["faridaMicOff", "faridaMicAt"]); hold("spk", ["shushSince"]);
-  var again = 0, gone = false;
+  var again = 0, gone = false, born = Date.now();
   /** talk.js: each settings of hers from the house */
   // Dec 31 (he linked a girl's phone with her code, held it, and the card said good evening to HIM: «المفروض … تكلمها هيا … و النسخه تفهم انها نسختها»): whose copy this is. The
   // house says it in her settings (`me` {n, nick, g}), an older house's memory names her alone. In memory only, never kept here
@@ -54,7 +56,7 @@
   var GAME = { riddle: "riddle", saga: "story", read: "q20", draw: "draw" }, TOOL = { draw: "draw", ink_answer: "draw", draw_with_me: "draw", tictactoe: "games", rps: "games", hide_seek: "games", count_fingers: "games", sing: "song", take_photo: "photo", open_app: "apps", prayer_times: "pray" };
   // Dec 31 (he asked for the four that said «قريب»): the bulletin, the meetings, the cameras. Shut unless his switch says open (an older house sends none of them)
   var NEW = { news: "نشرة الأخبار", meet: "وضع الاجتماع", cams: "كاميرات البيت" }; Object.keys(NEW).forEach(function (k) { MORE[k] = NEW[k]; }); TOOL.news_bulletin = "news";
-  if (on || f) X.shut = function (k) { return NEW[k] ? !(f && f[k]) : !!f && !!MORE[k] && f[k] === 0; };
+  if (on || f || carNew) X.shut = function (k) { return NEW[k] ? !(f && f[k]) : !!f && !!MORE[k] && f[k] === 0; };
   /** Dec 31 («اقدر اتحكم انهي برنامج يظهر»): is this app one he put in her box? (an older house: all of them or none) */
   X.app = function (id) { return !f || ("app:" + id in f ? !!f["app:" + id] : f.apps !== 0); };
   X.gameOf = function (id) { return GAME[id] || "games"; };
@@ -86,7 +88,7 @@
   tell();
   X.reload = function () { location.reload(); };
   D.documentElement.className += on ? " kid sw" : f ? " sw" : "";
-  if (!on && !f) return;   // (the tablet with nothing shut)
+  if (!on && !f && !carNew) return;   // (the tablet with nothing shut)
   // her eyes are the phone's FRONT camera, as the tablet's (he said Dec 30: «الديتكشن بتاع العيون … التعرف على الاشخاص … معظم الشخصيات … هو ليان
   // نفسها»); her mic on the phone's loudspeaker keeps its echo
   // canceller and level, never Chromium's noise suppression or voice isolation (they cut her words while Farida speaks: he said the mic «بيعلق»
@@ -95,8 +97,14 @@
   if (md && md.getUserMedia) {
     var real = md.getUserMedia.bind(md);
     md.getUserMedia = function (c) {
+      if (carNew) return Promise.reject(new DOMException("not linked yet", "NotAllowedError"));
       if (gone) return Promise.reject(new DOMException("the new one is here", "NotAllowedError"));
       if (c && ((c.audio && no("mic")) || (c.video && no("face")))) return Promise.reject(new DOMException("closed from his phone", "NotAllowedError"));   // (the one door both go through)
+      // Jan 1, 2027, 23:43 (his order: the kind, the QR, a person, and only then «ياخد صلاحيات»): a device nobody is linked to asks for nothing, and a new one waits for his switches first (20 s at most: a house that says none)
+      if (ONE && on && !X.f) {
+        var linked = false; try { linked = !!NAT.kidPaired(); } catch (e) { } if (!linked) return Promise.reject(new DOMException("not linked yet", "NotAllowedError"));
+        if (Date.now() - born < 20000) return new Promise(function (ok, bad) { var t = setInterval(function () { if (!X.f && Date.now() - born < 20000) return; clearInterval(t); md.getUserMedia(c).then(ok, bad); }, 300); });
+      }
       if (c && c.audio && on) {
         var a = typeof c.audio === "object" ? Object.assign({}, c.audio) : {};
         a.echoCancellation = true; a.autoGainControl = true; a.noiseSuppression = false; a.voiceIsolation = false;
@@ -110,10 +118,12 @@
     "#kidLink{position:fixed;top:0;left:0;right:0;bottom:0;z-index:99990;background:#06080c;color:#eef2f6;display:flex;align-items:center;justify-content:center;direction:rtl;font:600 4.4vh/1.4 Manrope,system-ui,sans-serif}" +
     "#kidLink .bx{width:84vw;width:min(84vw,120vh);text-align:center}#kidLink h1{font-size:6vh;margin:0 0 2vh}#kidLink p{margin:0 0 3vh;color:#aeb8c4;font-size:3.6vh}" +
     "#kidLink input{direction:ltr;width:60%;font:700 7vh/1.2 Manrope,system-ui,sans-serif;text-align:center;letter-spacing:1.4vh;background:#11161e;color:#fff;border:1px solid #2a3442;border-radius:2.4vh;padding:1.6vh}" +
-    "#kidLink button{display:block;margin:3vh auto 0;min-width:40%;font:700 4.4vh/1 Manrope,system-ui,sans-serif;padding:2.2vh 4vh;border:0;border-radius:2.4vh;background:#3b82f6;color:#fff}" +
+    "#kidLink button{display:block;margin:3vh auto 0;min-width:40%;font:700 4.4vh/1 Manrope,system-ui,sans-serif;padding:2.2vh 4vh;border:0;border-radius:2.4vh;background:#3cf2e8;color:#04211f}" +
+    "#kidLink .jn{display:flex;align-items:center;justify-content:center;gap:4vw}#kidLink .bx.wd{width:94vw}#kidLink .jn .qr{flex:none;width:min(74vh,46vw);height:min(74vh,46vw);background:#fff;border-radius:2.4vh;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#06080c;font-size:3.4vh;padding:0 1vh;box-sizing:border-box}#kidLink .jn .qr.in{padding:0}#kidLink .jn .qr svg{display:block;width:100%;height:100%}#kidLink .jn .tx{flex:1;min-width:0}" +
+    "@media (orientation:portrait){#kidLink .jn{flex-direction:column;gap:3vh}#kidLink .jn .qr{width:min(80vw,52vh);height:min(80vw,52vh)}#kidLink .jn .tx{flex:none;max-width:88vw}#kidLink h1{font-size:4vh}#kidLink p,#kidLink .why,#kidLink button{font-size:2.5vh}#kidLink input{font-size:5vh;width:80%}}" +
     "#kidLink button.no{background:#1c232d;color:#cfd6de}#kidLink .why{min-height:5vh;margin-top:2vh;color:#f5a524;font-size:3.4vh}";
   (D.head || D.documentElement).appendChild(css);
-  if (!on) return;   // (the rest is a person's own device: its link, its place, its updates)
+  if (!on && !carNew) return;   // (the rest is a person's own device: its link, its place, its updates)
   var AR = function (s) { return String(s).replace(/[0-9]/g, function (c) { return "٠١٢٣٤٥٦٧٨٩".charAt(+c); }); };
   var EN = function (s) { return String(s).replace(/[٠-٩]/g, function (c) { return String("٠١٢٣٤٥٦٧٨٩".indexOf(c)); }); };
   function card(html) {
@@ -121,23 +131,51 @@
     el.innerHTML = '<div class="bx">' + html + "</div>"; return el;
   }
   function shut() { var el = D.getElementById("kidLink"); if (el) el.remove(); }
-  // her link to the house: the code of HER row in «أماكني» (on his phone), at home on the Wi-Fi; once
-  function link() {
-    var el = card('<h1>' + (ONE ? 'أهلًا' : 'أهلًا بيكي') + '</h1><p>' + (ONE ? 'الكود من موبايل صاحب البيت: «الإعدادات»، «كل الأجهزة اللي عليها فريدة»، الاسم، «ضيف جهاز»' : 'بابا يطلع لك الكود من «الإعدادات» على موبايله: «كل الأجهزة اللي عليها فريدة»، اسمك، «ضيف جهاز»') + '</p>' +
-      '<input id="kidCode" inputmode="numeric" maxlength="8" autocomplete="off"><button id="kidGo">اربطيني</button><div class="why" id="kidWhy"></div>' + (NAT.kindAgain ? '<button class="no" id="kindAgain">نوع الجهاز غلط؟</button>' : ''));
+  // Jan 1, 2027, 22:44 (he tried a new phone and it said «مش لاقية البيت»; he asked: «المفروض يطلع QR code كبير الاول يربطه ب tailscale عشان يشتغل حتي لو بره البيت»): the one Farida, before the code: a big QR of her
+  // own Tailscale's login page, scanned with his phone. Once she is in, the code by itself, and the house is found from anywhere. On the home's Wi-Fi the code works without it too: one button
+  var jt = 0;
+  function ts() { try { var s = JSON.parse(NAT.tsState()); return s && typeof s === "object" ? s : {}; } catch (e) { return {}; } }
+  function join() {
+    var el = card('<div class="jn"><div class="qr" id="joinQr">لحظة…</div><div class="tx"><h1>امسح الكود ده بموبايلك</h1><p>افتح الكاميرا على موبايل صاحب البيت، وجّهها على المربع، وسجّل دخول بحساب Tailscale بتاعك. بعدها فريدة توصل للبيت من أي مكان</p>' +
+      '<div class="why" id="joinWhy">بجهّز الكود…</div><button class="no" id="joinSkip">الجهاز على واي فاي البيت؟ كمّل من غيره</button></div></div>'); el.firstChild.className = "bx wd";
+    var was = "", t0 = Date.now(), q = el.querySelector("#joinQr"), why = el.querySelector("#joinWhy");
+    function say(t) { if (why.textContent !== t) why.textContent = t; }
+    function end() { clearInterval(jt); jt = 0; }
+    el.querySelector("#joinSkip").addEventListener("click", function () { end(); link(); });
+    end(); jt = setInterval(step, 1000); step();
+    function step() {
+      if (!D.getElementById("joinQr")) { end(); return; }
+      var s = ts(), u = String(s.url || "");
+      if (s.state === "Running") { end(); try { localStorage.setItem("tsOk", "1"); } catch (e) { /* asked again at the next start */ } link(true); return; }
+      if (s.state === "NeedsLogin" && /^https:\/\/[^\s"<>]{6,300}$/.test(u) && W.TsLogin && TsLogin.svg) {
+        if (u !== was) { try { q.innerHTML = TsLogin.svg(u); q.className = "qr in"; was = u; } catch (e) { return; } }
+        say("مستنية تمسحه وتسجّل دخول…"); return;
+      }
+      if (s.state === "NeedsMachineAuth") { say("اتسجّل، ومستنية موافقتك عليه في Tailscale"); return; }
+      if (was && s.state !== "Broken") { say("لحظة، بيدخل…"); return; }
+      if (s.state === "Broken" || Date.now() - t0 > 40000) { q.textContent = "الكود ماطلعش"; q.className = "qr"; say(s.state === "Broken" ? "Tailscale مش شغال على الجهاز ده. كمّل بالكود على واي فاي البيت" : "الكود محتاج نت: اتأكد إن الجهاز عليه واي فاي أو بيانات"); }
+    }
+  }
+  // her link to the house: the code of HER row in «أماكني» (on his phone); once. in_ = she has just joined his tailnet
+  function link(in_) {
+    var el = card('<h1>' + (in_ ? 'اتوصلت بـ Tailscale، فاضل الكود' : ONE || carNew ? 'أهلًا' : 'أهلًا بيكي') + '</h1><p>' + (carNew ? 'الكود من موبايلك: «الإعدادات»، «الأشخاص وأجهزتهم»، اسمك، «اربط العربية»' : ONE ? 'الكود من موبايل صاحب البيت: «الإعدادات»، «الأشخاص وأجهزتهم»، الاسم، «ضيف جهاز»' : 'بابا يطلع لك الكود من «الإعدادات» على موبايله: «الأشخاص وأجهزتهم»، اسمك، «ضيف جهاز»') + '</p>' +
+      '<input id="kidCode" inputmode="numeric" maxlength="8" autocomplete="off"><button id="kidGo">اربطيني</button><div class="why" id="kidWhy"></div>' + ((ONE || carNew) && !in_ && ts().state !== "Running" ? '<button class="no" id="joinAgain">الجهاز برا البيت؟ اربطه بـ Tailscale الأول</button>' : '') + (NAT.kindAgain ? '<button class="no" id="kindAgain">نوع الجهاز غلط؟</button>' : ''));
     var kg = el.querySelector("#kindAgain"); if (kg) kg.addEventListener("click", function () { try { NAT.kindAgain(); } catch (e) { } });
+    var ja = el.querySelector("#joinAgain"); if (ja) ja.addEventListener("click", join);
     var inp = el.querySelector("#kidCode"), why = el.querySelector("#kidWhy"), go = el.querySelector("#kidGo");
     inp.addEventListener("input", function () { inp.value = AR(EN(inp.value).replace(/[^0-9]/g, "")); });
     go.addEventListener("click", function () {
       var code = EN(inp.value).replace(/[^0-9]/g, ""); if (code.length < 4) { why.textContent = "اكتبي الكود كله"; return; }
       go.disabled = true; why.textContent = "ثانية…";
-      setTimeout(function () {
-        var r = "no"; try { r = String(NAT.kidPair(code)); } catch (e) { }
-        go.disabled = false;
+      function said(r) {
+        X.linked = null; go.disabled = false;
+        if (r === "" && carNew) { location.reload(); return; }   // (her leaves are asked for now: MainActivity.carIn)
         if (r === "") { place(true); return; }
         if (r === "tablet") { card("<h1>ده تابلت البيت دلوقتي</h1><p>ثانية وهرجع</p>"); return; }   // (Jan 1: his code for it; the app begins again)
         why.textContent = r;
-      }, 30);
+      }
+      if (NAT.kidPairGo) { X.linked = function (r) { said(String(r)); }; try { NAT.kidPairGo(code); } catch (e) { said("no"); } return; }
+      setTimeout(function () { var r = "no"; try { r = String(NAT.kidPair(code)); } catch (e) { } said(r); }, 30);
     });
   }
   // her ONE yes (163's): the house knows her places, she is on her father's map
@@ -188,9 +226,14 @@
     };
     mt = setInterval(step, 1000); step();
   }
+  // his car's box: the house may know it already (the place he opened on his phone lets in the first box that asks), so it is asked before the card and while it waits
+  function carAsk() {
+    fetch("nas/farida/home.json?v=" + (NAT.version ? NAT.version() : 0), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.role === "car" && carNew) { carNew = X.carNew = false; try { NAT.carIn(); } catch (e) { } location.reload(); } }).catch(function () { });
+  }
   function begin() {
+    if (carNew) { setInterval(carAsk, 6000); carAsk(); if (NAT.tsState && ts().state !== "Running") join(); else link(true); return; }
     var paired = false; try { paired = !!NAT.kidPaired(); } catch (e) { }
-    if (!paired) link(); else place(false);
+    if (!paired) { if (ONE && NAT.tsState && ts().state !== "Running") join(); else link(ONE && ts().state === "Running"); } else place(false);
   }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", begin); else begin();
 })();
