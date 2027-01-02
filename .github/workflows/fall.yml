@@ -1,0 +1,18 @@
+name: Why her page fell
+# Jan 2, 2027 (night work, taken out again once the cause is known): the page's engine fell twice on the Android 14 emulator. Reads what those two runs kept. Nothing published, no secret read.
+on:
+  push:
+    branches: [claude/farida-one-apk-aea71b]
+    paths: ['.github/workflows/fall.yml', 'tools/fall/**']
+permissions: { contents: read, actions: read }
+jobs:
+  old:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: emu-one-34, path: a, run-id: '53216777256', github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v5
+        with: { name: emu-one-34, path: b, run-id: '53229830248', github-token: '${{ github.token }}' }
+      - run: python3 -I tools/fall/old.py a/logcat.txt b/logcat.txt
