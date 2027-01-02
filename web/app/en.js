@@ -604,6 +604,7 @@ I18N.add({
 "اعمل الملف": "Make the file",
 "اعمل ريستارت لـ%s": "Restart %s",
 "اعمل ريستارت للراوتر": "Restart the router",
+"افتح": "Open",
 "افتح «فريدة» في الشاشة الجاية وفعّله.": "Open “Farida” on the next screen and turn it on.",
 "افتح البرنامج وانت في البيت": "Open the app while you're at home",
 "افتح البرنامج وانت في البيت وجرّب تاني": "Open the app while you're home and try again",

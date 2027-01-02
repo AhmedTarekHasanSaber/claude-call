@@ -4513,6 +4513,9 @@
           if (!p.name) p.name = k.name; let h = PlaceMap.row(p, lastPk || pics());
           // Dec 31 (he said «ولد وبنت … ايكون فوق ادوس عليه يتغير … جنب الصوره»): girl / boy is a small icon by the photo, a tap switches it
           if (/^k[1-4]$/.test(k.id)) h = h.replace('</button><div class="pmtx">', `</button><button class="fplg${+k.g === 1 ? " girl" : ""}" data-k="g" aria-label="${esc(tr(+k.g === 1 ? "بنت" : "ولد"))}">${+k.g === 1 ? P.girl : P.boy}</button><div class="pmtx">`);
+          // Jan 2 (he said «خلي بدل زرار غير الصوره يعمل expand للي جوه ال منيو بتاعه الشخص»): the row's end is a big open / close button; the photo
+          // still changes from a tap on it, and from «غيّر الصورة» inside
+          h = h.replace(/<button class="chip pmpic"[^>]*>[\s\S]*?<\/button>/, `<button class="pmexp" aria-label="${esc(tr("افتح"))}"><svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,48,88H208a8,8,0,0,1,5.66,13.66Z"/></svg></button>`);
           return `<div class="fplmap fplhd">${h}</div>`; };
         e.innerHTML = rows.map((k) => { const f = +k.g === 1, isK = /^k[1-4]$/.test(k.id), op = pOpen.has(k.id); return `<div class="fplk hd${op ? " open" : ""}" data-k="${k.id}" style="--who:${COLS[k.id]}">${hd(k)}${canName(k) ? `<div class="fplnm" hidden><div class="fbin"><input maxlength="20" dir="auto" data-noi18n></div><button class="chip pmgo" data-k="nmsave">${esc(tr("احفظ"))}</button></div>` : ""}<div class="row">${face(k.id)}
             <div class="ri"><b data-noi18n dir="auto">${esc(k.name || "")}</b>${stOf(k)}
