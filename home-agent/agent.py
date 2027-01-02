@@ -16866,7 +16866,7 @@ def devices(msg, out=None):
             except ValueError as e: ntfy.keep("st", {"id": rid, "kind": "devices", "error": str(e)}); return
         if op in ("dev_stats", "device_stats"):   # Jan 2: his own app's numbers of his phone (notes/devices/stats.md): signed like every order, at the home door
             if not msg.get("_lan") or msg.get("_farida"): ntfy.keep("st", {"id": rid, "kind": "devices", "error": "home door only"}); return
-            code, b = device_stats.take("admin", "admin", req); ntfy.keep("st", {"id": rid, "kind": "devices", **({"result": "ok", "n": b["n"]} if code == 200 else {"error": b["error"]})}); return
+            code, b = device_stats.take("admin", "admin", req); ntfy.keep("st", {"id": rid, "kind": "devices", **({"result": "ok", "n": b["n"], "stop": b["stop"]} if code == 200 else {"error": b["error"]})}); return
         if op == "farida_road":   # Dec 31: TomTom's key and whose work is where, from his app (home Wi-Fi / Tailscale only; never ntfy; the key is in no answer but the one below)
             if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out": ntfy.keep("st", {"id": rid, "kind": "devices", "error": "home door only"}); return
             if req.get("backup"):   # Jan 2 «زرار backup restore لكل المفاتيح فملف واحد»: the key itself, once, for the file his phone seals with his password; gone from here in 90 s
