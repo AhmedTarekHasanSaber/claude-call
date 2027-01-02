@@ -727,6 +727,7 @@ I18N.add({
 "الإعدادات": "Settings",
 "الإعدادات كلها في تاب واحد": "All the settings in one tab",
 "الإفيهات والقفشات": "Quips and comebacks",
+"العد التنازلي": "Countdown timer",
 "الإنجليزي": "English",
 "الاتصال": "Calling",
 "الاتصال رجع": "reconnected",

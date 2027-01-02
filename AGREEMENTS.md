@@ -73,6 +73,7 @@ Rules for whoever changes this project (a person or Claude):
 - اللي المحاكي ما يقولوش ← `devices/one-apk-built.md`
 - فريدة on Koky's phone ← `family/koky.md`
 - فريدة on Layan's phone ← `family/layan.md`
+- العد التنازلي (2 يناير 2027) ← `family/one-app.md`
 - TarekAIBrain leaves the NAS ← `house/house.md`
 - No swap on the small system NVMe ← `house/house.md`
 - On-prem first: the house doesn't hang on anyone's service ← `house/house.md`

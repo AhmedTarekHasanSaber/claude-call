@@ -54,6 +54,15 @@ class Say(unittest.TestCase):
             Y._st.update(ptries={}, day="", n=0, busy=None); self.assertTrue(Y.phrase_soon("مريم وصلت البيت")); self.assertTrue(Y.phrase_soon("مريم وصلت البيت")); self.assertEqual(mk.call_count, 1)
             mk.return_value = b""; self.assertFalse(Y.phrase_soon("مريم وصلت الشغل")); self.assertFalse(any(n.endswith(".new") for n in os.listdir(os.path.join(Y.DIR, "p"))))
 
+    def test_her_countdowns_sentences(self):   # Jan 2, 2027 («مع التنبيهات الصوتيه بصوت فريده»): made once for every device, in her own voice, outside the board's cleaning
+        Y._st.update(ptries={}, busy=None); g = self.google(); self.assertEqual(Y.count_conf(), {}); self.assertEqual(Y.phrases(Y.COUNT.values(), g, 1000.0, how=Y.count_asks), 0); self.assertEqual(len(g.asks), 7)
+        c = Y.count_conf(); self.assertEqual(set(c), set(Y.COUNT)); self.assertTrue(all(Y.is_count(k) and Y.sound(k)[:4] == b"OggS" for k in c.values())); self.assertIn("وقفة", next(a for a in g.asks if "خمسة، أربعة" in a))
+        Y.phrases(Y.COUNT.values(), g, 2000.0, how=Y.count_asks); self.run_all(g); self.assertEqual(len(g.asks), 7); self.assertEqual(len(Y.count_conf()), 7)   # never twice, and the board's cleaning leaves them
+        self.assertFalse(Y.is_count("0" * 16)); self.conf["voice"] = "Aoede"; self.assertEqual(Y.count_conf(), {})   # (another voice: made again in it)
+    def test_the_numbers_heard_as_digits(self):
+        self.last = Y.COUNT["last"]; self.heard = lambda t: "5, 4, 3, 2, 1"; self.assertGreaterEqual(Y.judge(self.last, voice(2.6))[0], Y.GOOD)
+        self.heard = lambda t: "شكرا على المشاهدة"; self.assertLess(Y.judge(self.last, voice(2.6))[0], Y.FAIR)
+
     def test_the_reason_comes_first_and_the_name_last(self):
         L = Y.line
         self.assertEqual(L({"k": "star", "why": "رتبت أوضتها"}, "مريم"), "النجمة دي عشان رتبت أوضتها. كان موقف حلو أوي، برافو عليكي يا مريم!")

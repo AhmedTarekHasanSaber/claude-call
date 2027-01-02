@@ -66,10 +66,27 @@ def _have():
 
 def sound(k):
     """GET /farida/board/<key>.ogg -> its bytes, or None"""
+    if is_count(k): return phrase(COUNT[count_keys()[k]])
     if not re.fullmatch(r"[0-9a-f]{16}", str(k or "")) or k not in _have(): return None
     try:
         with open(os.path.join(DIR, k + ".ogg"), "rb") as f: return f.read()
     except OSError: _st["have"] = None; return None
+
+
+# ---- Jan 2, 2027: her countdown («العد التنازلي», countdown.js): seven sentences, made once for every device, kept with the phrases (DIR/p)
+COUNT = {"start": "يلا بينا، العد التنازلي بدأ!", "half": "عدّى نص الوقت، وفاضل النص التاني.", "five": "فاضل خمس دقايق.", "one": "فاضل دقيقة واحدة بس!",
+         "ten": "فاضل عشر ثواني!", "last": "خمسة، أربعة، تلاتة، اتنين، واحد.", "end": "الوقت خلص!"}
+_ckeys = {}
+def count_keys():
+    """{key: which} in her voice of now (kept: each device's settings ask for it every few seconds)"""
+    v = _voice()[1]
+    if v not in _ckeys: _ckeys.clear(); _ckeys[v] = {key(t, v): i for i, t in COUNT.items()}
+    return _ckeys.get(v) or {}
+def is_count(k): return k in count_keys()
+def count_conf(): return {i: k for k, i in count_keys().items() if os.path.exists(os.path.join(DIR, "p", k + ".ogg"))}
+def count_asks(t):
+    if t == COUNT["last"]: return [f"عدّي بالعكس بحماس، رقم رقم، وبين كل رقم والتاني وقفة قصيرة: «{t}»", f"قولي الأرقام دي بوضوح وبين كل رقم ورقم سكتة صغيرة: «{t}»"]
+    return [f"قوليها بصوتك بحماس ودفا: «{t}»", f"اقري الجملة دي بصوت دافي وواضح زي ما هي بالظبط: «{t}»"]
 
 
 def view(v):
@@ -140,6 +157,8 @@ def plain(t):
     return "".join(re.findall(r"[\u0621-\u064A0-9a-z]+", t.lower()))
 
 
+_NUM = {"1": "واحد", "2": "اتنين", "3": "تلاتة", "4": "أربعة", "5": "خمسة", "10": "عشر"}
+def spelled(t): return re.sub(r"\d+", lambda m: _NUM.get(str(int(m[0])), m[0]), str(t or ""))   # (the house's ears may write «5, 4, 3» for what she said in words)
 def alike(a, b): return difflib.SequenceMatcher(None, plain(a), plain(b), autojunk=False).ratio()
 
 
@@ -151,7 +170,7 @@ def judge(text, pcm):
     try: heard = _st["heard"](audioop.ratecv(pcm, 2, 1, RATE, 16000, None)[0]) if _st["heard"] else None
     except Exception: heard = None
     if heard is None: return GOOD, ""   # (her ears at home aren't up: her line says what it is told, 8 of 8; its length is right)
-    r = alike(text, heard); return r, "" if r >= GOOD else "other words"
+    r = max(alike(text, heard), alike(text, spelled(heard)) if text in COUNT.values() else 0); return r, "" if r >= GOOD else "other words"
 
 
 def pack(pcm):
@@ -223,7 +242,7 @@ def phrase(text):
     except OSError: return None
 
 
-def phrases(texts, connect=None, now=None, gap=0):
+def phrases(texts, connect=None, now=None, gap=0, how=None):
     """makes those that are missing (gap: seconds of rest after each, for her ears at home), → how many are still missing"""
     now = time.time() if now is None else now; gk, voice = _voice(); left = 0; day = time.strftime("%F", time.localtime(now))
     if _st["day"] != day: _st["day"], _st["n"] = day, 0
@@ -232,7 +251,7 @@ def phrases(texts, connect=None, now=None, gap=0):
         left += 1; n, at = _st["ptries"].get(t, (0, 0))
         if not gk or at > now or _st["n"] >= DAY_MAX or (_st["busy"] and _st["busy"]()): continue
         _st["n"] += 1
-        try: b = make(t, gk, voice, connect, [f"قولي بصوتك لأهل البيت، بفرحة ودفا: «{t}»", f"اقري الجملة دي بصوت دافي وواضح زي ما هي بالظبط: «{t}»"])
+        try: b = make(t, gk, voice, connect, how(t) if how else [f"قولي بصوتك لأهل البيت، بفرحة ودفا: «{t}»", f"اقري الجملة دي بصوت دافي وواضح زي ما هي بالظبط: «{t}»"])
         except Later: b = b""
         if not b: _st["ptries"][t] = (n + 1, now + LATER[min(n, len(LATER) - 1)]); continue
         d = os.path.join(DIR, "p"); os.makedirs(d, mode=0o700, exist_ok=True); f = os.path.join(d, key(t, voice))

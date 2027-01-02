@@ -48,7 +48,7 @@
   chip.addEventListener("click", () => { if (W.FaridaUI) W.FaridaUI.show("cal"); });
   function place() {
     const t = String(now().getDate()); if (chip.textContent !== t) chip.textContent = t; if (!D.body.classList.contains("face")) return;
-    const H = W.innerHeight, h = chip.offsetHeight || H * .055, step = H * .066, l = ["faceClock", "faceWx", "faceApps", "faceBoard", "faceCams"].map((i) => D.getElementById(i)).filter((e) => e && getComputedStyle(e).display !== "none" && e.offsetHeight).map((e) => e.getBoundingClientRect());
+    const H = W.innerHeight, h = chip.offsetHeight || H * .055, step = H * .066, l = ["faceClock", "faceWx", "faceApps", "faceBoard", "faceCams", "faceCount"].map((i) => D.getElementById(i)).filter((e) => e && getComputedStyle(e).display !== "none" && e.offsetHeight).map((e) => e.getBoundingClientRect());
     let b = 10; for (let i = 0; i < 9; i++, b = 10 + i * step) if (!l.some((r) => H - b > r.top - 3 && H - b - h < r.bottom + 3)) break;
     const v = Math.round(b) + "px"; if (chip.style.bottom !== v) chip.style.bottom = v;
   }

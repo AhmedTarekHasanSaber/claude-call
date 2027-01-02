@@ -12,7 +12,7 @@ GET = {"/farida/home.json", "/farida/conf.json", "/farida/mind.json", "/farida/h
        "/farida/ui.json", "/farida/ui.zip",   # (her page without an APK, signed: Dec 30)
        "/farida/people"}   # (her eyes know the people of the house, as the tablet's: he said Dec 30 «حتى التعرف على الاشخاص»; read only: her phone never writes them)
 POST = {"/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think"}
-CONF = ("key", "voice", "lang", "call", "v", "models", "hear", "talk", "apps")   # apps: the apps' chip (Plex, the games …) on her phone too, he said Dec 30
+CONF = ("key", "voice", "lang", "call", "v", "models", "hear", "talk", "apps", "count")   # apps: the apps' chip (Plex, the games …) on her phone too, he said Dec 30
 S = {"asked": 0, "no": 0, "t": 0.0, "v": 0, "lines": collections.deque(maxlen=30), "said": {}}
 R = {}   # each phone's own state, by its device (never one phone's build or ears' budget counted on another's)
 # Dec 30, one Farida for every person: what a switch of his («أماكني») opens at the house; what isn't here follows no switch. A camera's link can carry a password: the home Wi-Fi alone.
@@ -35,9 +35,15 @@ def who(key):
 def is_kid(key): return bool(who(key))
 
 
+def _counts(k):
+    """a sentence of her countdown, not of the stars (Jan 2, 2027: it comes by the same path, the apps let that one through)"""
+    import farida_say
+    return farida_say.is_count(k)
+
+
 def need(path):
     """the switch a path stands behind, "" = none"""
-    if re.fullmatch(r"/farida/board/[0-9a-f]{16}\.ogg", path): return "board"
+    if re.fullmatch(r"/farida/board/[0-9a-f]{16}\.ogg", path): return "count" if _counts(path[14:30]) else "board"
     if re.fullmatch(r"/farida/news/[0-9a-f]{16}\.(?:ogg|jpg|more)", path): return "news"
     if re.fullmatch(r"/farida/meet/[0-9a-f]{12}", path): return "meet"
     if re.fullmatch(r"/farida/still/[A-Za-z0-9_\-]{1,40}\.jpg", path): return "cams"

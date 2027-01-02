@@ -1194,7 +1194,7 @@ def serve_clips(outside=False):
                 return self._send(200, dict(v, sig=sig))
             bs = re.fullmatch(r"/farida/board/([0-9a-f]{16})\.ogg", p)
             if bs:   # build 100: the sentence of a star, in her voice
-                no = _farida_gate("/farida/board", ip, self.headers.get("X-Farida-Key", ""))
+                no = _farida_gate(p if farida_say.is_count(bs.group(1)) else "/farida/board", ip, self.headers.get("X-Farida-Key", ""))   # (her countdown's sentences: their own switch)
                 if no: return self._send(*no)
                 snd = farida_say.sound(bs.group(1)); return self._send(200, snd, "audio/ogg") if snd else self._send(404, {"error": "not ready"})
             if p in ("/farida/genie.json", "/farida/genie/pic"):   # build 154: «الجنية فريدة»: whom this house taught her, and the pictures of whom she guesses (the paired tablet)
@@ -10631,6 +10631,8 @@ def farida_places_loop():
     while True:
         try: farida_say.phrases(farida_places.lines(), gap=farida_say.GAP)
         except Exception as e: diag("farida places: her voice: " + type(e).__name__)
+        try: farida_say.phrases(farida_say.COUNT.values(), gap=farida_say.GAP, how=farida_say.count_asks)   # (her countdown: once for good)
+        except Exception as e: diag("farida countdown: her voice: " + type(e).__name__)
         try: farida_places.ways_ready()   # (the way of each of his places to the home, made once, kept in RAM)
         except Exception as e: diag("farida places: the ways: " + type(e).__name__)
         _places_kick.wait(900); _places_kick.clear(); farida_places.seen_old(); farida_places.seen_flush()   # (Dec 30: the last places on the disk, at most each 30 min)
@@ -12445,6 +12447,8 @@ def _farida_conf_out():
     except Exception: pass
     if _farida_voice(): c["talk"] = {"models": FARIDA_VOICES[_farida_voice()]}
     c["apps"] = farida_apps.version()   # Dec 23: changes when the list of the tablet's apps does (Apps.java then asks /farida/apps.json)
+    try: c.update({"count": n} if (n := farida_say.count_conf()) else {})   # Jan 2, 2027: her countdown's sentences that are ready {which: its key}
+    except Exception: pass
     try: c.update(farida_meet.conf())   # build 85: "meeting" = the newest one (how she hears that its summary is ready), "meet_del" = those he deleted ("meet" is another thing: a face she should learn, 24.15)
     except Exception: pass
     return c

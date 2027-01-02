@@ -300,6 +300,7 @@
       applyTune(c.tune); runActs(c.acts);   // 24.7
       try { if (window.FaridaName) FaridaName.conf(c.name, S.tune); } catch (e) {}   // Dec 22: her name's session / model
       try { if (window.FaridaApps) FaridaApps.conf(c.apps); } catch (e) {}   // build 84: the tablet's apps (their list's version)
+      try { if (window.FaridaCount) FaridaCount.conf(c.count); } catch (e) {}   // Jan 2, 2027: her countdown's sentences, which of them the house has
       try { if (window.FaridaMeet) FaridaMeet.conf(c); } catch (e) {}   // build 85: is his last meeting's summary ready?
       try { if (window.FaridaVoices && FaridaVoices.have) FaridaVoices.have(c.vx); } catch (e) {}   // build 100: whose voices the house knows, before the first turn is sent there
       S.confAt = Date.now(); S.confErr = ""; S.confSrc = "nas"; next = c.hot ? 1500 : placeAway() ? 20000 : 5000;   // build 150: what he changes in his app shows at once (away it costs internet: only while he is on her page there)
@@ -1543,7 +1544,7 @@
   const readyNo = () => (silentNow() ? "silent" : window.FaridaAsleep ? "asleep" : window.FaridaMeet && FaridaMeet.on ? "meeting" : document.hidden ? "hidden" : window.FaridaApps && FaridaApps.away && FaridaApps.away() ? "app" : "");
   /** somebody is speaking to her, or waits for her answer */
   const hisWait = () => !!((S.turn && (!S.turn.job || heardOf(S.turn.job.u) || speaks(S.turn))) || S.toolBusy > 0 || S.toMeet || (S.waitAt && S.cur && (!S.cur.own || hisOf(S.cur))));
-  /** x: {t: her words, pcm: their sound (24 kHz, 16 bits), kick: how Google is asked for it where its voice hears by itself, note: what Google has to know of it, at: when it was touched}
+  /** x: {t: her words, pcm: their sound (24 kHz, 16 bits), kick: how Google is asked for it where its voice hears by itself, note: what Google has to know of it, at: when it was touched, solo: never a talk opened for it (her countdown: nobody answers it, and the numbers can't wait)}
    *  → "talk" | "alone" = heard · "newer" = another one was touched meanwhile · "no" = not a sound now · "" = it couldn't be said */
   async function sayReady(x) {
     const n = ++READY.n, mine = () => READY.n === n, wait = (ms) => new Promise((r) => setTimeout(r, ms)), t0 = Date.now(); if (!x || !x.pcm || !x.pcm.length) return "";
@@ -1551,7 +1552,7 @@
     let owed = false; const later = () => { if (S.state === "opening") return Date.now() - t0 < READY_OPEN; if (S.state !== "open" || Date.now() - t0 > READY_OWED) return false; if (hisWait()) return (owed = true); return !S.live.begun || (owed && !!(S.live.busy || herVoice())); };   // (an answer that was owed when the star was touched is heard first)
     while (later()) { await wait(30); if (!mine()) return "newer"; if (readyNo()) return "no"; }
     if (S.state === "open") return S.live.words && !S.gated && !S.doubt && readyOver(S.live, x) ? "talk" : "";
-    if (S.state === "idle" && S.warm && S.warm.ok && S.warm.live.words && !warmNo()) { try { if (await open(null, { text: x.kick || exactly(x.t), ready: x, exact: x.t }, "board")) return x.said ? "talk" : mine() ? "" : "newer"; } catch (e) { log("ready: " + e.message); } if (!mine()) return "newer"; if (S.state !== "idle") return ""; }
+    if (S.state === "idle" && !x.solo && S.warm && S.warm.ok && S.warm.live.words && !warmNo()) { try { if (await open(null, { text: x.kick || exactly(x.t), ready: x, exact: x.t }, "board")) return x.said ? "talk" : mine() ? "" : "newer"; } catch (e) { log("ready: " + e.message); } if (!mine()) return "newer"; if (S.state !== "idle") return ""; }
     return S.state === "idle" ? soloSay(x) : "";
   }
   /** it is her answer now: what is heard, held or on its way stops, a noise that nobody had said a word in (the finger's own knock) is put aside */
