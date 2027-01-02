@@ -4304,7 +4304,7 @@
         let d;
         try { const b = await FaridaTab.lan(Object.assign({ op: "farida_road" }, o || {}), FaridaTab.PPL_OFF); d = b.farida_road || {}; if (b.result) said = b.result; }
         catch (e) { c.innerHTML = `<small class="wrap warn">${esc(FI.arErr(e.message, "مش لاقي الـ NAS"))}</small><div class="fbadd"><button class="opt" id="fprtt">${esc(tr("افتح موقع TomTom"))}</button><button class="opt" id="fpragain">${esc(tr("جرّب تاني"))}</button></div>`;
-          c.querySelector("#fprtt").onclick = () => Native.openUrl("https://my.tomtom.com"); c.querySelector("#fpragain").onclick = () => road(); return; }
+          c.querySelector("#fprtt").onclick = () => Native.openUrl("https://my.tomtom.com"); c.querySelector("#fpragain").onclick = () => road(); if (roadD) setTimeout(() => { if (ps && ps.isConnected) draw(); }, 0); return FI.arErr(e.message, "مش لاقي الـ NAS"); }
         const pl = Array.isArray(d.places) ? d.places : [], to = d.to || {}; roadD = d; setTimeout(() => { if (ps && ps.isConnected) draw(); }, 0);
         const pick = (w, t) => `<label class="fprpick"><small>${esc(t)}</small><select data-rw="${w}"><option value="">${esc(tr("ولا مكان"))}</option>${pl.map((x) => `<option value="${esc(x.id)}"${String(to[w] || "") === String(x.id) ? " selected" : ""} data-noi18n>${esc(x.name || x.id)}</option>`).join("")}</select></label>`;
         c.innerHTML = `<small class="wrap ${d.key ? "ok" : ""}">${esc(tr(d.key ? "✓ المفتاح محفوظ في البيت" : "لسه مفيش مفتاح: اعمل أكونت ببلاش على TomTom وهات المفتاح منه"))}</small>
@@ -4321,6 +4321,7 @@
         const dl = c.querySelector("#fprdel"); if (dl) dl.onclick = () => { if (confirm(tr("أمسح مفتاح TomTom من البيت؟"))) go({ key: "" }); };
         const tt = c.querySelector("#fprtry"); if (tt) tt.onclick = () => go({ try: 1 });
         c.querySelectorAll("[data-rw]").forEach((x) => { x.onchange = () => go({ to: { [x.dataset.rw]: x.value } }); });
+        return said || "";
       };
       if (!to) setTimeout(() => road(), 50);
       // Dec 30 (he said «عايزك تنظم لي لوحة اماكني … زرار يبقى فيه الشخصيات كلها وتبقى ليها نفس السيتنجز … وزرار تاني للاماكن … وحط لي فيها
@@ -4561,7 +4562,7 @@
           r.querySelectorAll("[data-a]").forEach((b) => { b.onclick = () => act(x, b.dataset.a, b, r); });
           r.querySelectorAll("[data-test]").forEach((b) => { b.onclick = () => tryIt(x, b); });
           // Jan 2 (he said «عايز check mark … لو عايز تلمشافه من البيت للمكان ده تظهر الصبح فنشره الاخبار ولا لا»): per place, the way from the home in the morning bulletin
-          r.querySelectorAll("[data-news]").forEach((b) => { b.onclick = () => { b.disabled = true; b.classList.toggle("on"); road({ news: { [x.id]: b.classList.contains("on") ? 1 : 0 } }); }; });
+          r.querySelectorAll("[data-news]").forEach((b) => { b.onclick = async () => { b.disabled = true; b.classList.toggle("on"); const r = await road({ news: { [x.id]: b.classList.contains("on") ? 1 : 0 } }); if (r) toast(String(r)); }; });   // (the house's answer or its refusal: «6 بالكتير», «بعيد»)
           r.querySelectorAll("input[data-t]").forEach((t) => { if (!/^((her|k[1-4])_)?(arrive|leave)$/.test(t.dataset.t)) return; t.onchange = () => {
             const k = t.dataset.t, hk = k.replace(/^(her|k[1-4])_/, ""), w = k === hk ? "" : k.split("_")[0], v = t.value.trim().slice(0, 120);
             if (v === (side(!w ? x : w === "her" ? (x.her || {}) : ((x.more || {})[w] || {}), hk).text || "")) return;
