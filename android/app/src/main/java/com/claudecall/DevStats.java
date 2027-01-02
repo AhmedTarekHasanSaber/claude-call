@@ -127,7 +127,9 @@ final class DevStats {
         File[] ts = new File("/proc/self/task").listFiles(); if (ts == null) return "?";
         for (File t : ts) {
             String st = first(t.getPath() + "/stat"); int a = st.indexOf('('), z = st.lastIndexOf(')'); if (a < 0 || z < a) continue;
-            String nm = st.substring(a + 1, z).replaceAll("[^A-Za-z0-9_.:-]", "").replaceAll("[0-9]+$", ""); if (nm.isEmpty()) nm = "?";
+            String nm = st.substring(a + 1, z).replace(' ', '_').replaceAll("[^A-Za-z0-9_.:-]", "").replaceAll("[0-9]+$", "");
+            if (nm.matches(".*[0-9]\\.[0-9].*") || nm.contains("OkHttp") || nm.contains("http")) nm = "net";   // (never a server's name or address)
+            if (!nm.matches("[A-Za-z].*")) nm = "t" + nm; if (nm.length() > 20) nm = nm.substring(0, 20);
             String[] p = st.substring(z + 2).split(" ");
             try { now.merge(nm, (Long.parseLong(p[11]) + Long.parseLong(p[12])) * 10, Long::sum); } catch (Exception ignored) { }
         }
