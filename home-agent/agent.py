@@ -14473,6 +14473,25 @@ def farida_think_in(obj):
     _flm["none"] += 1
     return 200, {"text": f"النت فاصل دلوقتي{(' يا ' + call) if call else ''}، فمش قادرة أجاوب على دي. اسألني على الساعة أو التاريخ أو الجو، أو استنى النت يرجع.", "by": "none"}
 
+def _board_think(prompt, good):
+    """Jan 2 (the stars board: her own look at each star / X): the Dynabook's model at home first (on-prem first), else Google's
+    text model with her key; -> the first look good() accepts, or "". Its words are in no log."""
+    host, model = _dyna_llm()
+    if host:
+        try:
+            body = json.dumps({"model": model, "messages": [{"role": "user", "content": prompt}], "stream": False, "format": "json",
+                               "options": {"num_predict": 160, "temperature": .8}, "keep_alive": "10m"}).encode()
+            req = urllib.request.Request(host + "/api/chat", data=body, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=40) as rq: out = json.loads(rq.read())
+            text = re.sub(r"<think>.*?</think>", "", str((out.get("message") or {}).get("content") or ""), flags=re.S).strip()
+            t = good(str((json.loads(text) if text.startswith("{") else {}).get("lesson") or ""))
+            if t: return t
+        except Exception: _flm["at"] = 0.0
+    try:
+        t = good(str((_gem_json(prompt, {"type": "OBJECT", "properties": {"lesson": {"type": "STRING"}}, "required": ["lesson"]}, timeout=40) or {}).get("lesson") or ""))
+    except Exception: t = ""
+    return t
+
 TALK_MARKS = 260
 _TALK_LOG = re.compile(r"[\w .:+/=,<>-]{1,60}", re.A)
 def _talk_log(x):
@@ -17516,7 +17535,7 @@ if __name__ == "__main__":
     threading.Thread(target=farida_clear_loop, daemon=True, name="farida-clear-loop").start()
     farida_dnd.setup(on=farida_meet.busy, send=lambda q: ntfy.publish("q", q), out=lambda q: (ntfy.keep("q", q), ntfy._post("q", q)), answer=lambda a: ntfy.publish("a", a), url=lambda: f"{ntfy.SERVER}/{ntfy.CHANNEL}-q" if ntfy.CHANNEL else "", diag=diag); threading.Thread(target=farida_dnd.watch, daemon=True).start(); ntfy.GATE[0] = farida_dnd.gate; threading.Thread(target=farida_dnd.loop, daemon=True).start()   # Dec 30: in a meeting his phone doesn't ring
     threading.Thread(target=farida_meet.loop, daemon=True).start()   # build 85: the meetings' pieces to words, their summaries
-    farida_say.setup(conf=_farida_conf, heard=_say_heard, diag=diag, busy=lambda: bool(farida_meet.holds())); threading.Thread(target=farida_say.loop, daemon=True).start(); threading.Thread(target=farida_places_loop, daemon=True, name="places-voice").start()   # build 100: the stars board's sentences in her voice
+    farida_say.setup(conf=_farida_conf, heard=_say_heard, diag=diag, busy=lambda: bool(farida_meet.holds()), think=_board_think); threading.Thread(target=farida_say.loop, daemon=True).start(); threading.Thread(target=farida_places_loop, daemon=True, name="places-voice").start()   # build 100: the stars board's sentences in her voice
     farida_news.setup(diag=diag, gem=_gem_json, wx=_news_wx, house=_news_house, shots=_news_shots, shot=_news_shot, name=lambda: _farida_conf().get("call"), busy=lambda: bool(farida_meet.holds()), model=AGENT_MODEL, phone=lambda: PHONE_APP.get("vc"), send=lambda m: ntfy.publish("q", {**WHO, **m})); threading.Thread(target=farida_news.loop, daemon=True, name="news").start()   # Dec 28: his morning bulletin
     farida_news.setup(ontv=farida_news_tv.post); farida_news_tv.setup(tv=tv, base=_clips_url, diag=diag, hold=lambda: bool(farida_meet.holds()), take=_tv_take, restore=_tv_restore, release=_tv_release, wake=_tv_news_wake, player=_tv_news_player, vol=_tv_news_vol, keep=lambda: TV_ORIGIN.get("by") == "bulletin" and TV_ORIGIN.update(t=time.time()),
                                                                       origin=lambda: TV_ORIGIN if time.time() - TV_ORIGIN.get("t", 0) < 1800 else {}, room=_snap_dir, guest=_farida_guest); threading.Thread(target=farida_news_tv.loop, daemon=True, name="news-tv-draw").start()   # Dec 31

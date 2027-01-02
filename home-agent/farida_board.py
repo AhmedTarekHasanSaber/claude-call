@@ -140,8 +140,18 @@ def edit(iid, why, now=None):
         s = _load(); _turn(s, time.time() if now is None else now)
         for x in s["items"]:
             if x["id"] == str(iid or ""):
-                x["why"] = why; _save(s); return _view(s)
+                x["why"] = why; x.pop("lesson", None); _save(s); return _view(s)   # (a new reason: its own lesson again)
         raise ValueError("مش لاقيها")
+
+
+def set_lesson(iid, why, text):
+    """farida_say: her own look at this one star / X (Jan 2). Kept only if its reason is still the one it was made for -> True"""
+    with _lock:
+        s = _load()
+        for x in s["items"]:
+            if x["id"] == str(iid or "") and x.get("why") == why and not x.get("lesson"):
+                x["lesson"] = _clean(text, 400); _save(s); return True
+    return False
 
 
 def set_name(name):

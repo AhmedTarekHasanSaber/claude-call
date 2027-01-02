@@ -67,6 +67,11 @@ He said (by voice): «عايزك تعملي لي board على التابلت ب�
   week's list (newest first) with delete; the name on the board; «فضّي اللوحة دلوقتي». Test: `web/tests/board_ui.js`.
 - Privacy: the child's name and the reasons are only on the NAS, his phone and the tablet's memory (the tablet keeps ids only); never git,
   never a log or a -diag line (`house farida board` = counts only).
+- HER OWN LOOK AT EACH ONE (Jan 2, he said «مش عايز كل النجوم او الاكسات يترد عليها كان موقف حلو، برافو عليك … عايزك تحلل كل موقف وتديها عليه حكمة او حاجة
+  تتعلمها او حاجة تعملها صح او حاجة ما تعملهاش. فكل موقف يبقى الرد بتاعه مختلف»): no «كان موقف حلو / برافو» for every star any more. Each star / X with a
+  reason gets ITS OWN look, made once when it is put (`farida_say.lessons`: the Dynabook's model first, else Google's text model with her key; no name
+  goes to it; what she said before is given so it is never said again; «برافو», «شاطرة», «كان موقف …» are refused), kept with it on the board (`lesson`,
+  a new reason = a new look) and said right after its reason: «النجمة دي عشان <السبب> يا <اسمها>. <her look>». Tests: `test_farida_say` «each one gets its own look».
 - AT NIGHT ON THE TABLET TOO (Dec 30, he said «خلي صوت اللوحة يشتغل بالليل على التابلت كمان»): a new star / X plays yay / aww and her reason is said at any
   hour (23-6 it was drawn and written only); board.js, `farida/tests/board_ui.js` «at night too». The daily recap of the board stays off at night.
 - ON THE TV TOO, LIKE AN ANNOUNCEMENT (Dec 27, he said «عايز ال naughty board تظهر عالتلفزيون مع كل نجمه او x زياده زي مابتظهر عالتابلت بالظبط
