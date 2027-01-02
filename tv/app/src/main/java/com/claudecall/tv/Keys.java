@@ -76,17 +76,20 @@ public class Keys extends AccessibilityService {
         new Thread(() -> {
             // the house's door first; «nas» can be rewritten by any link a clip came from, so the album's house (photo_nas,
             // written only by the house itself) is asked when the first doesn't answer 200
-            String[] why = {null};
+            String[] why = {null}; boolean[] noCard = {false};
             String base = nas;
-            int r = nas != null ? get(nas, "/newstv/info", why) : -1;
-            if (r < 0 && album != null && !album.equals(nas)) { base = album; r = get(album, "/newstv/info", why); }
+            int r = nas != null ? get(nas, "/newstv/info", why, noCard) : -1;
+            if (r < 0 && album != null && !album.equals(nas)) { base = album; r = get(album, "/newstv/info", why, noCard); }
             if (!card) return;
-            final int rr = r; final String b = base, w = why[0];
+            final int rr = r; final String b = base, w = why[0]; final boolean off = noCard[0];
             h.post(() -> {
                 if (under == null) return;   // (it already gave way)
+                if (off) { hide(); return; }   // (the house said «no card»: it is turned off from the house, no APK)
+                try {
                 if (rr == 1) { poll(b); return; }
                 if (rr == 0 && ("on".equals(w) || "was".equals(w))) { poll(b); return; }   // (it is already being made: the card stays)
                 fail(rr < 0 ? "مش قادر أوصل للبيت دلوقتي" : why(w));
+                } catch (Exception e) { Log.w(TAG, "INFO: the card: " + e); hide(); }
             });
         }, "info-key").start();
     }
@@ -100,7 +103,7 @@ public class Keys extends AccessibilityService {
             case "not ready": return "النشرة لسه ما اتجمعتش، جرّب كمان شوية";
             case "cameras": return "الكاميرات على الشاشة دلوقتي";
             case "stopping": return "النشرة بتقفل، دوس تاني بعد ثواني";
-            default: return "مش قادر أبدأ النشرة دلوقتي";
+            default: return w.matches(".*[\u0600-\u06FF].*") ? w : "مش قادر أبدأ النشرة دلوقتي";   // (the house's own words when it gives them)
         }
     }
 
@@ -188,36 +191,50 @@ public class Keys extends AccessibilityService {
         final View c = card;
         new Thread(() -> {
             while (card == c && !failing) {
-                JSONObject j = json(base, "/newstv/progress");
-                h.post(() -> answered(c, j));
+                int[] code = {0};
+                JSONObject j = json(base, "/newstv/progress", code);
+                final int k = code[0];
+                h.post(() -> { try { answered(c, j, k); } catch (Exception e) { Log.w(TAG, "INFO: the card: " + e); hide(); } });
                 try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
             }
         }, "news-progress").start();
     }
 
-    void answered(View c, JSONObject r) {
+    // the house's answer (farida_news_tv): {on, step, n, of, pct, up, why} (+ card:false = turned off from the house)
+    void answered(View c, JSONObject r, int code) {
         if (card != c || failing) return;
-        if (r == null) return;   // (a house without /newstv/progress: the bar keeps moving, no number)
+        long now = System.currentTimeMillis();
+        if (r == null) {
+            if (code == 404) heardAt = now;   // (an older house without it: the bar keeps moving, no number)
+            else if (now - heardAt > 20_000) fail("البيت مش بيرد دلوقتي");   // (the house doesn't answer at all: it says so and goes)
+            return;
+        }
+        heardAt = now;
+        if (!r.optBoolean("card", true)) { hide(); return; }
+        if (r.optBoolean("up")) { set(100); hide(); return; }   // (the bulletin is on the TV)
         String w = r.optString("why", "");
-        if (!w.isEmpty()) { fail(w); return; }
-        if (r.optBoolean("done")) { set(100); h.postDelayed(() -> { if (card == c) hide(); }, 8000); return; }
-        if (r.has("p")) set(Math.max(shown, Math.min(99, r.optInt("p"))));
+        if (!r.optBoolean("on", true) && !w.isEmpty()) { fail(why(w)); return; }
+        if (!r.optBoolean("on", true)) { hide(); return; }
+        if (r.has("pct")) set(Math.max(shown, Math.min(99, r.optInt("pct"))));
     }
 
     // ---- the house ----
 
-    int get(String base, String path, String[] why) {
+    int get(String base, String path, String[] why, boolean[] noCard) {
         JSONObject j = json(base, path);
         if (j == null) return -1;
+        noCard[0] = !j.optBoolean("card", true);
         why[0] = j.optString("why", "");
         return j.optBoolean("ok") && why[0].isEmpty() ? 1 : 0;   // 1 = it starts now, 0 = answered otherwise
     }
 
-    JSONObject json(String base, String path) {
+    JSONObject json(String base, String path) { return json(base, path, new int[1]); }
+
+    JSONObject json(String base, String path, int[] code) {
         try {
             HttpURLConnection c = (HttpURLConnection) new URL(base + path).openConnection();
             c.setConnectTimeout(4000); c.setReadTimeout(8000);
-            int r = c.getResponseCode();
+            int r = c.getResponseCode(); code[0] = r;
             if (r != 200) { c.disconnect(); if (path.endsWith("info")) Log.i(TAG, "INFO: the house said " + r); return null; }
             InputStream in = c.getInputStream(); ByteArrayOutputStream o = new ByteArrayOutputStream();
             byte[] buf = new byte[2048]; int n; while ((n = in.read(buf)) > 0) o.write(buf, 0, n);

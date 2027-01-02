@@ -191,7 +191,10 @@ class InfoKey(unittest.TestCase):
         k = self.read("tv", "app", "src", "main", "java", "com", "claudecall", "tv", "Keys.java")
         self.assertIn("TYPE_ACCESSIBILITY_OVERLAY", k); self.assertIn("FLAG_NOT_FOCUSABLE", k)   # no activity, no focus taken
         self.assertIn("بجهّز النشرة", k); self.assertIn('"/newstv/progress"', k)
-        self.assertIn('pct.setText(""); pct.setTextColor', k); self.assertIn('if (r.has("p")) set(', k)   # never a made-up number
+        self.assertIn('pct.setText(""); pct.setTextColor', k); self.assertIn('if (r.has("pct")) set(', k)   # never a made-up number
+        self.assertIn('if (!r.optBoolean("card", true)) { hide(); return; }', k)   # the house can turn it off, no APK
+        self.assertIn("else if (now - heardAt > 20_000) fail(", k)   # a house that doesn't answer: it says so and goes
+        self.assertIn('if (r.optBoolean("up")) { set(100); hide(); return; }', k)
         self.assertIn("if (under != null && !now.equals(under)) h.post(this::hide);", k)   # another screen = it gives way
         self.assertLess(k.index("!ours() && show()"), k.index('new Thread(() -> {'))   # drawn before the house is asked
         self.assertIn("if (rr == 1) { poll(b); return; }", k)   # its progress only once the house said it starts now
