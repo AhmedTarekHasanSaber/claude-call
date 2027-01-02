@@ -1,6 +1,7 @@
 """Opens her on a phone, goes to the home screen, waits: round after round, and counts how often her app fell and how often Android refused the camera (argv: apks, out, the apk, rounds)"""
 import sys
 apks, out, apk, rounds = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]); sys.argv = ["check.py", apks, out, "one"]
+__file__ = __import__("os").path.abspath("android/tests/emu/check.py")
 src = open("android/tests/emu/check.py").read(); i = src.index('\ntry: {"car": car'); exec(compile(src[:i], "check.py", "exec"))
 def log(buf="main"): return adb("logcat", "-d", "-b", buf, t=60)
 try:
