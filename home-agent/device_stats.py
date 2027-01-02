@@ -6,9 +6,10 @@
 import atexit, collections, gzip, json, os, re, statistics, threading, time
 
 NUM = {"t", "v", "sdk", "cores", "front", "scr", "up_s", "ram_free_mb", "ram_mb", "low", "load", "heat", "disk_free_mb", "bat", "chg", "bat_c", "her_mb", "cpu_ms", "render_mb", "render_cpu_ms",
-       "mic", "cam", "gps", "anim", "overlay", "a11y", "a11y_ev", "wake", "frames", "late", "ui_ms", "ts", "rx_kb", "tx_kb"}
+       "mic", "cam", "gps", "anim", "overlay", "a11y", "a11y_ev", "wake", "frames", "late", "ui_ms", "ts", "rx_kb", "tx_kb", "call"}
 WORD = {"home": ("wifi", "ts", "other", "none")}
 KINDS = ("phone", "tablet", "car", "tv", "admin", "board")
+BUSY = re.compile(r"[A-Za-z][A-Za-z_.:\-0-9]{0,19}:\d{1,9}")   # her busiest threads, «name:ms» four at most: a thread's name only (an address in it: dropped)
 WHY = ("crash", "anr", "lowmem", "hand", "self", "killed", "update", "other")
 DAY, KEEP, MOST, DAYS, A_DAY, LONG = 86400, 1500, 300, 14, 3000, 4096   # (1500 lines: a day of the car's, one a minute)
 L, AT, VERS = {}, {}, {}   # {device: its lines}, {device: when it last sent}, {device: {build: {...}}}
@@ -38,6 +39,9 @@ def clean(x, kind, now):
     if not now - 3 * DAY < o["t"] < now + 3600: return None   # (a clock that isn't set)
     for k, w in WORD.items():
         if k in x: o[k] = x[k] if x[k] in w else "?"
+    if isinstance(x.get("busy"), str):
+        b = [w for w in x["busy"][:120].split(" ") if BUSY.fullmatch(w) and not re.search(r"\d\.\d", w)][:4]
+        if b: o["busy"] = " ".join(b)
     for k, most in (("ends", 12), ("opens", 20)):   # how it ended: {t, why}; the TV's screens the house asked for: {t, ok, ms}
         l = []
         for e in (x.get(k) if isinstance(x.get(k), list) else [])[:most]:

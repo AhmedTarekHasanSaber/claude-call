@@ -34,6 +34,10 @@ class Stats(unittest.TestCase):
         self.assertFalse(os.path.exists(self.d + "/carry.gz")); self.assertEqual(len(open(D._ram()).readlines()), 7)
         open(self.d + "/carry.gz", "wb").write(b"half"); D.L.clear(); D._st["read"] = False; D._load(NOW); self.assertEqual(len(D.L["tv"]), 7)   # (a broken one harms nothing)
 
+    def test_the_busy_threads_are_names_and_numbers(self):
+        y = D.clean({"t": NOW, "call": 12, "busy": "RenderThread:900 main:400 h127.0.0.1:5 كلام:3 x y:z GC_1:7"}, "admin", NOW); self.assertEqual((y["call"], y["busy"]), (12, "RenderThread:900 main:400 GC_1:7"))
+        self.assertNotIn("busy", D.clean({"t": NOW, "busy": "some words here"}, "admin", NOW))
+
     def test_all_is_well_and_what_isnt(self):
         D.take("a", "phone", {"lines": [line(i) for i in range(24)]}, NOW); r = D.row("a", NOW); self.assertIn(": OK", r); self.assertIn("cpu 0%", r); self.assertIn("late frames ?", r)
         D.take("b", "phone", {"lines": [line(i, cpu_ms=300_000 * i, low=i % 2, heat=3, anim=1, a11y=1, **({"ends": [{"t": NOW, "why": "anr"}]} if i == 4 else {})) for i in range(24)]}, NOW); r = D.row("b", NOW)

@@ -34,6 +34,7 @@
 - `t` (ثواني) `v` `sdk` `cores` (كام معالج: **لازم** عشان النسبة) `front` `scr` `up_s`
 - `ram_free_mb` `ram_mb` `low` `load` `heat` `disk_free_mb` `bat` `chg` `bat_c`
 - `her_mb` و`cpu_ms` (مجموع كل عملياتها؛ **عدّاد بيزيد**، البيت بيطرح) `render_mb` `render_cpu_ms` (عملية WebView لو بتتقري)
+- `call` (ثواني مكالمة من السطر اللي فات) و`busy` (أكتر 4 خيوط شغل: «اسم:ms اسم:ms»، أسامي خيوط أندرويد بس، حروف إنجليزي وأرقام لحد 20 حرف؛ أي حاجة تانية البيت بيرميها)
 - `mic` `cam` `gps` `anim` `overlay` `a11y` `a11y_ev` (في الدقيقة) `wake`
 - `frames` `late` (من السطر اللي فات) `ui_ms` (أكبر تأخير)
 - `home`: `wifi` / `ts` / `other` / `none` · `ts` · `rx_kb` `tx_kb` (عدّادات)
