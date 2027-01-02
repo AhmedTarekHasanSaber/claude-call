@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="r.read">
+  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34"/>
+  <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"/>
+  <application android:label="read">
+    <activity android:name="r.Main" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      <intent-filter><action android:name="android.intent.action.ASSIST"/><category android:name="android.intent.category.DEFAULT"/></intent-filter></activity>
+    <service android:name="r.Vis" android:permission="android.permission.BIND_VOICE_INTERACTION" android:exported="true"><meta-data android:name="android.voice_interaction" android:resource="@xml/vis"/><intent-filter><action android:name="android.service.voice.VoiceInteractionService"/></intent-filter></service>
+    <service android:name="r.Ses" android:permission="android.permission.BIND_VOICE_INTERACTION" android:exported="true"/>
+    <service android:name="r.Ime" android:permission="android.permission.BIND_INPUT_METHOD" android:exported="true"><intent-filter><action android:name="android.view.InputMethod"/></intent-filter><meta-data android:name="android.view.im" android:resource="@xml/ime"/></service>
+    <service android:name="r.Rec" android:exported="true"><intent-filter><action android:name="android.speech.RecognitionService"/></intent-filter></service>
+  </application>
+</manifest>
