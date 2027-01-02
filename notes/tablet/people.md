@@ -338,3 +338,6 @@ number (filled). Test: build9_ui I12b.
   - riddles.js: a big one in front and no small child with her = only the hard riddles (riddles-w.js rows with [5] = 1: 10 new, 24 in all).
   - Her bracket line (faces.js context) and the voice's rule 6 (voice-tablet.js, the car's too) say she is no small child.
   - Tests: `farida/tests/teen_test.js` (in page_ui), test_farida2 `test_a_big_one_is_no_small_child`.
+- **صورة من غير ملامح باينة بتتمسح فورًا (Jan 2، بعت صورة مهزوزة ونص الوش تحت المخدة و«12%»: «الصور اللي متقدرش تميز فيها ملامح وجه احذفها فورا عشان متعملش لخبطه فالتعرف عالوجوه و الشخصيات»).** البيت بيبص على كل صورة محفوظة بنفس عين التابلت
+  (YuNet عند الكاميرات، سؤال بس): متأكدة إن ده وش قد إيه، وعرضه، وحدّته، ومتفقة مع كام من باقي صوره. اللي التعرف منه فوق 50% بيفضل («تسيب لكل شخص أحسن صور عنده نسبه التعرف فيها عالوجه فوق ال ٥٠% على الأقل، عشان محدش يفضل من غير صور»)، واللي تحتها ومش واضح، أو مفيهوش وش خالص، بيتمسح (الصورة والأرقام، وفي `drop` فمابيرجعش)، وأحسن صورة للشخص بتفضل دايمًا. الجديد بيتبص عليه كل 5 دقايق.
+  `farida_clear.py`، والخط في `/data/farida_clear.json`، و`house farida faces clear [look | try s=… f=… | go s=… f=… | off]` أرقام بس. اختبار `test_farida_clear.py`.

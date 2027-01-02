@@ -32,6 +32,7 @@ import farida_news   # Dec 28: his morning bulletin, made at night in her voice 
 import farida_prints   # Dec 31: one clear picture of each night event of the cameras, for the bulletin (farida-tablet)
 import farida_genie   # Dec 29: «الجنية فريدة»: whom she learnt, and the pictures of whom she guesses (farida-tablet)
 import farida_album   # Dec 28: the album's named faces for her tablet (farida-tablet; reads album_faces.py)
+import farida_clear   # Jan 2: a kept picture with no clear face goes (farida-tablet)
 import farida_looks   # Dec 28: how much each picture of a person helps her know them, in percent (farida-tablet)
 import farida_faces_lab   # Dec 26: how near a stranger comes to the people she knows, in numbers (farida-tablet)
 import farida_board   # Dec 24: a child's stars board on her tablet; only his phone changes it (farida-naughty-board)
@@ -12776,6 +12777,72 @@ def _farida_pic_del(pid, k):
     diag(f"farida people: one look removed from the phone ({len(p['lk'])} left)")
     return _farida_pics(pid, keep=True)
 
+def _farida_pics_out(pid, ks):
+    """many looks of one person at once (farida_clear.py), as _farida_pic_del does one; never the last → how many went"""
+    with _farida_lock:
+        lst = _farida_people(); p = next((x for x in lst if x.get("id") == pid), None); lk = (p or {}).get("lk") or []
+        ks = [k for k in ks if k in lk]; go = set(ks[:max(0, len(lk) - 1)])
+        if not go or len(lk) != len(p.get("emb") or []): return 0
+        p["emb"] = [e for k, e in zip(lk, p["emb"]) if k not in go]; p["lk"] = [k for k in lk if k not in go]
+        if p.get("bk"): p["bk"] = [x for x in p["bk"] if x not in go]
+        p["drop"] = ([k for k in p.get("drop") or [] if k not in go] + sorted(go))[-FARIDA_DROP_N:]
+        _farida_people_save(lst)
+    for k in go: _ficon.pop(k, None); _pic_rm(k)
+    return len(go)
+
+def farida_clear_run(every=False):
+    """Jan 2 «الصور اللي متقدرش تميز فيها ملامح وجه احذفها فورا»: the new pictures (every = all of them) measured in the house; under the line = gone"""
+    C = farida_clear
+    if C.S["busy"]: return 0
+    C.S["busy"] = "measuring"; n = 0
+    try:
+        ppl = _farida_people(); todo = []; new = set()
+        for p in ppl:
+            for k in p.get("lk") or []:
+                try:
+                    if k in C.seen or not every and os.path.getmtime(_pic_path(k)) < C.S["start"] - 86400: continue
+                    if os.path.exists(_pic_path(k)): todo.append(k)
+                except (OSError, ValueError): pass
+        for i in range(0, len(todo), 8):
+            ks, js = [], []
+            for k in todo[i:i + 8]:
+                try:
+                    with open(_pic_path(k), "rb") as fh: js.append(fh.read()); ks.append(k)
+                except OSError: pass
+            m = C.measure(js, lambda j: cam_eyes.look_faces(j, timeout=60, min_w=20)) if js else []
+            if m is None: C.S["last"] = "the eyes didn't answer"; break
+            for k, x in zip(ks, m):
+                if x: C.seen[k] = x; new.add(k)
+        else: C.S["last"] = f"{len(new)} new"
+        l = C.line()
+        if l["on"] and new:
+            C.S["busy"] = "clearing"; ppl = _farida_people()
+            for p in ppl:
+                if not (new & set(p.get("lk") or [])): continue
+                pc = {k: v["pct"] for k, v in farida_looks.scores(p["id"], ppl).items()}
+                n += _farida_pics_out(p["id"], C.worst(p["lk"], pc, l))
+            C.S["gone"] += n
+            if n: diag(f"farida pictures: {n} without a clear face removed")
+        live = {k for p in ppl for k in p.get("lk") or []}
+        for k in [k for k in C.seen if k not in live]: C.seen.pop(k, None)
+        return n
+    finally: C.S["busy"] = ""
+
+def farida_clear_loop():
+    while True:
+        time.sleep(300)
+        try:
+            if farida_clear.line()["on"]: farida_clear_run()
+        except Exception as e: diag("farida pictures: the clear-face look failed: " + type(e).__name__)
+
+def _farida_clear_cmd(a):
+    """faces clear = the numbers; «look» = measure them all now; «try s=.8 f=20 …» = what would go; «go s=… f=…» = this line from now on, on all of them"""
+    C = farida_clear; w = a.split(); d = {**C.line(), **{k: float(v) for k, v in (x.split("=") for x in w[1:] if "=" in x) if k in C.LINE}}
+    if w[:1] == ["go"]: d["on"] = 1; C.keep(d); [C.seen.pop(k) for k in list(C.seen)]
+    if w[:1] == ["off"]: d["on"] = 0; C.keep(d)
+    if w[:1] in (["go"], ["look"]): threading.Thread(target=farida_clear_run, args=(True,), daemon=True, name="farida-clear").start(); return "started"
+    ppl = _farida_people(); return C.report(ppl, lambda pid: {k: v["pct"] for k, v in farida_looks.scores(pid, ppl).items()}, d)
+
 def _farida_pic_move(pid, k, to):
     """24.17 (Dec 21, he said: «فريده سعات بتتعرف عالناس غلط فخلي في option اعمل move لصوره من شخص لشخص تاني صح»):
     one look (its numbers + picture) from one person to the right one: out of the first (its key in their `drop`, so
@@ -13072,6 +13139,7 @@ def farida_cmd(what):
         album_faces._load()
         with album_faces.LOCK: S = {k: list(album_faces.S[k]) if isinstance(album_faces.S[k], list) else album_faces.S[k] for k in ("on", "faces", "groups")}
         return farida_album.report(_farida_people(), S, cam_eyes.dq8)
+    if what == "faces clear" or what.startswith("faces clear "): return _farida_clear_cmd(what[12:])   # Jan 2: numbers only
     if what == "faces": return farida_faces_lab.report(_farida_people())   # Dec 26: numbers only
     if what == "birthdays": return farida_bday.counts()   # Dec 26: counts only
     if what == "board": return farida_board.counts() + "\n" + farida_say.counts()   # Dec 24: the stars board, counts only
@@ -17427,6 +17495,7 @@ if __name__ == "__main__":
     threading.Thread(target=photos_watch_loop, daemon=True).start()    # Dec 23: the screensaver shows but gets no photos = heal it now
     threading.Thread(target=photos_tv_loop, daemon=True).start()       # Dec 18: keep our photo screensaver set as the TV's daydream
     threading.Thread(target=ears_loop, daemon=True).start()
+    threading.Thread(target=farida_clear_loop, daemon=True, name="farida-clear-loop").start()
     farida_dnd.setup(on=farida_meet.busy, send=lambda q: ntfy.publish("q", q), out=lambda q: (ntfy.keep("q", q), ntfy._post("q", q)), answer=lambda a: ntfy.publish("a", a), url=lambda: f"{ntfy.SERVER}/{ntfy.CHANNEL}-q" if ntfy.CHANNEL else "", diag=diag); threading.Thread(target=farida_dnd.watch, daemon=True).start(); ntfy.GATE[0] = farida_dnd.gate; threading.Thread(target=farida_dnd.loop, daemon=True).start()   # Dec 30: in a meeting his phone doesn't ring
     threading.Thread(target=farida_meet.loop, daemon=True).start()   # build 85: the meetings' pieces to words, their summaries
     farida_say.setup(conf=_farida_conf, heard=_say_heard, diag=diag, busy=lambda: bool(farida_meet.holds())); threading.Thread(target=farida_say.loop, daemon=True).start(); threading.Thread(target=farida_places_loop, daemon=True, name="places-voice").start()   # build 100: the stars board's sentences in her voice
