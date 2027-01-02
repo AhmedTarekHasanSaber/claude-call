@@ -16,6 +16,7 @@ import farida_name   # Dec 22: her own model for «فريدة», trained on his 
 import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
 import farida_kinds   # Jan 1, 2027: his car's box and the TV as devices of hers, and which of her apps is on the TV (one Farida for every device)
 import farida_one   # Dec 31: one of her devices answers, and none answers another (farida-tablet)
+import farida_wit   # Dec 31: her wit: his own replies (his phone edits them), film lines, what she learns (thread «تطوير شخصية فريدة»)
 import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
 import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
 import farida_pal   # Dec 29: Farida on a young one's own phone
@@ -14669,7 +14670,8 @@ def _farida_mind_view():
                         "first": p["first"], "last": p["last"]}
         return {"people": ppl, "nicks": nicks, "bd": farida_bday.dates(set(_mind_people_names())), "kids": {pid: _kid_entry(pid, i, s) for pid, i in _mind_people_names().items() if i["role"] != "owner"},
                 "house": [f["t"] for f in s["house"] if not _mind_stale(f["t"])], "self": [f["t"] for f in s["self"] if not _mind_stale(f["t"])], "lessons": [f["t"] for f in s.get("lessons") or [] if not _mind_stale(f["t"])],
-                "gone": [{"pid": g["pid"], "t": g["t"]} for g in s["gone"]], "at": s.get("at", 0)}
+                "gone": [{"pid": g["pid"], "t": g["t"]} for g in s["gone"]], "at": s.get("at", 0),
+                "wit": farida_wit.view(s, time.strftime("%Y-%m-%d"))}   # Dec 31: her wit, the same on every device (the page says it from its own code)
 
 def _mind_facts_of(pid):
     """the phone: everything she remembers about one person (her tool's notes from the tablet + the mind)"""
@@ -16890,6 +16892,17 @@ def devices(msg, out=None):
                     st({"id": rid, "kind": "devices", "farida_facts": _mind_facts_of(req.get("id")), **({"result": res} if res else {})}); return
                 st({"id": rid, "kind": "devices", "farida_mind": _mind_phone_view(), **({"result": res} if res else {})}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+        if op in ("farida_wit", "farida_wit_edit"):   # Dec 31 («اعملي زرار في اعدادات فريده بالردود اللي بتتعلمها بحيث ممكن اضيف او امسح او اعدل فيهم», «سميه شخصيه فريدة»): the home Wi-Fi only
+            if not msg.get("_lan") or msg.get("_farida"):
+                diag(f"{op} refused: not on the Wi-Fi")
+                st({"id": rid, "kind": "devices", "error": "شخصية فريدة بتتفتح على واي فاي البيت بس"}); return
+            with _mind["lock"]:
+                s = _mind_store(); ok, res = True, ""
+                if op == "farida_wit_edit":
+                    ok, res = farida_wit.edit(s, str(req.get("do") or ""), req.get("t"), req.get("w"), req.get("old"))
+                    if ok: _mind_save()
+                    diag(f"farida wit: {req.get('do') if req.get('do') in ('add', 'set', 'del') else '?'} {'ok' if ok else 'refused'} ({len(s.get('wit') or [])} kept)")   # counts only, never the words
+                st({"id": rid, "kind": "devices", "farida_wit": farida_wit.phone_view(s), **({"result": res} if ok and res else {}), **({"error": res} if not ok else {})}); return
         if op in ("cam_stranger", "cam_stranger_name", "cam_stranger_forget"):   # Dec 26: a face the cameras didn't know (the Wi-Fi only)
             if not msg.get("_lan") or msg.get("_farida"):
                 diag(f"{op} refused: not on the Wi-Fi")
