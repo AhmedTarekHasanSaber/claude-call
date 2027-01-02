@@ -178,7 +178,9 @@ def ahead():
 # ---- on the TV
 def film(p):
     """GET /newstv/<key>.mp4 → the file, for the TV alone"""
-    m = re.fullmatch(r"/newstv/([0-9a-f]{32})\.mp4", p); f = m and time.time() < _st["till"] and ("now.mp4" if m[1] == _st["key"] else _st["films"].get(m[1])); return os.path.join(folder(), f) if f else None
+    m = re.fullmatch(r"/newstv/([0-9a-f]{32})\.mp4", p); f = m and time.time() < _st["till"] and ("now.mp4" if m[1] == _st["key"] else _st["films"].get(m[1]))
+    if f == "now.mp4": _st["got"] = time.time()   # (the TV's player asked for it: it is up, whatever the focus says)
+    return os.path.join(folder(), f) if f else None
 
 # ---- the TV's remote while it plays (Dec 31, he said: right = the story before, left = the next, up = «بحب اخبار من النوع ده», down = «مش بحب الاخبار دي متجيبليش منها تاني», OK = «المزيد عن الخبر ده» and again = back to the bulletin where it was)
 GATHER = {"gather": "بجمع الخبر من كل وكالات الأخبار، ثواني…", "write": "بكتب التفاصيل، ثواني…", "voice": "التفاصيل جهزت، بسجلها بصوتي…"}
@@ -295,7 +297,7 @@ def _play(l, i):
         if _st["his"] and _guest():   # (he came in while it was drawn or woken)
             fs = [y for y in fs if not _hid(y[1])]; _st["his"] = False; _diag("a guest came in: the news alone")
             if not fs or not _join(fs): out = "a guest came in"; return
-        sec = _dur(os.path.join(d, "now.mp4")); _st.update(key=uuid.uuid4().hex, till=time.time() + sec + 1800, end=time.time() + sec + 900, line=[(x, _dur(f)) for f, x in fs]); pk = _h["player"]()
+        sec = _dur(os.path.join(d, "now.mp4")); _st.update(got=0.0, key=uuid.uuid4().hex, till=time.time() + sec + 1800, end=time.time() + sec + 900, line=[(x, _dur(f)) for f, x in fs]); pk = _h["player"]()
         tv("clipwith", pk, f"{_h['base']()}/newstv/{_st['key']}.mp4"); t0, up, quiet = time.time(), 0, 0
         while time.time() < _st["end"]:   # (he may pause it with the remote, or ask for more of a story)
             time.sleep(3)
@@ -306,17 +308,20 @@ def _play(l, i):
                 if any(_hid(y[1]) for y in fs[k:]):
                     fs = [y for y in fs[k:] if not _hid(y[1])]; _st.update(his=False, now=None); _diag("a guest came in: the news alone"); tv("close", pk)
                     if not fs or not _join(fs): out = "a guest came in"; return
-                    sec = _dur(os.path.join(d, "now.mp4")); _st.update(key=uuid.uuid4().hex, till=time.time() + sec + 1800, end=time.time() + sec + 900, line=[(x, _dur(f)) for f, x in fs])
+                    sec = _dur(os.path.join(d, "now.mp4")); _st.update(got=0.0, key=uuid.uuid4().hex, till=time.time() + sec + 1800, end=time.time() + sec + 900, line=[(x, _dur(f)) for f, x in fs])
                     tv("clipwith", pk, f"{_h['base']()}/newstv/{_st['key']}.mp4"); t0, up, quiet = time.time(), 0, 0; continue
-            _h["keep"](); f = tv("focus"); now = f.split("/")[0]
-            if now == pk and ("claudecall" not in pk or "ClipsActivity" in f):   # (Farida TV itself may be what was under it)
+            _h["keep"](); f = tv("focus"); now = f.split("/")[0]; top = ""
+            here = now == pk and ("claudecall" not in pk or "ClipsActivity" in f)   # (Farida TV itself may be what was under it)
+            if not here and now and _st.get("got"):   # Jan 2 (the INFO key, «الزراير مش شغاله من الريموت فالنشره»): the TV took the film and its player is the screen on top while the focus said the launcher: it was called «no player», the key was thrown away and the remote got no answer
+                top = (re.search(r"top=(\S+)", tv("dreamstate") or "") or ["", ""])[1]; here = top.split("/")[0] == pk and ("claudecall" not in pk or "ClipsActivity" in top)
+            if here:
                 if not up: up = time.time(); _st["now"] = (up, [(x.get("id") or x["k"], s) for x, s in _st["line"]]); _h["vol"](VOL)   # (his own is noted first)
                 quiet = 0; continue
             if not now: continue   # (the TV didn't answer this once)
             quiet += 1
             if not up and time.time() - t0 < 30: continue
             if quiet < 2: continue
-            if not up: out = "no player came up"; return
+            if not up: out = f"no player came up (focus {f[:70]}, top {top[:70] or '-'}, the film {'asked' if _st.get('got') else 'not asked'})"; return
             whole = time.time() - (_st["now"] or (up,))[0] >= sec - 12; out = "to its end" if whole else "he closed it"
             if "launcher" not in now.lower() and now not in (pk, ((_h["origin"]() or {}).get("before") or "").split("/")[0]): took = False; _h["release"]("the bulletin"); out += ", he opened something else"
             return

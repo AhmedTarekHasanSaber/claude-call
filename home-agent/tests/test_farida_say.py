@@ -36,7 +36,7 @@ class Say(unittest.TestCase):
         self.d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.d, True)
         B.PATH = os.path.join(self.d, "b.json"); B._mem["s"] = None; Y.DIR = os.path.join(self.d, "say"); self.lines, self.heard = [], lambda text: text
         self.conf = {"key": "K", "voice": "Kore"}; self.last = ""
-        Y._st.update(have=None, tries={}, made=0, bad=0, why="", day="", n=0, ms=0); Y.setup(conf=lambda: self.conf, heard=lambda pcm: self.heard(self.last), diag=self.lines.append)
+        Y._st.update(have=None, tries={}, made=0, bad=0, why="", day="", n=0, ms=0, ltries={}, lmade=0, lbad=0); Y.setup(conf=lambda: self.conf, heard=lambda pcm: self.heard(self.last), diag=self.lines.append)
         if not shutil.which("ffmpeg"): self.skipTest("no ffmpeg here")
 
     def google(self, sec=None):
@@ -56,13 +56,35 @@ class Say(unittest.TestCase):
 
     def test_the_reason_comes_first_and_the_name_last(self):
         L = Y.line
-        self.assertEqual(L({"k": "star", "why": "رتبت أوضتها"}, "مريم"), "النجمة دي عشان رتبت أوضتها. كان موقف حلو أوي، برافو عليكي يا مريم!")
-        self.assertEqual(L({"k": "x", "why": "زعقت لأختها"}, "مريم"), "الإكس دي عشان زعقت لأختها. كان موقف مش حلو، والمرة الجاية هتعملي أحسن يا مريم، صح؟")
+        self.assertEqual(L({"k": "star", "why": "رتبت أوضتها"}, "مريم"), "النجمة دي عشان رتبت أوضتها يا مريم.")   # (Jan 2: no «برافو» for every star; her look comes after it)
+        self.assertEqual(L({"k": "x", "why": "زعقت لأختها"}, "مريم"), "الإكس دي عشان زعقت لأختها يا مريم.")
+        self.assertEqual(L({"k": "star", "why": "رتبت أوضتها", "lesson": "الأوضة المترتبة بتخليكي تلاقي لعبك بسرعة."}, "مريم"), "النجمة دي عشان رتبت أوضتها يا مريم. الأوضة المترتبة بتخليكي تلاقي لعبك بسرعة.")
         for w in ("عشان رتبت أوضتها", "علشان رتبت أوضتها.", "لأنها رتبت أوضتها", "عشان إنها رتبت أوضتها", "«رتبت أوضتها»", " رتبت   أوضتها ! ", "بسبب إنها رتبت أوضتها", "السبب: رتبت أوضتها"):
-            self.assertEqual(L({"k": "star", "why": w}), "النجمة دي عشان رتبت أوضتها. كان موقف حلو أوي، برافو عليكي!", w)
+            self.assertEqual(L({"k": "star", "why": w}), "النجمة دي عشان رتبت أوضتها.", w)
         for w in ("من غير سبب", "بدون سبب", "", None, "كده", "..."):
             self.assertNotIn("عشان", L({"k": "star", "why": w}, "مريم")); self.assertIn("يا مريم", L({"k": "x", "why": w}, "مريم")); self.assertIn("بابا", L({"k": "x", "why": w}))
         self.assertIn("عشانها", L({"k": "star", "why": "عشانها ساعدت"}))   # (not a «because» of ours)
+
+    def test_each_one_gets_its_own_look(self):   # Jan 2 «عايزك تحلل كل موقف … فكل موقف يبقى الرد بتاعه مختلف»
+        B.set_name("مريم"); B.add("star", "رتبت أوضتها"); B.add("x", "زعقت لأختها"); B.add("star", "ساعدت ماما"); asks = []
+        looks = iter(["برافو عليكي، كان موقف حلو!", "الأوضة المترتبة بتخليكي تلاقي لعبك بسرعة.", "لما تزعلي قولي بهدوء إنتي زعلانة ليه، من غير زعيق.", "Good job!", "لما بتساعدي ماما البيت كله بيبقى مبسوط، وده بيخليكي كبيرة."])
+        def think(p, good):
+            asks.append(p)
+            for t in looks:
+                if good(t): return t
+            return ""
+        Y.setup(conf=lambda: self.conf, heard=lambda pcm: self.heard(self.last), diag=self.lines.append, think=think)
+        self.assertEqual(Y.lessons(now=1000), 3); v = B.get()
+        ls = [x["lesson"] for x in v["items"]]; self.assertEqual(len(set(ls)), 3); self.assertFalse(any("برافو" in t or "Good" in t for t in ls))
+        self.assertIn("«رتبت أوضتها»", asks[0]); self.assertIn("إكس", asks[1]); self.assertNotIn("مريم", "".join(asks))   # (no name goes to the model)
+        self.assertIn(ls[0], asks[2]); self.assertIn(ls[1], asks[2])   # what she said before: not again
+        self.assertEqual(Y.lessons(now=1001), 0); self.assertEqual(len(asks), 3)   # once
+        self.assertIn(ls[1], Y.line(v["items"][1], "مريم"))
+        B.edit(v["items"][0]["id"], "رتبت أوضتها ولعبها"); self.assertNotIn("lesson", B.get()["items"][0])   # a new reason: a new look
+        self.assertFalse(B.set_lesson(v["items"][1]["id"], "سبب تاني", "كلام"))   # made for another reason: not kept
+        self.assertEqual(Y.good_lesson(ls[1], ls), ""); self.assertEqual(Y.good_lesson("هاي 你好 دي", []), "")
+        looks = iter([]); self.assertEqual(Y.lessons(now=1002), 0); self.assertEqual(Y.lessons(now=1003), 0); self.assertEqual(len(asks), 4)   # (failed: again minutes later, not at once)
+        self.assertTrue(all("مريم" not in l and "رتبت" not in l for l in self.lines))
 
     def test_one_session_a_star_and_the_tablet_gets_it(self):
         B.set_name("مريم"); B.add("star", "رتبت أوضتها"); B.add("x", "زعقت لأختها"); g = self.google(); self.run_all(g)
