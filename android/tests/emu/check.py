@@ -286,7 +286,7 @@ def mic():   # the microphone in his car (Jan 1, 2027: «ears: the mic doesn't a
     need("a new box: the link first, as on every device", until(lambda: js(F, "!!document.getElementById('kidLink') && FaridaKid.carNew") is True, 60, 3), [texts()[:6], js(F, Q0)]); shot("car-first"); time.sleep(8); need("and nothing is asked of him before it", not LEAVE(), [top(), texts()[:6]])
     json.dump({"app": 1, "role": "car"}, open(os.path.join(H, "home.json"), "w")); need("the house says it is his car: her card is gone by itself", until(lambda: js(F, "!document.getElementById('kidLink') && !FaridaNative.carNew() && document.readyState === 'complete'") is True and pref(F, "farida", "carIn") == "true", 60, 3), [texts()[:6], js(F, Q0), pref(F, "farida", "carIn")])
     for p, w in LV: need("with no laptop: she asks for one leave at a time: " + p, until(lambda: w in texts(), 60, 3), texts()[:5]); shot("mic-leave-" + p); sh(f"input keyevent 4; appops set {F} {p} allow; am start -a android.settings.SETTINGS"); time.sleep(2); sh(f"am start -n {F}/.MainActivity"); time.sleep(2)
-    time.sleep(6); need("and then no more", not any(w in texts() for _, w in LV), texts()[:5]); sh(f"am force-stop {F}"); time.sleep(2)
+    time.sleep(6); need("and then no more", not any(w in texts() for _, w in LV), texts()[:5]); js(F, "localStorage.removeItem('farida_mic_own'); 1"); time.sleep(7); sh(f"am force-stop {F}"); time.sleep(2)
     Q = "JSON.stringify([Ears.state, document.visibilityState, FaridaNative.micNow(), Ears.hang.n, Ears.hang.last, Ears.n, Math.round(performance.now() / 1000), FaridaCar.on])"; MAIN = f"am start -n {F}/.MainActivity"
     def see(tag, n=1, step=6):
         for i in range(n): say(tag, [js(F, Q), top()[-40:]]); time.sleep(step if n > 1 else 0)
