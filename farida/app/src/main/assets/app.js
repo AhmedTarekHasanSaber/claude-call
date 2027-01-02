@@ -509,7 +509,7 @@
     let at = null; const end = () => { at = null; };
     ve.addEventListener("pointerdown", (e) => { if ((e.button != null && e.button > 0) || e.isPrimary === false) return; e.stopPropagation(); e.preventDefault(); at = { x: e.clientX, y: e.clientY }; try { ve.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } });
     ve.addEventListener("pointermove", (e) => { if (at && Math.hypot(e.clientX - at.x, e.clientY - at.y) > 40) end(); });
-    ve.addEventListener("pointerup", (e) => { e.stopPropagation(); const t = at; end(); if (t) checkUpdate(); });
+    ve.addEventListener("pointerup", (e) => { e.stopPropagation(); const t = at; end(); if (t) checkUpdate(true); });
     ve.addEventListener("pointercancel", end); ve.addEventListener("contextmenu", (e) => e.preventDefault());
     ve.addEventListener("touchstart", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });   // no text selection / long-press menu
     ve.addEventListener("click", (e) => e.stopPropagation());
@@ -518,18 +518,18 @@
   // asks the NAS to look at GitHub now (?upd=1) and takes a newer build at once
   // (FaridaNative.updateNow: no 20-min wait, the screen is on since he tapped it). Words only, no sound.
   let updAt = 0;
-  async function checkUpdate() {
+  async function checkUpdate(finger) {   // finger = pressed on this device (mobile data too, Jan 2, 2027); his order from afar waits for a Wi-Fi
     if (Date.now() - updAt < 30000) return;
     updAt = Date.now();
     UI.upd = (UI.upd || 0) + 1;
     toast("بدوّر على نسخة جديدة…");
     if ((window.FaridaCar && FaridaCar.on || window.FaridaKid && FaridaKid.on) && NAT && NAT.updateNow) {   // Dec 29 (his rule 8): the car's build is its own, never the tablet's number
-      let st = ""; try { st = String(NAT.updateNow(0)); } catch (e) { /* below */ }
+      let st = ""; try { st = String(finger && NAT.updateTap ? NAT.updateTap() : NAT.updateNow(0)); } catch (e) { /* below */ }
       for (let i = 0; st === "look" && i < 30; i++) { await new Promise((ok) => setTimeout(ok, 1000)); try { const x = String(NAT.updateNow(-1)); if (!/^v-2/.test(x)) st = x; } catch (e) { st = ""; } }
       const v = +(/^v(-?\d+)/.exec(st) || [])[1];
       if (st !== "busy" && !(v > VER) && await newerPage()) { toast("لقيت تحديث، هرجع على طول"); updAt = 0; return "page"; }
-      toast(st === "busy" || v > VER ? (v > VER ? "لقيت النسخة " + v + "، بتنزل وهرجع على طول" : "النسخة الجديدة بتنزل دلوقتي") : v > 0 ? "دي آخر نسخة ✓" : v === -3 ? "التحديث بينزل على الواي فاي بس" : "البيت مش بيرد دلوقتي، هجرّب تاني");
-      updAt = 0; return v > VER ? "v" + v : st === "busy" ? "busy" : v > 0 ? "last" : v === -3 ? "wifi" : "none";   // (Jan 2, 2027: what his order from the row of the car or the phone hears: car.js, kid.js `his`)
+      toast(st === "busy" || v > VER ? (v > VER ? "لقيت النسخة " + v + "، بتنزل وهرجع على طول" : "النسخة الجديدة بتنزل دلوقتي") : v > 0 ? "دي آخر نسخة ✓" : v === -3 ? "التحديث بينزل على الواي فاي بس" : v === -4 ? "النسخة الجديدة جاهزة، دوس على رقم الإصدار" : "البيت مش بيرد دلوقتي، هجرّب تاني");
+      updAt = 0; return v > VER ? "v" + v : st === "busy" ? "busy" : v > 0 ? "last" : v === -3 ? "wifi" : v === -4 ? "asks" : "none";   // (Jan 2, 2027: what his order from the row of the car or the phone hears: car.js, kid.js `his`)
     }
     for (let i = 0; i < 4; i++) {
       let h = null;

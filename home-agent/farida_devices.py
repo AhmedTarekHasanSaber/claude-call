@@ -46,7 +46,8 @@ def let(i, now=None):
 def quiet(ip, now=None):
     """the phone at this address is told there is nothing new (Jan 2; his rule: no question of Android's on the children's phones): "" = no such phone. One that never said how its Android is waits for its own report, a few minutes"""
     _via_read(); i = next((i for i, v in list(VIA.items()) if ip and v.get("ip") == ip and v.get("ask", 1) and i in _d and i != TAB), "")
-    return "" if i and _via.get("let", {}).get(i, 0) > (now or time.time()) else i
+    import farida_kidapp   # (from 185 on the phone itself asks nothing till a finger on its version: it must hear of the build then)
+    return "" if i and (_via.get("let", {}).get(i, 0) > (now or time.time()) or int(farida_kidapp.of(i).get("v") or 0) >= 185) else i
 def _ago(s): return f"{s / 60:.0f} min" if s < 5400 else f"{s / 3600:.0f} h" if s < 172800 else f"{s / 86400:.0f} days"
 def via_say(i, now=None):
     _via_read(); v = VIA.get(i) or {}; now = now or time.time()

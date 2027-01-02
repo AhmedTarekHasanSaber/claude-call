@@ -6,7 +6,7 @@
 · `why` is read from what the devices say already (Updater.java `state` and `src`, in their reports) or what the house saw (the TV); never the raw line: it can hold an address."""
 import re, threading, time
 
-ANSWER = r"(\d{1,12})\.(v\d{1,6}|last|page|busy|again|none|wifi|meet)"
+ANSWER = r"(\d{1,12})\.(v\d{1,6}|last|page|busy|again|none|wifi|meet|asks)"
 L, ASK = {}, {}   # (RAM) {phone: how its order goes}, {phone: when it asked for its settings last}
 st = {"new": lambda: 0}   # the newest number the house holds (agent.py)
 ONE = 177   # the first build of the one Farida; a phone under it is on an app of before, which takes no more updates (notes/devices/one-apk-built.md)
@@ -18,7 +18,8 @@ def came(why, f=False):
     v = re.fullmatch(r"v(\d{1,6})", str(why))
     if v: return f"✓ لقت النسخة {v[1]}، وبتنزّلها" if f else f"✓ لقى النسخة {v[1]}، وبينزّلها"
     both = {"last": ("✓ عليها آخر نسخة", "✓ عليه آخر نسخة"), "page": ("✓ لقت تحديث للشاشة وبتاخده", "✓ لقى تحديث للشاشة وبياخده"), "busy": ("✓ النسخة الجديدة بتنزل دلوقتي",) * 2, "again": ("✓ لسه مدوّرة من أقل من دقيقة", "✓ لسه مدوّر من أقل من دقيقة"),
-            "wifi": ("التحديث بينزل على الواي فاي بس",) * 2, "meet": ("فيه اجتماع شغال، والتحديث بعده",) * 2}
+            "wifi": ("التحديث بينزل على الواي فاي بس",) * 2, "meet": ("فيه اجتماع شغال، والتحديث بعده",) * 2,
+            "asks": ("أندرويد بيسأل قبل كل نسخة: دوس على رقم الإصدار على الجهاز نفسه",) * 2}
     return both.get(why, ("ماعرفتش توصل لمكان التحديث، هتجرّب تاني لوحدها", "ماعرفش يوصل لمكان التحديث، هيجرّب تاني لوحده"))[0 if f else 1]
 
 

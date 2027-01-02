@@ -29,6 +29,8 @@ final class Updater {
     static volatile boolean busy;
     static volatile long lastTry;
     static volatile boolean hisTap;   // he tapped her build number: now, not after her talk
+    /** Jan 2, 2027 («خليها عالواي فاي بس و اللي مستعجل يدوس عالاصدار»): a finger on the version on THIS phone takes the one build over mobile data too; an order from his phone doesn't (now() alone) */
+    static volatile boolean finger; private static volatile long fingerAt;
     static volatile String state = "-";   // for her report: the last thing the updater did
 
     static int mine(Context c) {
@@ -54,7 +56,7 @@ final class Updater {
 
     /** Dec 31: Xiaomi's Android refuses every install that comes without its question («INSTALL_FAILED_ABORTED: Permission denied», the three phones stayed on 171).
      *  A phone that said so once gets the ordinary way from then on: Android asks, one tap, and only while Farida is in front to be asked */
-    static boolean asks(Context c) { return prefs(c).getBoolean("asks", false); }
+    static boolean asks(Context c) { return Build.VERSION.SDK_INT < 31 && Kid.build(c) && !Owner.is(c) || prefs(c).getBoolean("asks", false); }   // (Jan 2, 2027: under Android 12 it always asks: k2's girl closed it at 13:41)
 
     /** she is in front again (MainActivity.onResume): the only moment Android's question can be seen; once in five minutes at most */
     private static long frontAt;
@@ -69,7 +71,7 @@ final class Updater {
         if (status == PackageInstaller.STATUS_FAILURE_ABORTED && Kid.build(c) && !asks(c) && msg != null && (msg.contains("Permission denied") || msg.contains("VERIFICATION_FAILURE"))) {   // (nothing is wrong with the file: it stays)
             prefs(c).edit().putBoolean("asks", true).putLong("upd_t", 0).remove("ask_t").apply(); lastTry = lastGit = 0; state = "asks: this Android wants its question";
             Diag.add("update: this phone's Android refuses a silent update (" + Build.MANUFACTURER + (msg.contains("VERIFICATION") ? ", its scan" : "") + "): it asks from now on");
-            final Context app = c.getApplicationContext(); new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { lastGit = 0; check(app); }, 5000); return;   // (the thread that handed it over ends first)
+            final Context app = c.getApplicationContext(); new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { lastGit = 0; if (System.currentTimeMillis() - fingerAt < 15 * 60_000) finger = true; check(app); }, 5000); return;   // (the thread that handed it over ends first)
         }
         SharedPreferences p = prefs(c); int v = p.getInt("ask_v", 0), n = p.getInt("bad_v", 0) == v ? p.getInt("bad_n", 0) + 1 : 1;
         p.edit().putLong("upd_t", 0).remove("ask_t").putInt("bad_v", v).putInt("bad_n", n).putLong("bad_t", System.currentTimeMillis()).apply();
@@ -93,6 +95,9 @@ final class Updater {
     /** The NAS holds build `v`: take it when newer (one try every 20 min at most). */
     /** Dec 22, he said «لما اضغط click علي ال version يروح يدور عال update»: his tap on her build number = install the
      *  NAS's newer build now. "mine" = she has it already, "busy" = one is being taken, "go" = started. */
+    static String tapped(Context c) { finger = true; fingerAt = System.currentTimeMillis(); String s = now(c, 0); if (!s.equals("look") && !s.equals("busy")) finger = false; return s; }
+    /** a person's phone may take the whole build on the net it is on now */
+    static boolean mayTake(Context c) { return !Kid.build(c) || finger || Diag.localNet(c); }
     static String now(Context c, int v) {
         if (own(c) != null) {   // Dec 29 (his rule 8, every app): the car's own newest build, from the house at home; the page asks with 0 and then hears how it went with -1
             if (v < 0) return "v" + lookV + (busy ? " busy" : "");
@@ -145,6 +150,8 @@ final class Updater {
     }
 
     static final String RAW = "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/";
+    /** the same place, or the emulator check's own (-Pgit, farida/app/build.gradle) */
+    static String git(Context c) { String s = c.getString(R.string.git_raw); return s.isEmpty() ? RAW : s; }
     static volatile long lastGit;
     static volatile int lookV = -2;   // the car: the newest number the last look saw; -2 = still looking, -1 = nobody answered
     static volatile int badGit;   // a version whose download didn't match its sha256: not tried again until a newer one
@@ -165,14 +172,14 @@ final class Updater {
                     if (nv > mine(app)) offer(app, nv);
                     return;
                 }
-                String src = RAW, txt = null;
+                String src = git(app), txt = null;
                 if (car) {   // Dec 29 (his rule 1): at home the house's own copy, nothing out to the internet; away, or a house with no copy: GitHub
                     Nas.Res d = Nas.fetch(app, "dist/" + own(app) + "-version.json", 15000, false); String b = Nas.base(app);
                     if (d.code == 200 && !b.isEmpty()) { txt = d.text(); src = b + "/dist/"; }
                 }
-                if (Kid.build(app) && !Diag.localNet(app)) { lookV = -3; return; }   // (Layan's phone: her ~80 MB never over mobile data; on a Wi-Fi)
+                if (!mayTake(app)) { lookV = -3; return; }   // (a person's phone: ~80 MB never by itself over mobile data; on any Wi-Fi, or when a finger asked)
                 if (txt == null) {
-                    HttpURLConnection h = (HttpURLConnection) new URL(RAW + (car ? own(app) + "-version.json?t=" : "farida-version.json?t=") + System.currentTimeMillis() / 60000).openConnection();
+                    HttpURLConnection h = (HttpURLConnection) new URL(git(app) + (car ? own(app) + "-version.json?t=" : "farida-version.json?t=") + System.currentTimeMillis() / 60000).openConnection();
                     h.setConnectTimeout(10000); h.setReadTimeout(20000); h.setUseCaches(false);
                     if (h.getResponseCode() != 200) { h.disconnect(); lookV = -1; return; }
                     java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
@@ -183,6 +190,7 @@ final class Updater {
                 org.json.JSONObject j = new org.json.JSONObject(txt);
                 int v = j.optInt("versionCode", 0);
                 String sha = j.optString("sha256", "").toLowerCase(); lookV = v;
+                if (v > mine(app) && Kid.build(app) && asks(app) && !finger) { lookV = -4; state = "asks: waits for a finger on the version"; return; }   // (Jan 2, 2027, his rule: no question of Android's on the children's phones: only when a finger on this phone asks for the build)
                 if (v <= mine(app) || v == badGit || handedLately(app, v) || refusedLately(app, v) || !claim()) return;
                 try { fetchAndInstall(app, v, src + (car ? own(app) + ".apk" : "farida.apk"), sha, false); }
                 catch (Exception e) {
@@ -192,7 +200,7 @@ final class Updater {
                 }
                 finally { busy = false; }
             } catch (Exception e) { if (lookV == -2) lookV = -1; Log.w(TAG, "update check: " + e); }
-            finally { if (!busy) hisTap = false; }
+            finally { if (!busy) { hisTap = false; finger = false; } }
         }).start();
     }
 
@@ -232,7 +240,7 @@ final class Updater {
     }
     private static void fetchThen(Context c, int v, String url, String sha, boolean dark) throws Exception {
         File f = file(c, v);
-        String headerSha = download(url, f);   // (it may wait for a talk or a film to end: nothing on the screen then)
+        String headerSha = download(c, url, f);   // (it may wait for a talk or a film to end: nothing on the screen then)
         if (sha.isEmpty()) sha = headerSha;
         String got = sha256(f);
         if (!sha.isEmpty() && !got.equals(sha)) { f.delete(); throw new Exception("sha256 mismatch for " + v); }
@@ -253,8 +261,10 @@ final class Updater {
     }
 
     /** Download into f, resuming a part already there (Range: bytes=N-). → the server's X-Sha256 ("" if none). */
-    static String download(String url, File f) throws Exception {
+    static String download(String url, File f) throws Exception { return download(null, url, f); }
+    private static String download(Context c, String url, File f) throws Exception {
         for (int round = 0; round < 3; round++) {
+            if (c != null && !mayTake(c)) throw new Exception("the Wi-Fi is gone: the rest on the next one");   // (the part that came stays)
             long have = f.exists() ? f.length() : 0;
             HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
             h.setConnectTimeout(15000); h.setReadTimeout(60000); h.setUseCaches(false);
