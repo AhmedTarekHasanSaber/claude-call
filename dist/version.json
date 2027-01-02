@@ -1,7 +1,7 @@
 {
- "versionCode": 182,
+ "versionCode": 184,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "إصدار 182 مع باقي التطبيقات",
- "sha256": "c1a45ea36757523ed1e1543619d1d6b448690d42fc3f39dc4a60dee69b553208",
- "versionName": "182"
+ "notes": "الموبايل بيبعت للبيت أرقامه (البطارية والرام والحرارة) عشان نتأكد إن فريدة مش تاعباه",
+ "sha256": "1086f78678ed8672c86c9b197c541863ddfce342ea11a76347fd338b09614f36",
+ "versionName": "184"
 }

@@ -186,6 +186,19 @@ class InfoKey(unittest.TestCase):
         x = self.read("tv", "app", "src", "main", "res", "xml", "keys.xml")
         self.assertIn('android:canRetrieveWindowContent="false"', x); self.assertIn("flagRequestFilterKeyEvents", x)
 
+    def test_a_loading_card_while_it_is_gathered(self):
+        """He said Jan 2: «يطلع شاشة فيها لودينج … برسنتج وخط بيلود»: at the press, real numbers only, gone at the next screen."""
+        k = self.read("tv", "app", "src", "main", "java", "com", "claudecall", "tv", "Keys.java")
+        self.assertIn("TYPE_ACCESSIBILITY_OVERLAY", k); self.assertIn("FLAG_NOT_FOCUSABLE", k)   # no activity, no focus taken
+        self.assertIn("بجهّز النشرة", k); self.assertIn('"/newstv/progress"', k)
+        self.assertIn('pct.setText(""); pct.setTextColor', k); self.assertIn('if (r.has("pct")) set(', k)   # never a made-up number
+        self.assertIn('if (!r.optBoolean("card", true)) { hide(); return; }', k)   # the house can turn it off, no APK
+        self.assertIn("else if (now - heardAt > 20_000) fail(", k)   # a house that doesn't answer: it says so and goes
+        self.assertIn('if (r.optBoolean("up")) { set(100); hide(); return; }', k)
+        self.assertIn("if (under != null && !now.equals(under)) h.post(this::hide);", k)   # another screen = it gives way
+        self.assertLess(k.index("!ours() && show()"), k.index('new Thread(() -> {', k.index("!ours() && show()")) - 1 if False else k.index('String[] why = {null}'))   # drawn before the house is asked
+        self.assertIn("if (rr == 1) { poll(b); return; }", k)   # its progress only once the house said it starts now
+
     def test_the_house_turns_it_on_and_answers_the_tv_alone(self):
         self.assertIn("settings put secure enabled_accessibility_services", self.read("home-agent", "tv.sh"))
         a = self.read("home-agent", "agent.py")
@@ -193,3 +206,14 @@ class InfoKey(unittest.TestCase):
         self.assertIn("self.client_address[0] != tvip", blk)
         self.assertIn("farida_news_tv.start()", blk)
         self.assertLess(i, a.index('if p.startswith("/newstv/"):'))
+
+
+class TvNumbers(unittest.TestCase):
+    """He said Jan 2, 2027: every app sends numbers about its device (notes/devices/stats.md); the TV adds its opens."""
+    def test_the_line(self):
+        k = open(os.path.join(os.path.dirname(__file__), "..", "..", "tv", "app", "src", "main", "java", "com", "claudecall", "tv", "TvStats.java")).read()
+        for f in ("cores", "cpu_ms", "ram_free_mb", "her_mb", "opens", "ends", "a11y_ev"): self.assertIn(f'"{f}"', k)
+        self.assertIn('"/tv/stats"', k); self.assertIn("if (r == 200)", k)
+        self.assertIn('optBoolean("stop", false)', k)   # the house stops them, no APK
+        self.assertIn("synchronized (OPENS)", k)   # a screen opening never waits for the sampling
+        for bad in ("getSSID", "getLastKnownLocation", "getInstalledPackages", "getMacAddress"): self.assertNotIn(bad, k)

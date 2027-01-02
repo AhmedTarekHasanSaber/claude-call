@@ -559,18 +559,19 @@ HI_EVE = ["مساء الخير{}! دي أهم حاجات حصلت في مصر ا
 # the way to work right now (Dec 31, farida_road.py): asked again every 9 min of the morning (every day since Jan 1), kept in RAM only; what is on is the last one whose words are recorded, never one older than STALE
 _road = {"on": None, "t": 0.0, "n": 0, "day": ""}
 def _road_now(d, now=None):
-    w, now = _road["on"], now or time.time(); return w if w and not d.get("ed") and d.get("day") == time.strftime("%F", time.localtime(now)) and 0 <= now - w["t"] < farida_road.STALE else None
+    w, now = _road["on"], now or time.time(); return w if w and not d.get("ed") and d.get("day") == time.strftime("%F", time.localtime(now)) and 0 <= now - w["card"]["t"] < farida_road.STALE else None
 
 
 def _road_step(now, connect=None):
     farida_road.sync()
+    if farida_road.changed(): _road.update(on=None, t=0.0)   # (Jan 2: a check or the order of the names: made again now)
     if now - _road["t"] < farida_road.every(now) or not farida_road.due(now): return
     _road["t"] = now; day = time.strftime("%F", time.localtime(now))
     if _road["day"] != day: _road.update(day=day, n=0)
     r = farida_road.once(now)
     if not r: _diag("the way to work: " + farida_road._st["why"]); return
-    two = farida_road.two(r)
-    for p in [p for x in two for p in parts(farida_road.say(x))]:
+    t = farida_road.say(r)
+    for p in parts(t):
         if _has(key(p) + ".ogg"): continue
         if _road["n"] >= 90: return   # (a sentence each; up to six people since Jan 2)
         _road["n"] += 1
@@ -578,15 +579,15 @@ def _road_step(now, connect=None):
         except farida_say.Later: b = b""
         if not b: _road["t"] = now - farida_road.every(now) + 120; return   # (the one before stays while it is fresh)
         _save(key(p) + ".ogg", b)
-    first = _road["on"] is None; _road["on"] = {"l": [{"h": farida_road.head(x), "say": farida_road.say(x), "card": farida_road.card(x)} for x in two], "t": r["t"]} if two else None
-    if first and two: _diag(f"the way to work: {len(r['l'])} ways, ready")
+    first = _road["on"] is None; _road["on"] = {"h": farida_road.head(r), "say": t, "card": farida_road.card(r)}
+    if first: _diag(f"the way to work: {len(r['l'])} ways, ready")
 
 
 def rows(d):
     """the bulletin in its order: [{k, h, say, more, src, id, priv}]"""
     items = d.get("items") or []; out = []
     if d.get("hello"): out.append({"k": "eve" if d.get("ed") else "hello", "h": "مساء الخير" if d.get("ed") else "صباح الخير", "say": d["hello"], "id": "hello"})
-    if (w := _road_now(d)): out += [{"k": "road", "h": x["h"], "say": x["say"], "id": "road" + "2" * i, "src": "TomTom", "road": x["card"]} for i, x in enumerate(w["l"])]   # (the people's, then his ticked places')
+    if (w := _road_now(d)): out.append({"k": "road", "h": w["h"], "say": w["say"], "id": "road", "src": "TomTom", "road": w["card"]})
     if d.get("house"): out.append({"k": "house", "h": "البيت من امبارح بالليل", "say": d["house"], "id": "house", "priv": True})
     if d.get("usd") and not d.get("ed"): h, s, m = usd_say(d["usd"]); out.append({"k": "usd", "h": h, "say": s, "more": m, "src": "متوسط السوق", "id": "usd", "usd": d["usd"]})
     last = ""
@@ -604,7 +605,7 @@ def prints(d):
 def _name(d): return str(d.get("day") or "") + ("-eve" if d.get("ed") else "")   # which bulletin it is: the tablet says it back once he has heard it
 
 
-def view(told="", house=True, cams=True, his=True, priv=True):   # priv = False: the car (Dec 31): his bulletin without what happened at home; house = the part of the house itself; cams = its cameras' pictures (at home only, never in the car)
+def view(told="", house=True, cams=True, his=True, priv=True, home=False):   # home = True: a person of the house on the home Wi-Fi (Jan 2, he said «النشره علي موبيلات اهل البيت مش بيطلع فيها احداث الكاميرات او الوقت للشغل»): the house's part and the ways too, not marked «his alone»;   # priv = False: the car (Dec 31): his bulletin without what happened at home; house = the part of the house itself; cams = its cameras' pictures (at home only, never in the car)
     """GET /farida/news.json: only what is whole (every piece of it recorded). `told` = the day the tablet says he has heard: the hello isn't made anew after it"""
     with _lock:
         d = _load(); today = time.strftime("%F"); mine = {x["id"]: x["v"] for x in _votes()}
@@ -612,10 +613,10 @@ def view(told="", house=True, cams=True, his=True, priv=True):   # priv = False:
         if d.get("day") != today: return {"day": today, "ready": False, "items": []}
         out = []
         for r in rows(d):
-            if r.get("priv") and (not house or not priv) or not his and r["k"] in ("hello", "eve", "road") or r["k"] == "road" and not house: continue   # (his = False: a person's own phone, Dec 31: no hello with HIS name, no thumbs of his)
+            if r.get("priv") and (not house or not priv) or not his and (r["k"] in ("hello", "eve") or r["k"] == "road" and not home) or r["k"] == "road" and not house: continue   # (his = False: a person's own phone, Dec 31: no hello with HIS name, no thumbs of his)
             s = [key(p) for p in parts(r["say"])]
             if s and all(_has(k + ".ogg") for k in s):
-                out.append({"k": r["k"], "h": r["h"], "say": r["say"], "more": r.get("more") or "", "src": r.get("src") or "", "s": s, "pic": r["id"] if r.get("id") and _has(r["id"] + ".jpg") else "", **({"id": r["id"], "v": mine.get(r["id"], 0) if his else 0} if r["k"] in CATS else {}), **({"priv": 1} if r.get("priv") else {}), **({"usd": r["usd"]} if r.get("usd") else {}), **({"road": r["road"]} if r.get("road") else {}), **({"prints": l} if r["k"] == "house" and cams and (l := prints(d)) else {})})
+                out.append({"k": r["k"], "h": r["h"], "say": r["say"], "more": r.get("more") or "", "src": r.get("src") or "", "s": s, "pic": r["id"] if r.get("id") and _has(r["id"] + ".jpg") else "", **({"id": r["id"], "v": mine.get(r["id"], 0) if his else 0} if r["k"] in CATS else {}), **({"priv": 1} if r.get("priv") and not home else {}), **({"usd": r["usd"]} if r.get("usd") else {}), **({"road": r["road"]} if r.get("road") else {}), **({"prints": l} if r["k"] == "house" and cams and (l := prints(d)) else {})})
         news = sum(1 for x in out if x["k"] in CATS)
         return {"day": today, "ready": bool(d.get("done")) and news >= 5, "at": d.get("at"), "items": out, **({"ed": "eve"} if d.get("ed") else {}), **({"usd": dict(zip(("h", "say", "more"), usd_say(d["usd"])))} if d.get("usd") else {})}
 
@@ -711,7 +712,7 @@ def record(text, connect=None, n=None, cap=TAKES_DAY):   # n: whose count of the
     best = (0, b"")
     for ask in (f"إنتي مذيعة الصبح في البيت: اقري الكلام ده بصوت دافي وواضح ونشيط زي ما هو بالظبط: «{text}»", f"قولي بصوتك الكلام ده زي ما هو من أوله لآخره: «{text}»", f"اقري الجملة دي زي ما هي بالظبط: «{text}»"):
         if n["n"] >= cap: break
-        n["n"] += 1; gk, voice = _voice(); pcm = farida_say.trim(farida_say.session(gk, voice, ask, connect, limit=75)); g, why = judge(text, pcm); _st["why"] = why or _st["why"]
+        n["n"] += 1; gk, voice = _voice(); farida_say._st["fg"] = time.time(); pcm = farida_say.trim(farida_say.session(gk, voice, ask, connect, limit=75)); g, why = judge(text, pcm); _st["why"] = why or _st["why"]
         if g >= farida_say.GOOD: return farida_say.pack(pcm)
         if g > best[0]: best = (g, pcm)
     return farida_say.pack(best[1]) if best[0] >= FAIR else b""

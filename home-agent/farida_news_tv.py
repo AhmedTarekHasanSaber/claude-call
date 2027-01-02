@@ -21,7 +21,7 @@ LOOK = {"hello": ("صباح الخير", "ffd28a"), "eve": ("مساء الخير
 HOW = {"ok": ("طبيعي", "66d99a"), "fast": ("أسرع من الطبيعي", "66d99a"), "slow": ("أبطأ من الطبيعي", "ffb648"), "bad": ("زحمة جامدة", "ff7b6b")}
 WAY = {"up": ("طالع", "ffb648"), "down": ("نازل", "66d99a"), "flat": ("ثابت", "a9c7ff"), "mixed": ("مش واضح", "a9c7ff")}
 _h = {"hold": None, "tv": None, "base": None, "diag": None, "take": None, "restore": None, "release": None, "player": None, "wake": None, "origin": None, "room": None, "vol": None, "keep": None, "guest": None}
-_st = {"key": "", "till": 0.0, "on": False, "stop": False, "why": "", "now": None, "bad": {}, "line": [], "his": True, "end": 0.0, "cut": None, "more": None, "films": {}}
+_st = {"key": "", "till": 0.0, "on": False, "stop": False, "why": "", "now": None, "bad": {}, "line": [], "his": True, "end": 0.0, "cut": None, "more": None, "films": {}, "pg": ("", 0, 0)}
 _draw = threading.Lock(); _go = threading.Lock(); _more = threading.Lock()
 
 def setup(**k): _h.update(k)
@@ -179,6 +179,7 @@ def ahead():
 def film(p):
     """GET /newstv/<key>.mp4 → the file, for the TV alone"""
     m = re.fullmatch(r"/newstv/([0-9a-f]{32})\.mp4", p); f = m and time.time() < _st["till"] and ("now.mp4" if m[1] == _st["key"] else _st["films"].get(m[1]))
+    _st["hits"] = _st.get("hits", 0) + 1
     if f == "now.mp4": _st["got"] = time.time()   # (the TV's player asked for it: it is up, whatever the focus says)
     return os.path.join(folder(), f) if f else None
 
@@ -244,7 +245,7 @@ def start(at="", his=True, again=False):
     if not again and _h["origin"](): return False, "cameras"   # (a clip or the live cameras are on it now)
     i = next((j for j, x in enumerate(l) if at and at in (x.get("id"), x["k"])), 0)
     if not _go.acquire(blocking=False): return True, "on"
-    _st.update(on=True, stop=False, why="", now=None, line=[], his=his, cut=None, more=None, films={})
+    _st.update(on=True, stop=False, why="", now=None, line=[], his=his, cut=None, more=None, films={}, pg=("draw", 0, len(l) - i))
     threading.Thread(target=_play, args=(l, i), daemon=True, name="news-tv").start(); return True, ""
 
 def resume():
@@ -275,6 +276,24 @@ def _join(fs):
     with open(lst, "w") as f: f.write("".join(f"file '{x}'\n" for x, _ in fs))
     return not _run(["-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart", os.path.join(d, "now.mp4")]).returncode
 
+NOT = {"wake": "التلفزيون مارضيش يصحى", "nothing drawn": "النشرة لسه مارسمتش", "no room": "مفيش مكان في الذاكرة دلوقتي", "camera": "الكاميرات خدت التلفزيون", "guest": "فيه ضيف، ومفيش أخبار تتعرض دلوقتي",
+       "no player": "التلفزيون مافتحش النشرة"}   # (what he reads on the card when it doesn't come)
+CARD_OFF = "/data/newstv_card_off"   # the TV's loading card held off from here, with no new app
+def progress():
+    """GET /newstv/progress, for the TV's «loading» screen (Jan 2, he said «يطلع شاشة فيها لودينج… فيها برسنتج وخط بيلود… لحد ما تكتمل»): what is really done of it, never a clock's guess:
+    {on, step: draw | join | wake | open | play, n, of: the stories drawn, pct, up: it is on the TV now, why: why it isn't}"""
+    step, n, of = _st["pg"]; up = bool(_st["on"] and _st["now"]); step = "play" if up else step if _st["on"] else ""
+    pct = 100 if up else {"draw": round(80 * n / of) if of else 0, "join": 82, "wake": 88, "open": 94}.get(step, 0)
+    return {"on": _st["on"], "step": step, "n": n, "of": of, "pct": pct, "up": up, "why": "" if _st["on"] else next((b for a, b in NOT.items() if a in _st["why"]), _st["why"] and "ماقدرتش أطلّع النشرة دلوقتي"), "card": not os.path.exists(CARD_OFF)}
+
+def _heard(f):
+    """Jan 2, he said «الصوت بتاع النشره بقي مكتوم و بايظ»: what the film's sound is and how loud the TV stands, in the log: ours or the TV's"""
+    try:
+        r = subprocess.run(["nice", "-n", "15", "ffmpeg", "-hide_banner", "-nostats", "-i", f, "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, timeout=120).stderr.decode("utf-8", "replace")
+        g = lambda k: (re.findall(rf"\b{k}:\s+(-?[\d.]+|-inf)", r) or ["?"])[-1]; a = re.search(r"Audio: (\w+).*?, (\d+) Hz, (\w+)", r)
+        _diag(f"its sound: {' '.join(a.groups()) if a else '?'}, {g('I')} LUFS, peak {g('Peak')} dB; the TV: {str(_h['tv']('vol') or '?').strip()[-60:]}")
+    except Exception as e: _diag("its sound wasn't measured: " + type(e).__name__)
+
 def _mine(): return (_h["origin"]() or {}).get("by") == "bulletin"
 
 def _play(l, i):
@@ -284,13 +303,14 @@ def _play(l, i):
         first = l[i].get("id") or l[i]["k"]; took = True; _h["take"]("bulletin"); th.start(); fs = []   # (how it was is noted first; it wakes while the film is put together)
         for j in range(i, len(l)):
             if _st["stop"]: out = "stopped"; return
+            _st["pg"] = ("draw", j - i, len(l) - i)
             with _draw: f = make(l[j], j, len(l), True)
             if f: fs.append((f, l[j]))
         if not fs: out = "nothing drawn: " + _st["why"]; return
-        d = folder()
+        d = folder(); n = len(l) - i; _st["pg"] = ("join", n, n)
         if _free(d) < SPARE: out = "no room"; return
         if not _join(fs): out = "the film didn't join"; return
-        th.join(WAKE)
+        _st["pg"] = ("wake", n, n); th.join(WAKE); _st["pg"] = ("open", n, n)
         if woke[0] is None or woke[0]: out = woke[0] or "the TV wouldn't wake"; return
         if _st["stop"]: out = "stopped"; return
         if not _mine(): took = False; _st["cut"] = (first, time.time(), _st["his"]); out = "a camera's event took the TV"; return   # (while it was drawn or woken)
@@ -298,7 +318,7 @@ def _play(l, i):
             fs = [y for y in fs if not _hid(y[1])]; _st["his"] = False; _diag("a guest came in: the news alone")
             if not fs or not _join(fs): out = "a guest came in"; return
         sec = _dur(os.path.join(d, "now.mp4")); _st.update(got=0.0, key=uuid.uuid4().hex, till=time.time() + sec + 1800, end=time.time() + sec + 900, line=[(x, _dur(f)) for f, x in fs]); pk = _h["player"]()
-        tv("clipwith", pk, f"{_h['base']()}/newstv/{_st['key']}.mp4"); t0, up, quiet = time.time(), 0, 0
+        _st["hits"] = 0; sent = tv("clipwith", pk, f"{_h['base']()}/newstv/{_st['key']}.mp4"); t0, up, quiet, again = time.time(), 0, 0, False
         while time.time() < _st["end"]:   # (he may pause it with the remote, or ask for more of a story)
             time.sleep(3)
             if _st["stop"]: tv("close", pk); out = "stopped"; return
@@ -315,13 +335,20 @@ def _play(l, i):
             if not here and now and _st.get("got"):   # Jan 2 (the INFO key, «الزراير مش شغاله من الريموت فالنشره»): the TV took the film and its player is the screen on top while the focus said the launcher: it was called «no player», the key was thrown away and the remote got no answer
                 top = (re.search(r"top=(\S+)", tv("dreamstate") or "") or ["", ""])[1]; here = top.split("/")[0] == pk and ("claudecall" not in pk or "ClipsActivity" in top)
             if here:
-                if not up: up = time.time(); _st["now"] = (up, [(x.get("id") or x["k"], s) for x, s in _st["line"]]); _h["vol"](VOL)   # (his own is noted first)
+                if not up: up = time.time(); _st["now"] = (up, [(x.get("id") or x["k"], s) for x, s in _st["line"]]); _h["vol"](VOL); threading.Thread(target=_heard, args=(os.path.join(d, "now.mp4"),), daemon=True, name="news-tv-sound").start()   # (his own is noted first)
                 quiet = 0; continue
             if not now: continue   # (the TV didn't answer this once)
             quiet += 1
-            if not up and time.time() - t0 < 30: continue
+            if not up and time.time() - t0 < (30 if again else 15): continue
             if quiet < 2: continue
-            if not up: out = f"no player came up (focus {f[:70]}, top {top[:70] or '-'}, the film {'asked' if _st.get('got') else 'not asked'})"; return
+            if not up:   # Jan 2, 2027: INFO twice and nothing on the TV, and nobody knew why: what was there is said, and it is sent once more to an app begun anew
+                said = [x.split("ClaudeTV", 1)[-1].lstrip("(): 0123456789")[:70] for x in str(tv("tvlog", "8") or "").splitlines()]
+                _diag(re.sub(r"https?://\S+|[0-9a-f]{32}", "*", f"not on the TV{' again' if again else ''}: on it {now}, plays {tv('playing') or '-'}, on top {tv('top') or '-'}, am start: {str(sent).split(' · ', 1)[-1][:160] if ' · ' in str(sent) else 'ok' if str(sent).startswith('playing') else 'nothing said'}, the film asked for {_st['hits']} times; the app said: " + " | ".join(said)))
+                if again: out = "no player came up"; return
+                again = True; tv("close", pk); time.sleep(2)
+                if _st["stop"]: out = "stopped"; return
+                if not _mine(): took = False; _st["cut"] = (first, time.time(), _st["his"]); out = "a camera's event took the TV"; return
+                _st["hits"] = 0; _st["got"] = 0.0; sent = tv("clipwith", pk, f"{_h['base']()}/newstv/{_st['key']}.mp4"); t0, quiet = time.time(), 0; continue
             whole = time.time() - (_st["now"] or (up,))[0] >= sec - 12; out = "to its end" if whole else "he closed it"
             if "launcher" not in now.lower() and now not in (pk, ((_h["origin"]() or {}).get("before") or "").split("/")[0]): took = False; _h["release"]("the bulletin"); out += ", he opened something else"
             return
@@ -389,5 +416,9 @@ def loop():
         except Exception as e: _st["why"] = "ahead: " + type(e).__name__
         time.sleep(120)
 
-def cmd():
+def cmd(a=""):
+    if a in ("card off", "card on"):   # the TV's loading card
+        if a == "card off": open(CARD_OFF, "w").close()
+        elif os.path.exists(CARD_OFF): os.remove(CARD_OFF)
+        return "the TV's loading card is " + a[5:]
     s = state(); return f"the bulletin for the TV: {s['films']} of {len(_items())} stories drawn, {s['mb']} MB in RAM; " + ("ON THE TV now" if s["on"] else "not on the TV") + (f"; {s['why']}" if s["why"] else "")

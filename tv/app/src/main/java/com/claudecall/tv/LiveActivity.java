@@ -114,6 +114,7 @@ public class LiveActivity extends Activity {
                     case MediaPlayer.Event.Vout:
                         if (ev.getVoutCount() > 0 && !seen) {
                             seen = true; fails = 0; status.setVisibility(View.GONE); h.removeCallbacks(stuck);
+                            TvStats.opened(LiveActivity.this, true);   // (its first picture)
                             t0 = 0; pt0 = 0; h.removeCallbacks(drift); h.postDelayed(drift, 4000);
                             Log.i(TAG, "picture " + name + (url.equals(hi) && !hi.equals(lo) ? " (full)" : "") + " after "
                                     + (android.os.SystemClock.elapsedRealtime() - openAt) + " ms (wait " + delay + ", " + (hw ? "hw" : "sw") + ")");
@@ -192,6 +193,7 @@ public class LiveActivity extends Activity {
 
     void start(Intent i) {
         if (i != null && i.hasExtra("stop")) { Log.i(TAG, "closed by the house"); finish(); return; }
+        TvStats.opening(this);   // (did the cameras come up, and how fast — TvStats)
         String cams = i == null ? null : i.getStringExtra("cams");
         if (cams != null) freshGen++;
         SharedPreferences sp = getSharedPreferences("tv", MODE_PRIVATE);
@@ -546,6 +548,7 @@ public class LiveActivity extends Activity {
 
     @Override protected void onStop() {   // off the screen = nothing pulls the cameras
         super.onStop(); stopped = true;
+        TvStats.opened(this, false);   // (gone before any picture)
         h.removeCallbacks(ask);
         for (Tile t : tiles) t.release();
         if (!isFinishing()) { Log.i(TAG, "left the screen"); finish(); }

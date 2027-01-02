@@ -414,3 +414,4 @@ the phone's, «زوتوبيا» and the cameras reach farida/cmd), voice_ui (no 
   300 MB, and the page had every one of those files listed and measured each 10 s and at each heartbeat, in the middle of her talk too: the page stood still 2.35 s (`stall-2352.listen-109`)
   and her voice ran dry (14 holes, 14 stalls that day). KEEP: nothing the page calls may walk through files; `Hear` counts once, on its own thread, and keeps the sum; `listen.js` does nothing in
   a talk. A hole in her sound is marked in the talk's line: `hole-<ms>[.<what held the page>]` (no name = the internet). Tests: `hear_java_test.js`, `listen_test.js` 7b, `engine_test.js`.
+- **جوجل قال الحصة خلصت = كل التسجيل اللي محدش مستنيه يستريح (Jan 2):** 10 دقايق، بعدها 20، 40، 60؛ ومابيشتغلش وحد بيكلمها على التابلت ولا وصوت «المزيد» بيتسجل (`farida_say._spent`، `_resting`). قبلها 20 جملة اترفضت ورا بعض في 6 دقايق. اختبار `test_the_limit_of_google_and_no_key`.

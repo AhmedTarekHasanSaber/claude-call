@@ -72,10 +72,17 @@ Rules for whoever changes this project (a person or Claude):
 - موبايلات العيلة (بإيده، واحد واحد) ← `devices/one-apk-built.md`
 - اللي المحاكي ما يقولوش ← `devices/one-apk-built.md`
 - السطر الواحد (أرقام وبس) ← `devices/stats.md`
+- شكل الطلب بالظبط ← `devices/stats.md`
 - القواعد ← `devices/stats.md`
 - البيت ← `devices/stats.md`
 - مين يعمل إيه ← `devices/stats.md`
 - الاختبار ← `devices/stats.md`
+- المقياس ← `devices/study.md`
+- الشاشة ← `devices/study.md`
+- الصح ← `devices/study.md`
+- الكاميرتين ← `devices/study.md`
+- الحصة ← `devices/study.md`
+- المفتاح ← `devices/study.md`
 - فريدة on Koky's phone ← `family/koky.md`
 - فريدة on Layan's phone ← `family/layan.md`
 - TarekAIBrain leaves the NAS ← `house/house.md`
