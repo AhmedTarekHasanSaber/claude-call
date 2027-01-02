@@ -1136,6 +1136,7 @@ I18N.add({
 "المنع بقى للبند بس": "Blocking is per item only",
 "المنع ماتمّش": "Blocking failed",
 "الموبايل": "the phone",
+"الموبايل بيبعت للبيت أرقامه (البطارية والرام والحرارة) عشان نتأكد إن فريدة مش تاعباه": "The phone sends the house its numbers (battery, memory, heat) so we know Farida isn't wearing it down",
 "الموبايل ده": "This phone",
 "الموبايل عرف مكانه وهيبعته": "The phone knows where it is and will send it",
 "الموبايل لو انت بعيد عنها.": "The phone if you're away from her.",

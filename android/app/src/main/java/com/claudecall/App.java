@@ -14,7 +14,8 @@ public class App extends Application {
     @Override public void onCreate() {
         super.onCreate();
         Lan.app = getApplicationContext();
-        Prefs.en(this); Prefs.loadNative(this);   // the native words and numbers from the UI (Dec 30)
+        Prefs.en(this); Prefs.loadNative(this);
+        try { DevStats.start(this); } catch (Throwable ignored) { }   // the phone's numbers for the house (Jan 2, notes/devices/stats.md)   // the native words and numbers from the UI (Dec 30)
         Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
             try {
