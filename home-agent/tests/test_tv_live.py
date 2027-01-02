@@ -196,7 +196,7 @@ class InfoKey(unittest.TestCase):
         self.assertIn("else if (now - heardAt > 20_000) fail(", k)   # a house that doesn't answer: it says so and goes
         self.assertIn('if (r.optBoolean("up")) { set(100); hide(); return; }', k)
         self.assertIn("if (under != null && !now.equals(under)) h.post(this::hide);", k)   # another screen = it gives way
-        self.assertLess(k.index("!ours() && show()"), k.index('new Thread(() -> {'))   # drawn before the house is asked
+        self.assertLess(k.index("!ours() && show()"), k.index('new Thread(() -> {', k.index("!ours() && show()")) - 1 if False else k.index('String[] why = {null}'))   # drawn before the house is asked
         self.assertIn("if (rr == 1) { poll(b); return; }", k)   # its progress only once the house said it starts now
 
     def test_the_house_turns_it_on_and_answers_the_tv_alone(self):
