@@ -24,6 +24,24 @@ public class Ts {
         try { app.startService(new Intent(app, TsService.class)); } catch (Throwable ignored) { }
     }
 
+    // Jan 2 (his rule 1, CLAUDE.md: «on the house Wi-Fi … NEVER through Tailscale»; the stats showed it running at home): at home,
+    // once the house has answered on its LAN door for a minute, the «:ts» process is ended; it starts again by itself when the
+    // phone leaves (a new network, or the LAN door silent for 15 s)
+    static volatile boolean asleep;
+    static void startIfAway(Context c) { if (Lan.homeSure(c)) { app = c.getApplicationContext(); return; } asleep = false; start(c); }
+    static void sleepAtHome(Context c) {
+        if (asleep || !Lan.homeSure(c)) return;
+        asleep = true; badSince = 0;
+        try {
+            android.app.ActivityManager am = c.getSystemService(android.app.ActivityManager.class);
+            for (android.app.ActivityManager.RunningAppProcessInfo p : am.getRunningAppProcesses())
+                if (p.processName != null && p.processName.endsWith(":ts")) android.os.Process.killProcess(p.pid);
+            c.stopService(new Intent(c, TsService.class));
+        } catch (Throwable ignored) { }
+        lastRestart = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date()) + " asleep at home";
+    }
+    static void wake(Context c, String why) { if (!asleep) return; asleep = false; lastRestart = why; start(c); }
+
     /** He tapped «جرّب تاني»: forget the crash and start it again. */
     static void retry(Context c) {
         new File(dir(c), "early_deaths").delete();
@@ -95,7 +113,7 @@ public class Ts {
         } catch (Throwable ignored) { }
         new File(dir(a), "early_deaths").delete();   // ended on purpose: not one of its own early deaths
         lastRestart = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(now)) + " " + why;
-        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> start(a), 1500);
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> startIfAway(a), 1500);
     }
 
     /** What a fetch to the NAS's Tailscale address did: no answer for a minute (and he is logged in) = start it afresh. */
@@ -106,7 +124,7 @@ public class Ts {
         if (now - badSince < 60_000) return;
         String st = "";
         try { st = new JSONObject(state()).optString("state"); } catch (Exception ignored) { }
-        if ("NeedsLogin".equals(st)) return;   // never logged in here: the Tailscale app / ntfy as before
+        if ("NeedsLogin".equals(st) || asleep) return;   // never logged in here: the Tailscale app / ntfy as before
         restart(c, "no answer 1 min (" + st + ")", 5 * 60_000);
     }
 

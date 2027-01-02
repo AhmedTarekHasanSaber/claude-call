@@ -21,7 +21,7 @@ public class CallActivity extends WebActivity {
         String missedId = getIntent().getStringExtra("missedId");
         if (missedId != null) ListenService.restoreMissed(this, missedId);
         if (ListenService.queue.peek() == null) { super.onCreate(b); finishAndRemoveTask(); return; }
-        ListenService.callActive = true;
+        ListenService.setCall(true);
         current = this;
         openedAt = System.currentTimeMillis();
         super.onCreate(b);
@@ -112,7 +112,7 @@ public class CallActivity extends WebActivity {
     @Override protected void onDestroy() {
         releaseProx();
         boolean newer = current != this || ListenService.lastRingAt > openedAt;   // the next call is already ringing
-        if (!newer) ListenService.callActive = false;
+        if (!newer) ListenService.setCall(false);
         if (current == this) current = null;
         cancelOngoing(getApplicationContext());
         if (!newer) ListenService.cancelRing(getApplicationContext());   // the call screen is gone: no ring, no buzz left behind

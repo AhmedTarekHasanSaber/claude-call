@@ -265,7 +265,7 @@ public class JsBridge {
             Question q = ListenService.queue.peek();
             if (q != null) ListenService.queue.remove(q);
             ListenService.cancelRing(a);
-            ListenService.callActive = false;
+            ListenService.setCall(false);
             setSpeaker(false);
             if (!ListenService.queue.isEmpty())
                 ui.postDelayed(safe(() -> ListenService.ring(a.getApplicationContext())), 1500);
@@ -324,7 +324,7 @@ public class JsBridge {
     @JavascriptInterface public void later() {
         post(() -> {
             ListenService.cancelRing(a);
-            ListenService.callActive = false;
+            ListenService.setCall(false);
             Context app = a.getApplicationContext();
             if (a instanceof CallActivity) a.finishAndRemoveTask(); else a.finish();
             ListenService.retryWhenFree(app);
@@ -373,7 +373,7 @@ public class JsBridge {
     @JavascriptInterface public void snooze(String id, int minutes) {
         post(() -> {
             ListenService.cancelRing(a);
-            ListenService.callActive = false;
+            ListenService.setCall(false);
             Context app = a.getApplicationContext();
             if (a instanceof CallActivity) a.finishAndRemoveTask(); else a.finish();
             ListenService.snooze(app, id, Math.max(1, minutes) * 60_000L);

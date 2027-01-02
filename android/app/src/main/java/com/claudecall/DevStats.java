@@ -87,6 +87,9 @@ final class DevStats {
         // what she leaves on
         o.put("mic", ListenService.callActive ? 1 : 0).put("cam", 0).put("gps", PlaceWatch.on() ? 1 : 0).put("anim", "?").put("overlay", "?").put("a11y", 0).put("a11y_ev", 0).put("wake", "?");
         o.put("frames", "?").put("late", "?").put("ui_ms", "?");
+        // Jan 2: what the busy time was: seconds in a call since the last line, and her main process's busiest threads (names only, ms)
+        long cm = ListenService.callMsNow(); o.put("call", callMs0 < 0 || cm < callMs0 ? "?" : (Object) ((cm - callMs0) / 1000)); callMs0 = cm;
+        try { o.put("busy", busy()); } catch (Throwable e) { o.put("busy", "?"); }
         boolean lan = ListenService.lanUp || Lan.homeSure(c), ts = false;
         try { ts = Ts.running(); } catch (Throwable ignored) { }
         o.put("home", lan ? "wifi" : ts ? "ts" : "none").put("ts", ts ? 1 : 0);
@@ -114,6 +117,27 @@ final class DevStats {
             if (top > seen) p.edit().putLong("stats_ends_at", top).apply();
         } catch (Throwable e) { Log.w("CC", "stats ends: " + e.getClass().getSimpleName()); }
         return a;
+    }
+
+    private static long callMs0 = -1;
+    private static java.util.Map<String, Long> thr0;
+    /** the main process's threads by name: the 4 busiest since the last line, «name:ms» (a new thread counts from zero) */
+    private static String busy() {
+        java.util.Map<String, Long> now = new java.util.HashMap<>();
+        File[] ts = new File("/proc/self/task").listFiles(); if (ts == null) return "?";
+        for (File t : ts) {
+            String st = first(t.getPath() + "/stat"); int a = st.indexOf('('), z = st.lastIndexOf(')'); if (a < 0 || z < a) continue;
+            String nm = st.substring(a + 1, z).replaceAll("[^A-Za-z0-9_.:-]", "").replaceAll("[0-9]+$", ""); if (nm.isEmpty()) nm = "?";
+            String[] p = st.substring(z + 2).split(" ");
+            try { now.merge(nm, (Long.parseLong(p[11]) + Long.parseLong(p[12])) * 10, Long::sum); } catch (Exception ignored) { }
+        }
+        java.util.Map<String, Long> was = thr0; thr0 = now;
+        if (was == null) return "?";
+        List<java.util.Map.Entry<String, Long>> d = new ArrayList<>();
+        for (java.util.Map.Entry<String, Long> e : now.entrySet()) { long v = e.getValue() - was.getOrDefault(e.getKey(), 0L); if (v > 0) d.add(new java.util.AbstractMap.SimpleEntry<>(e.getKey(), v)); }
+        d.sort((x, y) -> Long.compare(y.getValue(), x.getValue()));
+        StringBuilder b = new StringBuilder(); for (int i = 0; i < Math.min(4, d.size()); i++) b.append(i > 0 ? " " : "").append(d.get(i).getKey()).append(':').append(d.get(i).getValue());
+        return b.length() == 0 ? "-" : b.toString();
     }
 
     private static boolean stopped(Context c) { return c.getSharedPreferences("cc", Context.MODE_PRIVATE).getBoolean("stats_stop", false); }
