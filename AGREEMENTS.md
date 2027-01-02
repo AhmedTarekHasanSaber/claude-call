@@ -75,6 +75,12 @@ Rules for whoever changes this project (a person or Claude):
 - البيت ← `devices/stats.md`
 - مين يعمل إيه ← `devices/stats.md`
 - الاختبار ← `devices/stats.md`
+- المقياس ← `devices/study.md`
+- الشاشة ← `devices/study.md`
+- الصح ← `devices/study.md`
+- الكاميرتين ← `devices/study.md`
+- الحصة ← `devices/study.md`
+- المفتاح ← `devices/study.md`
 - فريدة on Koky's phone ← `family/koky.md`
 - فريدة on Layan's phone ← `family/layan.md`
 - TarekAIBrain leaves the NAS ← `house/house.md`
