@@ -14,7 +14,7 @@ class Stats(unittest.TestCase):
         self.d = tempfile.mkdtemp(); self.log, self.hdd = [], []
         for x in (D.L, D.AT, D.VERS, D._cnt): x.clear()
         D._st.update(read=False, night="")
-        D.setup(dir=lambda: self.d, file=self.d + "/vers.json", stop=self.d + "/stop", ssh=lambda day, b, n: (self.hdd.append((day, b, n)), (0, b""))[1], diag=self.log.append)
+        D.setup(dir=lambda: self.d, file=self.d + "/vers.json", stop=self.d + "/stop", carry=self.d + "/carry.gz", ssh=lambda day, b, n: (self.hdd.append((day, b, n)), (0, b""))[1], diag=self.log.append)
 
     def test_numbers_only_whatever_an_app_sends(self):
         x = line(1, name="مريم", app="com.whatsapp", place="النادي", ip="10.1.2.3", home="بيت مريم", her_mb="10.1.2.3", ends=[{"t": NOW, "why": "مريم قفلتها"}, {"t": NOW, "why": "crash", "text": "com.x"}])
@@ -27,6 +27,12 @@ class Stats(unittest.TestCase):
         b = {"lines": [line(i) for i in range(10)]}; D.take("tablet", "tablet", b, NOW); self.assertEqual(D.take("tablet", "tablet", b, NOW)[1]["n"], 0); self.assertEqual(len(D.L["tablet"]), 10)
         D.L.clear(); D._st["read"] = False; D._load(NOW); self.assertEqual(len(D.L["tablet"]), 10)
         self.assertEqual(D.take("tablet", "tablet", {"lines": [{}] * 301}, NOW)[0], 413); self.assertEqual(D.take("tablet", "tablet", [], NOW)[0], 400)
+
+    def test_a_new_container_loses_nothing(self):   # Jan 2: the restart emptied the RAM's file
+        D.take("tv", "tv", {"lines": [line(i) for i in range(5)]}, NOW); D.carry(NOW); os.remove(D._ram())
+        D.L.clear(); D._st["read"] = False; D.take("tv", "tv", {"lines": [line(i) for i in range(4, 7)]}, NOW); self.assertEqual(len(D.L["tv"]), 7)
+        self.assertFalse(os.path.exists(self.d + "/carry.gz")); self.assertEqual(len(open(D._ram()).readlines()), 7)
+        open(self.d + "/carry.gz", "wb").write(b"half"); D.L.clear(); D._st["read"] = False; D._load(NOW); self.assertEqual(len(D.L["tv"]), 7)   # (a broken one harms nothing)
 
     def test_all_is_well_and_what_isnt(self):
         D.take("a", "phone", {"lines": [line(i) for i in range(24)]}, NOW); r = D.row("a", NOW); self.assertIn(": OK", r); self.assertIn("cpu 0%", r); self.assertIn("late frames ?", r)

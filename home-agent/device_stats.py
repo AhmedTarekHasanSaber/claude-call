@@ -1,9 +1,9 @@
 """The numbers of every device one of his apps runs on (Jan 2, 2027, he said «خلي كل ال apps ترجع statistics بخصوص الجهاز اللي شغاله عليه عشان تستعمل فتطوير ال apps كلها و تتاكد انه مش عامل
 مشاكل عالجهاز اللي هيا عليه»; the contract: notes/devices/stats.md). One door for every kind: `take(device, kind, obj)`.
 · Numbers only. A field is a known one, its value a number or «?» (not read); the few words there are come from fixed lists. Anything else is dropped here, whatever an app sends: no name, no place, no address.
-· The last day is in RAM (the ring's tmpfs: it lives through a restart of the agent). 14 days on the HDDs, written once a night, a file a day. What each build was like on each device (counts and sums): one small file in /data, once a night.
+· The last day is in RAM (the ring's tmpfs). A restart makes the container again and empties it (Jan 2: the morning's lines were lost): on the way out they go to one small packed file in /data, read and removed on the way in. 14 days on the HDDs, written once a night, a file a day. What each build was like on each device (counts and sums): one small file in /data, once a night.
 · `house farida stats` = a line per device with its verdict; `house farida stats <device> [n]` = its last lines."""
-import collections, json, os, re, statistics, threading, time
+import atexit, collections, gzip, json, os, re, statistics, threading, time
 
 NUM = {"t", "v", "sdk", "cores", "front", "scr", "up_s", "ram_free_mb", "ram_mb", "low", "load", "heat", "disk_free_mb", "bat", "chg", "bat_c", "her_mb", "cpu_ms", "render_mb", "render_cpu_ms",
        "mic", "cam", "gps", "anim", "overlay", "a11y", "a11y_ev", "wake", "frames", "late", "ui_ms", "ts", "rx_kb", "tx_kb"}
@@ -12,7 +12,7 @@ KINDS = ("phone", "tablet", "car", "tv", "admin", "board")
 WHY = ("crash", "anr", "lowmem", "hand", "self", "killed", "update", "other")
 DAY, KEEP, MOST, DAYS, A_DAY, LONG = 86400, 1500, 300, 14, 3000, 4096   # (1500 lines: a day of the car's, one a minute)
 L, AT, VERS = {}, {}, {}   # {device: its lines}, {device: when it last sent}, {device: {build: {...}}}
-_h = {"stop": "/data/devstats_stop", "dir": lambda: "/tmp", "file": "/data/device_stats.json", "ssh": None, "diag": None, "name": lambda d: d}
+_h = {"stop": "/data/devstats_stop", "dir": lambda: "/tmp", "file": "/data/device_stats.json", "carry": "/data/devstats_carry.gz", "ssh": None, "diag": None, "name": lambda d: d}
 _lock = threading.RLock(); _cnt = {}   # {device: [the day, how many lines it sent in it]}
 _st = {"read": False, "night": "", "said": {}}
 
@@ -79,17 +79,37 @@ def _take(dev, kind, obj, now=None):
     if bad and _h["diag"]: _h["diag"](f"device numbers: {dev}: it ended by itself {len(bad)} times ({', '.join(sorted(set(bad)))}), build {new[-1].get('v', '?')}")
     return 200, {"ok": True, "n": len(new), "stop": False}
 
+def _all(now): return "".join(json.dumps({"d": d, **x}) + "\n" for d, q in L.items() for x in q if x["t"] > now - 2 * DAY)
+
+def carry(now=None):
+    """on the way out: the RAM's lines to one small file (a write at a restart, never in between)"""
+    with _lock:
+        b = _all(now or time.time()) if _st["read"] else ""
+        if not b: return
+        try:
+            with open(os.open(_h["carry"] + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f: f.write(gzip.compress(b.encode(), 6))
+            os.replace(_h["carry"] + ".tmp", _h["carry"])
+        except OSError: pass
+
 def _load(now=None):
     with _lock:
         if _st["read"]: return
         _st["read"] = True; now = now or time.time()
-        try:
-            with open(_ram(), encoding="utf-8") as f:
-                for l in f:
-                    try: x = json.loads(l); d = x.pop("d"); t = x["t"]
-                    except (ValueError, KeyError, AttributeError, TypeError): continue
-                    if t > now - 2 * DAY: L.setdefault(d, collections.deque(maxlen=KEEP)).append(x); AT[d] = max(AT.get(d, 0), t)
-        except OSError: pass
+        got, carried = {}, 0
+        for how, fp in ((gzip.open, _h["carry"]), (open, _ram())):
+            try:
+                with how(fp, "rt", encoding="utf-8") as f:
+                    for l in f:
+                        try: x = json.loads(l); d = x.pop("d"); t = x["t"]
+                        except (ValueError, KeyError, AttributeError, TypeError): continue
+                        if t > now - 2 * DAY: got.setdefault(d, {})[t] = x; carried += how is gzip.open
+            except (OSError, EOFError, ValueError): pass
+        for d, q in got.items(): L[d] = collections.deque((q[t] for t in sorted(q)), maxlen=KEEP); AT[d] = max(AT.get(d, 0), *q)
+        if carried:
+            try:
+                with open(_ram(), "w", encoding="utf-8") as f: f.write(_all(now))
+                os.remove(_h["carry"])
+            except OSError: pass
         try:
             with open(_h["file"], encoding="utf-8") as f: d = json.load(f)
             if isinstance(d, dict): VERS.update({k: v for k, v in d.items() if isinstance(v, dict)})
@@ -176,7 +196,7 @@ def night(now=None):
                 if s["n"] < 12: continue   # (an hour of it at least)
                 VERS.setdefault(d, {})[str(int(v))] = {k: s[k] for k in ("n", "cpu", "cpu_back", "her_mb", "low", "late", "bat_h", "ends")}
             if d in VERS: VERS[d] = {k: VERS[d][k] for k in sorted(VERS[d], key=int)[-6:]}
-        body = json.dumps(VERS); keep = "".join(json.dumps({"d": d, **x}) + "\n" for d, q in L.items() for x in q if x["t"] > now - 2 * DAY)
+        body = json.dumps(VERS); keep = _all(now)
         try:
             with open(_ram() + ".new", "w", encoding="utf-8") as f: f.write(keep)
             os.replace(_ram() + ".new", _ram())
@@ -194,6 +214,7 @@ def night(now=None):
 
 def loop():
     """at 2:50 at night, when the album's work has the HDDs awake already"""
+    atexit.register(carry); _load()
     while True:
         time.sleep(300); n = time.localtime(); d = time.strftime("%Y-%m-%d", n)
         if (n.tm_hour, n.tm_min) >= (2, 50) and n.tm_hour < 6 and _st["night"] != d:
