@@ -1076,6 +1076,11 @@ def serve_clips(outside=False):
                     return self._tv2_stream()
                 if p.startswith("/farida/"):   # «فريدة» on the tablet: her clock's weather, her cameras, her updates
                     return self._farida(p)
+                if p == "/newstv/info":   # Jan 2, 2027 he said «لما ادوس علي زرار info يقوم مشغل النشره عالتلفزيون» (the whole bulletin): the remote's INFO key on the TV (Keys.java), from the TV alone
+                    try: tvip = open("/data/tv_ip").read().strip()
+                    except OSError: tvip = ""
+                    if not tvip or self.client_address[0] != tvip: return self._send(403, {"error": "no"})
+                    ok, why = farida_news_tv.start(); diag("farida news tv: the remote's INFO key: " + ("on" if ok else why)); return self._send(200, {"ok": ok, "why": why})
                 if p.startswith("/newstv/"):   # Dec 31: his bulletin as a film, for the TV alone (its key)
                     if p.count("/") == 3:   # the remote's keys while it plays (Farida TV)
                         r = farida_news_tv.remote(p, urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)); return self._send(404, {"error": "no"}) if r is None else self._send(200, r)

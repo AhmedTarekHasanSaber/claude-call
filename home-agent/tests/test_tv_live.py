@@ -170,3 +170,26 @@ class BulletinMoreWaits(unittest.TestCase):
 
     def test_nothing_more_goes_on(self):
         self.assertIn("} else if (more) {   // nothing (more): the line again", self.src)
+
+
+class InfoKey(unittest.TestCase):
+    """He said Jan 2, 2027: «لما ادوس علي زرار info يقوم مشغل النشره عالتلفزيون», the whole bulletin (his answer)."""
+    root = os.path.join(os.path.dirname(__file__), "..", "..")
+    def read(self, *p): return open(os.path.join(self.root, *p)).read()
+
+    def test_the_tv_takes_only_info(self):
+        k = self.read("tv", "app", "src", "main", "java", "com", "claudecall", "tv", "Keys.java")
+        self.assertIn("if (e.getKeyCode() != KeyEvent.KEYCODE_INFO) return false;", k)   # every other key goes on
+        self.assertIn('"/newstv/info"', k)
+        m = self.read("tv", "app", "src", "main", "AndroidManifest.xml")
+        self.assertIn('android:name=".Keys"', m); self.assertIn("BIND_ACCESSIBILITY_SERVICE", m)
+        x = self.read("tv", "app", "src", "main", "res", "xml", "keys.xml")
+        self.assertIn('android:canRetrieveWindowContent="false"', x); self.assertIn("flagRequestFilterKeyEvents", x)
+
+    def test_the_house_turns_it_on_and_answers_the_tv_alone(self):
+        self.assertIn("settings put secure enabled_accessibility_services", self.read("home-agent", "tv.sh"))
+        a = self.read("home-agent", "agent.py")
+        i = a.index('if p == "/newstv/info":'); blk = a[i:i + 700]
+        self.assertIn("self.client_address[0] != tvip", blk)
+        self.assertIn("farida_news_tv.start()", blk)
+        self.assertLess(i, a.index('if p.startswith("/newstv/"):'))
