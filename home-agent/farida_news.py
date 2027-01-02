@@ -712,7 +712,7 @@ def record(text, connect=None, n=None, cap=TAKES_DAY):   # n: whose count of the
     best = (0, b"")
     for ask in (f"إنتي مذيعة الصبح في البيت: اقري الكلام ده بصوت دافي وواضح ونشيط زي ما هو بالظبط: «{text}»", f"قولي بصوتك الكلام ده زي ما هو من أوله لآخره: «{text}»", f"اقري الجملة دي زي ما هي بالظبط: «{text}»"):
         if n["n"] >= cap: break
-        n["n"] += 1; gk, voice = _voice(); pcm = farida_say.trim(farida_say.session(gk, voice, ask, connect, limit=75)); g, why = judge(text, pcm); _st["why"] = why or _st["why"]
+        n["n"] += 1; gk, voice = _voice(); farida_say._st["fg"] = time.time(); pcm = farida_say.trim(farida_say.session(gk, voice, ask, connect, limit=75)); g, why = judge(text, pcm); _st["why"] = why or _st["why"]
         if g >= farida_say.GOOD: return farida_say.pack(pcm)
         if g > best[0]: best = (g, pcm)
     return farida_say.pack(best[1]) if best[0] >= FAIR else b""

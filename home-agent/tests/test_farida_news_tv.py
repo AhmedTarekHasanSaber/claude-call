@@ -75,7 +75,9 @@ class TV(unittest.TestCase):
         while not T._st["now"] and T._st["on"]: self.nap(.01)
         self.assertEqual({k: T.progress()[k] for k in ("step", "pct", "up")}, {"step": "play", "pct": 100, "up": True}); t = time.time()
         while not self.snd and time.time() - t < 20: self.nap(.02)
-        self.assertRegex(self.snd[0], r"its sound: aac 48000 stereo, -[\d.]+ LUFS, peak -[\d.]+ dB"); self.focus = "com.google.launcher/x"; self.over(); self.assertEqual(T.progress()["pct"], 0)
+        self.assertRegex(self.snd[0], r"its sound: aac 48000 stereo, -[\d.]+ LUFS, peak -[\d.]+ dB"); self.focus = "com.google.launcher/x"; self.over(); self.assertEqual(T.progress()["pct"], 0); self.assertEqual(T.progress()["why"], "")
+        T._st["why"] = "no player came up"; self.assertEqual(T.progress()["why"], "التلفزيون مافتحش النشرة"); self.assertTrue(T.progress()["card"])
+        with mock.patch.object(T, "CARD_OFF", self.d + "/off"): T.cmd("card off"); self.assertFalse(T.progress()["card"]); T.cmd("card on"); self.assertTrue(T.progress()["card"])
 
     def test_to_its_end_and_back_as_it_was(self):
         T.ahead(); self.assertEqual(T.post({"tv": 1, "at": "house"}), {"ok": True, "why": ""})

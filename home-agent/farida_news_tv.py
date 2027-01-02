@@ -276,12 +276,15 @@ def _join(fs):
     with open(lst, "w") as f: f.write("".join(f"file '{x}'\n" for x, _ in fs))
     return not _run(["-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart", os.path.join(d, "now.mp4")]).returncode
 
+NOT = {"wake": "التلفزيون مارضيش يصحى", "nothing drawn": "النشرة لسه مارسمتش", "no room": "مفيش مكان في الذاكرة دلوقتي", "camera": "الكاميرات خدت التلفزيون", "guest": "فيه ضيف، ومفيش أخبار تتعرض دلوقتي",
+       "no player": "التلفزيون مافتحش النشرة"}   # (what he reads on the card when it doesn't come)
+CARD_OFF = "/data/newstv_card_off"   # the TV's loading card held off from here, with no new app
 def progress():
     """GET /newstv/progress, for the TV's «loading» screen (Jan 2, he said «يطلع شاشة فيها لودينج… فيها برسنتج وخط بيلود… لحد ما تكتمل»): what is really done of it, never a clock's guess:
     {on, step: draw | join | wake | open | play, n, of: the stories drawn, pct, up: it is on the TV now, why: why it isn't}"""
     step, n, of = _st["pg"]; up = bool(_st["on"] and _st["now"]); step = "play" if up else step if _st["on"] else ""
     pct = 100 if up else {"draw": round(80 * n / of) if of else 0, "join": 82, "wake": 88, "open": 94}.get(step, 0)
-    return {"on": _st["on"], "step": step, "n": n, "of": of, "pct": pct, "up": up, "why": "" if _st["on"] else _st["why"]}
+    return {"on": _st["on"], "step": step, "n": n, "of": of, "pct": pct, "up": up, "why": "" if _st["on"] else next((b for a, b in NOT.items() if a in _st["why"]), _st["why"] and "ماقدرتش أطلّع النشرة دلوقتي"), "card": not os.path.exists(CARD_OFF)}
 
 def _heard(f):
     """Jan 2, he said «الصوت بتاع النشره بقي مكتوم و بايظ»: what the film's sound is and how loud the TV stands, in the log: ours or the TV's"""
@@ -413,5 +416,9 @@ def loop():
         except Exception as e: _st["why"] = "ahead: " + type(e).__name__
         time.sleep(120)
 
-def cmd():
+def cmd(a=""):
+    if a in ("card off", "card on"):   # the TV's loading card
+        if a == "card off": open(CARD_OFF, "w").close()
+        elif os.path.exists(CARD_OFF): os.remove(CARD_OFF)
+        return "the TV's loading card is " + a[5:]
     s = state(); return f"the bulletin for the TV: {s['films']} of {len(_items())} stories drawn, {s['mb']} MB in RAM; " + ("ON THE TV now" if s["on"] else "not on the TV") + (f"; {s['why']}" if s["why"] else "")

@@ -10969,6 +10969,7 @@ def _farida_act_done(v):
 _fnow = {"t": 0.0, "v": None}
 NOW_OLD = 90
 
+def _farida_in_talk(): return bool(_fnow["v"]) and _fnow["v"][0][2] == "1" and time.time() - _fnow["t"] < 30   # Jan 2: somebody talks with her on the tablet now: Google's share is theirs
 def _farida_guest(): return bool(_fnow.get("g")) and _fnow["t"] - _fnow["g"] >= 4 and time.time() - _fnow["t"] < 30   # Jan 1: somebody who isn't of the house is in front of the tablet now (its own word, said twice: one glimpse of a face she doesn't know isn't a guest; never who)
 def _farida_now_in(raw, act="", mic="", app="", cam="", g=""):
     """app: which app of the tablet is in front (show = "app"): its id (farida_apps), or "other" for one opened without her"""
@@ -13192,7 +13193,7 @@ def farida_cmd(what):
     if what == "genie" or what.startswith("genie "): return farida_genie.cmd(what[6:])   # Dec 29: «الجنية فريدة»: counts; "genie get id|article|name;;…" = these pictures now; "genie del <name>"
     if what == "road" or what.startswith("road "): return farida_news.farida_road.cmd(what[5:])   # Dec 31: the way to work now
     if what == "stats" or what.startswith("stats "): return device_stats.cmd(what[6:])   # Jan 2: every device's numbers and its verdict (only looking)
-    if what == "news tv": return farida_news_tv.cmd()   # (only looking: never put on the TV from here)
+    if what in ("news tv", "news tv card on", "news tv card off"): return farida_news_tv.cmd(what[8:])   # (only looking: never put on the TV from here)
     if what == "news" or what.startswith("news "): return farida_news.cmd(what[5:])   # Dec 28: the morning bulletin: how far it is; "news make", "news heads"
     if what == "faces album":   # Dec 28: would the album's faces name the looks her own camera took: numbers only
         album_faces._load()
@@ -17597,7 +17598,7 @@ if __name__ == "__main__":
     threading.Thread(target=farida_clear_loop, daemon=True, name="farida-clear-loop").start()
     farida_dnd.setup(on=farida_meet.busy, send=lambda q: ntfy.publish("q", q), out=lambda q: (ntfy.keep("q", q), ntfy._post("q", q)), answer=lambda a: ntfy.publish("a", a), url=lambda: f"{ntfy.SERVER}/{ntfy.CHANNEL}-q" if ntfy.CHANNEL else "", diag=diag); threading.Thread(target=farida_dnd.watch, daemon=True).start(); ntfy.GATE[0] = farida_dnd.gate; threading.Thread(target=farida_dnd.loop, daemon=True).start()   # Dec 30: in a meeting his phone doesn't ring
     threading.Thread(target=farida_meet.loop, daemon=True).start()   # build 85: the meetings' pieces to words, their summaries
-    farida_say.setup(conf=_farida_conf, heard=_say_heard, diag=diag, busy=lambda: bool(farida_meet.holds()), think=_board_think); threading.Thread(target=farida_say.loop, daemon=True).start(); threading.Thread(target=farida_places_loop, daemon=True, name="places-voice").start()   # build 100: the stars board's sentences in her voice
+    farida_say.setup(conf=_farida_conf, heard=_say_heard, diag=diag, busy=lambda: bool(farida_meet.holds()) or _farida_in_talk(), think=_board_think); threading.Thread(target=farida_say.loop, daemon=True).start(); threading.Thread(target=farida_places_loop, daemon=True, name="places-voice").start()   # build 100: the stars board's sentences in her voice
     farida_news.setup(diag=diag, gem=_gem_json, wx=_news_wx, house=_news_house, shots=_news_shots, shot=_news_shot, name=lambda: _farida_conf().get("call"), busy=lambda: bool(farida_meet.holds()), model=AGENT_MODEL, phone=lambda: PHONE_APP.get("vc"), send=lambda m: ntfy.publish("q", {**WHO, **m})); threading.Thread(target=farida_news.loop, daemon=True, name="news").start()   # Dec 28: his morning bulletin
     device_stats.setup(dir=_snap_dir, ssh=_stats_keep, diag=diag); threading.Thread(target=device_stats.loop, daemon=True, name="device-stats").start()
     farida_news.setup(ontv=farida_news_tv.post); farida_news_tv.setup(tv=tv, base=_clips_url, diag=diag, hold=lambda: bool(farida_meet.holds()), take=_tv_take, restore=_tv_restore, release=_tv_release, wake=_tv_news_wake, player=_tv_news_player, vol=_tv_news_vol, keep=lambda: TV_ORIGIN.get("by") == "bulletin" and TV_ORIGIN.update(t=time.time()),
