@@ -207,7 +207,8 @@ case "$cmd" in
   ui) connect || exit 1   # what is on the screen as text: every view's text / description and where it is (read-only)
     a shell uiautomator dump /sdcard/ccui.xml >/dev/null 2>&1 && a shell cat /sdcard/ccui.xml 2>/dev/null | tr -d '\r' ;;
   tap) connect || exit 1; a shell input tap "$1" "$2" ;;   # tv tap X Y: a touch at that point of the screen
-  close) connect && a shell am force-stop "$1" && echo "stopped $1" ;;
+  close) connect && a shell am force-stop "$1" && echo "stopped $1"
+    if [ "$1" = "$TVP" ]; then "$0" exempt >/dev/null 2>&1; fi; true ;;   # (our app: its INFO-key service back after the force-stop)
   live) connect || exit 1   # tv live <base64 of the camera list>: Claude TV shows them straight from the cameras
     awake || key KEYCODE_WAKEUP
     a shell am start -n $TVC.LiveActivity --es cams "$1" >/dev/null 2>&1 && echo "Claude TV: live" ;;
@@ -266,7 +267,7 @@ case "$cmd" in
     a shell settings put global stay_on_while_plugged_in 0 >/dev/null 2>&1   # let the screen idle (else it never dreams)
     a shell settings put system screen_off_timeout 120000 >/dev/null 2>&1    # 2 min with no use -> the daydream starts
     a shell settings put secure sleep_timeout 1020000 >/dev/null 2>&1        # screen off ~15 min after it starts (2 + 15)
-    U=$("$0" exempt | sed -n "s/.*uid=//p")
+    U=$("$0" exempt | sed -n "s/.*uid=//p")   # (uid and keys=on|off|none)
     echo "screensaver=$(a shell settings get secure screensaver_components | tr -d '\r') on=$(a shell settings get secure screensaver_enabled | tr -d '\r') idle=2m off=17m net-exempt uid=${U:-?}" ;;
   exempt) connect || exit 1   # our app on the TV may always use the network (also with the photos shut: the cameras and the clips need it too, and a new app has none of this yet)
     # Dec 21: the TV pinged the NAS fine while our app couldn't open a single connection to it (the screensaver said
@@ -280,7 +281,18 @@ case "$cmd" in
     a shell am set-standby-bucket $P active >/dev/null 2>&1
     [ -n "$U" ] && a shell cmd netpolicy add restrict-background-whitelist $U >/dev/null 2>&1
     a shell cmd power set-low-power-standby-enabled false >/dev/null 2>&1   # Google TV's standby network cut (Android 13+)
-    echo "net-exempt uid=${U:-?}" ;;
+    # Jan 2, 2027 he said «لما ادوس علي زرار info يقوم مشغل النشره عالتلفزيون»: the app's INFO-key service (Keys.java, key
+    # events only) is turned on, kept beside any other the TV has on
+    K=$P/.Keys
+    if a shell pm dump $P 2>/dev/null | grep -q "$P/.Keys\|$P/$P.Keys"; then
+      L=$(a shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')
+      case ":$L:" in *":$K:"*) ;; *) [ -z "$L" ] || [ "$L" = null ] && L=$K || L="$L:$K"
+        a shell cmd appops set $P ACCESS_RESTRICTED_SETTINGS allow >/dev/null 2>&1
+        a shell settings put secure enabled_accessibility_services "$L" >/dev/null 2>&1
+        a shell settings put secure accessibility_enabled 1 >/dev/null 2>&1 ;; esac
+      a shell dumpsys accessibility 2>/dev/null | grep -q "$P/.Keys\|$P/$P.Keys" && KS=on || KS=off
+    else KS=none; fi
+    echo "net-exempt uid=${U:-?} keys=$KS" ;;
   dreamstate) connect || { echo "wake=off"; exit 0; }   # read-only: is our photo screensaver on the screen now?
     W=$(a shell dumpsys power 2>/dev/null | tr -d '\r' | sed -n 's/.*mWakefulness=\([A-Za-z]*\).*/\1/p' | head -1)
     D=$(a shell dumpsys dreams 2>/dev/null | tr -d '\r' | grep -i -c 'claudecall.tv.*PhotoDream')
@@ -288,6 +300,7 @@ case "$cmd" in
     echo "wake=${W:-?} dream=$D top=${T:-?}" ;;
   photofix) connect || exit 1   # the screensaver shows but the app can't reach the NAS: a fresh app process, the screensaver again
     a shell am force-stop $TVP >/dev/null 2>&1
+    "$0" exempt >/dev/null 2>&1   # (a force-stop can take its INFO-key service off: it is put back)
     sleep 2
     a shell am start -n com.android.systemui/.Somnambulator >/dev/null 2>&1 && echo "app restarted, screensaver started again" || echo "app restarted; couldn't start the screensaver" ;;
   photodiag) connect || exit 1   # read-only: why Claude TV may not reach the NAS (its network rules + its own last lines)

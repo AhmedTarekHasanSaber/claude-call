@@ -559,7 +559,7 @@ HI_EVE = ["مساء الخير{}! دي أهم حاجات حصلت في مصر ا
 # the way to work right now (Dec 31, farida_road.py): asked again every 9 min of the morning (every day since Jan 1), kept in RAM only; what is on is the last one whose words are recorded, never one older than STALE
 _road = {"on": None, "t": 0.0, "n": 0, "day": ""}
 def _road_now(d, now=None):
-    w, now = _road["on"], now or time.time(); return w if w and not d.get("ed") and d.get("day") == time.strftime("%F", time.localtime(now)) and 0 <= now - w["card"]["t"] < farida_road.STALE else None
+    w, now = _road["on"], now or time.time(); return w if w and not d.get("ed") and d.get("day") == time.strftime("%F", time.localtime(now)) and 0 <= now - w["t"] < farida_road.STALE else None
 
 
 def _road_step(now, connect=None):
@@ -569,8 +569,8 @@ def _road_step(now, connect=None):
     if _road["day"] != day: _road.update(day=day, n=0)
     r = farida_road.once(now)
     if not r: _diag("the way to work: " + farida_road._st["why"]); return
-    t = farida_road.say(r)
-    for p in parts(t):
+    two = farida_road.two(r)
+    for p in [p for x in two for p in parts(farida_road.say(x))]:
         if _has(key(p) + ".ogg"): continue
         if _road["n"] >= 90: return   # (a sentence each; up to six people since Jan 2)
         _road["n"] += 1
@@ -578,15 +578,15 @@ def _road_step(now, connect=None):
         except farida_say.Later: b = b""
         if not b: _road["t"] = now - farida_road.every(now) + 120; return   # (the one before stays while it is fresh)
         _save(key(p) + ".ogg", b)
-    first = _road["on"] is None; _road["on"] = {"h": farida_road.head(r), "say": t, "card": farida_road.card(r)}
-    if first: _diag(f"the way to work: {len(r['l'])} ways, ready")
+    first = _road["on"] is None; _road["on"] = {"l": [{"h": farida_road.head(x), "say": farida_road.say(x), "card": farida_road.card(x)} for x in two], "t": r["t"]} if two else None
+    if first and two: _diag(f"the way to work: {len(r['l'])} ways, ready")
 
 
 def rows(d):
     """the bulletin in its order: [{k, h, say, more, src, id, priv}]"""
     items = d.get("items") or []; out = []
     if d.get("hello"): out.append({"k": "eve" if d.get("ed") else "hello", "h": "مساء الخير" if d.get("ed") else "صباح الخير", "say": d["hello"], "id": "hello"})
-    if (w := _road_now(d)): out.append({"k": "road", "h": w["h"], "say": w["say"], "id": "road", "src": "TomTom", "road": w["card"]})
+    if (w := _road_now(d)): out += [{"k": "road", "h": x["h"], "say": x["say"], "id": "road" + "2" * i, "src": "TomTom", "road": x["card"]} for i, x in enumerate(w["l"])]   # (the people's, then his ticked places')
     if d.get("house"): out.append({"k": "house", "h": "البيت من امبارح بالليل", "say": d["house"], "id": "house", "priv": True})
     if d.get("usd") and not d.get("ed"): h, s, m = usd_say(d["usd"]); out.append({"k": "usd", "h": h, "say": s, "more": m, "src": "متوسط السوق", "id": "usd", "usd": d["usd"]})
     last = ""
