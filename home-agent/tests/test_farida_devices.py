@@ -48,6 +48,12 @@ class Base(unittest.TestCase):
 
 
 class ForwardAndBack(Base):
+    def test_no_question_of_androids_on_their_phones(self):   # Jan 2: 184 opened a question on a girl's phone
+        self.before(); i, j = D.of(K1), D.of(K2); T = 1_800_000_000; D.heard(i, "lan", T, ip="127.0.0.5"); D.heard(j, "lan", T, ip="127.0.0.6")
+        self.assertEqual([K.asks({"dev": x}) for x in ({"sdk": "30", "src": "1"}, {"sdk": "34", "src": "1.asks"}, {"sdk": 34, "upd": "asks: this Android wants its question"}, {"sdk": "34", "src": "1"}, {})], [True, True, True, False, None])
+        self.assertEqual(D.quiet("127.0.0.5"), i); D.asks(j, False); D.asks(i, True); self.assertEqual((D.quiet("127.0.0.5"), D.quiet("127.0.0.6"), D.quiet("127.0.0.7"), D.quiet("")), (i, "", "", ""))
+        D.VIA.clear(); D._via["read"] = False; self.assertEqual(D.quiet("127.0.0.5"), i); self.assertIn("HELD", D.view()); self.assertNotIn("127.0.0", D.view())   # (a restart keeps it)
+        D.let(i, T); self.addCleanup(D._via.pop, "let", None); self.assertEqual((D.quiet("127.0.0.5", T + 60), D.quiet("127.0.0.5", T + 1801)), ("", i)); D.asks(i, False); self.assertEqual(D.quiet("127.0.0.5", T + 9999), "")
     def test_where_each_spoke_from_lives_through_a_restart(self):   # Jan 2: does every phone reach the house from outside?
         self.before(); i = D.of(K1); D.heard(i, "lan", NOW := 1_800_000_000); self.assertIn("now by the home Wi-Fi, over Tailscale: never yet", D.view(now=NOW))
         D.heard(i, "ts", NOW + 1); D.heard(i, "lan", NOW + 60); self.assertEqual(os.stat(self.d.name + "/farida_via.json").st_mode & 0o777, 0o600)   # (written at once the first time)
