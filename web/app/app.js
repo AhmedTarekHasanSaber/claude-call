@@ -4327,7 +4327,7 @@
         c.innerHTML = `<small class="wrap ${d.key ? "ok" : "warn"}">${esc(tr(d.key ? "✓ مفتاح TomTom محفوظ في البيت" : "لسه مفيش مفتاح TomTom: حطه من الإعدادات ← الاتصال ← مفاتيح الـ API"))}</small>
           ${ctl ? `<small class="wrap fhst">${esc(tr("علّم على اللي يتقال في نشرة الصبح، و«↑» يطلّعه في الترتيب"))}</small>` : ""}${ppl.map((x, i) => pick(x.id, tr("مشوار") + " " + (x.name || nameOf(x.id)), i)).join("")}
           ${d.key ? `<div class="fbadd"><button class="opt" id="fprtry">${esc(tr("جرّب دلوقتي"))}</button></div>` : ""}
-          ${d.today ? `<small class="wrap" dir="auto" data-noi18n>${esc(String(d.today))}</small>` : ""}${said ? `<small class="wrap fprsaid" dir="auto" data-noi18n>${esc(String(said))}</small>` : ""}`;
+          ${typeof d.today === "string" && d.today.trim() ? `<small class="wrap" dir="auto" data-noi18n>${esc(d.today)}</small>` : ""}${said ? `<small class="wrap fprsaid" dir="auto" data-noi18n>${esc(String(said))}</small>` : ""}`;
         // Jan 2 (he said «شيل شغل ماما، وشغلي خليها زي الباقيين و بنفس الطريقه مشوار <اسمه>»): no «her» row (she is a person in «الأشخاص» like the rest),
         // his row is «مشوار» and his name like everybody's; a place still chosen for «her» is taken off once, so the bulletin stops saying it
         if (to.her && !(o && o.to && "her" in o.to)) setTimeout(() => road({ to: { her: "" } }), 0);
