@@ -16718,7 +16718,7 @@ def devices(msg, out=None):
             except ValueError as e: ntfy.keep("st", {"id": rid, "kind": "devices", "error": str(e)}); return
         if op == "farida_road":   # Dec 31: TomTom's key and whose work is where, from his app (home Wi-Fi / Tailscale only; never ntfy; the key is in no answer)
             if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out": ntfy.keep("st", {"id": rid, "kind": "devices", "error": "home door only"}); return
-            try: ntfy.keep("st", {"id": rid, "kind": "devices", "farida_road": farida_news.farida_road.op(req)}); return
+            try: r = farida_news.farida_road.op(req); ntfy.keep("st", {"id": rid, "kind": "devices", "farida_road": r, **({"result": r["result"]} if r.get("result") else {})}); return   # (Jan 2: its words beside it too, where his page reads them)
             except ValueError as e: ntfy.keep("st", {"id": rid, "kind": "devices", "error": str(e)}); return
         if op == "farida_place_test":   # Dec 29: {place, kind: near | arrive | leave, who: him | her}
             if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out":

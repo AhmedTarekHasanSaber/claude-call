@@ -45,6 +45,29 @@ class Road(unittest.TestCase):
             self.assertIn("k2", R._load()["to"]); R.sync(); self.assertNotIn("k2", R._load()["to"]); self.assertEqual(R._load()["key"], KEY)
             farida_places._more["k2"] = {"name": "هنا"}; self.assertNotIn("k2", R.op({})["to"])   # (the next one with the same id begins with no place)
 
+    def test_his_switch_on_each_place(self):   # Jan 2: «كل شخص ليه مكان شغل … ومتعلم check mark … يتعمله كارت فالنشره»
+        P2 = dict(P, pclub=(30.0644, 31.3357), pfar=(31.2, 29.9)); get = lambda u: tom()
+        with mock.patch.object(farida_places, "point", P2.get), mock.patch.object(farida_places, "known", lambda: P2), mock.patch.object(farida_places, "name", lambda k, v=None: {"pclub": "النادي"}.get(k, k)):
+            R._save({"key": KEY, "to": {"her": "pabcd"}}); self.assertEqual(R.op({})["news"], ["work", "pabcd"])   # (never touched: as it was)
+            self.assertEqual([x["who"] for x in R.once(NOW, get)["l"]], ["him", "her"])
+            r = R.op({"news": {"pabcd": 0}}); self.assertEqual(r["news"], ["work"]); self.assertIn("اتشال", r["result"]); self.assertEqual([x["who"] for x in R.once(NOW, get)["l"]], ["him"])   # (her place's switch off: no card for her)
+            r = R.op({"news": {"pclub": 1}}); self.assertEqual(r["news"], ["work", "pclub"]); self.assertIn("هيظهر", r["result"])
+            x = R.once(NOW, get); self.assertEqual([q["who"] for q in x["l"]], ["him", "p:pclub"]); self.assertIn("وطريق النادي حوالي", R.say(x)); self.assertEqual([q["n"] for q in R.card(x)["l"]], ["شغلك", "النادي"])   # (a place nobody was given: by its own name)
+            R.op({"to": {"her": "pclub"}}); x = R.once(NOW, get); self.assertEqual([q["who"] for q in x["l"]], ["him", "her"]); self.assertIn("مريم", R.say(x))   # (given to her: the card is hers)
+            R.op({"news": {"work": 0}}); self.assertEqual([q["who"] for q in R.once(NOW, get)["l"]], ["her"]); R.op({"news": {"pclub": 0}}); R._st["last"] = {}; self.assertIsNone(R.once(NOW, lambda u: self.fail("asked with every switch off")))
+            R.op({"news": {"work": 1}}); R.op({"to": {"her": "pabcd"}}); self.assertEqual(R.op({})["news"], ["work", "pabcd"]); R.op({"news": {"work": 0, "pabcd": 0}}); R.op({"to": {"her": "pclub"}})   # (a place newly given to her: its switch goes on by itself)
+            P2["pnew"] = None
+            with mock.patch.object(farida_places, "known", lambda: {k: v for k, v in P2.items() if v}): R.op({"news": {"pclub": 0}}); self.assertEqual(R._load()["news"], [])
+            for bad, why in (({"home": 1}, "مش موجود"), ({"nope": 1}, "مش موجود"), ({"pfar": 1}, "بعيد")):
+                with self.assertRaises(ValueError) as e: R.op({"news": bad})
+                self.assertIn(why, str(e.exception))
+            self.assertEqual(R.op({})["news"], [])
+            many = {f"pm{i}": (30.05 + i / 100, 31.3) for i in range(7)}; P2.update(many)
+            for k in list(many)[:6]: R.op({"news": {k: 1}})
+            with self.assertRaises(ValueError) as e: R.op({"news": {"pm6": 1}})
+            self.assertIn("6", str(e.exception)); self.assertEqual(len(R.op({})["news"]), 6); self.assertEqual(len(R.once(NOW, get)["l"]), 6)
+            P2.pop("pm0"); self.assertNotIn("pm0", R.op({})["news"]); self.assertNotIn(KEY, json.dumps(R.op({})))   # (a deleted place is gone from it)
+
     def test_the_key_is_told_to_nobody(self):
         with mock.patch.object(R, "_ask", side_effect=OSError("https://x/?key=" + KEY)): o = R.op({"key": KEY, "to": {"her": "pabcd"}})
         self.assertTrue(o["key"]); self.assertNotIn(KEY, json.dumps(o) + R.cmd() + R._st["why"]); self.assertEqual(os.stat(R.FILE).st_mode & 0o777, 0o600); self.assertNotIn("home", [x["id"] for x in o["places"]])

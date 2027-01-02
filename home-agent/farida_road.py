@@ -29,11 +29,25 @@ def _save(d):
     os.replace(FILE + ".tmp", FILE)
 def _ids(): return ["him", "her"] + [k for k in farida_places.MORE_IDS if k in farida_places._more]
 def _to(d=None): d = _load() if d is None else d; return {"him": "work", **{k: v for k, v in (d.get("to") or {}).items() if k in _ids()}}
-_name = lambda who: farida_places.who_name(who)
+MAXN = 6   # cards at most (the screen's and the TV's)
+_place = lambda who: who[2:] if who.startswith("p:") else ""
+_name = lambda who: farida_places.name(_place(who)) if _place(who) else farida_places.who_name(who)
+def _news(d=None):
+    """Jan 2, he said «عايز check mark … المسافه من البيت للمكان ده تظهر الصبح فنشره الاخبار ولا لا»: the places whose way is in the morning bulletin, his switch on each.
+    Never touched = the places his people already go to, as it was."""
+    k = farida_places.known(); return [x for x in _news_all(d) if x in k][:MAXN]
+def _news_all(d=None):
+    """as it is kept: a place without its point yet stays in it (it shows once it has one)"""
+    d = _load() if d is None else d; n = d.get("news"); return [str(x) for x in dict.fromkeys(n if isinstance(n, list) else [v for v in _to(d).values() if v]) if x != "home"]
+def _cards(d):
+    """[(who, place)]: everyone whose place has its switch on (the card is his, by his name), then the places with it on that nobody was given («p:<id>», by the place's name)"""
+    on = _news(d); out = [(w, p) for w, p in _to(d).items() if p in on]; used = {p for _, p in out}
+    return (out + [("p:" + p, p) for p in on if p not in used])[:MAXN]
+def _ok(who): return who in _ids() or _place(who) in farida_places.known() and bool(_place(who))
 def people():
     """Jan 2, he said «عايز الاشخاص dynamic مش static»: whoever he adds to his persons has a way here too"""
-    return [{"id": k, "name": _name(k)} for k in _ids()]
-def _whose(who): return "لشغلك" if who == "him" else "لشغل " + _name(who) if who == "her" else "لمشوار " + _name(who)
+    return [{"id": k, "name": farida_places.who_name(k)} for k in _ids()]
+def _whose(who): return "لـ" + _name(who) if _place(who) else "لشغلك" if who == "him" else "لشغل " + _name(who) if who == "her" else "لمشوار " + _name(who)
 _seen = {"k": None}
 def sync():
     """a person he deleted takes the place away with him: the next one added may be given the same id"""
@@ -78,7 +92,7 @@ def once(now=None, get=None):
     now = now or time.time(); d = _load(); key = d.get("key"); H = farida_places.point("home"); out = []; day = time.strftime("%F", time.localtime(now)); miss = _st["miss"] = {}; street = None
     if _st["day"] != day: _st.update(day=day, n=0)
     if not key or not H: _st["why"] = "no key" if not key else "no home"; return None
-    for who, k in _to(d).items():
+    for who, k in _cards(d):
         b = farida_places.point(k) if k else None
         if not b: continue
         far = farida_map.away(H, b)
@@ -110,9 +124,9 @@ WHY = {"accident": " بسبب حادثة على الطريق", "closed": " عش�
 def say(r):
     """what is read to him; the minutes to the nearest five (the same words again = the same recording)"""
     out = []
-    for x in (x for x in r["l"] if x["who"] in _ids()):
+    for x in (x for x in r["l"] if _ok(x["who"])):
         n = _name(x["who"]); to = "لشغلها" if x["who"] == "her" else "لمشوارها" if farida_places.who_fem(x["who"]) else "لمشواره"
-        t = ("الطريق لشغلك دلوقتي بياخد حوالي " if x["who"] == "him" else f"وطريق {n} {to} حوالي " if out else f"طريق {n} {to} دلوقتي حوالي ") + _time(x["min"]); d = abs(x["min"] - (x["usual"] or 0))
+        t = ("الطريق لشغلك دلوقتي بياخد حوالي " if x["who"] == "him" else (f"وطريق {n} حوالي " if out else f"طريق {n} دلوقتي حوالي ") if _place(x["who"]) else f"وطريق {n} {to} حوالي " if out else f"طريق {n} {to} دلوقتي حوالي ") + _time(x["min"]); d = abs(x["min"] - (x["usual"] or 0))
         t += {"": ".", "ok": "، وده الطبيعي في الوقت ده.", "fast": f"، أسرع من الطبيعي بحوالي {_time(d)}.", "slow": f"، أكتر من الطبيعي بحوالي {_time(d)}{WHY[x['why']]}.",
               "bad": f"، وده أعلى بكتير من الطبيعي، بحوالي {_time(d)} زيادة{WHY[x['why']]}. الأحسن النزول بدري."}[x["lv"]]
         out.append(t)
@@ -121,7 +135,7 @@ def head(r):
     w = {x["lv"] for x in r["l"]}; return "الطريق زحمة أكتر من الطبيعي" if "bad" in w else "الطريق أبطأ من الطبيعي" if "slow" in w else "الطريق دلوقتي" if w == {""} else "الطريق طبيعي"
 def card(r):
     """for the screen: no place, no point"""
-    return {"t": r["t"], "l": [{k: x[k] for k in ("who", "min", "usual", "km", "why", "lv")} | {"n": "شغلك" if x["who"] == "him" else _whose(x["who"])[1:]} for x in r["l"] if x["who"] in _ids()]}
+    return {"t": r["t"], "l": [{k: x[k] for k in ("who", "min", "usual", "km", "why", "lv")} | {"n": "شغلك" if x["who"] == "him" else _name(x["who"]) if _place(x["who"]) else _whose(x["who"])[1:]} for x in r["l"] if _ok(x["who"])]}
 
 def op(req):
     """his app at home: {} = how it is; {key: "…"} (tried at once; "" = taken away); {to: {who: place}}, who = him, her or anyone he added → never the key"""
@@ -139,13 +153,24 @@ def op(req):
             for w, p in req["to"].items():
                 if w not in _ids(): raise ValueError("الشخص ده مش موجود")
                 if p and p not in farida_places.known(): raise ValueError("المكان ده مش موجود")
+                if p and isinstance(d.get("news"), list) and p not in d["news"] and t.get(w) != p and len(_news(d)) < MAXN: d["news"] = d["news"] + [p]   # (a place newly given to somebody is wanted: its switch goes on, he may turn it off)
                 t[w] = p
             d["to"] = t; _save(d); res = res or "✓ اتحفظ"
+        if isinstance(req.get("news"), dict):   # his switch on a place: its way in the morning bulletin or not
+            n = _news_all(d); H = farida_places.point("home"); on = False
+            for p, v in req["news"].items():
+                if p == "home" or p not in farida_places.known(): raise ValueError("المكان ده مش موجود")
+                if not v: n = [x for x in n if x != p]; continue
+                b = farida_places.point(p); far = farida_map.away(H, b) if H and b else 0
+                if far > FAR: raise ValueError(f"المكان ده بعيد عن البيت حوالي {round(far, -1):.0f} كيلو، مش مشوار كل يوم")
+                if p not in n and len(_news({**d, "news": n})) >= MAXN: raise ValueError("6 أماكن بالكتير في النشرة. اقفل واحد الأول")
+                n = n + [p] if p not in n else n; on = True
+            d["news"] = n; _save(d); res = res or ("✓ طريقه هيظهر في نشرة الصبح" if on else "✓ اتشال من نشرة الصبح")
     if d.get("key") and ("key" in req or req.get("try")):
         r = once(); res = ("✓ شغال: " + say(r)) if r else "المفتاح اتحفظ، بس TomTom لسه ماردّش" if "key" in req and "says 4" not in _st["why"] else "TomTom رفض المفتاح. راجعه وانسخه تاني" if "says 40" in _st["why"] else "TomTom ماردّش دلوقتي"
         for who, w in (_st.get("miss") or {}).items():
             if "km away" in w: res += ("\n" if res else "") + f"⚠️ المكان المختار {_whose(who)} بعيد عن البيت حوالي {w.split()[-3]} كيلو. راجع نقطته في «أماكني»"
-    return {"key": bool(d.get("key")), "to": _to(d), "people": people(), "places": [{"id": x["id"], "name": x["name"]} for x in farida_places.listed() if x["have"] and x["id"] != "home"], "today": _st["n"], **({"result": res} if res else {})}
+    return {"key": bool(d.get("key")), "to": _to(d), "news": _news(d), "people": people(), "places": [{"id": x["id"], "name": x["name"]} for x in farida_places.listed() if x["have"] and x["id"] != "home"], "today": _st["n"], **({"result": res} if res else {})}
 
 def cmd(what=""):
     """house farida road · road try · road him|her|k1… <place id>"""
@@ -154,4 +179,4 @@ def cmd(what=""):
         try: op({"to": {w[0]: "" if w[1] == "-" else w[1]}})
         except ValueError: return "no such place"
     if w == ["try"]: once()
-    d = _load(); return json.dumps({"key": bool(d.get("key")), "to": {k: bool(farida_places.point(v)) if v else False for k, v in _to(d).items()}, "asked today": _st["n"], "why": _st["why"], "missing": _st.get("miss") or {}, "last": [{k: x[k] for k in ("who", "min", "usual", "why", "lv")} for x in (_st["last"].get("l") or [])]})
+    d = _load(); return json.dumps({"key": bool(d.get("key")), "to": {k: bool(farida_places.point(v)) if v else False for k, v in _to(d).items()}, "in the bulletin": len(_cards(d)), "asked today": _st["n"], "why": _st["why"], "missing": _st.get("miss") or {}, "last": [{k: x[k] for k in ("who", "min", "usual", "why", "lv")} for x in (_st["last"].get("l") or [])]})
