@@ -4430,7 +4430,7 @@
         ["اللعب والحكايات", [["draw", "الرسم عالشاشة"], ["riddle", "الفوازير"], ["joke", "النكت"], ["quip", "الإفيهات والقفشات"], ["story", "الحواديت"], ["q20", "لعبة الـ ٢٠ سؤال والنجمة"], ["games", "بقية الألعاب"], ["song", "الأغاني"], ["sfx", "المؤثرات الصوتية"]]],
         ["الشغل", [["meet", "الاجتماعات"]]]];
       // Jan 1, 2027 («ياخد الصلاحيات من الـ control panel من جهاز الـ admin»): the car's box and the TV have their own; the house holds them (farida_kinds.py)
-      const KGRP = { car: [["مع كل تشغيل للعربية", [["hot", "الهوت سبوت يفتح"], ["usb", "USB debugging"], ["adbw", "Wireless debugging"]]], ["فريدة في العربية", [["cmd", "أوامر البيت"], ["mind", "ذاكرتها"], ["news", "نشرة الأخبار"], ["arrive", "تبلّغ بالوصول"]]]],
+      const KGRP = { car: [["مع كل تشغيل للعربية", [["hot", "الهوت سبوت يفتح"], ["usb", "USB debugging"], ["adbw", "Wireless debugging"]]], ["فريدة في العربية", [["cmd", "أوامر البيت"], ["mind", "ذاكرتها"], ["news", "نشرة الأخبار"], ["arrive", "تبلّغ بالوصول"], ["maps", "الخرايط"], ["music", "الأغاني"], ["calls", "المكالمات"]]], ["بتسمع وبتتكلم", [["mic", "المايك"], ["sound", "صوتها"]]]],
         tv: [["اللي يظهر على التلفزيون", [["cams", "الكاميرات وأحداثها"], ["saver", "صور الشاشة"], ["news", "نشرة الأخبار"], ["arrive", "خريطة الوصول"], ["board", "إعلان النجوم"]]]] };
       const FSW = FGRP.flatMap((g) => g[1]), fOpen = new Set(), pOpen = new Set();
       const BOARD3 = ["مقفولة", "يتفرج", "يتحكم"];
@@ -4451,13 +4451,21 @@
       // home's tablet among them; each one has its name, its switches, a code for a new app on it and its own unlinking. Only from a house that sends them (`devs` / `farida_mine`)
       const devsOf = (k) => k.id === "me" ? (Array.isArray(raw.farida_mine) ? raw.farida_mine : null) : Array.isArray(k.devs) ? k.devs : null;
       const devName = (d, i) => d.n || ({ tablet: tr("تابلت البيت"), car: tr("العربية"), tv: tr("التلفزيون") }[d.kind] || (i ? tr("جهاز") + " " + (i + 1) : tr("الموبايل")));
+      // Jan 2, 2027: the car's row says what the box took of his switches and what is still on its way, and what she does there now (farida_kinds.rows); an older house sends none of it
+      const carNow = (d) => ({ t: tr("بتتكلم دلوقتي"), f: tr("شغالة دلوقتي ووشها قدام"), b: tr("شغالة دلوقتي وهي ورا") })[d.now] || "";
+      const carWait = (d) => { if (!Array.isArray(d.wait)) return ""; const nm = KGRP.car.flatMap((g) => g[1]).filter(([w]) => d.wait.includes(w)).map(([, t]) => tr(t)).join(" · ");
+        return nm ? `<small class="wrap warn" data-wait>${esc(tr(d.old ? "العربية محتاجة تحديث عشان تاخد:" : "لسه ما وصلتش للعربية:") + " " + nm)}</small>` : d.set && fOpen.has(d.id) ? `<small class="wrap ok" data-wait>${esc(tr("العربية خدت اختياراتك ✓"))}</small>` : ""; };
+      // … and while something of it is on its way the page asks again by itself (ten seconds apart, a minute and a half at most, never under his typing)
+      let carT = 0, carN = 0;
+      const carAgain = (from) => { if (from) carN = 18; clearTimeout(carT); const d = (raw.farida_mine || []).find((y) => y.kind === "car"); if (!d || carN <= 0 || !(/…$/.test(d.said || "") || (d.now && !d.old && (d.wait || []).length))) return;
+        carT = setTimeout(() => { if (!m.isConnected) return; carN--; const a = document.activeElement; if (document.hidden || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) carAgain(); else send({}, carAgain, true); }, 10000); };
       const devsHtml = (k) => { const l = devsOf(k); if (!l) return ""; const ph = l.filter((d) => d.kind === "phone");
         return `<div class="fpldevs">${l.map((d, i) => { const tab = d.kind !== "phone", nm = devName(d, i);
           return `<div class="fpldev" data-dev="${esc(d.id)}"><div class="fpldh"><span class="fpldi">${{ tablet: P.tablet, car: P.car, tv: P.tv }[d.kind] || P.phone || ""}</span><div class="ri"><b data-noi18n dir="auto">${esc(nm)}</b>
-            <small class="wrap">${esc([d.kind === "tv" ? "" : d.ago == null ? tr("لسه ماكلّمش البيت") : tr("آخر مرة كلّم البيت") + " " + FI.ago(+d.ago * 60), +d.v > 0 ? tr("الإصدار") + " " + d.v : "", d.main && k.id !== "me" && ph.length > 1 ? tr("هو اللي بيقول المكان") : ""].filter(Boolean).join(" · "))}</small></div></div>
-            <div class="chips"><button class="chip" data-dk="name">${esc(tr("غيّر اسمه"))}</button>${!tab && !d.main && k.id !== "me" ? `<button class="chip" data-dk="main">${esc(tr("خليه هو اللي يقول المكان"))}</button>` : ""}${tab ? "" : `<button class="chip" data-dk="code">${esc(tr("كود لتطبيق جديد عليه"))}</button><button class="chip" data-dk="del">${esc(tr("فك الربط"))}</button>`}${d.kind === "car" ? `<button class="chip" data-dk="del">${esc(tr("فك الربط"))}</button>` : ""}${d.kind === "tv" && (d.one || d.can) ? `<button class="chip" data-dk="${d.one ? "tvback" : "tvone"}">${esc(tr(d.one ? "رجّع التطبيق القديم" : "نزّل عليه فريدة الواحدة"))}</button>` : ""}</div>
-            ${d.said ? `<small class="wrap" dir="auto">${esc(tr(d.said))}</small>` : ""}<div class="fplcode" data-cd="${esc(d.id)}" hidden></div>${swHtml({ id: d.id, f: d.f, dev: 1, kind: d.kind })}</div>`; }).join("")}
-          <div class="chips"><button class="chip pmgo" data-dk="add">${P.plus || ""} ${esc(tr("ضيف جهاز"))}</button>${k.id === "me" ? `<button class="chip" data-dk="addtab">${esc(tr("اربط تابلت البيت"))}</button>${raw.farida_kinds ? `<button class="chip" data-dk="addcar">${P.car || ""} ${esc(tr("اربط العربية"))}</button>` : ""}` : ""}</div><div class="fplcode" data-cd="+${esc(k.id)}" hidden></div></div>`; };
+            <small class="wrap">${esc([d.kind === "tv" ? "" : d.ago == null ? tr("لسه ماكلّمش البيت") : tr("آخر مرة كلّم البيت") + " " + FI.ago(+d.ago * 60), d.kind === "car" ? carNow(d) : "", +d.v > 0 ? tr("الإصدار") + " " + d.v : "", d.main && k.id !== "me" && ph.length > 1 ? tr("هو اللي بيقول المكان") : ""].filter(Boolean).join(" · "))}</small></div></div>
+            <div class="chips"><button class="chip" data-dk="name">${esc(tr("غيّر اسمه"))}</button>${!tab && !d.main && k.id !== "me" ? `<button class="chip" data-dk="main">${esc(tr("خليه هو اللي يقول المكان"))}</button>` : ""}${tab ? "" : `<button class="chip" data-dk="code">${esc(tr("كود لتطبيق جديد عليه"))}</button><button class="chip" data-dk="del">${esc(tr("فك الربط"))}</button>`}${d.kind === "tv" && d.in ? `<button class="chip" data-dk="del">${esc(tr("فك الربط"))}</button>` : ""}${d.kind === "car" ? `<button class="chip" data-dk="del">${esc(tr("فك الربط"))}</button>${(d.acts || []).map((a) => [a, { update: "حدّث دلوقتي", behind: "خليها ورا" }[a]]).filter((a) => a[1]).map(([a, t]) => `<button class="chip" data-dk="car:${a}">${esc(tr(t))}</button>`).join("")}` : ""}${d.kind === "tv" && (d.one || d.can) ? `<button class="chip" data-dk="${d.one ? "tvback" : "tvone"}">${esc(tr(d.one ? "رجّع التطبيق القديم" : "نزّل عليه فريدة الواحدة"))}</button>` : ""}</div>
+            ${d.said ? `<small class="wrap" dir="auto">${esc(tr(d.said))}</small>` : ""}${d.kind === "car" ? carWait(d) : ""}<div class="fplcode" data-cd="${esc(d.id)}" hidden></div>${swHtml({ id: d.id, f: d.f, dev: 1, kind: d.kind })}</div>`; }).join("")}
+          <div class="chips"><button class="chip pmgo" data-dk="add">${P.plus || ""} ${esc(tr("ضيف جهاز"))}</button>${k.id === "me" ? `<button class="chip" data-dk="addtab">${esc(tr("اربط تابلت البيت"))}</button>${raw.farida_kinds ? `<button class="chip" data-dk="addcar">${P.car || ""} ${esc(tr("اربط العربية"))}</button>${+raw.farida_kinds > 1 ? `<button class="chip" data-dk="addtv">${P.tv || ""} ${esc(tr("اربط التلفزيون"))}</button>` : ""}` : ""}` : ""}</div><div class="fplcode" data-cd="+${esc(k.id)}" hidden></div></div>`; };
       const devWire = (r, k) => r.querySelectorAll("[data-dk]").forEach((b) => { b.onclick = async () => { const a = b.dataset.dk, e = b.closest("[data-dev]"), l = devsOf(k) || [], i = e ? l.findIndex((d) => d.id === e.dataset.dev) : -1, d = l[i], who = k.id === "me" ? "him" : k.id;
         if (a === "name" && d) { const n = prompt(tr("اسم الجهاز (مثلا: موبايل الشغل)"), d.n || ""); if (n !== null && n.trim() !== (d.n || "")) send({ dev: { set: { id: d.id, n: n.trim().slice(0, 24) } } }); }
         else if (a === "main" && d) send({ dev: { set: { id: d.id, main: 1 } } });
@@ -4465,6 +4473,8 @@
         else if (a === "code" && d) { b.disabled = true; await send({ dev: { code: { dev: d.id } } }); b.disabled = false; }
         else if (a === "add") { b.disabled = true; await send({ dev: { code: { who } } }); b.disabled = false; }
         else if (a === "addcar") { if (!l.some((y) => y.kind === "car") || confirm(tr("العربية اللي مربوطة دلوقتي هتتفك لو عربية جديدة دخلت. أكمّل؟"))) { b.disabled = true; await send({ dev: { code: { who: "him", kind: "car" } } }); b.disabled = false; } }
+        else if (/^car:/.test(a)) { b.disabled = true; await send({ dev: { car: a.slice(4) } }); b.disabled = false; carAgain(1); }
+        else if (a === "addtv") { if (!l.some((y) => y.kind === "tv" && y.in) || confirm(tr("كود التلفزيون المربوط دلوقتي هيتلغى لو تلفزيون جديد دخل. أكمّل؟"))) { b.disabled = true; await send({ dev: { code: { who: "him", kind: "tv" } } }); b.disabled = false; } }   // Jan 2, 2027: as the car's
         else if (a === "tvone" || a === "tvback") { if (confirm(tr(a === "tvone" ? "فريدة الواحدة تنزل على التلفزيون مكان القديمة؟ القديمة بتفضل نايمة عليه. التلفزيون لازم يكون مفتوح، وبياخد كام دقيقة" : "أرجّع تطبيق التلفزيون القديم؟"))) { b.disabled = true; await send({ dev: { tv: a === "tvone" ? "one" : "back" } }); b.disabled = false; } }
         else if (a === "addtab") { if (l.some((y) => y.kind === "tablet") && !confirm(tr("تابلت البيت اللي شغال دلوقتي هيتفك، والجهاز اللي هتكتب فيه الكود ياخد مكانه. أكمّل؟"))) return; b.disabled = true; await send({ dev: { code: { who, kind: "tablet" } } }); b.disabled = false; } }; });
       const tiePick = async (k) => {
@@ -4511,7 +4521,7 @@
         e.querySelectorAll(".fplk").forEach((r) => { const k = rows.find((y) => y.id === r.dataset.k); if (!k) return;
           const nt = r.querySelector(".fplnm input"); if (nt) nt.onkeydown = (ev) => { if (ev.key === "Enter") r.querySelector("[data-k=nmsave]").click(); else if (ev.key === "Escape") nt.parentElement.parentElement.hidden = true; };
           r.querySelectorAll("[data-fs]").forEach((b) => { b.onclick = () => { const de = b.closest("[data-dev]"), o = de ? (devsOf(k) || []).find((d) => d.id === de.dataset.dev) || {} : k;
-            const w = b.dataset.fs, f0 = o.f || {}, v = +(/^app:/.test(w) && !(w in f0) ? f0.apps : f0[w]) || 0; send({ sw: { id: o.id, k: w, v: w === "board" && o.kind === "phone" ? (v + 1) % 3 : v ? 0 : 1 } }); }; });
+            const w = b.dataset.fs, f0 = o.f || {}, v = +(/^app:/.test(w) && !(w in f0) ? f0.apps : f0[w]) || 0; send({ sw: { id: o.id, k: w, v: w === "board" && o.kind === "phone" ? (v + 1) % 3 : v ? 0 : 1 } }, o.kind === "car" ? () => carAgain(1) : null); }; });
           devWire(r, k);
           r.querySelectorAll("[data-k]").forEach((b) => { if (b === r) return; b.onclick = async () => { const a = b.dataset.k;
             if (a === "pic") pickFace(k.id);
@@ -4528,12 +4538,12 @@
       const navDraw = () => { const b = m.querySelector("#fplnpl");
         if (b) b.textContent = String(list.length) + " " + tr("· اللوجو واللينك والكلام"); };
       // (a map refresh redraws the persons: the code shown stays its 10 minutes)
-      let codeLast = null; const devCount = () => (raw.farida_mine || []).length + (more || []).reduce((n, k) => n + (k.devs || []).length, 0);   // (one more linked = the code is used)
+      let codeLast = null, codeTv = false; const devCount = () => (raw.farida_mine || []).reduce((n, d) => n + (d.kind === "tv" && d.in ? 2 : 1), 0) + (more || []).reduce((n, k) => n + (k.devs || []).length, 0);   // (one more linked = the code is used)
       // Jan 1: where a new device gets the one Farida from (the house itself, on its own Wi-Fi: the door /f), beside the code it will ask for; only when the house holds the one Farida
       const doorTx = () => { const m = /^https?:\/\/((?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.[0-9.]+:\d+)/.exec(localStorage.getItem("lanBase") || ""); return m && raw.farida_door ? `<small class="wrap">${esc(tr("لسه مفيهوش فريدة؟ افتح العنوان ده في متصفح الجهاز وهو على واي فاي البيت:"))}</small><b class="fpldoor" dir="ltr" data-noi18n>${esc(m[1])}/f</b>` : ""; };
       const codeShow = (id, code, n, t) => (codeLast = { id, code, n, t: t || Date.now() + 600000 }) && setTimeout(() => { [QA(n == null ? `.fplk[data-k="${id}"] .fplcode` : `.fplcode[data-cd="${id}"]`), n == null || id[0] === "+" ? QA("#fplpaircode") : []].flat().forEach((c) => { c.hidden = false;
         const k = (more || []).find((y) => y.id === id.replace("+", "")); if (c.id === "fplpaircode" && k) c.dataset.who = k.name || "";
-        c.innerHTML = `<b dir="ltr">${esc(code.replace(/^(\d{3})(\d{3})$/, "$1 $2"))}</b><small class="wrap">${esc(tr("نزّل فريدة على الجهاز واختار نوعه، واكتب الكود وهو على واي فاي البيت، في خلال 10 دقايق"))}</small>${doorTx()}`; }); }, 0);
+        c.innerHTML = `<b dir="ltr">${esc(code.replace(/^(\d{3})(\d{3})$/, "$1 $2"))}</b><small class="wrap">${esc(tr(codeTv ? "نزّل فريدة على الجهاز واختار نوعه، واكتب الكود وهو على واي فاي البيت، في خلال 10 دقايق" : "نزّل فريدة على الجهاز، اختار نوعه، امسح المربع اللي هيظهر بموبايلك، واكتب الكود ده في خلال 10 دقايق"))}</small>${codeTv ? "" : doorTx()}`; }); }, 0);   // (/f gives the file of 64-bit devices: the TV's own is another, the house puts it on)
       const draw = () => {
         peopleDraw(); navDraw(); tryDraw();
         const box = Q("#fpll"); if (!box) return;
@@ -4581,12 +4591,12 @@
       FaridaTab.fixWord(true).catch(() => false).then((sent) => new Promise((r) => setTimeout(r, sent ? 1500 : 0)).then(() => whereGet()).then((wr) => { whereShow(wr);
         if (sent && wr && (wr.people || []).some((p) => p.who === "him" && p.why === "never")) setTimeout(() => whereGet().then((w2) => { if (w2) whereShow(w2); }), 4000); }));
       const whereT = setInterval(() => { if (!m.isConnected) { clearInterval(whereT); return; } if (!document.hidden) FaridaTab.fixWord().catch(() => {}).then(() => whereGet()).then(whereShow); }, 60000);
-      const send = async (q, done) => {
+      const send = async (q, done, quiet) => {
         try { const [res, l, h, , mo, code, pst, nms, all] = await FaridaTab.places(q); raw = all || {}; if (pst && typeof pst === "object" && !syncing) { const first = !stamps; stamps = pst; if (first) setTimeout(() => picSync(), 300); }
           names = nms && typeof nms === "object" ? nms : null; list = l; her = h && typeof h === "object" ? h : null; more = Array.isArray(mo) ? mo.filter((k) => k && /^k[1-4]$/.test(k.id)) : null;
-          if (code && q && q.more && q.more.code) codeShow(q.more.code, String(code));
-          if (code && q && q.dev && q.dev.code) { const c = q.dev.code; codeShow(c.dev || "+" + (c.who === "him" ? "me" : c.who), String(code), devCount()); } draw(); st(res || (to ? "" : list.length ? tr("دي أماكنك") : tr("مفيش أماكن لسه")), /^✓/.test(res) ? "ok" : ""); if (done) done(); return true; }
-        catch (er) { st(why(er), "warn"); toast(why(er)); return false; }
+          if (code && q) codeTv = !!(q.dev && q.dev.code && q.dev.code.kind === "tv"); if (code && q && q.more && q.more.code) codeShow(q.more.code, String(code));
+          if (code && q && q.dev && q.dev.code) { const c = q.dev.code; codeShow(c.dev || "+" + (c.who === "him" ? "me" : c.who), String(code), devCount()); } draw(); if (!quiet) st(res || (to ? "" : list.length ? tr("دي أماكنك") : tr("مفيش أماكن لسه")), /^✓/.test(res) ? "ok" : ""); if (done) done(); return true; }
+        catch (er) { if (!quiet) { st(why(er), "warn"); toast(why(er)); } return false; }
       };
       const fixNow = async () => {   // the phone's own fix, straight to the house: not kept, not logged
         const N = window.Native; if (!N || !N.lastPlace) { toast(tr("التليفون ده مش بيقول مكانه")); return null; }

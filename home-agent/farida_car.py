@@ -117,13 +117,14 @@ def place(words):
     except ValueError: return "not a place"
     return f"{k}: " + ("kept; the car and the tablet take it with their next settings" if k in places() else "forgotten here")
 
-def conf(c):
-    """her settings, without what is the tablet's (its buttons, faces, meetings, apps, a recording of her name)"""
+def conf(c, cw=None):
+    """(cw = how his switches stand on the box, as its page says with each ask) her settings, without what is the tablet's (its buttons, faces, meetings, apps, a recording of her name)"""
     out = {k: c[k] for k in CONF if k in c}; out["role"] = "car"
     if isinstance(c.get("name"), dict): out["name"] = {"rec": None, "mv": c["name"].get("mv", 0)}
     import farida_places
     p = farida_places.conf()
     if p: out["places"] = p
+    farida_kinds.box(cw=cw); out["box"] = farida_kinds.box_conf() or {}   # (always there: a house that knows none of it says nothing, and the box then opens what was shut) Jan 2, 2027: his switches of what the box does by itself (farida_kinds.DOES)
     a = acts()
     if a: out["acts"] = a; S["fetched"] = max(S.get("fetched", 0), a[-1]["id"])
     return out
@@ -141,6 +142,36 @@ def acts(now=None):
 def _unact(i):
     for x in list(ACTS):
         if x["id"] == i: ACTS.remove(x)
+
+# Jan 2, 2027 (he said «كل خصائصهم ووظايفهم يتم التحكم فيها من الموبايل الرئيسي»): two orders from the car's row on his phone, by the same list: look for an update at once, and go behind the map.
+# The box says what came of it (carmsg «did»); the row shows it (farida_kinds.say)
+HIS = ("update", "behind")
+_his_run = threading.Lock()
+def his(cmd, first=None, wait=75, more=60, sleep=time.sleep):
+    """first = what the house does before it (its own look for the new build: the box takes it from here)"""
+    if cmd not in HIS: raise ValueError("الأمر ده مش موجود")
+    if not paired(): raise ValueError("مفيش عربية مربوطة")
+    if time.time() - S["t"] > 120: raise ValueError("العربية مش شغالة دلوقتي" + ("، وهي بتدوّر على التحديث لوحدها أول ما تشتغل" if cmd == "update" else ""))
+    if not _his_run.acquire(blocking=False): raise ValueError("بيتعمل دلوقتي")
+    farida_kinds.say("car", "اتبعتت للعربية، مستني ردها…")
+    def go():
+        try:
+            if first: first()
+            farida_kinds.say("car", _his_end(cmd, act(cmd), wait, more, sleep))
+        finally: _his_run.release()
+    threading.Thread(target=go, daemon=True, name="car-his").start(); return "✓ اتبعتت للعربية"
+def _his_end(cmd, i, wait, more, sleep):
+    for _ in range(wait):
+        if S.get("fetched", 0) >= i: break
+        sleep(1)
+    else: _unact(i); return "العربية ماردتش، فالطلب اتلغى"
+    for _ in range(more):
+        if i in NEWS_ACK: break
+        sleep(1)
+    else: return "العربية خدت الطلب بس ماقالتش حصل إيه: يمكن محتاجة النسخة الجديدة من فريدة"
+    ok, why = NEWS_ACK[i]; v = re.fullmatch(r"v(\d{1,6})", why)
+    if cmd == "behind": return "✓ بقت ورا" if ok else "ماعرفتش ترجع ورا"
+    return f"✓ لقت النسخة {v[1]}، وبتنزّلها" if v else {"last": "✓ عليها آخر نسخة", "page": "✓ لقت تحديث للشاشة وبتاخده", "busy": "✓ النسخة الجديدة بتنزل دلوقتي", "again": "✓ لسه مدوّرة من أقل من دقيقة"}.get(why, "ماعرفتش توصل لمكان التحديث، هتجرّب تاني لوحدها")
 
 _CARW = re.compile(r" (?:(?:علي|ع|في|ف|جوه) (?:ال)?(?:عربيه|عربيتي)|(?:عال|عل|فال|فل)عربيه|(?:in|on) (?:the |my )?car) ")   # (a word before it: «العربية» alone is a channel, a language)
 _NNOT = re.compile(r" (?:قناه|القناه|قنوات|يوتيوب|youtube|عن|مش|ما\S+ش|بلاش|هل|ليه|امتي|مين|ايه|شغاله|الجزيره|الحدث|سكاي|cnn|bbc|تلفزيون|تليفزيون|tv|تابلت|لما|بعد|قبل|بكره|كل|لغه|باللغه|الدول|بتاعتي) ")
@@ -253,7 +284,7 @@ def msg_in(obj, now=None):
     now = now or time.time()
     if not isinstance(obj, dict): return 400, {"error": "not json"}, "", None
     kind = obj.get("kind")
-    if kind == "news":   # Dec 31: the box says whether his bulletin really began (an answer to news_on, nothing else)
+    if kind in ("news", "did"):   # Dec 31: the box says whether his bulletin really began (an answer to news_on); Jan 2, 2027: what came of his order from his phone (`his`)
         try: i = int(obj.get("id") or 0)
         except (TypeError, ValueError): i = 0
         if i: NEWS_ACK[i] = (obj.get("ok") is True, re.sub(r"[^\w ]", "", str(obj.get("why") or ""))[:40])

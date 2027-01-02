@@ -286,8 +286,9 @@
   async function loadConf() {
     let next = 20000;   // 24.7: 20 s (his phone's commands come this way; «عرّفها عليّا» is good for 3 min)
     try {
-      const c = await nasGet("farida/conf.json", 15000);
+      const c = await nasGet("farida/conf.json" + (window.FaridaCar && FaridaCar.q ? FaridaCar.q() : ""), 15000);
       try { if (window.FaridaCarPlaces) FaridaCarPlaces(c); } catch (e) {}   // build 136, his car: his places go to the box and nowhere else
+      try { if (window.FaridaCar && FaridaCar.words) FaridaCar.words(c.box); } catch (e) {}   // Jan 2, 2027: his switches of what the box does by itself
       try { if (window.FaridaKid && FaridaKid.follow) { if (FaridaKid.on) FaridaKid.hers(c.me); FaridaKid.follow(c.f); } } catch (e) {}   // Dec 30: his switches for this phone, and whose it is
       const had = S.conf && S.conf.key, oldKey = S.conf ? S.conf.key : null;
       S.conf = { key: String(c.key || ""), voice: String(c.voice || S.voice), lang: c.lang === "en" ? "en" : "ar", call: String(c.call || ""), v: +c.v || 0, enroll: +c.enroll || 0,
@@ -342,7 +343,7 @@
       if (id <= S.actDone) continue;
       S.actDone = id; S.acts++;
       try { localStorage.setItem(ACT_KEY, String(id)); } catch (e) {}
-      let ok = false; S.actNews = a.cmd === "news_on" ? id : 0;
+      let ok = false; S.actNews = a.cmd === "news_on" ? id : 0; S.actId = id;
       try { ok = doAct(String(a.cmd || ""), String(a.arg || "")); } catch (e) { log("act " + a.cmd + ": " + e.message); }
       if (!ok && a.cmd === "map" && window.FaridaArrive) { const Sc = window.FaridaScreen, w = FaridaArrive.not(); FaridaArrive.tell(String(a.arg || ""), w || (Sc && Sc.meet ? "meeting" : Sc && Sc.off ? "screen off" : "error")); }   // build 153
       log("his phone: " + a.cmd + (ok ? "" : " (not now)"));
@@ -377,6 +378,7 @@
       if (S.state !== "idle") close("the bulletin"); try { if (window.FaridaNative && FaridaNative.carFace) FaridaNative.carFace("show"); } catch (e) {}
       N.go("asked").then((ok) => { log("news from the house: " + (ok ? "on" : "no, " + N.no)); try { nasPost("farida/carmsg", { kind: "news", id: S.actNews || 0, ok: !!ok, why: ok ? "" : String(N.no || "").slice(0, 40) }, 8000).catch(() => {}); } catch (e) {} }, () => {}); return true;
     }
+    if (cmd === "update" || cmd === "behind") return !!(window.FaridaCar && FaridaCar.on && FaridaCar.his && FaridaCar.his(cmd, S.actId));   // Jan 2, 2027: from the car's row on his phone
     if (cmd === "play") return hisVoice(arg);
     if (cmd === "map") { const Ar = window.FaridaArrive; if (!Ar || Ar.not()) return false; Ar.show(arg, (t) => doAct("say", t)).then((ok) => { if (!ok) log("the arrival map: " + Ar.why); }).catch((e) => log("the arrival map: " + e.message)); return true; }   // build 139
     if (cmd === "say") {

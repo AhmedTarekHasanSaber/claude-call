@@ -360,6 +360,24 @@ def tv():
     sh(f"pm disable-user --user 0 {TV}"); need("Claude TV sleeps beside her", TV not in sh("pm list packages -e " + TV), ""); sh(f"pm enable {TV}"); sh(f"am force-stop {F}"); sh(f"am start -n {TV}/.LiveActivity --es cams {cams}"); time.sleep(6); shot("tv-back")
     need("the way back: Claude TV's own screen, its settings there", top().startswith(TV + "/") and (not R0 or pref(TV, "tv", "ss_last") == "check"), top()); sh("input keyevent 4"); sh(f"pm disable-user --user 0 {TV}"); scr("forward again", f"am start -n {F}/{TV}.LiveActivity --es cams {cams}", "LiveActivity")
     sh(f"pm clear {F}"); sh(f"am start -n {F}/com.claudecall.farida.Tv"); t = until(lambda: any("الجهاز ده إيه" in x for x in texts()), 40, 2); shot("tv-pick"); need("a new TV asks, and its own button is lit", t and "focused=\"true\"" in sh("cat /sdcard/u.xml"), texts()[:8]); sh("input keyevent 23"); need("chosen with the remote alone", until(kd, 30), parts())
+    # Jan 2, 2027: what it is, then his code, and only then her screen; her number on it and her new build on its way; the cameras shut from his phone
+    def house_says(**k): json.dump({"/" + n.replace("__", "/") + ".json": v for n, v in k.items()}, open(os.path.join(H, "get.json"), "w"))
+    def press(*k): [(sh(f"input keyevent {x}"), time.sleep(.6)) for x in k]
+    def posts():
+        try: return open(os.path.join(H, "posts.log"), encoding="utf-8").read().splitlines()
+        except OSError: return []
+    on = lambda w, s=20: bool(until(lambda: any(w in x for x in texts()), s, 1.5))
+    need("then it asks for his code, and says where it is", on("اربط التلفزيون", 40) and "Pick" in top(), [top(), texts()[:8]]); shot("tv-code"); need("no QR and no Android question on a TV", not any("Tailscale" in x for x in texts()) and "ermission" not in top(), texts()[:8])
+    json.dump({"/board/pair": [403, {"error": "الكود مش مظبوط أو عدّى وقته"}]}, open(os.path.join(H, "post.json"), "w")); n = len(posts()); press(8, 9, 10, 11, 67, 11, 12, 13); need("a wrong code is said on the screen", on("الكود مش مظبوط", 60), texts()[:8]); shot("tv-code-no")
+    p = posts()[n:]; need("it was sent as a TV's, by the remote's digits", len(p) == 1 and '"kind":"tv"' in p[0] and '"code":"123456"' in p[0], p)
+    house_says(live=[403, {"error": "shut", "shut": "cams"}], clips=[403, {"error": "shut", "shut": "cams"}], tv__app=[200, {"st": "", "v": 1002, "look": "", "cams": 0}]); json.dump({"/board/pair": [200, {"ok": True, "only": "tv", "kind": "tv"}]}, open(os.path.join(H, "post.json"), "w"))
+    press(23, 21, 23, 19, 23, 22, 23, 20, 23, 23); need("the pad on the screen and OK: linked, and her screen", until(lambda: "LiveActivity" in top(), 60, 2), [top(), texts()[:8], posts()[-1:]]); need("the cameras he shut stay shut, with the reason", on("الكاميرات مقفولة على التلفزيون"), texts()[:8]); shot("tv-shut")
+    need("her number alone on the screen", "الإصدار 1002" in texts(), texts()); house_says(live=[403, {"error": "shut", "shut": "cams"}], tv__app=[200, {"st": "", "v": 1002, "look": "mine", "cams": 0}]); press(21); shot("tv-number"); press(23); need("OK on it looks for a newer one", on("دي آخر نسخة"), texts()[:8])
+    def coming(mb, look="go"): house_says(live=[403, {"error": "shut", "shut": "cams"}], tv__app=[200, {"st": mb if mb == "in" else f"{mb}000000/75000000", "v": 1003, "look": look, "cams": 0}])
+    coming(27, ""); need("her new build on its way, in the words of every app", on("فريدة الجديدة بتنزل") and "36%" in texts() and "27 من 75 ميجا" in texts(), texts()[:10]); shot("tv-upd"); coming("in", ""); need("then it is put on", on("فريدة الجديدة بتتركّب") and "ثواني وراجعة" in texts(), texts()[:8]); shot("tv-upd-in")
+    press(4); time.sleep(3); need("a key puts it away and her screen stays", "LiveActivity" in top() and not any("فريدة الجديدة" in x for x in texts()), [top(), texts()[:8]])
+    press(4); sh(f"am start -n {F}/com.claudecall.farida.Tv"); time.sleep(6); need("linked: never asked again", "LiveActivity" in top(), [top(), texts()[:6]])
+    house_says(live=[403, {"error": "the TV only", "gone": 1}]); press(4); sh(f"am start -n {F}/com.claudecall.farida.Tv"); need("its link undone on his phone: it says so", on("اتفك ربطه"), texts()[:8]); press(4); sh(f"am start -n {F}/com.claudecall.farida.Tv"); need("and asks for a code again", on("اربط التلفزيون", 30), [top(), texts()[:8]]); need("no crash in all of it", fell() == 0, fell())
 try: {"car": car, "mic": mic, "tv": tv, "phone": phone, "board": board, "girls": girls, "tablet": tablet, "one": one}[WHAT]()
 finally:
     if WHAT in ("tablet", "one", "car", "tv"):   # (why she ended, every time she did, in the log itself)
