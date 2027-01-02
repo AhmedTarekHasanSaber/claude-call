@@ -155,3 +155,5 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
      - (كل ساعة نسخة، الجدول، «release N»، «حدّث كل التطبيقات»: `notes/releases.md`.)
      - Every app shows ONLY «الإصدار N» («Version N» in English), nothing beside it: no «·», no «الواجهة M», no ✓, no «آخر نسخة», no «فيه أحدث» (he said Dec 30 «كفاية كلمة version ورقم الversion … شيل النقطة والصح وكلمة آخر النسخة … في كل الdevices»); a tap on it still checks and installs (rule 8).
   The car box's and Farida TV's labels are «فريدة» too (he said Dec 29; the car's lock stays two taps, his OK).
+  12. EVERY app sends the house NUMBERS about the device it runs on (he said Jan 2, 2027: «خلي كل ال apps ترجع statistics بخصوص الجهاز اللي شغاله عليه عشان تستعمل فتطوير ال apps كلها و تتاكد انه مش عامل مشاكل عالجهاز اللي هيا عليه»).
+     The contract is `notes/devices/stats.md`: numbers only (no names, places, words or addresses), to the house only, cheap to measure, and no popup. A new build that is worse for its device than the one before it stops there.

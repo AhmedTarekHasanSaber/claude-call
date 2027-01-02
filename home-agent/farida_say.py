@@ -20,12 +20,18 @@ GOOD, FAIR = .75, .62                     # how alike what was heard is to what 
 SYSTEM = ("إنتي فريدة، بنت مصرية صوتها مرح ودافي. شغلك دلوقتي إنك تقولي بصوتك الكلام اللي بين القوسين «» زي ما هو بالظبط، من أوله لآخره، "
           "من غير ما تزودي كلمة أو تنقصي كلمة، ومن غير ما تردي عليه. اتكلمي مصري.")
 GAP = 8   # seconds between two sentences: her ears at home hear every one of them, and they hear her name first
-_st = {"lock": threading.Lock(), "wake": threading.Event(), "conf": None, "heard": None, "diag": None, "busy": None, "have": None, "tries": {}, "ptries": {}, "made": 0, "bad": 0, "why": "", "day": "", "n": 0, "ms": 0}
+# Jan 2, he said: «مش عايز كل النجوم او الاكسات يترد عليها كان موقف حلو، برافو عليك يا لولي. عايزك تحلل كل موقف وتديها عليه حكمة او حاجة تتعلمها
+# او حاجة تعملها صح او حاجة ما تعملهاش. فكل موقف يبقى الرد بتاعه مختلف». So each star / X gets its own look, made once when it is put (think():
+# the Dynabook's model at home first, else Google's text model with her key), kept with it on the board, said after its reason.
+LESSON_MAX = 260
+_BANNED = ("برافو", "كان موقف حلو", "كان موقف مش حلو", "شاطرة", "هتعملي أحسن", "هتعملي احسن")
+_st = {"lock": threading.Lock(), "think": None, "ltries": {}, "lmade": 0, "lbad": 0, "wake": threading.Event(), "conf": None, "heard": None, "diag": None, "busy": None, "have": None, "tries": {}, "ptries": {}, "made": 0, "bad": 0, "why": "", "day": "", "n": 0, "ms": 0}
 
 
-def setup(conf=None, heard=None, diag=None, busy=None):
-    """conf() -> her settings ({key, voice}); heard(pcm 16 kHz) -> the words the house's ears wrote, None = they aren't up; diag(line); busy() -> not now (a meeting)"""
-    _st.update(conf=conf, heard=heard, diag=diag, busy=busy)
+def setup(conf=None, heard=None, diag=None, busy=None, think=None):
+    """conf() -> her settings ({key, voice}); heard(pcm 16 kHz) -> the words the house's ears wrote, None = they aren't up; diag(line); busy() -> not now (a meeting);
+    think(prompt, good) -> a short text (the first answer good() accepts), or "" """
+    _st.update(conf=conf, heard=heard, diag=diag, busy=busy, think=think)
 
 
 # ---- the sentence. The reason comes first (that is what the child touched it for), her name at the end
@@ -43,9 +49,54 @@ def line(x, name=""):
     """what she says of one star / X"""
     why, n = reason(x.get("why")), " يا " + str(name).strip() if str(name or "").strip() else ""
     if x.get("by") == "read": return f"النجمة دي كسبتيها بنفسك: {'جاوبتي عشرين سؤال صح، عشرة عربي وعشرة إنجليزي' if 'عشرين' in why else 'جاوبتي عشر أسئلة صح، خمسة عربي وخمسة إنجليزي'}. شاطرة أوي{n}!"   # (won in the reading game: twenty questions since build 120, ten before it)
+    les = " ".join(str(x.get("lesson") or "").split())
     if x.get("k") == "star":
-        return f"النجمة دي عشان {why}. كان موقف حلو أوي، برافو عليكي{n}!" if why else f"النجمة دي من بابا ليكي{n}. برافو عليكي!"
-    return f"الإكس دي عشان {why}. كان موقف مش حلو، والمرة الجاية هتعملي أحسن{n}، صح؟" if why else f"الإكس دي بابا اللي حطها{n}. المرة الجاية هتعملي أحسن، صح؟"
+        return (f"النجمة دي عشان {why}{n}. {les}" if les else f"النجمة دي عشان {why}{n}.") if why else f"النجمة دي من بابا ليكي{n}. برافو عليكي!"
+    return (f"الإكس دي عشان {why}{n}. {les}" if les else f"الإكس دي عشان {why}{n}.") if why else f"الإكس دي بابا اللي حطها{n}. المرة الجاية هتعملي أحسن، صح؟"
+
+
+# ---- her look at each one (Jan 2)
+def ask_lesson(x, said=()):
+    """the words that ask for her look at this star / X (no name in them)"""
+    star = x.get("k") == "star"
+    do = ("قوليلها ليه اللي عملته ده حلو بالذات، وإيه الحكمة أو الحاجة اللي تتعلمها منه وتفضل تعملها" if star else
+          "قوليلها بهدوء ليه اللي حصل ده مش صح بالذات، وإيه اللي تعمله المرة الجاية بدل كده، من غير تخويف ولا تهزيق ولا تأنيب")
+    old = "\n".join("- " + t for t in list(said)[-12:])
+    return ("إنتي فريدة، صاحبة بنت صغيرة. باباها ادّاها " + ("نجمة" if star else "إكس") + f" على لوحة النجوم، والسبب اللي كتبه: «{reason(x.get('why'))}».\n"
+            f"اكتبي ليها بالمصري العامية جملة أو اتنين قصيرين (أقل من ٣٠ كلمة) عن الموقف ده نفسه: {do}.\n"
+            "ممنوع الكلام العام اللي يتقال على أي نجمة: «برافو عليكي»، «كان موقف حلو»، «كان موقف مش حلو»، «شاطرة»، «المرة الجاية هتعملي أحسن».\n"
+            "من غير اسمها، ومن غير ما تعيدي السبب بنفس الكلام، ومن غير إيموجي، ومن غير علامات تنصيص.\n"
+            + (f"ومتكرريش ولا فكرة من اللي قلتيهم قبل كده:\n{old}\n" if old else "")
+            + 'رجّعي JSON بس بالشكل ده: {"lesson": "..."}')
+
+
+def good_lesson(t, said=()):
+    """a look that can be said: Arabic, short, not the old words, not one said before"""
+    t = " ".join(str(t or "").split()).strip(" «»\"'")
+    if not 8 <= len(t) <= LESSON_MAX or re.search(r"[A-Za-z\u0400-\u04ff\u3000-\u9fff]", t): return ""
+    if sum(1 for c in t if "\u0600" <= c <= "\u06ff") < .6 * sum(1 for c in t if not c.isspace() and c not in ".,،!؟?-:"): return ""
+    if any(b in t for b in _BANNED) or any(alike(t, o) > .8 for o in said): return ""
+    return t
+
+
+def lessons(now=None):
+    """each star / X with a reason and no look yet gets one (one try, again later when it didn't come) -> how many were made"""
+    th = _st["think"]
+    if not th: return 0
+    now = time.time() if now is None else now; v = farida_board.get(); made = 0
+    said = [x["lesson"] for x in v["items"] if x.get("lesson")]
+    for x in v["items"]:
+        if x.get("lesson") or x.get("by") or x.get("k") not in ("star", "x") or not reason(x.get("why")): continue
+        tk = x["id"] + "|" + hashlib.sha256(str(x.get("why")).encode()).hexdigest()[:8]
+        n, at = _st["ltries"].get(tk, (0, 0))
+        if at > now or n >= len(LATER) + 1: continue
+        try: t = good_lesson(th(ask_lesson(x, said), lambda a: good_lesson(a, said)), said)
+        except Exception: t = ""
+        if t and farida_board.set_lesson(x["id"], x["why"], t):
+            made += 1; _st["lmade"] += 1; said.append(t); _st["ltries"].pop(tk, None)
+        else:
+            _st["lbad"] += 1; _st["ltries"][tk] = (n + 1, now + LATER[min(n, len(LATER) - 1)])
+    return made
 
 
 def _voice():
@@ -200,7 +251,10 @@ def _keep(k, b):
 
 def once(connect=None, now=None):
     """the sounds of stars that are gone go; one that is missing is made. → seconds till there is something to do again (None = till the board changes)"""
-    now = time.time() if now is None else now; want = _want(); have = _have()
+    now = time.time() if now is None else now
+    try: lessons(now)   # (her look at each new one first: its sentence holds it)
+    except Exception: pass
+    want = _want(); have = _have()
     for k in list(have - set(want)):
         try: os.remove(os.path.join(DIR, k + ".ogg"))
         except OSError: pass
@@ -292,4 +346,4 @@ def loop():
 
 def counts():
     """for `house farida board` and the diag: counts only"""
-    want, have = _want(), _have(); return f"her sentences: {sum(1 for k in want if k in have)} of {len(want)} ready, made {_st['made']}, failed {_st['bad']}" + (f" (last: {_st['why']})" if _st["why"] else "") + (f", {_st['ms']} ms the last" if _st["ms"] else "")
+    want, have = _want(), _have(); return f"her sentences: {sum(1 for k in want if k in have)} of {len(want)} ready, made {_st['made']}, failed {_st['bad']}" + (f" (last: {_st['why']})" if _st["why"] else "") + (f", {_st['ms']} ms the last" if _st["ms"] else "") + (f"; her looks: made {_st['lmade']}, failed {_st['lbad']}" if _st["think"] else "")

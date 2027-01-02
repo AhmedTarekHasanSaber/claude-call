@@ -238,8 +238,15 @@ const roads = [], RD = { key: false, news: [], to: { him: 'w1', her: '' }, place
   // (Dec 31: the map's rows moved to «الأشخاص», each heading its person)
   await top(); await goPpl();
   if (!(await p.$('.fplk[data-k=me] .fplhd .pmrow [data-face=me]'))) errs.push('no photo button on the person rows');
-  { const [f2] = await Promise.all([p.waitForEvent('filechooser'), p.click('.fplk[data-k=me] .fplhd .pmpic[data-face=me]')]); await f2.setFiles({ name: 'me.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(800);
+  { const [f2] = await Promise.all([p.waitForEvent('filechooser'), p.click('.fplk[data-k=me] .fplhd .pmface[data-face=me]')]); await f2.setFiles({ name: 'me.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(800);
     if (!(await p.$('.fplk[data-k=me] .fplhd .pmface[data-face=me] img'))) errs.push('his photo not on the person row'); }
+  // Jan 2: «غيّر الصورة» left the row's head for a big open / close button
+  if (await p.$('.fplk .fplhd .pmpic')) errs.push('the change-photo chip still on a person head');
+  { const was = !!(await p.$('.fplk[data-k=me].open'));
+    await p.click('.fplk[data-k=me] .fplhd .pmexp'); await p.waitForTimeout(300);
+    if (!!(await p.$('.fplk[data-k=me].open')) === was) errs.push('the open button does not open / close the person');
+    await p.click('.fplk[data-k=me] .fplhd .pmexp'); await p.waitForTimeout(300);
+    if (!!(await p.$('.fplk[data-k=me].open')) !== was) errs.push('the open button does not toggle back'); }
   await top();
   await goPl();
   { const [f3] = await Promise.all([p.waitForEvent('filechooser'), p.click('.fplrow[data-id=work] .fpllogo')]); await f3.setFiles({ name: 'work.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(800);

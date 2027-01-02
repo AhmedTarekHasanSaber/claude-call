@@ -3545,13 +3545,13 @@
       const obj = { id, kind: "devices", command: JSON.stringify(cmd) }; obj.ts = Date.now(); obj.sig = await Home.sign(id, obj.ts, obj.command);
       await Lan.req("/cc/in/cmd", obj, 4000); Lan.sent[id] = 1;
     },
-    async lan(cmd, off) {
+    async lan(cmd, off, wait) {
       if (!(await this.home())) throw new Error(off || this.OFF);
       const id = "c-dev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), since = Math.floor(Date.now() / 1000) - 2;
       const obj = { id, kind: "devices", command: JSON.stringify(cmd) };
       obj.ts = Date.now(); obj.sig = await Home.sign(id, obj.ts, obj.command);
       await Lan.req("/cc/in/cmd", obj, 8000); Lan.sent[id] = 1;
-      const b = await Lan.waitSt(id, since, 25000);
+      const b = await Lan.waitSt(id, since, wait || 25000);
       if (b.error) throw new Error(b.error);
       return b;
     },
@@ -4303,7 +4303,7 @@
       // Jan 2 (he said «اي شخص يتم اضافته ف الاشخاص يبقي ليه مكان هنا … عايز الاشخاص dynamic مش static»): a row for everyone in «الأشخاص»
       // (the house sends them in d.people: {id, name}; an older house = him and her as before), each with the place he goes to every day
       // his way to each one's trip on the house's own map, with what is wrong on it and a better way when there is one (the house draws it: farida_road {map: id})
-      const roadMap = async (who) => { let b; try { b = await FaridaTab.lan({ op: "farida_road", map: who }, FaridaTab.PPL_OFF); } catch (e) { toast(FI.arErr(e.message, "مش لاقي الـ NAS")); return; }
+      const roadMap = async (who) => { let b; try { toast(tr("بجيب الطريق… أول مرة ممكن تاخد نص دقيقة")); b = await FaridaTab.lan({ op: "farida_road", map: who }, FaridaTab.PPL_OFF, 50000); } catch (e) { toast(FI.arErr(e.message, "مش لاقي الـ NAS")); return; }
         const w = (b.farida_road || {}).way; if (!w || !w.map) { toast(b.result || tr("الطريق لسه مش جاهز: جرّب بعد شوية")); return; }
         const v = document.createElement("div"); v.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show fmapbig fmaptry"><div class="pmsay"><b dir="auto" data-noi18n>${esc(w.say || "")}</b></div>
           <div class="fplmap" id="frmap"></div><button class="opt ghost" data-x="1">${esc(tr("رجوع"))}</button></div>`;
@@ -4523,6 +4523,9 @@
           if (!p.name) p.name = k.name; let h = PlaceMap.row(p, lastPk || pics());
           // Dec 31 (he said «ولد وبنت … ايكون فوق ادوس عليه يتغير … جنب الصوره»): girl / boy is a small icon by the photo, a tap switches it
           if (/^k[1-4]$/.test(k.id)) h = h.replace('</button><div class="pmtx">', `</button><button class="fplg${+k.g === 1 ? " girl" : ""}" data-k="g" aria-label="${esc(tr(+k.g === 1 ? "بنت" : "ولد"))}">${+k.g === 1 ? P.girl : P.boy}</button><div class="pmtx">`);
+          // Jan 2 (he said «خلي بدل زرار غير الصوره يعمل expand للي جوه ال منيو بتاعه الشخص»): the row's end is a big open / close button; the photo
+          // still changes from a tap on it, and from «غيّر الصورة» inside
+          h = h.replace(/<button class="chip pmpic"[^>]*>[\s\S]*?<\/button>/, `<button class="pmexp" aria-label="${esc(tr("افتح"))}"><svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,48,88H208a8,8,0,0,1,5.66,13.66Z"/></svg></button>`);
           return `<div class="fplmap fplhd">${h}</div>`; };
         e.innerHTML = rows.map((k) => { const f = +k.g === 1, isK = /^k[1-4]$/.test(k.id), op = pOpen.has(k.id); return `<div class="fplk hd${op ? " open" : ""}" data-k="${k.id}" style="--who:${COLS[k.id]}">${hd(k)}${canName(k) ? `<div class="fplnm" hidden><div class="fbin"><input maxlength="20" dir="auto" data-noi18n></div><button class="chip pmgo" data-k="nmsave">${esc(tr("احفظ"))}</button></div>` : ""}<div class="row">${face(k.id)}
             <div class="ri"><b data-noi18n dir="auto">${esc(k.name || "")}</b>${stOf(k)}
