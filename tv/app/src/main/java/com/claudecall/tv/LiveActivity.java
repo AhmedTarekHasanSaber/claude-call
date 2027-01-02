@@ -84,8 +84,9 @@ public class LiveActivity extends Activity {
         } };
         String now() { return now; }
 
+        long openAt;   // (Jan 2) when it was opened: the time to its first picture is logged, to tell a slow start from a stall
         void open(String url) {
-            now = url;
+            now = url; openAt = android.os.SystemClock.elapsedRealtime();
             release();
             p = new MediaPlayer(vlc);
             p.attachViews(video, null, false, false);
@@ -114,7 +115,8 @@ public class LiveActivity extends Activity {
                         if (ev.getVoutCount() > 0 && !seen) {
                             seen = true; fails = 0; status.setVisibility(View.GONE); h.removeCallbacks(stuck);
                             t0 = 0; pt0 = 0; h.removeCallbacks(drift); h.postDelayed(drift, 4000);
-                            Log.i(TAG, "picture " + name + (url.equals(hi) && !hi.equals(lo) ? " (full)" : ""));
+                            Log.i(TAG, "picture " + name + (url.equals(hi) && !hi.equals(lo) ? " (full)" : "") + " after "
+                                    + (android.os.SystemClock.elapsedRealtime() - openAt) + " ms (wait " + delay + ", " + (hw ? "hw" : "sw") + ")");
                         }
                         break;
                     case MediaPlayer.Event.Playing:
