@@ -127,6 +127,7 @@
   }
   var css = D.createElement("style");
   css.textContent = "html.kid #faceWx,html.kid #screen-news .nlike{display:none!important}" + (X.off("cameras") ? "html.sw #faceCams,html.sw #camKey,html.sw #camSeek{display:none!important}" : "") + (X.off("board.js") ? "html.sw #faceBoard{display:none!important}" : "") + (X.off("clock") ? "html.sw #faceClock{display:none!important}" : "") + (X.off("apps") ? "html.sw #faceApps{display:none!important}" : "") + (X.shut("pray") ? "html.sw #prayLine{display:none!important}" : "") + (no("mic") ? "html.sw #micoff,html.sw #ear.shut{display:none!important}" : "") +
+    (on ? "html.kid{--kh:44px;--kh:max(44px,6.6vh)}html.kid .kcol{height:var(--kh);min-width:var(--kh);box-sizing:border-box;padding:0 calc(var(--kh)*.36);font-size:calc(var(--kh)*.44);align-items:center;justify-content:center}html.kid .kcol svg,html.kid .kcol svg+svg{width:calc(var(--kh)*.54)!important;height:calc(var(--kh)*.54)!important;margin:0!important}" : "") +
     "#kidLink{position:fixed;top:0;left:0;right:0;bottom:0;z-index:99990;background:#06080c;color:#eef2f6;display:flex;align-items:center;justify-content:center;direction:rtl;font:600 4.4vh/1.4 Manrope,system-ui,sans-serif}" +
     "#kidLink .bx{width:84vw;width:min(84vw,120vh);text-align:center}#kidLink h1{font-size:6vh;margin:0 0 2vh}#kidLink p{margin:0 0 3vh;color:#aeb8c4;font-size:3.6vh}" +
     "#kidLink input{direction:ltr;width:60%;font:700 7vh/1.2 Manrope,system-ui,sans-serif;text-align:center;letter-spacing:1.4vh;background:#11161e;color:#fff;border:1px solid #2a3442;border-radius:2.4vh;padding:1.6vh}" +
@@ -136,6 +137,13 @@
     "#kidLink button.no{background:#1c232d;color:#cfd6de}#kidLink .why{min-height:5vh;margin-top:2vh;color:#f5a524;font-size:3.4vh}";
   (D.head || D.documentElement).appendChild(css);
   if (!on && !carNew) return;   // (the rest is a person's own device: its link, its place, its updates)
+  // Jan 2, 2027, he (a photo of a girl's phone): «نفس ترتيب الأيقونات اللي على التابلت: أول حاجة تحت التاريخ ومعاه الطقس، فوقيه الساعة، فوقيه خالص البرامج. وكبّر الأيقونات شوية، تدوس عليها صعب»:
+  // one column at the bottom right, from the bottom up, each a finger's size (44 px at the least); one that isn't there leaves no hole
+  var COL = X.COL = ["faceCal", "faceClock", "faceBoard", "faceCount", "faceApps", "faceCams"];
+  X.col = function () {
+    var b = 10; COL.forEach(function (i) { var e = D.getElementById(i); if (!e) return; e.classList.add("kcol"); if (!e.offsetHeight || getComputedStyle(e).display === "none") return; var v = Math.round(b) + "px"; if (e.style.bottom !== v) e.style.bottom = v; b += e.offsetHeight + 6; });
+  };
+  if (on) { setInterval(X.col, 1000); W.addEventListener("resize", X.col); W.addEventListener("load", X.col); }
   var AR = function (s) { return String(s).replace(/[0-9]/g, function (c) { return "٠١٢٣٤٥٦٧٨٩".charAt(+c); }); };
   var EN = function (s) { return String(s).replace(/[٠-٩]/g, function (c) { return String("٠١٢٣٤٥٦٧٨٩".indexOf(c)); }); };
   function card(html) {

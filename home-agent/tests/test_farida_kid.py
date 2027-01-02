@@ -46,7 +46,7 @@ class KidRole(KidApp):
         for p in ("/farida/cams.json", "/farida/news.json", "/farida/cmd", "/farida/devices", "/farida/event.mp4", "/farida/carplace.json", "/farida/out", "/farida/still", "/farida/tickets.json"):
             self.assertEqual(A._farida_gate(p, "10.0.0.9", KEY)[0], 403, p)
         self.assertEqual(A._farida_role("ab" * 20, "10.0.0.9") == "kid", False)   # (another key: never hers)
-        self.assertEqual(K.home()["role"], "kid"); self.assertEqual(K.home()["cams"], [])
+        self.assertEqual(K.home()["role"], "kid"); self.assertEqual(K.home()["cams"], []); self.assertIsNone(K.home()["wx"]); self.assertEqual(K.home(wx={"now": {"t": 19, "kind": "partly", "hum": 60}, "lat": 1})["wx"], {"t": 19, "kind": "partly"})   # (Jan 2: the sky and the degrees beside the date, no place)
 
     def test_conf_and_mind_are_hers_alone(self):
         import farida_kidapp as K

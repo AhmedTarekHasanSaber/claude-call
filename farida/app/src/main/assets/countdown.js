@@ -165,6 +165,7 @@
   D.body.appendChild(chip);
   /** the first place at the right that no other chip of hers has (the calendar's chip takes the one after it: kid-cal.js) */
   function place() {
+    if (W.FaridaKid && W.FaridaKid.on && W.FaridaKid.col) return W.FaridaKid.col();   // (a person's phone: her icons stand in one order, kid.js)
     if (!D.body.classList.contains("face")) return;
     const H = W.innerHeight, h = chip.offsetHeight || H * .055, step = H * .066, l = ["faceClock", "faceWx", "faceApps", "faceBoard", "faceCams"].map((i) => D.getElementById(i)).filter((e) => e && getComputedStyle(e).display !== "none" && e.offsetHeight).map((e) => e.getBoundingClientRect());
     let b = 10; for (let i = 0; i < 9; i++, b = 10 + i * step) if (!l.some((r) => H - b > r.top - 3 && H - b - h < r.bottom + 3)) break;

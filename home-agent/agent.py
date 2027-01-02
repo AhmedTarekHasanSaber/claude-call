@@ -1142,7 +1142,7 @@ def serve_clips(outside=False):
                     if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
                     if p == "/farida/events": return self._send(200, _farida_events(qs.get("since"), ip, qs.get("mix", ""), tablet=False))
                     if p == "/farida/news.json": return self._send(200, farida_news.view(house=False, cams=False, his=False))   # (never «told» for the house: that is his own hearing of it)
-                    if p == "/farida/home.json": return self._send(200, farida_kidapp.home())
+                    if p == "/farida/home.json": return self._send(200, farida_kidapp.home(wx=_wx_now()))
                     if p == "/farida/conf.json":
                         row, nm, vw = farida_devices.person(kid, _farida_call()), _mind_people_names(), _farida_mind_view()
                         return self._send(200, {**farida_kidapp.conf(_farida_conf_out(), f if farida_devices.settled(kid) else None, farida_meet.conf() if f.get("meet") else None, farida_kidapp.me(row, nm, vw, farida_kidapp.pid(kid, row, nm, vw["kids"], farida_board._same))), **farida_upd.conf(kid, qs.get("did"))})
@@ -11610,6 +11610,11 @@ def _farida_net(ip="", now=None):
         return v
     except Exception as e:
         cam_log("farida net: " + str(e)[:80]); return None
+
+def _wx_now():
+    """the house's weather as it has it; asked for again behind, never waited for"""
+    threading.Thread(target=_wx_refresh, daemon=True).start()
+    with _wx_lock: return _wx["data"] if time.time() - (_wx["at"] or 0) < 3 * 3600 else None
 
 def _farida_home(ip, v=0, ts="", fc="", tk="", upd=False):
     """Her clock's data. The first ask waits for the weather once; after that it refreshes in the background.
