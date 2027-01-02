@@ -326,6 +326,8 @@ const roads = [], RD = { key: false, news: [], to: { him: 'w1', her: '' }, place
     { const t2 = await p.$eval(r + '.fplsw', (e) => e.textContent);
       if (!/على الشاشة/.test(t2) || !/اللعب والحكايات/.test(t2) || !/التحكم في لوحة النجوم · مقفولة/.test(t2) || !/الاجتماعات · قريب/.test(t2) || !/الفوازير · قريب/.test(t2) || !/الإفيهات والقفشات · قريب/.test(t2) || /الموقع/.test(t2)) errs.push('the switches open: ' + t2); }
     if (!(await p.$(r + '[data-fs=meet][disabled]'))) errs.push('«قريب» not disabled');
+    // Jan 2: «وضع المذاكرة» shows only once the house knows the key (no dead «قريب» for it)
+    if (await p.$(r + '[data-fs=study]')) errs.push('study shown before the house knows it');
     // (Dec 31: each of the tablet's apps its own switch, once the house sends them; the one «البرامج» chip goes)
     if (!(await p.$(r + '[data-fs="app:plex"]')) || !(await p.$(r + '[data-fs="app:yt"]')) || await p.$(r + '[data-fs=apps]')) errs.push('the apps one by one');
     await p.click(r + '[data-fs=board]'); await p.waitForTimeout(1200);
