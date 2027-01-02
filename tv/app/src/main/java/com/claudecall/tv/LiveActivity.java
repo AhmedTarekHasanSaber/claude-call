@@ -65,7 +65,7 @@ public class LiveActivity extends Activity {
         // (Jan 2) he filmed the grid with the tiles seconds apart (Car Cam 1 five seconds behind Car Cam 2, the same camera):
         // a tile that stalls, or decodes slower than real time, never catches up by itself. Its own clock is watched: the
         // wall time since its first picture minus the stream time it played; past 1.2 s behind, it opens again at the live edge.
-        long t0, pt0, lastCatch;
+        long t0, pt0, lastCatch; int catches;   // (3 at most a view: a decoder always too slow isn't reopened for ever)
         final Runnable drift = new Runnable() { @Override public void run() {
             h.removeCallbacks(this);
             if (p == null || !seen) return;
@@ -74,8 +74,10 @@ public class LiveActivity extends Activity {
             if (pt <= 0) return;
             if (pt0 <= 0) { t0 = now; pt0 = pt; return; }
             long behind = (now - t0) - (pt - pt0);
-            if (behind > 1200 && now - lastCatch > 15000) {
-                lastCatch = now;
+            int act = driftAct(behind, now - lastCatch, catches);
+            if (act == 2) { catches++; Log.w(TAG, "catch up " + name + ": still " + behind + " ms behind after 3 tries, left as it is"); }
+            if (act == 1) {
+                lastCatch = now; catches++;
                 Log.i(TAG, "catch up " + name + ": " + behind + " ms behind the live edge" + (hw ? "" : " (software decoding)"));
                 seen = false; open(now());   // (a second of «بيوصل» on that tile, then live)
             }
@@ -434,6 +436,12 @@ public class LiveActivity extends Activity {
         }
         sound();
         t.box.requestFocus();
+    }
+
+    /** 1 = open the tile again at the live edge, 2 = give up (said once), 0 = nothing. */
+    static int driftAct(long behind, long sinceLast, int catches) {
+        if (behind <= 1200 || sinceLast <= 15000) return 0;
+        return catches < 3 ? 1 : catches == 3 ? 2 : 0;
     }
 
     int focused() { for (int k = 0; k < tiles.size(); k++) if (tiles.get(k).box.hasFocus()) return k; return -1; }
