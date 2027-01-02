@@ -47,3 +47,9 @@
 - التجربة قبل أي تغيير في النيتف: `.github/workflows/phone-check.yml` (بيتشغل بإيدك من GitHub Actions، بمفتاح وهمي، ما بينشرش حاجة): بيبني قبل وبعد ويجرّب على أندرويد 17: التحديث، الرنة على القفل، الرجوع بعد القفل والريستارت، المكان، «رجوع»، الكيبورد.
 - **جاهزة للنسخة الجاية (Jan 1، مستنية التوقيع):** الكود على main و`dist/` لسه 176، لأن الجلسة اللي عملته مفيهاش مفتاح التوقيع. قال «نزّلها لو نجحت» على موبايله وموبايل هبة، والاختبارات نجحت. الجلسة اللي معاها المفتاح تعمل النسخة الجاية (`python3 tools/next_version.py`) بالطريقة العادية، وموبايلات البنات من غير APK زي ما هي. بعدها: رقم موبايله وكلمة «the last install» في `house_look diag` (المفروض `ok`)، ورقم هبة في `house farida board`. السطر ده يتشال لما النسخة توصل.
   ما اتجربش: موبايل سامسونج حقيقي، الرد والكلام في المكالمة، مشاركة الشاشة، و‏Tailscale بره البيت.
+
+- **Updates away from home (Jan 2, 2027, his words: «خليها عالواي فاي بس و اللي مستعجل يدوس عالاصدار و تشتغل من بره البيت التحديثات عادي»).** For the persons' phones (the one Farida):
+  - the whole APK (~78 MB) comes by itself on ANY Wi-Fi, home or not (the house first, GitHub when it can't be reached), never by itself on mobile data;
+  - a tap on the version number takes it at once on mobile data too;
+  - the page (~2 MB) comes everywhere, mobile data included; when the house can't be reached it comes from GitHub (signed), so it doesn't hang on Tailscale.
+  His own phone's app: everywhere, as before. As of 184 the tap on mobile data and the page from GitHub are NOT built yet: «Farida Others», next release.
