@@ -59,7 +59,8 @@ final class Stats {
                 int tp = b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE); o.put("bat_c", tp == Integer.MIN_VALUE ? "?" : (Object) (tp / 10.0));
             } else { o.put("bat", "?"); o.put("chg", "?"); o.put("bat_c", "?"); }
             Debug.MemoryInfo me = new Debug.MemoryInfo(); Debug.getMemoryInfo(me); o.put("her_mb", me.getTotalPss() >> 10);
-            o.put("render", "?");   // (WebView's drawing process is Android's, hidden from the app: «?», never 0)
+            o.put("cores", Runtime.getRuntime().availableProcessors());
+            o.put("render", "?"); o.put("render_mb", "?"); o.put("render_cpu_ms", "?"); o.put("frames", "?"); o.put("late", "?");   // (WebView's drawing process is Android's, hidden from the app: «?», never 0)
             long cpu = Process.getElapsedCpuTime(), up = SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime();
             o.put("cpu_ms", cpu); o.put("up_s", up / 1000);
             o.put("mic", 0); o.put("cam", 0); o.put("gps", Place.running ? 1 : 0); o.put("overlay", 0); o.put("a11y", 0); o.put("wake", 0);   // (this app has no mic, camera, overlay, accessibility or wakelock)
