@@ -812,6 +812,21 @@ class Farida2(unittest.TestCase):
         self.assertIn("واي فاي البيت", self.phone_op({"op": "farida_mind"}, lan=False)["error"])
         self.assertEqual(self.req("/farida/mind", {"forget": {"pid": "p1", "fact": "الكشري"}})[1]["changed"], True)
 
+    def test_his_phone_edits_her_wit_and_every_device_gets_it(self):
+        """Dec 31 («اعملي زرار في اعدادات فريده بالردود اللي بتتعلمها بحيث ممكن اضيف او امسح او اعدل فيهم», «سميه شخصيه فريدة»)"""
+        w = self.phone_op({"op": "farida_wit"})["farida_wit"]["wit"]
+        self.assertIn({"t": "كده عيب. ربنا يسامحك", "w": "لما حد يشتمها", "by": "his"}, w)
+        b = self.phone_op({"op": "farida_wit_edit", "do": "add", "t": "على قلبي زي العسل", "w": "لما حد يقولها بحبك"})
+        self.assertIn("حفظت", b["result"]); self.assertIn("على قلبي زي العسل", [x["t"] for x in b["farida_wit"]["wit"]])
+        self.assertIn("على قلبي زي العسل", [x["t"] for x in jload(agent.FARIDA_MIND)["wit"]])   # kept over a restart
+        self.assertIn(["لما حد يقولها بحبك", "على قلبي زي العسل"], self.req("/farida/mind.json")[1]["wit"]["his"])
+        b = self.phone_op({"op": "farida_wit_edit", "do": "set", "old": "ازغط بط", "t": "ازغط بطة", "w": "لما حد يقول «what» بس"})
+        self.assertNotIn("ازغط بط", [x["t"] for x in b["farida_wit"]["wit"]])
+        b = self.phone_op({"op": "farida_wit_edit", "do": "del", "old": "كلبظ بجنيه"})
+        self.assertNotIn("كلبظ بجنيه", [r for _, r in self.req("/farida/mind.json")[1]["wit"]["his"]])
+        self.assertIn("error", self.phone_op({"op": "farida_wit_edit", "do": "del", "old": "مش موجود"}))
+        self.assertIn("واي فاي البيت", self.phone_op({"op": "farida_wit"}, lan=False)["error"])
+
     def test_her_whisper_lines_feed_her_memory(self):
         """24.28: what her tablet's Whisper wrote down goes to her memory's heard (RAM), the next digest learns from it;
         bad lines are dropped; the log has counts only, never the words"""

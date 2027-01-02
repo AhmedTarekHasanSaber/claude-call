@@ -115,6 +115,8 @@ if (layan) {
         ['<activity android:name=".CarSettings"'].each { w -> if (!m.contains(w)) throw new GradleException('no ' + w); m = m.replace(w, w + ' android:enabled="false"') }
         def tv = file('../../tv/app/src/main/AndroidManifest.xml').getText('UTF-8').replaceAll('(?s)<!--.*?-->', '')
         def parts = (tv =~ '(?s)<activity\\s+android:name="\\.\\w+"[^>]*?/>|<activity\\s.*?</activity>|<service\\s.*?</service>').collect { it }
+        // Jan 2, 2027: the remote's INFO key for his bulletin (tv's Keys.java) is an accessibility service: a phone would refuse the file. Claude TV keeps it, the one Farida goes without (notes/devices/mega.md)
+        def keys = parts.findAll { it.contains('BIND_ACCESSIBILITY_SERVICE') }; if (keys.size() > 1) throw new GradleException('the TV has more than one such service'); parts.removeAll(keys)
         if (parts.size() != 6) throw new GradleException('the TV has ' + parts.size() + ' parts, not 6: look at Kind.TVS')
         def block = parts.collect { it.replaceFirst('android:name="\\.', 'android:enabled="false" android:name="com.claudecall.tv.') }.join('\n        ')
         block = block.replaceAll('(?s)<intent-filter>\\s*<action android:name="android.intent.action.MAIN" />.*?</intent-filter>', '')   // (a TV's home opens her through Pick, whatever was chosen)

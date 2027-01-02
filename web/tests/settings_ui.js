@@ -5,7 +5,7 @@
 // 4) a tile says its state without opening it, with its colour (red needs him, amber above usual, green fine).
 const { chromium } = require('playwright'); const path = require('path'), T = require('os').tmpdir() + '/cc-settings-';
 const TILES = {   // tile -> what its page must hold
-  sdevs: '.fplppl #fplmore', fpplopen: '.fpplsheet #fppl', splaces: '.fplaces #fplgopl, .fplaces #fplroad', stune: '.ffolder[data-k=tune]', sme: '.ffolder[data-k=me] #fcall, .ffolder[data-k=me] #fenroll',
+  sdevs: '.fplppl #fplmore', fpplopen: '.fpplsheet #fppl', splaces: '.fplaces #fplgopl, .fplaces #fplroad', stune: '.ffolder[data-k=tune]', sme: '.ffolder[data-k=me] #fcall, .ffolder[data-k=me] #fenroll', swit: '.fwit #fwadd, .fwit #fwt',
   fname: '.fname #fnbody', sboard: '.fboard #fbname, .fboard #fbpair', svoice: '.setvoice #voices .chip.on', scallers: '.setcallers #callers .sw', sair: '#qsw, #alsw', alw: '#asdone', slang: '#langs .chip.on',
   perms: '#bat, #fs', conn: '#srv, #gk, #hsec', scams: '.camset #cs_list, .camset #cs_tv, .camset #cs_evlive, .camset [data-vkey=clip_vol], .camset [data-vkey=live_vol], .camset [data-ckey=live_player], .camset [data-ckey=clip_player], .camset #dnd_sch, .camset [data-dw]',
   snet: '#ns_plan, #nsarr #vpnsw, #ns_blocks, #ns_devs', stags: '#tgspk, [data-sayas], [data-cat]', slg: '.hostmenu [data-i="0"], .hostmenu [data-i="1"]', issues: '#ishouse', tests: '.hostmenu' };
