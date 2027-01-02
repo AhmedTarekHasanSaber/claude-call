@@ -5,18 +5,18 @@
   "use strict";
   var W = window, D = document, NAT = W.FaridaNative || null, on = false, car = false;
   try { var ro = NAT && NAT.role ? NAT.role() : ""; on = ro === "kid"; car = ro === "car"; } catch (e) { /* the tablet */ }
-  // whose phone: "phone" = the one Farida, anybody's (Dec 30): what it has is his switches' alone. The apps of before: "layan" or "koky" (the build's own name, Kid.java). Neither has the weather nor the house's cameras; Koky's has no stars board at all, not even to look at, and no clock (he asked Dec 30:
+  // whose phone: "phone" = the one Farida, anybody's (Dec 30): what it has is his switches' alone. The apps of before: "layan" or "koky" (the build's own name, Kid.java). Neither has the house's cameras (the weather: theirs since Jan 2, 2027, «لما ادوس على الويذرد يخش على البانل بتاعت الويذرد»); Koky's has no stars board at all, not even to look at, and no clock (he asked Dec 30:
   // «عامل زي التابلت بالضبط … ولا اللوحة بتاعة النجوم والإكس … ولا الطقس ولا الساعة»); everything else is the same for both
   var who = ""; try { who = on && NAT.kidWho ? String(NAT.kidWho()) : ""; } catch (e) { /* an older build: Layan's */ }
   var ONE = who === "phone";
-  var OFF = !on ? [] : who === "koky" || ONE ? ["weather", "cameras", "board.js", "clock"] : ["weather", "cameras", "clock"];   // (Layan's: no clock either, he said Dec 30 «مش عايزين الساعة»)
+  var OFF = !on ? [] : who === "koky" || ONE ? ["cameras", "board.js", "clock"] : ["cameras", "clock"];   // (Layan's: no clock either, he said Dec 30 «مش عايزين الساعة»)
   // Dec 30, one Farida for every person (CLAUDE.md rule 5): what this phone has is switched from «أماكني» on his phone and comes in her settings as `f` {board: 0 none | 1 to look | 2 to change,
   // clock, mic, spk, face, …}. Kept here, so a start with no house has the same; a house that sends none = what the phone had before. A closed mic / camera closes at once, on the spot;
   // the rest of a change is a page loaded again, when she isn't talking.
   var FK = "faridaF", f = null, live = [], no = function (k) { return !!f && !f[k]; };
   // Jan 1 («التحكم فامكانيتها من جهاز ال admin»): the home's tablet has switches too, once he shut something of it: what is shut goes, and nothing else of it changes (`on` stays false there)
   try { f = car ? null : JSON.parse(localStorage.getItem(FK) || "null"); if (!f || typeof f !== "object") f = null; } catch (e) { f = null; }
-  if (f) { OFF = on ? ["weather"] : []; if (no("cams")) OFF.push("cameras"); if (no("clock")) OFF.push("clock"); if (no("board")) OFF.push("board.js"); if (f.apps === 0 && f.games === 0) OFF.push("apps"); if (f.pray === 0) OFF.push("prayer"); }
+  if (f) { OFF = []; if (no("cams")) OFF.push("cameras"); if (no("clock")) OFF.push("clock"); if (no("board")) OFF.push("board.js"); if (f.apps === 0 && f.games === 0) OFF.push("apps"); if (f.pray === 0) OFF.push("prayer"); }
   function tell() { try { if (f && NAT.kidF) NAT.kidF(JSON.stringify(f)); } catch (e) { /* an older build */ } }
   var X = W.FaridaKid = { on: on, who: who, f: f, off: function (x) { return OFF.indexOf(x) >= 0; }, no: function (k) { return no(k); }, placed: function () { } };
   var carNew = false; try { carNew = car && !!NAT.carNew && !!NAT.carNew(); } catch (e) { /* an older build */ }   // (Jan 2, 2027: a box he has just made a car: the same first start as every device, the QR and the code)
@@ -126,8 +126,7 @@
     };
   }
   var css = D.createElement("style");
-  css.textContent = "html.kid #faceWx,html.kid #screen-news .nlike{display:none!important}" + (X.off("cameras") ? "html.sw #faceCams,html.sw #camKey,html.sw #camSeek{display:none!important}" : "") + (X.off("board.js") ? "html.sw #faceBoard{display:none!important}" : "") + (X.off("clock") ? "html.sw #faceClock{display:none!important}" : "") + (X.off("apps") ? "html.sw #faceApps{display:none!important}" : "") + (X.shut("pray") ? "html.sw #prayLine{display:none!important}" : "") + (no("mic") ? "html.sw #micoff,html.sw #ear.shut{display:none!important}" : "") +
-    (on ? "html.kid{--kh:44px;--kh:max(44px,6.6vh)}html.kid .kcol{height:var(--kh);min-width:var(--kh);box-sizing:border-box;padding:0 calc(var(--kh)*.36);font-size:calc(var(--kh)*.44);align-items:center;justify-content:center}html.kid .kcol svg,html.kid .kcol svg+svg{width:calc(var(--kh)*.54)!important;height:calc(var(--kh)*.54)!important;margin:0!important}" : "") +
+  css.textContent = "html.kid #screen-news .nlike{display:none!important}" + (X.off("cameras") ? "html.sw #faceCams,html.sw #camKey,html.sw #camSeek{display:none!important}" : "") + (X.off("board.js") ? "html.sw #faceBoard{display:none!important}" : "") + (X.off("clock") ? "html.sw #faceClock{display:none!important}" : "") + (X.off("apps") ? "html.sw #faceApps{display:none!important}" : "") + (X.shut("pray") ? "html.sw #prayLine{display:none!important}" : "") + (no("mic") ? "html.sw #micoff,html.sw #ear.shut{display:none!important}" : "") +
     "#kidLink{position:fixed;top:0;left:0;right:0;bottom:0;z-index:99990;background:#06080c;color:#eef2f6;display:flex;align-items:center;justify-content:center;direction:rtl;font:600 4.4vh/1.4 Manrope,system-ui,sans-serif}" +
     "#kidLink .bx{width:84vw;width:min(84vw,120vh);text-align:center}#kidLink h1{font-size:6vh;margin:0 0 2vh}#kidLink p{margin:0 0 3vh;color:#aeb8c4;font-size:3.6vh}" +
     "#kidLink input{direction:ltr;width:60%;font:700 7vh/1.2 Manrope,system-ui,sans-serif;text-align:center;letter-spacing:1.4vh;background:#11161e;color:#fff;border:1px solid #2a3442;border-radius:2.4vh;padding:1.6vh}" +
@@ -137,13 +136,6 @@
     "#kidLink button.no{background:#1c232d;color:#cfd6de}#kidLink .why{min-height:5vh;margin-top:2vh;color:#f5a524;font-size:3.4vh}";
   (D.head || D.documentElement).appendChild(css);
   if (!on && !carNew) return;   // (the rest is a person's own device: its link, its place, its updates)
-  // Jan 2, 2027, he (a photo of a girl's phone): «نفس ترتيب الأيقونات اللي على التابلت: أول حاجة تحت التاريخ ومعاه الطقس، فوقيه الساعة، فوقيه خالص البرامج. وكبّر الأيقونات شوية، تدوس عليها صعب»:
-  // one column at the bottom right, from the bottom up, each a finger's size (44 px at the least); one that isn't there leaves no hole
-  var COL = X.COL = ["faceCal", "faceClock", "faceBoard", "faceCount", "faceApps", "faceCams"];
-  X.col = function () {
-    var b = 10; COL.forEach(function (i) { var e = D.getElementById(i); if (!e) return; e.classList.add("kcol"); if (!e.offsetHeight || getComputedStyle(e).display === "none") return; var v = Math.round(b) + "px"; if (e.style.bottom !== v) e.style.bottom = v; b += e.offsetHeight + 6; });
-  };
-  if (on) { setInterval(X.col, 1000); W.addEventListener("resize", X.col); W.addEventListener("load", X.col); }
   var AR = function (s) { return String(s).replace(/[0-9]/g, function (c) { return "٠١٢٣٤٥٦٧٨٩".charAt(+c); }); };
   var EN = function (s) { return String(s).replace(/[٠-٩]/g, function (c) { return String("٠١٢٣٤٥٦٧٨٩".indexOf(c)); }); };
   function card(html) {

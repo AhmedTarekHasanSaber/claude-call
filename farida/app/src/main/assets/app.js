@@ -65,6 +65,26 @@
   }
   window.wxIcon = wxIcon;
 
+  // ---------------- her corner, as the TV's (Jan 2, 2027, he sent a photo of it: «عايز نفس الستايل دوت … في كل حتة … المفروض الحاجات دي تبقى تاتشبل»): the weather, the time big under it, the date under that, white and bare
+  // on the picture, right edges together; each opens its own screen. Her other icons stand in one row over them, in the same white. The TV's drawing: PhotoShow.java (WeatherIcon; 40 / 24 / 18 = the three sizes)
+  const FLAT = {
+    sun: (x, y, r) => `<g fill="#FFD166">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<circle cx="${(x + Math.cos(Math.PI * i / 4) * r * 1.7).toFixed(1)}" cy="${(y + Math.sin(Math.PI * i / 4) * r * 1.7).toFixed(1)}" r="${(r * .17).toFixed(1)}"/>`).join("")}<circle cx="${x}" cy="${y}" r="${r}"/></g>`,
+    moon: (x, y, r) => `<path fill="#FFE9A8" d="M${x - r * .1} ${y - r}A${r} ${r} 0 1 0 ${x + r} ${y + r * .35}A${r * .95} ${r * .95} 0 0 1 ${x - r * .1} ${y - r}Z"/>`,
+    cloud: (c) => `<g fill="${c}"><circle cx="41.6" cy="53.8" r="13.8"/><circle cx="63.1" cy="53.8" r="11.7"/><circle cx="50" cy="45" r="15.2"/><rect x="27" y="51.9" width="46" height="15.7" rx="7.8"/></g>`
+  };
+  function wxFlat(k) {
+    k = String(k || ""); const night = /night$/.test(k), sun = /^clear/.test(k), part = /^partly/.test(k), at = part ? [33, 33, 17] : [50, 50, 26];
+    const low = { rain: '<g fill="#93BBFF"><circle cx="33" cy="80" r="4.5"/><circle cx="50" cy="85" r="4.5"/><circle cx="67" cy="80" r="4.5"/></g>', snow: '<g fill="#fff"><circle cx="33" cy="80" r="5"/><circle cx="50" cy="85" r="5"/><circle cx="67" cy="80" r="5"/></g>',
+      storm: '<path fill="#FFD166" d="M56 66 40 86h11l-6 14 19-24H53z"/>', fog: '<g stroke="#BFC9D6" stroke-width="6" stroke-linecap="round"><path d="M28 78h44M28 90h44"/></g>' }[k] || "";
+    return `<svg viewBox="0 0 100 100" aria-hidden="true">${sun || part ? (night ? FLAT.moon : FLAT.sun)(...at) : ""}${sun ? "" : FLAT.cloud(k === "fog" ? "#BFC9D6" : "#EAF0F7")}${low}</svg>`;
+  }
+  const CNR = ["faceCal", "faceClock", "faceWx"], ROW = ["faceBoard", "faceCount", "faceApps", "faceCams"];   // from the bottom up; then the row, from the right
+  function corner3() {
+    const seen = (i, c) => { const e = $(i); if (!e) return null; if (!e.classList.contains(c)) e.classList.add(c); return e.offsetHeight && getComputedStyle(e).display !== "none" ? e : null; }, put = (e, k, v) => { v = Math.round(v) + "px"; if (e.style[k] !== v) e.style[k] = v; };
+    let b = 6, r = 12; CNR.forEach((i) => { const e = seen(i, "cnr"); if (e) { put(e, "bottom", b); b += e.offsetHeight; } });
+    ROW.forEach((i) => { const e = seen(i, "cni"); if (e) { put(e, "bottom", b + 4); put(e, "right", r); r += e.offsetWidth + 4; } });
+  }
+
   // ---------------- the flip cards: the top half falls, then the new bottom half lands with a small bounce
   function Card(el) {
     el.insertAdjacentHTML("afterbegin", '<div class="h t"><span></span></div><div class="h b"><span></span></div><b class="pin l"></b><b class="pin r"></b>');
@@ -98,7 +118,7 @@
     $("secs").textContent = pad(d.getSeconds());
     const ds = `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
     if ($("date").textContent !== ds) $("date").textContent = ds;
-    $("faceClock").textContent = `${h12(h)}:${m}`;
+    const ct = `${h12(h)}:${m} ${ampm(h)}`; if ($("faceClock").textContent !== ct) { $("faceClock").textContent = ct; corner3(); } if ($("faceCal").textContent !== ds) { $("faceCal").textContent = ds; corner3(); }
     setTimeout(tick, 1000 - d.getMilliseconds() + 8);
   }
 
@@ -202,7 +222,7 @@
     const cond = WMO[n.code] || "";
     const hl = d0.hi != null ? `H ${d0.hi}°  L ${d0.lo}°` : "";
     // build 23 (Dec 20 «فوق الساعه اللي تحت يمين بنفس الحجم و الشفافيه: ايكون الطقس و درجه الحراره»)
-    $("faceWx").innerHTML = `${wxIcon(n.kind)}<span>${n.t}°</span>`;
+    $("faceWx").innerHTML = `${wxFlat(n.kind)}<span>${n.t}°</span>`; corner3();
     $("wnow").innerHTML = `${wxIcon(n.kind)}<b>${n.t}°</b><span><small>${cond}</small><small>${hl}</small></span>`;
     // the next hours on the clock page: now and the eight after it (build 105: the cameras' button left this row for her face's screen, the hours took its place)
     const hrs = (w.hours || []).slice(0, 9);
@@ -372,7 +392,7 @@
   /** a small icon on her face was touched: its screen comes, once. Children touch twice: until build 99 the second touch sent it back and fetched it again, and two quick ones were her silence, too (data-nodbl) */
   let chipAt = 0;
   const chip = (name) => { const now = Date.now(); if (mode !== "face" || now - chipAt < 1500) return Promise.resolve(false); chipAt = now; if (name === "board" && window.Talk && Talk.near) Talk.near(); return show(name); };
-  const UI = window.FaridaUI = { show, chip, go, stay: (ms) => { if (mode !== "face") holdUntil = Math.max(holdUntil, Date.now() + (ms || 60000)); }, get mode() { return mode; }, get kept() { return kept; }, lastAnim: null,
+  const UI = window.FaridaUI = { show, chip, go, col: corner3, COL: CNR, ROW, stay: (ms) => { if (mode !== "face") holdUntil = Math.max(holdUntil, Date.now() + (ms || 60000)); }, get mode() { return mode; }, get kept() { return kept; }, lastAnim: null,
     /** the weather now (fx.js: rain / snow / sun / hot / cold), from the NAS or the tablet's last copy */
     get weather() { return home && home.weather && home.weather.now ? home.weather : null; } };
 
@@ -418,9 +438,13 @@
   $("wnow").addEventListener("click", () => go("weather"));
   $("hours").addEventListener("click", () => go("weather"));
   $("wBack").innerHTML = ph("x-circle");
-  $("wBack").addEventListener("click", () => go("clock"));
-  $("faceClock").addEventListener("click", () => go("clock"));
-  $("faceWx").addEventListener("click", () => go("weather"));
+  $("wBack").addEventListener("click", () => go(notHers("clock") || inCar() ? "face" : "clock"));   // (a person whose clock he shut: back to her face)
+  const inCar = () => !!(window.FaridaCar && FaridaCar.on);
+  const open3 = (id, f) => $(id).addEventListener("click", (e) => { if (inCar()) e.stopPropagation(); f(); });   // (in the car a touch anywhere else calls her)
+  open3("faceClock", () => go("clock")); open3("faceWx", () => go("weather"));
+  open3("faceCal", () => { if (plugSpec("cal")) show("cal"); else go("clock"); });   // (the month: kid-cal.js; a device without it yet, or whose month he shut: the clock's page, which has the date)
+  ["clock", "weather"].forEach((i) => $(i).addEventListener("click", (e) => { if (!inCar() || e.target.closest("button,#hours")) return; e.stopPropagation(); go("face"); }));   // (driving: one touch anywhere is back)
+  setInterval(corner3, 1000); addEventListener("resize", corner3); addEventListener("load", corner3);
   // build 99 (Dec 24, he said «اعمل ايكون لل naughty board على يمين بره»; a few minutes before it he had asked her where it was): the stars board had been two swipes away, behind the weather. Now a star and an X
   // above the other small icons bring it with one touch. Only to look at, as ever: stars and X's are given from his phone (board.js). Not at his work: it carries the child's name and the reasons.
   const boardHere = () => { const B = window.FaridaBoard, f = $("faceBoard"); if (f) f.classList.toggle("on", !!(B && plugSpec("board")) && (!(window.Office && Office.place && Office.place() === "away") || !!(window.FaridaKid && FaridaKid.on))); };   // (a person's own phone is theirs wherever they are)
@@ -576,6 +600,7 @@
   setInterval(() => {
     if (kept && kept === mode) return;
     const idle = Date.now() - Math.max(lastTouch, holdUntil - 60000);
+    if (inCar() && ["weather", "clock", "cal"].includes(mode) && Date.now() - lastTouch > 20000) return void go("face");
     if (mode === "weather" && idle > 60000) show("face");
     if (mode === "clock" && idle > 90000) show("face");
     if (plugSpec(mode) && Date.now() > holdUntil && Date.now() - lastTouch > Math.min(20000, plugSpec(mode).hold)) show("face");   // build 9: a part's screen after its hold (a touch keeps it a while)
