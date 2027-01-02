@@ -108,8 +108,14 @@ def _steps(l):
 
 def _mean(v, d=1): v = [x for x in v if x is not None]; return round(statistics.fmean(v), d) if v else None
 
+def _main(l):
+    """his phone's build 184 wrote from two of its processes: the small one's lines (home «ts», no gps) go while the app's own are there at home"""
+    at = [x["t"] for x in l if x.get("kind") == "admin" and x.get("home") == "wifi" and x.get("gps") == 1]
+    return [x for x in l if not (x.get("kind") == "admin" and x.get("home") == "ts" and x.get("gps") == 0 and any(abs(x["t"] - t) < 400 for t in at))] if at else l
+
 def sums(l):
     """a stretch of lines → its numbers (None = not read)"""
+    l = _main(l)
     st = list(_steps(l)); col = lambda k, f=lambda x: True: [_n(x.get(k)) for x in l if f(x)]; back = lambda x: x.get("front") == 0
     share = lambda k, f=lambda x: True: _mean([None if y is None else 100.0 * (y > 0) for y in col(k, f)], 0)
     drop = [(s, b) for _, s, _, _, b in st if b is not None]; hrs = sum(s for s, _ in drop) / 3600; ends = collections.Counter(e["why"] for x in l for e in x.get("ends", [])); op = [o for x in l for o in x.get("opens", [])]

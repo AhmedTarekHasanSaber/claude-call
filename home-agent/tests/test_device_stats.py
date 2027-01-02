@@ -34,6 +34,12 @@ class Stats(unittest.TestCase):
         for w in ("ANR x1", "her processor 12.5% while behind", "short of memory 50%", "heat 3", "draws while behind", "accessibility on"): self.assertIn(w, r)
         D.take("tv", "tv", {"lines": [line(1, opens=[{"ok": 1, "ms": 900}, {"ok": 0, "ms": "?"}])]}, NOW); self.assertIn("screens opened 1/2", D.row("tv", NOW))
 
+    def test_two_processes_of_one_phone_are_one(self):   # Jan 2: «131.8%» was the two read as one
+        l = []
+        for i in range(5):
+            l += [{"t": 1000 + 300 * i, "v": 184, "kind": "admin", "home": "ts", "gps": 0, "cores": 8, "cpu_ms": 2000 * i}, {"t": 1027 + 300 * i, "v": 184, "kind": "admin", "home": "wifi", "gps": 1, "cores": 8, "cpu_ms": 200000 + 24000 * i}]
+        self.assertEqual((D.sums(l)["cpu"], D.sums(l)["n"]), (1.0, 5)); self.assertEqual(D.sums(l[::2])["n"], 5)   # (away from home both say «ts»: nothing is thrown)
+
     def test_not_read_is_never_nought(self):
         D.take("c", "phone", {"lines": [{"t": NOW - 600 + i * 60, "v": 1, "cpu_ms": "?", "low": "?", "bat": "?"} for i in range(9)]}, NOW); r = D.row("c", NOW); self.assertIn("cpu ?", r); self.assertIn("low ?", r); self.assertIn("battery ?", r); self.assertIn(": OK", r)
 
