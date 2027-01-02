@@ -7,6 +7,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -57,12 +58,28 @@ public class Keys extends AccessibilityService {
         return true;
     }
 
+    Thread stats;
+
+    @Override protected void onServiceConnected() {   // the TV's numbers (TvStats): a line every 5 min, sent to the house
+        super.onServiceConnected();
+        if (stats != null) return;
+        stats = new Thread(() -> {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_LOWEST);
+            while (true) {
+                try { Thread.sleep(300_000); } catch (InterruptedException e) { return; }
+                TvStats.sample(this); TvStats.send(this);
+            }
+        }, "tv-stats");
+        stats.start();
+    }
+
     @Override public void onAccessibilityEvent(AccessibilityEvent ev) {
+        TvStats.a11yEvents++;
         if (ev.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || ev.getPackageName() == null) return;
         String now = ev.getPackageName() + "/" + ev.getClassName();
         String cl = String.valueOf(ev.getClassName()), pk = String.valueOf(ev.getPackageName());
         if (cl.startsWith("android.widget.") || pk.equals("android") || pk.equals("com.android.systemui")) return;   // (a toast, our own card, the volume: not a screen)
-        front = now;
+        front = now; TvStats.screen = now;
         if (under != null && !now.equals(under)) h.post(this::hide);   // another screen came up: the card gives way at once
     }
 
@@ -144,7 +161,7 @@ public class Keys extends AccessibilityService {
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.CENTER;
             ((WindowManager) getSystemService(WINDOW_SERVICE)).addView(col, lp);
-            card = col; under = front; shownAt = heardAt = System.currentTimeMillis(); shown = 0; real = failing = polling = false;
+            card = col; under = front; TvStats.overlay = true; shownAt = heardAt = System.currentTimeMillis(); shown = 0; real = failing = polling = false;
             col.setAlpha(0f); col.animate().alpha(1f).setDuration(420).setInterpolator(new PathInterpolator(.22f, 1f, .36f, 1f)).start();
             track.post(() -> swing(true));   // (until the house gives a real number the bar only moves)
             h.postDelayed(() -> { if (card == col && !failing) fail("النشرة اتأخرت، جرّب تاني"); }, 240_000);
@@ -154,7 +171,7 @@ public class Keys extends AccessibilityService {
 
     void hide() {
         if (card == null) { under = null; return; }
-        final View c = card; card = null; under = null; swing(false); h.removeCallbacksAndMessages(null);
+        final View c = card; card = null; under = null; TvStats.overlay = false; swing(false); h.removeCallbacksAndMessages(null);
         c.animate().alpha(0f).setDuration(320).setInterpolator(new PathInterpolator(.5f, 0f, .75f, 0f)).withEndAction(() -> {
             try { ((WindowManager) getSystemService(WINDOW_SERVICE)).removeView(c); } catch (Exception ignored) { }
         }).start();
@@ -246,5 +263,5 @@ public class Keys extends AccessibilityService {
     }
 
     @Override public void onInterrupt() { }
-    @Override public void onDestroy() { hide(); super.onDestroy(); }
+    @Override public void onDestroy() { hide(); if (stats != null) stats.interrupt(); super.onDestroy(); }
 }

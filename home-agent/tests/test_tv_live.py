@@ -206,3 +206,12 @@ class InfoKey(unittest.TestCase):
         self.assertIn("self.client_address[0] != tvip", blk)
         self.assertIn("farida_news_tv.start()", blk)
         self.assertLess(i, a.index('if p.startswith("/newstv/"):'))
+
+
+class TvNumbers(unittest.TestCase):
+    """He said Jan 2, 2027: every app sends numbers about its device (notes/devices/stats.md); the TV adds its opens."""
+    def test_the_line(self):
+        k = open(os.path.join(os.path.dirname(__file__), "..", "..", "tv", "app", "src", "main", "java", "com", "claudecall", "tv", "TvStats.java")).read()
+        for f in ("cores", "cpu_ms", "ram_free_mb", "her_mb", "opens", "ends", "a11y_ev"): self.assertIn(f'"{f}"', k)
+        self.assertIn('"/tv/stats"', k); self.assertIn("if (r == 200)", k)
+        for bad in ("getSSID", "getLastKnownLocation", "getInstalledPackages", "getMacAddress"): self.assertNotIn(bad, k)
