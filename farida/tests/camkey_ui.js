@@ -46,7 +46,7 @@ async function open(b, o) {
 const until = async (page, f, ms, a) => { for (let i = 0; i < ms / 50; i++) { if (await page.evaluate(f, a)) return true; await page.waitForTimeout(50); } return false; };
 const box = (page) => page.evaluate(() => { const r = (id) => { const e = document.getElementById(id), b = e.getBoundingClientRect(); return getComputedStyle(e).display === 'none' || !b.width || +getComputedStyle(e).opacity === 0 ? null : [b.left, b.top, b.right, b.bottom].map((v) => Math.round(v * 10) / 10); };
   const k = document.getElementById('faceCams'), cs = getComputedStyle(k), sv = k.querySelector('svg'), sb = sv ? sv.getBoundingClientRect() : null;
-  return { k: r('faceCams'), b: r('faceBoard'), a: r('faceApps'), w: r('faceWx'), c: r('faceClock'), op: +cs.opacity, col: cs.color, key: k.classList.contains('key'), ask: k.classList.contains('ask'), svg: sb ? [sb.left, sb.top, sb.right, sb.bottom].map((v) => Math.round(v * 10) / 10) : null }; });
+  return { k: r('faceCams'), b: r('faceBoard'), n: r('faceCount'), a: r('faceApps'), w: r('faceWx'), c: r('faceClock'), op: +cs.opacity, col: cs.color, key: k.classList.contains('key'), ask: k.classList.contains('ask'), svg: sb ? [sb.left, sb.top, sb.right, sb.bottom].map((v) => Math.round(v * 10) / 10) : null }; });
 const tap = async (page, r) => page.touchscreen.tap((r[0] + r[2]) / 2, (r[1] + r[3]) / 2);
 const nat = (page) => page.evaluate(() => window.__nat.join(','));
 const cardNow = (page) => page.evaluate(() => { const t = [...document.querySelectorAll('body *')].filter((e) => e.children.length === 0 && /الكاميرات لصاحب البيت بس/.test(e.textContent || '')).map((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && +getComputedStyle(e).opacity > 0; }); return t.some(Boolean); });
@@ -56,9 +56,9 @@ const lineNow = (page, re) => page.evaluate((src) => { const R = new RegExp(src)
   const ONLY = process.env.ONLY || '', want = (k) => !ONLY || ONLY.includes(k);   // ONLY=AE: those parts alone
   if (want('A')) { // A: where it is; dim; a touch without him; his face; one touch; ten seconds
     const { ctx, page, errs } = await open(b); let g = await box(page);
-    check(g.k && g.b && g.a && g.w && g.c && g.k[3] < g.a[1] && g.a[3] < g.b[1] && g.b[3] < g.c[1] && g.c[3] < g.w[1], 'A: the uppermost of the column, none on another: ' + JSON.stringify(g));
-    check(g.k && Math.abs(g.k[2] - g.c[2]) < 1 && g.k[2] <= 1280 && g.k[3] - g.k[1] >= 43 && g.k[2] - g.k[0] >= 70 && g.a && Math.abs((g.k[3] - g.k[1]) - (g.a[3] - g.a[1])) < 1, 'A: at the right edge like them, as big as the apps\' icon: ' + JSON.stringify(g.k));
-    { const gaps = [g.a[1] - g.k[3], g.b[1] - g.a[3], g.c[1] - g.b[3], g.w[1] - g.c[3]]; check(Math.max(...gaps) - Math.min(...gaps) < 2.5, 'A: evenly spaced: ' + gaps); }
+    check(g.k && g.b && g.a && g.w && g.c && g.k[2] <= g.a[0] && g.a[2] <= g.b[0] && g.b[3] <= g.w[1] && g.w[3] <= g.c[1] + 1, 'A: the last of the row over the weather and the clock, none on another (Jan 2, as the TV): ' + JSON.stringify(g));
+    check(g.k && g.k[2] <= 1280 && g.k[3] - g.k[1] >= 43 && g.k[2] - g.k[0] >= 43 && g.a && Math.abs((g.k[3] - g.k[1]) - (g.a[3] - g.a[1])) < 1, 'A: a finger\'s size, as big as the apps\' icon: ' + JSON.stringify(g.k));
+    { const gaps = [g.a[0] - g.k[2], g.n[0] - g.a[2], g.b[0] - g.n[2]]; check(Math.max(...gaps) - Math.min(...gaps) < 1.5, 'A: evenly spaced: ' + gaps); }
     { const mid = (g.k[1] + g.k[3]) / 2, l = g.svg[0] - g.k[0], r = g.k[2] - g.svg[2]; check(g.svg && Math.abs((g.svg[1] + g.svg[3]) / 2 - mid) < 1.2 && Math.abs(l - r) < 1.5, 'A: its picture in its middle: ' + JSON.stringify([g.k, g.svg])); }
     check(!g.key && g.op > .3 && g.op < .5, 'A: nobody there: dim: ' + g.op);
     check(await page.evaluate(() => !document.getElementById('camsBtn') && !document.querySelector('#clock .pill')), 'A: the clock page has no cameras button any more');
@@ -149,8 +149,8 @@ const lineNow = (page, re) => page.evaluate((src) => { const R = new RegExp(src)
   }
   if (want('D')) { // D: its place whatever is under it; she has no face of his; her eyes don't work
     for (const [o, w] of [[{ board: false }, 'no board answer (its icon stays)'], [{ wx: false }, 'no weather'], [{ apps: false }, 'no apps'], [{ board: false, wx: false, apps: false }, 'the clock alone'], [{ wx: false, apps: false }, 'the board alone']]) {
-      const { ctx, page } = await open(b, Object.assign({ wait: 4600 }, o)), g = await box(page), under = [g.a, g.b, g.c, g.w].filter(Boolean)[0];
-      check(g.k && under && under[1] - g.k[3] > 2 && under[1] - g.k[3] < 12 && Math.abs(g.k[2] - g.c[2]) < 1, 'D: ' + w + ': right above the next one: ' + JSON.stringify(g));
+      const { ctx, page } = await open(b, Object.assign({ wait: 4600 }, o)), g = await box(page), side = g.a || g.n || g.b, under = g.w || g.c;
+      check(g.k && under && under[1] - g.k[3] >= 2 && under[1] - g.k[3] < 12 && (side ? side[0] - g.k[2] >= 2 && side[0] - g.k[2] < 12 : g.k[2] === 1268), 'D: ' + w + ': no hole beside it or under it: ' + JSON.stringify(g));
       if (w === 'the clock alone') await page.screenshot({ path: path.join(SHOT, 'farida-camkey-alone.png') });
       await ctx.close(); }
     { const { ctx, page, errs } = await open(b, { owner: false, wait: 4600 }), g = await box(page); await page.evaluate(() => sees(KID, .8)); await tap(page, g.k);
@@ -174,7 +174,7 @@ const lineNow = (page, re) => page.evaluate((src) => { const R = new RegExp(src)
       check(looks === '111111000 6 3', 'D: six fresh looks a minute at most, the rest keep her eyes\' own pace: ' + looks); check(!errs.length, 'D: page errors: ' + errs.join(' ; ')); await ctx.close(); }
     { // not at his work: the stars board's icon isn't there; the cameras' comes down a place
       const { ctx, page } = await open(b, { wait: 4600 }); await page.evaluate(() => { Office.place = () => 'away'; FaridaPlug.emit('place', { place: 'away', from: 'home', away: true }); }); await page.waitForTimeout(700); const g = await box(page);
-      check(g.k && !g.b && g.a && g.a[1] - g.k[3] > 2 && g.a[1] - g.k[3] < 12, 'D: no board\'s icon (his work): right above the apps\': ' + JSON.stringify(g)); await ctx.close(); }
+      check(g.k && !g.b && g.a && g.a[0] - g.k[2] >= 2 && g.a[0] - g.k[2] < 12, 'D: no board\'s icon (his work): right beside the apps\': ' + JSON.stringify(g)); await ctx.close(); }
   }
   if (want('F')) { // his photo of Dec 25: the check lines left on her screen by five taps in the corner go by themselves
     const { page } = await open(b); await page.evaluate(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms === 120000 ? 1500 : ms, ...a); });

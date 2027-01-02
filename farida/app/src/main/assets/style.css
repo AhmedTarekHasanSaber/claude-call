@@ -163,6 +163,23 @@ body.face #faceCams.ask { opacity: .62; } body.face #faceCams.press, body.face #
 #camSeek span { position: absolute; left: 50%; bottom: 20vh; transform: translateX(-50%); padding: 1.6vh 3.4vh; border-radius: 5vh; background: #17202b; color: #f4f4f4; font: 700 3.2vh/1.3 Manrope, system-ui, sans-serif; direction: rtl; white-space: nowrap; }
 body.face.gaming #faceCams, body.face.gaming #faceCams.key, body.face.gaming #faceCams.ask { opacity: 0; }   /* a game hides the small icons (`body.face.gaming .chip`): an id's rule outweighs a class's */
 
+/* Jan 2, 2027: her corner as the TV's (app.js corner3): --ck the time's size (the TV's 40 of 540), the degrees .6 and the date .45 of it; never smaller than a finger */
+.chip.cnr, .chip.cni { --ck: max(40px, 7.4vh); left: auto; padding: 0; margin: 0; background: none !important; border: 0 !important; color: #fff; border-radius: 0; min-height: 44px; min-width: 44px; display: flex; align-items: center; justify-content: flex-end; direction: ltr; white-space: nowrap;
+  font-family: Roboto, system-ui, sans-serif; line-height: 1; letter-spacing: 0; text-shadow: 0 2px 8px rgba(0, 0, 0, .8); transform: translateY(2vh); }
+body.face .chip.cnr, body.face .chip.cni { transform: none; } body.face .chip.cnr:active, body.face .chip.cni:active { transform: scale(.94); transition-duration: .12s; }
+#faceClock.cnr { font-size: var(--ck); font-weight: 700; } #faceWx.cnr { font-size: calc(var(--ck) * .62); font-weight: 700; gap: .25em; } #faceCal.cnr { font-size: calc(var(--ck) * .47); font-weight: 500; color: rgba(255, 255, 255, .9); }
+body .chip.cnr { right: 16px !important; } #faceWx.cnr:empty { display: none; } #faceWx.cnr svg { width: 1.6em; height: 1.6em; margin: -.2em -.15em -.2em 0; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
+.chip.cni { justify-content: center; gap: 6px; font-size: calc(var(--ck) * .5); font-weight: 700; } .chip.cni svg, .chip.cni svg + svg { width: calc(var(--ck) * .74) !important; height: calc(var(--ck) * .74) !important; margin: 0 !important; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
+#faceApps.cni:not(.on), #faceBoard.cni:not(.on), #faceCams.cni:empty { display: none; }
+body.asleep .chip.cnr, body.asleep .chip.cni { opacity: .5; }
+.car body.face .chip.cnr { pointer-events: auto !important; } .car #screen-cal .eyespot { display: block !important; } .car body:not(.face) #carctl { visibility: hidden; }
+@media (max-height: 560px) {   /* the weather's page on a phone on its side and the car's box: words of a readable size, and it scrolls */
+  #weather { overflow-y: auto; align-items: flex-start; gap: 3vw; padding: 56px 4.5vw 16px; } #weather .wl, #weather .wr { justify-content: flex-start; } .car #weather { padding-top: 16px; }
+  #weather .big .wx { width: 60px; height: 60px; } #weather .big .tv { font-size: 64px; } #weather .cond { font-size: 19px; margin-top: 4px; } #weather .sub { font-size: 14px; } #weather .tiles { gap: 7px; margin-top: 12px; } #weather .tile { padding: 9px 9px 10px; border-radius: 12px; }
+  #weather .tile .k { font-size: 11px; letter-spacing: 0; text-transform: none; gap: 4px; } #weather .tile .k svg { width: 13px; height: 13px; } #weather .tile .v { font-size: 17px; margin-top: 6px; gap: 4px; } #weather .tile .v svg { width: 15px; height: 15px; } #weather .tile .s, #weather .sect, #weather .upd { font-size: 12px; } #weather .upd { margin-top: 10px; }
+  #weather .sect { margin-bottom: 8px; } #weather .chart { height: 165px; } #weather .days { margin-top: 14px; } #weather .day { grid-template-columns: 46px 28px 36px 28px 1fr 28px; column-gap: 7px; height: 32px; font-size: 15px; } #weather .day .wx { width: 25px; height: 25px; } #weather .day .pp { font-size: 12px; } #weather .bar { height: 6px; }
+}
+
 #toast { position: fixed; left: 50%; top: 4vh; transform: translateX(-50%) translateY(-1vh); opacity: 0; z-index: 7;
   font: 600 2.6vh/1.4 sans-serif; padding: 1.4vh 2.6vh; border-radius: 1.6vh; background: #161616; border: 1px solid #2a2a2a;
   transition: opacity .3s var(--ease), transform .4s var(--ease); pointer-events: none; max-width: 70vw; text-align: center; }

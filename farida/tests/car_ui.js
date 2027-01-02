@@ -89,7 +89,11 @@ async function open(b, car, role, hour) {
     if (OUT) await p.screenshot({ path: path.join(OUT, 'car-rings-' + hour + '.png') });
     await p.waitForTimeout(4000);   // (a sound or mic just given back: her next touch is a fresh one)
     // the corners where the tablet's chips are open her too
-    await p.mouse.click(760, 455); await p.waitForTimeout(1500);
+    { const n0 = await p.evaluate(() => window.__ws.length);   // Jan 2, he: the TV's corner in the car too, each opens its own; one touch anywhere is back; none of it calls her
+      for (const [id, m] of [['faceClock', 'clock'], ['faceWx', 'weather']]) { await p.click('#' + id); await p.waitForTimeout(700); ok(await p.evaluate(() => FaridaUI.mode) === m, 'corner: a touch opens ' + m + at); if (OUT) await p.screenshot({ path: path.join(OUT, 'car-' + m + '.png') }); await p.mouse.click(300, 450); await p.waitForTimeout(700); ok(await p.evaluate(() => FaridaUI.mode) === 'face', 'corner: one touch is back from ' + m + at); }
+      await p.click('#faceCal'); ok(await p.waitForFunction(() => FaridaUI.mode === 'cal', null, { timeout: 5000 }).then(() => true, () => false), 'corner: a touch opens the month' + at); await p.waitForTimeout(900); await p.click('#screen-cal .eyespot'); ok(await p.waitForFunction(() => FaridaUI.mode === 'face', null, { timeout: 5000 }).then(() => true, () => false), 'corner: back from the month by her eyes' + at); await p.waitForTimeout(900);
+      ok(await p.evaluate(() => window.__ws.length) === n0 && await p.evaluate(() => Talk.state) === 'idle', 'corner: none of it calls her' + at); }
+    await p.mouse.click(420, 455); await p.waitForTimeout(1500);
     const t = await p.evaluate(() => ({ st: Talk.state, ws: window.__ws.length, setup: window.__ws.map((w) => w.sent.map((x) => typeof x === 'string' ? x : new TextDecoder().decode(x)).join('')).join('').slice(0, 60000), nn: window.__ws.map((w) => w.sent.length), mode: FaridaUI.mode })); ok(t.ws >= 1 && t.st !== 'idle' && t.mode === 'face', 'a tap anywhere calls her: ' + JSON.stringify([t.st, t.ws, t.mode]) + at);
     ok(/YOU ARE IN HIS CAR/.test(t.setup) && !/"name":"play"/.test(t.setup) && /"name":"send_command"/.test(t.setup), 'her line opens as the car\'s: ' + t.nn + t.setup.slice(0, 200) + at);
     if (OUT) await p.screenshot({ path: path.join(OUT, 'car-talk-' + hour + '.png') });
