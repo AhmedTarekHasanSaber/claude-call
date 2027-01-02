@@ -381,6 +381,8 @@ def tv():
 try: {"car": car, "mic": mic, "tv": tv, "phone": phone, "board": board, "girls": girls, "tablet": tablet, "one": one}[WHAT]()
 finally:
     if WHAT in ("tablet", "one", "car", "tv"):   # (why she ended, every time she did, in the log itself)
+        for m in re.finditer(r"^(\S+ \S+)\.\d+ +(\d+) +(\d+) F (?:libc|AndroidRuntime) *: (?!.*\(tsnet\))(.*)$", adb("logcat", "-d", "-b", "crash", t=60), re.M):   # (a native fall whose own trace the page's engine keeps to itself: what was going on in those seconds, and the thread's name)
+            a = [l for l in adb("logcat", "-d", t=60).splitlines() if f" {m[2]} " in l[:40] and not re.search(r"avc:|OpenGL", l)]; i = next((n for n, l in enumerate(a) if l.startswith(m[1]) and m[4][:30] in l), len(a)); print("BEFORE THE FALL", m[4][:120], "\n  " + "\n  ".join(x[:240] for x in a[max(0, i - 45):i + 4])); break
         print("CRASHES\n" + "\n".join(l[:260] for l in adb("logcat", "-d", "-b", "crash", t=60).splitlines()[:90])); print("ENDS\n" + "\n".join(l.strip()[:260] for l in sh(f"dumpsys activity exit-info {F}").splitlines() if "reason=" in l or "description=" in l)[:5000])
     open(os.path.join(OUT, "logcat.txt"), "w").write(adb("logcat", "-d", t=60)[-3_000_000:]); house.kill()
     pics(); print("\nRESULT " + WHAT); [print(f"  {k}: {v}") for k, v in R]

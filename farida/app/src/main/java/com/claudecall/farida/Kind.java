@@ -71,7 +71,9 @@ final class Kind {
 
     /** an app of hers of before on this device, signed as this one is */
     static boolean here(Context c, String pkg) { try { return !pkg.equals(c.getPackageName()) && c.getPackageManager().checkSignatures(c.getPackageName(), pkg) == PackageManager.SIGNATURE_MATCH; } catch (Exception e) { return false; } }
-    static String before(Context c, String k) { String p = k.equals("car") ? CAR : k.equals("tv") ? TV : ""; return !p.isEmpty() && here(c, p) ? p : ""; }
+    static String before(Context c, String k) { String p = k.equals("car") ? CAR : k.equals("tv") ? TV : ""; return !p.isEmpty() && here(c, p) && awake(c, p) ? p : ""; }
+    /** an app of before that is put to sleep gives nothing and runs nothing: as if it weren't there (Jan 2, 2027, on the emulator: a TV whose old app slept couldn't be made a TV again) */
+    private static boolean awake(Context c, String p) { try { return c.getPackageManager().getApplicationInfo(p, 0).enabled; } catch (Exception e) { return false; } }
 
     /** his choice, from the picker's own process (her other processes are ended first: they start again as what the device is now). → "" or what went wrong with the old app's things */
     static String choose(Context c, String k) {

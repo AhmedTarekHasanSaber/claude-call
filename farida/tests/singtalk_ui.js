@@ -9,7 +9,7 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
 const ASSETS = path.join(__dirname, '..', 'app', 'src', 'main', 'assets'), WEBAPP = path.join(__dirname, '..', '..', 'web', 'app'), FROM = process.env.FROM || ASSETS, SHOT = process.env.SHOT || '';
 const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', woff2: 'font/woff2', json: 'application/json', wasm: 'application/wasm', png: 'image/png', wav: 'audio/wav', ogg: 'audio/ogg' };
 const fails = [], check = (ok, what) => { if (!ok) fails.push(what); if (process.env.VERBOSE) console.log((ok ? '  ok  ' : ' BAD  ') + String(what).slice(0, 300)); };
-const until = async (page, fn, ms, arg) => { const t = Date.now(); for (;;) { if (await page.evaluate(fn, arg).catch(() => false)) return Date.now() - t; if (Date.now() - t > (ms || 6000)) return 0; await page.waitForTimeout(40); } };
+const until = async (page, fn, ms, arg) => { const t = Date.now(); for (;;) { if (await page.evaluate(fn, arg).catch(() => false)) return Math.max(1, Date.now() - t); if (Date.now() - t > (ms || 6000)) return 0; await page.waitForTimeout(40); } };
 const nas = { text: 'فريدة', posts: [] };
 async function open(b) {
   const page = await b.newPage({ viewport: { width: 1280, height: 800 }, timezoneId: 'Africa/Cairo' }), errs = [];

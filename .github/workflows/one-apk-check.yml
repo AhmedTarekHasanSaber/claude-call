@@ -29,8 +29,10 @@ jobs:
           keytool -genkeypair -keystore $RUNNER_TEMP/t.jks -alias claudecall -storepass $P -keypass $P -keyalg RSA -keysize 2048 -validity 30 -dname CN=check
       - name: The tablet's build of today (main) and the one APK, for the phones' chips and for the Android 10 emulator's
         if: steps.c.outputs.cache-hit != 'true'
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          set -o pipefail; mkdir -p out/arm out/x86 out/car out/tv out/tv32; git fetch -q --depth 1 origin main && git worktree add -q ../before FETCH_HEAD
+          set -o pipefail; mkdir -p out/arm out/x86 out/car out/tv out/tv32; # before = the source of the number the devices have now (dist/farida-version.json), not main's: main can be ahead of it
+          S=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/commits?sha=main&path=dist/farida-version.json&per_page=1" | python3 -c "import json,sys;print(json.load(sys.stdin)[0]['sha'])"); echo "before: $S"; git fetch -q --depth 1 origin "$S"; git worktree add -q ../before FETCH_HEAD
           b() { (cd $1 && chmod +x android/gradlew && ./android/gradlew -p farida assembleRelease -PversionCode=$2 $4 $5 $6 --console=plain 2>&1 | grep -vE "^(Download|$)" | tail -25); cp $1/farida/app/build/outputs/apk/release/app-release.apk out/$3-$2.apk; }
           b ../before 1000 x86/tablet -Pback -Pabi=x86_64; b ../before 1003 x86/tablet -Pback -Pabi=x86_64; b ../before 1001 x86/was -Pphone -Pabi=x86_64; b ../before 1000 car/car -Pcar -Pabi=x86_64; for v in 1002 1004; do b . $v x86/one -Pphone -Pabi=x86_64; b . $v arm/one -Pphone; done; b . 1002 x86/now -Pback -Pabi=x86_64; b . 1002 tv32/one -Pphone -Pabi=armeabi-v7a; unzip -l out/tv32/one-1002.apk | grep "lib/" ; unzip -l out/tv32/one-1002.apk | grep -q "lib/armeabi-v7a/libvlc.so"; [ "$(du -m out/arm/one-1002.apk | cut -f1)" -le 88 ]; b . 1002 arm/layan -Playan
           b . 1001 car/car -Pcar -Pabi=x86_64; cp out/x86/one-100[24].apk out/car/; b . 1002 tv/one -Pphone -Pabi=x86; sed -i "s/abiFilters 'armeabi-v7a', 'arm64-v8a'/abiFilters 'x86'/" tv/app/build.gradle; grep -q "abiFilters 'x86'" tv/app/build.gradle
