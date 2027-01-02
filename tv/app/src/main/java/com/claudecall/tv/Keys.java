@@ -34,17 +34,33 @@ public class Keys extends AccessibilityService {
         new Thread(() -> {
             // the house's door first; «nas» can be rewritten by any link a clip came from, so the album's house (photo_nas,
             // written only by the house itself) is asked when the first doesn't answer 200
-            if (nas != null && get(nas) == 200) return;
-            if (album != null && !album.equals(nas)) get(album);
+            int r = nas != null ? get(nas) : -1;
+            if (r < 0 && album != null && !album.equals(nas)) r = get(album);
+            if (r == 1) loading();   // (only a bulletin that starts now: not one already on the screen, nor one it can't start)
         }, "info-key").start();
+    }
+
+    void loading() {   // the house took it: «بجهّز النشرة» with its percentage until the bulletin comes up (LoadActivity)
+        try {
+            android.content.Intent i = new android.content.Intent(this, LoadActivity.class);
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i);
+        } catch (Exception e) { Log.w(TAG, "INFO: loading: " + e); }
     }
 
     int get(String base) {
         try {
             HttpURLConnection c = (HttpURLConnection) new URL(base + "/newstv/info").openConnection();
             c.setConnectTimeout(4000); c.setReadTimeout(8000);
-            int r = c.getResponseCode(); c.disconnect();
-            Log.i(TAG, "INFO: the bulletin asked, the house said " + r); return r;
+            int r = c.getResponseCode(); String body = "";
+            if (r == 200) {
+                java.io.InputStream in = c.getInputStream(); java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[1024]; int n; while ((n = in.read(buf)) > 0) o.write(buf, 0, n); body = o.toString("UTF-8");
+            }
+            c.disconnect();
+            Log.i(TAG, "INFO: the bulletin asked, the house said " + r + " " + body);
+            if (r != 200) return -1;
+            org.json.JSONObject j = new org.json.JSONObject(body);
+            return j.optBoolean("ok") && j.optString("why", "").isEmpty() ? 1 : 0;   // 1 = it starts now, 0 = answered otherwise
         } catch (Exception ex) { Log.w(TAG, "INFO: " + ex); return -1; }
     }
 
