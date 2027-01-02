@@ -976,7 +976,7 @@
     const house = () => House.refresh().then(() => { const c = $("#housecard"); if (c && tab === "home" && !Arrange.editing()) { const t = document.createElement("div"); t.innerHTML = houseCard(); c.replaceWith(t.querySelector("#housecard")); bindHouse(); }
       const nw = $("#nightwrap"); if (nw && tab === "home") { const html = nightCard(); if (nw.innerHTML !== html) nw.innerHTML = html; } });
     if (tab === "home") house();
-    refresh(); homeTimer = setInterval(() => { refresh(); if (++n % 40 === 0) house(); }, 1500);
+    refresh(); homeTimer = setInterval(() => { if (document.hidden) return; refresh(); if (++n % 40 === 0) house(); }, 1500);   // (Jan 2: the app behind ate the battery: nothing while hidden)
     // put the page back once everything drawn now is in place (bindHome / refresh fill parts of it)
     if (keep) { const h = app.querySelector(".home"); h.scrollTop = keep.y;
       const a = keep.id && document.getElementById(keep.id); if (a && h.contains(a)) h.scrollTop += a.getBoundingClientRect().top - keep.top;
