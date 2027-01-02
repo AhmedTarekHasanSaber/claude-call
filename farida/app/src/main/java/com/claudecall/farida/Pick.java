@@ -32,11 +32,20 @@ public class Pick extends Activity {
         String now = Kind.of(this);
         boolean again = getIntent().getBooleanExtra("again", false) && !Kid.paired(this) && !Owner.is(this) && !Kid.tab(this);   // (he chose wrong: only until it is linked)
         if (now.equals("tv") && !Kind.isTv(this) && Kind.before(this, "tv").isEmpty() && Intent.ACTION_MAIN.equals(String.valueOf(getIntent().getAction()))) again = true;   // (a phone that was called a TV by mistake: her icon asks again)
-        if (!now.isEmpty() && !again) { go(now); return; }
+        if (!now.isEmpty() && !again) { if (now.equals("tv") && "tv".equals(getIntent().getStringExtra("kind"))) com.claudecall.tv.Mark.put(this, "tvin", "1"); on(now); return; }   // (the house's own word over adb, as byHouse)
         draw();
         String want = String.valueOf(getIntent().getStringExtra("kind"));
-        if (!again && want.equals(Kind.looks(this)) && (want.equals("tv") || want.equals("car"))) take(want);
+        if (!again && want.equals(Kind.looks(this)) && (want.equals("tv") || want.equals("car"))) { byHouse = true; take(want); }
     }
+    private boolean byHouse;   // (the house opened this over adb: it knows which TV that is, no code is asked)
+
+    /** the kind is known: a TV of his finger gives his code first (TvCode), everything else goes to its own screen */
+    private void on(String k) {
+        if (!k.equals("tv") || !Kind.tvNew(this)) { go(k); return; }
+        code = new TvCode(this, () -> go("tv"), Kind.small() ? null : () -> { code = null; went = false; draw(); });
+    }
+    private TvCode code;
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) { return code != null && code.key(e) || super.dispatchKeyEvent(e); }
 
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
@@ -80,7 +89,8 @@ public class Pick extends Activity {
         line.setText(old ? "لحظة، بنقل كل حاجة من فريدة القديمة…" : "لحظة…");
         new Thread(() -> {
             String bad = Kind.choose(getApplicationContext(), k);
-            runOnUiThread(() -> { if (bad.isEmpty()) go(k); else { line.setText("حاجات فريدة القديمة مااتنقلتش، والقديمة زي ما هي. حدّثها الأول وجرّب تاني (" + bad + ")"); went = false; row.setVisibility(View.VISIBLE); } });
+            if (bad.isEmpty() && byHouse && k.equals("tv")) com.claudecall.tv.Mark.put(getApplicationContext(), "tvin", "1");
+            runOnUiThread(() -> { if (bad.isEmpty()) on(k); else { line.setText("حاجات فريدة القديمة مااتنقلتش، والقديمة زي ما هي. حدّثها الأول وجرّب تاني (" + bad + ")"); went = false; row.setVisibility(View.VISIBLE); } });
         }, "pick").start();
     }
 

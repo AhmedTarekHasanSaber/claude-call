@@ -124,8 +124,7 @@ def conf(c, cw=None):
     import farida_places
     p = farida_places.conf()
     if p: out["places"] = p
-    farida_kinds.box(cw=cw); b = farida_kinds.box_conf()
-    if b: out["box"] = b   # Jan 2, 2027: his switches of what the box does by itself (farida_kinds.DOES)
+    farida_kinds.box(cw=cw); out["box"] = farida_kinds.box_conf() or {}   # (always there: a house that knows none of it says nothing, and the box then opens what was shut) Jan 2, 2027: his switches of what the box does by itself (farida_kinds.DOES)
     a = acts()
     if a: out["acts"] = a; S["fetched"] = max(S.get("fetched", 0), a[-1]["id"])
     return out
@@ -172,7 +171,7 @@ def _his_end(cmd, i, wait, more, sleep):
     else: return "العربية خدت الطلب بس ماقالتش حصل إيه: يمكن محتاجة النسخة الجديدة من فريدة"
     ok, why = NEWS_ACK[i]; v = re.fullmatch(r"v(\d{1,6})", why)
     if cmd == "behind": return "✓ بقت ورا" if ok else "ماعرفتش ترجع ورا"
-    return f"✓ لقت النسخة {v[1]}، وبتنزّلها" if v else {"last": "✓ عليها آخر نسخة", "page": "✓ لقت تحديث للشاشة وبتاخده", "busy": "✓ النسخة الجديدة بتنزل دلوقتي"}.get(why, "ماعرفتش توصل لمكان التحديث، هتجرّب تاني لوحدها")
+    return f"✓ لقت النسخة {v[1]}، وبتنزّلها" if v else {"last": "✓ عليها آخر نسخة", "page": "✓ لقت تحديث للشاشة وبتاخده", "busy": "✓ النسخة الجديدة بتنزل دلوقتي", "again": "✓ لسه مدوّرة من أقل من دقيقة"}.get(why, "ماعرفتش توصل لمكان التحديث، هتجرّب تاني لوحدها")
 
 _CARW = re.compile(r" (?:(?:علي|ع|في|ف|جوه) (?:ال)?(?:عربيه|عربيتي)|(?:عال|عل|فال|فل)عربيه|(?:in|on) (?:the |my )?car) ")   # (a word before it: «العربية» alone is a channel, a language)
 _NNOT = re.compile(r" (?:قناه|القناه|قنوات|يوتيوب|youtube|عن|مش|ما\S+ش|بلاش|هل|ليه|امتي|مين|ايه|شغاله|الجزيره|الحدث|سكاي|cnn|bbc|تلفزيون|تليفزيون|tv|تابلت|لما|بعد|قبل|بكره|كل|لغه|باللغه|الدول|بتاعتي) ")

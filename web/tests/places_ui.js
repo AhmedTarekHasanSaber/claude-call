@@ -64,7 +64,7 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
         if (lc.sw && MINE) [MINE, ...moreSt.map((k) => k.devs || [])].flat().forEach((d) => { if (d.id === lc.sw.id) d.f[lc.sw.k] = lc.sw.v; });
         if (lc.tie) { const k = moreSt.find((y) => y.id === lc.tie.id); if (k) k.pid = lc.tie.pid; }
         if (lc.set && lc.set.id && 'k1_arrive_on' in lc.set) { const x = pl.find((y) => y.id === lc.set.id); x.more = { k1: { arrive: { on: lc.set.k1_arrive_on, text: '', auto: '' }, leave: { on: false, text: '', auto: '' } } }; }
-        m = { id: last.id, kind: 'devices', farida_places: pl, farida_more: moreSt, farida_pl_pics: Object.assign({}, plPics), farida_names: Object.assign({}, namesSt), farida_soon: ['meet'], ...(MINE ? { farida_mine: MINE, farida_door: true, farida_kinds: 1 } : {}), farida_board_phones: 1, farida_apps: [{ id: 'plex', name: 'Plex' }, { id: 'yt', name: 'YouTube' }], ...(lc.pic ? { result: '✓ اتحفظت' } : {}), ...(moreCode ? { farida_more_code: moreCode } : {}), ...(lc.more ? { result: '✓ اتحفظ' } : {}), ...(window_her ? { farida_her: herSt } : {}), ...(lc.where && !noWhere ? { farida_where: WHERE(lc.where) } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
+        m = { id: last.id, kind: 'devices', farida_places: pl, farida_more: moreSt, farida_pl_pics: Object.assign({}, plPics), farida_names: Object.assign({}, namesSt), farida_soon: ['meet'], ...(MINE ? { farida_mine: MINE, farida_door: true, farida_kinds: 2 } : {}), farida_board_phones: 1, farida_apps: [{ id: 'plex', name: 'Plex' }, { id: 'yt', name: 'YouTube' }], ...(lc.pic ? { result: '✓ اتحفظت' } : {}), ...(moreCode ? { farida_more_code: moreCode } : {}), ...(lc.more ? { result: '✓ اتحفظ' } : {}), ...(window_her ? { farida_her: herSt } : {}), ...(lc.where && !noWhere ? { farida_where: WHERE(lc.where) } : {}), ...(lc.set || lc.del || lc.her ? { result: '✓ اتحفظ' } : {}) }; }
       if (lc.op === 'farida_place_test') { places.push(lc); m = { id: last.id, kind: 'devices', result: '✓ ظهر على التلفزيون: «بابا وصل الشغل»' }; }
       if (lc.op === 'farida_people') m = { id: last.id, kind: 'devices', farida_people: people };
       if (lc.op === 'farida_learn') { if (lc.name) people.push({ id: 'p9', name: lc.name, role: lc.role, pics: 0, notes: 0, who: lc.who, how: lc.how });
@@ -372,7 +372,14 @@ const roads = [], RD = { key: false, to: { him: 'w1', her: '' }, places: [{ id: 
       p.once('dialog', (d) => d.dismiss()); await p.click(tv + '[data-dk=tvone]'); await p.waitForTimeout(600); if (lp().dev && lp().dev.tv) errs.push('the TV changed without his yes');
       p.once('dialog', (d) => d.accept()); await p.click(tv + '[data-dk=tvone]'); await p.waitForTimeout(1200); if (JSON.stringify(lp().dev) !== '{"tv":"one"}') errs.push('the one Farida on the TV: ' + JSON.stringify(lp()));
       p.once('dialog', (d) => d.dismiss()); await p.click(car + '[data-dk=del]'); await p.waitForTimeout(500); if (lp().dev && lp().dev.del) errs.push('the car unlinked without his yes');
-      p.once('dialog', (d) => d.accept()); await p.click(me + '[data-dk=addcar]'); await p.waitForTimeout(1200); if (JSON.stringify(lp().dev) !== '{"code":{"who":"him","kind":"car"}}') errs.push('the car\'s code: ' + JSON.stringify(lp())); }
+      p.once('dialog', (d) => d.accept()); await p.click(me + '[data-dk=addcar]'); await p.waitForTimeout(1200); if (JSON.stringify(lp().dev) !== '{"code":{"who":"him","kind":"car"}}') errs.push('the car\'s code: ' + JSON.stringify(lp()));
+      // Jan 2, 2027: the TV the same way: its code, no address of a file that isn't its own, and its unlinking once it is in
+      if (await p.$(tv + '[data-dk=del]')) errs.push('a TV with no link offers to undo it'); await p.evaluate(() => localStorage.setItem('lanBase', 'http://192.168.1.5:8973'));
+      await p.click(me + '[data-dk=addtv]'); await p.waitForTimeout(1500); if (JSON.stringify(lp().dev) !== '{"code":{"who":"him","kind":"tv"}}') errs.push('the TV\'s code: ' + JSON.stringify(lp()));
+      const tc = await tx('.fplcode[data-cd="+me"]'); if (!/640 219/.test(tc) || /\/f/.test(tc)) errs.push('the TV\'s code on his page: ' + tc);
+      MINE.find((d) => d.kind === 'tv').in = 1; await p.click(tv + '[data-fs=saver]'); await p.waitForTimeout(1500); if ((await cd()).length) errs.push('the TV is in and its code still shows');
+      p.once('dialog', (d) => d.dismiss()); await p.click(me + '[data-dk=addtv]'); await p.waitForTimeout(500); if (lp().dev) errs.push('another TV without his yes');
+      p.once('dialog', (d) => d.accept()); await p.click(tv + '[data-dk=del]'); await p.waitForTimeout(1200); if (!lp().dev || lp().dev.del !== 'tv') errs.push('the TV unlinked: ' + JSON.stringify(lp())); await p.evaluate(() => localStorage.removeItem('lanBase')); }
     MINE = null; delete k1.devs; }
   // Dec 30 («امسح هبه اللي فوق»): her slot has its own delete; gone = off the persons page
   await goPpl();

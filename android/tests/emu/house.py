@@ -18,6 +18,9 @@ class H(http.server.BaseHTTPRequestHandler):
         self.out(200, b, "application/octet-stream", extra)
     def do_GET(self):
         p = urllib.parse.urlparse(self.path).path
+        try: a = json.load(open(os.path.join(D, "get.json"))).get(p)   # (the same for what is asked with GET)
+        except Exception: a = None
+        if a: return self.out(a[0], json.dumps(a[1]).encode())
         if p == "/cc/ping": return self.out(200, b'{"ok": true, "agent": "check", "ts": ""}')
         if p == "/cc/out/q":
             try: items = json.load(open(os.path.join(D, "q.json")))

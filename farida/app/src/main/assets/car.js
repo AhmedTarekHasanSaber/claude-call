@@ -50,14 +50,17 @@
   X.may = function (k) { return word[k] !== 0; };
   function stands(k) { var C = W.FaridaCarControls; return !C || !(k === "mic" ? C.micOff() : C.silent()); }
   X.words = function (b) {
-    if (!on || !b || typeof b !== "object") return false;
-    var next = JSON.parse(JSON.stringify(word)), C = W.FaridaCarControls, n = 0;
+    if (!on) return false;
+    if (b === undefined) { if (!DOES.some(function (k) { return word[k] === 0; })) return false; word = { at: 0 }; try { localStorage.removeItem(WK); } catch (e) { } return true; }   // (a house of before, gone back to: nothing there could open it again)
+    if (!b || typeof b !== "object") return false;
+    var next = JSON.parse(JSON.stringify(word)), C = W.FaridaCarControls, n = 0, late = 0;   // late = the oldest word of his that isn't so yet
     for (var i = 0; i < DOES.length; i++) {
       var k = DOES[i], v = b[k]; if (!v || !(+v[1] > word.at)) continue; n++; next.at = Math.max(next.at, +v[1]);
       if (k !== "mic" && k !== "sound") { next[k] = +v[0] ? 1 : 0; continue; }
       try { if (stands(k) !== !!+v[0]) { if (k === "mic") C.setMic(!+v[0], "his phone"); else C.setSilent(!+v[0], "his phone"); } } catch (e) { /* looked at below */ }
-      if (!C || stands(k) !== !!+v[0]) return false;   // (it isn't so yet: the word isn't taken, and comes again with her next settings)
+      if (!C || stands(k) !== !!+v[0]) late = Math.min(late || Infinity, +v[1]);   // (it isn't so yet: this word isn't taken, and comes again with her next settings)
     }
+    if (late && next.at >= late) next.at = Math.max(word.at, late - 1);   // (the others hold from now on all the same)
     if (!n) return false; word = next; try { localStorage.setItem(WK, JSON.stringify(word)); } catch (e) { /* the house says it again after a start */ } return true;
   };
   /** with each ask for her settings: how the five stand here, the last word of his it took, and what she does now (t talks, f her face is in front, b behind) */
@@ -70,7 +73,7 @@
     function did(ok, why) { try { W.FaridaNasPost("farida/carmsg", { kind: "did", id: id, ok: !!ok, why: why || "" }, 8000).catch(function () { }); } catch (e) { /* the row says «no word» */ } }
     if (cmd === "behind") { myFace({ do: "hide" }).then(function () { did(!face("")); }); return true; }
     if (cmd !== "update" || !(W.FaridaUI && W.FaridaUI.checkUpdate)) return false;
-    W.FaridaUI.checkUpdate().then(function (w) { w = w || "busy"; did(/^(?:v\d+|last|page|busy)$/.test(w), w); }, function () { did(false, "error"); }); return true;
+    W.FaridaUI.checkUpdate().then(function (w) { w = w || "again"; did(/^(?:v\d+|last|page|busy|again)$/.test(w), w); }, function () { did(false, "error"); }); return true;
   };
   // build 129 (he said Dec 26 «الذاكرة والأوامر»): orders for the house from here. The house itself asks for a yes before what cuts, deletes or moves something (409);
   // she asks him «أكيد؟», and only his own yes in his NEXT words does that same order (never another one, never her word for it)

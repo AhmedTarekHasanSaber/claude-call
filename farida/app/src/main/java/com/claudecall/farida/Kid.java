@@ -59,6 +59,15 @@ final class Kid {
             if (r.code == 200 && every(c) && "tablet".equals(new JSONObject(r.text).optString("kind"))) {   // his code «تابلت البيت»: the key he let in is the tablet's from now; she begins again as it (MainActivity.kidPair)
                 Nas.prefs(c).edit().putString("key", KidNas.key(c)).putString("role", "tablet").commit(); doors(c); Diag.add("role: tablet, by his code"); return "";
             }
+            if (Kind.tv(c)) {   // Jan 2, 2027: his code «اربط التلفزيون»: where the house is and the key it let in go to the TV's own screens (House.java)
+                if (r.code == 200) {
+                    if (!"tv".equals(new JSONObject(r.text).optString("kind"))) return "ده مش كود التلفزيون: «اربط التلفزيون» تحت اسمك";
+                    c.getSharedPreferences("tv", Context.MODE_PRIVATE).edit().putString("nas", KidNas.prefs(c).getString("nas", "")).putString("key", KidNas.key(c)).commit();
+                    if (!com.claudecall.tv.Mark.put(c, "tvin", "1")) return "مفيش مكان على التلفزيون";
+                    Kind.others(c); return "";   // (the TV's screens live in another process: one that read its settings before this starts again)
+                }
+                if (r.code <= 0) return "مش لاقية البيت. التلفزيون لازم يكون على نت البيت";
+            }
             if (Car.on(c)) { String k = r.code == 200 ? new JSONObject(r.text).optString("kind") : ""; if ("car".equals(k)) { Nas.prefs(c).edit().putBoolean("carIn", true).commit(); return ""; } if (r.code == 200) return "ده مش كود العربية: «اربط العربية» تحت اسمك"; }
             if (r.code == 200 && "place".equals(new JSONObject(r.text).optString("only"))) { noPlace(c, new JSONObject(r.text).optInt("place", 1) == 0); KidNas.prefs(c).edit().putBoolean("paired", true).apply(); doors(c); return ""; }
             if (r.code == 200) { KidNas.prefs(c).edit().remove("key").apply(); return "ده مش كود «أماكني»"; }   // (never let in to the board)
