@@ -15,7 +15,7 @@ class Road(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.TemporaryDirectory(); self.p = [mock.patch.object(R, "FILE", self.d.name + "/r.json"), mock.patch.object(farida_places, "point", P.get), mock.patch.object(farida_places, "known", lambda: P), mock.patch.object(farida_places, "names", lambda: {"him": "", "her": "مريم"}),
             mock.patch.object(farida_places, "listed", lambda: [{"id": k, "name": k, "have": True} for k in P]), mock.patch.object(R.farida_route, "way", way)]
-        [p.start() for p in self.p]; R._st.update(day="", n=0, why="", last={}); N._road.update(on=None, t=0.0, n=0, day="")
+        [p.start() for p in self.p]; R._st.update(day="", n=0, why="", last={}); R._seen["k"] = None; N._road.update(on=None, t=0.0, n=0, day="")
     def tearDown(self): [p.stop() for p in self.p]; N._road.update(on=None, t=0.0); self.d.cleanup()
 
     def test_the_home_never_goes_out(self):
@@ -32,6 +32,18 @@ class Road(unittest.TestCase):
             self.assertEqual(*[u.split("calculateRoute/")[1].split(":")[0] for u in asked])
         with mock.patch.dict(P, {"pabcd": (31.2, 29.9)}), mock.patch.object(R, "_ask", lambda *a: tom()):
             o = R.op({"try": 1}); self.assertIn("كيلو", o["result"]); self.assertIn("مريم", o["result"]); self.assertIn("km away", R._st["miss"]["her"]); self.assertNotIn("31.2", R.cmd() + o["result"])
+
+    def test_everyone_he_added(self):   # Jan 2: «عايز الاشخاص dynamic مش static»
+        M = {"k2": {"name": "سلمى", "g": 1, "gset": 1}, "k3": {"name": "كريم", "g": 0, "gset": 1}}
+        with mock.patch.dict(farida_places._more, M, clear=True):
+            o = R.op({"to": {"k2": "pabcd", "k3": "work"}}); self.assertEqual([p["id"] for p in o["people"]], ["him", "her", "k2", "k3"]); self.assertEqual([p["name"] for p in o["people"]][1:], ["مريم", "سلمى", "كريم"]); self.assertEqual(o["to"]["k2"], "pabcd")
+            self.assertRaises(ValueError, R.op, {"to": {"k1": "work"}}); d = R._load(); d["key"] = KEY; R._save(d); asked = []
+            r = R.once(NOW, lambda u: asked.append(u) or tom()); self.assertEqual([x["who"] for x in r["l"]], ["him", "k2", "k3"]); self.assertEqual(len(asked), 3); self.assertFalse(any(n in u for u in asked for n in ("سلمى", "كريم", "k2")))
+            t = R.say(r); self.assertIn("وطريق سلمى لمشوارها حوالي", t); self.assertIn("وطريق كريم لمشواره حوالي", t); self.assertEqual([x["n"] for x in R.card(r)["l"]], ["شغلك", "مشوار سلمى", "مشوار كريم"])
+            farida_places._more.pop("k2"); self.assertNotIn("سلمى", R.say(r)); self.assertEqual(len(R.card(r)["l"]), 2)
+            with mock.patch.dict(farida_places._more_bad, {"why": "broken"}): R.sync()
+            self.assertIn("k2", R._load()["to"]); R.sync(); self.assertNotIn("k2", R._load()["to"]); self.assertEqual(R._load()["key"], KEY)
+            farida_places._more["k2"] = {"name": "هنا"}; self.assertNotIn("k2", R.op({})["to"])   # (the next one with the same id begins with no place)
 
     def test_the_key_is_told_to_nobody(self):
         with mock.patch.object(R, "_ask", side_effect=OSError("https://x/?key=" + KEY)): o = R.op({"key": KEY, "to": {"her": "pabcd"}})
