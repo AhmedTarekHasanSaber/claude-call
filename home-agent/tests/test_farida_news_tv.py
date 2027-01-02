@@ -20,6 +20,7 @@ class TV(unittest.TestCase):
         def tv(*a):
             self.calls.append(a)
             if a[0] == "focus": return self.focus
+            if a[0] == "dreamstate": return "wake=Awake dream=0 top=" + getattr(self, "top", "?")
             if a[0] == "clipwith": self.focus = a[1] + "/player"; self.url = a[2]
             if a[0] == "close": self.focus = "com.google.launcher/x"
             return ""
@@ -61,6 +62,18 @@ class TV(unittest.TestCase):
         while os.path.exists(os.path.join(T.folder(), "now.mp4")) and time.time() - t0 < 5: time.sleep(.02)   # (thrown away a moment after the TV is put back)
         self.assertIsNone(T.film(p)); self.assertFalse(os.path.exists(os.path.join(T.folder(), "now.mp4")))
         self.assertIn(("vol", 10), self.calls)
+
+    def test_a_player_the_focus_doesnt_show(self):   # Jan 2: the INFO key's bulletin was called «no player came up» while the TV played it, and the remote got no answer
+        real = T._h["tv"]; url = []
+        def tv(*a):
+            if a[0] == "clipwith": self.calls.append(a); url.append(a[2]); return ""   # (the focus stays the launcher's)
+            return real(*a)
+        T._h["tv"] = tv; self.top = "vlc/.Player"; T.ahead(); self.assertEqual(T.post({"tv": 1}), {"ok": True, "why": ""})
+        while not url and T._st["on"]: self.nap(.01)
+        p = url[0][len("http://nas:1"):]; self.nap(.3); self.assertIsNone(T._st["now"], "not up before the TV asks for the film"); self.assertTrue(T.film(p))
+        while not T._st["now"] and T._st["on"]: self.nap(.01)
+        self.assertTrue(T._st["on"]); self.assertIn("seek", T.remote(p[:-4] + "/next", {"pos": ["0"]}), "the remote is answered")
+        self.top = "com.google.launcher/x"; self.assertRegex(self.over(), "he closed it|to its end"); self.assertIn(("restore",), self.calls)
 
     def test_his_word_ends_it(self):
         T.ahead(); T.post({"tv": 1})
