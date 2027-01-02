@@ -1145,7 +1145,7 @@ def serve_clips(outside=False):
                 try:
                     if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
                     if p == "/farida/events": return self._send(200, _farida_events(qs.get("since"), ip, qs.get("mix", ""), tablet=False))
-                    if p == "/farida/news.json": return self._send(200, farida_news.view(house=False, cams=False, his=False))   # (never «told» for the house: that is his own hearing of it)
+                    if p == "/farida/news.json": atm = _via_of(ip) == "lan"; return self._send(200, farida_news.view(house=atm, cams=False, his=False, home=atm))   # (never «told» for the house: that is his own hearing of it; Jan 2: at home a person of the house hears the house's part and the ways too)
                     if p == "/farida/home.json": return self._send(200, farida_kidapp.home())
                     if p == "/farida/conf.json":
                         row, nm, vw = farida_devices.person(kid, _farida_call()), _mind_people_names(), _farida_mind_view()
