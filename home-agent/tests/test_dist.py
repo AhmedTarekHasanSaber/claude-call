@@ -113,6 +113,20 @@ class DistMirror(unittest.TestCase):
         self.assertTrue(agent.dist_file("farida-ui.json")[1].startswith("application/json"))
 
 
+class TomTomBackup(unittest.TestCase):
+    """Jan 2: TomTom's key for the one backup file of his keys: at the home door only, once, gone in 90 s"""
+    def test_only_at_home_and_not_kept(self):
+        import ntfy, farida_road as R
+        KEY = "Zq9" * 10; told = []
+        def ask(**k):
+            ntfy.OUTBOX["st"].clear(); agent.devices({"id": "b1", "kind": "devices", "command": json.dumps({"op": "farida_road", "backup": 1}), **k}); return [x["m"] for x in ntfy.kept("st", 0)]
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(R, "FILE", d + "/r.json"), mock.patch.object(agent, "diag", lambda *a, **k: told.append(str(a))), mock.patch.object(agent.threading, "Timer") as T:
+            R._save({"key": KEY}); m = ask(_lan=True, _door="in"); self.assertEqual(m[-1]["farida_road"], {"key_text": KEY}); self.assertIsNone(ntfy.public(m[-1]))
+            self.assertEqual(T.call_args[0], (90, ntfy.drop_key, ("st", "farida_road_key", 80))); ntfy.drop_key("st", "farida_road_key"); self.assertNotIn(KEY, str(ntfy.kept("st", 0)))
+            for k in ({}, {"_lan": True, "_door": "out"}, {"_lan": True, "_door": "in", "_farida": True}): self.assertNotIn(KEY, str(ask(**k)))
+            self.assertNotIn(KEY, str(R.op({})) + R.cmd() + str(told)); R._save({}); self.assertEqual(ask(_lan=True, _door="in")[-1]["farida_road"], {"key_text": ""})
+
+
 class UiPack(unittest.TestCase):
     """tools/farida_ui_pack.py: the same files give the same zip (one number per real change); only page text, never vendor/"""
     def test_same_files_same_sha_and_no_vendor(self):

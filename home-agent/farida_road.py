@@ -135,6 +135,10 @@ def card(r):
     """for the screen: no place, no point"""
     return {"t": r["t"], "l": [{k: x[k] for k in ("who", "min", "usual", "km", "why", "lv")} | {"n": "شغلك" if x["who"] == "him" else _whose(x["who"])[1:] if x["who"] else _place(x["place"])} for x in _here(r)]}
 
+def key_text():
+    """TomTom's key itself, for his backup file alone (agent.py's home door); "" = none. No other answer has it"""
+    with _lock: return str(_load().get("key") or "")
+
 def op(req):
     """his app at home: {} = how it is; {key: "…"} (tried at once; "" = taken away); {to: {who: place}}, who = him, her or anyone he added; {news: {place: 1 | 0}} → never the key"""
     res = ""; sync()

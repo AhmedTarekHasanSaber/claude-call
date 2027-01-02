@@ -16815,8 +16815,11 @@ def devices(msg, out=None):
                 ntfy.keep_only("st", "farida_where", {"id": rid, "kind": "devices", "farida_where": a}); t = threading.Timer(90, ntfy.drop_key, ("st", "farida_where", 80)); t.daemon = True; t.start(); return
             try: ntfy.keep("st", {"id": rid, "kind": "devices", **farida_places_op(req)}); return
             except ValueError as e: ntfy.keep("st", {"id": rid, "kind": "devices", "error": str(e)}); return
-        if op == "farida_road":   # Dec 31: TomTom's key and whose work is where, from his app (home Wi-Fi / Tailscale only; never ntfy; the key is in no answer)
+        if op == "farida_road":   # Dec 31: TomTom's key and whose work is where, from his app (home Wi-Fi / Tailscale only; never ntfy; the key is in no answer but the one below)
             if not msg.get("_lan") or msg.get("_farida") or msg.get("_door") == "out": ntfy.keep("st", {"id": rid, "kind": "devices", "error": "home door only"}); return
+            if req.get("backup"):   # Jan 2 «زرار backup restore لكل المفاتيح فملف واحد»: the key itself, once, for the file his phone seals with his password; gone from here in 90 s
+                ntfy.keep_only("st", "farida_road_key", {"id": rid, "kind": "devices", "farida_road_key": 1, "farida_road": {"key_text": farida_news.farida_road.key_text()}})
+                t = threading.Timer(90, ntfy.drop_key, ("st", "farida_road_key", 80)); t.daemon = True; t.start(); diag("farida road: the key went to his phone's backup file"); return
             try: ntfy.keep("st", {"id": rid, "kind": "devices", "farida_road": farida_news.farida_road.op(req)}); return
             except ValueError as e: ntfy.keep("st", {"id": rid, "kind": "devices", "error": str(e)}); return
         if op == "farida_place_test":   # Dec 29: {place, kind: near | arrive | leave, who: him | her}
