@@ -53,6 +53,12 @@
             android:taskAffinity="com.claudecall.tv.photos" android:screenOrientation="landscape"
             android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation" />
+        <!-- Jan 2, 2027: the remote's INFO key starts his bulletin on the TV (Keys.java); the house turns it on over adb -->
+        <service android:name=".Keys" android:exported="true" android:label="فريدة"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/keys" />
+        </service>
         <!-- Jan 1, 2027: what this app holds goes to the one Farida when it comes to this TV, only to an app of the same key (Hand.java) -->
         <provider android:name=".Hand" android:authorities="com.claudecall.tv.hand" android:exported="true" />
     </application>
