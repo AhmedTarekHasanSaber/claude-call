@@ -1234,7 +1234,7 @@ def serve_clips(outside=False):
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))   # (camera links can carry a password; conf = his Gemini key)
                 if no: return self._send(*no)
                 if p in ("/farida/conf.json", "/farida/out", "/farida/mind.json") and farida_car.is_car(self.headers.get("X-Farida-Key", "")):   # (what the tablet's page asks marks «she listens», her buttons done …: not from the car)
-                    try: return self._send(200, farida_car.conf(_farida_conf_out()) if p == "/farida/conf.json" else farida_car.mind(_farida_mind_view(), _mind_people_names()) if p == "/farida/mind.json" else farida_car.out(qs.get("since")))
+                    try: return self._send(200, farida_car.conf(_farida_conf_out(), qs.get("cw")) if p == "/farida/conf.json" else farida_car.mind(_farida_mind_view(), _mind_people_names()) if p == "/farida/mind.json" else farida_car.out(qs.get("since")))
                     except Exception as e: return self._send(500, {"error": str(e)[:200]})
                 try:
                     if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
@@ -10861,6 +10861,7 @@ def farida_places_op(req):
     elif isinstance(req.get("adopt"), str):   # the stars board's phone (paired before «أماكني») is this row's
         l = {x.get("h") for x in farida_board._keys()}; res = farida_places.adopt(req["adopt"], l.pop() if len(l) == 1 else "")
     elif isinstance(req.get("dev"), dict) and req["dev"].get("tv") in ("one", "back"): res = _tv_one_his(req["dev"]["tv"])   # Jan 1, 2027: his own tap on the TV's row
+    elif isinstance(req.get("dev"), dict) and req["dev"].get("car"): res = _farida_car_his(req["dev"]["car"])   # Jan 2, 2027: his tap on the car's row: «حدّث دلوقتي», «خليها ورا»
     elif isinstance(req.get("dev"), dict): res, code = farida_devices.op(req["dev"]); res = _farida_car_open() if res == "car" else res; diag(f"farida places: {len(farida_devices.hashes())} devices linked")   # Jan 1: {code: {who | dev, kind?, n?}} | {set: {id, n?, main?}} | {del: id}
     elif isinstance(req.get("more"), dict): res, code = farida_places.more_op(req["more"]); diag(f"farida places: {len(farida_places.more())} more of the house"); _places_kick.set()
     if res and not {"her", "more", "pic", "names", "sw", "tie", "adopt", "dev"} & set(req): _places_kick.set(); diag(f"farida places: {'one saved' if 'set' in req else 'one taken away'}, {len(farida_places.known())} kept")
@@ -11561,6 +11562,13 @@ def _farida_car_open():
     if not _farida_tab_key(): raise ValueError("اربط تابلت البيت الأول")
     farida_car.arm(); diag("farida car: its place is open for ten minutes, from his phone"); return "مكان العربية مفتوح 10 دقايق: افتح فريدة على شاشتها، اختار «عربية»، واكتب الكود ده عليها"
 
+def _farida_car_his(cmd):
+    def look():   # (GitHub now, not in 30 min, as his tap on the tablet's build number: the box takes it from the house)
+        if time.time() - _farida_sync["asked"] > 60: _farida_sync.update(t=0.0, asked=time.time())
+        try: _farida_apk_sync()
+        except Exception as e: diag("farida car: the house's look for her new build: " + type(e).__name__)
+    res = farida_car.his(cmd, first=look if cmd == "update" else None); diag(f"farida car: from his phone: {cmd}"); return res
+
 def _farida_things():
     """his car's box and the TV, as rows among his devices (Jan 1, 2027)"""
     return farida_kinds.rows(car=(farida_car.S["t"], farida_car.S["v"]) if farida_car.paired() else None, tv=(0, (TV_APP_TRY.get("seen") or (0,))[0]) if os.path.exists("/data/tv_ip") else None, can=bool(_farida_kinds_from()))
@@ -11569,7 +11577,7 @@ def _farida_home_car(ip, who, qs):
     """home.json for the car (and for a Farida nobody let in: the weather, as ever, and no place in the tablet's state)"""
     v = int(qs["v"]) if str(qs.get("v", "")).isdigit() else 0
     if who == "car":
-        farida_kinds.BOX["cs"] = str(qs.get("cs") or "")[:24]
+        farida_kinds.box(cs=qs.get("cs") or "")
         gone = farida_car.seen(_via_of(ip), v=v, ts=re.sub(r"[^A-Za-z]", "", str(qs.get("ts") or ""))[:16], **({"tk": _farida_pairs(qs["tk"], _FARIDA_TK)} if qs.get("tk") else {}))
         if gone: diag(f"farida car: a word from her after {gone} min of silence (over {_via_of(ip)}, build {v})")
         threading.Thread(target=_farida_apk_sync, daemon=True).start()

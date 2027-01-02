@@ -4,11 +4,22 @@
 (function () {
   "use strict";
   var W = window, NAT = W.FaridaCarNative || null;
+  // Jan 2, 2027: what he shut of the car's from his phone (FaridaCar.may, car.js) is done by no tool: this is the one door to the box. Ending a call and pausing the music stay open: they only stop a thing
+  var NEED = { go: "maps", home: "maps", work: "maps", shop: "maps", map: "maps", spotify: "music", media: "music", call: "calls" }, NAMES = { maps: "الخرايط", music: "الأغاني", calls: "المكالمات" };
+  var APPS = { maps: /خرايط|خريط[ةه]|خرائط|\bmaps?\b|waze|ويز/i, music: /سبوتيفا?ي|spotify|[اأ]نغامي|anghami|deezer|ديزر|موسيقى|music|soundcloud|ساوند ?كلاود/i, calls: /^(?:ال)?(?:تل[يا]?فون|هاتف|اتصال|مكالمات)|phone|dialer/i };
+  function shut(o) {
+    var C = W.FaridaCar, k = NEED[o["do"]] || ""; if (!C || !C.may) return "";
+    if (o["do"] === "media" && o.what === "pause") return "";
+    if (o["do"] === "app") for (var a in APPS) if (APPS[a].test(String(o.name || ""))) k = a;
+    return k && !C.may(k) ? k : "";
+  }
   function act(o) {
+    var no = shut(o); if (no) return { ok: false, why: "closed", shut: no };
     try { return JSON.parse(NAT ? NAT.act(JSON.stringify(o)) : '{"ok":false,"why":"no hands"}'); }
     catch (e) { return { ok: false, why: "error" }; }
   }
-  function said(r, done) { return r.ok ? { result: done } : { result: "it did NOT happen (" + r.why + "): say so in a few words, never that it is done" }; }
+  function said(r, done) { if (r.shut) return { result: "(«" + NAMES[r.shut] + "» مقفولة في العربية من موبايله دلوقتي، ومافيش حاجة حصلت. قوليله ده بلطف في جملة قصيرة، وماتعمليهاش بأي طريقة تانية.)" };
+    return r.ok ? { result: done } : { result: "it did NOT happen (" + r.why + "): say so in a few words, never that it is done" }; }
   var S = function (e, d) { var o = { type: "STRING" }; if (e) o.enum = e; if (d) o.description = d; return o; };
   var TOOLS = [
     [{ name: "car_go", description: "Google Maps drives him somewhere. «أنا مروّح»، «ودّيني البيت»، «على البيت» = to home; any other place = to, in his own words («مول العرب»، «أقرب بنزينة»); «رايح الشغل»، «ودّيني الشغل» = place work; «رايح أجيب طلبات البيت»، «السوبر ماركت بتاعنا»، «المحل بتاعنا» = place shop (where he always buys the house's things). Call it at once, never ask which way.",

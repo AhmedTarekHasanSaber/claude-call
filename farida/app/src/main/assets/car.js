@@ -43,6 +43,35 @@
       if (face("") === show) return done({ result: show ? "your face is in front now" : "you are behind now and still hear him" });
       if (Date.now() - t > 4000) return done({ result: "it did NOT happen: say so in three words" }); setTimeout(look, 250); })(); });
   }
+  // Jan 2, 2027 (he said «كل خصائصهم ووظايفهم يتم التحكم فيها من الموبايل الرئيسي بعد ربطهم»): his switches of what the box does by itself, with her settings (conf.json «box»: {switch: [0 | 1, when]}).
+  // maps, music, calls: kept here, and car-tools.js does nothing that is shut. mic, sound: the two buttons on this screen; his word moves them once, and what is pressed here after it stays: the newest word wins
+  var WK = "carWord", DOES = ["maps", "music", "calls", "mic", "sound"], word = { at: 0 };
+  try { var kept = JSON.parse(localStorage.getItem(WK) || "null"); if (on && kept && +kept.at > 0) word = kept; } catch (e) { /* as a box nobody shut anything of */ }
+  X.may = function (k) { return word[k] !== 0; };
+  function stands(k) { var C = W.FaridaCarControls; return !C || !(k === "mic" ? C.micOff() : C.silent()); }
+  X.words = function (b) {
+    if (!on || !b || typeof b !== "object") return false;
+    var next = JSON.parse(JSON.stringify(word)), C = W.FaridaCarControls, n = 0;
+    for (var i = 0; i < DOES.length; i++) {
+      var k = DOES[i], v = b[k]; if (!v || !(+v[1] > word.at)) continue; n++; next.at = Math.max(next.at, +v[1]);
+      if (k !== "mic" && k !== "sound") { next[k] = +v[0] ? 1 : 0; continue; }
+      try { if (stands(k) !== !!+v[0]) { if (k === "mic") C.setMic(!+v[0], "his phone"); else C.setSilent(!+v[0], "his phone"); } } catch (e) { /* looked at below */ }
+      if (!C || stands(k) !== !!+v[0]) return false;   // (it isn't so yet: the word isn't taken, and comes again with her next settings)
+    }
+    if (!n) return false; word = next; try { localStorage.setItem(WK, JSON.stringify(word)); } catch (e) { /* the house says it again after a start */ } return true;
+  };
+  /** with each ask for her settings: how the five stand here, the last word of his it took, and what she does now (t talks, f her face is in front, b behind) */
+  X.q = function () {
+    if (!on) return ""; var T = W.Talk && W.Talk.S;
+    return "?cw=" + DOES.map(function (k) { return (k === "mic" || k === "sound" ? stands(k) : X.may(k)) ? 1 : 0; }).join("") + "." + word.at + "." + (T && T.state && T.state !== "idle" ? "t" : face("") ? "f" : "b");
+  };
+  /** his orders from the car's row on his phone: look for an update now; go behind. What came of it goes back to the house */
+  X.his = function (cmd, id) {
+    function did(ok, why) { try { W.FaridaNasPost("farida/carmsg", { kind: "did", id: id, ok: !!ok, why: why || "" }, 8000).catch(function () { }); } catch (e) { /* the row says «no word» */ } }
+    if (cmd === "behind") { myFace({ do: "hide" }).then(function () { did(!face("")); }); return true; }
+    if (cmd !== "update" || !(W.FaridaUI && W.FaridaUI.checkUpdate)) return false;
+    W.FaridaUI.checkUpdate().then(function (w) { w = w || "busy"; did(/^(?:v\d+|last|page|busy)$/.test(w), w); }, function () { did(false, "error"); }); return true;
+  };
   // build 129 (he said Dec 26 «الذاكرة والأوامر»): orders for the house from here. The house itself asks for a yes before what cuts, deletes or moves something (409);
   // she asks him «أكيد؟», and only his own yes in his NEXT words does that same order (never another one, never her word for it)
   var ask = null;
