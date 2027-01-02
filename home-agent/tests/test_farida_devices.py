@@ -2,7 +2,7 @@
 The older house (main of Jan 1, d3e3859) is here in its own words (`Old`), so «back» is its real reading and writing."""
 import hashlib, json, os, re, secrets, sys, tempfile, unittest
 from unittest import mock
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..")); import agent as A, farida_places as P, farida_devices as D, farida_car as C, farida_board as B, farida_kidapp as K
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..")); import agent as A, farida_places as P, farida_devices as D, farida_car as C, farida_board as B, farida_kidapp as K, farida_upd as U
 K1, K2, K3, K4, K5 = ("a1" * 32, "b2" * 32, "c3" * 32, "d4" * 32, "e5" * 32); H = lambda k: hashlib.sha256(k.encode()).hexdigest()
 
 
@@ -210,6 +210,61 @@ class BoardKey(Base):
         self.assertTrue(B.key_ok(K1))   # (the same phone again: nothing of it changes)
         with C._lock: self.assertEqual(D.let_in({"dev": i}, H(K4)), i)
         self.assertFalse(B.key_ok(K1))
+
+
+class Update(Base):
+    """Jan 2, 2027 («كل خصائصهم ووظايفهم يتم التحكم فيها من الموبايل الرئيسي بعد ربطهم», «ال updates نفس الشكل و القواعد»): «حدّث دلوقتي» on a phone's row, and why an update didn't go on"""
+    def setUp(self):
+        super().setUp(); self.before(); self.i = D.of(K1); self.now = 1_800_000_000.0; U.L.clear(); U.ASK.clear(); self.new = 183
+        p = mock.patch.dict(U.st, {"new": lambda: self.new}); p.start(); self.addCleanup(p.stop); self.addCleanup(U.L.clear); self.addCleanup(U.ASK.clear)
+    def ask(self, t, did=""): return U.conf(self.i, did, self.now + t)
+    def row(self, t, **run): K.R[self.i] = run; return next(x for x in P.more(self.now + t, K.R)[0]["devs"] if x["id"] == self.i)
+    def told(self, t, **run): return self.row(t, **run).get("said", "")
+    def test_a_phone_that_is_there(self):
+        self.assertEqual(self.row(0)["acts"], ["update"]); self.assertNotIn("said", self.row(0)); self.assertEqual(self.ask(0), {}); self.assertEqual(U.his(self.i, now=self.now + 1), "✓ اتبعتت للموبايل"); self.assertEqual(self.told(2), U.WAITS)
+        a = self.ask(5)["acts"]; self.assertEqual([(x["cmd"], x["arg"]) for x in a], [("update", "")]); n = a[0]["id"]; self.assertGreater(n, 1_700_000_000); self.assertEqual(self.ask(6), {"acts": a})   # (the line may drop: said again, the page does it once)
+        for bad in (f"{n - 1}.last", f"{n}.<b>", f"{n}.ok", "x", None): self.assertTrue(self.ask(7, bad))
+        self.assertEqual(self.ask(9, f"{n}.v183"), {}); self.assertEqual(self.told(10, v=182), "✓ لقى النسخة 183، وبينزّلها"); self.assertEqual(self.told(60, v=183), "✓ بقى عليه النسخة 183"); self.assertEqual(self.ask(70, f"{n}.v183"), {}); self.assertEqual(self.told(700, v=183), "")
+        self.assertNotIn("look", self.get(self.devs)["d"][self.i])
+        U.his(self.i, now=self.now + 1); m = self.ask(80, f"{n}.v183")["acts"][0]["id"]; self.assertGreater(m, n)   # (a clock gone back: still a new order)
+        for w, t in (("last", "✓ عليه آخر نسخة"), ("page", "✓ لقى تحديث للشاشة وبياخده"), ("none", "ماعرفش يوصل"), ("wifi", "الواي فاي"), ("busy", "بتنزل دلوقتي"), ("again", "أقل من دقيقة"), ("meet", "اجتماع")):
+            U.his(self.i, now=self.now); self.ask(90, f"{self.ask(90)['acts'][0]['id']}.{w}"); self.assertIn(t, self.told(91, v=183), w)
+        U.his(self.i, now=self.now); self.ask(90, f"{self.ask(90)['acts'][0]['id']}.last"); self.assertIn("تطبيقه القديم", self.told(91, v=176))
+    def test_a_phone_that_sleeps_or_is_away_takes_it_when_it_speaks(self):
+        self.assertIn("أول ما فريدة تتفتح", U.his(self.i, now=self.now)); self.assertIn("مستني الموبايل", self.told(1)); self.assertIn("مستني الموبايل", self.told(30000)); self.assertEqual(self.get(self.devs)["d"][self.i]["look"], int(self.now))
+        U.L.clear(); P._more_read(); self.assertIn("مستني الموبايل", self.told(40000))   # (the house started again: it still waits)
+        self.assertTrue(self.ask(50000)["acts"]); self.assertEqual(self.told(50001), U.WAITS); self.assertIn("ماقالش", self.told(50100))   # (a page of before: it does nothing with it)
+        self.assertEqual(self.told(50700), ""); self.assertEqual(self.ask(50701), {})
+    def test_the_house_looks_first(self):
+        import threading
+        e = threading.Event(); self.ask(0); U.his(self.i, look=e.wait, now=self.now); self.assertEqual(self.ask(1), {}); self.assertEqual(self.told(2), U.WAITS); self.assertRaises(ValueError, U.his, self.i, e.wait, self.now + 2); e.set()
+        for _ in range(200):
+            if U.L[self.i]["ready"]: break
+            import time; time.sleep(.01)
+        self.assertTrue(self.ask(3)["acts"])
+    def test_nobody_else_gets_it_and_nothing_is_lost_by_a_full_disk(self):
+        for x in ("tab", "car", "d000000", ""): self.assertRaises(ValueError, U.his, x)
+        with mock.patch.object(D, "_write", side_effect=OSError("full")): self.assertRaises(ValueError, U.his, self.i)
+        self.assertEqual(self.ask(0), {}); U.his(self.i, now=self.now); self.assertEqual(U.conf(D.of(K2), "", self.now), {}); n = self.ask(1)["acts"][0]["id"]
+        with mock.patch.object(D, "_write", side_effect=OSError("full")): self.assertEqual(self.ask(2, f"{n}.last"), {})   # (her settings reach her all the same)
+        D.op({"del": self.i}); self.assertEqual(self.ask(3), {})
+    def test_at_the_houses_own_door(self):
+        with mock.patch.object(A, "_farida_look"): self.assertIn("✓", A.farida_places_op({"dev": {"upd": self.i}})["result"])
+        self.assertRaises(ValueError, A.farida_places_op, {"dev": {"upd": "tab"}})
+    def test_why_it_did_not_go_on(self):
+        say = lambda u, s="1": U.reason(u, s)
+        for u, s, w in (("installer 6 INSTALL_FAILED_INSUFFICIENT_STORAGE: x", "1", "space"), ("git: write failed: ENOSPC (No space left on device)", "1", "space"), ('git: Unable to resolve host "raw.githubusercontent.com"', "1", "net"), ("nas: failed to connect to /10.0.0.2 (port 8973)", "1", "net"), ("nas: timeout", "1", "net"),
+                        ("git: short download 5/9", "1", "file"), ("git: sha256 mismatch for 183", "1", "file"), ("git: unexpected end of stream", "1", "file"), ("installer 3 INSTALL_FAILED_ABORTED", "1", "no"), ("installer 3", "1.asks", "ask"), ("installer 4 INSTALL_PARSE_FAILED", "1.asks", "no"),
+                        ("asks: this Android wants its question", "1.asks", "ask"), ("waits: Android will ask", "1.asks", "ask"), ("-", "0", "may"), ("-", "0.asks", "may")): self.assertEqual(say(u, s), w, u)
+        for u in ("-", "", None, "waits: she is talking", "waits: a meeting is on", "waits: the screen is off", "download from 0", "download cut at 3 MB", "install 183"): self.assertEqual(say(u), "", u)   # (nothing failed)
+        K.diag_in({"dev": {"v": 182, "upd": "git: failed to connect to /10.0.0.2", "src": "1"}}, now=self.now, row=self.i); r = P.more(self.now, K.R)[0]["devs"][0]; self.assertEqual(r["why"], U.WHY["net"]); self.assertNotIn("10.0", json.dumps(r))
+        K.diag_in({"dev": {"v": 183, "upd": "-"}}, now=self.now, row=self.i); self.assertNotIn("why", P.more(self.now, K.R)[0]["devs"][0]); self.assertNotIn("why", self.row(0, v=176, src="0"))   # (the newest; and an app of before, for which nothing new comes)
+        U.his(self.i, now=self.now); self.ask(1, f"{self.ask(1)['acts'][0]['id']}.v183"); r = self.row(9, v=182, upd="installer 6", upd_t=self.now + 8); self.assertEqual((r.get("said"), r["why"]), (None, U.WHY["space"])); self.assertIn("لقى", self.told(9, v=182, upd="installer 6", upd_t=self.now - 8))
+    def test_the_tablets_and_the_cars(self):
+        self.put({"key": H(K5)}, self.tab)
+        with mock.patch.dict(A._fdiag, {"dev": {"v": "182", "upd": "installer 6"}}): r = D.out("him")[0]; self.assertEqual((r["id"], r["why"]), ("tab", U.WHY["space"])); self.assertNotIn("acts", r)
+        with mock.patch.dict(A._fdiag, {"dev": {"v": "183", "upd": "-"}}): self.assertNotIn("why", D.out("him")[0])
+        with mock.patch.object(C, "paired", return_value=True), mock.patch.dict(C.S, {"v": 182, "dev": {"upd": "nas: timeout"}}): self.assertEqual(next(x for x in A._farida_things() if x["id"] == "car")["why"], U.WHY["net"])
 
 
 if __name__ == "__main__": unittest.main()

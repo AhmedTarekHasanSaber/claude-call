@@ -169,9 +169,10 @@ def _his_end(cmd, i, wait, more, sleep):
         if i in NEWS_ACK: break
         sleep(1)
     else: return "العربية خدت الطلب بس ماقالتش حصل إيه: يمكن محتاجة النسخة الجديدة من فريدة"
-    ok, why = NEWS_ACK[i]; v = re.fullmatch(r"v(\d{1,6})", why)
+    ok, why = NEWS_ACK[i]
     if cmd == "behind": return "✓ بقت ورا" if ok else "ماعرفتش ترجع ورا"
-    return f"✓ لقت النسخة {v[1]}، وبتنزّلها" if v else {"last": "✓ عليها آخر نسخة", "page": "✓ لقت تحديث للشاشة وبتاخده", "busy": "✓ النسخة الجديدة بتنزل دلوقتي", "again": "✓ لسه مدوّرة من أقل من دقيقة"}.get(why, "ماعرفتش توصل لمكان التحديث، هتجرّب تاني لوحدها")
+    import farida_upd   # (here: it reads this module)
+    return farida_upd.came(why, f=True)
 
 _CARW = re.compile(r" (?:(?:علي|ع|في|ف|جوه) (?:ال)?(?:عربيه|عربيتي)|(?:عال|عل|فال|فل)عربيه|(?:in|on) (?:the |my )?car) ")   # (a word before it: «العربية» alone is a channel, a language)
 _NNOT = re.compile(r" (?:قناه|القناه|قنوات|يوتيوب|youtube|عن|مش|ما\S+ش|بلاش|هل|ليه|امتي|مين|ايه|شغاله|الجزيره|الحدث|سكاي|cnn|bbc|تلفزيون|تليفزيون|tv|تابلت|لما|بعد|قبل|بكره|كل|لغه|باللغه|الدول|بتاعتي) ")

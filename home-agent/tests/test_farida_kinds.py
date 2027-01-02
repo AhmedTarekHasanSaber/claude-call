@@ -2,7 +2,7 @@
 house, and the one Farida on the TV in place of Claude TV, with the way back."""
 import zipfile, json, os, stat, subprocess, sys, tempfile, time, unittest
 from unittest import mock
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..")); import agent as A, farida_kinds as K, farida_car as C, farida_places as P, farida_devices as D, farida_news_tv as N, farida_board_tv as B
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..")); import agent as A, farida_kinds as K, farida_car as C, farida_places as P, farida_devices as D, farida_news_tv as N, farida_board_tv as B, farida_upd as U
 TV = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tv.sh")
 
 
@@ -251,6 +251,39 @@ class AtTheDoor(Base):
         self.assertEqual(self.look(net=False), []); self.assertEqual(A.TV_UPD["look"], "no")
         self.assertEqual([a[0] for a in self.look(gives=False)], ["install"]); self.assertEqual(A.TV_UPD["look"], "bad")
         self.assertEqual([a[0] for a in self.look(focus="com.plexapp.android/.Main")], ["install"])   # (he opened a film meanwhile: nothing comes over it)
+    def press(self, **s):
+        """his «حدّث دلوقتي» on the TV's row → (what was done on the TV, what the row says at the end)"""
+        def go(st):
+            A._tv_upd_his()
+            with A._tv_one_run: A.TV_UPD["look"] = "mine"   # (it holds it to its end)
+        with mock.patch.object(A, "_tv_upd", side_effect=lambda q, real=A._tv_upd: (go(q) or {"look": "mine"}) if q.get("look") else real(q)): did = self.look(**s)
+        return did, K.SAID["tv"]
+    def row(self): return next(x for x in A._farida_things() if x["id"] == "tv")
+    def test_his_press_on_the_tvs_row(self):
+        """Jan 2, 2027 («كل خصائصهم ووظايفهم يتم التحكم فيها من الموبايل الرئيسي بعد ربطهم»): the same look from his phone; never a TV woken, and nothing of ours opens on it after"""
+        self.addCleanup(A.TV_UPD.update, have=0, why=""); self.addCleanup(K.SAID.clear); A.TV_UPD.update(at=time.time(), free=False); real = os.path.exists
+        ex = mock.patch.object(A.os.path, "exists", side_effect=lambda p: p == "/data/tv_ip" or real(p)); ex.start(); self.addCleanup(ex.stop)
+        did, said = self.press(); self.assertEqual([a[0] for a in did], ["install"]); self.assertEqual(said, "✓ بقى عليه النسخة 183"); r = self.row(); self.assertEqual((r["v"], r["acts"], r.get("why")), (183, ["update"], None))   # (over the cameras, by his press; they don't open again)
+        self.assertEqual(self.press(have="183"), ([], "✓ عليه آخر نسخة"))
+        self.assertEqual(self.press(net=False), ([], U.came("none"))); self.assertNotIn("why", self.row())
+        did, said = self.press(gives=False); self.assertEqual([a[0] for a in did], ["install"]); self.assertIn("ما اكتملش", said); self.assertEqual(self.row()["why"], U.WHY["gone"])
+        for out, w in (("adb: failed to install x.apk: Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]", "space"), ("Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package com.claudecall.farida signatures do not match]", "no")):
+            with mock.patch.object(A, "_tv_put", return_value=(out, False)): self.press(); self.assertEqual(self.row()["why"], U.WHY[w])
+        with mock.patch.object(A, "_tv_get", side_effect=ValueError("only 5 of 9 came")): self.press(); self.assertEqual(self.row()["why"], U.WHY["file"])
+        with mock.patch.object(A, "_tv_get", side_effect=OSError("timed out")): self.press(); self.assertEqual(self.row()["why"], U.WHY["hnet"])
+        self.press(); self.assertNotIn("why", self.row())
+    def test_a_tv_that_is_off_stays_off(self):
+        did = []; self.addCleanup(K.SAID.clear)
+        for st in ("off (not on the network)", "asleep", ""):
+            with mock.patch.object(A, "tv", side_effect=lambda *a, **k: did.append(a[0]) or st):
+                A.farida_places_op({"dev": {"tv": "update"}})
+                with A._tv_one_run: self.assertRaises(ValueError, A._tv_upd_his)   # (one at a time)
+            self.assertIn("مقفول", K.SAID["tv"])
+        self.assertEqual(set(did), {"status"}); self.IP = ""; self.assertEqual(K.rows(tv=(0, 183))[0]["acts"], [])
+        with self.assertRaises(ValueError): A._tv_upd_his()   # (a TV the house can't reach: no button, and no order)
+    def test_while_it_comes_the_row_says_so(self):
+        self.addCleanup(A._tv_upd_run.update, on=False); self.addCleanup(A.TV_UPD.update, all=0, want=0); K.tv_let("x" * 64); A._tv_upd_run["on"] = True; A.TV_UPD.update(all=9, want=184); self.assertEqual(self.row()["said"], "✓ لقى النسخة 184، وبينزّلها…")
+        A._tv_upd_run["on"] = False; self.assertNotIn("said", self.row())   # (the one that comes by itself isn't his press)
     def test_by_itself_never_over_cameras_or_a_clip(self):
         go = lambda: [a[0] for a in self.look(auto=1)]; was = lambda ago, free: A.TV_UPD.update(at=time.time() - ago, free=free)
         was(3, False); self.assertEqual(go(), []); self.assertEqual(A.TV_APP_TRY["t"], 0)   # (looked at again at the next round, not in six hours)

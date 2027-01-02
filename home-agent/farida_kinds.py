@@ -120,10 +120,10 @@ def _live(s, now):
     return {"wait": w, "old": int(not fresh and now - s[0] < 120 and any(x in DOES for x in w)), "now": _five()[2] if now - BOX["t"] < 60 else "", "set": int(bool(row("car").get("w") or row("car").get("at"))), "acts": ["update", "behind"]}
 
 
-def rows(car=None, tv=None, now=None, can=False):
-    """for his page: [{id, kind, n, f, ago, v}] of the car (when one was let in) and the TV (when the house has one); car = (when it spoke last, its build), tv = the same"""
+def rows(car=None, tv=None, now=None, can=False, tv_upd=False, why=None):
+    """for his page: [{id, kind, n, f, ago, v}] of the car (when one was let in) and the TV (when the house has one); car = (when it spoke last, its build), tv = the same; tv_upd = the house can put a build on the TV; why = {kind: why its update didn't go on}"""
     now = now or time.time()
-    def r(k, s): return {"id": k, "kind": k, "n": str(row(k).get("n") or ""), "main": False, "f": {**switches(k), **({**_stands(), **_does()} if k == "car" else {})}, "ago": int((now - s[0]) / 60) if s[0] else None, "v": int(s[1] or 0), **({"one": int(one()), "can": int(can), "in": int(tv_in())} if k == "tv" else {}), **(_live(s, now) if k == "car" else {}), **({"said": SAID[k]} if SAID.get(k) and now - SAID_T.get(k, now) < 600 else {})}
+    def r(k, s): return {"id": k, "kind": k, "n": str(row(k).get("n") or ""), "main": False, "f": {**switches(k), **({**_stands(), **_does()} if k == "car" else {})}, "ago": int((now - s[0]) / 60) if s[0] else None, "v": int(s[1] or 0), **({"one": int(one()), "can": int(can), "in": int(tv_in()), "acts": ["update"] if tv_upd else []} if k == "tv" else {}), **(_live(s, now) if k == "car" else {}), **({"said": SAID[k]} if SAID.get(k) and now - SAID_T.get(k, now) < 600 else {}), **({"why": why[k]} if (why or {}).get(k) else {})}
     return ([r("car", car)] if car else []) + ([r("tv", tv)] if tv else [])
 
 

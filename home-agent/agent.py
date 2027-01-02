@@ -20,6 +20,7 @@ import farida_apps   # Dec 23: Plex and the other apps her tablet installs by it
 import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
 import farida_pal   # Dec 29: Farida on a young one's own phone
 import farida_devices   # Jan 1: each person's devices, his own among them (farida-tablet)
+import farida_upd   # Jan 2, 2027: «حدّث دلوقتي» for the persons' phones, and why an update didn't go on (every device's row)
 import farida_phone_usb   # Dec 31: a person's Xiaomi phone on the NAS's cable, once, only when asked (farida-tablet)
 import kid_ui   # Dec 30: the young ones' apps' screens from the house, not a new APK (farida-koky / farida-layan)
 import farida_kidapp   # Dec 30: Layan's own Farida as role «kid» (the tablet's app built -Playan)
@@ -1137,7 +1138,7 @@ def serve_clips(outside=False):
                     if p == "/farida/home.json": return self._send(200, farida_kidapp.home())
                     if p == "/farida/conf.json":
                         row, nm, vw = farida_devices.person(kid, _farida_call()), _mind_people_names(), _farida_mind_view()
-                        return self._send(200, farida_kidapp.conf(_farida_conf_out(), f if farida_devices.settled(kid) else None, farida_meet.conf() if f.get("meet") else None, farida_kidapp.me(row, nm, vw, farida_kidapp.pid(kid, row, nm, vw["kids"], farida_board._same))))
+                        return self._send(200, {**farida_kidapp.conf(_farida_conf_out(), f if farida_devices.settled(kid) else None, farida_meet.conf() if f.get("meet") else None, farida_kidapp.me(row, nm, vw, farida_kidapp.pid(kid, row, nm, vw["kids"], farida_board._same))), **farida_upd.conf(kid, qs.get("did"))})
                     if p == "/farida/hb": return self._send(200, {"t": time.time(), "role": "kid"})
                     bs = re.fullmatch(r"/farida/board/([0-9a-f]{16})\.ogg", p)
                     if bs: snd = farida_say.sound(bs.group(1)); return self._send(200, snd, "audio/ogg") if snd else self._send(404, {"error": "not ready"})
@@ -3567,7 +3568,7 @@ def _tv_refused(path, ip, key=""):
     """the cameras are shut on the TV from his phone, and it is the TV that asks for them (its own menu, its browser)"""
     return not farida_kinds.may("tv", "cams") and (path in TV_CAM_PATHS or path.startswith("/cam/")) and (_tv_asks(ip, key) or _tv_there(ip))
 
-TV_UPD = {"got": 0, "all": 0, "in": False, "want": 0, "look": "", "at": 0.0, "free": False}   # (RAM) her new build for the TV, and when her screen there asked last
+TV_UPD = {"got": 0, "all": 0, "in": False, "want": 0, "look": "", "at": 0.0, "free": False, "have": 0, "why": ""}   # (RAM) her new build for the TV, and when her screen there asked last; have = the one on it, why = what stopped the last try (farida_upd.WHY)
 def _tv_get(u, t):
     """the TV's file, counted as it comes: the bar on her screen there"""
     r = urllib.request.urlopen(u, timeout=t); h = getattr(r, "headers", None); n = int((h.get("Content-Length") if h else 0) or 0); out = []
@@ -3602,7 +3603,7 @@ def _tv_look():
 _tv_app_lk = threading.Lock()
 def _tv_app_ready(his=False):
     """(one at a time: his press waits for the one that is on its way; a live view doesn't)"""
-    if not _tv_app_lk.acquire(blocking=his): v = tv("appver", TV_APP); return v.isdigit() and int(v) > 0
+    if not _tv_app_lk.acquire(blocking=bool(his)): v = tv("appver", TV_APP); return v.isdigit() and int(v) > 0
     try: return _tv_one_ready(his) if farida_kinds.one() else _tv_old_ready(his)
     finally: _tv_app_lk.release()
 
@@ -3615,7 +3616,7 @@ def _tv_old_ready(his=False):
     except Exception: want = 1   # no internet: whatever is installed will do
     TV_UPD["want"] = want
     have = tv("appver", TV_APP)
-    have = int(have) if have.isdigit() else 0
+    have = TV_UPD["have"] = int(have) if have.isdigit() else 0
     if (have, want) != TV_APP_TRY.get("seen"):   # Dec 27 «اتأكد ان النسخه الجديده نزلت»: what it found, once per change
         TV_APP_TRY["seen"] = (have, want)
         try: cam_log(f"Farida TV: {have or 'none'} on the TV, {want} on GitHub" + ("" if have >= want else " · installing"))   # the log file too: a -diag post can be lost
@@ -3628,15 +3629,15 @@ def _tv_old_ready(his=False):
         if not data.startswith(b"PK"): raise ValueError("not an apk")
         with open(TV_APK, "wb") as f: f.write(data)
     except Exception as e:
-        cam_log(f"Claude TV: couldn't download it: {str(e)[:120]}"); return have > 0
+        TV_UPD["why"] = farida_upd.failed(e); cam_log(f"Claude TV: couldn't download it: {str(e)[:120]}"); return have > 0
     out, was = _tv_put(TV_APK)
     v = tv("appver", TV_APP)
-    ok = v.isdigit() and int(v) >= want
+    ok = v.isdigit() and int(v) >= want; TV_UPD.update(**({"have": int(v)} if ok else {}), why="" if ok else farida_upd.failed(out))
     cam_log(f"Claude TV {want} installed on the TV" if ok else f"Claude TV: install failed ({have or 'none'} there): {out[-160:]}")
     if ok:
         try: _photos_tv_assert(force_base=True)   # a fresh build may carry the photo screensaver: set it up while the TV is awake
         except Exception: pass
-        if was and his: _tv_again()   # (by itself: the TV stays where it is, never the cameras by themselves)
+        if was and his is True: _tv_again()   # (by itself, or from his phone: the TV stays where it is, never the cameras by themselves)
     return ok or have > 0
 
 def _tv32_info():
@@ -3668,23 +3669,23 @@ _tv32, TV32_APK = {"v": 0}, "/data/farida-32.apk"   # (RAM: which number of it s
 
 def _tv_one_ready(his=False):
     """the same for the one Farida on the TV (Jan 1, 2027): the file the house holds for every device (dist/farida.apk, FARIDA_APK), never a second copy"""
-    want = _tv_one_newest() if his else _farida_apk_v(); have = tv("appver", TV_APP); have = int(have) if have.isdigit() else 0; TV_UPD["want"] = want
+    want = _tv_one_newest() if his else _farida_apk_v(); have = tv("appver", TV_APP); have = TV_UPD["have"] = int(have) if have.isdigit() else 0; TV_UPD["want"] = want
     if (have, want) != TV_APP_TRY.get("seen"):
         TV_APP_TRY["seen"] = (have, want); cam_log(f"Farida TV: the one Farida {have or 'none'} on the TV, {want} in the house" + ("" if have >= want else " · installing"))
     if have >= want or not want: return have > 0
     if not his and (_tv_busy() or TV_APP_TRY["want"] == want and time.time() - TV_APP_TRY["t"] < 6 * 3600): return have > 0   # (busy: looked at again in half an hour)
     TV_APP_TRY.update(t=time.time(), want=want)
     try: apk, want = _tv_one_apk()
-    except Exception as e: TV_APP_TRY.update(t=time.time() - 5.5 * 3600); cam_log(f"Farida TV: its file didn't come: {str(e)[:120]}"); return have > 0   # (asked again in half an hour)
+    except Exception as e: TV_UPD["why"] = farida_upd.failed(e); TV_APP_TRY.update(t=time.time() - 5.5 * 3600); cam_log(f"Farida TV: its file didn't come: {str(e)[:120]}"); return have > 0   # (asked again in half an hour)
     TV_UPD["want"] = want
     if have >= want: return have > 0
     if not his and _tv_busy(): TV_APP_TRY.update(t=0, want=0); return have > 0   # (he opened the cameras while it came: the file stays here)
-    out, was = _tv_put(apk); v = tv("appver", TV_APP); ok = v.isdigit() and int(v) >= want
+    out, was = _tv_put(apk); v = tv("appver", TV_APP); ok = v.isdigit() and int(v) >= want; TV_UPD.update(**({"have": int(v)} if ok else {}), why="" if ok else farida_upd.failed(out))
     cam_log(f"Farida TV: {want} installed" if ok else f"Farida TV: install failed ({have or 'none'} there): {out[-160:]}")
     if ok:
         try: _photos_tv_assert(force_base=True)
         except Exception: pass
-        if was and his: _tv_again()   # (by itself: the TV stays where it is, never the cameras by themselves)
+        if was and his is True: _tv_again()   # (by itself, or from his phone: the TV stays where it is, never the cameras by themselves)
     return ok or have > 0
 
 def _tv_one(what):
@@ -3715,6 +3716,23 @@ def _tv_one_his(what):
         finally: _tv_one_run.release()
         ok = farida_kinds.one() == (what == "one"); farida_kinds.say("tv", ("✓ فريدة الواحدة بقت على التلفزيون" if what == "one" else "✓ رجع القديم") if ok else farida_kinds.in_his_words(why))
     threading.Thread(target=go, daemon=True, name="tv-one").start(); return "✓ بدأت"
+
+_tv_upd_run = {"on": False}
+def _tv_upd_his():
+    """his «حدّث دلوقتي» on the TV's row (Jan 2, 2027): the same look as his press on her number there. Only a TV that is on, never one woken for it; what plays there gives way to his press, and nothing opens after it (the cameras never come by themselves)"""
+    if not _tv_ip(): raise ValueError("البيت لسه مايعرفش عنوان التلفزيون ده")
+    if not _tv_one_run.acquire(blocking=False): raise ValueError("بيتعمل دلوقتي")
+    farida_kinds.say("tv", "بدوّر على نسخة جديدة للتلفزيون…"); _tv_upd_run["on"] = True; diag("Farida TV: from his phone: update")
+    def go():
+        end = farida_upd.came("none")
+        try:
+            if not tv("status").startswith("on"): end = "التلفزيون مقفول دلوقتي، والبيت بيحدّثه لوحده بعد ما يتفتح"
+            else:
+                h = tv("appver", TV_APP); had = int(h) if h.isdigit() else 0; TV_UPD["want"] = 0; _tv_app_ready(his="phone"); want, have = TV_UPD["want"], TV_UPD["have"]
+                if want > 1: end = farida_upd.came("last") if had >= want else f"✓ بقى عليه النسخة {have}" if have >= want else "ما اكتملش: اللي على التلفزيون زي ما هو"
+        except Exception as e: cam_log(f"Farida TV: his update failed: {type(e).__name__}: {str(e)[:120]}")
+        finally: _tv_upd_run["on"] = False; farida_kinds.say("tv", end); _tv_one_run.release()
+    threading.Thread(target=go, daemon=True, name="tv-upd").start(); return "✓ بدأت"
 
 def _portal_cams_names():
     try: return [n for n in (json.load(open(RTSP_FILE, encoding="utf-8")) or {})]
@@ -10937,6 +10955,8 @@ def farida_places_op(req):
     elif isinstance(req.get("adopt"), str):   # the stars board's phone (paired before «أماكني») is this row's
         l = {x.get("h") for x in farida_board._keys()}; res = farida_places.adopt(req["adopt"], l.pop() if len(l) == 1 else "")
     elif isinstance(req.get("dev"), dict) and req["dev"].get("tv") in ("one", "back"): res = _tv_one_his(req["dev"]["tv"])   # Jan 1, 2027: his own tap on the TV's row
+    elif isinstance(req.get("dev"), dict) and req["dev"].get("tv") == "update": res = _tv_upd_his()   # Jan 2, 2027
+    elif isinstance(req.get("dev"), dict) and req["dev"].get("upd"): res = farida_upd.his(str(req["dev"]["upd"]), look=_farida_look); diag("farida phone: from his phone: update")   # Jan 2, 2027: «حدّث دلوقتي» on a phone's row
     elif isinstance(req.get("dev"), dict) and req["dev"].get("car"): res = _farida_car_his(req["dev"]["car"])   # Jan 2, 2027: his tap on the car's row: «حدّث دلوقتي», «خليها ورا»
     elif isinstance(req.get("dev"), dict): res, code = farida_devices.op(req["dev"]); res = _farida_car_open() if res == "car" else res; diag(f"farida places: {len(farida_devices.hashes())} devices linked")   # Jan 1: {code: {who | dev, kind?, n?}} | {set: {id, n?, main?}} | {del: id}
     elif isinstance(req.get("more"), dict): res, code = farida_places.more_op(req["more"]); diag(f"farida places: {len(farida_places.more())} more of the house"); _places_kick.set()
@@ -11638,16 +11658,25 @@ def _farida_car_open():
     if not _farida_tab_key(): raise ValueError("اربط تابلت البيت الأول")
     farida_car.arm(); diag("farida car: its place is open for ten minutes, from his phone"); return "مكان العربية مفتوح 10 دقايق: افتح فريدة على شاشتها، اختار «عربية»، واكتب الكود ده عليها"
 
+def _farida_look():
+    """(GitHub now, not in 30 min, as his tap on the tablet's build number: the car's box and the phones take it from the house)"""
+    if time.time() - _farida_sync["asked"] > 60: _farida_sync.update(t=0.0, asked=time.time())
+    try:
+        if _farida_apk_lk.acquire(timeout=300): _farida_apk_lk.release()   # (one that is coming down already is waited for: two rows pressed one after the other)
+        _farida_apk_sync()
+    except Exception as e: diag("farida: the house's look for her new build: " + type(e).__name__)
+
 def _farida_car_his(cmd):
-    def look():   # (GitHub now, not in 30 min, as his tap on the tablet's build number: the box takes it from the house)
-        if time.time() - _farida_sync["asked"] > 60: _farida_sync.update(t=0.0, asked=time.time())
-        try: _farida_apk_sync()
-        except Exception as e: diag("farida car: the house's look for her new build: " + type(e).__name__)
-    res = farida_car.his(cmd, first=look if cmd == "update" else None); diag(f"farida car: from his phone: {cmd}"); return res
+    res = farida_car.his(cmd, first=_farida_look if cmd == "update" else None); diag(f"farida car: from his phone: {cmd}"); return res
 
 def _farida_things():
     """his car's box and the TV, as rows among his devices (Jan 1, 2027)"""
-    return farida_kinds.rows(car=(farida_car.S["t"], farida_car.S["v"]) if farida_car.paired() else None, tv=(0, (TV_APP_TRY.get("seen") or (0,))[0]) if os.path.exists("/data/tv_ip") or farida_kinds.tv_in() else None, can=bool(_farida_kinds_from()))
+    d = farida_car.S["dev"]; why = {"car": farida_upd.why(farida_car.S["v"], d.get("upd"), d.get("src")), "tv": farida_upd.WHY.get(TV_UPD["why"], "") if 0 < TV_UPD["have"] < TV_UPD["want"] and not _tv_upd_run["on"] else ""}
+    l = farida_kinds.rows(car=(farida_car.S["t"], farida_car.S["v"]) if farida_car.paired() else None, tv=(0, TV_UPD["have"] or (TV_APP_TRY.get("seen") or (0,))[0]) if os.path.exists("/data/tv_ip") or farida_kinds.tv_in() else None, can=bool(_farida_kinds_from()), tv_upd=bool(_tv_ip()), why=why)
+    for x in l:
+        if x["id"] == "tv" and _tv_upd_run["on"] and (TV_UPD["all"] or TV_UPD["in"]): x["said"] = farida_upd.came(f"v{TV_UPD['want']}") + "…"
+    return l
+farida_upd.st["new"] = lambda: _farida_apk_v(); farida_devices._tab["run"] = lambda: (_fdiag["dev"].get("v"), _fdiag["dev"].get("upd")) if str(_fdiag["dev"].get("v") or "").isdigit() else (0, "")
 
 def _farida_home_car(ip, who, qs):
     """home.json for the car (and for a Farida nobody let in: the weather, as ever, and no place in the tablet's state)"""

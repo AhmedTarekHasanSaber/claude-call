@@ -18,7 +18,8 @@ async function open(b, car, role, hour, who) {
     if (f.startsWith('nas/')) {
       asked.add(f.slice(3)); if (f === 'nas/farida/home.json') return js(HOME(role));
       if (!p.tab && !OPEN.has(f.slice(3))) { asked.add('!' + f.slice(3)); return js({ error: 'not for her', role: 'kid' }, 403); }
-      if (f === 'nas/farida/conf.json') return js({ key: 'AIzaTESTKEY0123456789abcdefghijkl', voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 1, apps: p.av || undefined, role: car ? 'car' : undefined, talk: { min: 60 }, ...(p.me ? { me: p.me } : {}), ...(p.f ? { f: p.f } : {}) });
+      if (f === 'nas/farida/conf.json' && p.did) p.did.push(new URL(r.request().url()).search);
+      if (f === 'nas/farida/conf.json') return js({ key: 'AIzaTESTKEY0123456789abcdefghijkl', voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 1, apps: p.av || undefined, role: car ? 'car' : undefined, talk: { min: 60 }, ...(p.me ? { me: p.me } : {}), ...(p.f ? { f: p.f } : {}), ...(p.acts ? { acts: p.acts } : {}) });
       if (f === 'nas/farida/board.json' && p.board) return p.f && p.f.board ? js(p.board) : js({ error: 'not for her', role: 'kid' }, 403);
       if (f === 'nas/farida/apps.json' && p.av) return js({ v: p.av, apps: [['plex', 'بليكس'], ['youtube', 'يوتيوب'], ['shahid', 'شاهد'], ['prime', 'برايم فيديو'], ['games', 'ألعاب وتعليم'], ['vlc', 'VLC']].map(([id, name]) => ({ id, name })), off: [] });
       if (f === 'nas/farida/out') return js([]); if (f === 'nas/farida/hb') return js({ t: Date.now() / 1000, u: {} });
@@ -51,6 +52,16 @@ async function open(b, car, role, hour, who) {
     await p.click('#kidYes'); await p.waitForTimeout(800); ok(await p.evaluate(() => sessionStorage.getItem('__agreed') === '1'), 'her yes reaches the phone');
     ok(!errs.length, 'no errors (link): ' + errs.slice(0, 3)); await p.close();
   }
+  { // Jan 2, 2027 («حدّث دلوقتي» from this phone's row on his): the order comes with her settings, is done once, and what came of it goes back with the next ask; a page that begins again still says it
+    const { p, errs } = await open(b, false, 'paired', 14, 'phone'); await p.waitForTimeout(3000); p.did = []; ok(await p.evaluate(() => FaridaKid.q()) === '', 'update: nothing to say before an order');
+    await p.evaluate(() => { window.__look = 0; FaridaNative.updateNow = (v) => { if (v === 0) window.__look++; return v < 0 ? 'v999' : 'look'; }; }); p.acts = [{ id: 50, cmd: 'update', arg: '' }]; await p.evaluate(() => Talk.loadConf());
+    for (let i = 0; i < 60 && !p.did.includes('?did=50.v999'); i++) await p.waitForTimeout(500); ok(p.did.includes('?did=50.v999'), 'update: the house hears what came of it: ' + JSON.stringify(p.did)); await p.evaluate(() => Talk.loadConf()); await p.waitForTimeout(800); ok(await p.evaluate(() => window.__look) === 1, 'update: one order, one look');
+    await p.reload({ waitUntil: 'domcontentloaded', timeout: 90000 }); await p.waitForFunction(() => window.FaridaKid && window.FaridaUI && FaridaUI.checkUpdate, null, { timeout: 60000 }); ok(await p.evaluate(() => FaridaKid.q()) === '?did=50.v999', 'update: said after a new start too');
+    const r = await p.evaluate(async () => { const l = [], w = () => new Promise((r) => setTimeout(r, 1300)); for (const [i, a] of ['v121', 'v-1', 'v-3'].entries()) { FaridaNative.updateNow = (x) => (x < 0 ? a : 'look'); FaridaNative.uiNow = undefined; FaridaKid.his(60 + i, false); await w(); l.push(FaridaKid.q()); } FaridaKid.his(70, true); l.push(FaridaKid.q(), FaridaKid.his(0), FaridaKid.his('x'));
+      const o = JSON.parse(localStorage.getItem('kidDid')); localStorage.setItem('kidDid', JSON.stringify({ w: o.w, t: Date.now() - 700000 })); l.push(FaridaKid.q(), localStorage.getItem('kidDid')); localStorage.setItem('kidDid', JSON.stringify({ w: '1.a&b=<', t: Date.now() })); l.push(FaridaKid.q()); return l; });
+    ok(JSON.stringify(r) === JSON.stringify(['?did=60.last', '?did=61.none', '?did=62.wifi', '?did=70.meet', false, false, '', null, '']), 'update: its answers: ' + JSON.stringify(r)); ok(!errs.length, 'update: no errors: ' + errs.slice(0, 3)); await p.close();
+  }
+  if (process.env.ONLY === 'upd') { await b.close(); console.log(fails.length ? fails.join('\n') : 'no errors'); process.exit(fails.length ? 1 : 0); }
   { // Jan 2, 2027 (his order for every device: the kind, the QR, the link, and only then her leaves): a box that has just become the car
     const p = await b.newPage({ viewport: { width: 1024, height: 552 } }), errs = []; p.on('pageerror', (e) => errs.push(e.message)); let role = ''; const asked = [];
     await p.route('https://farida.app/**', (r) => { const u = new URL(r.request().url()), f = decodeURIComponent(u.pathname).slice(1);

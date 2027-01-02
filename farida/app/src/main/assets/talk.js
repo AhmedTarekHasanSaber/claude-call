@@ -286,7 +286,7 @@
   async function loadConf() {
     let next = 20000;   // 24.7: 20 s (his phone's commands come this way; «عرّفها عليّا» is good for 3 min)
     try {
-      const c = await nasGet("farida/conf.json" + (window.FaridaCar && FaridaCar.q ? FaridaCar.q() : ""), 15000);
+      const c = await nasGet("farida/conf.json" + (window.FaridaCar && FaridaCar.q ? FaridaCar.q() : "") + (window.FaridaKid && FaridaKid.q ? FaridaKid.q() : ""), 15000);
       try { if (window.FaridaCarPlaces) FaridaCarPlaces(c); } catch (e) {}   // build 136, his car: his places go to the box and nowhere else
       try { if (window.FaridaCar && FaridaCar.words) FaridaCar.words(c.box); } catch (e) {}   // Jan 2, 2027: his switches of what the box does by itself
       try { if (window.FaridaKid && FaridaKid.follow) { if (FaridaKid.on) FaridaKid.hers(c.me); FaridaKid.follow(c.f); } } catch (e) {}   // Dec 30: his switches for this phone, and whose it is
@@ -351,6 +351,7 @@
   }
   function doAct(cmd, arg) {
     const Sh = window.Shush, UI = window.FaridaUI, Sc = window.FaridaScreen, Ap = window.FaridaApps, M = window.FaridaMeet;
+    if (cmd === "update" && window.FaridaKid && FaridaKid.on && FaridaKid.his) return FaridaKid.his(S.actId, !!(Sc && Sc.meet));   // Jan 2, 2027: «حدّث دلوقتي» from this phone's row on his
     // build 85: a meeting from his phone. Never behind a dark screen: who sits there must see that it is on; over another app she comes in front first
     if (cmd === "meet_on") { if (!M || !M.can() || (Sc && Sc.off) || S.test) return false; return M.on || (Sc && Sc.away ? !!Ap && Ap.back(() => M.start("phone")) : M.start("phone")); }
     if (cmd === "meet_off") return !!M && (!M.on || M.stop("phone"));

@@ -22,6 +22,15 @@
   var carNew = false; try { carNew = car && !!NAT.carNew && !!NAT.carNew(); } catch (e) { /* an older build */ }   // (Jan 2, 2027: a box he has just made a car: the same first start as every device, the QR and the code)
   if (car && !carNew) return;
   X.carNew = carNew;
+  // Jan 2, 2027 (he said «كل خصائصهم ووظايفهم يتم التحكم فيها من الموبايل الرئيسي بعد ربطهم»): his «حدّث دلوقتي» from this phone's row: the same look as a tap on her number. What came of it goes back with the next
+  // ask for her settings (?did=<the order>.<word>), ten minutes long: a page or a build that begins again meanwhile still says it
+  var DK = "kidDid";
+  X.his = function (id, meet) {
+    function did(w) { try { localStorage.setItem(DK, JSON.stringify({ w: id + "." + w, t: Date.now() })); } catch (e) { /* the row says «no word» */ } }
+    if (!on || !(+id > 0) || !(W.FaridaUI && W.FaridaUI.checkUpdate)) return false; if (meet) { did("meet"); return true; }
+    W.FaridaUI.checkUpdate().then(function (w) { did(w || "again"); }, function () { did("none"); }); return true;
+  };
+  X.q = function () { var o = null; if (!on) return ""; try { o = JSON.parse(localStorage.getItem(DK) || "null"); if (o && !(Math.abs(Date.now() - o.t) < 600000)) { localStorage.removeItem(DK); o = null; } } catch (e) { /* nothing to say */ } return o && /^\d+\.[a-z0-9]+$/.test(o.w) ? "?did=" + o.w : ""; };
   /** a switch of his that closes one of hers: the page's own memory of «closed» / «silent» is set before those parts read it, and taken away when he opens it again (never her own closing of it) */
   function hold(k, keys) {
     try {
