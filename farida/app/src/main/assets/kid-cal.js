@@ -1,10 +1,10 @@
 // kid-cal.js: the calendar («النتيجة») on a person's own phone (Dec 31, he asked: «الحاجات المتأخرة نزلها في النسخة الجديدة زي: الكاميرات، النتيجة، النشرة، الاجتماعات»): its switch in «أماكني».
-// A month on the whole screen, Saturday first, the Hijri day small under each; today is lit; the arrows or a finger along it turn the month; a touch on a day says it in words. It opens from a small
-// chip with today's number, or by «وريني النتيجة». All of it is worked out here: nothing is asked of the house or the internet. The tablet and the car have none of it.
+// A month on the whole screen, Saturday first, the Hijri day small under each; today is lit; the arrows or a finger along it turn the month; a touch on a day says it in words. It opens from the
+// date in her corner (app.js), or by «وريني النتيجة». All of it is worked out here: nothing is asked of the house or the internet.
 (function (W) {
   "use strict";
   const X = W.FaridaKid, D = W.document, P = W.FaridaPlug;
-  if (!X || !X.on || !X.f || !X.f.cal || !P || !P.screen) return;
+  if (!P || !P.screen || X && X.on && !(X.f && X.f.cal)) return;   // (a person's own phone: by his switch; the tablet and the car have it since Jan 2, 2027: a touch on the date)
   const MON = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"], DAY = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"], ORD = [6, 0, 1, 2, 3, 4, 5];
   const HIJ = ["محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"], IN = "cubic-bezier(.22,1,.36,1)";
   const now = () => new Date(), hij = (d) => { try { const h = W.Prayer && W.Prayer.hijri ? W.Prayer.hijri(d) : null; return h && h.d && h.m ? h : null; } catch (e) { return null; } };
@@ -20,8 +20,7 @@
 #screen-cal .cgrid i{font-style:normal;font-size:3.5vh;font-weight:700;color:#8ba0be;text-align:center;align-self:end;padding-bottom:.6vh}#screen-cal .cgrid i.f{color:#7fd6c2}
 #screen-cal .cgrid button{border:0;border-radius:2.2vh;background:#111827;color:#eef2f8;font:700 4.9vh/1.1 Manrope,system-ui,sans-serif;padding:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center}#screen-cal .cgrid button.f{background:#10211f}#screen-cal .cgrid button small{font-size:2.7vh;font-weight:600;color:#8395af;line-height:1.1}
 #screen-cal .cgrid button.on{box-shadow:inset 0 0 0 2px #7cc4ff}#screen-cal .cgrid button.today{background:#2f6fe0;color:#fff}#screen-cal .cgrid button.today small{color:#dbe8ff}
-#screen-cal .csay{height:9vh;flex:none;display:flex;align-items:center;justify-content:center;font-size:4vh;font-weight:700;color:#cfe0f7}
-#faceCal{left:auto;right:12px;transform:translateY(2vh);display:flex;gap:.5em;direction:ltr}#faceCal b{font-weight:800}#faceCal i{width:1px;height:1em;background:#3a3a3a}body.face #faceCal{transform:none}`;
+#screen-cal .csay{height:9vh;flex:none;display:flex;align-items:center;justify-content:center;font-size:4vh;font-weight:700;color:#cfe0f7}`;
   (D.head || D.documentElement).appendChild(st);
   const el = D.createElement("section"); el.setAttribute("aria-label", "Calendar"); el.setAttribute("data-nodbl", "1");
   el.innerHTML = '<div class="eyespot"></div><div class="cin"><div class="chead"><button data-c="-1" aria-label="Previous month">' + arrow(false) + '</button><b></b><small></small><button data-c="1" aria-label="Next month">' + arrow(true) + '</button></div><div class="cgrid"></div><div class="csay"></div></div>';
@@ -41,18 +40,7 @@
   let x0 = null, slid = 0;
   el.addEventListener("pointerdown", (e) => { x0 = [e.clientX, e.clientY]; });
   el.addEventListener("pointerup", (e) => { if (!x0) return; const dx = e.clientX - x0[0], dy = e.clientY - x0[1]; x0 = null; if (Math.abs(dx) < W.innerWidth * .08 || Math.abs(dx) < Math.abs(dy) * 1.5) return; slid = Date.now(); turn(dx > 0 ? 1 : -1); });   // (right to left: the coming month is at the left)
-  el.addEventListener("click", (e) => { e.stopPropagation(); if (Date.now() - slid < 350) return; const b = e.target.closest && e.target.closest("button"); if (!b) return; if (b.dataset.c) return turn(+b.dataset.c); const d = new Date(at.getFullYear(), at.getMonth(), +b.dataset.d); on = key(d); line.textContent = words(d); draw(); stay(); });
+  el.addEventListener("click", (e) => { e.stopPropagation(); if (e.target.closest && e.target.closest(".eyespot")) { if (W.FaridaUI) W.FaridaUI.show("face"); return; } if (Date.now() - slid < 350) return; const b = e.target.closest && e.target.closest("button"); if (!b) return; if (b.dataset.c) return turn(+b.dataset.c); const d = new Date(at.getFullYear(), at.getMonth(), +b.dataset.d); on = key(d); line.textContent = words(d); draw(); stay(); });
   P.screen("cal", { el, from: [.85, .5], hold: 90000, label: "النتيجة، التقويم (الشهر كله، ميلادي وهجري)", onShow: () => { at = now(); on = ""; line.textContent = words(at); draw(); } });
-  // its chip on her face: today's number
-  const chip = D.createElement("button"); chip.id = "faceCal"; chip.className = "chip"; chip.setAttribute("data-nodbl", "1"); chip.setAttribute("aria-label", "Calendar"); D.body.appendChild(chip);
-  chip.addEventListener("click", () => { if (W.FaridaUI) W.FaridaUI.show("cal"); });
-  // (Jan 2, he: the date and the weather together, the lowest of her icons: kid.js stands them in order) the weather = the house's own, `wx` in home.json; none yet, or older than three hours = the date alone
-  let wx = null, wxAt = 0; P.on("home", (h) => { wx = h && h.wx && h.wx.t != null ? h.wx : null; wxAt = Date.now(); place(); });
-  function place() {
-    const t = String(now().getDate()), w = wx && Date.now() - wxAt < 3 * 3600000 ? wx : null, k = t + (w ? "|" + w.t + "|" + w.kind : "");
-    if (chip.dataset.k !== k) { chip.dataset.k = k; chip.innerHTML = (w && W.wxIcon ? W.wxIcon(String(w.kind || "")) + "<span>" + Math.round(+w.t) + "°</span><i></i>" : "") + "<b>" + t + "</b>"; }
-    if (X.col) X.col();
-  }
-  place(); setInterval(place, 3000); W.addEventListener("resize", place); W.addEventListener("load", place);
-  W.FaridaKidCal = { words, turn, place, get month() { return at.getFullYear() + "-" + (at.getMonth() + 1); } };
+  W.FaridaKidCal = { words, turn, get month() { return at.getFullYear() + "-" + (at.getMonth() + 1); } };
 })(window);

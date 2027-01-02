@@ -74,7 +74,7 @@ def home(app=0, wx=None):
     """home.json: no cameras, no network, no weather page: what the tablet's page needs to start as hers. `wx` = only the sky and the degrees of now, beside
     the date on her face (Jan 2, he: «أول حاجة تحت التاريخ ومعاه الطقس»)"""
     n = (wx or {}).get("now") or {}; w = {"t": n["t"], "kind": str(n.get("kind") or "")} if n.get("t") is not None else None
-    return {"t": time.time(), "weather": None, "wx_at": 0, "app": int(app or 0), "net": None, "cams": [], "role": "kid", "wx": w}
+    return {"t": time.time(), "weather": {x: wx[x] for x in ("now", "hours", "days", "air") if x in wx} if w else None, "wx_at": time.time() if w else 0, "app": int(app or 0), "net": None, "cams": [], "role": "kid", "wx": w}
 
 
 def me(more, names, view, p):

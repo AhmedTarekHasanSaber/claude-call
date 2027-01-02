@@ -46,7 +46,7 @@ class KidRole(KidApp):
         for p in ("/farida/cams.json", "/farida/news.json", "/farida/cmd", "/farida/devices", "/farida/event.mp4", "/farida/carplace.json", "/farida/out", "/farida/still", "/farida/tickets.json"):
             self.assertEqual(A._farida_gate(p, "10.0.0.9", KEY)[0], 403, p)
         self.assertEqual(A._farida_role("ab" * 20, "10.0.0.9") == "kid", False)   # (another key: never hers)
-        self.assertEqual(K.home()["role"], "kid"); self.assertEqual(K.home()["cams"], []); self.assertIsNone(K.home()["wx"]); self.assertEqual(K.home(wx={"now": {"t": 19, "kind": "partly", "hum": 60}, "lat": 1})["wx"], {"t": 19, "kind": "partly"})   # (Jan 2: the sky and the degrees beside the date, no place)
+        self.assertEqual(K.home()["role"], "kid"); self.assertEqual(K.home()["cams"], []); self.assertIsNone(K.home()["wx"]); self.assertIsNone(K.home()["weather"]); w = {"now": {"t": 19, "kind": "partly", "hum": 60}, "days": [], "hours": []}; self.assertEqual(K.home(wx=w)["wx"], {"t": 19, "kind": "partly"}); self.assertEqual(K.home(wx=w)["weather"], w)   # (Jan 2: the sky and the degrees beside the date, no place)
 
     def test_conf_and_mind_are_hers_alone(self):
         import farida_kidapp as K
@@ -174,7 +174,7 @@ class Switches(KidApp):
     def test_the_one_farida_is_linked_with_nothing_he_did_not_open(self):
         A.farida_places_op({"more": {"set": {"name": "هنا", "g": 1}}}); k = P.WHO[-1]; code = P.more_op({"code": k})[1]; key = "ef" * 32
         self.assertEqual(A._board_post("/board/pair", "10.0.0.9", "", {"code": code, "key": key, "kid": 1}, "", "phone")[0], 200)
-        self.assertEqual(P.more_who(key), k); self.assertTrue(P.settled(k)); self.assertEqual({x for x, v in P.switches(k).items() if v and not x.startswith("app:")}, {"mic", "spk", "face", "loc", "draw", "riddle", "joke", "story", "q20", "games", "song", "photo", "apps", "pray", "sfx", "dress", "quip", "count"}); self.assertFalse(B.key_ok(key))
+        self.assertEqual(P.more_who(key), k); self.assertTrue(P.settled(k)); self.assertEqual({x for x, v in P.switches(k).items() if v and not x.startswith("app:")}, {"mic", "spk", "face", "loc", "draw", "riddle", "joke", "story", "q20", "games", "song", "photo", "apps", "pray", "sfx", "dress", "quip", "count", "wx"}); self.assertFalse(B.key_ok(key))
         code = P.more_op({"code": self.k})[1]; P.switch({"id": self.k, "k": "mic", "v": 0})   # (a phone of before moved to it: his switches stay, the old key is out)
         A._board_post("/board/pair", "10.0.0.9", "", {"code": code, "key": "ab" * 32, "kid": 1}, "", "phone"); self.assertEqual(P.switches(self.k)["mic"], 0); self.assertEqual(P.more_who(KEY), ""); self.assertEqual(P.more_who("ab" * 32), self.k)
         self.assertIn("farida-phone.apk", A.DIST_APPS.values())
@@ -214,5 +214,5 @@ class Switches(KidApp):
     def test_her_page_hears_her_switches(self):
         import farida_kidapp as K
         f = K.conf({"key": "x" * 20}, P.switches(self.k))["f"]; self.assertEqual(f["mic"], 1); self.assertEqual([f[x] for x in ("meet", "cams", "news", "cal")], [0] * 4); self.assertEqual(K.SOON, ())   # (Dec 31: none of them is «قريب» any more)
-        for x in ("draw", "riddle", "joke", "story", "q20", "games", "song", "photo", "apps", "pray", "sfx", "dress", "quip", "count"):   # (he asked Dec 30, 23:20: open like before, each closed by itself)
+        for x in ("draw", "riddle", "joke", "story", "q20", "games", "song", "photo", "apps", "pray", "sfx", "dress", "quip", "count", "wx"):   # (he asked Dec 30, 23:20: open like before, each closed by itself)
             self.assertEqual(f[x], 1); A.farida_places_op({"sw": {"id": self.k, "k": x, "v": 0}}); self.assertEqual(K.conf({}, P.switches(self.k))["f"][x], 0)

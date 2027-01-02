@@ -8679,6 +8679,7 @@ def heartbeat_loop():
             cuts = _power_info().get("cuts") or []
             hb = {"t": time.time(), "agent": RUNNING[:7], "up": STARTED, "jobs": JOBS[0], "wd": WD_OK[0], "lan": _clips_url(), "ts": _ts_url(), "nb": ntfy.budget(),
                                 "problems": [[p["key"], p.get("title", "")] for p in problems_list()][:8],
+                                "sky": _wx_sky(),
                                 "today_mb": round(today), "month_mb": round(month), "month_from": u.get("from"), "quota_gb": u.get("quota_gb") or 0,
                                 "top_today": [[n, round(mb)] for mb, n in top if mb >= 1],
                                 "last_cut": cuts[0] if cuts else None, "last_event": (_house_events(2) or [None])[0], "night": _night_summary(),
@@ -11641,6 +11642,10 @@ def _wx_now():
     """the house's weather as it has it; asked for again behind, never waited for"""
     threading.Thread(target=_wx_refresh, daemon=True).start()
     with _wx_lock: return _wx["data"] if time.time() - (_wx["at"] or 0) < 3 * 3600 else None
+
+def _wx_sky():
+    """the sky and the degrees of now, in the heartbeat (the corner of his phone's first page); None = not known"""
+    n = (_wx_now() or {}).get("now") or {}; return [n["t"], str(n.get("kind") or "")] if n.get("t") is not None else None
 
 def _farida_home(ip, v=0, ts="", fc="", tk="", upd=False):
     """Her clock's data. The first ask waits for the weather once; after that it refreshes in the background.
@@ -16962,6 +16967,8 @@ def devices(msg, out=None):
             v, changed = _farida_conf_set(req.get("conf"))
             st({"id": rid, "kind": "devices", "result": "✓ إعدادات فريدة وصلت للـ NAS" if changed else "✓ إعدادات فريدة زي ما هي على الـ NAS",
                 "farida_conf": {"v": v, "key": bool(_farida_conf()["key"])}, "state": devices_state()}); return
+        if op == "wx":   # Jan 2, 2027: the weather's page on his phone (web corner.js): the sky and its numbers, never where the house is
+            w = _wx_now() or {}; st({"id": rid, "kind": "devices", "wx": {k: w[k] for k in ("now", "hours", "days", "air") if k in w}}); return
         if op in ("farida_kids", "farida_kid_pics", "farida_kid_play"):   # 24.11: children's films in Plex (her tools, his phone too)
             try:
                 if op == "farida_kids": st({"id": rid, "kind": "devices", "farida_kids": farida_kids(str(req.get("q") or "")[:60], req.get("n") or 8, bool(req.get("random")))}); return

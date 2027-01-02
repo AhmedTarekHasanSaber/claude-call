@@ -961,6 +961,7 @@
     { const hm = app.querySelector(".home"), nv = app.querySelector(".nav"); let t0 = 0;
       if (hm && nv) hm.addEventListener("scroll", () => { nv.classList.add("slim"); clearTimeout(t0); t0 = setTimeout(() => nv.classList.remove("slim"), 700); }, { passive: true }); }
     bindHome(s);
+    if (tab === "home" && window.Corner) Corner.bind({ house: () => House.get(), ask: (c) => nasDevices(c) });   // Jan 2: the TV's corner
     const refresh = () => {
       const st = JSON.parse(native.getState());
       const ok = st.enabled && st.status.indexOf("✅") >= 0;
@@ -1579,7 +1580,7 @@
   }
   function homeTab(s) {
     return `
-      <div class="oneui-head"><h1 class="hmain"><span>فريدة</span><span class="st" id="st"></span></h1></div>
+      <div class="oneui-head">${window.Corner ? Corner.html() : ""}<h1 class="hmain"><span>فريدة</span><span class="st" id="st"></span></h1></div>
       <div class="hero">${meshHTML}
         <div class="fabs">
           <div><button class="callfab pro" id="dial" style="--c1:#2fd06f;--c2:#0f7a3c">${I.phone}</button><div class="cap2">اتصل</div></div>
@@ -1766,7 +1767,7 @@
     let b;
     // a look (not an action) that gets no answer is asked once more: the NAS restarts for a minute when it updates itself
     try { b = await waitSt(id, since, cmd.op === "act" ? 170000 : again ? 40000 : 25000); }   // «تشغيل التلفزيون» or the live view can take a couple of minutes
-    catch (e) { if (again || !(cmd.op === "get" || cmd.op === "desk_peek")) throw e; return nasDevices(cmd, onGo, true); }
+    catch (e) { if (again || !(cmd.op === "get" || cmd.op === "wx" || cmd.op === "desk_peek")) throw e; return nasDevices(cmd, onGo, true); }
     if (b.error) throw new Error(b.error);
     if (b.state && b.state.clips_url) Lan.setBase(b.state.clips_url);
     if (b.state && b.state.ui_order) Arrange.merge(b.state.ui_order);
@@ -4448,7 +4449,7 @@
       // «ده مين؟» (which of the people Farida knows by face this device is), and her old stars-board phone handed to a row. Shown only
       // when the house sends them (f / pid); «قريب» = a switch the house hasn't made yet. «الموقع» is the row's own on/off above.
       // (Dec 30, he said «نظم شويه … الزراير مرتبه»: in groups, closed behind one line per person that says how many are on)
-      const FGRP = [["على الشاشة", [["clock", "الساعة"], ["cal", "النتيجة"], ["news", "نشرة الأخبار"], ["cams", "الكاميرات (العرض والأحداث)"], ["board", "التحكم في لوحة النجوم"], ["pray", "مواعيد الصلاة"], ["dress", "اللبس والأكسسوارات"], ["apps", "البرامج (Plex وغيره)"]]],
+      const FGRP = [["على الشاشة", [["clock", "الساعة"], ["cal", "النتيجة"], ["news", "نشرة الأخبار"], ["cams", "الكاميرات (العرض والأحداث)"], ["board", "التحكم في لوحة النجوم"], ["pray", "مواعيد الصلاة"], ["wx", "الطقس"], ["dress", "اللبس والأكسسوارات"], ["apps", "البرامج (Plex وغيره)"]]],
         ["تسمع وتتكلم وتشوف", [["mic", "المايك"], ["spk", "السماعات"], ["face", "الكاميرا (تعرف اللي قدامها)"], ["photo", "التصوير"]]],
         ["اللعب والحكايات", [["draw", "الرسم عالشاشة"], ["riddle", "الفوازير"], ["joke", "النكت"], ["quip", "الإفيهات والقفشات"], ["story", "الحواديت"], ["count", "العد التنازلي"], ["q20", "لعبة الـ ٢٠ سؤال والنجمة"], ["games", "بقية الألعاب"], ["song", "الأغاني"], ["sfx", "المؤثرات الصوتية"]]],
         ["الشغل", [["meet", "الاجتماعات"]]]];
