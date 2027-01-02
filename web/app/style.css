@@ -1102,7 +1102,7 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fhero .fhface .fhimg{width:40px;height:40px;display:block}
 .fpth{position:relative}.fppct{position:absolute;left:6px;bottom:6px;font-style:normal;font-size:12px;font-weight:700;padding:2px 7px;border-radius:9px;background:rgba(0,0,0,.62);color:#fff}
 .fppct.ok{color:#5fe08f}.fppct.warn{color:#ffb340}
-.fplaces .fplrow{padding-bottom:12px;border-bottom:1px solid #2a2e31}.fplaces .fplrow:last-child{border-bottom:0}.fplaces .fplrow .chips{margin-top:6px}
+.fplaces .fplrow:not(.open)>:not(.fplhead){display:none}.fplaces .fplhead{cursor:pointer}.fplaces .fplrow{padding-bottom:12px;border-bottom:1px solid #2a2e31}.fplaces .fplrow:last-child{border-bottom:0}.fplaces .fplrow .chips{margin-top:6px}
 .fplaces .fplleg{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;padding:6px 14px}.fplaces .fplleg .fbin{grid-column:1/-1}
 .fplaces .fpllink{padding:6px 14px}.fplaces .fpladd{display:flex;flex-direction:column;gap:8px;padding:12px}
 .fplaces .fpladd input{width:100%;box-sizing:border-box}

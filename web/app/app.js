@@ -4311,9 +4311,12 @@
           <div class="fbadd"><button class="opt" id="fprtt">${esc(tr("افتح موقع TomTom"))}</button></div>
           <div class="fbin"><input id="fprkey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="${esc(tr("المفتاح"))}"></div>
           <div class="fbadd"><button class="opt" id="fprsave">${esc(tr("حفظ"))}</button>${d.key ? `<button class="opt" id="fprdel">${esc(tr("امسح المفتاح"))}</button>` : ""}</div>
-          ${(Array.isArray(d.people) && d.people.length ? d.people.filter((x) => x && x.id) : [{ id: "him" }, { id: "her" }]).map((x) => x.id === "him" ? pick("him", tr("شغلي")) : pick(x.id, tr(x.id === "her" ? "شغل" : "مشوار") + " " + (x.name || nameOf(x.id)))).join("")}
+          ${(Array.isArray(d.people) && d.people.length ? d.people.filter((x) => x && x.id && x.id !== "her") : [{ id: "him" }]).map((x) => pick(x.id, tr("مشوار") + " " + (x.name || nameOf(x.id)))).join("")}
           ${d.key ? `<div class="fbadd"><button class="opt" id="fprtry">${esc(tr("جرّب دلوقتي"))}</button></div>` : ""}
           ${d.today ? `<small class="wrap" dir="auto" data-noi18n>${esc(String(d.today))}</small>` : ""}${said ? `<small class="wrap fprsaid" dir="auto" data-noi18n>${esc(String(said))}</small>` : ""}`;
+        // Jan 2 (he said «شيل شغل ماما، وشغلي خليها زي الباقيين و بنفس الطريقه مشوار <اسمه>»): no «her» row (she is a person in «الأشخاص» like the rest),
+        // his row is «مشوار» and his name like everybody's; a place still chosen for «her» is taken off once, so the bulletin stops saying it
+        if (to.her && !(o && o.to && "her" in o.to)) setTimeout(() => road({ to: { her: "" } }), 0);
         const busy = (b) => c.querySelectorAll("button,select,input").forEach((x) => { x.disabled = b; });
         const go = async (q) => { busy(true); await road(q); };
         c.querySelector("#fprtt").onclick = () => Native.openUrl("https://my.tomtom.com");
@@ -4540,10 +4543,12 @@
       const codeShow = (id, code, n, t) => (codeLast = { id, code, n, t: t || Date.now() + 600000 }) && setTimeout(() => { [QA(n == null ? `.fplk[data-k="${id}"] .fplcode` : `.fplcode[data-cd="${id}"]`), n == null || id[0] === "+" ? QA("#fplpaircode") : []].flat().forEach((c) => { c.hidden = false;
         const k = (more || []).find((y) => y.id === id.replace("+", "")); if (c.id === "fplpaircode" && k) c.dataset.who = k.name || "";
         c.innerHTML = `<b dir="ltr">${esc(code.replace(/^(\d{3})(\d{3})$/, "$1 $2"))}</b><small class="wrap">${esc(tr("نزّل فريدة على الجهاز واختار نوعه، واكتب الكود وهو على واي فاي البيت، في خلال 10 دقايق"))}</small>${doorTx()}`; }); }, 0);
+      const plOpenIds = new Set(); let plSeen = null;
       const draw = () => {
         peopleDraw(); navDraw(); tryDraw();
+        if (list.length) { if (plSeen) list.forEach((x) => { if (!plSeen.has(x.id)) plOpenIds.add(x.id); }); plSeen = new Set(list.map((x) => x.id)); }   // (a place he just added opens by itself)
         const box = Q("#fpll"); if (!box) return;
-        box.innerHTML = list.length ? list.map((x) => `<div class="fplrow" data-id="${esc(x.id)}"><div class="row">${pics()["pl:" + x.id]
+        box.innerHTML = list.length ? list.map((x) => `<div class="fplrow${plOpenIds.has(x.id) ? " open" : ""}" data-id="${esc(x.id)}"><div class="row fplhead" role="button" aria-expanded="${plOpenIds.has(x.id)}">${pics()["pl:" + x.id]
           ? `<button class="fpllogo has" data-face="pl:${esc(x.id)}" aria-label="${esc(tr("لوجو المكان"))}"><img alt="" src="${esc(pics()["pl:" + x.id])}"></button>`
           : `<button class="ic pro fpllogo" data-face="pl:${esc(x.id)}" aria-label="${esc(tr("لوجو المكان"))}" style="--c1:#e0763f;--c2:color-mix(in srgb,#e0763f 62%,#000)">${x.own ? P.home : P.pin}<span>${P.cam}</span></button>`}
           <div class="ri"><b${x.own ? "" : " data-noi18n"} dir="auto">${esc(x.name || "")}</b>
@@ -4559,6 +4564,10 @@
           : `<small class="wrap">${esc(tr("مفيش أماكن لسه"))}</small>`;
         wireFaces(box);
         box.querySelectorAll(".fplrow").forEach((r) => { const x = list.find((y) => y.id === r.dataset.id); if (!x) return;
+          // Jan 2 (he said «عايز الاماكن يبقى ظاهر فيها بس الجزء دوت ويحصل لها اكسباند … لما ادوس عليها اطلع الاوبشن اللي تحتيها بحيث تاخد مكان اقل»):
+          // only the name row shows; a tap on it opens the rest (and closes it again), kept open across the redraws
+          const hd = r.querySelector(".fplhead"); hd.onclick = (ev) => { if (ev.target.closest("button,input,[data-face]")) return;
+            const o = r.classList.toggle("open"); hd.setAttribute("aria-expanded", o); if (o) plOpenIds.add(x.id); else plOpenIds.delete(x.id); };
           r.querySelectorAll("[data-a]").forEach((b) => { b.onclick = () => act(x, b.dataset.a, b, r); });
           r.querySelectorAll("[data-test]").forEach((b) => { b.onclick = () => tryIt(x, b); });
           // Jan 2 (he said «عايز check mark … لو عايز تلمشافه من البيت للمكان ده تظهر الصبح فنشره الاخبار ولا لا»): per place, the way from the home in the morning bulletin

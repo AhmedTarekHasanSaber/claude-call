@@ -139,7 +139,11 @@ const roads = [], RD = { key: false, news: [], to: { him: 'w1', her: '' }, place
   const lp = () => { const w = places.filter((x) => !x.where); return w[w.length - 1] || {}; };   // (the map asks for itself: not what he pressed)
   // Dec 30 («نظّم لي لوحة أماكني»): people and places each on their own page, opened from two buttons under the map
   const top = async () => { for (let i = 0; i < 3 && (await p.$('.fplpls')); i++) { await p.click('.sheetback button'); await p.waitForTimeout(600); } };
-  const goPl = async () => { if (await p.$('.fplpls')) return; if (!(await p.$('#fplgopl')) || await p.$('.fplppl')) await openPl(); await p.click('#fplgopl'); await p.waitForTimeout(800); };
+  // Jan 2: a place shows its name row only; a tap on it opens the rest (the tests open them all, as he would)
+  const openRows = async () => { for (const h of await p.$$('.fplpls .fplrow:not(.open) .fplhead .ri > b')) await h.click(); await p.waitForTimeout(200); };
+  const goPl = async () => { if (await p.$('.fplpls')) return openRows(); if (!(await p.$('#fplgopl')) || await p.$('.fplppl')) await openPl(); await p.click('#fplgopl'); await p.waitForTimeout(800);
+    if (!await p.$('.fplpls .fplrow') || await p.$('.fplpls .fplrow.open') || await p.$eval('.fplpls .fplrow .fplme', (e) => e.offsetParent !== null).catch(() => true)) errs.push('the places are not closed at first');
+    await openRows(); if (await p.$('.fplpls .fplrow:not(.open)')) errs.push('a tap does not open a place'); };
   // Dec 31: each person is a row that opens what is inside; the tests open all of them (once a row is open it stays open across redraws)
   const openAll = () => p.evaluate(() => document.querySelectorAll('.fplk.hd:not(.open) > .fplhd .pmrow').forEach((h) => h.querySelector('.pmtx').click()));
   let checkedHd = false;
@@ -196,6 +200,7 @@ const roads = [], RD = { key: false, news: [], to: { him: 'w1', her: '' }, place
       const q = roads.filter((x) => x.news).pop(); if (!q || q.news.work !== 1) errs.push('bulletin switch not sent: ' + JSON.stringify(q));
       if (!await p.$('.fplrow[data-id=work] [data-news].on')) errs.push('bulletin switch not on after the answer');
       if (!/بعيد عن البيت/.test(await p.evaluate(() => [...document.querySelectorAll('.toast, #toast')].map((e) => e.textContent).join(' ')))) errs.push('the house\'s answer to the bulletin switch not shown'); } }
+  await openRows();
   await p.click('.fplrow[data-id=p1ab] [data-a=here]'); await p.waitForTimeout(4500);
   if (!lp().set || lp().set.id !== 'p1ab' || lp().set.la !== 30.0987654 || lp().set.name) errs.push('here per place: ' + JSON.stringify(lp()));
   await p.fill('#fplname', 'الجيم'); await p.fill('#fpllink', 'https://maps.app.goo.gl/abc'); await p.click('#fplbylink'); await p.waitForTimeout(1500);
@@ -379,19 +384,19 @@ const roads = [], RD = { key: false, news: [], to: { him: 'w1', her: '' }, place
   await openPl();
   { const has = await p.$('#fplroad'); if (!has) errs.push('no TomTom card');
     else { const t0 = await p.$eval('#fplroad', (e) => e.textContent);
-      if (!/لسه مفيش مفتاح/.test(t0) || !/شغلي/.test(t0)) errs.push('road card: ' + t0);
+      if (!/لسه مفيش مفتاح/.test(t0) || !/مشوار بابا/.test(t0) || /شغلي|شغل /.test(t0) || await p.$('#fplroad [data-rw=her]')) errs.push('road card: ' + t0);
       await p.evaluate(() => { document.querySelector('#fprkey').value = 'SECRETKEY123'; document.querySelector('#fprsave').click(); }); await p.waitForTimeout(1500);
       const rk = roads[roads.length - 1] || {};
       if (rk.key !== 'SECRETKEY123') errs.push('key not sent: ' + JSON.stringify(rk));
       if (await p.$eval('#fprkey', (e) => e.value)) errs.push('key field not cleared');
       if (await p.evaluate(() => JSON.stringify(localStorage).includes('SECRETKEY123'))) errs.push('the key kept on the phone');
       if (!/المفتاح محفوظ في البيت/.test(await p.$eval('#fplroad', (e) => e.textContent))) errs.push('key saved not shown');
-      await p.evaluate(() => { const x = document.querySelector('#fplroad [data-rw=her]'); x.value = 'w2'; x.dispatchEvent(new Event('change')); }); await p.waitForTimeout(1500);
-      if (!(roads[roads.length - 1].to || {}).her) errs.push('her work not sent: ' + JSON.stringify(roads[roads.length - 1]));
-      // Jan 2 «عايز الاشخاص dynamic مش static»: whoever is in «الأشخاص» gets a row (the house sends them), and the choice goes with their id
-      await p.evaluate(() => document.querySelector('#fprtry').click()); await p.waitForTimeout(300);
-      RD.people = [{ id: 'him', name: 'بابا' }, { id: 'her', name: 'ماما' }, { id: 'k2', name: 'نورة' }];
-      await p.evaluate(() => { const x = document.querySelector('#fplroad [data-rw=her]'); x.dispatchEvent(new Event('change')); }); await p.waitForTimeout(1500);
+      // Jan 2 «عايز الاشخاص dynamic مش static» + «شيل شغل ماما، وشغلي خليها زي الباقيين … مشوار <اسمه>»: whoever is in «الأشخاص» gets a row
+      // («مشوار» and the name, his too), «her» never; a place still set for «her» is taken off once
+      RD.people = [{ id: 'him', name: 'الأدمن' }, { id: 'her', name: 'ماما' }, { id: 'k2', name: 'نورة' }]; RD.to.her = 'w1';
+      await p.evaluate(() => document.querySelector('#fprtry').click()); await p.waitForTimeout(2500);
+      { const t = await p.$eval('#fplroad', (e) => e.textContent); if (!/مشوار الأدمن/.test(t) || await p.$('#fplroad [data-rw=her]')) errs.push('road rows: ' + t.slice(0, 200)); }
+      if (!roads.some((x) => x.to && x.to.her === '')) errs.push('her old place not taken off');
       if (!await p.$('#fplroad [data-rw=k2]') || !/مشوار نورة/.test(await p.$eval('#fplroad', (e) => e.textContent))) errs.push('an added person has no road row');
       await p.evaluate(() => { const x = document.querySelector('#fplroad [data-rw=k2]'); x.value = 'w2'; x.dispatchEvent(new Event('change')); }); await p.waitForTimeout(1500);
       if ((roads[roads.length - 1].to || {}).k2 !== 'w2') errs.push('the added person\'s place not sent: ' + JSON.stringify(roads[roads.length - 1]));
