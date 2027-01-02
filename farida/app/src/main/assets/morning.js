@@ -446,6 +446,7 @@
     if (talkBusy()) return "talk";
     if (uiMode() !== "face" || P.shown()) return "screen";
     if ((W.Draw && W.Draw.busy) || (W.Lamp && W.Lamp.busy) || (W.Photo && W.Photo.busy) || (W.FaridaLiving && W.FaridaLiving.busy)) return "busy";
+    if ((W.FaridaGames && W.FaridaGames.busy) || (W.Rps && (W.Rps.busy || W.Rps.hiding)) || (W.FaridaSongs && W.FaridaSongs.on)) return "game";
     if (timerBoard()) return "timer";
     if (calm()) return "calm";
     try { if (W.Fx && W.Fx.playing && W.Fx.playing.length) return "fx"; } catch (e) { /* fine */ }
@@ -659,7 +660,8 @@
     try { n = fill(); } catch (e) { report(e, "morning fill"); }
     void el.offsetWidth;   // the rows come in one by one, from the start
     el.classList.add("go");
-    st = load(); st.card = dayKey(t); save(st);   // seen today (by voice too); read again: the card's line was kept meanwhile
+    var opened = byOpen && Date.now() - byOpen < 4000; byOpen = 0;   // (the page comes on a moment after it is asked for)
+    st = load(); if (!opened) st.card = dayKey(t); save(st);   // seen today (by voice too); read again: the card's line was kept meanwhile
     if (run) { run.shown = true; clearRun(run); }
     M.shows++;
     if (!run) P.emit("morning", { on: true });
@@ -753,7 +755,8 @@
   // ---------------------------------------------------------------- a person's phone: the card each time she is opened (Jan 2, 2027, he chose it on the phone: «مع كل فتحة»)
   // opened = the page began, or she is in sight again after 2 s or more out of it (the home button, another app, the screen off); coming back from the cameras isn't one. Something of hers that is on
   // (a talk, a game, a countdown that rings) goes first: the card waits for it 12 s and then lets it be. The day's first one is still her whole morning moment when she sees a face in time
-  var openT = null, outAt = 0, AGAIN_MS = 2000, OPEN_MS = 12000;
+  var openT = null, outAt = 0, byOpen = 0,   // byOpen: this card came with the opening: the day's own moment (and the bulletin after it) is still to come
+     AGAIN_MS = 2000, OPEN_MS = 12000;
   function camsUp() { try { return !!(W.FaridaNative && W.FaridaNative.camsUp && W.FaridaNative.camsUp()); } catch (e) { return false; } }
   function went() { clearTimeout(openT); if (!outAt) outAt = camsUp() ? -1 : Date.now(); }
   function came(first) {
@@ -763,7 +766,7 @@
     openT = setTimeout(function go() {
       if (run || !P || P.stub || P.shown() === "morning") return;
       var d = doc(), b = (d && d.getElementById("kidLink")) || !callName() ? "not hers yet" : blocked();
-      if (!b) { note("opened: the card"); M.show(); return; }
+      if (!b) { note("opened: the card"); byOpen = Date.now(); M.show(); return; }
       if (Date.now() - t0 < OPEN_MS + wait && b !== "hidden") openT = setTimeout(go, 700); else note("opened: no card: " + b);
     }, wait);
   }

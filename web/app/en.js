@@ -956,6 +956,7 @@ I18N.add({
 "الطريق على الخريطة": "The way on the map",
 "الطريق لسه مش جاهز: جرّب بعد شوية": "The way isn't ready yet: try in a bit",
 "الطريق ليه في نشرة الصبح": "Its road in the morning bulletin",
+"الطقس": "Weather",
 "الطلب أخد وقت طويل أكتر من ربع ساعة ووقفته.": "The request took more than 15 min, so I stopped it.",
 "الطلب ده اتبعت قبل كده": "This request was already sent",
 "الطلبات اللي اتبعتت خلاص (ماتبعتهاش تاني وماتقولش «بعته» عليها تاني)": "Requests already sent (don't send them again and don't say “Sent it” about them again)",

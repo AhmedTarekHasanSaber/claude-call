@@ -1256,7 +1256,7 @@ html.light .setchips .chip.on,html.light .camset .chip.on{color:#fff}html.light 
 .fplmap .pmrow .pmexp .ph{width:26px;height:26px;transition:transform .42s cubic-bezier(.22,1,.36,1)}.fplk.hd.open .pmexp .ph{transform:rotate(180deg)}
 
 /* Jan 2, 2027: the TV's corner at the top of «الرئيسية» (corner.js): the TV's three sizes (40 / 24 / 18), bare on the page */
-.oneui-head{position:relative;--cncloud:#EAF0F7}html.light .oneui-head{--cncloud:#B9C6D6}
+.oneui-head{position:relative;min-height:calc(220px + env(safe-area-inset-top,0px));--cncloud:#EAF0F7}html.light .oneui-head{--cncloud:#B9C6D6}
 .cncor{position:absolute;top:calc(env(safe-area-inset-top,0px) + 18px);right:20px;display:flex;flex-direction:column;align-items:flex-end;font-family:Roboto,system-ui,sans-serif;color:var(--text)}
 .cncor button{min-height:44px;min-width:44px;padding:0;border:0;background:none;color:inherit;font-family:inherit;line-height:1;display:flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap;transition:transform .16s}.cncor button[hidden]{display:none}.cncor button:active{transform:scale(.95)}
 #cntime{font-size:44px;font-weight:700}#cnwx{font-size:27px;font-weight:700}#cnwx b{font-weight:700}#cnwx .cnsky{width:42px;height:42px}#cndate{font-size:20px;font-weight:500;opacity:.9;margin-top:-4px}

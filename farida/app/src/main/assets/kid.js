@@ -16,7 +16,7 @@
   var FK = "faridaF", f = null, live = [], no = function (k) { return !!f && !f[k]; };
   // Jan 1 («التحكم فامكانيتها من جهاز ال admin»): the home's tablet has switches too, once he shut something of it: what is shut goes, and nothing else of it changes (`on` stays false there)
   try { f = car ? null : JSON.parse(localStorage.getItem(FK) || "null"); if (!f || typeof f !== "object") f = null; } catch (e) { f = null; }
-  if (f) { OFF = []; if (no("cams")) OFF.push("cameras"); if (no("clock")) OFF.push("clock"); if (no("board")) OFF.push("board.js"); if (f.apps === 0 && f.games === 0) OFF.push("apps"); if (f.pray === 0) OFF.push("prayer"); }
+  if (f) { OFF = []; if (no("cams")) OFF.push("cameras"); if (no("clock")) OFF.push("clock"); if (no("board")) OFF.push("board.js"); if (f.apps === 0 && f.games === 0) OFF.push("apps"); if (f.pray === 0) OFF.push("prayer"); if (f.wx === 0) OFF.push("weather"); }
   function tell() { try { if (f && NAT.kidF) NAT.kidF(JSON.stringify(f)); } catch (e) { /* an older build */ } }
   var X = W.FaridaKid = { on: on, who: who, f: f, off: function (x) { return OFF.indexOf(x) >= 0; }, no: function (k) { return no(k); }, placed: function () { } };
   var carNew = false; try { carNew = car && !!NAT.carNew && !!NAT.carNew(); } catch (e) { /* an older build */ }   // (Jan 2, 2027: a box he has just made a car: the same first start as every device, the QR and the code)
@@ -61,7 +61,7 @@
   // Dec 30, 23:20 (he asked: drawing on the screen, riddles, jokes, stories, the 20 questions with the star and the other games, each a switch under the person's name). An older house sends
   // none of them: open, as before. Shut = her tools, her own doors for his words (games.js, sure.js, ink.js, talk.js) and what she offers by herself (pals.js), and she is told so
   var MORE = { draw: "الرسم على الشاشة", riddle: "الفوازير", joke: "النكت", story: "الحواديت", q20: "لعبة الأسئلة اللي بنجمة (الحروف والكلمات والأرقام)", games: "بقية الألعاب",
-    song: "الأغاني", photo: "التصوير", apps: "البرامج (Plex وغيره)", pray: "مواعيد الصلاة", sfx: "المؤثرات الصوتية", dress: "اللبس والأكسسوارات", count: "العد التنازلي", quip: "الإفيهات والقفشات (الرد بقافية على كلمة زي «آه» و«إيه»، وجمل الأفلام)" };   // (the second line: Dec 31, his goal: every option of a person's Farida has its own switch; a house that sends none = open)
+    song: "الأغاني", photo: "التصوير", apps: "البرامج (Plex وغيره)", pray: "مواعيد الصلاة", wx: "الطقس", sfx: "المؤثرات الصوتية", dress: "اللبس والأكسسوارات", count: "العد التنازلي", quip: "الإفيهات والقفشات (الرد بقافية على كلمة زي «آه» و«إيه»، وجمل الأفلام)" };   // (the second line: Dec 31, his goal: every option of a person's Farida has its own switch; a house that sends none = open)
   var GAME = { riddle: "riddle", saga: "story", read: "q20", draw: "draw" }, TOOL = { draw: "draw", ink_answer: "draw", draw_with_me: "draw", tictactoe: "games", rps: "games", hide_seek: "games", count_fingers: "games", sing: "song", take_photo: "photo", open_app: "apps", prayer_times: "pray", countdown: "count" };
   // Dec 31 (he asked for the four that said «قريب»): the bulletin, the meetings, the cameras. Shut unless his switch says open (an older house sends none of them)
   var NEW = { news: "نشرة الأخبار", meet: "وضع الاجتماع", cams: "كاميرات البيت" }; Object.keys(NEW).forEach(function (k) { MORE[k] = NEW[k]; }); TOOL.news_bulletin = "news";
@@ -126,7 +126,7 @@
     };
   }
   var css = D.createElement("style");
-  css.textContent = "html.kid #screen-news .nlike{display:none!important}" + (X.off("cameras") ? "html.sw #faceCams,html.sw #camKey,html.sw #camSeek{display:none!important}" : "") + (X.off("board.js") ? "html.sw #faceBoard{display:none!important}" : "") + (X.off("clock") ? "html.sw #faceClock{display:none!important}" : "") + (X.off("apps") ? "html.sw #faceApps{display:none!important}" : "") + (X.shut("pray") ? "html.sw #prayLine{display:none!important}" : "") + (no("mic") ? "html.sw #micoff,html.sw #ear.shut{display:none!important}" : "") +
+  css.textContent = "html.kid #screen-news .nlike{display:none!important}" + (X.off("cameras") ? "html.sw #faceCams,html.sw #camKey,html.sw #camSeek{display:none!important}" : "") + (X.off("board.js") ? "html.sw #faceBoard{display:none!important}" : "") + (X.off("clock") ? "html.sw #faceClock{display:none!important}" : "") + (X.off("apps") ? "html.sw #faceApps{display:none!important}" : "") + (X.off("weather") ? "html.sw #faceWx{display:none!important}" : "") + (X.shut("pray") ? "html.sw #prayLine{display:none!important}" : "") + (no("mic") ? "html.sw #micoff,html.sw #ear.shut{display:none!important}" : "") +
     "#kidLink{position:fixed;top:0;left:0;right:0;bottom:0;z-index:99990;background:#06080c;color:#eef2f6;display:flex;align-items:center;justify-content:center;direction:rtl;font:600 4.4vh/1.4 Manrope,system-ui,sans-serif}" +
     "#kidLink .bx{width:84vw;width:min(84vw,120vh);text-align:center}#kidLink h1{font-size:6vh;margin:0 0 2vh}#kidLink p{margin:0 0 3vh;color:#aeb8c4;font-size:3.6vh}" +
     "#kidLink input{direction:ltr;width:60%;font:700 7vh/1.2 Manrope,system-ui,sans-serif;text-align:center;letter-spacing:1.4vh;background:#11161e;color:#fff;border:1px solid #2a3442;border-radius:2.4vh;padding:1.6vh}" +
