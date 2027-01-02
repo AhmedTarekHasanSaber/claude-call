@@ -13,7 +13,7 @@ L = [{"k": "hello", "h": "صباح الخير", "s": [A], "pic": "", "src": ""},
 class TV(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.d, True); os.makedirs(self.d + "/n")
-        self.calls, self.log, self.org, self.focus = [], [], {}, "com.google.launcher/x"
+        self.snd = []; self.calls, self.log, self.org, self.focus = [], [], {}, "com.google.launcher/x"
         for p in (mock.patch.object(N, "DIR", self.d + "/n"), mock.patch.object(N, "view", lambda *a, **k: {"ready": True, "items": [dict(x) for x in L]}), mock.patch.object(T, "SPARE", 0)): p.start(); self.addCleanup(p.stop)
         for k in (A, B, C): ogg(k)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=red:s=640x360:d=1", "-frames:v", "1", N._path(P + ".jpg")], check=True)
@@ -25,7 +25,7 @@ class TV(unittest.TestCase):
             if a[0] == "close": self.focus = "com.google.launcher/x"
             return ""
         def take(why): self.org.clear(); self.org.update(by=why, t=time.time(), before="com.plexapp.android/x"); self.calls.append(("take",))
-        T.setup(tv=tv, base=lambda: "http://nas:1", diag=self.log.append, hold=lambda: False, take=take, restore=lambda w: (self.calls.append(("restore",)), self.org.clear()), release=lambda w: self.calls.append(("release",)),
+        T.setup(tv=tv, base=lambda: "http://nas:1", diag=lambda t: (self.snd if "its sound" in t else self.log).append(t), hold=lambda: False, take=take, restore=lambda w: (self.calls.append(("restore",)), self.org.clear()), release=lambda w: self.calls.append(("release",)),
                 player=lambda: "vlc", wake=lambda: "", origin=lambda: self.org, room=lambda: self.d, vol=lambda v: self.calls.append(("vol", v)), keep=lambda: None)
         T._st.update(on=False, stop=False, key="", till=0.0, now=None, why="", bad={}, line=[], cut=None, more=None, films={}, his=True)
         self.nap = T.time.sleep; p = mock.patch.object(T.time, "sleep", lambda s: self.nap(min(s, .05))); p.start(); self.addCleanup(p.stop)
@@ -65,6 +65,17 @@ class TV(unittest.TestCase):
             self.assertTrue(T._st["now"], "the second time it came"); self.assertEqual(n[0], 2); self.assertIn(("close", "vlc"), self.calls); self.focus = "com.google.launcher/x"; self.over()
             lost, n[0] = 9, 0; self.log.clear(); self.focus = "com.google.launcher/x"; T.post({"tv": 1}); self.assertIn("no player", self.over()); self.assertEqual(n[0], 2)
         self.assertIn("on it com.google.launcher", self.log[0]); self.assertIn("asked for 0 times", self.log[0]); self.assertIn("am start: Warning: Activity not started,", self.log[0]); self.assertIn("clip error: *.mp4 *", self.log[0]); self.assertNotIn("http", " ".join(self.log)); self.assertIn(("restore",), self.calls)
+
+    def test_how_much_is_ready_and_its_sound(self):   # Jan 2, he said «يطلع شاشة فيها لودينج… فيها برسنتج وخط بيلود… لحد ما تكتمل», and «الصوت بتاع النشره بقي مكتوم و بايظ»
+        self.assertEqual(T.progress()["on"], False); gate, seen = threading.Event(), []; T.setup(wake=lambda: gate.wait(20) and ""); real = T.make
+        with mock.patch.object(T, "make", lambda *a: (seen.append(T.progress()), real(*a))[1]):
+            T.post({"tv": 1})
+            while T.progress()["step"] != "wake": self.nap(.01)
+        self.assertEqual([(x["step"], x["n"], x["of"], x["pct"]) for x in seen], [("draw", 0, 3, 0), ("draw", 1, 3, 27), ("draw", 2, 3, 53)]); self.assertFalse(T.progress()["up"]); gate.set()
+        while not T._st["now"] and T._st["on"]: self.nap(.01)
+        self.assertEqual({k: T.progress()[k] for k in ("step", "pct", "up")}, {"step": "play", "pct": 100, "up": True}); t = time.time()
+        while not self.snd and time.time() - t < 20: self.nap(.02)
+        self.assertRegex(self.snd[0], r"its sound: aac 48000 stereo, -[\d.]+ LUFS, peak -[\d.]+ dB"); self.focus = "com.google.launcher/x"; self.over(); self.assertEqual(T.progress()["pct"], 0)
 
     def test_to_its_end_and_back_as_it_was(self):
         T.ahead(); self.assertEqual(T.post({"tv": 1, "at": "house"}), {"ok": True, "why": ""})

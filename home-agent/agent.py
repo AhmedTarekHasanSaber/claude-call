@@ -1078,6 +1078,10 @@ def serve_clips(outside=False):
                     return self._tv2_stream()
                 if p.startswith("/farida/"):   # «فريدة» on the tablet: her clock's weather, her cameras, her updates
                     return self._farida(p)
+                if p == "/newstv/progress":   # Jan 2: how much of the bulletin is ready, for the TV's loading screen (numbers only), from the TV alone
+                    try: tvip = open("/data/tv_ip").read().strip()
+                    except OSError: tvip = ""
+                    return self._send(200, farida_news_tv.progress()) if tvip and self.client_address[0] == tvip else self._send(403, {"error": "no"})
                 if p == "/newstv/info":   # Jan 2, 2027 he said «لما ادوس علي زرار info يقوم مشغل النشره عالتلفزيون» (the whole bulletin): the remote's INFO key on the TV (Keys.java), from the TV alone
                     try: tvip = open("/data/tv_ip").read().strip()
                     except OSError: tvip = ""
