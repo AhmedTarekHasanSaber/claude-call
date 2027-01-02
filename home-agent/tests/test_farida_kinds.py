@@ -242,7 +242,7 @@ class AtTheDoor(Base):
         with mock.patch.object(A, "tv", tv), mock.patch.object(A.urllib.request, "urlopen", side_effect=get), mock.patch.object(A, "TV32_APK", self.d + "/tv.apk"), mock.patch.object(A, "TV_APP", K.ONE), mock.patch.object(A, "_photos_tv_assert"), mock.patch.object(A, "_farida_apk_v", return_value=s["new"]):
             if s.get("auto"): A._tv_app_ready()
             else:
-                self.assertIn(A._tv_upd({"free": "0", "look": "1"})["look"], ("go", "no", "mine")); t = time.time() + 20
+                self.assertIn(A._tv_upd({"free": "0", "look": "1"})["look"], ("go", "no", "mine", "bad")); t = time.time() + 20   # (the look runs beside it and may have ended already; how it ended is checked below)
                 while A.TV_UPD["look"] == "go" and time.time() < t: time.sleep(.01)
         self.seen = seen; return [a for a in did if a[0] in ("install", "app")]
     def test_a_press_on_her_number(self):
