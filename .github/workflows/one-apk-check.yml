@@ -3,7 +3,7 @@ name: One Farida check
 # emulators (the tablet's Android 10 and the newest). Nothing published, no secret read: a signed release is still built by the sessions that hold the key.
 on:
   push:
-    branches: [claude/farida-one-apk-aea71b]
+    branches: [claude/farida-one-apk-aea71b, claude/farida-updates-away]
     paths: ['web/**', 'farida/**', 'tv/**', 'board-phone/**', 'layan-phone/**', 'koky-phone/**', 'android/tests/emu/**', '.github/workflows/one-apk-check.yml']
   workflow_dispatch:
 permissions:
@@ -34,7 +34,7 @@ jobs:
           set -o pipefail; mkdir -p out/arm out/x86 out/car out/tv out/tv32; # before = the source of the number the devices have now (dist/farida-version.json), not main's: main can be ahead of it
           S=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/commits?sha=main&path=dist/farida-version.json&per_page=1" | python3 -c "import json,sys;print(json.load(sys.stdin)[0]['sha'])"); echo "before: $S"; git fetch -q --depth 1 origin "$S"; git worktree add -q ../before FETCH_HEAD
           b() { (cd $1 && chmod +x android/gradlew && ./android/gradlew -p farida assembleRelease -PversionCode=$2 $4 $5 $6 --console=plain 2>&1 | grep -vE "^(Download|$)" | tail -25); cp $1/farida/app/build/outputs/apk/release/app-release.apk out/$3-$2.apk; }
-          b ../before 1000 x86/tablet -Pback -Pabi=x86_64; b ../before 1003 x86/tablet -Pback -Pabi=x86_64; b ../before 1001 x86/was -Pphone -Pabi=x86_64; b ../before 1000 car/car -Pcar -Pabi=x86_64; for v in 1002 1004; do b . $v x86/one -Pphone -Pabi=x86_64; b . $v arm/one -Pphone; done; b . 1002 x86/now -Pback -Pabi=x86_64; b . 1002 tv32/one -Pphone -Pabi=armeabi-v7a; unzip -l out/tv32/one-1002.apk | grep "lib/" ; unzip -l out/tv32/one-1002.apk | grep -q "lib/armeabi-v7a/libvlc.so"; [ "$(du -m out/arm/one-1002.apk | cut -f1)" -le 88 ]; b . 1002 arm/layan -Playan
+          b ../before 1000 x86/tablet -Pback -Pabi=x86_64; b ../before 1003 x86/tablet -Pback -Pabi=x86_64; b ../before 1001 x86/was -Pphone -Pabi=x86_64; b ../before 1000 car/car -Pcar -Pabi=x86_64; for v in 1002 1004; do b . $v x86/one -Pphone -Pabi=x86_64; b . $v arm/one -Pphone -Pgit=http://10.0.2.2:8974/; done; cp dist/farida-ui.json $RUNNER_TEMP/u.json; cp dist/farida-ui.zip $RUNNER_TEMP/u.zip; echo '// the check' >> farida/app/src/main/assets/upd.js; python3 tools/farida_ui_pack.py --min 1000; cp dist/farida-ui.json dist/farida-ui.zip out/arm/; cp $RUNNER_TEMP/u.json dist/farida-ui.json; cp $RUNNER_TEMP/u.zip dist/farida-ui.zip; git checkout -q farida/app/src/main/assets/upd.js; b . 1002 x86/now -Pback -Pabi=x86_64; b . 1002 tv32/one -Pphone -Pabi=armeabi-v7a; unzip -l out/tv32/one-1002.apk | grep "lib/" ; unzip -l out/tv32/one-1002.apk | grep -q "lib/armeabi-v7a/libvlc.so"; [ "$(du -m out/arm/one-1002.apk | cut -f1)" -le 88 ]; b . 1002 arm/layan -Playan
           b . 1001 car/car -Pcar -Pabi=x86_64; cp out/x86/one-100[24].apk out/car/; b . 1002 tv/one -Pphone -Pabi=x86; sed -i "s/abiFilters 'armeabi-v7a', 'arm64-v8a'/abiFilters 'x86'/" tv/app/build.gradle; grep -q "abiFilters 'x86'" tv/app/build.gradle
           ./android/gradlew -p tv assembleRelease -PversionCode=1001 --console=plain 2>&1 | tail -5; cp tv/app/build/outputs/apk/release/app-release.apk out/tv/oldtv-1001.apk; cp tv/app/build.gradle ../before/tv/app/build.gradle; git checkout -q tv/app/build.gradle
           (cd ../before && ./android/gradlew -p tv assembleRelease -PversionCode=1000 --console=plain 2>&1 | tail -5); cp ../before/tv/app/build/outputs/apk/release/app-release.apk out/tv/oldtv-1000.apk; ls -la out/*
@@ -72,6 +72,7 @@ jobs:
           - { what: one, api: '37.2', apks: arm }
           - { what: one, api: '37.0', apks: arm }
           - { what: one, api: '34', apks: arm }
+          - { what: away, api: '34', apks: arm }   # (out of the house: mobile data, another Wi-Fi)
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5

@@ -52,4 +52,4 @@
   - the whole APK (~78 MB) comes by itself on ANY Wi-Fi, home or not (the house first, GitHub when it can't be reached), never by itself on mobile data;
   - a tap on the version number takes it at once on mobile data too;
   - the page (~2 MB) comes everywhere, mobile data included; when the house can't be reached it comes from GitHub (signed), so it doesn't hang on Tailscale.
-  His own phone's app: everywhere, as before. As of 184 the tap on mobile data and the page from GitHub are NOT built yet: «Farida Others», next release.
+  His own phone's app: everywhere, as before. Written for 185 on `claude/farida-updates-away` (not in 184): `Updater.tapped` / `mayTake` (a finger on the phone itself; his «update now» from afar waits for a Wi-Fi), a download that began on a Wi-Fi stops when it is gone and goes on from there, `UiPack.raw` (the page from GitHub only when the house doesn't answer, never for the tablet: its hold stays his). Emulator: `check.py` `away`.

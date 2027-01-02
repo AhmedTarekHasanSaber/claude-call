@@ -80,14 +80,16 @@ final class UiPack {
         synchronized (UiPack.class) { if (busy) return false; busy = true; }
         try {
             Nas.Res r = Nas.fetch(c, "farida/ui.json", 15000, true);
-            String txt = r.code == 200 ? r.text() : null;
-            if (txt == null) return false;   // (the house is the only place she takes it from)
+            // Jan 2, 2027 (he: «تشتغل من بره البيت التحديثات عادي»): a person's phone away from a house that doesn't answer takes it from GitHub, mobile data too (~2 MB): the same signature, number and sha256 are asked of it
+            final boolean git = r.code == 0 && Updater.own(c) != null && !Nas.homeNow(c);
+            String txt = r.code == 200 ? r.text() : git ? new String(raw(c, "farida-ui.json?t=" + System.currentTimeMillis() / 60000, 65536), "UTF-8") : null;
+            if (txt == null) return false;
             JSONObject j = new JSONObject(txt);
             int v = j.optInt("versionCode", 0), min = j.optInt("native_min", 0); String sha = j.optString("sha256", "").toLowerCase();
             SharedPreferences p = prefs(c);
             if (!wanted(v, min, Updater.mine(c), own(c), p.getInt("ui_v", 0), p.getInt("ui_bad", 0))) return false;
             if (!sha.matches("[0-9a-f]{64}") || !signed(c, "farida-ui|" + v + "|" + sha + "|" + min, j.optString("sig", ""))) { say("ui " + v + ": not signed by her own key: refused"); return false; }
-            Nas.Res z = Nas.fetch(c, "farida/ui.zip", 60000, true);
+            Nas.Res z; if (git) { z = new Nas.Res(); z.body = raw(c, "farida-ui.zip?t=" + sha.substring(0, 12), 20_000_001); z.code = 200; } else z = Nas.fetch(c, "farida/ui.zip", 60000, true);
             if (z.code != 200 || z.body.length > 20_000_000) { say("ui " + v + ": the file didn't come (" + z.code + ")"); return false; }
             File tmp = new File(c.getFilesDir(), "ui-new.tmp"), f = file(c, v);
             try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(z.body); o.getFD().sync(); }
@@ -100,6 +102,17 @@ final class UiPack {
             return true;
         } catch (Exception e) { state = String.valueOf(e.getMessage()); return false; }
         finally { busy = false; }
+    }
+
+    /** a file of dist/ on GitHub, `max` bytes at the most */
+    private static byte[] raw(Context c, String name, int max) throws Exception {
+        java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(Updater.git(c) + name).openConnection();
+        h.setConnectTimeout(10000); h.setReadTimeout(30000); h.setUseCaches(false);
+        try (InputStream in = h.getInputStream()) {
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] b = new byte[1 << 14]; int n;
+            while (o.size() < max && (n = in.read(b, 0, Math.min(b.length, max - o.size()))) > 0) o.write(b, 0, n);
+            return o.toByteArray();
+        } finally { h.disconnect(); }
     }
 
     /** one is here that isn't the one on her screen */

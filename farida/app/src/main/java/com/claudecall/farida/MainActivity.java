@@ -914,6 +914,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void update(int v) { Updater.offer(MainActivity.this, v); }
         @JavascriptInterface public String upd() { return Updater.far(); }   // Dec 31: upd.js
         @JavascriptInterface public String updateNow(int v) { return Updater.now(MainActivity.this, v); }   // Dec 22: his tap on her build number
+        @JavascriptInterface public String updateTap() { return Updater.tapped(MainActivity.this); }   // Jan 2, 2027: a finger on it, here: mobile data too
         /** 22.5: the screen is on (his power press turned it off = she sleeps) */
         /** build 133, his car only: Android silences her microphone behind the map: in front for a moment (onResume asks for the service again and she goes behind). Once in 10 minutes at most */
         @JavascriptInterface public boolean micFront() {

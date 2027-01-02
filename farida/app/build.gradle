@@ -41,6 +41,7 @@ android {
         // and reached Running on it, Dec 19 23:15), so the 32-bit libVLC was ~20 MB of every update for nothing
         // Dec 30 (UiPack.java): the number of the page this APK carries; a bundle of the house is taken only above it. tools/farida_ui_pack.py runs before a release's build
         resValue 'integer', 'ui_v', String.valueOf(new groovy.json.JsonSlurper().parse(file('../../dist/farida-ui.json')).versionCode)
+        resValue 'string', 'git_raw', project.hasProperty('git') ? String.valueOf(project.property('git')) : ''   // (the emulator check's own «GitHub»; empty = the real one)
         resValue 'string', 'kid_who', girl ?: ''   // (Kid.who: the build says what it is, never the package's name)
         // Jan 1, 2027: a TV may run 32-bit (Claude TV carried both): both in one file came to 98 MB, too near GitHub's 100, so `-Pabi=armeabi-v7a` makes a second file of the very same build (dist/farida-32.apk, ship-kid.sh), which the house gives to such a TV alone; that device can be a TV only (Kind.small)
         ndk { abiFilters(*(project.findProperty('abi') ?: 'arm64-v8a').toString().split(',')) }   // (-Pabi=x86_64: the check's Android 10 emulator alone, never a release)
