@@ -100,7 +100,10 @@ case "$cmd" in
       a shell am start -a android.intent.action.VIEW -d "$1" -t video/mp4 -p org.videolan.vlc >/dev/null && echo "playing in VLC: $1"
     else a shell am start -a android.intent.action.VIEW -d "$1" -t video/mp4 >/dev/null && echo "opened $1"; fi ;;
   clipwith) connect || exit 1   # tv clipwith <package> <url>: play it in that player
-    a shell am start -a android.intent.action.VIEW -d "$2" -t video/mp4 -p "$1" >/dev/null && echo "playing in $1: $2" ;;
+    if O=$(a shell am start -a android.intent.action.VIEW -d "$2" -t video/mp4 -p "$1" 2>&1 | tr -d '\r'); [ -n "$O" ]; then   # (am answers 0 with an «Error:» too: what it said goes with it)
+      echo "playing in $1: $2$(echo "$O" | grep -i "^ *\(warning\|error\)" | head -2 | sed 's/^ */ · /' | tr '\n' ' ' | cut -c1-240)"; fi ;;
+  top) connect || exit 1   # the activity that runs on top, which may not be the one in focus
+    a shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -i "topResumedActivity" | grep -o '[A-Za-z0-9_.]*/[A-Za-z0-9_.$]*' | head -1 ;;
   layers) connect || exit 1   # read-only: how the screen is put together now (which layer the video plane / GPU draws)
     a shell dumpsys SurfaceFlinger 2>/dev/null | tr -d '\r' | awk '
       /HWC layers/ {t = 1; n = 0} t && n < 30 {print "T " $0; n++}

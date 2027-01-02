@@ -25,7 +25,7 @@ GAP = 8   # seconds between two sentences: her ears at home hear every one of th
 # the Dynabook's model at home first, else Google's text model with her key), kept with it on the board, said after its reason.
 LESSON_MAX = 260
 _BANNED = ("برافو", "كان موقف حلو", "كان موقف مش حلو", "شاطرة", "هتعملي أحسن", "هتعملي احسن")
-_st = {"lock": threading.Lock(), "think": None, "ltries": {}, "lmade": 0, "lbad": 0, "wake": threading.Event(), "conf": None, "heard": None, "diag": None, "busy": None, "have": None, "tries": {}, "ptries": {}, "made": 0, "bad": 0, "why": "", "day": "", "n": 0, "ms": 0}
+_st = {"lock": threading.Lock(), "think": None, "ltries": {}, "lmade": 0, "lbad": 0, "wake": threading.Event(), "conf": None, "heard": None, "diag": None, "busy": None, "have": None, "tries": {}, "ptries": {}, "made": 0, "bad": 0, "why": "", "day": "", "n": 0, "ms": 0, "rest": (0, 0.0), "fg": 0.0}
 
 
 def setup(conf=None, heard=None, diag=None, busy=None, think=None):
@@ -166,6 +166,18 @@ class Later(Exception):
     """not now (the line, Google's limit): nothing is wrong with the sentence"""
 
 
+REST = (600, 1200, 2400, 3600)   # Jan 2: Google said «your quota is spent»: the whole maker rests, not that sentence alone (20 in a row were refused in 6 minutes, and her talk failed with the same words)
+def _spent(e, now):
+    """a limit of Google's → the seconds all of it rests from now on, 0 = something else"""
+    if not re.search(r"quota|resource.?exhausted|\b429\b", str(e), re.I): return 0
+    n = _st["rest"][0]; s = REST[min(n, len(REST) - 1)]; _st["rest"] = (n + 1, now + s)
+    if _st["diag"]: _st["diag"](f"farida say: Google's share is spent for now: her kept sentences rest {s // 60} min")
+    return s
+def _resting(now):
+    """seconds till the work nobody waits for may go on: Google's limit, or her voice is being made for somebody who waits (the news' «المزيد»)"""
+    return max(0, _st["rest"][1] - now, _st["fg"] + 60 - now)
+
+
 def session(k, voice, ask, connect=None, limit=45):
     """→ her sound (24 kHz, 16 bit). A line that breaks or a limit = Later"""
     snd, t0, ws = bytearray(), time.time(), None
@@ -268,16 +280,20 @@ def once(connect=None, now=None):
     except Exception: pass
     day = time.strftime("%F", time.localtime(now))
     if _st["day"] != day: _st["day"], _st["n"] = day, 0
+    r = _resting(now)
+    if r: return max(1, r)
     ready = [k for k in todo if _st["tries"].get(k, (0, 0))[1] <= now]
     if ready and _st["n"] < DAY_MAX:
         k = ready[0]; _st["n"] += 1; t0 = time.time(); b, why = b"", ""
         try: b = make(want[k], gk, voice, connect); why = "" if b else _st["why"] or "no sound"
-        except Later as e: why = "later: " + re.sub(r"[^\w .:-]", "", str(e))[:40]
+        except Later as e: why = "later: " + re.sub(r"[^\w .:-]", "", str(e))[:40]; r = _spent(e, now)
         if b:
+            _st["rest"] = (0, 0.0)
             _keep(k, b); _st["tries"].pop(k, None); _st["made"] += 1; _st["ms"] = int((time.time() - t0) * 1000); _st["why"] = ""
         else:
             n = _st["tries"].get(k, (0, 0))[0]; _st["tries"][k] = (n + 1, now + LATER[min(n, len(LATER) - 1)]); _st["bad"] += 1; _st["why"] = why
         if _st["diag"]: _st["diag"](f"farida say: a sentence of the board {'is ready' if b else 'did not come (' + why + ')'} ({time.time() - t0:.0f} s); {counts()}")
+        if r: return r
         return GAP if len(ready) > 1 or not b else (None if len(todo) == 1 else 60)   # (the review: back to back, a whole board of them kept her name's ears busy for minutes)
     if _st["n"] >= DAY_MAX: return 3600
     return max(1, min(_st["tries"][k][1] for k in todo if k in _st["tries"]) - now)
@@ -303,10 +319,11 @@ def phrases(texts, connect=None, now=None, gap=0, how=None):
     for t in dict.fromkeys(texts):
         if phrase(t): continue
         left += 1; n, at = _st["ptries"].get(t, (0, 0))
-        if not gk or at > now or _st["n"] >= DAY_MAX or (_st["busy"] and _st["busy"]()): continue
+        if not gk or at > now or _st["n"] >= DAY_MAX or (_st["busy"] and _st["busy"]()) or gap and _resting(time.time()): continue   # (gap = nobody waits for it)
         _st["n"] += 1
         try: b = make(t, gk, voice, connect, how(t) if how else [f"قولي بصوتك لأهل البيت، بفرحة ودفا: «{t}»", f"اقري الجملة دي بصوت دافي وواضح زي ما هي بالظبط: «{t}»"])
-        except Later: b = b""
+        except Later as e: b = b""; _spent(e, time.time())
+        if b: _st["rest"] = (0, 0.0)
         if not b: _st["ptries"][t] = (n + 1, now + LATER[min(n, len(LATER) - 1)]); continue
         d = os.path.join(DIR, "p"); os.makedirs(d, mode=0o700, exist_ok=True); f = os.path.join(d, key(t, voice))
         tmp = f"{f}.{threading.get_ident()}.new"   # (the loop and a card may make the same one at once)
