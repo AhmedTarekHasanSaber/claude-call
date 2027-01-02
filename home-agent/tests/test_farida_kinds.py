@@ -71,6 +71,59 @@ class Car(Base):
         K.BOX["cs"] = "011.5000"; self.assertEqual(f(), {"usb": 0, "adbw": 1, "hot": 1})             # (he moved them on the box after)
         K.switch("car", "adbw", 0, now=8); self.assertEqual(K.car_conf(), {"at": 8000, "adbw": 0})
         for w in ("", "x", "11.5", "110.-1"): K.BOX["cs"] = w; self.assertEqual(f()["adbw"], 0)
+    def boxed(self): K.BOX.update(cs="", cw="", t=0.0); K.SAID.clear(); self.addCleanup(lambda: (K.BOX.update(cs="", cw="", t=0.0), K.SAID.clear(), C.ACTS.clear(), C.NEWS_ACK.clear(), C.S.update(t=0.0, fetched=0)))
+    def test_the_five_the_box_does_by_itself(self):
+        """Jan 2, 2027: maps, music, calls, mic, sound: each goes with its own time, and the row shows what the box says"""
+        self.boxed(); self.assertNotIn("box", C.conf({"key": "k"})); row = lambda now=1000.0, t=999.0: K.rows(car=(t, 183), now=now)[0]; self.assertEqual((row()["wait"], row()["set"], [row()["f"][x] for x in K.DOES]), ([], 0, [1] * 5))
+        P.switch({"id": "car", "k": "maps", "v": 0}); K.switch("car", "mic", 0, now=5); w = C.conf({"key": "k"})["box"]; self.assertEqual(set(w), {"maps", "mic"}); self.assertEqual([w["maps"][0], w["mic"][0]], [0, 0]); self.assertGreater(w["mic"][1], w["maps"][1])   # (a clock gone back: still newer)
+        self.assertEqual(K.car_conf(), {})   # (nothing of it in the word of its start)
+        r = row(); self.assertEqual((r["wait"], r["old"], r["f"]["mic"]), (["maps", "mic"], 1, 0))   # (a box of 182: it talks to the house and says nothing of them)
+        C.conf({}, f"11111.{w['maps'][1]}.b"); K.BOX["t"] = 990.0; r = row(); self.assertEqual((r["wait"], r["old"], r["f"]["maps"], r["f"]["mic"], r["now"]), (["mic"], 0, 1, 0, "b"))
+        C.conf({}, f"01101.{w['mic'][1]}.t"); K.BOX["t"] = 990.0; r = row(); self.assertEqual((r["wait"], r["set"], r["now"], [r["f"][x] for x in K.DOES]), ([], 1, "t", [0, 1, 1, 0, 1]))
+        C.conf({}, f"01110.{w['mic'][1]}.f"); self.assertEqual([row()["f"][x] for x in ("mic", "sound")], [1, 0])   # (what he pressed on the box after it)
+        K.BOX.update(cw="", t=0.0); K._d["read"] = None; self.assertEqual(row()["wait"], [])   # (the house started again: what was taken isn't on its way)
+        K.switch("car", "sound", 1, now=3); self.assertEqual(row()["wait"], ["sound"]); self.assertEqual(row(now=9999.0)["old"], 0)   # (and a car that is off isn't called old)
+        for bad in ("x", "111.5.b", "11111.-1.b", "11111.5.q", "1" * 90): C.conf({}, bad); self.assertEqual(row(now=time.time(), t=0)["now"], "")
+        with open(K.FILE) as fh: self.assertEqual(json.load(fh)["car"]["took"][1], w["mic"][1])
+    def test_the_three_of_its_start_wait_too(self):
+        self.boxed(); K.switch("car", "hot", 0, now=5); self.assertEqual(K.waiting(), ["hot"]); K.box(cs="111.0"); self.assertEqual(K.waiting(), ["hot"]); K.box(cs="110.5000"); self.assertEqual(K.waiting(), []); K.BOX["cs"] = ""; self.assertEqual(K.waiting(), [])
+    def test_looking_writes_nothing(self):
+        self.boxed(); K.box(cs="111.0", cw="11111.0.f"); C.conf({}, "11111.0.f"); self.assertFalse(os.path.exists(K.FILE)); K.switch("car", "music", 0, now=5); C.conf({}, "10111.5000.f"); m = os.stat(K.FILE).st_ino
+        for _ in range(3): C.conf({}, "10111.5000.f"); K.box(cs="111.0")
+        self.assertEqual(os.stat(K.FILE).st_ino, m)
+    def test_his_orders_from_the_cars_row(self):
+        self.boxed(); go = lambda c: A.farida_places_op({"dev": {"car": c}})
+        def end():
+            for _ in range(400):
+                if C._his_run.acquire(blocking=False): C._his_run.release(); return K.SAID["car"]
+                time.sleep(.01)
+            self.fail("it never ended")
+        with mock.patch.object(A, "_farida_apk_sync", lambda: 183):
+            with self.assertRaises(ValueError): go("update")   # (no car)
+            C.S.update(till=time.time() + 600); C.take("ab" * 32, True)
+            with self.assertRaises(ValueError) as e: go("update")
+            self.assertIn("مش شغالة", str(e.exception)); self.assertEqual(list(C.ACTS), [])   # (off: nothing waits for it)
+            C.S["t"] = time.time()
+            for c in ("reload", "say", ""):
+                with self.assertRaises(ValueError): C.his(c)
+            def box(say, ok=True):   # the box: it takes the order with its settings and says what came of it
+                def nap(_):
+                    a = C.conf({}).get("acts")
+                    if a: C.msg_in({"kind": "did", "id": a[-1]["id"], "ok": ok, "why": say})
+                    time.sleep(.005)
+                return nap
+            for c, say, ok, want in (("update", "v184", True, "184"), ("update", "last", True, "آخر نسخة"), ("update", "none", False, "ماعرفتش"), ("behind", "", True, "بقت ورا"), ("behind", "", False, "ماعرفتش")):
+                C.ACTS.clear(); C.NEWS_ACK.clear(); C.S["fetched"] = 0; self.assertIn("✓", C.his(c, sleep=box(say, ok))); self.assertIn(want, end()); self.assertEqual(C.ACTS[-1]["cmd"], c)
+            self.assertIn("ماعرفتش", K.rows(car=(time.time(), 183))[0]["said"]); self.assertNotIn("said", K.rows(car=(1, 183), now=time.time() + 700)[0])   # (ten minutes later it is old news)
+            C.ACTS.clear(); C.S["fetched"] = 0; C.his("update", sleep=lambda _: None); self.assertIn("ماردتش", end()); self.assertEqual(list(C.ACTS), [])   # (nobody took it: nothing happens later by itself)
+            C.NEWS_ACK.clear(); C.his("update", sleep=lambda _: C.conf({})); self.assertIn("ماقالتش", end())   # (a box of 182)
+            self.assertEqual(go("behind")["result"], "✓ اتبعتت للعربية")
+            with self.assertRaises(ValueError): go("behind")   # (one at a time)
+            for _ in range(300):
+                if C.ACTS: C.conf({}); C.msg_in({"kind": "did", "id": C.ACTS[-1]["id"], "ok": True})
+                if "مستني" not in K.SAID["car"]: break
+                time.sleep(.02)
+            self.assertIn("بقت ورا", K.SAID["car"])
     def test_his_phone_lets_the_car_go(self):
         C.S.update(till=time.time() + 600); self.assertTrue(C.take("cd" * 32, True)); K.switch("car", "news", 0)
         self.assertEqual(D.op({"del": "car"})[1], ""); self.assertFalse(C.paired()); self.assertTrue(K.may("car", "news"))
