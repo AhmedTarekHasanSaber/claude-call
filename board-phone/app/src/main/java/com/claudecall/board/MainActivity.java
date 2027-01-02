@@ -58,8 +58,13 @@ public class MainActivity extends Activity {
         return f;
     }
 
+    private final Runnable statsTick = new Runnable() { @Override public void run() { Stats.take(MainActivity.this); ui.postDelayed(this, 300_000L); } };
+
+    @Override protected void onPause() { super.onPause(); Stats.front = false; ui.removeCallbacks(statsTick); }
+
     @Override protected void onResume() {
         super.onResume();
+        Stats.front = true; Stats.take(this); ui.postDelayed(statsTick, 300_000L);   // (Jan 2: her phone's numbers, every 5 minutes while shown)
         if (web != null) web.evaluateJavascript("window.onResume&&onResume()", null);
         Updater.onOpen(getApplicationContext());
         final Context ac = getApplicationContext();
