@@ -399,6 +399,7 @@ const roads = [], RD = { key: false, news: [], to: { him: 'w1', her: '' }, place
       if ((await p.$$('#fplroad [data-rsay]')).length !== 2 || await p.$('#fplroad [data-rup=him]') || !await p.$('#fplroad [data-rup=k2]')) errs.push('no check / order per name');
       await p.click('#fplroad [data-rsay=k2]'); await p.waitForTimeout(1500);
       if (((roads[roads.length - 1].say) || {}).k2 !== 0 || !await p.$('#fplroad .fprpick.off [data-rsay=k2]:not(.on)')) errs.push('the check not sent / shown: ' + JSON.stringify(roads[roads.length - 1]));
+      await (await p.$('#fplroad')).screenshot({ path: require('os').tmpdir() + '/cc-road.png' });
       await p.click('#fplroad [data-rup=k2]'); await p.waitForTimeout(1500);
       if (JSON.stringify(roads[roads.length - 1].order) !== '["k2","him"]' || (await p.$$eval('#fplroad [data-rw]', (e) => e.map((x) => x.dataset.rw).join())) !== 'k2,him') errs.push('order: ' + JSON.stringify(roads[roads.length - 1]));
       await p.click('#fplroad [data-rmap=him]'); await p.waitForTimeout(2000);

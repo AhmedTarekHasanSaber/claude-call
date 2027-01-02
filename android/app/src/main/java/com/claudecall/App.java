@@ -15,7 +15,7 @@ public class App extends Application {
         super.onCreate();
         Lan.app = getApplicationContext();
         Prefs.en(this); Prefs.loadNative(this);
-        try { DevStats.start(this); } catch (Throwable ignored) { }   // the phone's numbers for the house (Jan 2, notes/devices/stats.md)   // the native words and numbers from the UI (Dec 30)
+        try { if (Build.VERSION.SDK_INT < 28 || getPackageName().equals(Application.getProcessName())) DevStats.start(this); } catch (Throwable ignored) { }   // (the main process only: the «:ts» one sent its own lines too, and the house paired them as one run)   // the phone's numbers for the house (Jan 2, notes/devices/stats.md)   // the native words and numbers from the UI (Dec 30)
         Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
             try {
