@@ -52,7 +52,7 @@ class Stats(unittest.TestCase):
                 except urllib.error.HTTPError as e: return e.code
             b = json.dumps({"lines": [dict(line(1), t=int(time.time()) - 60)]}).encode()
             self.assertEqual([post("good", b), post("bad", b), post("good", b"x")], [200, 403, 400]); self.assertEqual(len(D.L["k1-ab"]), 1)
-        self.assertIsNone(agent._stats_who("/farida/stats", "10.0.0.9", {"X-Farida-Key": "f" * 64}), "never a first pairing from here")
+        self.assertIsNone(agent._stats_who("/farida/stats", "127.0.0.1", {"X-Farida-Key": "f" * 64}), "never a first pairing from here")
 
     def test_only_looking(self):
         for w in ("stats", "stats tablet", "stats k1-ab12 50"): self.assertTrue(mcp_server.LOOK_FARIDA.fullmatch(w))
