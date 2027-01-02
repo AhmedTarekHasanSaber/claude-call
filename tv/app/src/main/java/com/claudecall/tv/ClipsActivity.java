@@ -171,6 +171,7 @@ public class ClipsActivity extends Activity {
 
     void start(Intent i) {
         if (i != null && i.hasExtra("stop")) { Log.i(TAG, "clips closed by the house"); finish(); return; }
+        TvStats.opening(this);   // (the house asked for a screen: did it come up, and how fast — TvStats)
         Uri d = i == null ? null : i.getData();
         if (d != null && d.getScheme() != null && d.getScheme().startsWith("http")) {
             String base = d.getScheme() + "://" + d.getAuthority();
@@ -380,7 +381,8 @@ public class ClipsActivity extends Activity {
         p.setEventListener(ev -> {
             if (me != p) return;
             switch (ev.type) {
-                case MediaPlayer.Event.Playing: case MediaPlayer.Event.Paused: state(); break;
+                case MediaPlayer.Event.Playing: TvStats.opened(ClipsActivity.this, true); state(); break;
+                case MediaPlayer.Event.Paused: state(); break;
                 case MediaPlayer.Event.EndReached: Log.i(TAG, "clip ended: " + name); h.post(() -> ended(name)); break;
                 case MediaPlayer.Event.EncounteredError: Log.w(TAG, "clip error: " + name); h.post(() -> failed(name, url, t0)); break;
             }
@@ -618,6 +620,7 @@ public class ClipsActivity extends Activity {
 
     @Override protected void onStop() {   // off the screen = nothing streams
         super.onStop();
+        TvStats.opened(this, false);   // (gone before it played)
         stopPlayer();
         if (!isFinishing()) { Log.i(TAG, "clips left the screen"); finish(); }
     }
