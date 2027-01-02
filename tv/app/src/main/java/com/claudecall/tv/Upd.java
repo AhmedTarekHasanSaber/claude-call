@@ -84,7 +84,7 @@ final class Upd {
         if (note != null) note.setVisibility(View.GONE);
         put(title, in ? "فريدة الجديدة بتتركّب" : "فريدة الجديدة بتنزل"); pct.setVisibility(in ? View.GONE : View.VISIBLE); bar.setVisibility(in ? View.GONE : View.VISIBLE); eta.setVisibility(in ? View.GONE : View.VISIBLE);
         if (in) { put(mb, "ثواني وراجعة"); mb.setGravity(Gravity.CENTER); return; }
-        mb.setGravity(Gravity.START); put(pct, Math.min(99, got * 100 / all) + "%"); bar.to((float) got / all); put(mb, got / 1_000_000 + " من " + Math.round(all / 1e6) + " ميجا"); put(eta, left);
+        mb.setGravity(Gravity.RIGHT); put(pct, Math.min(99, got * 100 / all) + "%"); bar.to((float) got / all); put(mb, got / 1_000_000 + " من " + Math.round(all / 1e6) + " ميجا"); put(eta, left);
     }
 
     private static void put(TextView t, String v) { if (!v.contentEquals(t.getText())) t.setText(v); }
@@ -118,8 +118,8 @@ final class Upd {
         title = line(6.4f, Color.rgb(238, 242, 246), true); title.setGravity(Gravity.CENTER); all.addView(title, new LinearLayout.LayoutParams(-1, -2));
         pct = line(13, Color.rgb(238, 242, 246), true); pct.setGravity(Gravity.CENTER); pct.setTextDirection(View.TEXT_DIRECTION_LTR); all.addView(pct, new LinearLayout.LayoutParams(-1, -2));
         bar = new Bar(a); LinearLayout.LayoutParams b = new LinearLayout.LayoutParams(-1, Math.round(2.2f * u)); b.topMargin = b.bottomMargin = Math.round(2.4f * u); all.addView(bar, b);
-        LinearLayout p = new LinearLayout(a); mb = line(4.2f, Color.rgb(174, 184, 196), false); eta = line(4.2f, Color.rgb(174, 184, 196), false); eta.setGravity(Gravity.END);
-        p.addView(mb, new LinearLayout.LayoutParams(0, -2, 1)); p.addView(eta, new LinearLayout.LayoutParams(0, -2, 1)); all.addView(p, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout p = new LinearLayout(a); mb = line(4.2f, Color.rgb(174, 184, 196), false); eta = line(4.2f, Color.rgb(174, 184, 196), false); eta.setGravity(Gravity.LEFT); p.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);   // (the two ends of the bar, as upd.js: said by hand, for START and END met in the middle on the TV's emulator)
+        p.addView(eta, new LinearLayout.LayoutParams(0, -2, 1)); p.addView(mb, new LinearLayout.LayoutParams(0, -2, 1)); all.addView(p, new LinearLayout.LayoutParams(-1, -2));
         card.addView(all, new FrameLayout.LayoutParams(Math.round(Math.min(d.widthPixels * .84f, 110 * u)), -2, Gravity.CENTER)); a.addContentView(card, new FrameLayout.LayoutParams(-1, -1));
     }
     private static final class Bar extends View {
