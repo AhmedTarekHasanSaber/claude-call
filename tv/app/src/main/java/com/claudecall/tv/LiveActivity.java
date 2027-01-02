@@ -62,6 +62,25 @@ public class LiveActivity extends Activity {
         int delay = 0;   // ms of extra caching so a camera ahead of the others waits for them (same moment on every tile)
         final Runnable retry = () -> open(now);
         final Runnable stuck = () -> { if (!seen) again("no picture in 12 s"); };
+        // (Jan 2) he filmed the grid with the tiles seconds apart (Car Cam 1 five seconds behind Car Cam 2, the same camera):
+        // a tile that stalls, or decodes slower than real time, never catches up by itself. Its own clock is watched: the
+        // wall time since its first picture minus the stream time it played; past 1.2 s behind, it opens again at the live edge.
+        long t0, pt0, lastCatch;
+        final Runnable drift = new Runnable() { @Override public void run() {
+            h.removeCallbacks(this);
+            if (p == null || !seen) return;
+            h.postDelayed(this, 3000);
+            long now = android.os.SystemClock.elapsedRealtime(), pt = p.getTime();
+            if (pt <= 0) return;
+            if (pt0 <= 0) { t0 = now; pt0 = pt; return; }
+            long behind = (now - t0) - (pt - pt0);
+            if (behind > 1200 && now - lastCatch > 15000) {
+                lastCatch = now;
+                Log.i(TAG, "catch up " + name + ": " + behind + " ms behind the live edge" + (hw ? "" : " (software decoding)"));
+                seen = false; open(now());   // (a second of «بيوصل» on that tile, then live)
+            }
+        } };
+        String now() { return now; }
 
         void open(String url) {
             now = url;
@@ -92,6 +111,7 @@ public class LiveActivity extends Activity {
                     case MediaPlayer.Event.Vout:
                         if (ev.getVoutCount() > 0 && !seen) {
                             seen = true; fails = 0; status.setVisibility(View.GONE); h.removeCallbacks(stuck);
+                            t0 = 0; pt0 = 0; h.removeCallbacks(drift); h.postDelayed(drift, 4000);
                             Log.i(TAG, "picture " + name + (url.equals(hi) && !hi.equals(lo) ? " (full)" : ""));
                         }
                         break;
@@ -128,7 +148,7 @@ public class LiveActivity extends Activity {
         }
 
         void release() {
-            h.removeCallbacks(retry); h.removeCallbacks(stuck);
+            h.removeCallbacks(retry); h.removeCallbacks(stuck); h.removeCallbacks(drift);
             if (p != null) { MediaPlayer o = p; p = null; o.setEventListener(null); o.stop(); o.detachViews(); o.release(); }
         }
     }
