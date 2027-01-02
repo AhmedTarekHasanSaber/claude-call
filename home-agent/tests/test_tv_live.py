@@ -186,8 +186,9 @@ class InfoKey(unittest.TestCase):
         x = self.read("tv", "app", "src", "main", "res", "xml", "keys.xml")
         self.assertIn('android:canRetrieveWindowContent="false"', x); self.assertIn("flagRequestFilterKeyEvents", x)
 
-    def test_the_house_turns_it_on_and_answers_the_tv_alone(self):
-        self.assertIn("settings put secure enabled_accessibility_services", self.read("home-agent", "tv.sh"))
+    def test_the_house_holds_it_off_and_answers_the_tv_alone(self):
+        t = self.read("home-agent", "tv.sh")   # (held off, Jan 2: nothing the house started came up while it was on)
+        self.assertIn("KS=taken-off", t); self.assertNotIn("accessibility_enabled 1", t)
         a = self.read("home-agent", "agent.py")
         i = a.index('if p == "/newstv/info":'); blk = a[i:i + 700]
         self.assertIn("self.client_address[0] != tvip", blk)

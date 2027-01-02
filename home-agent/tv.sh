@@ -283,15 +283,16 @@ case "$cmd" in
     a shell cmd power set-low-power-standby-enabled false >/dev/null 2>&1   # Google TV's standby network cut (Android 13+)
     # Jan 2, 2027 he said «لما ادوس علي زرار info يقوم مشغل النشره عالتلفزيون»: the app's INFO-key service (Keys.java, key
     # events only) is turned on, kept beside any other the TV has on
+    # Jan 2, 2027: the INFO key (Keys.java) is held OFF: since it was turned on, nothing the house starts came up on the TV
+    # (the bulletin, the clips, the live view, VLC too). It is taken off the TV's accessibility list until that is understood.
     K=$P/.Keys
-    if a shell pm dump $P 2>/dev/null | grep -q "$P/.Keys\|$P/$P.Keys"; then
-      L=$(a shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')
-      case ":$L:" in *":$K:"*) ;; *) [ -z "$L" ] || [ "$L" = null ] && L=$K || L="$L:$K"
-        a shell cmd appops set $P ACCESS_RESTRICTED_SETTINGS allow >/dev/null 2>&1
-        a shell settings put secure enabled_accessibility_services "$L" >/dev/null 2>&1
-        a shell settings put secure accessibility_enabled 1 >/dev/null 2>&1 ;; esac
-      a shell dumpsys accessibility 2>/dev/null | grep -q "$P/.Keys\|$P/$P.Keys" && KS=on || KS=off
-    else KS=none; fi
+    L=$(a shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')
+    case ":$L:" in *":$K:"*|*":$P/$P.Keys:"*)
+      N=$(echo "$L" | tr ':' '\n' | grep -v "^$P/" | tr "\n" ":" | sed "s/:*$//")
+      if [ -z "$N" ]; then a shell settings delete secure enabled_accessibility_services >/dev/null 2>&1; a shell settings put secure accessibility_enabled 0 >/dev/null 2>&1
+      else a shell settings put secure enabled_accessibility_services "$N" >/dev/null 2>&1; fi
+      KS=taken-off ;;
+    *) KS=off ;; esac
     echo "net-exempt uid=${U:-?} keys=$KS" ;;
   dreamstate) connect || { echo "wake=off"; exit 0; }   # read-only: is our photo screensaver on the screen now?
     W=$(a shell dumpsys power 2>/dev/null | tr -d '\r' | sed -n 's/.*mWakefulness=\([A-Za-z]*\).*/\1/p' | head -1)
